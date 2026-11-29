@@ -3,7 +3,9 @@ import { booking, bookingReference, connectedCalendar, credential, destinationCa
 import { coHosts } from "@/features/bookings/server/notifications";
 import { type BookingDetails, findBookingById } from "@/features/bookings/server/service";
 import { IntegrationError } from "@/lib/integrations/errors";
-import type { CalendarEventInput } from "@/lib/integrations/types";
+import { createMeetingRoom, deleteMeetingRoom, MEETING_SERVER_PROVIDER, updateMeetingRoom } from "@/lib/integrations/meeting-server";
+import { createProviderFetch } from "@/lib/integrations/safe-fetch";
+import type { CalendarEventInput, FetchLike, MeetingInput } from "@/lib/integrations/types";
 import { newId } from "@/lib/ids";
 import { errorSummary, logger } from "@/lib/logger";
 import { invalidateBusyCache } from "./busy";
@@ -11,7 +13,8 @@ import { type IntegrationDeps, withCredential } from "./credentials";
 
 /**
  * Mirrors bookings to external systems (INT-007/008/009): an event in the destination calendar
- * (with Meet/Teams when chosen) and, for Zoom locations, a Zoom meeting. References are kept per
+ * (with Meet/Teams when chosen) and, for Zoom and own meeting server locations, a meeting room
+ * (INT-016). References are kept per
  * booking so reschedules update in place and cancellations delete. Failures are recorded on the
  * reference and never undo the booking (INT-012).
  *
@@ -79,7 +82,7 @@ const message = (error: unknown) => (error instanceof IntegrationError ? error.m
 async function record(
   deps: IntegrationDeps,
   existing: Reference | undefined,
-  values: { bookingId: string; provider: string; kind: string; credentialId: string; externalCalendarId?: string; externalId?: string; meetingUrl?: string; error?: string },
+  values: { bookingId: string; provider: string; kind: string; credentialId: string | null; externalCalendarId?: string; externalId?: string; meetingUrl?: string; error?: string },
 ) {
   const row = {
     provider: values.provider,
@@ -101,6 +104,19 @@ async function record(
 }
 
 const findBookingDetails = (deps: IntegrationDeps, id: string) => findBookingById(deps.db, id);
+
+/** Own meeting server rooms (INT-016) are the operator's, so they need no credential row. */
+const meetingFetch = (deps: IntegrationDeps): FetchLike => deps.meetingServerFetch ?? createProviderFetch();
+
+const isMeetingServerRef = (ref: Reference) => ref.provider === MEETING_SERVER_PROVIDER && ref.kind === "conferencing" && Boolean(ref.externalId);
+
+function meetingServerOf(deps: IntegrationDeps) {
+  const server = deps.env.meetingServer;
+  if (!server) throw new IntegrationError("invalid", "The meeting server is not configured (MEETING_SERVER_URL, MEETING_SERVER_SECRET)");
+  return server;
+}
+
+const meetingInput = (b: BookingDetails["booking"]): MeetingInput => ({ uid: b.uid, title: b.title, start: b.startAt.getTime(), end: b.endAt.getTime() });
 
 const refsFor = (deps: IntegrationDeps, bookingIds: string[]) =>
   deps.db.select().from(bookingReference).where(inArray(bookingReference.bookingId, bookingIds));
@@ -136,6 +152,17 @@ export async function syncCreated(deps: IntegrationDeps, details: BookingDetails
       }
     }
   }
+  if (b.locationKind === "meeting_server" && !exists("conferencing")) {
+    const label = deps.env.meetingServer?.name ?? "Meeting server";
+    try {
+      const m = await createMeetingRoom(meetingFetch(deps), meetingServerOf(deps), meetingInput(b));
+      meetingUrl = m.url;
+      await record(deps, prior("conferencing"), { bookingId: b.id, provider: MEETING_SERVER_PROVIDER, kind: "conferencing", credentialId: null, externalId: m.meetingId, meetingUrl: m.url });
+    } catch (error) {
+      fail(label, error);
+      await record(deps, prior("conferencing"), { bookingId: b.id, provider: MEETING_SERVER_PROVIDER, kind: "conferencing", credentialId: null, error: message(error) });
+    }
+  }
 
   const calendarRef = prior("calendar");
   if (exists("calendar")) meetingUrl ??= calendarRef?.meetingUrl ?? undefined;
@@ -147,7 +174,7 @@ export async function syncCreated(deps: IntegrationDeps, details: BookingDetails
   }
 
   // A generated meeting link becomes the booking's location (shown in emails and the ICS).
-  if (meetingUrl && ["zoom", "google_meet", "ms_teams"].includes(b.locationKind ?? "")) {
+  if (meetingUrl && ["zoom", "google_meet", "ms_teams", "meeting_server"].includes(b.locationKind ?? "")) {
     await deps.db.update(booking).set({ locationValue: meetingUrl }).where(eq(booking.id, b.id));
   }
   if (failures.length) logger.warn("calendar.sync_failed", { bookingId: b.id, failures: failures.length, retryable });
@@ -205,11 +232,16 @@ export async function syncRescheduled(deps: IntegrationDeps, details: BookingDet
   const appHost = new URL(deps.env.APP_URL).hostname;
   const failures: string[] = [];
   let retryable = false;
-  const movable = refs.filter((r) => r.credentialId && r.externalId);
+  const movable = refs.filter((r) => (r.credentialId && r.externalId) || isMeetingServerRef(r));
   let meetingUrl = movable.find((r) => r.meetingUrl)?.meetingUrl ?? undefined;
 
   for (const ref of movable.toSorted((x, y) => (x.kind === "conferencing" ? -1 : 0) - (y.kind === "conferencing" ? -1 : 0))) {
     try {
+      if (isMeetingServerRef(ref)) {
+        await updateMeetingRoom(meetingFetch(deps), meetingServerOf(deps), ref.externalId!, meetingInput(b));
+        await deps.db.update(bookingReference).set({ status: "synced", lastError: null }).where(eq(bookingReference.id, ref.id));
+        continue;
+      }
       await withCredential(deps, ref.credentialId!, async (ctx, provider) => {
         if (ref.kind === "conferencing") {
           await provider.conferencing!.updateMeeting(ctx, ref.externalId!, { uid: b.uid, title: b.title, start: b.startAt.getTime(), end: b.endAt.getTime() });
@@ -241,6 +273,18 @@ export async function syncCancelled(deps: IntegrationDeps, bookingId: string): P
   const failures: string[] = [];
   let retryable = false;
   for (const ref of refs) {
+    if (isMeetingServerRef(ref)) {
+      try {
+        await deleteMeetingRoom(meetingFetch(deps), meetingServerOf(deps), ref.externalId!);
+        await deps.db.delete(bookingReference).where(eq(bookingReference.id, ref.id));
+      } catch (error) {
+        failures.push(`${ref.provider}: ${message(error)}`);
+        retryable ||= isRetryable(error);
+        logger.warn("calendar.delete_failed", { bookingId, provider: ref.provider, ...errorSummary(error) });
+        await deps.db.update(bookingReference).set({ status: "failed", lastError: message(error) }).where(eq(bookingReference.id, ref.id));
+      }
+      continue;
+    }
     if (!ref.credentialId || !ref.externalId) {
       await deps.db.delete(bookingReference).where(eq(bookingReference.id, ref.id));
       continue;

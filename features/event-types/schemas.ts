@@ -2,7 +2,7 @@ import { z } from "zod";
 import { isValidTimeZone } from "@/lib/availability/tz";
 
 export const HORIZON_TYPES = ["rolling_days", "rolling_business_days", "date_range", "unlimited"] as const;
-export const LOCATION_KINDS = ["in_person", "phone_host", "phone_attendee", "link", "jitsi", "google_meet", "ms_teams", "zoom"] as const;
+export const LOCATION_KINDS = ["in_person", "phone_host", "phone_attendee", "link", "meeting_server", "jitsi", "google_meet", "ms_teams", "zoom"] as const;
 export type LocationKind = (typeof LOCATION_KINDS)[number];
 
 /** Kinds whose value the host enters; the rest need no value (links are generated per booking). */
@@ -11,6 +11,7 @@ export const LOCATION_NEEDS_VALUE: Record<LocationKind, "address" | "phone" | "u
   phone_host: "phone",
   phone_attendee: null,
   link: "url",
+  meeting_server: null,
   jitsi: null,
   google_meet: null,
   ms_teams: null,
@@ -22,11 +23,18 @@ export const LOCATION_LABELS: Record<LocationKind, string> = {
   phone_host: "Phone call (invitee calls you)",
   phone_attendee: "Phone call (you call the invitee)",
   link: "Custom meeting link",
+  // Shown as MEETING_SERVER_NAME wherever the server knows it (locationKindLabel).
+  meeting_server: "Video call",
   jitsi: "Jitsi Meet",
   google_meet: "Google Meet",
   ms_teams: "Microsoft Teams",
   zoom: "Zoom",
 };
+
+/** A location kind in words; the own meeting server goes by its configured name (MEETING_SERVER_NAME). */
+export function locationKindLabel(kind: LocationKind, meetingServerName?: string | null): string {
+  return kind === "meeting_server" && meetingServerName ? meetingServerName : LOCATION_LABELS[kind];
+}
 
 export const PHONE_PATTERN = /^\+[1-9]\d{6,14}$/; // E.164
 

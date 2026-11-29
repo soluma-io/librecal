@@ -14,6 +14,7 @@ import { attendeeMayCancel, remainingOccurrences } from "@/features/bookings/ser
 import { findBookingForManage } from "@/features/bookings/server/service";
 import { googleCalendarUrl, outlookCalendarUrl } from "@/lib/calendar-links";
 import { requestTime } from "@/lib/clock";
+import { getEnv } from "@/lib/env";
 
 // The URL carries the manage token: never send it as a referrer, never index it.
 export const metadata: Metadata = { title: "Your booking", robots: { index: false }, referrer: "no-referrer" };
@@ -180,7 +181,9 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   );
 }
 
-const VIDEO_NAMES: Record<string, string> = { google_meet: "Google Meet", ms_teams: "Microsoft Teams", zoom: "Zoom", jitsi: "Jitsi Meet", link: "Meeting link" };
+const VIDEO_NAMES: Record<string, string> = { google_meet: "Google Meet", ms_teams: "Microsoft Teams", zoom: "Zoom", jitsi: "Jitsi Meet", link: "Meeting link", meeting_server: "Video call" };
+
+const videoName = (kind: string) => (kind === "meeting_server" ? (getEnv().meetingServer?.name ?? VIDEO_NAMES[kind]) : VIDEO_NAMES[kind]);
 
 /** Location details for participants (INT-010/011). */
 function LocationDetails({ kind, value }: { kind: string; value: string | null }) {
@@ -190,8 +193,8 @@ function LocationDetails({ kind, value }: { kind: string; value: string | null }
     </a>
   );
   if (kind in VIDEO_NAMES) {
-    if (value && /^https?:\/\//.test(value)) return <>{VIDEO_NAMES[kind]}: {link(value)}</>;
-    return <>{VIDEO_NAMES[kind]} (the link will be in your confirmation email)</>;
+    if (value && /^https?:\/\//.test(value)) return <>{videoName(kind)}: {link(value)}</>;
+    return <>{videoName(kind)} (the link will be in your confirmation email)</>;
   }
   if (kind === "in_person" && value) return <>{value} · {link(mapLink(value), "Open map")}</>;
   if ((kind === "phone_host" || kind === "phone") && value) return <>Call {link(`tel:${value}`, value)}</>;

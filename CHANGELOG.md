@@ -8,6 +8,12 @@ image and restart"; migrations run automatically (see
 
 ## [Unreleased]
 
+### Added
+- **Own meeting server as a location** (INT-016): set `MEETING_SERVER_URL`, `MEETING_SERVER_SECRET`
+  and `MEETING_SERVER_NAME` and event types can offer it like Zoom. Each booking gets its own room,
+  moved on reschedule and removed on cancel; the link goes into the calendar event and emails. New
+  event types start with it when it is configured.
+
 ## [1.3.1] - 2026-11-04
 
 ### Fixed

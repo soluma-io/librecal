@@ -1,0 +1,1 @@
+ALTER TYPE "public"."location_kind" ADD VALUE 'meeting_server';

@@ -21,7 +21,7 @@ import { ensureDefaultSchedule } from "@/features/schedules/server/service";
 import { createCipher } from "@/lib/crypto/encryption";
 import { parseEnv } from "@/lib/env";
 import { getProvider } from "@/lib/integrations/registry";
-import { createFakeGoogle, createFakeZoom } from "./fakes/providers";
+import { createFakeGoogle, createFakeMeetingServer, createFakeZoom } from "./fakes/providers";
 import { resetDatabase, testDatabase } from "./helpers";
 
 const { db, close } = testDatabase();
@@ -38,6 +38,9 @@ const env = parseEnv({
   GOOGLE_CLIENT_SECRET: "gsecret",
   ZOOM_CLIENT_ID: "zid",
   ZOOM_CLIENT_SECRET: "zsecret",
+  MEETING_SERVER_URL: "http://meet.internal/call/api",
+  MEETING_SERVER_SECRET: "m".repeat(32),
+  MEETING_SERVER_NAME: "Team Meet",
 });
 
 const MIN = 60_000;
@@ -46,6 +49,7 @@ const MONDAY = { start: Date.parse("2026-10-05T00:00:00Z"), end: Date.parse("202
 
 let google: ReturnType<typeof createFakeGoogle>;
 let zoomApi: ReturnType<typeof createFakeZoom>;
+let meetingApi: ReturnType<typeof createFakeMeetingServer>;
 let now = NOW;
 let invalidNotices: string[] = [];
 
@@ -55,6 +59,7 @@ function deps(): IntegrationDeps {
     env,
     cipher: createCipher({ current: env.ENCRYPTION_KEY }),
     fetchFor: (p) => (p.id === "zoom" ? zoomApi.fetch : google.fetch),
+    meetingServerFetch: meetingApi.fetch,
     now: () => now,
     onCredentialInvalid: async ({ label }) => {
       invalidNotices.push(label);
@@ -69,6 +74,7 @@ async function setup(locations: { kind: string; value: string | null }[] = []) {
   await db.execute(sql`TRUNCATE "booking", "schedule", "event_type", "credential" CASCADE`);
   google = createFakeGoogle();
   zoomApi = createFakeZoom();
+  meetingApi = createFakeMeetingServer();
   now = NOW;
   invalidNotices = [];
   await db.insert(user).values({ id: "h1", name: "Hana", email: "hana@example.com", username: "hana", emailVerified: true, timeZone: "UTC" });
@@ -270,6 +276,50 @@ describe("mirroring bookings (INT-007, INT-008, INT-009)", () => {
     expect(google.events.get("primary@example.com")![0]).toMatchObject({ location: outcome.meetingUrl });
     await syncCancelled(deps(), created.booking.id);
     expect(zoomApi.meetings.size).toBe(0);
+  });
+
+  it("makes one room per booking on the own meeting server, moves it on reschedule and deletes it on cancel (INT-016)", async () => {
+    const s = await setup([{ kind: "meeting_server", value: null }]);
+    const first = await book(s, Date.parse("2026-10-05T10:00:00Z"), { location: { kind: "meeting_server", value: null } });
+    const outcome = await syncCreated(deps(), (await findBookingById(db, first.booking.id))!);
+    expect(outcome.failures).toEqual([]);
+    expect(outcome.meetingUrl).toMatch(/^https:\/\/meet\.example\.com\/call\/room-\d+$/);
+    expect(meetingApi.rooms.size).toBe(1);
+    const [room] = [...meetingApi.rooms.values()];
+    expect(room).toMatchObject({ bookingUid: first.booking.uid, startTime: "2026-10-05T10:00:00.000Z" });
+    const [b] = await db.select().from(booking).where(eq(booking.id, first.booking.id));
+    expect(b?.locationValue).toBe(outcome.meetingUrl);
+    const [ref] = await db.select().from(bookingReference);
+    expect(ref).toMatchObject({ provider: "meeting_server", kind: "conferencing", credentialId: null, status: "synced" });
+
+    // A retried job reuses the room.
+    await syncCreated(deps(), (await findBookingById(db, first.booking.id))!);
+    expect(meetingApi.rooms.size).toBe(1);
+
+    const moved = await book(s, Date.parse("2026-10-05T11:00:00Z"), { reschedule: { uid: first.booking.uid, token: first.token } });
+    const out = await syncRescheduled(deps(), (await findBookingById(db, moved.booking.id))!, first.booking.id);
+    expect(out.failures).toEqual([]);
+    expect(meetingApi.rooms.size).toBe(1);
+    expect([...meetingApi.rooms.values()][0]).toMatchObject({ startTime: "2026-10-05T11:00:00.000Z" });
+    const [m] = await db.select().from(booking).where(eq(booking.id, moved.booking.id));
+    expect(m?.locationValue).toBe(outcome.meetingUrl);
+
+    await syncCancelled(deps(), moved.booking.id);
+    expect(meetingApi.rooms.size).toBe(0);
+    expect(await db.select().from(bookingReference)).toHaveLength(0);
+  });
+
+  it("reports a meeting server outage as retryable without undoing the booking (INT-016)", async () => {
+    const s = await setup([{ kind: "meeting_server", value: null }]);
+    meetingApi.down = true;
+    const created = await book(s, Date.parse("2026-10-05T10:00:00Z"), { location: { kind: "meeting_server", value: null } });
+    const outcome = await syncCreated(deps(), (await findBookingById(db, created.booking.id))!);
+    expect(outcome.retryable).toBe(true);
+    expect(outcome.failures.join()).toMatch(/Team Meet/);
+    meetingApi.down = false;
+    const again = await syncCreated(deps(), (await findBookingById(db, created.booking.id))!);
+    expect(again.meetingUrl).toBeDefined();
+    expect(meetingApi.rooms.size).toBe(1);
   });
 
   it("records failures without undoing the booking, and Meet without a Google destination is reported", async () => {

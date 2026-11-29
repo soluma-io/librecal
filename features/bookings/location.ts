@@ -1,12 +1,12 @@
 import { randomToken } from "@/lib/ids";
-import { LOCATION_LABELS, type LocationKind } from "@/features/event-types/schemas";
+import { type LocationKind, locationKindLabel } from "@/features/event-types/schemas";
 import type { EventTypeLocationView } from "@/features/event-types/server/service";
 import type { ChosenLocation } from "./server/service";
 
 /** What the booking page shows for a location before booking (details only after booking). */
-export function publicLocationLabel(loc: EventTypeLocationView): string {
+export function publicLocationLabel(loc: EventTypeLocationView, meetingServerName?: string | null): string {
   if (loc.kind === "in_person" && loc.value) return `In person: ${loc.value}`;
-  return LOCATION_LABELS[loc.kind];
+  return locationKindLabel(loc.kind, meetingServerName);
 }
 
 export class LocationChoiceError extends Error {
@@ -19,7 +19,7 @@ export class LocationChoiceError extends Error {
 /**
  * Resolves the booker's choice into what the booking stores (EVT-008, INT-010/011):
  * Jitsi gets a unique room per booking; "you call the invitee" stores the invitee's phone;
- * Meet/Teams/Zoom links are filled in by calendar sync.
+ * Meet/Teams/Zoom links and own meeting server rooms are filled in by calendar sync.
  */
 export function resolveLocation(
   locations: EventTypeLocationView[],
@@ -40,6 +40,7 @@ export function resolveLocation(
     case "google_meet":
     case "ms_teams":
     case "zoom":
+    case "meeting_server":
       return { kind, value: null };
     default:
       return { kind, value: loc.value };

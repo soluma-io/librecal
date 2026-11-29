@@ -96,6 +96,7 @@ export default async function EditEventTypePage({ params }: PageProps<"/event-ty
         <Card>
           <CardContent>
             <EventTypeFormView
+              meetingServerName={getEnv().meetingServer?.name ?? null}
               initial={eventTypeToForm(et)}
               schedules={schedules}
               profileUrl={profileUrl}

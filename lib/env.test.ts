@@ -49,6 +49,15 @@ describe("parseEnv", () => {
     expect(parseEnv({ ...base, WEBHOOK_ALLOW_PRIVATE: "" }).WEBHOOK_ALLOW_PRIVATE).toBe(false);
   });
 
+  it("turns the meeting server on only when both URL and secret are set (INT-016)", () => {
+    expect(parseEnv(base).meetingServer).toBeNull();
+    expect(parseEnv({ ...base, MEETING_SERVER_URL: "http://meet:3000/call/api" }).meetingServer).toBeNull();
+    const env = parseEnv({ ...base, MEETING_SERVER_URL: "http://meet:3000/call/api/", MEETING_SERVER_SECRET: "s".repeat(32), MEETING_SERVER_NAME: "Team Meet" });
+    expect(env.meetingServer).toEqual({ url: "http://meet:3000/call/api", secret: "s".repeat(32), name: "Team Meet" });
+    expect(parseEnv({ ...base, MEETING_SERVER_URL: "http://meet:3000", MEETING_SERVER_SECRET: "s".repeat(32) }).meetingServer?.name).toBe("Video call");
+    expect(() => parseEnv({ ...base, MEETING_SERVER_URL: "http://meet:3000", MEETING_SERVER_SECRET: "short" })).toThrow(EnvValidationError);
+  });
+
   it("strips a trailing slash from APP_URL", () => {
     expect(parseEnv({ ...base, APP_URL: "https://cal.example.com/" }).APP_URL).toBe("https://cal.example.com");
   });

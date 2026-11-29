@@ -67,6 +67,21 @@ const baseSchema = z.object({
       .default("https://meet.jit.si")
       .transform((value) => value.replace(/\/+$/, "")),
   ),
+  /**
+   * Own meeting server (INT-016): an HTTP API that makes one call room per booking (POST
+   * {bookingUid, title, startTime, endTime} -> {id, url}; PATCH and DELETE /{id}). Off unless the
+   * URL and the secret are both set. The URL is the operator's, so it may be on a private network.
+   */
+  MEETING_SERVER_URL: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .url()
+      .transform((value) => value.replace(/\/+$/, ""))
+      .optional(),
+  ),
+  MEETING_SERVER_SECRET: z.preprocess(emptyToUndefined, z.string().min(32, "must be at least 32 characters").optional()),
+  MEETING_SERVER_NAME: z.preprocess(emptyToUndefined, z.string().trim().min(1).max(60).default("Video call")),
   /** Lets CalDAV servers and ICS feeds live on private networks (e.g. a LAN Nextcloud). */
   ALLOW_PRIVATE_NETWORK_INTEGRATIONS: booleanish(false),
   /** Lets webhook targets be private/loopback addresses and plain http (e.g. a LAN n8n). */
@@ -137,12 +152,16 @@ type RawEnv = z.infer<typeof schema>;
 
 export type OAuthClient = { clientId: string; clientSecret: string };
 
+export type MeetingServer = { url: string; secret: string; name: string };
+
 export type Env = RawEnv & {
   oauth: {
     google: OAuthClient | null;
     microsoft: (OAuthClient & { tenantId: string }) | null;
     zoom: OAuthClient | null;
   };
+  /** The own meeting server, or null when MEETING_SERVER_URL or MEETING_SERVER_SECRET is unset. */
+  meetingServer: MeetingServer | null;
 };
 
 export class EnvValidationError extends Error {
@@ -175,6 +194,10 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
       microsoft: microsoft ? { ...microsoft, tenantId: env.MICROSOFT_TENANT_ID } : null,
       zoom: pair(env.ZOOM_CLIENT_ID, env.ZOOM_CLIENT_SECRET),
     },
+    meetingServer:
+      env.MEETING_SERVER_URL && env.MEETING_SERVER_SECRET
+        ? { url: env.MEETING_SERVER_URL, secret: env.MEETING_SERVER_SECRET, name: env.MEETING_SERVER_NAME }
+        : null,
   };
 }
 

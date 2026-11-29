@@ -16,7 +16,7 @@ import { type ActionState, idle } from "@/lib/actions";
 import {
   type EventTypeFormInput,
   LOCATION_KINDS,
-  LOCATION_LABELS,
+  locationKindLabel,
   LOCATION_NEEDS_VALUE,
   type LocationKind,
   type Question,
@@ -61,6 +61,8 @@ export function EventTypeFormView(props: {
   calendars: CalendarOption[];
   calendarSettings: CalendarSettings;
   connectedProviders: string[];
+  /** The own meeting server's name (MEETING_SERVER_NAME), or null when none is configured (INT-016). */
+  meetingServerName?: string | null;
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   /** Team event types: hosts use their own schedules; seats, series and private links are personal-only. */
   team?: boolean;
@@ -339,7 +341,7 @@ export function EventTypeFormView(props: {
             return (
               <li key={loc.kind} className="flex flex-col gap-2 rounded-md border border-border p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium">{LOCATION_LABELS[loc.kind]}</span>
+                  <span className="text-sm font-medium">{locationKindLabel(loc.kind, props.meetingServerName)}</span>
                   <Button
                     type="button"
                     variant="ghost"
@@ -363,6 +365,13 @@ export function EventTypeFormView(props: {
                     />
                   </FormField>
                 )}
+                {loc.kind === "meeting_server" && (
+                  <p className="text-xs text-muted-foreground">
+                    {props.meetingServerName
+                      ? `A ${props.meetingServerName} room is created for every booking.`
+                      : "No meeting server is configured on this instance; bookings get no link."}
+                  </p>
+                )}
                 {loc.kind === "jitsi" && (
                   <p className="text-xs text-muted-foreground">A unique Jitsi room is created for every booking.</p>
                 )}
@@ -384,9 +393,9 @@ export function EventTypeFormView(props: {
                 <SelectValue placeholder="Choose…" />
               </SelectTrigger>
               <SelectContent>
-                {LOCATION_KINDS.filter((k) => !usedKinds.has(k)).map((k) => (
+                {LOCATION_KINDS.filter((k) => !usedKinds.has(k) && (k !== "meeting_server" || props.meetingServerName)).map((k) => (
                   <SelectItem key={k} value={k}>
-                    {LOCATION_LABELS[k]}
+                    {locationKindLabel(k, props.meetingServerName)}
                   </SelectItem>
                 ))}
               </SelectContent>

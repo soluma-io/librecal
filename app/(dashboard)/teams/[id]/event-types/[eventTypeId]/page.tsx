@@ -91,6 +91,7 @@ export default async function TeamEventTypePage({ params }: PageProps<"/teams/[i
       <Card>
         <CardContent>
           <EventTypeFormView
+            meetingServerName={getEnv().meetingServer?.name ?? null}
             initial={eventTypeToForm(et)}
             schedules={[]}
             profileUrl={teamUrl}

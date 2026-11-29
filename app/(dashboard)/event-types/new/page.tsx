@@ -39,7 +39,8 @@ export default async function NewEventTypePage() {
       <Card className="max-w-3xl">
         <CardContent>
           <EventTypeFormView
-            initial={DEFAULT_EVENT_TYPE}
+            meetingServerName={getEnv().meetingServer?.name ?? null}
+            initial={getEnv().meetingServer ? { ...DEFAULT_EVENT_TYPE, locations: [{ kind: "meeting_server", value: null }] } : DEFAULT_EVENT_TYPE}
             schedules={schedules}
             profileUrl={`${getEnv().APP_URL}/${user.username ?? "username"}`}
             isNew

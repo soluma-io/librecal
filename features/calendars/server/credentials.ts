@@ -17,6 +17,8 @@ export type IntegrationDeps = {
   env: Env;
   /** Provider APIs get a plain timeout fetch; user-supplied URLs (CalDAV, ICS) the SSRF-safe one. */
   fetchFor(provider: ProviderDefinition<unknown>): FetchLike;
+  /** Fetch for the own meeting server (INT-016); a plain timeout fetch when unset. */
+  meetingServerFetch?: FetchLike;
   /** Called once when a credential turns invalid (INT-012), e.g. to email the owner. */
   onCredentialInvalid(info: { userId: string; credentialId: string; provider: ProviderDefinition<unknown>; label: string }): Promise<void>;
   now(): number;

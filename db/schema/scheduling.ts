@@ -110,6 +110,7 @@ export const locationKind = pgEnum("location_kind", [
   "google_meet",
   "ms_teams",
   "zoom",
+  "meeting_server",
 ]);
 
 export const eventType = pgTable(

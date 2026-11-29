@@ -118,3 +118,38 @@ export function createFakeZoom() {
   };
   return { fetch, meetings };
 }
+
+/** An own meeting server (INT-016): rooms keyed by id, one per booking uid; `down` answers 503. */
+export function createFakeMeetingServer() {
+  const rooms = new Map<string, { bookingUid: string; title: string; startTime: string; endTime: string }>();
+  let next = 1;
+  const state = { rooms, down: false, fetch: undefined as unknown as FetchLike };
+  state.fetch = async (raw, init = {}) => {
+    if (state.down) return new Response(null, { status: 503 });
+    const auth = (init.headers as Record<string, string> | undefined)?.authorization;
+    if (auth !== `Bearer ${"m".repeat(32)}`) return new Response(null, { status: 401 });
+    const url = new URL(raw);
+    const method = (init.method ?? "GET").toUpperCase();
+    const link = (id: string) => `https://meet.example.com/call/${id}`;
+    if (method === "POST" && url.pathname === "/call/api/rooms") {
+      const body = JSON.parse(String(init.body));
+      const existing = [...rooms.entries()].find(([, r]) => r.bookingUid === body.bookingUid);
+      if (existing) return Response.json({ id: existing[0], url: link(existing[0]) }, { status: 200 });
+      const id = `room-${next++}`;
+      rooms.set(id, body);
+      return Response.json({ id, url: link(id) }, { status: 201 });
+    }
+    const m = /^\/call\/api\/rooms\/([^/]+)$/.exec(url.pathname);
+    const room = m ? rooms.get(m[1]) : undefined;
+    if (m && room && method === "PATCH") {
+      rooms.set(m[1], { ...room, ...JSON.parse(String(init.body)) });
+      return Response.json({ id: m[1], url: link(m[1]) });
+    }
+    if (m && room && method === "DELETE") {
+      rooms.delete(m[1]);
+      return new Response(null, { status: 204 });
+    }
+    return new Response(null, { status: 404 });
+  };
+  return state;
+}

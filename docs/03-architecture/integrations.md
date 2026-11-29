@@ -186,6 +186,22 @@ sequenceDiagram
 - Jitsi needs no credential: meeting URL = `${JITSI_BASE_URL ?? 'https://meet.jit.si'}/${slug}-${random}`.
 - "Link" location is a static URL entered by the host (Whereby room, own Jitsi, etc.).
 
+### Own meeting server (INT-016)
+
+- For operators who run their own video (e.g. LiveKit Meet) behind a small rooms API. Configured
+  once per instance (`MEETING_SERVER_URL`, `MEETING_SERVER_SECRET`, `MEETING_SERVER_NAME`), so it
+  needs no per-user credential; the location kind is `meeting_server` and is offered only when set.
+- `booking.process` creates the room before the calendar event (like Zoom), so the link is in the
+  event and the emails, and stores it as the booking's location. Reschedules `PATCH` the same room;
+  cancellations `DELETE` it (404 counts as gone). References have `provider = "meeting_server"`
+  and no credential.
+- Contract, all with `Authorization: Bearer <secret>` and ISO 8601 UTC times:
+  `POST /rooms {bookingUid, title, startTime, endTime}` → `201/200 {id, url}` (idempotent per
+  `bookingUid`); `PATCH /rooms/{id} {title, startTime, endTime}` → `200`; `DELETE /rooms/{id}` → `204`.
+  Only an http(s) `url` is accepted. 5xx and timeouts are retried; 401/403 are configuration errors.
+- The URL is the operator's (often a private Docker network), so it uses the plain provider fetch,
+  not the SSRF-safe one meant for user-supplied URLs.
+
 ### Stripe Checkout (M5)
 
 - Per-user Stripe account via Stripe Connect OAuth (Standard) on hosted installs, or a single

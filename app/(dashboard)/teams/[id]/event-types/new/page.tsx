@@ -34,7 +34,8 @@ export default async function NewTeamEventTypePage({ params, searchParams }: Pag
       <Card>
         <CardContent>
           <EventTypeFormView
-            initial={DEFAULT_EVENT_TYPE}
+            meetingServerName={getEnv().meetingServer?.name ?? null}
+            initial={getEnv().meetingServer ? { ...DEFAULT_EVENT_TYPE, locations: [{ kind: "meeting_server", value: null }] } : DEFAULT_EVENT_TYPE}
             schedules={[]}
             profileUrl={`${getEnv().APP_URL}/team/${team.slug}`}
             isNew
