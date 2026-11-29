@@ -2,7 +2,7 @@
 
 How OpenCalendar is packaged and run by operators: one image, one command, runtime configuration.
 
-Last updated: 2026-09-29
+Last updated: 2026-11-29
 
 Decision background: [ADR-0003](../adr/0003-self-host-first-single-app.md). Security controls
 referenced here: [security.md](./security.md).
@@ -128,9 +128,14 @@ with a readable error listing missing/invalid values.
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | no | | Google login + Calendar/Meet (provider hidden if unset) |
 | `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` | no | | Microsoft login + Outlook/Teams |
 | `MICROSOFT_TENANT_ID` | no | `common` | Restrict to one tenant |
+| `OIDC_ISSUER` | no | `https://id.example.com` | Single sign-on through an OpenID Connect provider: its issuer URL (discovery at `{OIDC_ISSUER}/.well-known/openid-configuration`; https in production). On only together with client id and secret ([below](#single-sign-on-oidc)) |
+| `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | no | | The client registered at the provider |
+| `OIDC_NAME` | no | `Single sign-on` | Button label: "Sign in with {OIDC_NAME}" |
+| `OIDC_SCOPES` | no | `openid email profile` | Space-separated scopes to request; must include `openid` |
+| `OIDC_ONLY` | no | `false` | `true`: only the OIDC provider signs people in (no passwords, email links, Google or Microsoft sign-in); needs the provider configured |
 | `ZOOM_CLIENT_ID` / `ZOOM_CLIENT_SECRET` | no | | Zoom meetings |
 | `JITSI_BASE_URL` | no | `https://meet.jit.si` | Own Jitsi server |
-| `SIGNUP_MODE` | no | `open` | `open`, `invite_only` (new people join only when a team invites their address; they create the account with an email sign-in link, not a password), `disabled` |
+| `SIGNUP_MODE` | no | `open` | `open`, `invite_only` (new people join only when a team invites their address; they create the account with an email sign-in link, not a password), `disabled`. Doesn't apply to people from the OIDC provider |
 | `CAPTCHA` | no | `off` | `altcha` adds an invisible, self-hosted proof-of-work check (ALTCHA) to public booking; no third-party service (ADM-007) |
 | `WEBHOOK_ALLOW_PRIVATE` | no | `false` | Allow webhook targets on private, loopback or link-local addresses and plain `http` (e.g. a LAN n8n) |
 | `EMBED_ALLOWED_ORIGINS` | no | `*` | Space-separated origins allowed to frame booking pages in embed mode (`frame-ancestors`), e.g. `https://example.com https://*.example.org`; `none` disables embedding ([embeds](./embeds.md)) |
@@ -151,6 +156,43 @@ Browser code that needs a config value (e.g. `APP_URL` for the embed snippet) re
 prop from a Server Component or from `GET /api/config`, never from `process.env.NEXT_PUBLIC_*`.
 Pages that read env directly are dynamic (or call `connection()` first) so values are not
 frozen into prerendered HTML.
+
+## Single sign-on (OIDC)
+
+OpenCalendar can sign people in through one OpenID Connect provider (Keycloak, Authentik,
+Zitadel, Authelia and similar), configured with the `OIDC_*` variables above (AUTH-007,
+[ADR-0008](../adr/0008-single-sign-on-generic-oidc.md)).
+
+1. At the provider, register a confidential client (authorization code flow) with the redirect URI
+   `{APP_URL}/api/auth/callback/oidc`, e.g. `https://cal.example.com/api/auth/callback/oidc`.
+2. Set `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` (and `OIDC_NAME` for the button),
+   then restart. The sign-in and sign-up pages show **Sign in with {OIDC_NAME}** first.
+
+How it behaves:
+
+- Endpoints and keys come from the provider's discovery document, read at startup and retried on
+  the next sign-in if the provider was unreachable (the server, not only the browser, must reach
+  the provider). Sign-in uses PKCE (S256) and a nonce; the ID
+  token is checked against the provider's published keys, its issuer and the client id. The client
+  authenticates at the token endpoint with `client_secret_post`.
+- The account is filled from the ID token, or from the userinfo endpoint when the ID token lacks
+  the email: `sub` identifies the person at the provider; `email`, `email_verified` and `name`
+  (else `preferred_username`) fill the account. New people go through the usual onboarding
+  (username, time zone, first event type).
+- **Sign-up mode does not apply** to people from the provider: whoever can sign in there can create
+  an account here, whatever `SIGNUP_MODE` or the admin setting says. The first account still
+  becomes the administrator, and disabled accounts stay locked out.
+- **Linking**: the first OIDC sign-in with an address that already has an account joins that
+  account only when the provider sends `email_verified: true` and the existing account's address
+  is verified as well. Otherwise the sign-in is refused with a message; nothing is linked. A
+  provider that never sends `email_verified` never joins existing accounts.
+- Signing out ends the OpenCalendar session only, not the session at the provider.
+- **`OIDC_ONLY=true`**: the sign-in and sign-up pages show only the provider's button, and the
+  server refuses password sign-in and sign-up, email sign-in links, password resets and changes,
+  and Google/Microsoft sign-in. Team invitations tell people to sign in through the provider.
+  Verification links still mark an address verified but no longer sign anyone in. Existing
+  password accounts are reached through the provider once linked as above. Google and Microsoft
+  credentials stay usable for calendar connections.
 
 ## Coolify
 
