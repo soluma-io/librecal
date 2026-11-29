@@ -77,7 +77,8 @@ Two rules keep the instance manageable:
 ## Platform
 
 - **Who can create an account**: **Server default** follows the `SIGNUP_MODE` environment variable;
-  the other choices override it. The first account can always be created.
+  the other choices override it. The first account can always be created, and people who sign in
+  through the instance's single sign-on provider (`OIDC_*` variables) always get an account.
 - **Hide "Continue with Google/Microsoft"** hides a configured sign-in button. To turn a provider off
   completely, remove its credentials from the server environment.
 - **Home page headline and text**, and a **sign-in notice** shown above the sign-in and sign-up forms.

@@ -10,6 +10,8 @@ Set up your account and publish your booking page in a few minutes.
 
 Some instances are invite-only or have sign-ups turned off. In that case the sign-up page says **Sign-ups are closed**. On an invite-only instance, ask a team on it to invite your email address; then open the sign-in page, choose **Sign in with an email link instead**, enter the invited address and click **Email me a sign-in link** — the link creates your account.
 
+If your organization signs you in through its own login (single sign-on), the sign-in and sign-up pages show a **Sign in with …** button first. Click it and sign in there: the first time, it creates your account, even when sign-ups are otherwise closed. Some instances offer only that button.
+
 ## Verify your email
 
 After signing up with email and password you see **Check your email**. Open the email and click the verification link (it expires in 24 hours). You can't sign in with your password until your email is verified.

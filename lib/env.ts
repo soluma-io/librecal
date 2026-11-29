@@ -57,6 +57,35 @@ const baseSchema = z.object({
   MICROSOFT_CLIENT_ID: optionalString,
   MICROSOFT_CLIENT_SECRET: optionalString,
   MICROSOFT_TENANT_ID: z.preprocess(emptyToUndefined, z.string().default("common")),
+  /**
+   * AUTH-007: sign-in through one OpenID Connect provider, on only when issuer, client id and
+   * secret are all set. The issuer is the provider's base URL; discovery is read from
+   * `{OIDC_ISSUER}/.well-known/openid-configuration`.
+   */
+  OIDC_ISSUER: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .url()
+      .refine((value) => /^https?:\/\//i.test(value), "must be an http(s) URL")
+      .transform((value) => value.replace(/\/+$/, ""))
+      .optional(),
+  ),
+  OIDC_CLIENT_ID: optionalString,
+  OIDC_CLIENT_SECRET: optionalString,
+  /** Button label: "Sign in with {OIDC_NAME}". */
+  OIDC_NAME: z.preprocess(emptyToUndefined, z.string().trim().min(1).max(60).default("Single sign-on")),
+  /** Space-separated scopes to request. */
+  OIDC_SCOPES: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .default("openid email profile")
+      .transform((value) => [...new Set(value.split(/\s+/).filter(Boolean))])
+      .refine((scopes) => scopes.includes("openid"), "must include openid"),
+  ),
+  /** Only the OIDC provider signs people in: no passwords, email links or other providers. */
+  OIDC_ONLY: booleanish(false),
   ZOOM_CLIENT_ID: optionalString,
   ZOOM_CLIENT_SECRET: optionalString,
   JITSI_BASE_URL: z.preprocess(
@@ -146,6 +175,14 @@ const schema = baseSchema.superRefine((env, ctx) => {
   if (env.NODE_ENV === "production" && PLACEHOLDER_SECRET.test(env.AUTH_SECRET)) {
     ctx.addIssue({ code: "custom", path: ["AUTH_SECRET"], message: "still has the placeholder value from .env.example" });
   }
+  // The issuer's discovery document names the endpoints that receive the client secret.
+  if (env.NODE_ENV === "production" && env.OIDC_ISSUER && !/^https:\/\//i.test(env.OIDC_ISSUER)) {
+    ctx.addIssue({ code: "custom", path: ["OIDC_ISSUER"], message: "must use https in production" });
+  }
+  // Without a provider, OIDC_ONLY would leave no way to sign in at all.
+  if (env.OIDC_ONLY && !(env.OIDC_ISSUER && env.OIDC_CLIENT_ID && env.OIDC_CLIENT_SECRET)) {
+    ctx.addIssue({ code: "custom", path: ["OIDC_ONLY"], message: "needs OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET" });
+  }
 });
 
 type RawEnv = z.infer<typeof schema>;
@@ -153,6 +190,8 @@ type RawEnv = z.infer<typeof schema>;
 export type OAuthClient = { clientId: string; clientSecret: string };
 
 export type MeetingServer = { url: string; secret: string; name: string };
+/** The single sign-on provider (AUTH-007). `name` is the button label. */
+export type OidcProvider = OAuthClient & { issuer: string; name: string; scopes: string[] };
 
 export type Env = RawEnv & {
   oauth: {
@@ -162,6 +201,7 @@ export type Env = RawEnv & {
   };
   /** The own meeting server, or null when MEETING_SERVER_URL or MEETING_SERVER_SECRET is unset. */
   meetingServer: MeetingServer | null;
+  oidc: OidcProvider | null;
 };
 
 export class EnvValidationError extends Error {
@@ -187,6 +227,7 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
   }
   const env = result.data;
   const microsoft = pair(env.MICROSOFT_CLIENT_ID, env.MICROSOFT_CLIENT_SECRET);
+  const oidc = pair(env.OIDC_CLIENT_ID, env.OIDC_CLIENT_SECRET);
   return {
     ...env,
     oauth: {
@@ -198,6 +239,7 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
       env.MEETING_SERVER_URL && env.MEETING_SERVER_SECRET
         ? { url: env.MEETING_SERVER_URL, secret: env.MEETING_SERVER_SECRET, name: env.MEETING_SERVER_NAME }
         : null,
+    oidc: oidc && env.OIDC_ISSUER ? { ...oidc, issuer: env.OIDC_ISSUER, name: env.OIDC_NAME, scopes: env.OIDC_SCOPES } : null,
   };
 }
 
