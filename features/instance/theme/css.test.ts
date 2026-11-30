@@ -12,8 +12,16 @@ describe("themeCss", () => {
 
   it("overrides primary, its foreground and the focus ring per scheme", () => {
     const css = themeCss({ light: { primary: "#1d4ed8" }, dark: { primary: "#fde68a" } }, null);
-    expect(css).toContain(":root:not(.dark){--primary:#1d4ed8;--primary-foreground:#ffffff;--ring:#1d4ed8}");
-    expect(css).toContain(":root.dark{--primary:#fde68a;--primary-foreground:#0f172a;--ring:#fde68a}");
+    expect(css).toContain("{--primary:#1d4ed8;--primary-foreground:#ffffff;--ring:#1d4ed8}");
+    expect(css).toContain("{--primary:#fde68a;--primary-foreground:#0f172a;--ring:#fde68a}");
+  });
+
+  it("reaches the page root and elements that force a scheme, such as embeds with theme=dark", () => {
+    const css = themeCss({ light: { primary: "#1d4ed8" }, dark: { primary: "#fde68a" } }, null);
+    expect(css).toBe(
+      ":root:not(.dark),.light.light{--primary:#1d4ed8;--primary-foreground:#ffffff;--ring:#1d4ed8}\n" +
+        ".dark.dark{--primary:#fde68a;--primary-foreground:#0f172a;--ring:#fde68a}",
+    );
   });
 
   it("derives the highlight family from one color", () => {
@@ -24,8 +32,8 @@ describe("themeCss", () => {
 
   it("applies the radius to both schemes", () => {
     const css = themeCss({}, "1rem");
-    expect(css).toContain(":root:not(.dark){--radius:1rem}");
-    expect(css).toContain(":root.dark{--radius:1rem}");
+    expect(css).toContain(":root:not(.dark),.light.light{--radius:1rem}");
+    expect(css).toContain(".dark.dark{--radius:1rem}");
   });
 
   it("never lets a non-hex value into the stylesheet", () => {

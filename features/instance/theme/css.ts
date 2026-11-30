@@ -51,16 +51,19 @@ function paletteVars(palette: ThemePalette, scheme: Scheme): string[] {
 }
 
 /**
- * Instance theme as a stylesheet overriding the globals.css tokens. The doubled selectors beat
- * globals.css regardless of stylesheet order, while inline brand colors on booking pages (team,
- * user, embed `brand`) still win over both.
+ * Selectors per scheme: the page root, and any element that forces a scheme with a `.light` or
+ * `.dark` class (embeds with `theme=light|dark`), which globals.css would otherwise reset to the
+ * built-in palette. The doubled selectors beat globals.css regardless of stylesheet order, while
+ * inline brand colors on booking pages (team, user, embed `brand`) still win over both.
  */
+const SELECTORS: Record<Scheme, string> = { light: ":root:not(.dark),.light.light", dark: ".dark.dark" };
+
+/** Instance theme as a stylesheet overriding the globals.css tokens. */
 export function themeCss(theme: InstanceTheme, radius: Radius | null): string {
-  const light = [...paletteVars(theme.light ?? {}, "light"), ...(radius ? [`--radius:${radius}`] : [])];
-  const dark = paletteVars(theme.dark ?? {}, "dark");
   const rules: string[] = [];
-  if (light.length) rules.push(`:root:not(.dark){${light.join(";")}}`);
-  if (radius) rules.push(`:root.dark{--radius:${radius}}`);
-  if (dark.length) rules.push(`:root.dark{${dark.join(";")}}`);
+  for (const scheme of ["light", "dark"] as const) {
+    const vars = [...paletteVars(theme[scheme] ?? {}, scheme), ...(radius ? [`--radius:${radius}`] : [])];
+    if (vars.length) rules.push(`${SELECTORS[scheme]}{${vars.join(";")}}`);
+  }
   return rules.join("\n");
 }
