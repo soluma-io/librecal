@@ -4,6 +4,7 @@ import { createDatabase, type Database } from "@/db/client";
 import { createAuth } from "@/lib/auth/auth";
 import type { EmailRequest } from "@/lib/jobs/queues";
 import type { SignupMode } from "@/lib/auth/policy";
+import type { OidcSignIn } from "@/lib/auth/oidc-tokens";
 import type { OidcProvider } from "@/lib/env";
 
 export function testDatabase(): { db: Database; close: () => Promise<void>; url: string } {
@@ -19,7 +20,10 @@ export async function resetDatabase(db: Database): Promise<void> {
   );
 }
 
-export function testAuth(db: Database, overrides: { signupMode?: SignupMode; oidc?: OidcProvider; oidcOnly?: boolean } = {}) {
+export function testAuth(
+  db: Database,
+  overrides: { signupMode?: SignupMode; oidc?: OidcProvider; oidcOnly?: boolean; onOidcSignIn?: (signIn: OidcSignIn) => void } = {},
+) {
   const sent: EmailRequest[] = [];
   const auth = createAuth({
     db,
@@ -35,6 +39,7 @@ export function testAuth(db: Database, overrides: { signupMode?: SignupMode; oid
     sendEmail: async (payload) => {
       sent.push(payload);
     },
+    onOidcSignIn: overrides.onOidcSignIn,
   });
   return { auth, sent };
 }

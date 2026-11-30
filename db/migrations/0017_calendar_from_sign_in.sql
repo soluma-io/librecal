@@ -1,0 +1,1 @@
+ALTER TABLE "profile_settings" ADD COLUMN "calendar_from_sign_in" boolean DEFAULT true NOT NULL;

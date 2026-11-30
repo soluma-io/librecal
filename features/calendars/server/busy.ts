@@ -21,6 +21,7 @@ export const CACHE_TTL_MS: Record<ProviderId, number> = {
   zoom: 0,
   caldav: 5 * 60_000,
   ics_feed: 5 * 60_000,
+  oidc_caldav: 5 * 60_000,
 };
 
 /**

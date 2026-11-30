@@ -29,8 +29,10 @@ const PROVIDER_MARKS: Partial<Record<ConnectionView["provider"], string>> = { go
 const stripHash = (label: string) => label.replace(/ · [0-9a-f]{8}$/, "");
 
 /** Title, subtitle and logo mark for a connected account. */
-export function accountDisplay(conn: Pick<ConnectionView, "provider" | "providerName" | "label" | "calendars">): AccountDisplay {
+export function accountDisplay(conn: Pick<ConnectionView, "provider" | "providerName" | "viaSignIn" | "label" | "calendars">): AccountDisplay {
   const label = stripHash(conn.label);
+  // Calendars from the sign-in provider (INT-017): say where the connection comes from.
+  if (conn.viaSignIn) return { title: conn.providerName, subtitle: `${label} · connected when you sign in`, mark: conn.providerName.slice(0, 2) };
   if (conn.provider === "caldav") {
     const at = label.lastIndexOf("@");
     const user = at > 0 ? label.slice(0, at) : label;

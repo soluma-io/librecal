@@ -15,8 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { disconnectAction } from "../server/actions";
 
-/** Ghost "Disconnect" button with an AlertDialog confirmation. */
-export function DisconnectButton({ credentialId, name }: { credentialId: string; name: string }) {
+/** Ghost "Disconnect" button with an AlertDialog confirmation; `note` adds to the explanation. */
+export function DisconnectButton({ credentialId, name, note }: { credentialId: string; name: string; note?: string }) {
   const [pending, startTransition] = useTransition();
   return (
     <AlertDialog>
@@ -28,7 +28,9 @@ export function DisconnectButton({ credentialId, name }: { credentialId: string;
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Disconnect {name}?</AlertDialogTitle>
-          <AlertDialogDescription>Its calendars stop blocking your slots and new bookings are no longer added to them.</AlertDialogDescription>
+          <AlertDialogDescription>
+            Its calendars stop blocking your slots and new bookings are no longer added to them.{note && ` ${note}`}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel className="h-10 rounded-md">Cancel</AlertDialogCancel>

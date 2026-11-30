@@ -17,6 +17,7 @@ const conn = (over: Partial<ConnectionView> = {}): ConnectionView => ({
   provider: "caldav",
   providerName: "CalDAV (iCloud, Fastmail, Nextcloud…)",
   label: "erin@caldav.icloud.com · 1a2b3c4d",
+  viaSignIn: false,
   invalid: false,
   lastError: null,
   calendars: [],
@@ -27,6 +28,11 @@ describe("accountDisplay", () => {
   it("names well-known CalDAV hosts and drops the label hash", () => {
     expect(accountDisplay(conn())).toEqual({ title: "iCloud", subtitle: "erin · CalDAV", mark: "iC" });
     expect(accountDisplay(conn({ label: "me@cloud.nextcloud.example.org · 0f0f0f0f" })).title).toBe("Nextcloud");
+  });
+
+  it("says that calendars from the sign-in provider come from signing in (INT-017)", () => {
+    const fromSignIn = conn({ provider: "oidc_caldav", providerName: "Acme ID calendar", viaSignIn: true, label: "erin@acme.test" });
+    expect(accountDisplay(fromSignIn)).toEqual({ title: "Acme ID calendar", subtitle: "erin@acme.test · connected when you sign in", mark: "Ac" });
   });
 
   it("falls back to the host for other CalDAV servers", () => {

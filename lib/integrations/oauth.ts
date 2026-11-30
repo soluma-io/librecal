@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { IntegrationError, kindForStatus } from "./errors";
-import type { FetchLike, OAuthConfig, OAuthCredential } from "./types";
+import type { FetchLike, OAuthConfig, OAuthCredential, TokenEndpoint } from "./types";
 
 /** OAuth 2.0 authorization code flow with PKCE, shared by Google, Microsoft and Zoom. */
 
@@ -37,7 +37,7 @@ const tokenResponse = z.object({
 
 type Client = { clientId: string; clientSecret: string };
 
-async function tokenRequest(fetch: FetchLike, config: OAuthConfig, client: Client, form: Record<string, string>) {
+async function tokenRequest(fetch: FetchLike, config: TokenEndpoint, client: Client, form: Record<string, string>) {
   const headers: Record<string, string> = { "content-type": "application/x-www-form-urlencoded", accept: "application/json" };
   const body = new URLSearchParams(form);
   if (config.clientAuth === "basic") {
@@ -60,7 +60,7 @@ async function tokenRequest(fetch: FetchLike, config: OAuthConfig, client: Clien
 
 export async function exchangeCode(
   fetch: FetchLike,
-  config: OAuthConfig,
+  config: TokenEndpoint,
   client: Client,
   params: { code: string; codeVerifier: string; redirectUri: string; now: number },
 ): Promise<OAuthCredential> {
@@ -80,7 +80,7 @@ export async function exchangeCode(
 
 export async function refreshAccessToken(
   fetch: FetchLike,
-  config: OAuthConfig,
+  config: TokenEndpoint,
   client: Client,
   credential: OAuthCredential,
   now: number,

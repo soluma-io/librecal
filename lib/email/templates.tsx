@@ -295,13 +295,17 @@ function build(input: EmailTemplateInput, b: EmailBranding): { subject: string; 
     }
     case "integration-error":
       return {
-        subject: `Reconnect ${input.props.provider} to keep your calendar in sync`,
+        subject: input.props.signInWith
+          ? `Sign in again to reconnect ${input.props.provider}`
+          : `Reconnect ${input.props.provider} to keep your calendar in sync`,
         element: (
           <ActionEmail
             branding={b}
             preview={`${input.props.provider} stopped working`}
             heading={`Hi ${input.props.name}`}
-            intro={`${b.appName} can no longer access your ${input.props.provider} account (${input.props.account}). Until you reconnect it, new bookings won’t appear in that calendar and its events won’t block your availability.`}
+            intro={`${b.appName} can no longer access your ${input.props.provider} account (${input.props.account}). Until you reconnect it, new bookings won’t appear in that calendar and its events won’t block your availability.${
+              input.props.signInWith ? ` Signing in to ${b.appName} with ${input.props.signInWith} again reconnects it.` : ""
+            }`}
             cta="Reconnect"
             url={input.props.url}
             note="Bookings keep working in the meantime."

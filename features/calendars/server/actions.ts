@@ -12,6 +12,7 @@ import { ICS_FEED_CALENDAR_ID } from "@/lib/integrations/caldav";
 import { getProvider } from "@/lib/integrations/registry";
 import { ConnectionError, connectAccount, disconnectAccount, setConflictCheck, setDestination } from "./connections";
 import { getIntegrationDeps } from "./runtime";
+import { turnOnCalendarFromSignIn } from "./sign-in";
 
 const MESSAGES: Record<string, string> = {
   auth: "The server rejected these credentials. Check the username and (app-specific) password.",
@@ -98,6 +99,15 @@ export async function setDestinationAction(calendarId: string): Promise<void> {
     if (!(e instanceof ConnectionError)) throw e;
   });
   revalidatePath("/settings/calendars");
+}
+
+/**
+ * Turns calendars from the sign-in provider back on (INT-017) after the person removed them. The
+ * page then sends them through sign-in, which connects the calendars.
+ */
+export async function turnOnCalendarFromSignInAction(): Promise<void> {
+  const user = await requireUser();
+  await turnOnCalendarFromSignIn(getDb(), user.id);
 }
 
 export async function disconnectAction(credentialId: string): Promise<void> {

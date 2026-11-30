@@ -3,12 +3,14 @@ import { z } from "zod";
 import { buildIcs } from "@/lib/ics";
 import { ensureOk, IntegrationError, toIntegrationError } from "./errors";
 import { busyFromIcs } from "./ical";
-import type { CalendarAdapter, CalendarEventInput, ProviderContext, ProviderDefinition } from "./types";
+import type { CalendarAdapter, CalendarEventInput, FetchLike, ProviderContext, ProviderDefinition } from "./types";
 
 /**
  * Generic CalDAV (INT-004): iCloud, Fastmail, Nextcloud and any RFC 4791 server.
- * Every request goes through the context's SSRF-safe fetch. Busy times are read with a
- * calendar-query + local recurrence expansion (free-busy-query isn't supported by iCloud).
+ * Every request goes through the context's fetch (SSRF-safe for user-supplied servers). Busy
+ * times are read with a calendar-query + local recurrence expansion (free-busy-query isn't
+ * supported by iCloud). The same adapter serves the sign-in provider's CalDAV server with an
+ * OAuth access token (INT-017, `oidc-caldav.ts`): only how the account is reached differs.
  */
 
 export const caldavCredentialSchema = z.object({
@@ -20,16 +22,32 @@ export type CaldavCredential = z.infer<typeof caldavCredentialSchema>;
 
 export { CALDAV_PRESETS } from "./caldav-presets";
 
-type Ctx = ProviderContext<CaldavCredential>;
+/** How a CalDAV account is reached: its server and the `Authorization` to send. */
+export type DavAccess = {
+  serverUrl: string;
+  auth: { type: "basic"; username: string; password: string } | { type: "bearer"; token: string };
+  /**
+   * Refuse requests to any other origin than `serverUrl`'s, e.g. calendar URLs or redirects the
+   * server names elsewhere: a bearer token is then only ever sent to the configured server.
+   */
+  sameOriginOnly?: boolean;
+};
 
-async function client(ctx: Ctx) {
+function pinnedFetch(fetch: FetchLike, serverUrl: string): FetchLike {
+  const origin = new URL(serverUrl).origin;
+  return (url, init) =>
+    new URL(url).origin === origin ? fetch(url, init) : Promise.reject(new IntegrationError("invalid", "CalDAV server named another host"));
+}
+
+async function client(access: DavAccess, fetch: FetchLike) {
   try {
     return await createDAVClient({
-      serverUrl: ctx.credential.serverUrl,
-      credentials: { username: ctx.credential.username, password: ctx.credential.password },
-      authMethod: "Basic",
+      serverUrl: access.serverUrl,
+      ...(access.auth.type === "basic"
+        ? { credentials: { username: access.auth.username, password: access.auth.password }, authMethod: "Basic" as const }
+        : { credentials: { accessToken: access.auth.token }, authMethod: "Bearer" as const }),
       defaultAccountType: "caldav",
-      fetch: ctx.fetch as typeof globalThis.fetch,
+      fetch: (access.sameOriginOnly ? pinnedFetch(fetch, access.serverUrl) : fetch) as typeof globalThis.fetch,
     });
   } catch (error) {
     throw mapDavError(error, "CalDAV login");
@@ -64,79 +82,89 @@ function toIcs(e: CalendarEventInput): string {
   });
 }
 
-export const caldavCalendar: CalendarAdapter<CaldavCredential> = {
-  async listCalendars(ctx) {
-    const dav = await client(ctx);
-    try {
-      const calendars = await dav.fetchCalendars();
-      return calendars
-        .filter((c) => !c.components || c.components.includes("VEVENT"))
-        .map((c) => ({
-          externalId: c.url,
-          name: typeof c.displayName === "string" && c.displayName ? c.displayName : new URL(c.url).pathname,
-          color: c.calendarColor,
-          readOnly: false,
-        }));
-    } catch (error) {
-      throw mapDavError(error, "CalDAV list calendars");
-    }
-  },
-
-  async getBusy(ctx, calendarIds, range) {
-    const dav = await client(ctx);
-    const out: Record<string, ReturnType<typeof busyFromIcs>> = {};
-    for (const url of calendarIds) {
+/** A CalDAV calendar adapter for credentials of type C; `access` says how to reach the account. */
+export function davCalendar<C>(access: (ctx: ProviderContext<C>) => DavAccess): CalendarAdapter<C> {
+  const connect = (ctx: ProviderContext<C>) => client(access(ctx), ctx.fetch);
+  const adapter: CalendarAdapter<C> = {
+    async listCalendars(ctx) {
+      const dav = await connect(ctx);
       try {
-        const objects = await dav.fetchCalendarObjects({
-          calendar: calendarRef(url),
-          timeRange: { start: new Date(range.start).toISOString(), end: new Date(range.end).toISOString() },
-        });
-        const data = objects.map((o) => o.data).filter((d): d is string => typeof d === "string" && d.includes("BEGIN:VCALENDAR"));
-        out[url] = data.length ? busyFromIcs(data, range, range.timeZone) : [];
+        const calendars = await dav.fetchCalendars();
+        return calendars
+          .filter((c) => !c.components || c.components.includes("VEVENT"))
+          .map((c) => ({
+            externalId: c.url,
+            name: typeof c.displayName === "string" && c.displayName ? c.displayName : new URL(c.url).pathname,
+            color: c.calendarColor,
+            readOnly: false,
+          }));
       } catch (error) {
-        throw mapDavError(error, "CalDAV calendar-query");
+        throw mapDavError(error, "CalDAV list calendars");
       }
-    }
-    return out;
-  },
+    },
 
-  async createEvent(ctx, calendarId, e) {
-    const dav = await client(ctx);
-    const url = objectUrl(calendarId, e.uid);
-    let res: Response;
-    try {
-      res = await dav.createCalendarObject({ calendar: calendarRef(calendarId), filename: `${encodeURIComponent(e.uid)}.ics`, iCalString: toIcs(e) });
-    } catch (error) {
-      throw mapDavError(error, "CalDAV create");
-    }
-    // 412: the object already exists (a retried create) – update it instead.
-    if (res.status === 412) return this.updateEvent!(ctx, calendarId, url, e);
-    await ensureOk(res, "CalDAV create");
-    return { externalId: url };
-  },
+    async getBusy(ctx, calendarIds, range) {
+      const dav = await connect(ctx);
+      const out: Record<string, ReturnType<typeof busyFromIcs>> = {};
+      for (const url of calendarIds) {
+        try {
+          const objects = await dav.fetchCalendarObjects({
+            calendar: calendarRef(url),
+            timeRange: { start: new Date(range.start).toISOString(), end: new Date(range.end).toISOString() },
+          });
+          const data = objects.map((o) => o.data).filter((d): d is string => typeof d === "string" && d.includes("BEGIN:VCALENDAR"));
+          out[url] = data.length ? busyFromIcs(data, range, range.timeZone) : [];
+        } catch (error) {
+          throw mapDavError(error, "CalDAV calendar-query");
+        }
+      }
+      return out;
+    },
 
-  async updateEvent(ctx, _calendarId, externalId, e) {
-    const dav = await client(ctx);
-    try {
-      await ensureOk(await dav.updateCalendarObject({ calendarObject: { url: externalId, data: toIcs(e) } }), "CalDAV update");
-    } catch (error) {
-      throw mapDavError(error, "CalDAV update");
-    }
-    return { externalId };
-  },
+    async createEvent(ctx, calendarId, e) {
+      const dav = await connect(ctx);
+      const url = objectUrl(calendarId, e.uid);
+      let res: Response;
+      try {
+        res = await dav.createCalendarObject({ calendar: calendarRef(calendarId), filename: `${encodeURIComponent(e.uid)}.ics`, iCalString: toIcs(e) });
+      } catch (error) {
+        throw mapDavError(error, "CalDAV create");
+      }
+      // 412: the object already exists (a retried create) – update it instead.
+      if (res.status === 412) return adapter.updateEvent!(ctx, calendarId, url, e);
+      await ensureOk(res, "CalDAV create");
+      return { externalId: url };
+    },
 
-  async deleteEvent(ctx, _calendarId, externalId) {
-    const dav = await client(ctx);
-    let res: Response;
-    try {
-      res = await dav.deleteCalendarObject({ calendarObject: { url: externalId } });
-    } catch (error) {
-      throw mapDavError(error, "CalDAV delete");
-    }
-    if (res.status === 404) return;
-    await ensureOk(res, "CalDAV delete");
-  },
-};
+    async updateEvent(ctx, _calendarId, externalId, e) {
+      const dav = await connect(ctx);
+      try {
+        await ensureOk(await dav.updateCalendarObject({ calendarObject: { url: externalId, data: toIcs(e) } }), "CalDAV update");
+      } catch (error) {
+        throw mapDavError(error, "CalDAV update");
+      }
+      return { externalId };
+    },
+
+    async deleteEvent(ctx, _calendarId, externalId) {
+      const dav = await connect(ctx);
+      let res: Response;
+      try {
+        res = await dav.deleteCalendarObject({ calendarObject: { url: externalId } });
+      } catch (error) {
+        throw mapDavError(error, "CalDAV delete");
+      }
+      if (res.status === 404) return;
+      await ensureOk(res, "CalDAV delete");
+    },
+  };
+  return adapter;
+}
+
+export const caldavCalendar = davCalendar<CaldavCredential>(({ credential }) => ({
+  serverUrl: credential.serverUrl,
+  auth: { type: "basic", username: credential.username, password: credential.password },
+}));
 
 export const caldav: ProviderDefinition<CaldavCredential> = {
   id: "caldav",

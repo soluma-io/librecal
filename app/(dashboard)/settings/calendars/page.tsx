@@ -7,7 +7,9 @@ import { getDb } from "@/db/client";
 import { CalendarAccounts } from "@/features/calendars/components/calendar-accounts";
 import { ConnectMenu, ConnectProvider, ConnectStatus, ConnectTiles } from "@/features/calendars/components/connect-section";
 import { calendarsSummary, plural } from "@/features/calendars/components/display";
+import { SignInCalendarCard, SignInConnectingNotice } from "@/features/calendars/components/sign-in-calendar";
 import { listConnections } from "@/features/calendars/server/connections";
+import { calendarFromSignInOffer } from "@/features/calendars/server/sign-in";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 import { listProviders } from "@/lib/integrations/registry";
@@ -37,8 +39,11 @@ export default async function CalendarsPage({ searchParams }: PageProps<"/settin
   const user = await requireUser();
   const env = getEnv();
   const params = await searchParams;
-  const connections = await listConnections(getDb(), user.id);
-  const oauthProviders = listProviders(env).filter(({ provider }) => provider.auth === "oauth2");
+  const [connections, signInOffer] = await Promise.all([listConnections(getDb(), user.id, env), calendarFromSignInOffer(getDb(), env, user.id)]);
+  // Calendars from the sign-in provider (INT-017) come from signing in, not from "Connect".
+  const oauthProviders = listProviders(env).filter(({ provider }) => provider.auth === "oauth2" && !provider.viaSignIn);
+  const signInName = env.oidc?.name ?? "";
+  const backFromSignIn = params.connected === "oidc_caldav" && Boolean(env.oidc?.caldavUrl);
   const isAdmin = user.role === "admin";
   const summary = calendarsSummary(connections);
   const oauthTiles = oauthProviders
@@ -53,7 +58,8 @@ export default async function CalendarsPage({ searchParams }: PageProps<"/settin
           description="Busy times in these calendars block your slots, and new bookings are written to one of them."
           actions={<ConnectMenu oauth={oauthTiles} />}
         />
-        {typeof params.connected === "string" && (
+        {backFromSignIn && <SignInConnectingNotice name={signInName} connected={connections.some((c) => c.viaSignIn)} />}
+        {typeof params.connected === "string" && !backFromSignIn && (
           <Alert variant="success">
             <AlertDescription>Connected.</AlertDescription>
           </Alert>
@@ -84,6 +90,8 @@ export default async function CalendarsPage({ searchParams }: PageProps<"/settin
             <CalendarAccounts connections={connections} oauthProviders={oauthProviders.map(({ provider }) => provider.id)} />
           </>
         )}
+
+        {signInOffer && <SignInCalendarCard name={signInName} offer={signInOffer} />}
 
         <section id="connect" aria-labelledby="connect-title" className="flex scroll-mt-6 flex-col gap-3">
           <h2 id="connect-title" className="text-base font-semibold">

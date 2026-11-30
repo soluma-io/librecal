@@ -10,6 +10,11 @@ export interface ProviderContext<C> {
   fetch: FetchLike;
   /** Persists a refreshed credential (OAuth token rotation). */
   saveCredential(next: C): Promise<void>;
+  /**
+   * Instance configuration, set by the integration layer. Read by providers whose server the
+   * operator configures instead of storing it with the credential (INT-017).
+   */
+  env?: Env;
 }
 
 export interface ExternalCalendar {
@@ -119,13 +124,28 @@ export type OAuthCredential = {
   scope?: string;
 };
 
-export type ProviderId = "google" | "microsoft" | "caldav" | "ics_feed" | "zoom";
+/** Where and how a refresh token is exchanged. */
+export type TokenEndpoint = Pick<OAuthConfig, "tokenUrl" | "clientAuth">;
+
+export type ProviderId = "google" | "microsoft" | "caldav" | "ics_feed" | "zoom" | "oidc_caldav";
 
 export interface ProviderDefinition<C = unknown> {
   id: ProviderId;
   name: string;
+  /** Name shown to people when it depends on the instance's configuration; else `name`. */
+  displayName?(env: Env): string;
   auth: "oauth2" | "caldav" | "ics_url";
   oauth?: OAuthConfig;
+  /**
+   * Token endpoint that is only known at runtime (e.g. from OpenID Connect discovery). Providers
+   * without it refresh at `oauth.tokenUrl`.
+   */
+  tokenEndpoint?(env: Env, fetch: FetchLike): Promise<TokenEndpoint>;
+  /**
+   * Connected by signing in, with the sign-in's tokens (INT-017): not offered under "Connect", and
+   * signing in again reconnects it.
+   */
+  viaSignIn?: boolean;
   /** Env holding the OAuth client, or null when the provider is not configured (INT-013). */
   client?(env: Env): { clientId: string; clientSecret: string } | null;
   /** Admin hint shown when the provider is not configured. */

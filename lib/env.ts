@@ -86,6 +86,19 @@ const baseSchema = z.object({
   ),
   /** Only the OIDC provider signs people in: no passwords, email links or other providers. */
   OIDC_ONLY: booleanish(false),
+  /**
+   * INT-017: the provider's CalDAV server (its root or a base that serves /.well-known/caldav).
+   * With it, every OIDC sign-in also connects the person's calendars there, using the sign-in's
+   * OAuth tokens. Kept as given (a CalDAV root may need its trailing slash).
+   */
+  OIDC_CALDAV_URL: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .url()
+      .refine((value) => /^https?:\/\//i.test(value), "must be an http(s) URL")
+      .optional(),
+  ),
   ZOOM_CLIENT_ID: optionalString,
   ZOOM_CLIENT_SECRET: optionalString,
   JITSI_BASE_URL: z.preprocess(
@@ -179,9 +192,27 @@ const schema = baseSchema.superRefine((env, ctx) => {
   if (env.NODE_ENV === "production" && env.OIDC_ISSUER && !/^https:\/\//i.test(env.OIDC_ISSUER)) {
     ctx.addIssue({ code: "custom", path: ["OIDC_ISSUER"], message: "must use https in production" });
   }
+  const oidcConfigured = Boolean(env.OIDC_ISSUER && env.OIDC_CLIENT_ID && env.OIDC_CLIENT_SECRET);
   // Without a provider, OIDC_ONLY would leave no way to sign in at all.
-  if (env.OIDC_ONLY && !(env.OIDC_ISSUER && env.OIDC_CLIENT_ID && env.OIDC_CLIENT_SECRET)) {
+  if (env.OIDC_ONLY && !oidcConfigured) {
     ctx.addIssue({ code: "custom", path: ["OIDC_ONLY"], message: "needs OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET" });
+  }
+  if (env.OIDC_CALDAV_URL) {
+    // The calendar connection outlives the sign-in only with a refresh token (INT-017).
+    if (!oidcConfigured) {
+      ctx.addIssue({ code: "custom", path: ["OIDC_CALDAV_URL"], message: "needs OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET" });
+    } else if (!env.OIDC_SCOPES.includes("offline_access")) {
+      // Reported on OIDC_CALDAV_URL: OIDC_SCOPES may be unset (its default), which would read "is required".
+      ctx.addIssue({
+        code: "custom",
+        path: ["OIDC_CALDAV_URL"],
+        message: "needs offline_access in OIDC_SCOPES, next to a scope that grants calendar access at your provider",
+      });
+    }
+    // Access tokens travel to it; plain http only where private-network integrations are allowed.
+    if (env.NODE_ENV === "production" && !/^https:\/\//i.test(env.OIDC_CALDAV_URL) && !env.ALLOW_PRIVATE_NETWORK_INTEGRATIONS) {
+      ctx.addIssue({ code: "custom", path: ["OIDC_CALDAV_URL"], message: "must use https in production (unless ALLOW_PRIVATE_NETWORK_INTEGRATIONS=true)" });
+    }
   }
 });
 
@@ -190,8 +221,11 @@ type RawEnv = z.infer<typeof schema>;
 export type OAuthClient = { clientId: string; clientSecret: string };
 
 export type MeetingServer = { url: string; secret: string; name: string };
-/** The single sign-on provider (AUTH-007). `name` is the button label. */
-export type OidcProvider = OAuthClient & { issuer: string; name: string; scopes: string[] };
+/**
+ * The single sign-on provider (AUTH-007). `name` is the button label. `caldavUrl` (INT-017): its
+ * CalDAV server, set when sign-ins also connect the person's calendars there.
+ */
+export type OidcProvider = OAuthClient & { issuer: string; name: string; scopes: string[]; caldavUrl?: string };
 
 export type Env = RawEnv & {
   oauth: {
@@ -239,7 +273,16 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
       env.MEETING_SERVER_URL && env.MEETING_SERVER_SECRET
         ? { url: env.MEETING_SERVER_URL, secret: env.MEETING_SERVER_SECRET, name: env.MEETING_SERVER_NAME }
         : null,
-    oidc: oidc && env.OIDC_ISSUER ? { ...oidc, issuer: env.OIDC_ISSUER, name: env.OIDC_NAME, scopes: env.OIDC_SCOPES } : null,
+    oidc:
+      oidc && env.OIDC_ISSUER
+        ? {
+            ...oidc,
+            issuer: env.OIDC_ISSUER,
+            name: env.OIDC_NAME,
+            scopes: env.OIDC_SCOPES,
+            ...(env.OIDC_CALDAV_URL && { caldavUrl: env.OIDC_CALDAV_URL }),
+          }
+        : null,
   };
 }
 

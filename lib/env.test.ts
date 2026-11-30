@@ -150,6 +150,32 @@ describe("parseEnv", () => {
       expect(() => parseEnv({ ...base, ...oidc, OIDC_CLIENT_SECRET: "", OIDC_ONLY: "1" })).toThrow(/OIDC_ONLY/);
       expect(() => parseEnv({ ...base, ...oidc, OIDC_ONLY: "yes" })).toThrow(/OIDC_ONLY/);
     });
+
+    describe("calendars from the sign-in provider (INT-017)", () => {
+      const scopes = { OIDC_SCOPES: "openid email profile offline_access urn:ietf:params:oauth:scope:calendars" };
+
+      it("adds the CalDAV URL to the provider, kept as given", () => {
+        const env = parseEnv({ ...base, ...oidc, ...scopes, OIDC_CALDAV_URL: "https://mail.example.com/dav/cal/" });
+        expect(env.oidc?.caldavUrl).toBe("https://mail.example.com/dav/cal/");
+        expect(parseEnv({ ...base, ...oidc }).oidc?.caldavUrl).toBeUndefined();
+        expect(parseEnv({ ...base, ...oidc, OIDC_CALDAV_URL: "" }).oidc?.caldavUrl).toBeUndefined();
+      });
+
+      it("needs the provider and offline_access", () => {
+        const url = { OIDC_CALDAV_URL: "https://mail.example.com/dav/cal" };
+        expect(() => parseEnv({ ...base, ...scopes, ...url })).toThrow(/OIDC_CALDAV_URL needs OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET/);
+        expect(() => parseEnv({ ...base, ...oidc, ...url })).toThrow(/OIDC_CALDAV_URL needs offline_access in OIDC_SCOPES/);
+        expect(() => parseEnv({ ...base, ...oidc, ...url, OIDC_SCOPES: "openid email" })).toThrow(/offline_access/);
+        expect(() => parseEnv({ ...base, ...oidc, ...scopes, OIDC_CALDAV_URL: "mail.example.com/dav" })).toThrow(/OIDC_CALDAV_URL/);
+      });
+
+      it("requires https in production unless private-network integrations are allowed", () => {
+        const prodKey = Buffer.from(Array.from({ length: 32 }, (_, i) => i)).toString("base64");
+        const prod = { ...base, ...oidc, ...scopes, NODE_ENV: "production", ENCRYPTION_KEY: prodKey, OIDC_CALDAV_URL: "http://mail:8080/dav/cal" };
+        expect(() => parseEnv(prod)).toThrow(/OIDC_CALDAV_URL must use https in production/);
+        expect(parseEnv({ ...prod, ALLOW_PRIVATE_NETWORK_INTEGRATIONS: "true" }).oidc?.caldavUrl).toBe("http://mail:8080/dav/cal");
+      });
+    });
   });
 
   it("rejects an unknown signup mode", () => {

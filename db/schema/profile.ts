@@ -14,6 +14,11 @@ export const profileSettings = pgTable("profile_settings", {
   theme: themePreference("theme").notNull().default("system"),
   /** TEAM-009: others may book this user in a dynamic group link (/a+b). Off until they opt in. */
   allowDynamicGroup: boolean("allow_dynamic_group").notNull().default(false),
+  /**
+   * INT-017: signing in through the OIDC provider connects its calendars. False once the person
+   * removed that connection, so later sign-ins don't bring it back; they can turn it on again.
+   */
+  calendarFromSignIn: boolean("calendar_from_sign_in").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()

@@ -83,7 +83,8 @@ export const emailContent = z.discriminatedUnion("template", [
   }),
   z.object({
     template: z.literal("integration-error"),
-    props: z.object({ name, provider: z.string().max(100), account: z.string().max(300), url }),
+    /** `signInWith`: the connection comes from signing in (INT-017); signing in again with it reconnects. */
+    props: z.object({ name, provider: z.string().max(100), account: z.string().max(300), url, signInWith: name.optional() }),
   }),
   z.object({
     /** BKG-010: the host asks the booker to pick a new time; the booking stays until they do. */

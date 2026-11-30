@@ -11,10 +11,11 @@ import { loadInstanceSettings } from "@/features/instance/server/service";
 import * as schema from "@/db/schema";
 import type { Env, OidcProvider } from "@/lib/env";
 import type { EmailRequest } from "@/lib/jobs/queues";
-import { logger } from "@/lib/logger";
+import { errorSummary, logger } from "@/lib/logger";
 import { promoteIfNoAdmin } from "./admin";
 import { clearFailedLogins, hitAccountLimit, releaseLatestAttempt, reserveSignInAttempt } from "./lockout";
 import { isOidcCallback, isOidcIdTokenSignIn, OIDC_PROVIDER_ID, oidcProfileToUser, refusedWhenOidcOnly } from "./oidc";
+import { type OidcSignIn, takeOidcTokens, withholdOidcTokens } from "./oidc-tokens";
 import { decideSignup } from "./policy";
 
 export type SendEmail = (request: EmailRequest) => Promise<void>;
@@ -23,6 +24,12 @@ export type AuthDeps = {
   db: Database;
   env: Pick<Env, "APP_URL" | "AUTH_SECRET" | "SIGNUP_MODE" | "TRUSTED_PROXIES" | "oauth" | "oidc" | "OIDC_ONLY">;
   sendEmail: SendEmail;
+  /**
+   * INT-017, with OIDC_CALDAV_URL set: receives each successful OIDC sign-in's tokens, after the
+   * sign-in. Must only schedule its work (the response doesn't wait) and is never allowed to
+   * fail the sign-in.
+   */
+  onOidcSignIn?: (signIn: OidcSignIn) => void;
 };
 
 const SIGN_IN_EMAIL = "/sign-in/email";
@@ -83,7 +90,7 @@ async function newUserDefaults(db: Database): Promise<{ timeZone?: string; weekS
   };
 }
 
-export function createAuth({ db, env, sendEmail }: AuthDeps) {
+export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
   const socialProviders = {
     ...(env.oauth.google && { google: { ...env.oauth.google, prompt: "select_account" as const } }),
     ...(env.oauth.microsoft && { microsoft: env.oauth.microsoft }),
@@ -202,6 +209,14 @@ export function createAuth({ db, env, sendEmail }: AuthDeps) {
           },
         },
       },
+      // INT-017: the sign-in's OAuth tokens go to the calendar credential; Better Auth keeps none
+      // (see lib/auth/oidc-tokens.ts). Off without OIDC_CALDAV_URL: tokens are stored as before.
+      ...(env.oidc?.caldavUrl && {
+        account: {
+          create: { before: async (account, context) => withholdOidcTokens(account, context) },
+          update: { before: async (account, context) => withholdOidcTokens(account, context) },
+        },
+      }),
       session: {
         create: {
           // Disabled accounts can't obtain a session through any sign-in method.
@@ -248,6 +263,18 @@ export function createAuth({ db, env, sendEmail }: AuthDeps) {
         }
       }),
       after: createAuthMiddleware(async (ctx) => {
+        if (isOidcCallback(ctx)) {
+          // Only a completed sign-in has a new session; failed ones drop the withheld tokens.
+          const tokens = takeOidcTokens(ctx.context);
+          const session = ctx.context.newSession;
+          if (!tokens || !session || !onOidcSignIn) return;
+          try {
+            onOidcSignIn({ userId: session.user.id, tokens });
+          } catch (error) {
+            logger.error("auth.oidc_sign_in_handoff_failed", errorSummary(error));
+          }
+          return;
+        }
         if (ctx.path !== SIGN_IN_EMAIL) return;
         const email = bodyEmail(ctx.body);
         if (!email) return;

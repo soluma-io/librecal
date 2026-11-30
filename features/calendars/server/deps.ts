@@ -3,6 +3,7 @@ import type { Database } from "@/db/client";
 import { user } from "@/db/schema";
 import type { Cipher } from "@/lib/crypto/encryption";
 import type { Env } from "@/lib/env";
+import { providerDisplayName } from "@/lib/integrations/registry";
 import type { EmailRequest } from "@/lib/jobs/queues";
 import { defaultFetchFor, type IntegrationDeps } from "./credentials";
 
@@ -25,10 +26,17 @@ export function createIntegrationDeps(input: {
     async onCredentialInvalid({ userId, provider, label }) {
       const [owner] = await input.db.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, userId));
       if (!owner) return;
+      const signInWith = provider.viaSignIn ? input.env.oidc?.name : undefined;
       await input.sendEmail({
         to: owner.email,
         template: "integration-error",
-        props: { name: owner.name, provider: provider.name, account: label, url: `${input.env.APP_URL}/settings/calendars` },
+        props: {
+          name: owner.name,
+          provider: providerDisplayName(provider, input.env),
+          account: label,
+          url: `${input.env.APP_URL}/settings/calendars`,
+          ...(signInWith && { signInWith }),
+        },
       });
     },
   };

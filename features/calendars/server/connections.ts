@@ -1,12 +1,13 @@
 import { personalOf } from "@/features/event-types/server/service";
 import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { connectedCalendar, credential, destinationCalendar, eventType, eventTypeConflictCalendar } from "@/db/schema";
-import { getProvider } from "@/lib/integrations/registry";
+import { connectedCalendar, credential, destinationCalendar, eventType, eventTypeConflictCalendar, profileSettings } from "@/db/schema";
+import type { Env } from "@/lib/env";
+import { getProvider, isProviderId, providerDisplayName } from "@/lib/integrations/registry";
 import type { ProviderDefinition, ProviderId } from "@/lib/integrations/types";
 import { newId } from "@/lib/ids";
 import { logger } from "@/lib/logger";
-import { decryptCredential, type IntegrationDeps, withCredential } from "./credentials";
+import { credentialLock, decryptCredential, type IntegrationDeps, withCredential } from "./credentials";
 
 export class ConnectionError extends Error {
   constructor(public readonly code: "NOT_FOUND" | "READ_ONLY" | "NO_CALENDARS") {
@@ -23,6 +24,7 @@ type ListedCalendar = Awaited<ReturnType<NonNullable<ProviderDefinition<unknown>
  */
 async function reconcileCalendars(deps: IntegrationDeps, credentialId: string, calendars: readonly ListedCalendar[]): Promise<void> {
   const [row] = await deps.db.select().from(credential).where(eq(credential.id, credentialId));
+  if (!row) return; // removed meanwhile
   const provider = getProvider(row.provider);
   if (provider.calendar && calendars.length === 0) {
     logger.warn("calendar.list_empty", { credentialId, provider: row.provider });
@@ -70,45 +72,86 @@ export async function syncCalendarList(deps: IntegrationDeps, credentialId: stri
 async function verifyPayload(deps: IntegrationDeps, provider: ProviderDefinition<unknown>, payload: unknown): Promise<ListedCalendar[]> {
   if (!provider.calendar) return [];
   // Freshly issued tokens need no refresh, so there is nothing to save here.
-  const calendars = await provider.calendar.listCalendars({ credential: payload, fetch: deps.fetchFor(provider), saveCredential: async () => undefined });
+  const calendars = await provider.calendar.listCalendars({
+    credential: payload,
+    fetch: deps.fetchFor(provider),
+    saveCredential: async () => undefined,
+    env: deps.env,
+  });
   if (calendars.length === 0) throw new ConnectionError("NO_CALENDARS");
   return calendars;
 }
 
+type ConnectInput = {
+  userId: string;
+  provider: ProviderDefinition<unknown>;
+  label: string;
+  payload: unknown;
+  /**
+   * Replace an existing connection's payload before verifying (INT-017): tokens from a sign-in
+   * are the newest of a rotating pair and must be kept even when listing fails right now. A new
+   * connection is still created only after verification.
+   */
+  storeFirst?: boolean;
+};
+
 /**
  * Connects (or reconnects) an account (INT-006/007): the new credential is verified by listing
  * calendars *before* anything is written, so a failed reconnect never replaces a working
- * credential. One credential per (user, provider, label), enforced by a unique index.
+ * credential (except with `storeFirst`). One credential per (user, provider, label), enforced by
+ * a unique index.
  */
-export async function connectAccount(
-  deps: IntegrationDeps,
-  input: { userId: string; provider: ProviderDefinition<unknown>; label: string; payload: unknown },
-): Promise<string> {
+export async function connectAccount(deps: IntegrationDeps, input: ConnectInput): Promise<string> {
   const payload = input.provider.credentialSchema.parse(input.payload);
-  const calendars = await verifyPayload(deps, input.provider, payload);
   const label = input.label.slice(0, 300);
-  const credentialId = await deps.db.transaction(async (tx) => {
+  const key = { userId: input.userId, provider: input.provider.id, label };
+  const stored = input.storeFirst ? await replacePayload(deps, key, payload) : undefined;
+  const calendars = await verifyPayload(deps, input.provider, payload);
+  const credentialId = stored ?? (await savePayload(deps, key, payload));
+  await reconcileCalendars(deps, credentialId, calendars);
+  await ensureDestination(deps.db, input.userId);
+  return credentialId;
+}
+
+type CredentialKey = { userId: string; provider: ProviderId; label: string };
+
+const byKey = (key: CredentialKey) => and(eq(credential.userId, key.userId), eq(credential.provider, key.provider), eq(credential.label, key.label));
+
+/** Inserts the credential, or replaces the payload of the existing one and clears its errors. */
+async function savePayload(deps: IntegrationDeps, key: CredentialKey, payload: unknown): Promise<string> {
+  return deps.db.transaction(async (tx) => {
     const id = newId();
     const [inserted] = await tx
       .insert(credential)
-      .values({ id, userId: input.userId, provider: input.provider.id, label, encryptedPayload: deps.cipher.encrypt(JSON.stringify(payload), id) })
+      .values({ id, ...key, encryptedPayload: deps.cipher.encrypt(JSON.stringify(payload), id) })
       .onConflictDoNothing({ target: [credential.userId, credential.provider, credential.label] })
       .returning({ id: credential.id });
     if (inserted) return inserted.id;
-    const [existing] = await tx
-      .select({ id: credential.id })
-      .from(credential)
-      .where(and(eq(credential.userId, input.userId), eq(credential.provider, input.provider.id), eq(credential.label, label)))
-      .for("update");
+    const [existing] = await tx.select({ id: credential.id }).from(credential).where(byKey(key)).for("update");
     await tx
       .update(credential)
       .set({ encryptedPayload: deps.cipher.encrypt(JSON.stringify(payload), existing.id), invalidAt: null, lastError: null })
       .where(eq(credential.id, existing.id));
     return existing.id;
   });
-  await reconcileCalendars(deps, credentialId, calendars);
-  await ensureDestination(deps.db, input.userId);
-  return credentialId;
+}
+
+/**
+ * Replaces an existing credential's payload and clears its errors, under the lock token refreshes
+ * take; undefined when there is none.
+ */
+async function replacePayload(deps: IntegrationDeps, key: CredentialKey, payload: unknown): Promise<string | undefined> {
+  return deps.db.transaction(async (tx) => {
+    const [existing] = await tx.select({ id: credential.id }).from(credential).where(byKey(key));
+    if (!existing) return undefined;
+    await credentialLock(tx, existing.id);
+    const updated = await tx
+      .update(credential)
+      .set({ encryptedPayload: deps.cipher.encrypt(JSON.stringify(payload), existing.id), invalidAt: null, lastError: null })
+      .where(eq(credential.id, existing.id))
+      .returning({ id: credential.id });
+    return updated[0]?.id;
+  });
 }
 
 /** Chooses a default destination: the first writable primary (else writable) calendar. */
@@ -128,13 +171,16 @@ export type ConnectionView = {
   id: string;
   provider: ProviderId;
   providerName: string;
+  /** Connected by signing in (INT-017): signing in again reconnects it. */
+  viaSignIn: boolean;
   label: string;
   invalid: boolean;
   lastError: string | null;
   calendars: { id: string; name: string; color: string | null; readOnly: boolean; checkConflicts: boolean; isDestination: boolean }[];
 };
 
-export async function listConnections(db: Database, userId: string): Promise<ConnectionView[]> {
+/** `env` gives names that depend on the instance (e.g. the sign-in provider's); else the static ones. */
+export async function listConnections(db: Database, userId: string, env?: Env): Promise<ConnectionView[]> {
   const [creds, calendars, [destination]] = await Promise.all([
     db.select().from(credential).where(eq(credential.userId, userId)).orderBy(asc(credential.createdAt)),
     db.select().from(connectedCalendar).where(eq(connectedCalendar.userId, userId)).orderBy(asc(connectedCalendar.name)),
@@ -143,7 +189,8 @@ export async function listConnections(db: Database, userId: string): Promise<Con
   return creds.map((c) => ({
     id: c.id,
     provider: c.provider as ProviderId,
-    providerName: getProvider(c.provider).name,
+    providerName: env ? providerDisplayName(getProvider(c.provider), env) : getProvider(c.provider).name,
+    viaSignIn: Boolean(getProvider(c.provider).viaSignIn),
     label: c.label,
     invalid: c.invalidAt !== null,
     lastError: c.lastError,
@@ -187,12 +234,24 @@ export async function setDestination(db: Database, userId: string, calendarId: s
     .onConflictDoUpdate({ target: destinationCalendar.userId, set: { connectedCalendarId: calendarId } });
 }
 
+/**
+ * Removes a connection. Removing the calendars from the sign-in provider (INT-017) also turns them
+ * off for later sign-ins, in the same transaction, so a sign-in running meanwhile can tell.
+ */
 export async function disconnectAccount(db: Database, userId: string, credentialId: string): Promise<void> {
-  const deleted = await db
-    .delete(credential)
-    .where(and(eq(credential.id, credentialId), eq(credential.userId, userId)))
-    .returning({ id: credential.id });
-  if (!deleted.length) throw new ConnectionError("NOT_FOUND");
+  await db.transaction(async (tx) => {
+    const [deleted] = await tx
+      .delete(credential)
+      .where(and(eq(credential.id, credentialId), eq(credential.userId, userId)))
+      .returning({ provider: credential.provider });
+    if (!deleted) throw new ConnectionError("NOT_FOUND");
+    if (isProviderId(deleted.provider) && getProvider(deleted.provider).viaSignIn) {
+      await tx
+        .insert(profileSettings)
+        .values({ userId, calendarFromSignIn: false })
+        .onConflictDoUpdate({ target: profileSettings.userId, set: { calendarFromSignIn: false } });
+    }
+  });
   await ensureDestination(db, userId);
 }
 

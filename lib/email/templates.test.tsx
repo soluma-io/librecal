@@ -46,6 +46,16 @@ describe("renderEmail", () => {
     expect(email.subject).toMatch(/Reconnect Google Calendar/);
     expect(email.text).toContain("ada@gmail.com");
     expect(email.text).toContain("https://x.test/settings/calendars");
+    expect(email.text).not.toContain("Signing in");
+  });
+
+  it("says that signing in again reconnects calendars from the sign-in provider (INT-017)", async () => {
+    const email = await renderEmail({
+      template: "integration-error",
+      props: { name: "Ada", provider: "Acme ID calendar", account: "ada@acme.test", url: "https://x.test/settings/calendars", signInWith: "Acme ID" },
+    });
+    expect(email.subject).toBe("Sign in again to reconnect Acme ID calendar");
+    expect(email.text).toContain("with Acme ID again reconnects it");
   });
 
   it("escapes user-controlled names", async () => {

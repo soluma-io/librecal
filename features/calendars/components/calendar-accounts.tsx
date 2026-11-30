@@ -12,6 +12,7 @@ import { setDestinationAction, toggleConflictAction } from "../server/actions";
 import { type ConnectTarget, logoClass, useConnect } from "./connect-section";
 import { DisconnectButton } from "./disconnect-button";
 import { accountDisplay } from "./display";
+import { SignInAgainButton } from "./sign-in-calendar";
 
 type Calendar = ConnectionView["calendars"][number];
 type Change = { type: "conflict"; id: string; enabled: boolean } | { type: "destination"; id: string };
@@ -149,11 +150,15 @@ function BrokenNotice({ conn }: { conn: ConnectionView }) {
   const names = conn.calendars.map((c) => `“${c.name}”`).join(", ");
   return (
     <p className="bg-warning px-4 py-3 text-[13px] text-warning-foreground md:px-5">
-      This connection stopped working{conn.lastError ? ` (${conn.lastError})` : ""}. Bookings still work, but until you reconnect,{" "}
+      This connection stopped working{conn.lastError ? ` (${conn.lastError})` : ""}.{" "}
+      {conn.viaSignIn ? "Signing in again reconnects it. Bookings still work, but until then," : "Bookings still work, but until you reconnect,"}{" "}
       {names ? `busy times in ${names} aren't checked and nothing is written there.` : "this account isn't checked or updated."}
     </p>
   );
 }
+
+/** Removing calendars from the sign-in provider sticks (INT-017). */
+const SIGN_IN_REMOVAL_NOTE = "Signing in won't connect it again; you can turn it back on on this page.";
 
 function AccountCard({ conn, reconnect, ...handlers }: { conn: ConnectionView; reconnect: ConnectTarget | "oauth" } & Handlers) {
   const display = accountDisplay(conn);
@@ -172,8 +177,8 @@ function AccountCard({ conn, reconnect, ...handlers }: { conn: ConnectionView; r
         </div>
         <div className="flex items-center gap-2">
           <StatusIndicator invalid={conn.invalid} />
-          {conn.invalid && <Reconnect conn={conn} target={reconnect} />}
-          <DisconnectButton credentialId={conn.id} name={display.title} />
+          {conn.invalid && (conn.viaSignIn ? <SignInAgainButton label="Sign in again" /> : <Reconnect conn={conn} target={reconnect} />)}
+          <DisconnectButton credentialId={conn.id} name={display.title} note={conn.viaSignIn ? SIGN_IN_REMOVAL_NOTE : undefined} />
         </div>
       </div>
       {conn.invalid ? <BrokenNotice conn={conn} /> : conn.calendars.length > 0 && <CalendarTable calendars={conn.calendars} {...handlers} />}

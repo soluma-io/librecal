@@ -5,7 +5,7 @@ import type { Cipher } from "@/lib/crypto/encryption";
 import type { Env } from "@/lib/env";
 import { IntegrationError } from "@/lib/integrations/errors";
 import { needsRefresh, refreshAccessToken } from "@/lib/integrations/oauth";
-import { getProvider, resolveOAuthUrls } from "@/lib/integrations/registry";
+import { getProvider, resolveTokenEndpoint } from "@/lib/integrations/registry";
 import { createProviderFetch, createSafeFetch } from "@/lib/integrations/safe-fetch";
 import type { FetchLike, OAuthCredential, ProviderContext, ProviderDefinition } from "@/lib/integrations/types";
 import { errorSummary, logger } from "@/lib/logger";
@@ -40,6 +40,13 @@ async function writePayload(deps: Pick<IntegrationDeps, "db" | "cipher">, id: st
   await deps.db.update(credential).set({ encryptedPayload: deps.cipher.encrypt(JSON.stringify(payload), id) }).where(eq(credential.id, id));
 }
 
+type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+/** Per-credential advisory lock for the current transaction: one token refresh or replacement at a time. */
+export async function credentialLock(tx: Tx, credentialId: string): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`credential:${credentialId}`}))`);
+}
+
 /** Marks a credential invalid; returns true only for the first transition (to notify once). */
 export async function markCredentialInvalid(db: Database, id: string, reason: string, now: number): Promise<boolean> {
   const updated = await db
@@ -52,20 +59,22 @@ export async function markCredentialInvalid(db: Database, id: string, reason: st
 
 /**
  * Refreshes an OAuth token under a per-credential advisory lock, so concurrent workers never
- * invalidate each other's rotating refresh tokens.
+ * invalidate each other's rotating refresh tokens. Writers that replace a payload from outside
+ * (a sign-in, INT-017) take the same lock (`credentialLock`).
  */
 async function refreshIfNeeded(deps: IntegrationDeps, row: CredentialRow, provider: ProviderDefinition<unknown>): Promise<unknown> {
   const current = decryptCredential(deps.cipher, row) as OAuthCredential;
   if (provider.auth !== "oauth2" || !needsRefresh(current, deps.now())) return current;
   const client = provider.client?.(deps.env);
-  const oauth = resolveOAuthUrls(provider, deps.env);
-  if (!client || !oauth) throw new IntegrationError("auth", `${provider.name} is no longer configured on this instance`);
+  // Resolved before taking the lock: it may need the network (OIDC discovery, INT-017).
+  const tokenEndpoint = client ? await resolveTokenEndpoint(provider, deps.env, deps.fetchFor(provider)) : undefined;
+  if (!client || !tokenEndpoint) throw new IntegrationError("auth", `${provider.name} is no longer configured on this instance`);
   return deps.db.transaction(async (tx) => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`credential:${row.id}`}))`);
+    await credentialLock(tx, row.id);
     const [fresh] = await tx.select().from(credential).where(eq(credential.id, row.id));
     const latest = decryptCredential(deps.cipher, fresh) as OAuthCredential;
     if (!needsRefresh(latest, deps.now())) return latest; // another worker refreshed meanwhile
-    const next = await refreshAccessToken(deps.fetchFor(provider), oauth, client, latest, deps.now());
+    const next = await refreshAccessToken(deps.fetchFor(provider), tokenEndpoint, client, latest, deps.now());
     await tx.update(credential).set({ encryptedPayload: deps.cipher.encrypt(JSON.stringify(next), row.id) }).where(eq(credential.id, row.id));
     return next;
   });
@@ -89,6 +98,7 @@ export async function withCredential<T>(
       credential: payload,
       fetch: deps.fetchFor(provider),
       saveCredential: (next) => writePayload(deps, row.id, next),
+      env: deps.env,
     };
     return await fn(ctx, provider, row);
   } catch (error) {
