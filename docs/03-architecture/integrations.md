@@ -114,7 +114,9 @@ sequenceDiagram
 - **Refresh**: before each call, if `expires_at < now + 60 s`, refresh under a Postgres advisory
   lock keyed by credential id (prevents two workers refreshing and invalidating each other's
   rotating refresh tokens), then `saveCredential`. A refresh failure with `invalid_grant` marks
-  the credential invalid.
+  the credential invalid. The token URL is the provider's `oauth.tokenUrl`, or, for a provider
+  with `tokenEndpoint(env, fetch)`, one found at runtime (`resolveTokenEndpoint` in the registry;
+  OIDC discovery for the sign-in provider's calendars).
 - Scopes are minimal and listed per provider below.
 
 ## Credential encryption
@@ -168,6 +170,43 @@ sequenceDiagram
   `ics` library; update/delete by object URL stored in `booking_reference`.
 - User-supplied server URLs go through the SSRF-safe fetch (block private ranges unless
   `ALLOW_PRIVATE_NETWORK_INTEGRATIONS=true` for LAN Nextcloud installs).
+
+### Calendars from the sign-in provider (INT-017)
+
+- Provider `oidc_caldav`, shown as "{OIDC_NAME} calendar"; on when the OIDC sign-in provider is
+  configured and `OIDC_CALDAV_URL` is set ([self-hosting](./self-hosting.md#calendars-from-the-sign-in-provider),
+  [ADR-0009](../adr/0009-calendars-from-the-sign-in-provider.md)). `auth: "oauth2"`,
+  `viaSignIn: true`, credential = the OAuth credential (`accessToken`, `refreshToken`,
+  `expiresAt`, `scope`).
+- **No connect flow of its own.** `lib/auth/oidc-tokens.ts` takes the tokens out of every write
+  of Better Auth's `account` row for provider `oidc` (database hooks) and holds them for the
+  request; after a successful sign-in (`hooks.after` on `/callback/oidc` with a new session) they
+  go to `connectCalendarFromSignIn` (`features/calendars/server/sign-in.ts`), scheduled with Next's
+  `after()` so the sign-in never waits. It calls `connectAccount` with `storeFirst`: an existing
+  credential gets the new tokens (under the refresh lock) and loses its error state *before* the
+  calendars are listed, because these are the newest tokens of a rotating pair; a new credential
+  is created only once listing works. Label: the person's address at the first connection.
+- **Single holder of the refresh token**: Better Auth's row keeps no access or refresh token, so
+  its `/refresh-token`, `/get-access-token` and `/account-info` can't refresh behind the
+  credential's back (a provider that detects reuse of a rotated refresh token, like Stalwart,
+  revokes the whole grant).
+- **Calendar adapter**: the CalDAV adapter (`davCalendar` in `caldav.ts`) with
+  `Authorization: Bearer <access token>` instead of Basic. The server comes from the env at call
+  time (`ProviderContext.env`), requests use the plain provider fetch (operator-configured URL,
+  not user input) and are refused for any origin other than `OIDC_CALDAV_URL`'s.
+- **Refresh**: `tokenEndpoint` reads `token_endpoint` from
+  `{OIDC_ISSUER}/.well-known/openid-configuration` (cached per issuer for an hour, failures not
+  cached, 5 s timeout; the document's `issuer` must match, and an https issuer needs an https
+  token endpoint) and refreshes with the sign-in client (`client_secret_post`, like Better Auth's
+  code exchange). Discovery failures are `transient`/`invalid`, never `auth`.
+- **Removal sticks**: `disconnectAccount` sets `profile_settings.calendar_from_sign_in = false`
+  in the same transaction; sign-ins then skip it, and a sign-in that was already connecting
+  removes what it created. Settings → Calendars offers **Turn on** (sets it back, then signs in
+  again) and, when nothing is connected after a sign-in, **Sign in again**.
+- INT-012 applies unchanged; the email says that signing in again reconnects it (`signInWith`).
+- Not verified against a live provider here: the integration tests drive a fake OIDC provider
+  (rotating refresh tokens, reuse detection) and an in-memory CalDAV server that only accepts
+  the provider's current access tokens (`tests/integration/oidc-caldav.int.test.ts`).
 
 ### ICS feed, read-only (M2)
 

@@ -57,7 +57,8 @@ Generated with the Better Auth CLI, then owned in `db/schema/auth.ts` ([ADR-0004
 Login OAuth tokens in `account` are **not** used for calendars; calendar access uses `credential`.
 
 `profile_settings` (M0, 1:1 with user): user_id PK/FK, bio text, brand_color text, dark_brand_color,
-hide_branding bool (M6), redirect_url text, allow_dynamic_group bool (M4), theme enum(`system`,`light`,`dark`).
+hide_branding bool (M6), redirect_url text, allow_dynamic_group bool (M4), theme enum(`system`,`light`,`dark`),
+calendar_from_sign_in bool (INT-017).
 
 `login_attempt` (M0): id, email (lower-case), ip_address, created_at; index (email, created_at). Failed
 password sign-ins for the lockout rule (AUTH-004), pruned every 15 min by `maintenance.prune-auth`.
@@ -185,6 +186,7 @@ GiST `booking_host(user_id, during)`.
 | `event_type_host` | event_type_id FK cascade, user_id FK cascade, is_fixed, weight (1–1000, default 100), priority (0–4, default 2), schedule_id FK null (null = the host's default schedule), position; PK(event_type_id, user_id) |
 | `booking` (M4 columns) | assignment_reason text null (round-robin "why this host"), routing_form_response_id FK null |
 | `profile_settings.allow_dynamic_group` | bool, default false: opt-in for dynamic group links (TEAM-009) |
+| `profile_settings.calendar_from_sign_in` | bool, default true: OIDC sign-ins connect the provider's calendars; false once the person removed that connection (INT-017) |
 | `workflow.team_id` | FK null cascade; exactly one of event_type_id / team_id (a team workflow applies to all the team's event types and managed copies, NTF-007) |
 | `routing_form` | id, owner_user_id FK (creator), team_id FK null, name, description, fields jsonb, rules jsonb, fallback jsonb, disabled |
 | `routing_form_response` | id, form_id FK cascade, answers jsonb, trace jsonb (rule id + matched per evaluated rule), matched_rule_id (null = fallback), action jsonb, created_at |

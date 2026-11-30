@@ -131,8 +131,9 @@ with a readable error listing missing/invalid values.
 | `OIDC_ISSUER` | no | `https://id.example.com` | Single sign-on through an OpenID Connect provider: its issuer URL (discovery at `{OIDC_ISSUER}/.well-known/openid-configuration`; https in production). On only together with client id and secret ([below](#single-sign-on-oidc)) |
 | `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | no | | The client registered at the provider |
 | `OIDC_NAME` | no | `Single sign-on` | Button label: "Sign in with {OIDC_NAME}" |
-| `OIDC_SCOPES` | no | `openid email profile` | Space-separated scopes to request; must include `openid` |
+| `OIDC_SCOPES` | no | `openid email profile` | Space-separated scopes to request; must include `openid` (and `offline_access` with `OIDC_CALDAV_URL`) |
 | `OIDC_ONLY` | no | `false` | `true`: only the OIDC provider signs people in (no passwords, email links, Google or Microsoft sign-in); needs the provider configured |
+| `OIDC_CALDAV_URL` | no | `https://mail.example.com/dav/cal` | The provider's own CalDAV server (its root, or a base that answers `/.well-known/caldav`). Set, every OIDC sign-in also connects the person's calendars there with the sign-in's OAuth tokens ([below](#calendars-from-the-sign-in-provider)). Needs the `OIDC_*` provider and `offline_access` in `OIDC_SCOPES`; https in production unless `ALLOW_PRIVATE_NETWORK_INTEGRATIONS=true` |
 | `ZOOM_CLIENT_ID` / `ZOOM_CLIENT_SECRET` | no | | Zoom meetings |
 | `JITSI_BASE_URL` | no | `https://meet.jit.si` | Own Jitsi server |
 | `MEETING_SERVER_URL` | no | `http://meet:3000/call/api` | Own meeting server's rooms API (e.g. LiveKit Meet with a rooms API): one room per booking; see [integrations](./integrations.md#own-meeting-server-int-016). Off unless the secret is set too |
@@ -196,6 +197,47 @@ How it behaves:
   Verification links still mark an address verified but no longer sign anyone in. Existing
   password accounts are reached through the provider once linked as above. Google and Microsoft
   credentials stay usable for calendar connections.
+
+## Calendars from the sign-in provider
+
+When the identity provider also serves people's calendars over CalDAV (a mail and groupware
+server that is its own OIDC provider, for example), signing in can connect those calendars too,
+without anyone typing a password into OpenCalendar (INT-017,
+[ADR-0009](../adr/0009-calendars-from-the-sign-in-provider.md)).
+
+1. Set up single sign-on as above.
+2. Add `offline_access` to `OIDC_SCOPES`, plus the scope that grants calendar access at your
+   provider. With Stalwart, for example:
+   `OIDC_SCOPES=openid email profile offline_access urn:ietf:params:oauth:scope:calendars`.
+   The client registered at the provider must be allowed to request them.
+3. Set `OIDC_CALDAV_URL` to the provider's CalDAV root (e.g. `https://mail.example.com/dav/cal`),
+   then restart.
+
+How it behaves:
+
+- After each successful OIDC sign-in, once the response has gone out, the sign-in's access and
+  refresh token become the person's **{OIDC_NAME} calendar** connection (encrypted like every
+  calendar credential), its calendars are listed and added with the usual defaults (every
+  calendar checked for conflicts, one becomes the destination if none is set). A later sign-in
+  replaces the tokens and clears a "needs attention" state; it never creates a second
+  connection. A sign-in never waits for this and never fails because of it: errors are logged.
+- CalDAV requests carry `Authorization: Bearer <access token>` and stay on the origin of
+  `OIDC_CALDAV_URL`. The URL is yours, not user input, so it may be on a private network (no
+  SSRF filter, unlike CalDAV URLs people type in). Point it at the host that serves the
+  calendars, not one that redirects to another host. If you move it to another host later, the
+  calendars stored for the old host are no longer read (their busy times count as unknown, which
+  blocks slots) until each person signs in again.
+- Tokens are refreshed at the token endpoint from the provider's discovery document (cached for
+  an hour, 5 s timeout), with `OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET` (`client_secret_post`).
+  Providers that rotate refresh tokens are safe: only the calendar connection keeps a refresh
+  token; Better Auth's sign-in record keeps none.
+- If the provider refuses the refresh token (revoked, expired, or reused), the connection is
+  marked as needing attention and the person gets one email; signing in again reconnects it.
+- Removing the connection under **Settings → Calendars** sticks: later sign-ins leave it alone.
+  The page then offers **Turn on**, which signs the person in again and connects it.
+- It doesn't appear among the **Connect** choices. Someone who also connected the same server
+  with a password sees its calendars twice until they remove one of the two connections.
+- Without `OIDC_CALDAV_URL` nothing changes: sign-ins store their tokens as before.
 
 ## Coolify
 

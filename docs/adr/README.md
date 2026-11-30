@@ -19,6 +19,7 @@ Decisions are never deleted; they are superseded by a newer ADR.
 | [0006](./0006-caldav-first-calendar-strategy.md) | CalDAV-first calendar strategy with Google/Microsoft adapters | Accepted | 2026-09-28 |
 | [0007](./0007-instance-settings-in-db.md) | Instance branding and settings live in the database | Accepted | 2026-10-01 |
 | [0008](./0008-single-sign-on-generic-oidc.md) | Single sign-on through one OIDC provider (Better Auth generic OAuth) | Proposed | 2026-11-29 |
+| [0009](./0009-calendars-from-the-sign-in-provider.md) | Calendars from the sign-in provider, with the sign-in's OAuth tokens | Proposed | 2026-11-30 |
 
 ## Candidate future ADRs
 

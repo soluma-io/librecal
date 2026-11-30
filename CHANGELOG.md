@@ -9,6 +9,14 @@ image and restart"; migrations run automatically (see
 ## [Unreleased]
 
 ### Added
+- **Calendars from the sign-in provider** (INT-017): when the OpenID Connect provider also serves
+  calendars over CalDAV, set `OIDC_CALDAV_URL` (and add `offline_access` plus the provider's
+  calendar scope to `OIDC_SCOPES`) and every sign-in connects the person's calendars there with
+  the sign-in's OAuth tokens, no app password needed. It appears as "{OIDC_NAME} calendar" under
+  **Settings → Calendars**; later sign-ins keep it working and repair it. Tokens are refreshed at
+  the provider's discovered token endpoint, and only the calendar connection keeps a refresh
+  token, so providers that rotate refresh tokens work. Removing the connection sticks until the
+  person turns it on again. A sign-in never waits for or fails because of the calendar server.
 - **Own meeting server as a location** (INT-016): set `MEETING_SERVER_URL`, `MEETING_SERVER_SECRET`
   and `MEETING_SERVER_NAME` and event types can offer it like Zoom. Each booking gets its own room,
   moved on reschedule and removed on cancel; the link goes into the calendar event and emails. New
@@ -31,6 +39,9 @@ image and restart"; migrations run automatically (see
   of a bare error page.
 
 ### Upgrading
+- Migration 0017 adds `profile_settings.calendar_from_sign_in` (on by default). Calendars from
+  the sign-in provider stay off until `OIDC_CALDAV_URL` is set
+  ([self-hosting](docs/03-architecture/self-hosting.md#calendars-from-the-sign-in-provider)).
 - Migration 0016 adds the `meeting_server` location kind. Single sign-on stays off until the `OIDC_*` variables are set
   ([self-hosting](docs/03-architecture/self-hosting.md#single-sign-on-oidc)).
 

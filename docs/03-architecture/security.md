@@ -45,6 +45,8 @@ compromised end-user devices.
   without use (each day of use extends it). All sessions are revoked on password reset; a
   session list with "sign out everywhere" in settings is planned (not in 1.0).
 - Sign-in OAuth tokens (Google/Microsoft/OIDC login) are stored encrypted (`encryptOAuthTokens`).
+  With `OIDC_CALDAV_URL` (INT-017) the OIDC sign-in's tokens are not stored on Better Auth's
+  `account` row at all: they become the person's calendar credential (see below).
 - Login and magic-link requests rate limited per IP and per email; generic responses
   ("if an account exists ...") to prevent enumeration.
 - Optional TOTP 2FA (Better Auth plugin) in M6; required for instance admins when enabled.
@@ -149,6 +151,16 @@ are published on members' pages without an explicit acceptance step (as in Cal.c
   the previous key.
 - API keys and single-use link tokens are stored as SHA-256 hashes; passwords via Better Auth's
   hashing (scrypt).
+- **Calendars from the sign-in provider** (INT-017, [ADR-0009](../adr/0009-calendars-from-the-sign-in-provider.md)):
+  the OIDC sign-in's access and refresh token become the person's `oidc_caldav` credential,
+  encrypted like any other; Better Auth's row keeps neither, so exactly one copy of a rotating
+  refresh token exists and Better Auth's refresh endpoints have nothing to refresh. The access
+  token is only sent to `OIDC_CALDAV_URL`'s origin (as `Authorization: Bearer`) and to the
+  provider's discovered token endpoint (https when the issuer is). Its reach is whatever
+  `OIDC_SCOPES` grants, and those scopes apply to every sign-in: request only `openid`, the
+  profile scopes, `offline_access` and the one scope that grants calendar access at your
+  provider (Stalwart: `urn:ietf:params:oauth:scope:calendars`), never a mail or "full" scope.
+  Tokens never appear in logs; the hand-over after sign-in logs ids and error names only.
 - Logs: JSON lines with codes and ids only — error messages, tokens, emails and payloads are not
   logged (`lib/logger.ts` `errorSummary`). Decrypted credentials are only used in server
   modules (`server-only`) and never passed to Client Components.

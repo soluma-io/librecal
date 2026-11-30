@@ -54,6 +54,19 @@ Your CalDAV calendars now appear. All of them are checked for conflicts by defau
 
 **Note:** Google Meet and Microsoft Teams links need a Google or Microsoft destination calendar. Jitsi Meet, Zoom and custom links work with any calendar.
 
+## Calendars from your sign-in provider
+
+If your administrator set it up, signing in with your organization's single sign-on also connects
+the calendars you have there. You don't connect anything yourself: after you sign in, the
+connection appears under **Calendars** as "{provider} calendar", marked "connected when you sign
+in", with all its calendars checked for conflicts. Each later sign-in keeps it working.
+
+- To stop using it, click **Disconnect**. Signing in again won't bring it back.
+- To use it again, click **Turn on** under **Calendars**. You sign in once more and it connects.
+- If you had already connected the same calendars with a password, you see them twice. Keep one
+  and disconnect the other. Events already written for upcoming bookings through the connection
+  you remove stay in your calendar but are no longer moved or deleted when those bookings change.
+
 ## Subscribe to an ICS feed
 
 Read events from a read-only calendar feed (e.g., a public holiday calendar or a team events feed).
@@ -97,6 +110,7 @@ To fix it:
 
 1. For **Google, Microsoft, or Zoom**, click **Reconnect** and sign in again.
 2. For **CalDAV** and ICS feeds, click **Disconnect** and connect again with updated details.
+3. For calendars from your sign-in provider, click **Sign in again** (or just sign in again next time).
 
 Until you reconnect, bookings still work, but OpenCalendar can't check this calendar for conflicts or add bookings to it.
 
