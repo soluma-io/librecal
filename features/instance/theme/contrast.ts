@@ -31,3 +31,27 @@ export function readableForeground(background: string): "#ffffff" | "#0f172a" | 
   if (contrastRatio(background, "#ffffff") >= TEXT_CONTRAST) return "#ffffff";
   return contrastRatio(background, "#0f172a") >= TEXT_CONTRAST ? "#0f172a" : "#000000";
 }
+
+function hexToRgb(hex: string): [number, number, number] {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff];
+}
+
+/** `color` moved `amount` (0 to 1) of the way toward `toward`, channel by channel in sRGB. */
+export function mix(color: string, toward: string, amount: number): string {
+  const a = hexToRgb(color);
+  const b = hexToRgb(toward);
+  return `#${a.map((c, i) => Math.round(c + (b[i] - c) * amount).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/**
+ * `color` when it reaches text contrast on every one of `backgrounds`; otherwise the first 10%
+ * step toward `toward` that does, and `toward` itself when none does.
+ */
+export function readableShade(color: string, toward: string, backgrounds: readonly string[]): string {
+  for (let step = 0; step <= 10; step++) {
+    const shade = mix(color, toward, step / 10);
+    if (backgrounds.every((background) => contrastRatio(shade, background) >= TEXT_CONTRAST)) return shade;
+  }
+  return toward;
+}

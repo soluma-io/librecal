@@ -1,5 +1,14 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { execSql, expectAccessible, guardBrowserErrors, signUpVerified, waitForHydration } from "./helpers";
+import {
+  configureProfile,
+  createEventType,
+  execSql,
+  expectAccessible,
+  guardBrowserErrors,
+  pickOption,
+  signUpVerified,
+  waitForHydration,
+} from "./helpers";
 import { uniqueEmail, waitForEmail } from "./mailpit";
 
 /**
@@ -122,6 +131,49 @@ test("theme colors apply everywhere and unreadable ones are refused (ADM-011)", 
   expect(primary).toBe("#1d4ed8");
 });
 
+test("surfaces follow the neutral base and background colors, embeds included (ADM-011)", async ({ browser }) => {
+  const username = `ada${Date.now().toString(36)}`;
+  await configureProfile(admin, username, "UTC");
+  await createEventType(admin, "Theme check", { minNotice: "0" });
+
+  await admin.goto("/admin/theme");
+  await waitForHydration(admin);
+  await admin.getByLabel("Background (dark)", { exact: true }).fill("#d4d4d8");
+  await admin.getByRole("button", { name: "Save changes" }).click();
+  await expect(admin.getByText(/Too close to the text colors/)).toBeVisible();
+
+  await pickOption(admin, admin.getByLabel("Neutral base"), "Stone");
+  await admin.getByLabel("Background (light)", { exact: true }).fill("#fffdf8");
+  await admin.getByLabel("Background (dark)", { exact: true }).fill("#202125");
+  await save(admin);
+  // Reloaded (and not hovering the save button): the saved surfaces, the previews and the form pass axe.
+  await admin.goto("/admin/theme");
+  await waitForHydration(admin);
+  await expect(admin.getByLabel("Background (light)", { exact: true })).toHaveValue("#fffdf8");
+  await expectAccessible(admin);
+
+  const PAPER = "rgb(255, 253, 248)";
+  const GRAPHITE = "rgb(32, 33, 37)";
+  const light = await browser.newContext({ colorScheme: "light" });
+  const visitor = await light.newPage();
+  await visitor.goto("/login");
+  await expect(visitor.locator("body")).toHaveCSS("background-color", PAPER);
+  // An embed that forces dark mode is dark inside a light page, on the instance's dark background.
+  await visitor.goto(`/${username}/theme-check?embed=1&theme=dark`);
+  await expect(visitor.locator("main")).toHaveCSS("background-color", GRAPHITE);
+  await expect(visitor.locator("section[aria-label='Choose a date']")).toHaveAttribute("aria-busy", "false", { timeout: 15_000 });
+  await expectAccessible(visitor);
+  await light.close();
+
+  const dark = await browser.newContext({ colorScheme: "dark" });
+  const night = await dark.newPage();
+  await night.goto(`/${username}/theme-check`);
+  await expect(night.locator("body")).toHaveCSS("background-color", GRAPHITE);
+  await expect(night.locator("section[aria-label='Choose a date']")).toHaveAttribute("aria-busy", "false", { timeout: 15_000 });
+  await expectAccessible(night);
+  await dark.close();
+});
+
 test("emails carry the instance name and footer (ADM-011)", async ({ browser }) => {
   await admin.goto("/admin/emails");
   await waitForHydration(admin);
@@ -186,7 +238,10 @@ test("restores the default branding", async () => {
       await admin.getByRole("switch", { name: /Hide “Powered by OpenCalendar”/ }).click();
       await admin.getByRole("switch", { name: "Hide the source code link" }).click();
     }],
-    ["/admin/theme", async () => admin.getByLabel("Primary (light)", { exact: true }).fill("")],
+    ["/admin/theme", async () => {
+      await pickOption(admin, admin.getByLabel("Neutral base"), "Slate (default)");
+      for (const label of ["Primary (light)", "Background (light)", "Background (dark)"]) await admin.getByLabel(label, { exact: true }).fill("");
+    }],
     ["/admin/emails", async () => admin.getByLabel("Footer text").fill("")],
     ["/admin/platform", async () => {
       await admin.getByLabel("Who can create an account").click();

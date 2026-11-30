@@ -164,6 +164,7 @@ export function SelectField({
   defaultValue,
   options,
   hint,
+  onValueChange,
 }: {
   name: string;
   label: string;
@@ -171,12 +172,21 @@ export function SelectField({
   /** Pairs keep their order; a record's integer-like keys would sort first. */
   options: Record<string, string> | readonly (readonly [string, string])[];
   hint?: string;
+  onValueChange?: (value: string) => void;
 }) {
   const { error, invalid, markDirty } = useField(name);
   const entries = Array.isArray(options) ? options : Object.entries(options);
   return (
     <FormField label={label} htmlFor={name} error={error} hint={hint}>
-      <Select key={defaultValue} name={name} defaultValue={defaultValue} onValueChange={markDirty}>
+      <Select
+        key={defaultValue}
+        name={name}
+        defaultValue={defaultValue}
+        onValueChange={(value) => {
+          onValueChange?.(value);
+          markDirty();
+        }}
+      >
         <SelectTrigger id={name} className={cn("w-full data-[size=default]:h-10", FIELD_CLASS)} {...invalid}>
           <SelectValue />
         </SelectTrigger>

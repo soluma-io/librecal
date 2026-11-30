@@ -32,7 +32,8 @@ function AssetRow({ slot }: { slot: AssetSlot }) {
       <div
         className={cn(
           "flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border",
-          slot.dark ? "bg-[#0b0f17]" : "bg-background",
+          // The dark logo on the dark page background (the instance's own), whatever the current mode.
+          slot.dark ? "dark bg-background" : "bg-background",
         )}
       >
         {slot.url ? (

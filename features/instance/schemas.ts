@@ -1,8 +1,9 @@
 import { z } from "zod";
+import type { InstanceTheme, NeutralBase, ThemePalette } from "@/db/schema";
 import { TIME_FORMATS, WEEK_STARTS } from "@/features/settings/schemas";
 import { RADII } from "./defaults";
-import { contrastRatio, HEX_COLOR, UI_CONTRAST } from "./theme/contrast";
-import { BACKGROUNDS, type Scheme } from "./theme/css";
+import { contrastRatio, HEX_COLOR, TEXT_CONTRAST, UI_CONTRAST } from "./theme/contrast";
+import { NEUTRAL_BASES, neutralTokens, type Scheme, SCHEMES, unreadableSurfaces } from "./theme/neutrals";
 
 /** Checkbox: "on" when ticked, absent otherwise. */
 const checkbox = z
@@ -49,52 +50,73 @@ export const brandingSchema = z.object({
 });
 export type BrandingInput = z.infer<typeof brandingSchema>;
 
-const COLOR_FIELDS = [
-  ["lightPrimary", "light"],
-  ["lightHighlight", "light"],
-  ["darkPrimary", "dark"],
-  ["darkHighlight", "dark"],
-] as const satisfies readonly (readonly [string, Scheme])[];
+/** The theme form's color fields per scheme and palette key. */
+const PALETTE_FIELDS = {
+  light: { primary: "lightPrimary", highlight: "lightHighlight", background: "lightBackground", surface: "lightSurface" },
+  dark: { primary: "darkPrimary", highlight: "darkHighlight", background: "darkBackground", surface: "darkSurface" },
+} as const satisfies Record<Scheme, Record<keyof ThemePalette, string>>;
 
-export const themeSchema = z
-  .object({
-    lightPrimary: optionalColor,
-    lightHighlight: optionalColor,
-    darkPrimary: optionalColor,
-    darkHighlight: optionalColor,
-    radius: z
-      .string()
-      .optional()
-      .transform((v) => (v && v !== "default" ? v : null))
-      .refine((v): v is (typeof RADII)[number] | null => v === null || (RADII as readonly string[]).includes(v), "Unsupported radius"),
-    defaultTheme: z.enum(["system", "light", "dark"]),
-  })
+const themeFields = z.object({
+  neutral: z
+    .string()
+    .optional()
+    .transform((v) => (v && v !== "default" ? v : null))
+    .refine((v): v is NeutralBase | null => v === null || (NEUTRAL_BASES as readonly string[]).includes(v), "Unsupported neutral base"),
+  lightPrimary: optionalColor,
+  lightHighlight: optionalColor,
+  lightBackground: optionalColor,
+  lightSurface: optionalColor,
+  darkPrimary: optionalColor,
+  darkHighlight: optionalColor,
+  darkBackground: optionalColor,
+  darkSurface: optionalColor,
+  radius: z
+    .string()
+    .optional()
+    .transform((v) => (v && v !== "default" ? v : null))
+    .refine((v): v is (typeof RADII)[number] | null => v === null || (RADII as readonly string[]).includes(v), "Unsupported radius"),
+  defaultTheme: z.enum(["system", "light", "dark"]),
+});
+
+/** The stored theme holds the filled fields only: a blank field means the built-in default. */
+function toTheme(v: z.infer<typeof themeFields>): InstanceTheme {
+  const palette = (scheme: Scheme): ThemePalette | undefined => {
+    const entries = Object.entries(PALETTE_FIELDS[scheme]).flatMap(([key, field]) => (v[field] ? [[key, v[field]]] : []));
+    return entries.length ? Object.fromEntries(entries) : undefined;
+  };
+  const light = palette("light");
+  const dark = palette("dark");
+  return { ...(v.neutral && { neutral: v.neutral }), ...(light && { light }), ...(dark && { dark }) };
+}
+
+export const themeSchema = themeFields
   .superRefine((value, ctx) => {
-    // Buttons and focus rings must stand out from the page (WCAG 1.4.11, NFR-008). Their text
-    // color is derived, so it always reads (see readableForeground).
-    for (const [field, scheme] of COLOR_FIELDS) {
-      const color = value[field];
-      if (color && HEX_COLOR.test(color) && contrastRatio(color, BACKGROUNDS[scheme]) < UI_CONTRAST) {
-        ctx.addIssue({
-          code: "custom",
-          path: [field],
-          message: `Too close to the ${scheme} background (needs ${UI_CONTRAST}:1 contrast)`,
-        });
+    const theme = toTheme(value);
+    for (const scheme of SCHEMES) {
+      const fields = PALETTE_FIELDS[scheme];
+      const tokens = neutralTokens(theme, scheme);
+      // Text must read on the page and on cards (WCAG 1.4.3, NFR-008). Muted text and links are
+      // derived for the new surfaces; body, error and confirmation text are not.
+      const unreadable = unreadableSurfaces(tokens, scheme).map((surface) =>
+        surface === "card" && value[fields.surface] ? fields.surface : value[fields.background] ? fields.background : "neutral",
+      );
+      for (const field of new Set(unreadable)) {
+        ctx.addIssue({ code: "custom", path: [field], message: `Too close to the text colors (needs ${TEXT_CONTRAST}:1 contrast)` });
+      }
+      // Buttons and focus rings must stand out from the page and from cards (WCAG 1.4.11,
+      // NFR-008). Their text color is derived, so it always reads (see readableForeground).
+      for (const field of [fields.primary, fields.highlight]) {
+        const color = value[field];
+        if (!color || !HEX_COLOR.test(color)) continue;
+        const near =
+          contrastRatio(color, tokens.background) < UI_CONTRAST ? "background" : contrastRatio(color, tokens.card) < UI_CONTRAST ? "surface" : null;
+        if (near) {
+          ctx.addIssue({ code: "custom", path: [field], message: `Too close to the ${scheme} ${near} (needs ${UI_CONTRAST}:1 contrast)` });
+        }
       }
     }
   })
-  .transform((v) => ({
-    theme: {
-      ...((v.lightPrimary || v.lightHighlight) && {
-        light: { ...(v.lightPrimary && { primary: v.lightPrimary }), ...(v.lightHighlight && { highlight: v.lightHighlight }) },
-      }),
-      ...((v.darkPrimary || v.darkHighlight) && {
-        dark: { ...(v.darkPrimary && { primary: v.darkPrimary }), ...(v.darkHighlight && { highlight: v.darkHighlight }) },
-      }),
-    },
-    radius: v.radius,
-    defaultTheme: v.defaultTheme,
-  }));
+  .transform((v) => ({ theme: toTheme(v), radius: v.radius, defaultTheme: v.defaultTheme }));
 export type ThemeInput = z.infer<typeof themeSchema>;
 
 export const emailSchema = z.object({

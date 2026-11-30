@@ -1,0 +1,164 @@
+import type { InstanceTheme, NeutralBase } from "@/db/schema";
+import { contrastRatio, HEX_COLOR, mix, readableShade, TEXT_CONTRAST } from "./contrast";
+
+export type Scheme = "light" | "dark";
+export const SCHEMES = ["light", "dark"] as const satisfies readonly Scheme[];
+
+/** shadcn/ui's base colors. Slate is the built-in look. */
+export const NEUTRAL_BASES = ["slate", "gray", "zinc", "neutral", "stone"] as const satisfies readonly NeutralBase[];
+
+/** The neutral tokens of one scheme: the page, cards (also the sidebar and menus), muted areas, lines and text. */
+export type Neutrals = {
+  background: string;
+  card: string;
+  muted: string;
+  border: string;
+  input: string;
+  foreground: string;
+  mutedForeground: string;
+  /** Default primary (buttons) when the theme sets none. */
+  primary: string;
+};
+
+/** app/globals.css as it is: an instance with no neutral base or surface colors looks exactly like this. */
+const SLATE: Record<Scheme, Neutrals> = {
+  light: {
+    background: "#fafafa",
+    card: "#ffffff",
+    muted: "#f1f5f9",
+    border: "#e2e8f0",
+    input: "#cbd5e1",
+    foreground: "#0f172a",
+    mutedForeground: "#607087",
+    primary: "#111827",
+  },
+  dark: {
+    background: "#0b0f17",
+    card: "#111827",
+    muted: "#1e293b",
+    border: "#1f2937",
+    input: "#334155",
+    foreground: "#e5e7eb",
+    mutedForeground: "#94a3b8",
+    primary: "#f8fafc",
+  },
+};
+
+/** Other text app/globals.css draws on the page and on cards: errors, confirmations and links. */
+export const ACCENT_TEXT = {
+  light: { destructive: "#991b1b", success: "#166534", highlightText: "#4f46e5" },
+  dark: { destructive: "#f87171", success: "#4ade80", highlightText: "#a5b4fc" },
+} as const satisfies Record<Scheme, Record<string, string>>;
+
+/** Muted text moved toward the text color until it reads on the page, the cards and muted areas. */
+function withReadableMutedText(tokens: Neutrals): Neutrals {
+  const surfaces = [tokens.background, tokens.card, tokens.muted];
+  return { ...tokens, mutedForeground: readableShade(tokens.mutedForeground, tokens.foreground, surfaces) };
+}
+
+/**
+ * A base from a Tailwind scale (50 to 950), taking the steps globals.css takes from slate: 50,
+ * white, 100, 200, 300, 900 and 500 for muted text in light mode; 950, 900, 800, 800, 700, 200
+ * and 400 in dark mode. Primary is 900 in light mode and 50 in dark mode.
+ */
+function fromScale(scale: readonly string[]): Record<Scheme, Neutrals> {
+  const [s50, s100, s200, s300, s400, s500, , s700, s800, s900, s950] = scale;
+  return {
+    light: withReadableMutedText({
+      background: s50,
+      card: "#ffffff",
+      muted: s100,
+      border: s200,
+      input: s300,
+      foreground: s900,
+      mutedForeground: s500,
+      primary: s900,
+    }),
+    dark: withReadableMutedText({
+      background: s950,
+      card: s900,
+      muted: s800,
+      border: s800,
+      input: s700,
+      foreground: s200,
+      mutedForeground: s400,
+      primary: s50,
+    }),
+  };
+}
+
+const BASES: Record<NeutralBase, Record<Scheme, Neutrals>> = {
+  slate: SLATE,
+  gray: fromScale(["#f9fafb", "#f3f4f6", "#e5e7eb", "#d1d5db", "#9ca3af", "#6b7280", "#4b5563", "#374151", "#1f2937", "#111827", "#030712"]),
+  zinc: fromScale(["#fafafa", "#f4f4f5", "#e4e4e7", "#d4d4d8", "#a1a1aa", "#71717a", "#52525b", "#3f3f46", "#27272a", "#18181b", "#09090b"]),
+  neutral: fromScale(["#fafafa", "#f5f5f5", "#e5e5e5", "#d4d4d4", "#a3a3a3", "#737373", "#525252", "#404040", "#262626", "#171717", "#0a0a0a"]),
+  stone: fromScale(["#fafaf9", "#f5f5f4", "#e7e5e4", "#d6d3d1", "#a8a29e", "#78716c", "#57534e", "#44403c", "#292524", "#1c1917", "#0c0a09"]),
+};
+
+/**
+ * How far muted areas, borders and input outlines sit from a custom surface, toward the muted
+ * text. Close to globals.css's slate steps.
+ */
+const STEPS: Record<Scheme, { muted: number; border: number; input: number }> = {
+  light: { muted: 0.06, border: 0.14, input: 0.28 },
+  dark: { muted: 0.12, border: 0.12, input: 0.28 },
+};
+
+/** Only #rrggbb strings count; anything else is treated as unset. */
+function hex(value: string | undefined): string | undefined {
+  return value && HEX_COLOR.test(value) ? value.toLowerCase() : undefined;
+}
+
+/** The theme's base; an unknown value (a row that bypassed validation) means slate. */
+export function neutralBase(theme: InstanceTheme): NeutralBase {
+  return NEUTRAL_BASES.find((base) => base === theme.neutral) ?? "slate";
+}
+
+/** Whether the theme changes the neutral tokens of `scheme`; when it doesn't, globals.css applies. */
+export function customizesNeutrals(theme: InstanceTheme, scheme: Scheme): boolean {
+  const palette = theme[scheme];
+  return neutralBase(theme) !== "slate" || Boolean(hex(palette?.background) ?? hex(palette?.surface));
+}
+
+/**
+ * The neutral tokens of `scheme`: the base's own, or with a custom background or surface, those
+ * two and everything else derived from them. Cards default to white on a custom light page and to
+ * a slight lift of a custom dark page. Muted areas, borders and input outlines step from the
+ * surface closer to the text, so they show on both; muted text moves toward the text color until
+ * it reads on the page, cards and muted areas.
+ */
+export function neutralTokens(theme: InstanceTheme, scheme: Scheme): Neutrals {
+  const base = BASES[neutralBase(theme)][scheme];
+  const background = hex(theme[scheme]?.background);
+  const surface = hex(theme[scheme]?.surface);
+  if (!background && !surface) return base;
+
+  const page = background ?? base.background;
+  const card = surface ?? (background && scheme === "dark" ? mix(background, base.foreground, 0.05) : base.card);
+  const anchor = contrastRatio(page, base.foreground) < contrastRatio(card, base.foreground) ? page : card;
+  const step = STEPS[scheme];
+  return withReadableMutedText({
+    ...base,
+    background: page,
+    card,
+    muted: mix(anchor, base.mutedForeground, step.muted),
+    border: mix(anchor, base.mutedForeground, step.border),
+    input: mix(anchor, base.mutedForeground, step.input),
+  });
+}
+
+/**
+ * The surfaces some text would fail 4.5:1 on (WCAG 1.4.3, NFR-008): body and muted text on the
+ * page, cards and muted areas (which count as cards), error and confirmation text on the page and
+ * cards. Muted text and links are derived, so in practice this fails when the body text does.
+ */
+export function unreadableSurfaces(tokens: Neutrals, scheme: Scheme): ("background" | "card")[] {
+  const { destructive, success } = ACCENT_TEXT[scheme];
+  const fails = (surface: string, texts: string[]) => texts.some((text) => contrastRatio(text, surface) < TEXT_CONTRAST);
+  const body = [tokens.foreground, tokens.mutedForeground];
+  const all = [...body, destructive, success];
+  return [
+    ...(fails(tokens.background, all) ? (["background"] as const) : []),
+    ...(fails(tokens.card, all) || fails(tokens.muted, body) ? (["card"] as const) : []),
+  ];
+}

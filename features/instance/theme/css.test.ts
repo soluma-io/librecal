@@ -1,13 +1,25 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import type { NeutralBase } from "@/db/schema";
 import { contrastRatio, TEXT_CONTRAST } from "./contrast";
-import { BACKGROUNDS, textShade, themeCss } from "./css";
+import { textShade, themeCss } from "./css";
+import { neutralTokens } from "./neutrals";
 
 const hexColor = fc.integer({ min: 0, max: 0xffffff }).map((n) => `#${n.toString(16).padStart(6, "0")}`);
+const LIGHT = neutralTokens({}, "light");
+const DARK = neutralTokens({}, "dark");
+
+/** The declarations of one scheme's rule, by custom property. */
+function rule(css: string, scheme: "light" | "dark"): Record<string, string> {
+  const line = css.split("\n").find((l) => l.startsWith(scheme === "light" ? ":root:not(.dark)" : ".dark.dark"));
+  const body = line?.slice(line.indexOf("{") + 1, -1) ?? "";
+  return Object.fromEntries(body ? body.split(";").map((d) => [d.slice(0, d.indexOf(":")), d.slice(d.indexOf(":") + 1)]) : []);
+}
 
 describe("themeCss", () => {
   it("is empty for an uncustomized instance", () => {
     expect(themeCss({}, null)).toBe("");
+    expect(themeCss({ neutral: "slate" }, null)).toBe("");
   });
 
   it("overrides primary, its foreground and the focus ring per scheme", () => {
@@ -36,21 +48,63 @@ describe("themeCss", () => {
     expect(css).toContain(".dark.dark{--radius:1rem}");
   });
 
+  it("sets every neutral token for a neutral base", () => {
+    const css = themeCss({ neutral: "stone" }, null);
+    const light = neutralTokens({ neutral: "stone" }, "light");
+    expect(rule(css, "light")).toMatchObject({
+      "--background": light.background,
+      "--foreground": light.foreground,
+      "--card": light.card,
+      "--card-foreground": light.foreground,
+      "--popover": light.card,
+      "--popover-foreground": light.foreground,
+      "--primary": light.primary,
+      "--secondary": light.muted,
+      "--muted": light.muted,
+      "--muted-foreground": light.mutedForeground,
+      "--accent": light.muted,
+      "--border": light.border,
+      "--input": light.input,
+    });
+    expect(rule(css, "dark")["--background"]).toBe("#0c0a09");
+  });
+
+  it("changes only the scheme that has surface colors", () => {
+    const css = themeCss({ dark: { background: "#202125" } }, null);
+    expect(rule(css, "light")).toEqual({});
+    expect(rule(css, "dark")).toMatchObject({ "--background": "#202125", "--foreground": DARK.foreground });
+  });
+
+  it("lets the theme's primary and highlight win over the neutral base", () => {
+    const vars = rule(themeCss({ neutral: "stone", light: { primary: "#1d4ed8", highlight: "#0d9488" } }, null), "light");
+    expect(vars).toMatchObject({ "--primary": "#1d4ed8", "--primary-foreground": "#ffffff", "--ring": "#1d4ed8", "--highlight": "#0d9488" });
+  });
+
+  it("re-derives link text for custom surfaces, from the highlight or the built-in one", () => {
+    const page = "#e7e5e4";
+    const builtIn = rule(themeCss({ light: { background: page } }, null), "light")["--highlight-text"];
+    const custom = rule(themeCss({ light: { background: page, highlight: "#14b8a6" } }, null), "light")["--highlight-text"];
+    for (const color of [builtIn, custom]) expect(contrastRatio(color, page)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+    expect(custom).not.toBe("#14b8a6");
+  });
+
   it("never lets a non-hex value into the stylesheet", () => {
-    const css = themeCss({ light: { primary: "red;}body{display:none", highlight: "#123" } }, null);
-    expect(css).toBe("");
+    expect(themeCss({ light: { primary: "red;}body{display:none", highlight: "#123" } }, null)).toBe("");
+    expect(themeCss({ neutral: "x}body{" as NeutralBase, dark: { background: "black;}", surface: "#12345" } }, null)).toBe("");
   });
 });
 
 describe("textShade", () => {
   it("keeps a color that already reads on the background", () => {
-    expect(textShade("#4f46e5", BACKGROUNDS.light)).toBe("#4f46e5");
+    expect(textShade("#4f46e5", LIGHT.background)).toBe("#4f46e5");
   });
 
-  it("always reaches text contrast on both backgrounds", () => {
+  it("always reaches text contrast on the page and on cards, in both schemes", () => {
     fc.assert(
-      fc.property(hexColor, fc.constantFrom(BACKGROUNDS.light, BACKGROUNDS.dark), (color, background) => {
-        expect(contrastRatio(textShade(color, background), background)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+      fc.property(hexColor, fc.constantFrom(LIGHT, DARK), (color, n) => {
+        const shade = textShade(color, n.background, n.card);
+        expect(contrastRatio(shade, n.background)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+        expect(contrastRatio(shade, n.card)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
       }),
     );
   });

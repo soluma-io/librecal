@@ -1,76 +1,149 @@
 "use client";
 
 import { useState } from "react";
+import type { InstanceTheme, NeutralBase } from "@/db/schema";
 import { SettingsSection } from "@/features/settings/components/settings-section";
 import { cn } from "@/lib/cn";
 import type { ResolvedSettings } from "../defaults";
 import { saveThemeAction } from "../server/actions";
-import { contrastRatio, HEX_COLOR, readableForeground, UI_CONTRAST } from "../theme/contrast";
-import { BACKGROUNDS, type Scheme, textShade } from "../theme/css";
+import { contrastRatio, HEX_COLOR, readableForeground, TEXT_CONTRAST, UI_CONTRAST } from "../theme/contrast";
+import { textShade } from "../theme/css";
+import { ACCENT_TEXT, type Neutrals, neutralBase, neutralTokens, type Scheme } from "../theme/neutrals";
 import { AdminForm, ColorField, fieldsCardClass, SelectField } from "./admin-form";
 
-/** globals.css defaults, shown as placeholders and used by the preview when a field is blank. */
-const DEFAULTS = {
-  light: { primary: "#111827", highlight: "#4f46e5" },
-  dark: { primary: "#f8fafc", highlight: "#4f46e5" },
-} as const;
+/** globals.css's highlight, shown as the placeholder and used by the preview when the field is blank. */
+const DEFAULT_HIGHLIGHT = "#4f46e5";
 
+const NEUTRAL_OPTIONS = { default: "Slate (default)", gray: "Gray", zinc: "Zinc", neutral: "Neutral", stone: "Stone" };
 const RADIUS_OPTIONS = { default: "Default", "0rem": "Square", "0.375rem": "Small", "0.625rem": "Medium", "1rem": "Large" };
 const THEME_OPTIONS = { system: "Follow the device", light: "Light", dark: "Dark" };
 
-function Preview({ scheme, primary, highlight, radius }: { scheme: Scheme; primary: string; highlight: string; radius: string }) {
-  const background = BACKGROUNDS[scheme];
-  const p = HEX_COLOR.test(primary) ? primary : DEFAULTS[scheme].primary;
-  const h = HEX_COLOR.test(highlight) ? highlight : DEFAULTS[scheme].highlight;
-  const ratio = contrastRatio(p, background);
+type ColorKey = "Primary" | "Highlight" | "Background" | "Surface";
+type Colors = Record<`${Scheme}${ColorKey}`, string>;
+
+/** The theme as the form describes it right now; neutralTokens ignores half-typed colors. */
+function formTheme(neutral: string, colors: Colors): InstanceTheme {
+  const palette = (scheme: Scheme) => ({ background: colors[`${scheme}Background`], surface: colors[`${scheme}Surface`] });
+  return { ...(neutral !== "default" && { neutral: neutral as NeutralBase }), light: palette("light"), dark: palette("dark") };
+}
+
+function Status({ label, ratio, needed, scheme, tokens }: { label: string; ratio: number; needed: number; scheme: Scheme; tokens: Neutrals }) {
+  const ok = ratio >= needed;
+  return (
+    <span className={cn(!ok && "font-medium")} style={{ color: ok ? tokens.mutedForeground : ACCENT_TEXT[scheme].destructive }}>
+      {label} {ratio.toFixed(1)}:1 {ok ? "✓" : `(needs ${needed}:1)`}
+    </span>
+  );
+}
+
+function Preview({ scheme, tokens, primary, highlight, radius }: { scheme: Scheme; tokens: Neutrals; primary: string; highlight: string; radius: string }) {
+  const p = HEX_COLOR.test(primary) ? primary : tokens.primary;
+  const h = HEX_COLOR.test(highlight) ? highlight : DEFAULT_HIGHLIGHT;
+  const link = textShade(HEX_COLOR.test(highlight) ? highlight : ACCENT_TEXT[scheme].highlightText, tokens.background, tokens.card);
+  const buttonRatio = Math.min(contrastRatio(p, tokens.background), contrastRatio(p, tokens.card));
+  const textRatio = Math.min(...[tokens.background, tokens.card, tokens.muted].map((s) => contrastRatio(tokens.mutedForeground, s)));
+  const rounded = { borderRadius: radius || "0.625rem" };
   return (
     <div
-      className="flex flex-col gap-3 rounded-md border border-border p-4"
-      style={{ backgroundColor: background, color: scheme === "dark" ? "#e5e7eb" : "#0f172a" }}
+      className="flex flex-col gap-3 rounded-md border p-4"
+      style={{ backgroundColor: tokens.background, borderColor: tokens.border, color: tokens.foreground }}
       aria-label={`${scheme === "dark" ? "Dark" : "Light"} preview`}
     >
-      <span className="text-xs font-medium tracking-wide uppercase opacity-70">{scheme}</span>
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="px-3.5 py-2 text-sm font-medium" style={{ backgroundColor: p, color: readableForeground(p), borderRadius: radius || "0.625rem" }}>
-          Book a time
-        </span>
-        <span className="rounded-full px-2 py-0.5 text-xs font-semibold" style={{ backgroundColor: h, color: readableForeground(h) }}>
-          3
-        </span>
-        <span className="text-sm underline" style={{ color: textShade(h, background) }}>
-          A link
+      <span className="text-xs font-medium tracking-wide uppercase" style={{ color: tokens.mutedForeground }}>
+        {scheme}
+      </span>
+      <div className="flex flex-col items-start gap-3 border p-3" style={{ ...rounded, backgroundColor: tokens.card, borderColor: tokens.border }}>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="px-3.5 py-2 text-sm font-medium" style={{ ...rounded, backgroundColor: p, color: readableForeground(p) }}>
+            Book a time
+          </span>
+          <span className="rounded-full px-2 py-0.5 text-xs font-semibold" style={{ backgroundColor: h, color: readableForeground(h) }}>
+            3
+          </span>
+          <span className="text-sm underline" style={{ color: link }}>
+            A link
+          </span>
+        </div>
+        <span className="rounded-md px-2 py-1 text-xs" style={{ backgroundColor: tokens.muted, color: tokens.mutedForeground }}>
+          Muted text
         </span>
       </div>
-      <span className={cn("text-xs", ratio < UI_CONTRAST ? "font-medium text-[#b91c1c]" : "opacity-70")}>
-        Button contrast {ratio.toFixed(1)}:1 {ratio < UI_CONTRAST ? `— needs ${UI_CONTRAST}:1` : "✓"}
+      <span className="flex flex-col gap-0.5 text-xs">
+        <Status label="Button contrast" ratio={buttonRatio} needed={UI_CONTRAST} scheme={scheme} tokens={tokens} />
+        <Status label="Muted text" ratio={textRatio} needed={TEXT_CONTRAST} scheme={scheme} tokens={tokens} />
       </span>
     </div>
   );
 }
 
 export function ThemeForm({ settings }: { settings: Pick<ResolvedSettings, "theme" | "radius" | "defaultTheme"> }) {
-  const [colors, setColors] = useState({
-    lightPrimary: settings.theme.light?.primary ?? "",
-    lightHighlight: settings.theme.light?.highlight ?? "",
-    darkPrimary: settings.theme.dark?.primary ?? "",
-    darkHighlight: settings.theme.dark?.highlight ?? "",
+  const { theme } = settings;
+  const savedNeutral = neutralBase(theme) === "slate" ? "default" : neutralBase(theme);
+  const [neutral, setNeutral] = useState<string>(savedNeutral);
+  const [colors, setColors] = useState<Colors>({
+    lightPrimary: theme.light?.primary ?? "",
+    lightHighlight: theme.light?.highlight ?? "",
+    lightBackground: theme.light?.background ?? "",
+    lightSurface: theme.light?.surface ?? "",
+    darkPrimary: theme.dark?.primary ?? "",
+    darkHighlight: theme.dark?.highlight ?? "",
+    darkBackground: theme.dark?.background ?? "",
+    darkSurface: theme.dark?.surface ?? "",
   });
   const radius = settings.radius ?? "";
-  const set = (key: keyof typeof colors) => (value: string) => setColors((c) => ({ ...c, [key]: value }));
+  const current = formTheme(neutral, colors);
+  const tokens = { light: neutralTokens(current, "light"), dark: neutralTokens(current, "dark") };
+
+  // A blank field's placeholder is what applies: the base's color, or a surface that follows the background.
+  const field = (scheme: Scheme, key: ColorKey, placeholder: string) => {
+    const name = `${scheme}${key}` as const;
+    return (
+      <ColorField
+        name={name}
+        label={`${key} (${scheme})`}
+        defaultValue={colors[name]}
+        placeholder={placeholder}
+        onValueChange={(value) => setColors((c) => ({ ...c, [name]: value }))}
+      />
+    );
+  };
 
   return (
-    <AdminForm id="theme-settings" title="Theme" description="Brand colors and shape for every page. Text colors are derived for readability." action={saveThemeAction}>
+    <AdminForm id="theme-settings" title="Theme" description="Surfaces, brand colors and shape for every page. Text colors are derived for readability." action={saveThemeAction}>
+      <SettingsSection
+        id="surfaces"
+        title="Surfaces"
+        description="Background colors the page; surface colors cards, the sidebar and menus. Borders, muted areas and secondary text follow from them, tinted by the neutral base."
+      >
+        <div className={fieldsCardClass}>
+          <SelectField
+            name="neutral"
+            label="Neutral base"
+            defaultValue={savedNeutral}
+            options={NEUTRAL_OPTIONS}
+            hint="The gray family for text, borders and muted areas (shadcn/ui's base colors)."
+            onValueChange={setNeutral}
+          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            {field("light", "Background", tokens.light.background)}
+            {field("light", "Surface", tokens.light.card)}
+            {field("dark", "Background", tokens.dark.background)}
+            {field("dark", "Surface", tokens.dark.card)}
+          </div>
+        </div>
+      </SettingsSection>
+
       <SettingsSection id="colors" title="Colors" description="Primary colors buttons and focus rings; highlight colors badges, links and progress. Team and embed brand colors still win on their booking pages.">
         <div className={fieldsCardClass}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <ColorField name="lightPrimary" label="Primary (light)" defaultValue={colors.lightPrimary} placeholder={DEFAULTS.light.primary} onValueChange={set("lightPrimary")} />
-            <ColorField name="lightHighlight" label="Highlight (light)" defaultValue={colors.lightHighlight} placeholder={DEFAULTS.light.highlight} onValueChange={set("lightHighlight")} />
-            <ColorField name="darkPrimary" label="Primary (dark)" defaultValue={colors.darkPrimary} placeholder={DEFAULTS.dark.primary} onValueChange={set("darkPrimary")} />
-            <ColorField name="darkHighlight" label="Highlight (dark)" defaultValue={colors.darkHighlight} placeholder={DEFAULTS.dark.highlight} onValueChange={set("darkHighlight")} />
+            {field("light", "Primary", tokens.light.primary)}
+            {field("light", "Highlight", DEFAULT_HIGHLIGHT)}
+            {field("dark", "Primary", tokens.dark.primary)}
+            {field("dark", "Highlight", DEFAULT_HIGHLIGHT)}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Preview scheme="light" primary={colors.lightPrimary} highlight={colors.lightHighlight} radius={radius} />
-            <Preview scheme="dark" primary={colors.darkPrimary} highlight={colors.darkHighlight} radius={radius} />
+            <Preview scheme="light" tokens={tokens.light} primary={colors.lightPrimary} highlight={colors.lightHighlight} radius={radius} />
+            <Preview scheme="dark" tokens={tokens.dark} primary={colors.darkPrimary} highlight={colors.darkHighlight} radius={radius} />
           </div>
         </div>
       </SettingsSection>

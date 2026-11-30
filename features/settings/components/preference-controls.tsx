@@ -60,38 +60,34 @@ export function TimeFormatField({ defaultValue, onValueChange, invalid }: TimeFo
   );
 }
 
-// Theme previews show fixed light/dark surfaces whatever the current theme is, so they use the
-// Tailwind palette rather than the theme tokens.
+// Theme previews show the light and dark surfaces whatever the current theme is: the `light` and
+// `dark` classes switch the tokens inside them, the instance theme included.
 const bar = "h-1.5 rounded-[3px]";
 
 function SystemPreview() {
   return (
     <span className="flex h-[76px] overflow-hidden rounded-md border border-border" aria-hidden>
-      <span className="flex w-1/2 flex-col gap-1.5 bg-neutral-50 p-2.5">
-        <span className={cn(bar, "w-3/5 bg-slate-900")} />
-        <span className={cn(bar, "w-4/5 bg-slate-300")} />
+      <span className="light flex w-1/2 flex-col gap-1.5 bg-background p-2.5">
+        <span className={cn(bar, "w-3/5 bg-foreground")} />
+        <span className={cn(bar, "w-4/5 bg-input")} />
       </span>
-      <span className="flex w-1/2 flex-col gap-1.5 bg-slate-950 p-2.5">
-        <span className={cn(bar, "w-3/5 bg-gray-200")} />
-        <span className={cn(bar, "w-4/5 bg-slate-700")} />
+      <span className="dark flex w-1/2 flex-col gap-1.5 bg-background p-2.5">
+        <span className={cn(bar, "w-3/5 bg-foreground")} />
+        <span className={cn(bar, "w-4/5 bg-input")} />
       </span>
     </span>
   );
 }
 
 function PlainPreview({ dark }: { dark?: boolean }) {
-  const line = dark ? "bg-slate-700" : "bg-slate-300";
   return (
     <span
-      className={cn(
-        "flex h-[76px] flex-col gap-1.5 rounded-md border p-2.5",
-        dark ? "border-gray-800 bg-slate-950" : "border-border bg-neutral-50",
-      )}
+      className={cn("flex h-[76px] flex-col gap-1.5 rounded-md border border-border bg-background p-2.5", dark ? "dark" : "light")}
       aria-hidden
     >
-      <span className={cn(bar, "w-2/5", dark ? "bg-gray-200" : "bg-slate-900")} />
-      <span className={cn(bar, "w-[70%]", line)} />
-      <span className={cn(bar, "w-[55%]", line)} />
+      <span className={cn(bar, "w-2/5 bg-foreground")} />
+      <span className={cn(bar, "w-[70%] bg-input")} />
+      <span className={cn(bar, "w-[55%] bg-input")} />
     </span>
   );
 }

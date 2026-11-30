@@ -9,9 +9,13 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType: () => "bytea",
 });
 
-/** Palette overrides per color scheme; validated by features/instance/schemas.ts before saving. */
-export type ThemePalette = { primary?: string; highlight?: string };
-export type InstanceTheme = { light?: ThemePalette; dark?: ThemePalette };
+/**
+ * Palette overrides per color scheme and the neutral base (features/instance/theme/neutrals.ts);
+ * validated by features/instance/schemas.ts before saving.
+ */
+export type ThemePalette = { primary?: string; highlight?: string; background?: string; surface?: string };
+export type NeutralBase = "slate" | "gray" | "zinc" | "neutral" | "stone";
+export type InstanceTheme = { light?: ThemePalette; dark?: ThemePalette; neutral?: NeutralBase };
 
 /**
  * Instance-wide branding and platform settings (ADM-009, ADM-011). A single row (id = 1); every

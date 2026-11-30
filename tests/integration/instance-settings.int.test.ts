@@ -2,6 +2,8 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { instanceSettings, user } from "@/db/schema";
 import { DEFAULT_SETTINGS } from "@/features/instance/defaults";
+import { themeSchema } from "@/features/instance/schemas";
+import { themeCss } from "@/features/instance/theme/css";
 import {
   deleteAsset,
   getAsset,
@@ -56,6 +58,22 @@ describe("instance settings (ADM-011)", () => {
     await getInstanceSettings(db);
     await updateInstanceSettings(db, { appName: "Cached Co" }, "admin");
     expect((await getInstanceSettings(db)).appName).toBe("Cached Co");
+  });
+
+  it("stores a neutral base and surface colors, and keeps themes saved before them as they were", async () => {
+    // A theme from before neutral bases: only primary and highlight, no neutral tokens in the stylesheet.
+    await updateInstanceSettings(db, { theme: { light: { primary: "#1d4ed8" } } }, "admin");
+    const before = await loadInstanceSettings(db);
+    expect(themeCss(before.theme, before.radius)).not.toContain("--background");
+
+    const input = themeSchema.parse({ neutral: "stone", lightBackground: "#fffdf8", lightPrimary: "#1d4ed8", darkBackground: "#202125", defaultTheme: "system" });
+    await updateInstanceSettings(db, input, "admin");
+    const settings = await loadInstanceSettings(db);
+    expect(settings.theme).toEqual({ neutral: "stone", light: { primary: "#1d4ed8", background: "#fffdf8" }, dark: { background: "#202125" } });
+    const css = themeCss(settings.theme, settings.radius);
+    expect(css).toContain("--background:#fffdf8");
+    expect(css).toContain("--background:#202125");
+    expect(css).toContain("--primary:#1d4ed8");
   });
 });
 

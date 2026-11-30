@@ -44,6 +44,33 @@ describe("themeSchema", () => {
     expect(themeSchema.safeParse({ lightPrimary: "blue", defaultTheme: "system" }).success).toBe(false);
     expect(themeSchema.safeParse({ radius: "3px", defaultTheme: "system" }).success).toBe(false);
   });
+
+  const issues = (input: Record<string, string>) =>
+    themeSchema.safeParse({ defaultTheme: "system", ...input }).error?.issues.map((i) => [i.path[0], i.message]);
+
+  it("stores the neutral base and surface colors with the palette", () => {
+    expect(
+      themeSchema.parse({ neutral: "stone", lightBackground: "#FFFDF8", darkBackground: "#202125", darkSurface: "#2a2b2f", defaultTheme: "system" }).theme,
+    ).toEqual({ neutral: "stone", light: { background: "#fffdf8" }, dark: { background: "#202125", surface: "#2a2b2f" } });
+    expect(themeSchema.parse({ neutral: "default", lightBackground: "", defaultTheme: "system" }).theme).toEqual({});
+    expect(themeSchema.safeParse({ neutral: "plaid", defaultTheme: "system" }).success).toBe(false);
+  });
+
+  it("rejects a background or surface the text can't be read on", () => {
+    const unreadable = "Too close to the text colors (needs 4.5:1 contrast)";
+    expect(issues({ lightBackground: "#52525b" })).toEqual([["lightBackground", unreadable]]);
+    expect(issues({ darkBackground: "#202125", darkSurface: "#d4d4d8" })).toEqual([["darkSurface", unreadable]]);
+    // Without a surface color, dark cards follow the background, so the error lands there once.
+    expect(issues({ darkBackground: "#4b5563" })).toEqual([["darkBackground", unreadable]]);
+  });
+
+  it("checks buttons against the custom page and cards", () => {
+    expect(issues({ darkBackground: "#202125", darkPrimary: "#3f3f46" })).toEqual([["darkPrimary", "Too close to the dark background (needs 3:1 contrast)"]]);
+    expect(issues({ lightBackground: "#ffffff", lightSurface: "#e5e5e5", lightPrimary: "#ef4444" })).toEqual([
+      ["lightPrimary", "Too close to the light surface (needs 3:1 contrast)"],
+    ]);
+    expect(themeSchema.safeParse({ defaultTheme: "system", lightBackground: "#fffdf8", lightPrimary: "#202125" }).success).toBe(true);
+  });
 });
 
 describe("emailSchema", () => {
