@@ -9,6 +9,13 @@ image and restart"; migrations run automatically (see
 ## [Unreleased]
 
 ### Added
+- **Neutral surfaces in the instance theme** (ADM-011). Under Administration > Theme, admins pick a
+  **neutral base** (Slate, the default, or Gray, Zinc, Neutral or Stone, shadcn/ui's base colors)
+  and optionally exact **background** and **surface** colors (cards, the sidebar, menus) for light
+  and dark mode. Borders, muted areas and secondary text are derived from them and checked for
+  readability; colors the text can't be read on are refused. Applies to the dashboard, booking
+  pages, embeds, sign-in and the admin area; the Settings theme tiles and the dark logo preview
+  show the instance's own surfaces.
 - **Calendars from the sign-in provider** (INT-017): when the OpenID Connect provider also serves
   calendars over CalDAV, set `OIDC_CALDAV_URL` (and add `offline_access` plus the provider's
   calendar scope to `OIDC_SCOPES`) and every sign-in connects the person's calendars there with
@@ -33,10 +40,18 @@ image and restart"; migrations run automatically (see
   Google/Microsoft sign-in are refused. Team invitation emails then tell people to sign in through
   the provider.
 
+### Fixed
+- Embeds with `theme=light` or `theme=dark` showed the built-in primary and highlight colors (and,
+  with `theme=light`, the built-in corner radius) when the visitor's own color mode was the other
+  one. They now use the instance theme.
+
 ### Changed
 - When a Google, Microsoft or OIDC sign-in fails at the callback (for example a disabled account,
   or an address that can't be linked), you land back on the sign-in page with a message instead
   of a bare error page.
+- Theme colors are also checked against the card surface: a primary or highlight color must reach
+  3:1 against cards as well as the page, and link text derived from the highlight color must read on
+  both. With the built-in surfaces this only affects dark-mode colors close to the limit.
 
 ### Upgrading
 - Migration 0017 adds `profile_settings.calendar_from_sign_in` (on by default). Calendars from
@@ -44,6 +59,8 @@ image and restart"; migrations run automatically (see
   ([self-hosting](docs/03-architecture/self-hosting.md#calendars-from-the-sign-in-provider)).
 - Migration 0016 adds the `meeting_server` location kind. Single sign-on stays off until the `OIDC_*` variables are set
   ([self-hosting](docs/03-architecture/self-hosting.md#single-sign-on-oidc)).
+- The theme settings need no migration: they live in the existing `instance_settings.theme`
+  column. Instances look as before until an admin picks a neutral base or a surface color.
 
 ## [1.3.1] - 2026-11-04
 
