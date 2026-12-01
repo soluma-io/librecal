@@ -112,6 +112,28 @@ test("uploads a favicon served from the database (ADM-011)", async () => {
   await expect(admin.getByText(/Unsupported file type/)).toBeVisible();
 });
 
+test("an uploaded logo fits the header instead of filling it (ADM-011)", async () => {
+  // A 6:1 wordmark, cropped tight like most logo files.
+  const wide = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 100" width="600" height="100"><rect width="600" height="100"/></svg>');
+  await admin.goto("/admin/branding");
+  await waitForHydration(admin);
+  await admin.locator("#asset-logo").setInputFiles({ name: "logo.svg", mimeType: "image/svg+xml", buffer: wide });
+  await admin.locator("#asset-logo").locator("xpath=following-sibling::button").click();
+  await expect(admin.getByRole("img", { name: "Current logo" })).toBeVisible();
+
+  await admin.goto("/dashboard");
+  const logo = admin.locator("aside a img").first();
+  await expect(logo).toBeVisible();
+  const box = await logo.boundingBox();
+  expect(box?.width).toBeCloseTo(128, 0);
+  expect(box?.height).toBeCloseTo(128 / 6, 0);
+
+  await admin.goto("/admin/branding");
+  await waitForHydration(admin);
+  await admin.locator("form").filter({ has: admin.locator('input[name="kind"][value="logo"]') }).getByRole("button", { name: "Use default" }).click();
+  await expect(admin.getByRole("img", { name: "Current logo" })).toHaveCount(0);
+});
+
 test("theme colors apply everywhere and unreadable ones are refused (ADM-011)", async () => {
   await admin.goto("/admin/theme");
   await waitForHydration(admin);

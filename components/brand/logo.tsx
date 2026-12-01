@@ -6,6 +6,14 @@ import { getInstanceSettings } from "@/features/instance/server/service";
 import { cn } from "@/lib/cn";
 
 /**
+ * Uploaded logos are expected cropped tight to the artwork, with the page adding the space around
+ * them. They fit a box as tall as the built-in mark (30px) and at most 128px wide: a square mark
+ * gets the full height, while a long wordmark (6:1, say) comes out about 20px tall instead of
+ * filling the header row.
+ */
+const LOGO_FIT = "h-auto max-h-[30px] w-auto max-w-32 object-contain";
+
+/**
  * The instance logo (ADM-011): the uploaded image (with its dark-mode variant when there is
  * one), else the built-in mark next to the app name.
  */
@@ -15,14 +23,15 @@ export async function BrandLogo({ href, className }: { href: string; className?:
   return (
     <Link href={href} className={cn("flex items-center gap-2.5 rounded-md text-[15px] font-semibold tracking-[-0.01em]", className)}>
       {logo ? (
-        <>
+        // The row stays 30px tall whatever the image's proportions (and before it has loaded).
+        <span className="flex h-[30px] items-center">
           {/* eslint-disable-next-line @next/next/no-img-element -- served from our own route, any size/format */}
-          <img src={assetUrl(settings, "logo")} alt={settings.appName} className={cn("h-[30px] w-auto max-w-[180px] object-contain", logoDark && "dark:hidden")} />
+          <img src={assetUrl(settings, "logo")} alt={settings.appName} className={cn(LOGO_FIT, logoDark && "dark:hidden")} />
           {logoDark && (
             // eslint-disable-next-line @next/next/no-img-element -- see above
-            <img src={assetUrl(settings, "logo_dark")} alt={settings.appName} className="hidden h-[30px] w-auto max-w-[180px] object-contain dark:block" />
+            <img src={assetUrl(settings, "logo_dark")} alt={settings.appName} className={cn(LOGO_FIT, "hidden dark:block")} />
           )}
-        </>
+        </span>
       ) : (
         <>
           <span className="flex size-[30px] items-center justify-center rounded-md bg-primary text-primary-foreground">

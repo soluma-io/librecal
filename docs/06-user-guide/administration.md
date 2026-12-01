@@ -3,7 +3,7 @@
 Instance administrators customize how OpenCalendar looks and who can use it. Open **Administration**
 in the sidebar (under **Instance**); only administrators see it.
 
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-01
 
 ## Who is an administrator
 
@@ -44,6 +44,9 @@ Two rules keep the instance manageable:
   - With both hidden, pages have no footer.
 - **Logo and icons** are uploaded here and stored in the database. They take effect immediately;
   **Use default** removes an upload.
+- In headers the logo is fitted into a box 30px tall and 128px wide: a square mark is shown 30px
+  tall, a long wordmark smaller (a 6:1 logo about 20px tall). Upload it cropped tight to the
+  artwork; the page adds the space around it.
 
 | Image | Formats | Max size |
 |---|---|---|

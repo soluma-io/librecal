@@ -17,7 +17,7 @@ export default async function BrandingPage() {
       <BrandingForm settings={settings} sourceUrl={getEnv().SOURCE_URL} />
       <AssetUploads
         slots={[
-          { kind: "logo", label: "Logo", hint: "Replaces the icon and name in headers. About 30px tall is shown.", url: url("logo") },
+          { kind: "logo", label: "Logo", hint: "Replaces the icon and name in headers, fitted into 30px tall by 128px wide. Crop it tight: the page adds the space around it.", url: url("logo") },
           { kind: "logo_dark", label: "Logo for dark mode", hint: "Optional; used on dark backgrounds.", url: url("logo_dark"), dark: true },
           { kind: "favicon", label: "Favicon", hint: "The browser tab icon.", url: url("favicon") },
           { kind: "apple_icon", label: "Home screen icon", hint: "180×180 PNG for iOS home screens.", url: url("apple_icon") },

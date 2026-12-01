@@ -48,6 +48,9 @@ image and restart"; migrations run automatically (see
   one. They now use the instance theme.
 
 ### Changed
+- Uploaded logos are fitted into a box 30px tall and 128px wide in headers, instead of always
+  being 30px tall (up to 180px wide). A square mark looks as before; a long wordmark no longer
+  fills the whole header row (a 6:1 logo is now about 20px tall).
 - When a Google, Microsoft or OIDC sign-in fails at the callback (for example a disabled account,
   or an address that can't be linked), you land back on the sign-in page with a message instead
   of a bare error page.
