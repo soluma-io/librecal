@@ -18,7 +18,7 @@ export async function answerConnectAction(_prev: ActionState, formData: FormData
   const allow = parsed.data.answer === "allow";
   const done = await answerConnect(getDb(), { loginToken: parsed.data.token, userId: me.id, allow, now: Date.now() });
   if (!done) return { status: "error", message: "This request has expired or was answered already. Start again from the app." };
-  revalidatePath("/settings/apps");
+  // No revalidatePath: refreshing this page would replace the answer with "this link was used".
   return { status: "success", message: allow ? "allowed" : "denied" };
 }
 
