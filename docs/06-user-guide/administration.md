@@ -61,19 +61,22 @@ Two rules keep the instance manageable:
 - **Neutral base** is the gray family for text, borders and muted areas: Slate (the default), Gray,
   Zinc, Neutral or Stone, the base colors of shadcn/ui. Stone is slightly warm; Zinc and Neutral are
   close to plain gray.
-- **Background** colors the page; **Surface** colors cards, the sidebar, menus and dialogs. Set them
-  separately for light and dark mode, or leave them blank for the neutral base's colors. Without a
-  surface color, cards stay white on a custom light background and sit a shade lighter than a custom
-  dark one.
+- **Background** colors the page; **Surface** colors cards, menus and dialogs; **Sidebar** colors the
+  dashboard's side panel and, on phones, its top bar and menu. Set them separately for light and dark
+  mode, or leave them blank for the neutral base's colors. Without a surface color, cards stay white
+  on a custom light background and sit a shade lighter than a custom dark one; without a sidebar
+  color, the sidebar uses the surface color.
 - Borders, muted areas and secondary text are derived from the background and surface, tinted by the
-  neutral base. Secondary text and link colors are adjusted until they read on both. A background or
-  surface on which the text, error or confirmation colors would fall below 4.5:1 contrast is refused.
+  neutral base. With a sidebar color, the sidebar's selected item takes the surface color, like a
+  card on it. Secondary text and link colors are adjusted until they read on all of them. A
+  background, surface or sidebar on which the text, error or confirmation colors would fall below
+  4.5:1 contrast is refused.
 - **Primary** colors buttons and focus rings; **Highlight** colors badges, links and progress. Set
   them separately for light and dark mode, or leave a field blank for the default.
 - Text on these colors is chosen automatically for readability. A color too close to the page
-  background or the surface is refused (it needs 3:1 contrast).
-- The previews show each mode's page, a card, a button, a badge, a link and muted text, with the
-  contrast of the button and the muted text.
+  background, the surface or the sidebar is refused (it needs 3:1 contrast).
+- The previews show each mode's sidebar, page, a card, a button, a badge, a link and muted text, with
+  the contrast of the button and the muted text.
 - **Corner radius** rounds buttons, inputs and cards.
 - **Default color mode** applies to visitors who haven't picked one. Signed-in people keep their own
   setting.

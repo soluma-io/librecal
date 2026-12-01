@@ -75,6 +75,22 @@ describe("themeCss", () => {
     expect(rule(css, "dark")).toMatchObject({ "--background": "#202125", "--foreground": DARK.foreground });
   });
 
+  it("leaves the sidebar to globals.css (the card tokens) unless it has a color of its own", () => {
+    expect(themeCss({ neutral: "stone", light: { background: "#fffdf8" } }, null)).not.toContain("--sidebar");
+    const css = themeCss({ light: { sidebar: "#f6f0e6" } }, null);
+    const n = neutralTokens({ light: { sidebar: "#f6f0e6" } }, "light");
+    expect(rule(css, "light")).toMatchObject({
+      "--sidebar": "#f6f0e6",
+      "--sidebar-foreground": n.foreground,
+      "--sidebar-accent": n.sidebarAccent,
+      "--sidebar-accent-foreground": n.foreground,
+      "--sidebar-border": n.sidebarBorder,
+      "--background": LIGHT.background,
+      "--muted-foreground": n.mutedForeground,
+    });
+    expect(rule(css, "dark")).toEqual({});
+  });
+
   it("lets the theme's primary and highlight win over the neutral base", () => {
     const vars = rule(themeCss({ neutral: "stone", light: { primary: "#1d4ed8", highlight: "#0d9488" } }, null), "light");
     expect(vars).toMatchObject({ "--primary": "#1d4ed8", "--primary-foreground": "#ffffff", "--ring": "#1d4ed8", "--highlight": "#0d9488" });
@@ -90,7 +106,7 @@ describe("themeCss", () => {
 
   it("never lets a non-hex value into the stylesheet", () => {
     expect(themeCss({ light: { primary: "red;}body{display:none", highlight: "#123" } }, null)).toBe("");
-    expect(themeCss({ neutral: "x}body{" as NeutralBase, dark: { background: "black;}", surface: "#12345" } }, null)).toBe("");
+    expect(themeCss({ neutral: "x}body{" as NeutralBase, dark: { background: "black;}", surface: "#12345", sidebar: "#fff}" } }, null)).toBe("");
   });
 });
 

@@ -52,8 +52,8 @@ export type BrandingInput = z.infer<typeof brandingSchema>;
 
 /** The theme form's color fields per scheme and palette key. */
 const PALETTE_FIELDS = {
-  light: { primary: "lightPrimary", highlight: "lightHighlight", background: "lightBackground", surface: "lightSurface" },
-  dark: { primary: "darkPrimary", highlight: "darkHighlight", background: "darkBackground", surface: "darkSurface" },
+  light: { primary: "lightPrimary", highlight: "lightHighlight", background: "lightBackground", surface: "lightSurface", sidebar: "lightSidebar" },
+  dark: { primary: "darkPrimary", highlight: "darkHighlight", background: "darkBackground", surface: "darkSurface", sidebar: "darkSidebar" },
 } as const satisfies Record<Scheme, Record<keyof ThemePalette, string>>;
 
 const themeFields = z.object({
@@ -66,10 +66,12 @@ const themeFields = z.object({
   lightHighlight: optionalColor,
   lightBackground: optionalColor,
   lightSurface: optionalColor,
+  lightSidebar: optionalColor,
   darkPrimary: optionalColor,
   darkHighlight: optionalColor,
   darkBackground: optionalColor,
   darkSurface: optionalColor,
+  darkSidebar: optionalColor,
   radius: z
     .string()
     .optional()
@@ -95,21 +97,33 @@ export const themeSchema = themeFields
     for (const scheme of SCHEMES) {
       const fields = PALETTE_FIELDS[scheme];
       const tokens = neutralTokens(theme, scheme);
-      // Text must read on the page and on cards (WCAG 1.4.3, NFR-008). Muted text and links are
-      // derived for the new surfaces; body, error and confirmation text are not.
+      // Text must read on the page, cards and the sidebar (WCAG 1.4.3, NFR-008). Muted text and
+      // links are derived for the new surfaces; body, error and confirmation text are not. Without
+      // its own color the sidebar is the cards, and without a surface color dark cards follow the page.
       const unreadable = unreadableSurfaces(tokens, scheme).map((surface) =>
-        surface === "card" && value[fields.surface] ? fields.surface : value[fields.background] ? fields.background : "neutral",
+        surface === "sidebar" && value[fields.sidebar]
+          ? fields.sidebar
+          : surface !== "background" && value[fields.surface]
+            ? fields.surface
+            : value[fields.background]
+              ? fields.background
+              : "neutral",
       );
       for (const field of new Set(unreadable)) {
         ctx.addIssue({ code: "custom", path: [field], message: `Too close to the text colors (needs ${TEXT_CONTRAST}:1 contrast)` });
       }
-      // Buttons and focus rings must stand out from the page and from cards (WCAG 1.4.11,
-      // NFR-008). Their text color is derived, so it always reads (see readableForeground).
+      // Buttons, badges and focus rings must stand out from the page, cards and a sidebar of its
+      // own color (WCAG 1.4.11, NFR-008). Their text color is derived, so it always reads (see
+      // readableForeground).
+      const surfaces = [
+        ["background", tokens.background],
+        ["surface", tokens.card],
+        ...(value[fields.sidebar] ? [["sidebar", tokens.sidebar] as const] : []),
+      ] as const;
       for (const field of [fields.primary, fields.highlight]) {
         const color = value[field];
         if (!color || !HEX_COLOR.test(color)) continue;
-        const near =
-          contrastRatio(color, tokens.background) < UI_CONTRAST ? "background" : contrastRatio(color, tokens.card) < UI_CONTRAST ? "surface" : null;
+        const near = surfaces.find(([, surface]) => contrastRatio(color, surface) < UI_CONTRAST)?.[0];
         if (near) {
           ctx.addIssue({ code: "custom", path: [field], message: `Too close to the ${scheme} ${near} (needs ${UI_CONTRAST}:1 contrast)` });
         }

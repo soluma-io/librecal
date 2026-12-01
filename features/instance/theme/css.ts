@@ -14,10 +14,21 @@ export function textShade(color: string, ...backgrounds: [string, ...string[]]):
 
 type Vars = Record<string, string>;
 
-/** The neutral tokens, only when the theme changes them; links are re-derived for the new surfaces. */
+/**
+ * The neutral tokens, only when the theme changes them; links are re-derived for the new surfaces.
+ * Without a sidebar color the --sidebar tokens are left to globals.css, which points them at the
+ * card tokens.
+ */
 function neutralVars(theme: InstanceTheme, scheme: Scheme): Vars {
   if (!customizesNeutrals(theme, scheme)) return {};
   const n = neutralTokens(theme, scheme);
+  const sidebar = HEX_COLOR.test(theme[scheme]?.sidebar ?? "") && {
+    "--sidebar": n.sidebar,
+    "--sidebar-foreground": n.foreground,
+    "--sidebar-accent": n.sidebarAccent,
+    "--sidebar-accent-foreground": n.foreground,
+    "--sidebar-border": n.sidebarBorder,
+  };
   return {
     "--background": n.background,
     "--foreground": n.foreground,
@@ -36,6 +47,7 @@ function neutralVars(theme: InstanceTheme, scheme: Scheme): Vars {
     "--border": n.border,
     "--input": n.input,
     "--highlight-text": textShade(ACCENT_TEXT[scheme].highlightText, n.background, n.card),
+    ...sidebar,
   };
 }
 

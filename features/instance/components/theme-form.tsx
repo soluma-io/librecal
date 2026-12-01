@@ -18,12 +18,16 @@ const NEUTRAL_OPTIONS = { default: "Slate (default)", gray: "Gray", zinc: "Zinc"
 const RADIUS_OPTIONS = { default: "Default", "0rem": "Square", "0.375rem": "Small", "0.625rem": "Medium", "1rem": "Large" };
 const THEME_OPTIONS = { system: "Follow the device", light: "Light", dark: "Dark" };
 
-type ColorKey = "Primary" | "Highlight" | "Background" | "Surface";
+type ColorKey = "Primary" | "Highlight" | "Background" | "Surface" | "Sidebar";
 type Colors = Record<`${Scheme}${ColorKey}`, string>;
 
 /** The theme as the form describes it right now; neutralTokens ignores half-typed colors. */
 function formTheme(neutral: string, colors: Colors): InstanceTheme {
-  const palette = (scheme: Scheme) => ({ background: colors[`${scheme}Background`], surface: colors[`${scheme}Surface`] });
+  const palette = (scheme: Scheme) => ({
+    background: colors[`${scheme}Background`],
+    surface: colors[`${scheme}Surface`],
+    sidebar: colors[`${scheme}Sidebar`],
+  });
   return { ...(neutral !== "default" && { neutral: neutral as NeutralBase }), light: palette("light"), dark: palette("dark") };
 }
 
@@ -41,37 +45,48 @@ function Preview({ scheme, tokens, primary, highlight, radius }: { scheme: Schem
   const h = HEX_COLOR.test(highlight) ? highlight : DEFAULT_HIGHLIGHT;
   const link = textShade(HEX_COLOR.test(highlight) ? highlight : ACCENT_TEXT[scheme].highlightText, tokens.background, tokens.card);
   const buttonRatio = Math.min(contrastRatio(p, tokens.background), contrastRatio(p, tokens.card));
-  const textRatio = Math.min(...[tokens.background, tokens.card, tokens.muted].map((s) => contrastRatio(tokens.mutedForeground, s)));
+  const surfaces = [tokens.background, tokens.card, tokens.muted, tokens.sidebar];
+  const textRatio = Math.min(...surfaces.map((s) => contrastRatio(tokens.mutedForeground, s)));
   const rounded = { borderRadius: radius || "0.625rem" };
   return (
     <div
-      className="flex flex-col gap-3 rounded-md border p-4"
+      className="flex overflow-hidden rounded-md border"
       style={{ backgroundColor: tokens.background, borderColor: tokens.border, color: tokens.foreground }}
       aria-label={`${scheme === "dark" ? "Dark" : "Light"} preview`}
     >
-      <span className="text-xs font-medium tracking-wide uppercase" style={{ color: tokens.mutedForeground }}>
-        {scheme}
-      </span>
-      <div className="flex flex-col items-start gap-3 border p-3" style={{ ...rounded, backgroundColor: tokens.card, borderColor: tokens.border }}>
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="px-3.5 py-2 text-sm font-medium" style={{ ...rounded, backgroundColor: p, color: readableForeground(p) }}>
-            Book a time
-          </span>
-          <span className="rounded-full px-2 py-0.5 text-xs font-semibold" style={{ backgroundColor: h, color: readableForeground(h) }}>
-            3
-          </span>
-          <span className="text-sm underline" style={{ color: link }}>
-            A link
-          </span>
-        </div>
-        <span className="rounded-md px-2 py-1 text-xs" style={{ backgroundColor: tokens.muted, color: tokens.mutedForeground }}>
-          Muted text
+      <div className="flex w-24 shrink-0 flex-col gap-1 border-r p-2 text-xs" style={{ backgroundColor: tokens.sidebar, borderColor: tokens.sidebarBorder }}>
+        <span className="rounded-md px-2 py-1.5 font-medium" style={{ backgroundColor: tokens.sidebarAccent }}>
+          Home
+        </span>
+        <span className="px-2 py-1.5" style={{ color: tokens.mutedForeground }}>
+          Bookings
         </span>
       </div>
-      <span className="flex flex-col gap-0.5 text-xs">
-        <Status label="Button contrast" ratio={buttonRatio} needed={UI_CONTRAST} scheme={scheme} tokens={tokens} />
-        <Status label="Muted text" ratio={textRatio} needed={TEXT_CONTRAST} scheme={scheme} tokens={tokens} />
-      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">
+        <span className="text-xs font-medium tracking-wide uppercase" style={{ color: tokens.mutedForeground }}>
+          {scheme}
+        </span>
+        <div className="flex flex-col items-start gap-3 border p-3" style={{ ...rounded, backgroundColor: tokens.card, borderColor: tokens.border }}>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="px-3.5 py-2 text-sm font-medium" style={{ ...rounded, backgroundColor: p, color: readableForeground(p) }}>
+              Book a time
+            </span>
+            <span className="rounded-full px-2 py-0.5 text-xs font-semibold" style={{ backgroundColor: h, color: readableForeground(h) }}>
+              3
+            </span>
+            <span className="text-sm underline" style={{ color: link }}>
+              A link
+            </span>
+          </div>
+          <span className="rounded-md px-2 py-1 text-xs" style={{ backgroundColor: tokens.muted, color: tokens.mutedForeground }}>
+            Muted text
+          </span>
+        </div>
+        <span className="flex flex-col gap-0.5 text-xs">
+          <Status label="Button contrast" ratio={buttonRatio} needed={UI_CONTRAST} scheme={scheme} tokens={tokens} />
+          <Status label="Muted text" ratio={textRatio} needed={TEXT_CONTRAST} scheme={scheme} tokens={tokens} />
+        </span>
+      </div>
     </div>
   );
 }
@@ -85,16 +100,19 @@ export function ThemeForm({ settings }: { settings: Pick<ResolvedSettings, "them
     lightHighlight: theme.light?.highlight ?? "",
     lightBackground: theme.light?.background ?? "",
     lightSurface: theme.light?.surface ?? "",
+    lightSidebar: theme.light?.sidebar ?? "",
     darkPrimary: theme.dark?.primary ?? "",
     darkHighlight: theme.dark?.highlight ?? "",
     darkBackground: theme.dark?.background ?? "",
     darkSurface: theme.dark?.surface ?? "",
+    darkSidebar: theme.dark?.sidebar ?? "",
   });
   const radius = settings.radius ?? "";
   const current = formTheme(neutral, colors);
   const tokens = { light: neutralTokens(current, "light"), dark: neutralTokens(current, "dark") };
 
-  // A blank field's placeholder is what applies: the base's color, or a surface that follows the background.
+  // A blank field's placeholder is what applies: the base's color, a surface that follows the
+  // background, or a sidebar that follows the surface. Light mode on the left, dark on the right.
   const field = (scheme: Scheme, key: ColorKey, placeholder: string) => {
     const name = `${scheme}${key}` as const;
     return (
@@ -113,7 +131,7 @@ export function ThemeForm({ settings }: { settings: Pick<ResolvedSettings, "them
       <SettingsSection
         id="surfaces"
         title="Surfaces"
-        description="Background colors the page; surface colors cards, the sidebar and menus. Borders, muted areas and secondary text follow from them, tinted by the neutral base."
+        description="Background colors the page; surface colors cards, menus and dialogs; sidebar colors the dashboard's side panel and its phone menu (blank: the surface color). Borders, muted areas and secondary text follow from them, tinted by the neutral base."
       >
         <div className={fieldsCardClass}>
           <SelectField
@@ -126,9 +144,11 @@ export function ThemeForm({ settings }: { settings: Pick<ResolvedSettings, "them
           />
           <div className="grid gap-4 sm:grid-cols-2">
             {field("light", "Background", tokens.light.background)}
-            {field("light", "Surface", tokens.light.card)}
             {field("dark", "Background", tokens.dark.background)}
+            {field("light", "Surface", tokens.light.card)}
             {field("dark", "Surface", tokens.dark.card)}
+            {field("light", "Sidebar", tokens.light.sidebar)}
+            {field("dark", "Sidebar", tokens.dark.sidebar)}
           </div>
         </div>
       </SettingsSection>
@@ -137,8 +157,8 @@ export function ThemeForm({ settings }: { settings: Pick<ResolvedSettings, "them
         <div className={fieldsCardClass}>
           <div className="grid gap-4 sm:grid-cols-2">
             {field("light", "Primary", tokens.light.primary)}
-            {field("light", "Highlight", DEFAULT_HIGHLIGHT)}
             {field("dark", "Primary", tokens.dark.primary)}
+            {field("light", "Highlight", DEFAULT_HIGHLIGHT)}
             {field("dark", "Highlight", DEFAULT_HIGHLIGHT)}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">

@@ -27,11 +27,22 @@ describe("neutral bases", () => {
         foreground: css.foreground,
         mutedForeground: css["muted-foreground"],
         primary: css.primary,
+        sidebar: css.card,
+        sidebarAccent: css.muted,
+        sidebarBorder: css.border,
       });
       expect(ACCENT_TEXT[scheme]).toEqual({ destructive: css.destructive, success: css.success, highlightText: css["highlight-text"] });
       // The tokens the stylesheet fills from these: popovers are cards, secondary and accent are muted.
       expect([css.popover, css.secondary, css.accent]).toEqual([css.card, css.muted, css.muted]);
     }
+    // Without a sidebar color, the sidebar is drawn with the card tokens, in either scheme.
+    expect(globalsTokens(":root,\n.light,\n.dark")).toEqual({
+      sidebar: "var(--card)",
+      "sidebar-foreground": "var(--card-foreground)",
+      "sidebar-accent": "var(--muted)",
+      "sidebar-accent-foreground": "var(--foreground)",
+      "sidebar-border": "var(--border)",
+    });
   });
 
   it("use their Tailwind scale", () => {
@@ -55,6 +66,7 @@ describe("neutral bases", () => {
     expect(SCHEMES.map((s) => customizesNeutrals({ neutral: "slate" }, s))).toEqual([false, false]);
     expect(SCHEMES.map((s) => customizesNeutrals({ neutral: "stone" }, s))).toEqual([true, true]);
     expect(SCHEMES.map((s) => customizesNeutrals({ dark: { background: "#202125" } }, s))).toEqual([false, true]);
+    expect(SCHEMES.map((s) => customizesNeutrals({ light: { sidebar: "#f6f0e6" } }, s))).toEqual([true, false]);
     expect(SCHEMES.map((s) => customizesNeutrals({ neutral: "plaid" as NeutralBase, light: { surface: "white" } }, s))).toEqual([false, false]);
   });
 });
@@ -83,12 +95,33 @@ describe("custom surfaces", () => {
   });
 
   it("ignore anything that is not #rrggbb", () => {
-    expect(neutralTokens({ light: { background: "red", surface: "#fff" } }, "light")).toEqual(neutralTokens({}, "light"));
+    expect(neutralTokens({ light: { background: "red", surface: "#fff", sidebar: "#f6f0e6;" } }, "light")).toEqual(neutralTokens({}, "light"));
+  });
+
+  it("give the sidebar its own color, its active item drawn like a card and its edge the page border", () => {
+    const light = neutralTokens({ neutral: "stone", light: { background: "#fffdf8", sidebar: "#F6F0E6" } }, "light");
+    expect(light).toMatchObject({ background: "#fffdf8", card: "#ffffff", sidebar: "#f6f0e6", sidebarAccent: "#ffffff" });
+    expect(light.sidebarBorder).toBe(light.border);
+    const dark = neutralTokens({ neutral: "stone", dark: { background: "#202125", surface: "#2a2b30", sidebar: "#1a1b1e" } }, "dark");
+    expect(dark).toMatchObject({ background: "#202125", sidebar: "#1a1b1e", sidebarAccent: "#2a2b30" });
+    // A sidebar the cards can't be told apart from gets a muted step for its active item instead.
+    const close = neutralTokens({ light: { sidebar: "#fdfdfd" } }, "light");
+    expect(relativeLuminance(close.sidebarAccent)).toBeLessThan(relativeLuminance(close.sidebar));
+    for (const n of [light, dark]) {
+      expect(contrastRatio(n.mutedForeground, n.sidebar)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+      expect(contrastRatio(n.foreground, n.sidebarAccent)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+    }
+  });
+
+  it("follow the surface in the sidebar when it has no color of its own", () => {
+    const n = neutralTokens({ light: { surface: "#fcf8f2" } }, "light");
+    expect([n.sidebar, n.sidebarAccent, n.sidebarBorder]).toEqual([n.card, n.muted, n.border]);
   });
 
   it("flag a page or surface the text can't be read on", () => {
     expect(unreadableSurfaces(neutralTokens({ light: { background: "#3f3f46" } }, "light"), "light")).toContain("background");
-    expect(unreadableSurfaces(neutralTokens({ dark: { surface: "#d4d4d8" } }, "dark"), "dark")).toEqual(["card"]);
+    expect(unreadableSurfaces(neutralTokens({ dark: { surface: "#d4d4d8" } }, "dark"), "dark")).toEqual(["card", "sidebar"]);
+    expect(unreadableSurfaces(neutralTokens({ light: { sidebar: "#52525b" } }, "light"), "light")).toEqual(["sidebar"]);
     // A red error message needs a darker dark page than body text does.
     expect(unreadableSurfaces(neutralTokens({ dark: { background: "#4b5563" } }, "dark"), "dark")).toContain("background");
   });
@@ -97,13 +130,15 @@ describe("custom surfaces", () => {
     // Mostly light colors for light mode and dark ones for dark mode, so most samples are valid.
     const channel = (scheme: Scheme) => (scheme === "light" ? fc.integer({ min: 150, max: 255 }) : fc.integer({ min: 0, max: 100 }));
     const color = (scheme: Scheme) => fc.tuple(channel(scheme), channel(scheme), channel(scheme)).map((rgb) => `#${rgb.map((c) => c.toString(16).padStart(2, "0")).join("")}`);
-    const input = fc.constantFrom(...SCHEMES).chain((scheme) => fc.tuple(fc.constant(scheme), color(scheme), fc.option(color(scheme), { nil: undefined })));
+    const optional = (scheme: Scheme) => fc.option(color(scheme), { nil: undefined });
+    const input = fc.constantFrom(...SCHEMES).chain((scheme) => fc.tuple(fc.constant(scheme), color(scheme), optional(scheme), optional(scheme)));
     fc.assert(
-      fc.property(fc.constantFrom(...NEUTRAL_BASES), input, (neutral, [scheme, background, surface]) => {
-        const palette = { background, surface };
+      fc.property(fc.constantFrom(...NEUTRAL_BASES), input, (neutral, [scheme, background, surface, sidebar]) => {
+        const palette = { background, surface, sidebar };
         const n = neutralTokens(scheme === "light" ? { neutral, light: palette } : { neutral, dark: palette }, scheme);
         fc.pre(unreadableSurfaces(n, scheme).length === 0);
-        for (const s of [n.background, n.card, n.muted]) {
+        expect(contrastRatio(n.foreground, n.sidebarAccent)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+        for (const s of [n.background, n.card, n.muted, n.sidebar]) {
           expect(contrastRatio(n.foreground, s)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
           expect(contrastRatio(n.mutedForeground, s)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
         }

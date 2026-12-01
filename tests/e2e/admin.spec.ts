@@ -131,7 +131,7 @@ test("theme colors apply everywhere and unreadable ones are refused (ADM-011)", 
   expect(primary).toBe("#1d4ed8");
 });
 
-test("surfaces follow the neutral base and background colors, embeds included (ADM-011)", async ({ browser }) => {
+test("surfaces follow the neutral base, background and sidebar colors, embeds included (ADM-011)", async ({ browser }) => {
   const username = `ada${Date.now().toString(36)}`;
   await configureProfile(admin, username, "UTC");
   await createEventType(admin, "Theme check", { minNotice: "0" });
@@ -145,11 +145,17 @@ test("surfaces follow the neutral base and background colors, embeds included (A
   await pickOption(admin, admin.getByLabel("Neutral base"), "Stone");
   await admin.getByLabel("Background (light)", { exact: true }).fill("#fffdf8");
   await admin.getByLabel("Background (dark)", { exact: true }).fill("#202125");
+  await admin.getByLabel("Sidebar (light)", { exact: true }).fill("#f6f0e6");
   await save(admin);
   // Reloaded (and not hovering the save button): the saved surfaces, the previews and the form pass axe.
   await admin.goto("/admin/theme");
   await waitForHydration(admin);
   await expect(admin.getByLabel("Background (light)", { exact: true })).toHaveValue("#fffdf8");
+  await expectAccessible(admin);
+  // The dashboard's side panel takes the sidebar color; the page keeps the background.
+  await admin.goto("/dashboard");
+  await expect(admin.locator("aside").first()).toHaveCSS("background-color", "rgb(246, 240, 230)");
+  await expect(admin.locator("body")).toHaveCSS("background-color", "rgb(255, 253, 248)");
   await expectAccessible(admin);
 
   const PAPER = "rgb(255, 253, 248)";
@@ -240,7 +246,9 @@ test("restores the default branding", async () => {
     }],
     ["/admin/theme", async () => {
       await pickOption(admin, admin.getByLabel("Neutral base"), "Slate (default)");
-      for (const label of ["Primary (light)", "Background (light)", "Background (dark)"]) await admin.getByLabel(label, { exact: true }).fill("");
+      for (const label of ["Primary (light)", "Background (light)", "Background (dark)", "Sidebar (light)"]) {
+        await admin.getByLabel(label, { exact: true }).fill("");
+      }
     }],
     ["/admin/emails", async () => admin.getByLabel("Footer text").fill("")],
     ["/admin/platform", async () => {

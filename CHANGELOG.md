@@ -11,11 +11,13 @@ image and restart"; migrations run automatically (see
 ### Added
 - **Neutral surfaces in the instance theme** (ADM-011). Under Administration > Theme, admins pick a
   **neutral base** (Slate, the default, or Gray, Zinc, Neutral or Stone, shadcn/ui's base colors)
-  and optionally exact **background** and **surface** colors (cards, the sidebar, menus) for light
-  and dark mode. Borders, muted areas and secondary text are derived from them and checked for
-  readability; colors the text can't be read on are refused. Applies to the dashboard, booking
-  pages, embeds, sign-in and the admin area; the Settings theme tiles and the dark logo preview
-  show the instance's own surfaces.
+  and optionally exact **background**, **surface** (cards, menus, dialogs) and **sidebar** colors
+  for light and dark mode; the sidebar follows the surface unless it has its own color. Borders,
+  muted areas and secondary text are derived from them and checked for readability; colors the text
+  can't be read on are refused. Applies to the dashboard, booking pages, embeds, sign-in and the
+  admin area; the Settings theme tiles and the dark logo preview show the instance's own surfaces.
+  The dashboard's sidebar now uses shadcn/ui's `--sidebar` tokens, which default to the card
+  colors.
 - **Calendars from the sign-in provider** (INT-017): when the OpenID Connect provider also serves
   calendars over CalDAV, set `OIDC_CALDAV_URL` (and add `offline_access` plus the provider's
   calendar scope to `OIDC_SCOPES`) and every sign-in connects the person's calendars there with

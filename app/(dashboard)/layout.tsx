@@ -41,10 +41,10 @@ function SidebarContent({
       </div>
       <div className="flex shrink-0 flex-col gap-0.5 px-4">
         <SettingsNavLink />
-        <div className="mt-2.5 flex items-center gap-2.5 border-t border-border pt-3 pr-0 pl-3">
+        <div className="mt-2.5 flex items-center gap-2.5 border-t border-sidebar-border pt-3 pr-0 pl-3">
           <span
             aria-hidden
-            className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-muted text-[13px] font-semibold"
+            className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-[13px] font-semibold"
           >
             {initials(user.name)}
           </span>
@@ -73,13 +73,14 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     // App shell: one screen tall; the sidebar (or the phone header) stays put and only <main> scrolls.
     <div className="relative flex h-svh flex-col overflow-hidden md:flex-row">
       <ThemeSync theme={profile?.theme ?? "system"} />
-      <header className="flex h-[60px] shrink-0 items-center justify-between border-b border-border bg-card pr-2 pl-4 md:hidden">
+      {/* The phone header and menu are the sidebar on small screens, so they share its colors. */}
+      <header className="flex h-[60px] shrink-0 items-center justify-between border-b border-sidebar-border bg-sidebar pr-2 pl-4 text-sidebar-foreground md:hidden">
         <BrandLogo href="/dashboard" />
         <MobileNav>
           <SidebarContent user={person} pending={pending} inSheet />
         </MobileNav>
       </header>
-      <aside className="relative hidden w-64 shrink-0 overflow-hidden border-r border-border bg-card md:block">
+      <aside className="relative hidden w-64 shrink-0 overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:block">
         <SidebarContent user={person} pending={pending} />
       </aside>
       {/* `relative` makes this scroller the containing block of absolutely positioned descendants

@@ -13,7 +13,7 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({
  * Palette overrides per color scheme and the neutral base (features/instance/theme/neutrals.ts);
  * validated by features/instance/schemas.ts before saving.
  */
-export type ThemePalette = { primary?: string; highlight?: string; background?: string; surface?: string };
+export type ThemePalette = { primary?: string; highlight?: string; background?: string; surface?: string; sidebar?: string };
 export type NeutralBase = "slate" | "gray" | "zinc" | "neutral" | "stone";
 export type InstanceTheme = { light?: ThemePalette; dark?: ThemePalette; neutral?: NeutralBase };
 

@@ -7,7 +7,7 @@ export const SCHEMES = ["light", "dark"] as const satisfies readonly Scheme[];
 /** shadcn/ui's base colors. Slate is the built-in look. */
 export const NEUTRAL_BASES = ["slate", "gray", "zinc", "neutral", "stone"] as const satisfies readonly NeutralBase[];
 
-/** The neutral tokens of one scheme: the page, cards (also the sidebar and menus), muted areas, lines and text. */
+/** The neutral tokens of one scheme: the page, cards (also menus and dialogs), the sidebar, muted areas, lines and text. */
 export type Neutrals = {
   background: string;
   card: string;
@@ -18,10 +18,15 @@ export type Neutrals = {
   mutedForeground: string;
   /** Default primary (buttons) when the theme sets none. */
   primary: string;
+  /** The dashboard's side panel, its active item and its edge: the card, muted and border colors unless the theme sets a sidebar color. */
+  sidebar: string;
+  sidebarAccent: string;
+  sidebarBorder: string;
 };
+type Surfaces = Omit<Neutrals, "sidebar" | "sidebarAccent" | "sidebarBorder">;
 
 /** app/globals.css as it is: an instance with no neutral base or surface colors looks exactly like this. */
-const SLATE: Record<Scheme, Neutrals> = {
+const SLATE: Record<Scheme, Surfaces> = {
   light: {
     background: "#fafafa",
     card: "#ffffff",
@@ -50,9 +55,17 @@ export const ACCENT_TEXT = {
   dark: { destructive: "#f87171", success: "#4ade80", highlightText: "#a5b4fc" },
 } as const satisfies Record<Scheme, Record<string, string>>;
 
-/** Muted text moved toward the text color until it reads on the page, the cards and muted areas. */
+/** The sidebar following the cards, as globals.css has it when the theme sets no sidebar color. */
+function withCardSidebar(tokens: Surfaces): Neutrals {
+  return { ...tokens, sidebar: tokens.card, sidebarAccent: tokens.muted, sidebarBorder: tokens.border };
+}
+
+/**
+ * Muted text moved toward the text color until it reads on the page, cards, muted areas and the
+ * sidebar. (The sidebar's active and hovered items switch to the text color.)
+ */
 function withReadableMutedText(tokens: Neutrals): Neutrals {
-  const surfaces = [tokens.background, tokens.card, tokens.muted];
+  const surfaces = [tokens.background, tokens.card, tokens.muted, tokens.sidebar];
   return { ...tokens, mutedForeground: readableShade(tokens.mutedForeground, tokens.foreground, surfaces) };
 }
 
@@ -64,7 +77,7 @@ function withReadableMutedText(tokens: Neutrals): Neutrals {
 function fromScale(scale: readonly string[]): Record<Scheme, Neutrals> {
   const [s50, s100, s200, s300, s400, s500, , s700, s800, s900, s950] = scale;
   return {
-    light: withReadableMutedText({
+    light: withReadableMutedText(withCardSidebar({
       background: s50,
       card: "#ffffff",
       muted: s100,
@@ -73,8 +86,8 @@ function fromScale(scale: readonly string[]): Record<Scheme, Neutrals> {
       foreground: s900,
       mutedForeground: s500,
       primary: s900,
-    }),
-    dark: withReadableMutedText({
+    })),
+    dark: withReadableMutedText(withCardSidebar({
       background: s950,
       card: s900,
       muted: s800,
@@ -83,12 +96,12 @@ function fromScale(scale: readonly string[]): Record<Scheme, Neutrals> {
       foreground: s200,
       mutedForeground: s400,
       primary: s50,
-    }),
+    })),
   };
 }
 
 const BASES: Record<NeutralBase, Record<Scheme, Neutrals>> = {
-  slate: SLATE,
+  slate: { light: withCardSidebar(SLATE.light), dark: withCardSidebar(SLATE.dark) },
   gray: fromScale(["#f9fafb", "#f3f4f6", "#e5e7eb", "#d1d5db", "#9ca3af", "#6b7280", "#4b5563", "#374151", "#1f2937", "#111827", "#030712"]),
   zinc: fromScale(["#fafafa", "#f4f4f5", "#e4e4e7", "#d4d4d8", "#a1a1aa", "#71717a", "#52525b", "#3f3f46", "#27272a", "#18181b", "#09090b"]),
   neutral: fromScale(["#fafafa", "#f5f5f5", "#e5e5e5", "#d4d4d4", "#a3a3a3", "#737373", "#525252", "#404040", "#262626", "#171717", "#0a0a0a"]),
@@ -104,6 +117,9 @@ const STEPS: Record<Scheme, { muted: number; border: number; input: number }> = 
   dark: { muted: 0.12, border: 0.12, input: 0.28 },
 };
 
+/** Below this contrast a sidebar and the cards read as one color, so a card-colored item wouldn't show. */
+const DISTINCT = 1.1;
+
 /** Only #rrggbb strings count; anything else is treated as unset. */
 function hex(value: string | undefined): string | undefined {
   return value && HEX_COLOR.test(value) ? value.toLowerCase() : undefined;
@@ -117,27 +133,20 @@ export function neutralBase(theme: InstanceTheme): NeutralBase {
 /** Whether the theme changes the neutral tokens of `scheme`; when it doesn't, globals.css applies. */
 export function customizesNeutrals(theme: InstanceTheme, scheme: Scheme): boolean {
   const palette = theme[scheme];
-  return neutralBase(theme) !== "slate" || Boolean(hex(palette?.background) ?? hex(palette?.surface));
+  return neutralBase(theme) !== "slate" || Boolean(hex(palette?.background) ?? hex(palette?.surface) ?? hex(palette?.sidebar));
 }
 
 /**
- * The neutral tokens of `scheme`: the base's own, or with a custom background or surface, those
- * two and everything else derived from them. Cards default to white on a custom light page and to
- * a slight lift of a custom dark page. Muted areas, borders and input outlines step from the
- * surface closer to the text, so they show on both; muted text moves toward the text color until
- * it reads on the page, cards and muted areas.
+ * A custom page and cards, everything else derived from them. Cards default to white on a custom
+ * light page and to a slight lift of a custom dark page. Muted areas, borders and input outlines
+ * step from the surface closer to the text, so they show on both.
  */
-export function neutralTokens(theme: InstanceTheme, scheme: Scheme): Neutrals {
-  const base = BASES[neutralBase(theme)][scheme];
-  const background = hex(theme[scheme]?.background);
-  const surface = hex(theme[scheme]?.surface);
-  if (!background && !surface) return base;
-
+function customSurfaces(base: Neutrals, scheme: Scheme, background?: string, surface?: string): Neutrals {
   const page = background ?? base.background;
   const card = surface ?? (background && scheme === "dark" ? mix(background, base.foreground, 0.05) : base.card);
   const anchor = contrastRatio(page, base.foreground) < contrastRatio(card, base.foreground) ? page : card;
   const step = STEPS[scheme];
-  return withReadableMutedText({
+  return withCardSidebar({
     ...base,
     background: page,
     card,
@@ -148,11 +157,39 @@ export function neutralTokens(theme: InstanceTheme, scheme: Scheme): Neutrals {
 }
 
 /**
- * The surfaces some text would fail 4.5:1 on (WCAG 1.4.3, NFR-008): body and muted text on the
- * page, cards and muted areas (which count as cards), error and confirmation text on the page and
- * cards. Muted text and links are derived, so in practice this fails when the body text does.
+ * The neutral tokens of `scheme`: the base's own, or with a custom background or surface, those
+ * two and everything else derived from them (see customSurfaces). A sidebar color replaces the
+ * cards' color in the dashboard's side panel: its active item is then drawn like a card on it
+ * (a muted step when the two are too close to tell apart) and its edge is the page's border.
+ * Muted text moves toward the text color until it reads on all of these.
  */
-export function unreadableSurfaces(tokens: Neutrals, scheme: Scheme): ("background" | "card")[] {
+export function neutralTokens(theme: InstanceTheme, scheme: Scheme): Neutrals {
+  const base = BASES[neutralBase(theme)][scheme];
+  const background = hex(theme[scheme]?.background);
+  const surface = hex(theme[scheme]?.surface);
+  const sidebar = hex(theme[scheme]?.sidebar);
+  if (!background && !surface && !sidebar) return base;
+
+  const surfaces = background || surface ? customSurfaces(base, scheme, background, surface) : base;
+  const step = STEPS[scheme];
+  const tokens = sidebar
+    ? {
+        ...surfaces,
+        sidebar,
+        sidebarAccent: contrastRatio(surfaces.card, sidebar) >= DISTINCT ? surfaces.card : mix(sidebar, base.mutedForeground, step.muted),
+        sidebarBorder: surfaces.border,
+      }
+    : surfaces;
+  return withReadableMutedText(tokens);
+}
+
+/**
+ * The surfaces some text would fail 4.5:1 on (WCAG 1.4.3, NFR-008): body and muted text on the
+ * page, cards, muted areas (which count as cards) and the sidebar, body text on the sidebar's
+ * active item, error and confirmation text on the page and cards. Muted text and links are
+ * derived, so in practice this fails when the body text does.
+ */
+export function unreadableSurfaces(tokens: Neutrals, scheme: Scheme): ("background" | "card" | "sidebar")[] {
   const { destructive, success } = ACCENT_TEXT[scheme];
   const fails = (surface: string, texts: string[]) => texts.some((text) => contrastRatio(text, surface) < TEXT_CONTRAST);
   const body = [tokens.foreground, tokens.mutedForeground];
@@ -160,5 +197,6 @@ export function unreadableSurfaces(tokens: Neutrals, scheme: Scheme): ("backgrou
   return [
     ...(fails(tokens.background, all) ? (["background"] as const) : []),
     ...(fails(tokens.card, all) || fails(tokens.muted, body) ? (["card"] as const) : []),
+    ...(fails(tokens.sidebar, body) || fails(tokens.sidebarAccent, [tokens.foreground]) ? (["sidebar"] as const) : []),
   ];
 }

@@ -64,6 +64,15 @@ describe("themeSchema", () => {
     expect(issues({ darkBackground: "#4b5563" })).toEqual([["darkBackground", unreadable]]);
   });
 
+  it("stores a sidebar color and checks text and buttons on it", () => {
+    expect(themeSchema.parse({ lightBackground: "#fffdf8", lightSidebar: "#F6F0E6", darkSidebar: "#1a1b1e", defaultTheme: "system" }).theme).toEqual({
+      light: { background: "#fffdf8", sidebar: "#f6f0e6" },
+      dark: { sidebar: "#1a1b1e" },
+    });
+    expect(issues({ lightSidebar: "#52525b" })).toEqual([["lightSidebar", "Too close to the text colors (needs 4.5:1 contrast)"]]);
+    expect(issues({ lightSidebar: "#e7e5e4", lightPrimary: "#ef4444" })).toEqual([["lightPrimary", "Too close to the light sidebar (needs 3:1 contrast)"]]);
+  });
+
   it("checks buttons against the custom page and cards", () => {
     expect(issues({ darkBackground: "#202125", darkPrimary: "#3f3f46" })).toEqual([["darkPrimary", "Too close to the dark background (needs 3:1 contrast)"]]);
     expect(issues({ lightBackground: "#ffffff", lightSurface: "#e5e5e5", lightPrimary: "#ef4444" })).toEqual([

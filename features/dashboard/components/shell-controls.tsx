@@ -7,6 +7,10 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { authClient } from "@/lib/auth/client";
+import { cn } from "@/lib/cn";
+
+/** Ghost buttons on the sidebar hover with the sidebar's own active-item color. */
+const SIDEBAR_HOVER = "hover:bg-sidebar-accent aria-expanded:bg-sidebar-accent dark:hover:bg-sidebar-accent";
 
 export function SignOutButton() {
   const router = useRouter();
@@ -15,7 +19,7 @@ export function SignOutButton() {
       variant="ghost"
       size="icon-lg"
       aria-label="Sign out"
-      className="shrink-0 rounded-md text-muted-foreground hover:text-foreground"
+      className={cn("shrink-0 rounded-md text-muted-foreground hover:text-foreground", SIDEBAR_HOVER)}
       onClick={async () => {
         await authClient.signOut();
         router.push("/login");
@@ -35,7 +39,7 @@ export function ThemeToggle() {
       variant="ghost"
       size="icon-lg"
       aria-label="Toggle dark mode"
-      className="rounded-md text-muted-foreground hover:text-foreground"
+      className={cn("rounded-md text-muted-foreground hover:text-foreground", SIDEBAR_HOVER)}
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
     >
       <Sun className="hidden size-[18px] dark:block" aria-hidden />
@@ -57,11 +61,11 @@ export function MobileNav({ children }: { children: ReactNode }) {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon-lg" aria-label="Open menu" className="size-11 rounded-md">
+        <Button variant="ghost" size="icon-lg" aria-label="Open menu" className={cn("size-11 rounded-md", SIDEBAR_HOVER)}>
           <Menu className="size-5" aria-hidden />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="w-72 gap-0 bg-card p-0">
+      <SheetContent side="left" className="w-72 gap-0 bg-sidebar p-0 text-sidebar-foreground">
         <SheetTitle className="sr-only">Menu</SheetTitle>
         <SheetDescription className="sr-only">Main navigation</SheetDescription>
         <div className="flex h-full flex-col" onClick={(e) => (e.target as HTMLElement).closest("a") && setOpen(false)}>

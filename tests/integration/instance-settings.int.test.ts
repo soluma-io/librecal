@@ -66,14 +66,28 @@ describe("instance settings (ADM-011)", () => {
     const before = await loadInstanceSettings(db);
     expect(themeCss(before.theme, before.radius)).not.toContain("--background");
 
-    const input = themeSchema.parse({ neutral: "stone", lightBackground: "#fffdf8", lightPrimary: "#1d4ed8", darkBackground: "#202125", defaultTheme: "system" });
+    const input = themeSchema.parse({
+      neutral: "stone",
+      lightBackground: "#fffdf8",
+      lightSidebar: "#f6f0e6",
+      lightPrimary: "#1d4ed8",
+      darkBackground: "#202125",
+      darkSidebar: "#1a1b1e",
+      defaultTheme: "system",
+    });
     await updateInstanceSettings(db, input, "admin");
     const settings = await loadInstanceSettings(db);
-    expect(settings.theme).toEqual({ neutral: "stone", light: { primary: "#1d4ed8", background: "#fffdf8" }, dark: { background: "#202125" } });
+    expect(settings.theme).toEqual({
+      neutral: "stone",
+      light: { primary: "#1d4ed8", background: "#fffdf8", sidebar: "#f6f0e6" },
+      dark: { background: "#202125", sidebar: "#1a1b1e" },
+    });
     const css = themeCss(settings.theme, settings.radius);
     expect(css).toContain("--background:#fffdf8");
     expect(css).toContain("--background:#202125");
     expect(css).toContain("--primary:#1d4ed8");
+    expect(css).toContain("--sidebar:#f6f0e6");
+    expect(css).toContain("--sidebar:#1a1b1e");
   });
 });
 
