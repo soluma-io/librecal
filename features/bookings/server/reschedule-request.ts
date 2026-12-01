@@ -7,7 +7,7 @@ import { prefers12Hour } from "@/lib/format";
 import { canRequestReschedule } from "../reschedulable";
 import { bookingPagePath } from "./booking-path";
 import { isHostOf } from "./core";
-import { bookingLocation, manageUrl } from "./notifications";
+import { bookingLocation, manageUrl, replyToFor } from "./notifications";
 import { type BookingDetails, findBookingById } from "./service";
 
 /** Bookings the attendee can move to another time themselves (BKG-009): same rules as their own Reschedule button. */
@@ -64,6 +64,8 @@ export function rescheduleRequestEmail(request: Extract<RescheduleRequest, { ok:
   if (!booker) return null;
   return {
     to: booker.email,
+    // Soluma: a reply goes to the host who asked, not to the no-reply sender.
+    ...replyToFor("attendee", booker.email, details.host),
     template: "reschedule-requested",
     props: {
       audience: "attendee",

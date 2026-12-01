@@ -21,6 +21,12 @@ describe("createSmtpMailer", () => {
     expect(sendMail).toHaveBeenCalledWith(email);
   });
 
+  it("hands Reply-To to nodemailer (Soluma)", async () => {
+    const mailer = createSmtpMailer({ SMTP_HOST: "h", SMTP_PORT: 25, SMTP_SECURE: false, SMTP_USER: undefined, SMTP_PASSWORD: undefined });
+    await mailer.send({ ...email, replyTo: "host@x.test" });
+    expect(sendMail).toHaveBeenCalledWith({ ...email, replyTo: "host@x.test" });
+  });
+
   it("passes credentials when configured", () => {
     createSmtpMailer({ SMTP_HOST: "h", SMTP_PORT: 465, SMTP_SECURE: true, SMTP_USER: "u", SMTP_PASSWORD: "p" });
     expect(createTransport).toHaveBeenCalledWith(expect.objectContaining({ secure: true, auth: { user: "u", pass: "p" } }));

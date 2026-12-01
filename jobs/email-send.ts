@@ -28,10 +28,10 @@ export function createEmailSendHandler(deps: {
         logger.error("email.invalid_payload", { jobId: job.id, ...errorSummary(error) });
         throw error;
       }
-      const { to, ...content } = request;
+      const { to, replyTo, ...content } = request;
       const rendered = await renderEmail(content, await deps.branding?.());
       try {
-        await deps.mailer.send({ from: deps.from, to, ...rendered });
+        await deps.mailer.send({ from: deps.from, to, ...(replyTo && { replyTo }), ...rendered });
         logger.info("email.sent", { jobId: job.id, template: content.template });
       } catch (error) {
         logger.warn("email.failed", { jobId: job.id, template: content.template, ...errorSummary(error) });

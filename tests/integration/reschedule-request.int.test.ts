@@ -68,6 +68,7 @@ describe("host asks the invitee to pick a new time (BKG-010)", () => {
     const email = rescheduleRequestEmail(result);
     expect(email).toMatchObject({
       to: "grace@example.com",
+      replyTo: "ada@example.com",
       template: "reschedule-requested",
       props: { timeZone: "Europe/Istanbul", hostName: "Ada", attendeeName: "Grace", message: "Sorry!", start: MONDAY_10 },
     });

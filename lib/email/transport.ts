@@ -13,6 +13,11 @@ export type OutgoingEmail = {
   calendar?: CalendarPart;
   /** Extra headers, e.g. X-OpenCalendar-Booking (INT-019). */
   headers?: Record<string, string>;
+  /**
+   * Reply-To (Soluma): mail goes out from a no-reply sender, so a reply reaches the other party of
+   * the booking (the host, or the invitee) instead. Unset for account mail.
+   */
+  replyTo?: string;
 };
 
 /** Minimal mail-sending port so jobs can be tested without SMTP. */

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { workflow } from "@/db/schema";
-import { answerList, manageUrl } from "@/features/bookings/server/notifications";
+import { answerList, manageUrl, replyToFor } from "@/features/bookings/server/notifications";
 import { type BookingDetails, findBookingById } from "@/features/bookings/server/service";
 import { renderSubject, renderTemplate, type TemplateContext } from "@/features/workflows/render";
 import { prefers12Hour } from "@/lib/format";
@@ -49,7 +49,8 @@ async function linksFor(deps: WorkflowRunDeps, details: BookingDetails): Promise
   };
 }
 
-type Recipient = { to: string; locale: string; timeZone: string; hour12: boolean; ctx: Partial<TemplateContext> };
+/** `replyTo` (Soluma): the other party of the booking (see replyToFor). */
+type Recipient = { to: string; locale: string; timeZone: string; hour12: boolean; ctx: Partial<TemplateContext>; replyTo?: string };
 
 /**
  * Recipients with their own view of the booking: attendees see their own name and answers only
@@ -63,15 +64,19 @@ function recipientsFor(row: typeof workflow.$inferSelect, details: BookingDetail
     ...links.host,
     ...(seated && { attendeeName: people.map((a) => a.name).join(", "), attendeeEmail: "", answers: [] }),
   };
+  // Host-side mail replies to the booker; seated events have no single booker, so no Reply-To there.
+  const booker = seated ? undefined : people[0];
   if (row.recipient === "host") {
     // Every host of a collective booking, each in their own settings (TEAM-004).
     const hosts = details.hosts?.length ? details.hosts : [details.host];
-    return hosts.map((h) => ({ to: h.email, locale: h.locale, timeZone: h.timeZone, hour12: h.timeFormat === 12, ctx: hostCtx }));
+    return hosts.map((h) => ({ to: h.email, locale: h.locale, timeZone: h.timeZone, hour12: h.timeFormat === 12, ctx: hostCtx, ...replyToFor("host", h.email, details.host, booker) }));
   }
   // A fixed address is outside the booking: no tokenized links, no dashboard.
-  if (row.recipient === "address" && row.address) return [{ to: row.address, ...host, ctx: { ...hostCtx, bookingUrl: "", cancelUrl: "", rescheduleUrl: "" } }];
+  if (row.recipient === "address" && row.address)
+    return [{ to: row.address, ...host, ctx: { ...hostCtx, bookingUrl: "", cancelUrl: "", rescheduleUrl: "" }, ...replyToFor("host", row.address, details.host, booker) }];
   return details.attendees.map((a) => ({
     to: a.email,
+    ...replyToFor("attendee", a.email, details.host),
     locale: a.locale,
     timeZone: a.timeZone,
     hour12: prefers12Hour(a.locale),
@@ -127,6 +132,7 @@ export function createWorkflowRunHandler(deps: WorkflowRunDeps) {
         const mine = { ...ctx, ...r.ctx };
         const email: EmailRequest = {
           to: r.to,
+          ...(r.replyTo && { replyTo: r.replyTo }),
           template: "workflow",
           props: { subject: renderSubject(row.subject, mine, prefs), body: renderTemplate(row.body, mine, prefs), bookingUrl: mine.bookingUrl || manageUrl(deps.appUrl, details.booking.uid) },
         };

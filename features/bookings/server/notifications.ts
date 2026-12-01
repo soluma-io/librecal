@@ -106,6 +106,16 @@ export function answerList(details: BookingDetails, responses?: BookingRow["resp
 
 type Recipient = { to: string; guest: boolean; audience: "attendee" | "host"; timeZone: string; locale: string; hour12: boolean; link: string; viewer?: AttendeeRow };
 
+/**
+ * Reply-To for a booking email (Soluma): mail goes out from a no-reply sender, so a reply goes to
+ * the other party: the host for the invitee and their guests, the booker for every host. Not set
+ * when it would point back at the recipient.
+ */
+export function replyToFor(audience: "attendee" | "host", to: string, host: { email: string }, booker?: { email: string }): { replyTo?: string } {
+  const other = audience === "attendee" ? host.email : booker?.email;
+  return other && other.toLowerCase() !== to.toLowerCase() ? { replyTo: other } : {};
+}
+
 function recipients(event: BookingEmailEvent, appUrl: string): Recipient[] {
   const { attendees, host, booking: b } = event.details;
   const only = "seat" in event && event.seat ? [event.seat] : attendees;
@@ -153,6 +163,7 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
 
   return recipients(event, appUrl).map((r): EmailRequest => {
     const view = { ...common, audience: r.audience, timeZone: r.timeZone, locale: r.locale, hour12: r.hour12 };
+    const reply = replyToFor(r.audience, r.to, event.details.host, booker);
     const viewer = r.audience === "attendee" ? r.viewer : undefined;
     // The booker's notes and answers go to the host and the booker only, never to guests.
     const notes = privateNotes(event.details, b, viewer ?? ("seat" in event ? event.seat : undefined));
@@ -164,6 +175,7 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
           : { method: "REQUEST" as const, content: bookingIcs(event.details, "REQUEST", appUrl, now, { viewer }) };
         return {
           to: r.to,
+          ...reply,
           template: "booking-scheduled",
           props: {
             ...view,
@@ -179,18 +191,21 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
       case "requested":
         return {
           to: r.to,
+          ...reply,
           template: "booking-requested",
           props: { ...view, manageUrl: r.link, ...privateBits, ...(r.audience === "host" && event.decision) },
         };
       case "rejected":
         return {
           to: r.to,
+          ...reply,
           template: "booking-rejected",
           props: { ...view, ...(b.rejectionReason && { reason: b.rejectionReason }), ...(event.rebookUrl && { rebookUrl: event.rebookUrl }) },
         };
       case "cancelled":
         return {
           to: r.to,
+          ...reply,
           template: "booking-cancelled",
           props: {
             ...view,

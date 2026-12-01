@@ -182,3 +182,48 @@ describe("seat privacy (EVT-012)", () => {
     for (const e of emails) expect(emailContent.safeParse(e).success).toBe(true);
   });
 });
+
+describe("Reply-To (Soluma: mail goes out from a no-reply sender)", () => {
+  const replyTos = (emails: { to: string; replyTo?: string }[]) => Object.fromEntries(emails.map((e) => [e.to, e.replyTo ?? null]));
+
+  it("invitee and guests reply to the host; the host replies to the booker", () => {
+    for (const kind of ["scheduled", "requested", "cancelled"] as const) {
+      const d = kind === "cancelled" ? details({ status: "cancelled", sequence: 1, cancelledBy: "host" }) : details();
+      const event = kind === "scheduled" ? { kind, details: d, token: "T", rescheduled: false } : kind === "requested" ? { kind, details: d, token: "T" } : { kind, details: d };
+      expect(replyTos(buildBookingEmails(event, APP, NOW))).toEqual({ "grace@x.test": "ada@x.test", "guest@x.test": "ada@x.test", "ada@x.test": "grace@x.test" });
+    }
+  });
+
+  it("rejections go to the attendees and reply to the host", () => {
+    const d = details({ status: "rejected", rejectionReason: "Busy" });
+    expect(replyTos(buildBookingEmails({ kind: "rejected", details: d }, APP, NOW))).toEqual({ "grace@x.test": "ada@x.test", "guest@x.test": "ada@x.test" });
+  });
+
+  it("a seat's mail to the host replies to that seat", () => {
+    const d = details();
+    d.eventType = { ...d.eventType, seatsPerSlot: 5 };
+    const seat = { ...d.attendees[0], id: "a3", name: "Linus", email: "linus@x.test" };
+    d.attendees = [...d.attendees, seat];
+    expect(replyTos(buildBookingEmails({ kind: "scheduled", details: d, token: "S", rescheduled: false, seat }, APP, NOW))).toEqual({
+      "linus@x.test": "ada@x.test",
+      "ada@x.test": "linus@x.test",
+    });
+  });
+
+  it("never points Reply-To back at the recipient (a host booking themselves)", () => {
+    const d = details();
+    d.attendees = [{ ...d.attendees[0], email: "ada@x.test", name: "Ada" }];
+    const emails = buildBookingEmails({ kind: "scheduled", details: d, token: "T", rescheduled: false }, APP, NOW);
+    expect(emails.every((e) => e.replyTo === undefined)).toBe(true);
+  });
+
+  it("the invitation's organizer is the host and the attendees are the booking's people, never a Soluma address", () => {
+    const [attendee] = buildBookingEmails({ kind: "scheduled", details: details(), token: "T", rescheduled: false }, APP, NOW);
+    // Long content lines are folded (RFC 5545 3.1); unfold before reading them.
+    const ics = (attendee.template === "booking-scheduled" ? attendee.props.ics.content : "").replace(/\r\n /g, "");
+    expect(ics).toMatch(/ORGANIZER;CN=Ada:mailto:ada@x\.test/);
+    expect(ics).toContain("mailto:grace@x.test");
+    expect(ics).toContain("mailto:guest@x.test");
+    expect(ics).not.toContain("no-reply");
+  });
+});

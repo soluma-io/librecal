@@ -22,6 +22,15 @@ describe("sealEmail / openEmail", () => {
     });
   });
 
+  it("keeps Reply-To beside the recipient, and leaves it out when unset (Soluma)", () => {
+    const sealed = sealEmail(cipher, { to: "a@b.test", replyTo: "host@b.test", template: "magic-link", props: { url: "https://x.test/m" } });
+    expect(sealed.replyTo).toBe("host@b.test");
+    expect(openEmail(cipher, sealed)).toMatchObject({ to: "a@b.test", replyTo: "host@b.test" });
+    expect("replyTo" in magic()).toBe(false);
+    expect("replyTo" in openEmail(cipher, magic())).toBe(false);
+    expect(() => sealEmail(cipher, { to: "a@b.test", replyTo: "not an address", template: "magic-link", props: { url: "https://x" } })).toThrow();
+  });
+
   it("rejects invalid recipients and content before sealing", () => {
     expect(() => sealEmail(cipher, { to: "nope", template: "magic-link", props: { url: "https://x" } })).toThrow();
     expect(() => sealEmail(cipher, { to: "a@b.test", template: "magic-link", props: { url: "not a url" } })).toThrow();
@@ -52,6 +61,15 @@ describe("createEmailSendHandler", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ to: "a@b.test", from: "OpenCalendar <no-reply@x.test>" });
     expect(sent[0].html).toContain("https://x.test/m");
+  });
+
+  it("passes Reply-To to the mailer only when the job has one (Soluma)", async () => {
+    const sent: OutgoingEmail[] = [];
+    const mailer: Mailer = { send: async (m) => void sent.push(m) };
+    const handler = createEmailSendHandler({ mailer, from: "Soluma Meet <no-reply@x.test>", cipher });
+    await handler([job(sealEmail(cipher, { to: "a@b.test", replyTo: "host@b.test", template: "magic-link", props: { url: "https://x.test/m" } })), job(magic(), "job-2")]);
+    expect(sent[0]).toMatchObject({ from: "Soluma Meet <no-reply@x.test>", to: "a@b.test", replyTo: "host@b.test" });
+    expect("replyTo" in sent[1]).toBe(false);
   });
 
   it("renders with the instance branding when one is provided", async () => {
