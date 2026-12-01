@@ -1,0 +1,212 @@
+import { eq, sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { apiConnect, apiKey, user } from "@/db/schema";
+import { getApiBooking, listApiBookings } from "@/features/api/server/bookings";
+import { answerConnect, findPendingConnect, listConnectedApps, pollConnect, revokeApiKey, startConnect } from "@/features/api/server/connect";
+import { listApiEventTypes, makeOneTimeLink } from "@/features/api/server/event-types";
+import { cancelApiMeeting, createApiMeeting, getApiMeeting, listApiMeetings, MeetingInputError, updateApiMeeting } from "@/features/api/server/meetings";
+import { createBooking } from "@/features/bookings/server/service";
+import { DEFAULT_EVENT_TYPE, eventTypeFormSchema } from "@/features/event-types/schemas";
+import { createEventType, findPublicEventType, findPublicHost } from "@/features/event-types/server/service";
+import { isUsablePrivateLink } from "@/features/event-types/server/private-links";
+import { ensureDefaultSchedule } from "@/features/schedules/server/service";
+import { authenticate, findCaller, resetApiRates } from "@/lib/api/auth";
+import { createCipher } from "@/lib/crypto/encryption";
+import { resetDatabase, testDatabase } from "./helpers";
+
+/** The plugin API (API-006/007/009/013, INT-018): connecting an app, keys, bookings, rooms. */
+
+const { db, close } = testDatabase();
+afterAll(close);
+
+const at = (iso: string) => Date.parse(iso);
+const NOW = at("2026-10-01T10:10:00Z");
+const ctx = { appUrl: "https://cal.test", meetingServerName: "Soluma Meet", username: "ada" };
+const booker = { name: "Grace", email: "grace@example.com", timeZone: "UTC", locale: "en" };
+const cipher = createCipher({ current: Buffer.alloc(32, 7).toString("base64") });
+
+async function connectedKey(userId: string, scopes?: string[]) {
+  const flow = await startConnect(db, { appName: "Soluma Mail", scopes, now: NOW });
+  expect(await answerConnect(db, { loginToken: flow.loginToken, userId, allow: true, now: NOW })).toBe(true);
+  const polled = await pollConnect(db, { pollToken: flow.pollToken, now: NOW });
+  if (polled.state !== "approved") throw new Error(polled.state);
+  return polled.key;
+}
+
+const bearer = (key: string) => new Request("https://cal.test/api/v1/me", { headers: { authorization: `Bearer ${key}` } });
+
+beforeAll(async () => {
+  await resetDatabase(db);
+  await db.execute(sql`TRUNCATE "booking", "schedule", "event_type", "slot_reservation", "api_key", "api_connect", "api_meeting" CASCADE`);
+  await db.insert(user).values({ id: "host1", name: "Ada", email: "ada@example.com", username: "ada", emailVerified: true, timeZone: "UTC" });
+  await db.insert(user).values({ id: "other", name: "Bo", email: "bo@example.com", username: "bo", emailVerified: true, timeZone: "UTC" });
+  await ensureDefaultSchedule(db, "host1", "UTC");
+  const make = (title: string, slug: string, requiresConfirmation: boolean, linkOnly = false) =>
+    createEventType(db, "host1", eventTypeFormSchema.parse({ ...DEFAULT_EVENT_TYPE, title, slug, minNoticeMinutes: 0, requiresConfirmation, linkOnly }));
+  await make("Intro", "intro", false);
+  await make("Consultation", "consult", true);
+  await make("Private", "private", false, true);
+  const host = (await findPublicHost(db, "ada"))!;
+  const intro = (await findPublicEventType(db, host.id, "intro"))!;
+  const consult = (await findPublicEventType(db, host.id, "consult"))!;
+  const booked = at("2026-09-28T08:00:00Z");
+  const book = (eventType: typeof intro, start: string) => createBooking(db, { host, eventType, start: at(start), durationMin: 30, booker, guests: [], now: booked });
+  await book(intro, "2026-09-29T10:00:00Z");
+  await book(intro, "2026-10-01T10:00:00Z");
+  await book(consult, "2026-10-01T13:00:00Z");
+  await book(intro, "2026-10-02T09:00:00Z");
+});
+
+describe("connecting an app (API-013)", () => {
+  it("hands out a key once, only after the person allows it", async () => {
+    const flow = await startConnect(db, { appName: " Soluma\tMail ", scopes: ["bookings:read", "profile:read"], now: NOW });
+    expect(flow.scopes).toEqual(["profile:read", "bookings:read"]);
+    expect(await pollConnect(db, { pollToken: flow.pollToken, now: NOW })).toEqual({ state: "pending" });
+    // The link token is not the poll token, and neither is stored in clear.
+    expect(await pollConnect(db, { pollToken: flow.loginToken, now: NOW })).toEqual({ state: "gone" });
+    const [row] = await db.select().from(apiConnect);
+    expect(JSON.stringify(row)).not.toContain(flow.pollToken);
+    expect(JSON.stringify(row)).not.toContain(flow.loginToken);
+
+    expect(await findPendingConnect(db, flow.loginToken, NOW)).toMatchObject({ appName: "Soluma Mail", scopes: ["profile:read", "bookings:read"] });
+    expect(await answerConnect(db, { loginToken: flow.loginToken, userId: "host1", allow: true, now: NOW })).toBe(true);
+    expect(await answerConnect(db, { loginToken: flow.loginToken, userId: "other", allow: true, now: NOW })).toBe(false);
+
+    const first = await pollConnect(db, { pollToken: flow.pollToken, now: NOW });
+    expect(first).toMatchObject({ state: "approved", appName: "Soluma Mail", user: { email: "ada@example.com" } });
+    expect(await pollConnect(db, { pollToken: flow.pollToken, now: NOW })).toEqual({ state: "gone" });
+    if (first.state !== "approved") throw new Error("not approved");
+    const keys = await db.select().from(apiKey).where(eq(apiKey.userId, "host1"));
+    expect(JSON.stringify(keys)).not.toContain(first.key);
+    const caller = await findCaller(db, first.key, NOW);
+    expect(caller).toMatchObject({ user: { id: "host1" }, scopes: ["profile:read", "bookings:read"], keyName: "Soluma Mail" });
+  });
+
+  it("gives nothing for a denied or expired request", async () => {
+    const denied = await startConnect(db, { appName: "X", scopes: undefined, now: NOW });
+    expect(await answerConnect(db, { loginToken: denied.loginToken, userId: "host1", allow: false, now: NOW })).toBe(true);
+    expect(await pollConnect(db, { pollToken: denied.pollToken, now: NOW })).toEqual({ state: "denied" });
+    const late = await startConnect(db, { appName: "X", scopes: undefined, now: NOW });
+    const later = NOW + 21 * 60_000;
+    expect(await findPendingConnect(db, late.loginToken, later)).toBeNull();
+    expect(await answerConnect(db, { loginToken: late.loginToken, userId: "host1", allow: true, now: later })).toBe(false);
+    expect(await pollConnect(db, { pollToken: late.pollToken, now: later })).toEqual({ state: "gone" });
+  });
+});
+
+describe("keys (API-007, API-010)", () => {
+  it("authenticates, checks scopes, and stops a revoked key at once", async () => {
+    resetApiRates();
+    const key = await connectedKey("host1", ["profile:read"]);
+    const caller = await authenticate(bearer(key), "profile:read", db, NOW);
+    expect(caller).not.toBeInstanceOf(Response);
+    const denied = await authenticate(bearer(key), "bookings:read", db, NOW);
+    expect(denied).toBeInstanceOf(Response);
+    expect((denied as Response).status).toBe(403);
+    expect(((await authenticate(new Request("https://cal.test/x"), null, db, NOW)) as Response).status).toBe(401);
+
+    const apps = await listConnectedApps(db, "host1", NOW);
+    const mine = apps.find((a) => a.scopes.length === 1)!;
+    expect(mine).toMatchObject({ name: "Soluma Mail", scopes: ["profile:read"] });
+    expect(await revokeApiKey(db, { userId: "other", keyId: mine.id, now: NOW })).toBe(false);
+    expect(await revokeApiKey(db, { userId: "host1", keyId: mine.id, now: NOW })).toBe(true);
+    expect(((await authenticate(bearer(key), "profile:read", db, NOW)) as Response).status).toBe(401);
+  });
+
+  it("refuses the key of a disabled account", async () => {
+    const key = await connectedKey("other");
+    expect(await findCaller(db, key, NOW)).not.toBeNull();
+    await db.update(user).set({ disabledAt: new Date(NOW) }).where(eq(user.id, "other"));
+    expect(await findCaller(db, key, NOW)).toBeNull();
+    await db.update(user).set({ disabledAt: null }).where(eq(user.id, "other"));
+  });
+
+  it("limits each key to 120 requests a minute", async () => {
+    resetApiRates();
+    const key = await connectedKey("host1", ["profile:read"]);
+    for (let i = 0; i < 120; i++) expect(await authenticate(bearer(key), null, db, NOW)).not.toBeInstanceOf(Response);
+    const over = (await authenticate(bearer(key), null, db, NOW)) as Response;
+    expect(over.status).toBe(429);
+    expect(over.headers.get("retry-after")).toBeTruthy();
+    expect(await authenticate(bearer(key), null, db, NOW + 61_000)).not.toBeInstanceOf(Response);
+  });
+});
+
+describe("bookings and event types (API-009)", () => {
+  it("lists the host's bookings in start order, filtered and paged", async () => {
+    const all = await listApiBookings(db, "host1", { limit: 50, from: NOW }, ctx);
+    expect(all!.bookings.map((b) => b.start)).toEqual(["2026-10-01T10:00:00.000Z", "2026-10-01T13:00:00.000Z", "2026-10-02T09:00:00.000Z"]);
+    expect(all!.bookings[1]).toMatchObject({ status: "pending", eventType: { title: "Consultation" }, attendees: [{ name: "Grace", email: "grace@example.com" }] });
+    const pending = await listApiBookings(db, "host1", { limit: 50, status: ["pending"] }, ctx);
+    expect(pending!.bookings).toHaveLength(1);
+    const page1 = await listApiBookings(db, "host1", { limit: 2 }, ctx);
+    expect(page1!.bookings).toHaveLength(2);
+    const page2 = await listApiBookings(db, "host1", { limit: 2, cursor: page1!.nextCursor! }, ctx);
+    expect(page2!.bookings.map((b) => b.start)).toEqual(["2026-10-01T13:00:00.000Z", "2026-10-02T09:00:00.000Z"]);
+    expect(page2!.nextCursor).toBeNull();
+    expect((await listApiBookings(db, "other", { limit: 50 }, ctx))!.bookings).toHaveLength(0);
+  });
+
+  it("reads one booking only for its host", async () => {
+    const [b] = (await listApiBookings(db, "host1", { limit: 1, status: ["pending"] }, ctx))!.bookings;
+    expect((await getApiBooking(db, "host1", b.uid, ctx))?.view.uid).toBe(b.uid);
+    expect(await getApiBooking(db, "other", b.uid, ctx)).toBeNull();
+    expect(b.links.page).toBe(`https://cal.test/booking/${b.uid}`);
+  });
+
+  it("lists event types with their links and makes one-time links", async () => {
+    const types = await listApiEventTypes(db, "host1", ctx);
+    expect(types.map((t) => [t.slug, t.url])).toEqual([
+      ["intro", "https://cal.test/ada/intro"],
+      ["consult", "https://cal.test/ada/consult"],
+      ["private", null],
+    ]);
+    const priv = types.find((t) => t.slug === "private")!;
+    const link = await makeOneTimeLink(db, cipher, "host1", priv.id, ctx, null);
+    expect(link?.url).toMatch(/^https:\/\/cal\.test\/ada\/private\?link=/);
+    const token = new URL(link!.url).searchParams.get("link")!;
+    expect(await isUsablePrivateLink(db, priv.id, token, NOW)).toBe(true);
+    expect(await makeOneTimeLink(db, cipher, "other", priv.id, { ...ctx, username: "bo" }, null)).toBeNull();
+  });
+});
+
+describe("meeting rooms (INT-018)", () => {
+  const calls: { method: string; url: string; body: unknown }[] = [];
+  let n = 0;
+  const fetch = async (url: string, init: RequestInit = {}) => {
+    const body = init.body ? JSON.parse(String(init.body)) : null;
+    calls.push({ method: init.method ?? "GET", url, body });
+    if (init.method === "POST") {
+      n += 1;
+      return Response.json({ id: `room${n}`, url: `https://meet.test/call/room${n}` }, { status: 201 });
+    }
+    if (init.method === "DELETE") return new Response(null, { status: 204 });
+    return Response.json({ id: url.split("/").pop(), url: "https://meet.test/call/x" });
+  };
+  const deps = { db, server: { url: "http://app:3000/call/api", secret: "s".repeat(32), name: "Soluma Meet" }, fetch, now: NOW };
+
+  it("creates, moves and cancels the person's own rooms", async () => {
+    const room = await createApiMeeting(deps, "host1", { title: "Quick call", start: NOW, end: NOW + 30 * 60_000 });
+    expect(room).toMatchObject({ id: "room1", url: "https://meet.test/call/room1", title: "Quick call" });
+    expect(calls[0]).toMatchObject({ method: "POST", url: "http://app:3000/call/api/rooms" });
+    expect((calls[0].body as { bookingUid: string }).bookingUid).toMatch(/^api_/);
+    expect(await getApiMeeting(db, "other", "room1")).toBeNull();
+    expect((await listApiMeetings(db, "host1", NOW)).map((m) => m.id)).toEqual(["room1"]);
+
+    const moved = await updateApiMeeting(deps, "host1", "room1", { start: NOW + 60 * 60_000, end: NOW + 90 * 60_000 });
+    expect(moved?.start).toBe(new Date(NOW + 60 * 60_000).toISOString());
+    expect(calls.at(-1)).toMatchObject({ method: "PATCH", url: "http://app:3000/call/api/rooms/room1" });
+    expect(await updateApiMeeting(deps, "other", "room1", { title: "Mine" })).toBeNull();
+
+    expect(await cancelApiMeeting(deps, "other", "room1")).toBe(false);
+    expect(await cancelApiMeeting(deps, "host1", "room1")).toBe(true);
+    expect(calls.at(-1)).toMatchObject({ method: "DELETE" });
+    expect(await listApiMeetings(db, "host1", NOW)).toEqual([]);
+  });
+
+  it("refuses rooms that end before they start, are over or last more than a day", async () => {
+    await expect(createApiMeeting(deps, "host1", { title: "x", start: NOW, end: NOW })).rejects.toBeInstanceOf(MeetingInputError);
+    await expect(createApiMeeting(deps, "host1", { title: "x", start: NOW - 3 * 3600_000, end: NOW - 2 * 3600_000 })).rejects.toBeInstanceOf(MeetingInputError);
+    await expect(createApiMeeting(deps, "host1", { title: "x", start: NOW, end: NOW + 25 * 3600_000 })).rejects.toBeInstanceOf(MeetingInputError);
+  });
+});

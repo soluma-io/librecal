@@ -9,6 +9,22 @@ image and restart"; migrations run automatically (see
 ## [Unreleased]
 
 ### Added
+- **REST API, first part, and connected apps** (API-006, API-007, API-009, API-010, API-013).
+  `/api/v1` answers in the documented `{ data, error, meta }` envelope with personal API keys
+  (`Authorization: Bearer oc_live_...`, stored hashed, 120 requests a minute per key):
+  `GET /me`, `GET /event-types` (with booking links), `POST /event-types/{id}/one-time-links`,
+  `GET /bookings` (filters, cursor pages), `GET /bookings/{uid}`, `POST /bookings/{uid}/confirm`
+  and `/reject`, and `DELETE /me/key`. An app gets a key without anyone copying it: it calls
+  `POST /api/v1/connect`, sends the person to the link it gets back, and polls; the person signs
+  in, sees what the app may do and presses **Allow** (the flow of Nextcloud's Login Flow v2, so
+  credential stores that capture a key from a poll answer work as they are). **Settings →
+  Connected apps** lists each app with what it may do and when it was last used, and disconnects
+  it at once.
+- **Meeting rooms through the API** (INT-018): with the own meeting server configured,
+  `POST /api/v1/meetings` makes a room for an instant meeting or an event in someone's own
+  calendar; `PATCH` moves it with its event and `DELETE` cancels it.
+- **Booking emails name their booking** (INT-019) in an `X-OpenCalendar-Booking` header, so mail
+  clients and their add-ons can show the booking next to the message.
 - **Neutral surfaces in the instance theme** (ADM-011). Under Administration > Theme, admins pick a
   **neutral base** (Slate, the default, or Gray, Zinc, Neutral or Stone, shadcn/ui's base colors)
   and optionally exact **background**, **surface** (cards, menus, dialogs) and **sidebar** colors

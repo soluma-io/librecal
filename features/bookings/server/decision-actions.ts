@@ -1,22 +1,20 @@
 "use server";
 
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { fromDrizzle } from "pg-boss";
 import { z } from "zod";
-import { getDb, type Tx } from "@/db/client";
-import { booking, eventType, user } from "@/db/schema";
+import { getDb } from "@/db/client";
+import { booking, user } from "@/db/schema";
 import { emitWebhooks } from "@/features/webhooks/server/emit";
 import type { ActionState } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
-import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { enqueue } from "@/lib/jobs/enqueue";
 import { logger } from "@/lib/logger";
 import { verifyAction } from "@/lib/security/signed-links";
-import { BookingFailure, type BookingRow } from "./core";
-import { acceptBooking, rejectBooking, setNoShow } from "./decisions";
-import { bookingPagePath } from "./booking-path";
+import { BookingFailure } from "./core";
+import { setNoShow } from "./decisions";
+import { applyDecision, DECISION_MESSAGES as MESSAGES } from "./decide";
 
 /** Host decisions (BKG-012) and no-show marks (BKG-013). */
 
@@ -25,54 +23,6 @@ const decisionSchema = z.object({
   decision: z.enum(["accept", "reject"]),
   reason: z.string().trim().max(500).optional(),
 });
-
-const MESSAGES: Partial<Record<BookingFailure["code"], string>> = {
-  NOT_PENDING: "This booking was already accepted, rejected or cancelled.",
-  NOT_FOUND: "This booking no longer exists.",
-  NOT_ALLOWED: "No-shows can only be marked once the meeting has started.",
-  IN_PAST: "This request's time has already passed. Reject it or ask the invitee to book again.",
-};
-
-function onDecided(decision: "accept" | "reject", rebookUrl?: string) {
-  return async (tx: Tx, row: BookingRow) => {
-    const cipher = cipherFromEnv(getEnv());
-    const token = decision === "accept" && row.pendingTokenSealed ? cipher.decrypt(row.pendingTokenSealed, row.id) : null;
-    await enqueue(
-      "bookingProcess",
-      {
-        bookingId: row.id,
-        event: decision === "accept" ? "accepted" : "rejected",
-        ...(token && { sealedToken: cipher.encrypt(token) }),
-        ...(row.recurringSeriesId && { seriesId: row.recurringSeriesId }),
-        ...(rebookUrl && { rebookUrl }),
-      },
-      { db: fromDrizzle(tx, sql) },
-    );
-  };
-}
-
-async function rebookUrlFor(_hostUsername: string | null | undefined, bookingId: string): Promise<string | undefined> {
-  const db = getDb();
-  const [row] = await db
-    .select({ eventTypeId: booking.eventTypeId, organizerId: booking.organizerId, hidden: eventType.hidden })
-    .from(booking)
-    .innerJoin(eventType, eq(eventType.id, booking.eventTypeId))
-    .where(eq(booking.id, bookingId));
-  if (!row || row.hidden) return undefined;
-  const path = await bookingPagePath(db, row.eventTypeId, row.organizerId);
-  return path ? `${getEnv().APP_URL}${path}` : undefined;
-}
-
-async function applyDecision(input: { bookingId: string; hostId: string; hostUsername?: string | null; decision: "accept" | "reject"; reason?: string }) {
-  const db = getDb();
-  const now = Date.now();
-  if (input.decision === "accept") {
-    await acceptBooking(db, { bookingId: input.bookingId, hostId: input.hostId, now, onCommit: onDecided("accept") });
-  } else {
-    const rebookUrl = await rebookUrlFor(input.hostUsername, input.bookingId);
-    await rejectBooking(db, { bookingId: input.bookingId, hostId: input.hostId, reason: input.reason, now, onCommit: onDecided("reject", rebookUrl) });
-  }
-}
 
 /** Dashboard accept/reject (BKG-012). */
 export async function decideBookingAction(_prev: ActionState, formData: FormData): Promise<ActionState> {

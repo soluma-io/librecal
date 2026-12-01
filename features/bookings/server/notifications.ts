@@ -143,6 +143,7 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
     hostName: event.details.host.name,
     attendeeName: booker.name,
     attendeeEmail: booker.email,
+    bookingUid: b.uid,
     ...(bookingLocation(b) && { location: bookingLocation(b) }),
     ...(series && { occurrences: series.map((o) => ({ start: o.startAt.getTime(), end: o.endAt.getTime() })) }),
   };

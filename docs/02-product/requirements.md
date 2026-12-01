@@ -124,6 +124,8 @@ Related: [Vision](./vision.md) · [User flows](./user-flows.md) · [Glossary](./
 | INT-013 | Only integrations whose runtime configuration is present are shown and installable. Missing configuration produces a clear admin-facing message. | Must | M2 |
 | INT-014 | Zapier and n8n integrations (triggers built on webhooks, actions built on the REST API). | Could | Post-1.0 |
 | INT-015 | CRM adapters (HubSpot, Salesforce, Pipedrive) that create contacts and activities from bookings. | Could | Post-1.0 |
+| INT-018 | With the own meeting server configured, a person can make rooms through the API outside bookings (an instant meeting, a room for an event in their own calendar), move and cancel them. | Should | M5 |
+| INT-019 | Emails about a booking carry its uid in an `X-OpenCalendar-Booking` header. | Should | M5 |
 
 ## EMB: Embeds
 
@@ -192,6 +194,7 @@ Related: [Vision](./vision.md) · [User flows](./user-flows.md) · [Glossary](./
 | API-010 | The API is rate-limited per key (default 120 req/min, configurable) and returns standard `RateLimit-*` headers. | Must | M5 |
 | API-011 | Booking creation accepts an `Idempotency-Key` header, and retries within 24 h return the original result. | Should | M5 |
 | API-012 | An MCP server exposes availability lookup and booking tools to AI agents, with API-key authentication. | Could | Post-1.0 |
+| API-013 | An app can be connected without copying a key: it starts a request, the signed-in person allows or denies it on a page that lists what the app may do, and the app's poll then receives a new key once. Connected apps are listed in the settings and can be disconnected. | Should | M5 |
 
 ## INS: Insights
 

@@ -18,6 +18,9 @@ export const PUBLIC_LIMITS = {
   routing: { windowMs: 60_000, max: 20 },
   /** Per routing form, across all clients: caps how fast anyone can fill a form's responses. */
   routingForm: { windowMs: 60 * 60_000, max: 500 },
+  /** API-013: starting an app connection, and the app's polls (one every 2 s is plenty). */
+  connect: { windowMs: 60_000, max: 10 },
+  connectPoll: { windowMs: 60_000, max: 60 },
 } as const;
 
 export type PublicLimit = keyof typeof PUBLIC_LIMITS;

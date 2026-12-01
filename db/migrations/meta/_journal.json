@@ -127,6 +127,13 @@
       "when": 1795999593752,
       "tag": "0017_calendar_from_sign_in",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796117511555,
+      "tag": "0018_plugin_api",
+      "breakpoints": true
     }
   ]
 }

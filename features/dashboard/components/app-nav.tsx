@@ -1,6 +1,6 @@
 "use client";
 
-import { Calendar, CalendarCheck, Clock, House, Layers, Link as LinkIcon, Route, Settings, ShieldCheck, Users } from "lucide-react";
+import { AppWindow, Calendar, CalendarCheck, Clock, House, Layers, Link as LinkIcon, Route, Settings, ShieldCheck, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -29,6 +29,7 @@ const GROUPS: { label?: string; items: NavItem[] }[] = [
     items: [
       { href: "/settings/calendars", label: "Calendars", icon: Calendar },
       { href: "/settings/webhooks", label: "Webhooks", icon: LinkIcon },
+      { href: "/settings/apps", label: "Connected apps", icon: AppWindow },
     ],
   },
 ];

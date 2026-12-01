@@ -11,6 +11,8 @@ export type OutgoingEmail = {
   text: string;
   /** iCalendar invitation, sent as a text/calendar part so clients show accept/update UI. */
   calendar?: CalendarPart;
+  /** Extra headers, e.g. X-OpenCalendar-Booking (INT-019). */
+  headers?: Record<string, string>;
 };
 
 /** Minimal mail-sending port so jobs can be tested without SMTP. */

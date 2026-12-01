@@ -94,6 +94,27 @@ describe("renderEmail", () => {
     expect(email.text).toContain("13:00"); // 10:00 UTC in Istanbul
     expect(email.text).not.toMatch(/cancelled/i);
     expect(email.calendar).toBeUndefined();
+    expect(email.headers).toBeUndefined();
+  });
+
+  it("names the booking in an X-OpenCalendar-Booking header (INT-019)", async () => {
+    const props = {
+      audience: "host" as const,
+      title: "Intro",
+      start: Date.parse("2030-01-07T10:00:00Z"),
+      end: Date.parse("2030-01-07T10:30:00Z"),
+      timeZone: "UTC",
+      locale: "en",
+      hour12: false,
+      hostName: "Ada",
+      attendeeName: "Grace",
+      attendeeEmail: "grace@example.com",
+      manageUrl: "https://x.test/bookings",
+    };
+    const email = await renderEmail({ template: "booking-requested", props: { ...props, bookingUid: "hTq3_x-Y9" } });
+    expect(email.headers).toEqual({ "X-OpenCalendar-Booking": "hTq3_x-Y9" });
+    const odd = await renderEmail({ template: "booking-requested", props: { ...props, bookingUid: "a b\r\nBcc: x" } });
+    expect(odd.headers).toBeUndefined();
   });
 
   describe("instance branding (ADM-011)", () => {

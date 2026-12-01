@@ -113,9 +113,20 @@ Each webhook shows its **Recent deliveries** with time, trigger, status, respons
 - **Timeout** — Make sure your endpoint responds within 10 seconds.
 - **Delivery log shows errors** — Check the response code and your endpoint's logs.
 
+## Connected apps
+
+Apps such as your mail can show your bookings and booking links and make meeting rooms for you.
+You connect one from the app itself: it opens a page here that names the app and lists what it
+will be able to do. Check that you just asked for it, then click **Allow**. You don't copy any key.
+
+**Settings → Connected apps** lists the apps you connected, what each may do and when it was last
+used. **Disconnect** stops an app at once.
+
 ## API access
 
-There is no public REST API or API keys in OpenCalendar 1.0. They are planned for a later release (see the [roadmap](../05-roadmap/roadmap.md#m5--platform)). To connect OpenCalendar to other systems today, use webhooks and embeds.
+A first part of the REST API is available to connected apps (see the
+[API reference](../03-architecture/api-and-webhooks.md#what-ships-now)). The rest is planned (see
+the [roadmap](../05-roadmap/roadmap.md#m5--platform)). Webhooks and embeds work as before.
 
 ## Third-party integrations
 

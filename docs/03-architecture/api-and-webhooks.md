@@ -4,11 +4,66 @@ Public REST API `/api/v1`, API key auth, versioning and envelope conventions, ou
 
 Last updated: 2026-09-29
 
-> **Status in 1.0:** the webhooks, signatures, delivery log and embed events described below are
-> shipped. The public REST API (`/api/v1`, API keys, OpenAPI) is **planned for M5** and does not
-> exist in 1.0 — the sections "Resources" to "OpenAPI" are its design. The booking pages use two
-> internal, unversioned endpoints (`/api/public/slots`, `/api/public/captcha`) and Server Actions;
-> they are not a stable API.
+> **Status:** the webhooks, signatures, delivery log and embed events described below are
+> shipped. Of the public REST API, a first part ships (see [What ships now](#what-ships-now)):
+> the envelope, personal API keys made by connecting an app (API-013), `me`, event types with
+> one-time links, bookings (read, confirm, reject) and meeting rooms (INT-018). The rest of the
+> sections "Resources" to "OpenAPI" is still the M5 design. The booking pages use two internal,
+> unversioned endpoints (`/api/public/slots`, `/api/public/captcha`) and Server Actions; they are
+> not a stable API.
+
+## What ships now
+
+Code: `app/api/v1/**`, `features/api/server/*`, `lib/api/*`. Every answer uses the envelope below;
+every authenticated request counts against the key's 120 a minute and gets `RateLimit-*` headers.
+
+| Method | Path | Scope | Notes |
+|---|---|---|---|
+| POST | `/api/v1/connect` | none | `{name?, scopes?}`; 201 `{login, poll: {endpoint, token}, expiresAt, scopes}`. 10 a minute per address |
+| POST | `/api/v1/connect/poll` | none | form `token=` or JSON `{token}`; 404 pending, 403 denied, 410 gone, 200 once: `{status, apiKey, keyPrefix, username, name, scopes}` (flat, not enveloped) |
+| GET | `/api/v1/me` | `profile:read` | name, email, username, time zone, `bookingPageUrl`, `meetingServer`, the key's name and scopes |
+| DELETE | `/api/v1/me/key` | any | revokes the calling key (the app disconnects itself) |
+| GET | `/api/v1/event-types` | `event_types:read` | own event types, then team event types the caller hosts; `url` is the booking page (null for link-only ones) |
+| POST | `/api/v1/event-types/{id}/one-time-links` | `links:write` | `{expiresInDays?}`; a single-use link (EVT-015), own event types only |
+| GET | `/api/v1/bookings` | `bookings:read` | `from` (still running at), `to`, `status` (comma separated), `updatedSince`, `limit` (1-100), `cursor`; start order; `meta.nextCursor` |
+| GET | `/api/v1/bookings/{uid}` | `bookings:read` | one booking the caller hosts |
+| POST | `/api/v1/bookings/{uid}/confirm` | `bookings:write` | accepts a pending request (BKG-012); the invitee is emailed |
+| POST | `/api/v1/bookings/{uid}/reject` | `bookings:write` | `{reason?}`; declines a pending request |
+| GET, POST | `/api/v1/meetings` | `meetings:write` | the caller's rooms that haven't ended; POST `{title, start, end}` makes one (501 without a meeting server) |
+| GET, PATCH, DELETE | `/api/v1/meetings/{id}` | `meetings:write` | `id` is the room id in its link; PATCH `{title?, start?, end?}` moves it, DELETE cancels it |
+
+### Connecting an app (API-013)
+
+The flow of Nextcloud's Login Flow v2, so a person never copies a key and a credential store can
+take the key out of the poll answer before the app sees it (Bulwark's plugin proxy does this with
+`capture: { secret: "apiKey", username: "username" }`):
+
+1. The app calls `POST /api/v1/connect` with its name and the scopes it wants (all of them when it
+   names none) and gets a link (`{APP_URL}/settings/connect/<token>`) and a poll token. Both tokens
+   are random, stored hashed, and live 20 minutes.
+2. The person opens the link. Signed out, they sign in first and come back. The page names the
+   app, the account and what the app may do; **Allow** or **Deny**.
+3. The app polls `POST /api/v1/connect/poll` (every 2 s is enough): 404 until the answer, then the
+   key once; the request is deleted in the same transaction that stores the key's hash.
+
+Anyone can start a request, so the page says to allow only a request one just made oneself (the
+same trust as Nextcloud's flow). A key is a personal key: it acts as its owner with its scopes, and
+every request passes the same ownership checks as the UI. **Settings → Connected apps** lists the
+keys that work, with their scopes and last use, and disconnects one at once; disabling an account
+stops its keys too.
+
+### Meeting rooms (INT-018)
+
+With the own meeting server (INT-016) set up, `POST /api/v1/meetings` asks it for a room with the
+booking uid `api_<id>`, keeps the room in `api_meeting` and answers `{id, url, title, start, end}`.
+Rooms last at most 24 hours and may start up to 15 minutes in the past; at most 200 open rooms per
+person. Rooms of bookings stay with their bookings and are not reachable here. When the meeting
+server is unreachable the answer is 502 `integration_error`.
+
+### The booking header (INT-019)
+
+Every email about a booking (scheduled, requested, rejected, cancelled, reschedule requested) has
+`X-OpenCalendar-Booking: <uid>`. With a key, `GET /api/v1/bookings/{uid}` reads the booking.
 
 The REST API will be implemented with Next.js Route Handlers (`app/api/v1/**/route.ts`), which are
 not cached by default in Next.js 16 (`node_modules/next/dist/docs/01-app/01-getting-started/15-route-handlers.md`).

@@ -76,6 +76,7 @@ export function rescheduleRequestEmail(request: Extract<RescheduleRequest, { ok:
       hostName: details.host.name,
       attendeeName: booker.name,
       attendeeEmail: booker.email,
+      bookingUid: b.uid,
       ...(bookingLocation(b) && { location: bookingLocation(b) }),
       ...(b.rescheduleRequestMessage && { message: b.rescheduleRequestMessage }),
       rescheduleUrl: request.rescheduleUrl,

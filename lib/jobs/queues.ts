@@ -27,6 +27,8 @@ const bookingView = z.object({
   attendeeEmail: z.string().email(),
   location: z.string().max(500).optional(),
   ics: calendarPart,
+  /** The booking's uid, sent as the X-OpenCalendar-Booking header (INT-019). */
+  bookingUid: z.string().max(64).optional(),
 });
 
 /** What an email needs to render. Contains one-time tokens, so it is never stored in clear. */

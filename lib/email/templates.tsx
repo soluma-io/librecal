@@ -12,7 +12,16 @@ import type { EmailContent } from "@/lib/jobs/queues";
 
 export type EmailTemplateInput = EmailContent;
 
-export type RenderedEmail = { subject: string; html: string; text: string; calendar?: CalendarPart };
+export type RenderedEmail = { subject: string; html: string; text: string; calendar?: CalendarPart; headers?: Record<string, string> };
+
+/** The header that names the booking an email is about (INT-019), for mail clients and their add-ons. */
+export const BOOKING_HEADER = "X-OpenCalendar-Booking";
+const UID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+function headersFor(input: EmailTemplateInput): Record<string, string> | undefined {
+  const uid = (input.props as { bookingUid?: unknown }).bookingUid;
+  return typeof uid === "string" && UID_RE.test(uid) ? { [BOOKING_HEADER]: uid } : undefined;
+}
 
 const styles = {
   body: { backgroundColor: "#f6f7f9", fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif" },
@@ -352,5 +361,6 @@ function build(input: EmailTemplateInput, b: EmailBranding): { subject: string; 
 export async function renderEmail(input: EmailTemplateInput, branding: EmailBranding = DEFAULT_EMAIL_BRANDING): Promise<RenderedEmail> {
   const { subject, element, calendar } = build(input, branding);
   const [html, text] = await Promise.all([render(element), render(element, { plainText: true })]);
-  return calendar ? { subject, html, text, calendar } : { subject, html, text };
+  const headers = headersFor(input);
+  return { subject, html, text, ...(calendar && { calendar }), ...(headers && { headers }) };
 }
