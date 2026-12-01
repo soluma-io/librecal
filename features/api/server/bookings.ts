@@ -2,7 +2,8 @@ import { and, asc, eq, gt, gte, inArray, lt, or } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db/client";
 import { attendee, booking, eventType, eventTypeQuestion, team } from "@/db/schema";
-import { isHostOf } from "@/features/bookings/server/core";
+import { canRequestReschedule } from "@/features/bookings/reschedulable";
+import { ACTIVE, isHostOf } from "@/features/bookings/server/core";
 import { LOCATION_LABELS, type LocationKind } from "@/features/event-types/schemas";
 
 /** Bookings as the REST API shows them to their host (API-009): read, list, filter. */
@@ -59,7 +60,23 @@ function httpLink(value: string | null): string | null {
 }
 
 type Row = typeof booking.$inferSelect;
-type Ctx = { appUrl: string; meetingServerName: string | null };
+type Ctx = { appUrl: string; meetingServerName: string | null; now?: number };
+type Policy = { disableRescheduling: boolean; seatsPerSlot: number | null };
+
+/**
+ * What the host can still do with a booking right now, by the same rules the dashboard's buttons
+ * follow (BKG-010, BKG-012, BKG-013), so an app shows only what will work.
+ */
+export function bookingActions(row: Pick<Row, "status" | "startAt" | "endAt" | "recurringSeriesId" | "manageTokenSealed">, policy: Policy, now: number) {
+  const running = row.endAt.getTime() > now;
+  return {
+    confirm: row.status === "pending" && row.startAt.getTime() > now,
+    reject: row.status === "pending",
+    cancel: (ACTIVE as readonly string[]).includes(row.status) && running,
+    requestReschedule: (row.status === "accepted" || row.status === "pending") && running && canRequestReschedule(row, policy),
+    noShow: row.status === "accepted" && row.startAt.getTime() <= now,
+  };
+}
 
 export function locationOf(kind: Row["locationKind"], value: string | null, meetingServerName: string | null) {
   if (!kind) return null;
@@ -76,6 +93,9 @@ export function serializeBooking(
     teamName: string | null;
     attendees: (typeof attendee.$inferSelect)[];
     questionLabels: Record<string, string>;
+    policy?: Policy;
+    /** The booking this one replaced when the invitee moved it (BKG-009). */
+    previous?: { uid: string; startAt: Date; endAt: Date } | null;
   },
   ctx: Ctx,
 ) {
@@ -100,14 +120,18 @@ export function serializeBooking(
     notes: row.notes,
     answers,
     rescheduled: row.rescheduled,
+    rescheduledFrom: extra.previous ? { uid: extra.previous.uid, start: extra.previous.startAt.toISOString(), end: extra.previous.endAt.toISOString() } : null,
     rescheduleRequested: row.rescheduleRequestedAt !== null,
+    rescheduleRequest: row.rescheduleRequestedAt ? { at: row.rescheduleRequestedAt.toISOString(), message: row.rescheduleRequestMessage } : null,
+    hostNoShow: row.hostNoShow,
+    actions: bookingActions(row, extra.policy ?? { disableRescheduling: true, seatsPerSlot: null }, ctx.now ?? Date.now()),
     cancellation: row.status === "cancelled" ? { by: row.cancelledBy, reason: row.cancellationReason } : null,
     rejectionReason: row.status === "rejected" ? row.rejectionReason : null,
     links: { dashboard: `${ctx.appUrl}/bookings`, page: `${ctx.appUrl}/booking/${encodeURIComponent(row.uid)}` },
   };
 }
 
-async function details(db: Database, rows: { booking: Row; eventTitle: string; teamName: string | null }[], ctx: Ctx) {
+async function details(db: Database, rows: { booking: Row; eventTitle: string; teamName: string | null; disableRescheduling: boolean; seatsPerSlot: number | null }[], ctx: Ctx) {
   const ids = rows.map((r) => r.booking.id);
   const typeIds = [...new Set(rows.map((r) => r.booking.eventTypeId))];
   const [people, questions] = ids.length
@@ -116,6 +140,8 @@ async function details(db: Database, rows: { booking: Row; eventTitle: string; t
         db.select({ eventTypeId: eventTypeQuestion.eventTypeId, key: eventTypeQuestion.key, label: eventTypeQuestion.label }).from(eventTypeQuestion).where(inArray(eventTypeQuestion.eventTypeId, typeIds)),
       ])
     : [[], []];
+  const previousIds = rows.map((r) => r.booking.rescheduledFromId).filter((id): id is string => id !== null);
+  const previous = previousIds.length ? await db.select({ id: booking.id, uid: booking.uid, startAt: booking.startAt, endAt: booking.endAt }).from(booking).where(inArray(booking.id, previousIds)) : [];
   return rows.map((r) =>
     serializeBooking(
       r.booking,
@@ -124,13 +150,15 @@ async function details(db: Database, rows: { booking: Row; eventTitle: string; t
         teamName: r.teamName,
         attendees: people.filter((a) => a.bookingId === r.booking.id),
         questionLabels: Object.fromEntries(questions.filter((q) => q.eventTypeId === r.booking.eventTypeId).map((q) => [q.key, q.label])),
+        policy: { disableRescheduling: r.disableRescheduling, seatsPerSlot: r.seatsPerSlot },
+        previous: previous.find((p) => p.id === r.booking.rescheduledFromId) ?? null,
       },
       ctx,
     ),
   );
 }
 
-const selection = { booking, eventTitle: eventType.title, teamName: team.name };
+const selection = { booking, eventTitle: eventType.title, teamName: team.name, disableRescheduling: eventType.disableRescheduling, seatsPerSlot: eventType.seatsPerSlot };
 
 /** The host's bookings in start order, with a cursor for the next page. */
 export async function listApiBookings(db: Database, hostId: string, query: BookingListQuery, ctx: Ctx) {

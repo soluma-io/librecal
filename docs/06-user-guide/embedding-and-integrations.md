@@ -115,7 +115,9 @@ Each webhook shows its **Recent deliveries** with time, trigger, status, respons
 
 ## Connected apps
 
-Apps such as your mail can show your bookings and booking links and make meeting rooms for you.
+Apps such as your mail can show your bookings and booking links, make meeting rooms for you, and
+act on a booking the way you do here: accept or decline a request, cancel, ask the invitee for a
+new time, mark a no-show.
 You connect one from the app itself: it opens a page here that names the app and lists what it
 will be able to do. Check that you just asked for it, then click **Allow**. You don't copy any key.
 

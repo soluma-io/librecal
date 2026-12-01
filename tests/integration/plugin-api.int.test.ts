@@ -1,6 +1,9 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { apiConnect, apiKey, user } from "@/db/schema";
+import { apiConnect, apiKey, booking, user } from "@/db/schema";
+import { BookingFailure } from "@/features/bookings/server/core";
+import { openEmail } from "@/lib/jobs/queues";
+import { askNewTime, type BookingActionJobs, cancelApiBooking, markNoShow, noShowInput } from "@/features/api/server/booking-actions";
 import { getApiBooking, listApiBookings } from "@/features/api/server/bookings";
 import { answerConnect, findPendingConnect, listConnectedApps, pollConnect, revokeApiKey, startConnect } from "@/features/api/server/connect";
 import { listApiEventTypes, makeOneTimeLink } from "@/features/api/server/event-types";
@@ -167,6 +170,104 @@ describe("bookings and event types (API-009)", () => {
     const token = new URL(link!.url).searchParams.get("link")!;
     expect(await isUsablePrivateLink(db, priv.id, token, NOW)).toBe(true);
     expect(await makeOneTimeLink(db, cipher, "other", priv.id, { ...ctx, username: "bo" }, null)).toBeNull();
+  });
+});
+
+describe("what a host does to a booking (API-009: cancel, ask for a new time, no-show)", () => {
+  const queued: { job: string; payload: unknown }[] = [];
+  const jobs: BookingActionJobs = {
+    bookingProcess: async (_tx, payload) => void queued.push({ job: "bookingProcess", payload }),
+    emailSend: async (payload) => void queued.push({ job: "emailSend", payload }),
+    noShowChanged: async (bookingId) => void queued.push({ job: "noShow", payload: bookingId }),
+  };
+  const mine = async (start: string) => {
+    const all = (await listApiBookings(db, "host1", { limit: 50 }, { ...ctx, now: NOW }))!.bookings;
+    const view = all.find((b) => b.start === start)!;
+    return { view, id: (await getApiBooking(db, "host1", view.uid, ctx))!.id };
+  };
+  const failure = (code: string) => (error: unknown) => error instanceof BookingFailure && error.code === code;
+
+  it("says what can still be done with each booking", async () => {
+    const all = (await listApiBookings(db, "host1", { limit: 50 }, { ...ctx, now: NOW }))!.bookings;
+    const by = Object.fromEntries(all.map((b) => [b.start, b.actions]));
+    // Over: nothing but a no-show mark. Running now: cancel and no-show. Pending: decide or cancel.
+    expect(by["2026-09-29T10:00:00.000Z"]).toEqual({ confirm: false, reject: false, cancel: false, requestReschedule: false, noShow: true });
+    expect(by["2026-10-01T10:00:00.000Z"]).toMatchObject({ cancel: true, noShow: true });
+    expect(by["2026-10-01T13:00:00.000Z"]).toMatchObject({ confirm: true, reject: true, cancel: true, noShow: false });
+    expect(by["2026-10-02T09:00:00.000Z"]).toMatchObject({ confirm: false, cancel: true, noShow: false });
+    expect(all[0]).toMatchObject({ hostNoShow: false, rescheduleRequest: null });
+  });
+
+  it("asks the invitee for a new time: an email with their link, the booking stays", async () => {
+    const { view, id } = await mine("2026-10-02T09:00:00.000Z");
+    // Without the sealed manage token there is no link to send (as for bookings made before NTF-005).
+    expect(view.actions.requestReschedule).toBe(false);
+    await expect(askNewTime(db, cipher, jobs, { bookingId: id, hostId: "host1", now: NOW, appUrl: ctx.appUrl })).rejects.toSatisfy(failure("RESCHEDULE_NOT_ALLOWED"));
+    await db.update(booking).set({ manageTokenSealed: cipher.encrypt("tok_grace", id) }).where(eq(booking.id, id));
+    expect((await getApiBooking(db, "host1", view.uid, { ...ctx, now: NOW }))!.view.actions.requestReschedule).toBe(true);
+    await expect(askNewTime(db, cipher, jobs, { bookingId: id, hostId: "other", now: NOW, appUrl: ctx.appUrl })).rejects.toSatisfy(failure("IN_PAST"));
+
+    queued.length = 0;
+    const asked = await askNewTime(db, cipher, jobs, { bookingId: id, hostId: "host1", message: "Something came up", now: NOW, appUrl: ctx.appUrl });
+    expect(asked).toEqual({ emailedTo: "Grace" });
+    expect(queued).toHaveLength(1);
+    const email = openEmail(cipher, queued[0].payload as Parameters<typeof openEmail>[1]);
+    expect(email).toMatchObject({ to: "grace@example.com", template: "reschedule-requested", props: { message: "Something came up", bookingUid: view.uid } });
+    expect((email.props as { rescheduleUrl: string }).rescheduleUrl).toBe(`https://cal.test/ada/intro?reschedule=${view.uid}&token=tok_grace`);
+    const after = (await getApiBooking(db, "host1", view.uid, ctx))!.view;
+    expect(after).toMatchObject({ status: "accepted", start: view.start, rescheduleRequested: true, rescheduleRequest: { message: "Something came up" } });
+  });
+
+  it("cancels for the host only, once, and queues the follow-up in the same transaction", async () => {
+    const { view, id } = await mine("2026-10-02T09:00:00.000Z");
+    queued.length = 0;
+    await expect(cancelApiBooking(db, jobs, { bookingId: id, hostId: "other", now: NOW })).rejects.toSatisfy(failure("NOT_FOUND"));
+    expect(queued).toHaveLength(0);
+    await cancelApiBooking(db, jobs, { bookingId: id, hostId: "host1", reason: "Out sick", now: NOW });
+    expect(queued).toEqual([{ job: "bookingProcess", payload: { bookingId: id, event: "cancelled" } }]);
+    const after = (await getApiBooking(db, "host1", view.uid, { ...ctx, now: NOW }))!.view;
+    expect(after).toMatchObject({ status: "cancelled", cancellation: { by: "host", reason: "Out sick" }, actions: { cancel: false, requestReschedule: false, noShow: false } });
+    await expect(cancelApiBooking(db, jobs, { bookingId: id, hostId: "host1", now: NOW })).rejects.toSatisfy(failure("ALREADY_CANCELLED"));
+    // A booking that is over can't be cancelled any more.
+    const past = await mine("2026-09-29T10:00:00.000Z");
+    await expect(cancelApiBooking(db, jobs, { bookingId: past.id, hostId: "host1", now: NOW })).rejects.toSatisfy(failure("IN_PAST"));
+    // The cancelled time is free again: the same slot books.
+    const host = (await findPublicHost(db, "ada"))!;
+    const intro = (await findPublicEventType(db, host.id, "intro"))!;
+    const again = await createBooking(db, { host, eventType: intro, start: at("2026-10-02T09:00:00Z"), durationMin: 30, booker, guests: [], now: NOW });
+    expect(again.booking.status).toBe("accepted");
+  });
+
+  it("shows a booking the invitee moved with the time it had before", async () => {
+    const host = (await findPublicHost(db, "ada"))!;
+    const intro = (await findPublicEventType(db, host.id, "intro"))!;
+    const first = await createBooking(db, { host, eventType: intro, start: at("2026-10-05T09:00:00Z"), durationMin: 30, booker, guests: [], now: NOW });
+    const moved = await createBooking(db, { host, eventType: intro, start: at("2026-10-06T14:00:00Z"), durationMin: 30, booker, guests: [], now: NOW, reschedule: { uid: first.booking.uid, token: first.token } });
+    const after = (await getApiBooking(db, "host1", moved.booking.uid, ctx))!.view;
+    expect(after).toMatchObject({ status: "accepted", rescheduled: false, rescheduledFrom: { uid: first.booking.uid, start: "2026-10-05T09:00:00.000Z", end: "2026-10-05T09:30:00.000Z" } });
+    const old = (await getApiBooking(db, "host1", first.booking.uid, ctx))!.view;
+    expect(old).toMatchObject({ status: "cancelled", rescheduled: true, rescheduledFrom: null, cancellation: { by: "attendee" } });
+  });
+
+  it("marks and clears no-shows once the meeting has started", async () => {
+    const started = await mine("2026-10-01T10:00:00.000Z");
+    const future = await mine("2026-10-01T13:00:00.000Z");
+    queued.length = 0;
+    await expect(markNoShow(db, jobs, { bookingId: future.id, hostId: "host1", noShow: true, now: NOW })).rejects.toBeInstanceOf(BookingFailure);
+    await expect(markNoShow(db, jobs, { bookingId: started.id, hostId: "other", noShow: true, now: NOW })).rejects.toSatisfy(failure("NOT_FOUND"));
+    await expect(markNoShow(db, jobs, { bookingId: started.id, hostId: "host1", who: "nobody@example.com", noShow: true, now: NOW })).rejects.toSatisfy(failure("NOT_FOUND"));
+    expect(queued).toHaveLength(0);
+    // Default: the booker. By address, any case.
+    await markNoShow(db, jobs, { bookingId: started.id, hostId: "host1", noShow: true, now: NOW });
+    expect((await getApiBooking(db, "host1", started.view.uid, ctx))!.view.attendees[0]).toMatchObject({ email: "grace@example.com", noShow: true });
+    await markNoShow(db, jobs, { bookingId: started.id, hostId: "host1", who: "GRACE@example.com", noShow: false, now: NOW });
+    expect((await getApiBooking(db, "host1", started.view.uid, ctx))!.view.attendees[0].noShow).toBe(false);
+    await markNoShow(db, jobs, { bookingId: started.id, hostId: "host1", who: "host", noShow: true, now: NOW });
+    expect((await getApiBooking(db, "host1", started.view.uid, ctx))!.view.hostNoShow).toBe(true);
+    expect(queued.map((q) => q.job)).toEqual(["noShow", "noShow", "noShow"]);
+    expect(noShowInput.parse({})).toEqual({ noShow: true });
+    expect(noShowInput.safeParse({ who: "not an address" }).success).toBe(false);
+    expect(noShowInput.safeParse({ who: "host", extra: 1 }).success).toBe(false);
   });
 });
 

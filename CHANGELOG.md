@@ -20,6 +20,14 @@ image and restart"; migrations run automatically (see
   credential stores that capture a key from a poll answer work as they are). **Settings →
   Connected apps** lists each app with what it may do and when it was last used, and disconnects
   it at once.
+- **More for hosts in the REST API** (API-009): `POST /api/v1/bookings/{uid}/cancel` (with a
+  reason the invitee sees), `/reschedule-request` (the invitee is emailed their link to pick a new
+  time, BKG-010) and `/no-show` (BKG-013), all under `bookings:write`, with the same emails,
+  calendar cleanup and webhooks as the dashboard. Each booking now says what can still be done with
+  it (`actions`), whether a new time was asked for (`rescheduleRequest`), which booking it replaced
+  when the invitee moved it (`rescheduledFrom`) and the host's own no-show mark. The consent page
+  and Connected apps describe `bookings:write` as "Accept, decline and cancel bookings, ask for a
+  new time, mark no-shows".
 - **Meeting rooms through the API** (INT-018): with the own meeting server configured,
   `POST /api/v1/meetings` makes a room for an instant meeting or an event in someone's own
   calendar; `PATCH` moves it with its event and `DELETE` cancels it.

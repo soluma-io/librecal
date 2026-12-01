@@ -7,7 +7,8 @@ Last updated: 2026-09-29
 > **Status:** the webhooks, signatures, delivery log and embed events described below are
 > shipped. Of the public REST API, a first part ships (see [What ships now](#what-ships-now)):
 > the envelope, personal API keys made by connecting an app (API-013), `me`, event types with
-> one-time links, bookings (read, confirm, reject) and meeting rooms (INT-018). The rest of the
+> one-time links, bookings (read, confirm, reject, cancel, ask for a new time, no-show) and meeting
+> rooms (INT-018). The rest of the
 > sections "Resources" to "OpenAPI" is still the M5 design. The booking pages use two internal,
 > unversioned endpoints (`/api/public/slots`, `/api/public/captcha`) and Server Actions; they are
 > not a stable API.
@@ -26,9 +27,12 @@ every authenticated request counts against the key's 120 a minute and gets `Rate
 | GET | `/api/v1/event-types` | `event_types:read` | own event types, then team event types the caller hosts; `url` is the booking page (null for link-only ones) |
 | POST | `/api/v1/event-types/{id}/one-time-links` | `links:write` | `{expiresInDays?}`; a single-use link (EVT-015), own event types only |
 | GET | `/api/v1/bookings` | `bookings:read` | `from` (still running at), `to`, `status` (comma separated), `updatedSince`, `limit` (1-100), `cursor`; start order; `meta.nextCursor` |
-| GET | `/api/v1/bookings/{uid}` | `bookings:read` | one booking the caller hosts |
+| GET | `/api/v1/bookings/{uid}` | `bookings:read` | one booking the caller hosts. Each booking has `actions` (`confirm`, `reject`, `cancel`, `requestReschedule`, `noShow`: what would work right now), `rescheduleRequest` (`{at, message}` while the host waits for a new time), `rescheduledFrom` (`{uid, start, end}` of the booking the invitee moved here) and `hostNoShow` |
 | POST | `/api/v1/bookings/{uid}/confirm` | `bookings:write` | accepts a pending request (BKG-012); the invitee is emailed |
 | POST | `/api/v1/bookings/{uid}/reject` | `bookings:write` | `{reason?}`; declines a pending request |
+| POST | `/api/v1/bookings/{uid}/cancel` | `bookings:write` | `{reason?}`; the host cancels (BKG-010): the invitee is emailed, calendars and the room are cleaned up. 409 once it is over or already cancelled |
+| POST | `/api/v1/bookings/{uid}/reschedule-request` | `bookings:write` | `{message?}`; emails the invitee their link to pick a new time (BKG-010). The booking keeps its time until they move it. 409 when they can't move it online |
+| POST | `/api/v1/bookings/{uid}/no-show` | `bookings:write` | `{who?, noShow?}`; `who` is `"host"` or an attendee's address (default the booker), `noShow` false clears it (BKG-013). 409 before the start |
 | GET, POST | `/api/v1/meetings` | `meetings:write` | the caller's rooms that haven't ended; POST `{title, start, end}` makes one (501 without a meeting server) |
 | GET, PATCH, DELETE | `/api/v1/meetings/{id}` | `meetings:write` | `id` is the room id in its link; PATCH `{title?, start?, end?}` moves it, DELETE cancels it |
 

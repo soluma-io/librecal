@@ -12,7 +12,7 @@ import { MeetingInputError } from "./meetings";
 
 export function apiContext(caller?: ApiCaller) {
   const env = getEnv();
-  return { appUrl: env.APP_URL, meetingServerName: env.meetingServer?.name ?? null, username: caller?.user.username ?? null };
+  return { appUrl: env.APP_URL, meetingServerName: env.meetingServer?.name ?? null, username: caller?.user.username ?? null, now: Date.now() };
 }
 
 export async function withCaller(request: Request, scope: ApiScope | null, handler: (caller: ApiCaller) => Promise<Response>): Promise<Response> {

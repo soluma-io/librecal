@@ -1,0 +1,91 @@
+import { and, asc, eq, sql } from "drizzle-orm";
+import { fromDrizzle } from "pg-boss";
+import { z } from "zod";
+import type { Database, Tx } from "@/db/client";
+import { attendee } from "@/db/schema";
+import { BookingFailure } from "@/features/bookings/server/core";
+import { setNoShow } from "@/features/bookings/server/decisions";
+import { requestReschedule, rescheduleRequestEmail } from "@/features/bookings/server/reschedule-request";
+import { cancelByHost } from "@/features/bookings/server/service";
+import type { Cipher } from "@/lib/crypto/encryption";
+import type { BookingProcessPayload, EmailJobPayload } from "@/lib/jobs/queues";
+import { sealEmail } from "@/lib/jobs/queues";
+
+/**
+ * What a host does to a booking through the REST API beyond accept and reject (API-009): cancel
+ * it, ask the invitee to pick a new time (BKG-010) and mark no-shows (BKG-013). The same services
+ * as the dashboard's Server Actions, with the same follow-up jobs. Not a "use server" module: the
+ * host id comes from the caller's key and these must never become Server Actions.
+ */
+
+export const reasonInput = z.object({ reason: z.string().trim().max(500).optional() }).strict();
+export const messageInput = z.object({ message: z.string().trim().max(500).optional() }).strict();
+export const noShowInput = z
+  .object({
+    /** "host", or the email address of one attendee of the booking. Default: the booker. */
+    who: z.union([z.literal("host"), z.email().max(254)]).optional(),
+    noShow: z.boolean().default(true),
+  })
+  .strict();
+
+/** The follow-up work, injected so tests run without a queue. */
+export type BookingActionJobs = {
+  /** Queues the booking job inside the transaction (calendar cleanup, the room, emails, webhooks). */
+  bookingProcess(tx: Tx, payload: BookingProcessPayload): Promise<void>;
+  emailSend(payload: EmailJobPayload): Promise<void>;
+  noShowChanged(bookingId: string): Promise<void>;
+};
+
+/** For jobs that take pg-boss's transaction handle. */
+export const inTransaction = (tx: Tx) => ({ db: fromDrizzle(tx, sql) });
+
+export const BOOKING_ACTION_MESSAGES: Partial<Record<BookingFailure["code"], string>> = {
+  NOT_FOUND: "No such booking of yours.",
+  ALREADY_CANCELLED: "This booking is already cancelled or was declined.",
+  IN_PAST: "This booking is over, cancelled or declined already.",
+  NOT_ALLOWED: "No-shows can only be marked once the meeting has started.",
+  RESCHEDULE_NOT_ALLOWED: "The invitee can't move this booking online (recurring, seated, or rescheduling is turned off). Write to them, or cancel it.",
+};
+
+/** Host cancels (BKG-010): the time is released, the invitee is told, calendars and the room are cleaned up. */
+export async function cancelApiBooking(db: Database, jobs: BookingActionJobs, input: { bookingId: string; hostId: string; reason?: string; now: number }): Promise<void> {
+  await cancelByHost(db, {
+    hostId: input.hostId,
+    bookingId: input.bookingId,
+    reason: input.reason,
+    now: input.now,
+    onCommit: (tx, cancelled) => jobs.bookingProcess(tx, { bookingId: cancelled.id, event: "cancelled" }),
+  });
+}
+
+/**
+ * Host asks the invitee to pick a new time (BKG-010). The booking keeps its time until they do;
+ * they get an email with their own reschedule link. Asking again sends the email again.
+ */
+export async function askNewTime(
+  db: Database,
+  cipher: Cipher,
+  jobs: BookingActionJobs,
+  input: { bookingId: string; hostId: string; message?: string; now: number; appUrl: string },
+): Promise<{ emailedTo: string }> {
+  const result = await requestReschedule(db, cipher, input);
+  if (!result.ok) throw new BookingFailure(result.reason === "NOT_FOUND" ? "IN_PAST" : "RESCHEDULE_NOT_ALLOWED");
+  const email = rescheduleRequestEmail(result);
+  if (!email) throw new BookingFailure("RESCHEDULE_NOT_ALLOWED");
+  await jobs.emailSend(sealEmail(cipher, email));
+  return { emailedTo: email.props.attendeeName };
+}
+
+/** Marks (or clears) a no-show for the host or one attendee, by email address (BKG-013). */
+export async function markNoShow(db: Database, jobs: BookingActionJobs, input: { bookingId: string; hostId: string; who?: string; noShow: boolean; now: number }): Promise<void> {
+  let target: "host" | { attendeeId: string } = "host";
+  if (input.who !== "host") {
+    const people = await db.select({ id: attendee.id, email: attendee.email, isGuest: attendee.isGuest }).from(attendee).where(and(eq(attendee.bookingId, input.bookingId))).orderBy(asc(attendee.createdAt));
+    const wanted = input.who?.toLowerCase();
+    const found = wanted ? people.find((p) => p.email.toLowerCase() === wanted) : (people.find((p) => !p.isGuest) ?? people[0]);
+    if (!found) throw new BookingFailure("NOT_FOUND");
+    target = { attendeeId: found.id };
+  }
+  await setNoShow(db, { bookingId: input.bookingId, hostId: input.hostId, target, noShow: input.noShow, now: input.now });
+  await jobs.noShowChanged(input.bookingId);
+}

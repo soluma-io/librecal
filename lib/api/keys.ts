@@ -23,7 +23,7 @@ export const SCOPE_LABELS: Record<ApiScope, string> = {
   "event_types:read": "See your event types and their booking links",
   "links:write": "Create one-time booking links",
   "bookings:read": "See your bookings and who booked them",
-  "bookings:write": "Accept or decline booking requests",
+  "bookings:write": "Accept, decline and cancel bookings, ask for a new time, mark no-shows",
   "meetings:write": "Create, move and cancel meeting rooms for you",
 };
 
