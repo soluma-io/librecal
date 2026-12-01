@@ -24,7 +24,7 @@ const ERRORS: Record<string, string> = {
   signup_disabled: SIGNUPS_CLOSED,
   INVITE_REQUIRED: "This instance is invite-only. Ask an administrator for an invitation.",
   account_not_linked:
-    "An account with this email address already exists and couldn't be joined to this sign-in: the address must be verified on both sides. Ask an administrator if this persists.",
+    "An account with this email address already exists and isn't joined to this sign-in. Ask an administrator to join them.",
   email_not_found: "The sign-in provider didn't share an email address.",
 };
 const OTHER_ERROR = "Sign-in didn't complete. Please try again.";

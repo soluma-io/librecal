@@ -55,6 +55,11 @@ async function passwordAccount(auth: Auth, email: string, verified: boolean) {
   return row;
 }
 
+/** What the operator's prelink script writes: the provider's subject joined to an existing account. */
+async function prelink(userId: string, sub: string) {
+  await db.insert(account).values({ id: `prelink-${sub}`, accountId: sub, providerId: OIDC_PROVIDER_ID, userId, createdAt: new Date(), updatedAt: new Date() });
+}
+
 describe("OIDC sign-in (AUTH-007)", () => {
   it("sends people to the provider with PKCE and a nonce, back to /api/auth/callback/oidc", async () => {
     const { auth } = testAuth(db, { oidc });
@@ -104,28 +109,36 @@ describe("OIDC sign-in (AUTH-007)", () => {
     expect(created).toMatchObject({ email: "ada@example.com", emailVerified: true });
   });
 
-  it("joins an existing account only when the provider says the address is verified", async () => {
+  it("never joins an existing account by email, even a verified one (Soluma: link on sub only)", async () => {
     const { auth } = testAuth(db, { oidc });
     const local = await passwordAccount(auth, "ada@example.com", true);
 
-    const unverified = await signInWithOidc(auth, { ...ada, email_verified: false });
-    expect(failure(unverified.location)).toEqual({ path: "/login", error: "account_not_linked" });
-    expect(setsSession(unverified.res)).toBe(false);
-    const missingClaim = await signInWithOidc(auth, { sub: ada.sub, email: ada.email, name: ada.name });
-    expect(failure(missingClaim.location)).toEqual({ path: "/login", error: "account_not_linked" });
+    for (const person of [{ ...ada, email_verified: false }, { sub: ada.sub, email: ada.email, name: ada.name }, ada]) {
+      const attempt = await signInWithOidc(auth, person);
+      expect(failure(attempt.location)).toEqual({ path: "/login", error: "account_not_linked" });
+      expect(setsSession(attempt.res)).toBe(false);
+    }
     expect(await db.select().from(account).where(eq(account.providerId, OIDC_PROVIDER_ID))).toHaveLength(0);
-
-    const verified = await signInWithOidc(auth, ada);
-    expect(verified.location).toBe("/dashboard");
-    expect(setsSession(verified.res)).toBe(true);
     expect(await db.select({ id: user.id }).from(user)).toEqual([{ id: local.id }]);
-    const accounts = await db.select({ providerId: account.providerId, userId: account.userId }).from(account);
-    expect(accounts).toEqual(
-      expect.arrayContaining([
-        { providerId: "credential", userId: local.id },
-        { providerId: OIDC_PROVIDER_ID, userId: local.id },
-      ]),
-    );
+  });
+
+  it("signs a pre-linked account in by its subject, whatever the address", async () => {
+    const { auth } = testAuth(db, { oidc });
+    const local = await passwordAccount(auth, "ada@example.com", true);
+    await prelink(local.id, ada.sub);
+    const { res, location } = await signInWithOidc(auth, { ...ada, email: "someone.else@example.com" });
+    expect(location).toBe("/dashboard");
+    expect(setsSession(res)).toBe(true);
+    expect(await db.select({ id: user.id, email: user.email }).from(user)).toEqual([{ id: local.id, email: "ada@example.com" }]);
+  });
+
+  it("copies the name at each sign-in and keeps the address", async () => {
+    const { auth } = testAuth(db, { oidc });
+    expect((await signInWithOidc(auth, ada)).location).toBe("/dashboard");
+    const renamed = { ...ada, name: "Ada King", email: "ada.king@example.com" };
+    expect((await signInWithOidc(auth, renamed)).location).toBe("/dashboard");
+    const [row] = await db.select().from(user);
+    expect(row).toMatchObject({ name: "Ada King", email: "ada@example.com", emailVerified: true });
   });
 
   it("never joins an unverified local account (pre-hijack)", async () => {
@@ -185,9 +198,10 @@ describe("OIDC_ONLY (AUTH-007)", () => {
     expect(await db.select().from(user).where(eq(user.email, "new@example.com"))).toHaveLength(0);
   });
 
-  it("signs people in through the provider, joining their existing account", async () => {
+  it("signs people in through the provider into their pre-linked account", async () => {
     const { auth: open } = testAuth(db, { oidc });
     const local = await passwordAccount(open, "ada@example.com", true);
+    await prelink(local.id, ada.sub);
     const { auth } = testAuth(db, { oidc, oidcOnly: true });
     const { res, location } = await signInWithOidc(auth, ada);
     expect(location).toBe("/dashboard");

@@ -77,6 +77,10 @@ function oidcProviderConfig(oidc: OidcProvider): GenericOAuthConfig {
     pkce: true,
     disableProviderLogout: true,
     mapProfileToUser: oidcProfileToUser,
+    // AUTH-007 (Soluma, Zitadel): the provider owns the name and picture, so each sign-in copies them
+    // onto the account. The email is not copied (see `user.update.before` below): the account is found
+    // by the provider's `sub`, and its address stays the one it was made with.
+    overrideUserInfo: true,
   };
 }
 
@@ -138,11 +142,14 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
       // Sign-in OAuth tokens (Google/Microsoft/OIDC login) are stored encrypted, like
       // integration credentials (NFR-007).
       encryptOAuthTokens: true,
-      // A first OAuth sign-in joins an existing account with the same address only when the
-      // provider reports the address verified (and the local one is verified too). No provider
-      // is listed in `trustedProviders`: Better Auth links a trusted provider's account even
-      // without `email_verified`.
-      accountLinking: { enabled: true, trustedProviders: [] },
+      // A sign-in is joined to an account only by the provider's own key (`sub`, the account row's
+      // accountId), never by email (Soluma, Zitadel cutover): an identity provider with several
+      // organisations lets each organisation's user managers mark any address verified, so
+      // `email_verified` is no proof that this person owns it. A first sign-in whose address
+      // belongs to an existing account is refused ("account_not_linked") instead of taking it
+      // over; existing accounts get their row from the operator (Soluma's prelink script).
+      // No provider is listed in `trustedProviders`.
+      accountLinking: { enabled: true, disableImplicitLinking: true, trustedProviders: [] },
     },
     user: {
       // None of these are accepted from sign-up/update-user input; profile changes go through
@@ -206,6 +213,14 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
           // First-run bootstrap happens after commit, under a lock: exactly one admin (AUTH-005).
           after: async (user) => {
             if (await promoteIfNoAdmin(db, user.id)) logger.info("auth.first_admin_created");
+          },
+        },
+        update: {
+          // The OIDC sign-in's profile copy (overrideUserInfo) also writes the provider's email;
+          // drop it so the account keeps its own address. Better Auth merges hook data into the
+          // update and skips undefined fields, so these two are left out of the write.
+          before: async (data, context) => {
+            if (isOidcCallback(context) && "email" in data) return { data: { email: undefined, emailVerified: undefined } };
           },
         },
       },

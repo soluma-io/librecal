@@ -99,6 +99,11 @@ const baseSchema = z.object({
       .refine((value) => /^https?:\/\//i.test(value), "must be an http(s) URL")
       .optional(),
   ),
+  /**
+   * Soluma: the identity provider's accounts hook may disable and enable an account by its
+   * provider subject (`/api/soluma/v1/users/*`, AUTH-007). Unset: those endpoints answer 404.
+   */
+  SOLUMA_HOOK_SECRET: z.preprocess(emptyToUndefined, z.string().min(32, "must be at least 32 characters").optional()),
   ZOOM_CLIENT_ID: optionalString,
   ZOOM_CLIENT_SECRET: optionalString,
   JITSI_BASE_URL: z.preprocess(
