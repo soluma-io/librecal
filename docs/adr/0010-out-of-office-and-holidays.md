@@ -67,3 +67,17 @@ the in-process display cache so the next slot request sees it.
 ## References
 
 - `features/out-of-office/server/service.ts`, `features/bookings/server/host-data.ts`
+
+## Holiday data
+
+Holiday dates come from the npm package `date-holidays`, which computes a country's public
+holidays (including moving ones such as Easter) from its rule set. LibreCal depends on it
+unmodified and copies nothing from it. The package is licensed `(ISC AND CC-BY-SA-4.0)`: the code
+is ISC, and the bundled rule data is CC BY-SA 4.0. ISC is compatible with AGPL-3.0. CC BY-SA 4.0
+is not in the plain permissive list, but it is one-way compatible with GPLv3 (and so with
+AGPL-3.0 through its section 13), and the data stays a separate, attributed work inside the
+dependency, so the combination is permitted. If that reading is ever challenged, the fallback is
+per-country data of our own under `features/out-of-office/data/`; only `holidays.ts` would change.
+
+Only holidays of type `public` count, in English names. The country list offered to users is the
+package's own list.
