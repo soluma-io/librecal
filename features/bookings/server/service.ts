@@ -7,8 +7,10 @@ import { hashToken, newId, tokenMatches } from "@/lib/ids";
 import { durationsOf, type EventTypeView, type PublicHost, toEngineEvent } from "@/features/event-types/server/service";
 import { type ScheduleView, scheduleForEventType, toScheduleInput } from "@/features/schedules/server/service";
 import { ACTIVE, assertPlausibleStart, BookingFailure, type AttendeeRow, type BookingRow, deactivate, type ExternalBusyFn, HOLD_TTL_MS, isHostOf, MIN, validationWindow, withExternal } from "./core";
+import { requireTeamRole } from "@/features/teams/server/access";
 import { canRequestReschedule } from "../reschedulable";
 import { attendeeMayCancel, findSeat, lockSeries, policyFor } from "./decisions";
+import { teamBookingWhere } from "./team-list";
 import { invalidateHostDisplayCache, loadHostInput, loadHostInputForDisplay, refreshDisplay } from "./host-data";
 
 export {
@@ -367,6 +369,15 @@ export async function cancelByHost(db: Database, input: { hostId: string; bookin
   });
 }
 
+/** Admin cancel of any booking on the team's event types, managed copies included (TEAM-013). */
+export async function cancelByTeamAdmin(
+  db: Database,
+  input: { actorId: string; teamId: string; bookingId: string; reason?: string; now: number; onCommit?: CancelHook },
+): ReturnType<typeof cancelByHost> {
+  await requireTeamRole(db, input.actorId, input.teamId, "admin");
+  return cancel(db, and(eq(booking.id, input.bookingId), teamBookingWhere(input.teamId)), { by: "host", reason: input.reason, now: input.now, onCommit: input.onCommit });
+}
+
 /** System cancellation, e.g. when the host deletes their account (ADM-006). */
 export async function cancelBySystem(db: Database, input: { bookingId: string; reason: string; now: number; onCommit?: CancelHook }) {
   return cancel(db, and(eq(booking.id, input.bookingId)), { by: "system", reason: input.reason, now: input.now, onCommit: input.onCommit });
@@ -403,7 +414,7 @@ function teamWhere(teamFilter: string | undefined) {
  * Which bookings a tab shows. Upcoming includes requests still waiting for the host's decision
  * (they hold the time too); Unconfirmed shows only those.
  */
-function tabWhere(tab: BookingTab, now: Date) {
+export function tabWhere(tab: BookingTab, now: Date) {
   return {
     upcoming: and(inArray(booking.status, ["accepted", "pending"]), gte(booking.endAt, now)),
     unconfirmed: and(inArray(booking.status, ["pending"]), gte(booking.endAt, now)),
@@ -411,6 +422,18 @@ function tabWhere(tab: BookingTab, now: Date) {
     cancelled: inArray(booking.status, ["cancelled", "rejected"]),
   }[tab];
 }
+
+export type HostBooking = BookingRow & {
+  eventTitle: string;
+  /** Team event types: the team, shown as a badge (null for personal event types). */
+  teamName: string | null;
+  /** The invitee could move it with an emailed link (BKG-010 "Request reschedule"). */
+  canRequestReschedule: boolean;
+  attendees: AttendeeRow[];
+  /** An external calendar/meeting couldn't be updated for this booking (INT-012). */
+  syncFailed: boolean;
+  questionLabels: Record<string, string>;
+};
 
 /** The host's bookings (any role on the booking) narrowed by the dashboard's filters. */
 function filterWhere(hostId: string, filter: Omit<HostBookingFilter, "tab">) {
@@ -423,7 +446,7 @@ function filterWhere(hostId: string, filter: Omit<HostBookingFilter, "tab">) {
   );
 }
 
-export async function listHostBookings(db: Database, hostId: string, filter: HostBookingFilter) {
+export async function listHostBookings(db: Database, hostId: string, filter: HostBookingFilter): Promise<HostBooking[]> {
   const rows = await db
     .select({ booking, eventTitle: eventType.title, teamName: team.name, disableRescheduling: eventType.disableRescheduling, seatsPerSlot: eventType.seatsPerSlot })
     .from(booking)
@@ -432,6 +455,13 @@ export async function listHostBookings(db: Database, hostId: string, filter: Hos
     .where(and(filterWhere(hostId, filter), tabWhere(filter.tab, new Date(filter.now))))
     .orderBy(filter.tab === "upcoming" || filter.tab === "unconfirmed" ? asc(booking.startAt) : desc(booking.startAt))
     .limit(200);
+  return enrichBookingRows(db, rows);
+}
+
+type BookingRowInput = { booking: BookingRow; eventTitle: string; teamName: string | null; disableRescheduling: boolean; seatsPerSlot: number | null };
+
+/** Adds attendees, question labels and sync state to bookings the caller already selected. */
+export async function enrichBookingRows(db: Database, rows: BookingRowInput[]): Promise<HostBooking[]> {
   const ids = rows.map((r) => r.booking.id);
   const typeIds = [...new Set(rows.map((r) => r.booking.eventTypeId))];
   const [attendees, failed, questions] = ids.length
@@ -458,8 +488,6 @@ export async function listHostBookings(db: Database, hostId: string, filter: Hos
     questionLabels: Object.fromEntries(questions.filter((q) => q.eventTypeId === r.booking.eventTypeId).map((q) => [q.key, q.label])) as Record<string, string>,
   }));
 }
-
-export type HostBooking = Awaited<ReturnType<typeof listHostBookings>>[number];
 
 /** Tab counts for the bookings page, with the list's filters: upcoming, and those awaiting a decision. */
 export async function countHostBookings(
