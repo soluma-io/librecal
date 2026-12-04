@@ -1,40 +1,17 @@
-import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
-import { PASSWORD, resetRateLimits, waitForHydration } from "../../tests/e2e/helpers";
-import { waitForEmailLink } from "../../tests/e2e/mailpit";
+import { waitForHydration } from "../../tests/e2e/helpers";
+import { midMorningZone, ROOT, seed, signUp } from "./demo";
 
-const ROOT = path.resolve(__dirname, "../..");
 const OUT = path.join(ROOT, "docs/images");
 const EMAIL = "alex.rivera@demo.opencalendar.test";
 const USERNAME = "alex";
 /** What the screenshots show instead of the local address. */
 const SHOWN_HOST = "cal.example.com";
 
-/**
- * The demo host lives where it is mid-morning right now, so "today" on the dashboard has meetings
- * ahead in office hours whenever the script runs.
- */
-const ZONES = [
-  "Pacific/Honolulu", "America/Los_Angeles", "America/Denver", "America/Chicago", "America/New_York", "America/Sao_Paulo",
-  "Atlantic/Azores", "Europe/London", "Europe/Berlin", "Europe/Istanbul", "Asia/Dubai", "Asia/Karachi", "Asia/Kolkata",
-  "Asia/Dhaka", "Asia/Bangkok", "Asia/Singapore", "Asia/Tokyo", "Australia/Sydney", "Pacific/Noumea", "Pacific/Auckland",
-];
-function midMorningZone(now = Date.now()): string {
-  const minutesOfDay = (tz: string) => {
-    const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now).split(":").map(Number);
-    return h * 60 + m;
-  };
-  const target = 10 * 60 + 30;
-  return ZONES.reduce((best, tz) => (Math.abs(minutesOfDay(tz) - target) < Math.abs(minutesOfDay(best) - target) ? tz : best));
-}
 const TZ = midMorningZone();
 test.use({ timezoneId: TZ });
-
-function seed(...args: string[]) {
-  execFileSync("npx", ["tsx", "--env-file=.env", "scripts/screenshots/seed.ts", ...args], { cwd: ROOT, stdio: "inherit" });
-}
 
 /**
  * Captures the viewport (or `crop`, with a margin) after hiding dev-only chrome and showing a
@@ -71,19 +48,6 @@ async function shot(page: Page, name: string, crop?: Locator) {
   await page.screenshot({ path: path.join(OUT, `${name}.png`), caret: "initial", animations: "disabled", clip });
 }
 
-async function signUp(page: Page) {
-  await resetRateLimits();
-  await page.goto("/signup");
-  await waitForHydration(page);
-  await page.getByLabel("Name").fill("Alex Rivera");
-  await page.getByLabel("Email").fill(EMAIL);
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/check-email/);
-  await page.goto(await waitForEmailLink(EMAIL, /verify/i));
-  await expect(page).toHaveURL(/\/dashboard/);
-}
-
 async function guestPage(browser: Browser, viewport = { width: 1440, height: 900 }, scale = 1.5) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: scale, timezoneId: TZ, locale: "en-US", colorScheme: "light" });
   return { context, page: await context.newPage() };
@@ -92,7 +56,7 @@ async function guestPage(browser: Browser, viewport = { width: 1440, height: 900
 test("README screenshots", async ({ page, browser }) => {
   mkdirSync(OUT, { recursive: true });
   seed("--reset", EMAIL, USERNAME);
-  await signUp(page);
+  await signUp(page, "Alex Rivera", EMAIL);
   seed(EMAIL, USERNAME, TZ);
 
   // A routing form through the real UI (its editor payload is easiest to build there).

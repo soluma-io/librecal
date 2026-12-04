@@ -1,14 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * README screenshots (`npm run screenshots`): signs up a demo account on the local dev stack
+ * README screenshots (`npm run screenshots`) and, with design.spec.ts, the redesign screenshots (`DESIGN_SCREENS=...`): signs up a demo account on the local dev stack
  * (`npm run services:up`), fills it with scripts/screenshots/seed.ts and writes docs/images/*.png.
  */
 const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 
 export default defineConfig({
   testDir: ".",
-  testMatch: "capture.spec.ts",
+  testMatch: /(capture|design)\.spec\.ts/,
   workers: 1,
   timeout: 300_000,
   reporter: "line",
