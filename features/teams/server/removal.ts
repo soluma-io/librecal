@@ -1,12 +1,9 @@
-import { and, count, eq, gt, gte, inArray, sql } from "drizzle-orm";
+import { and, eq, gt, inArray } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
-import { booking, bookingHost, eventType, eventTypeHost, membership, user } from "@/db/schema";
-import { ACTIVE, type BookingRow, deactivate, lockHosts, MIN } from "@/features/bookings/server/core";
-import { loadHostInput } from "@/features/bookings/server/host-data";
+import { booking, bookingHost, eventType, eventTypeHost, membership } from "@/db/schema";
+import { ACTIVE, type BookingRow, deactivate, lockHosts } from "@/features/bookings/server/core";
 import { refreshDisplay } from "@/features/bookings/server/host-data";
-import { toEngineEvent } from "@/features/event-types/server/service";
-import { scheduleForEventType, toScheduleInput } from "@/features/schedules/server/service";
-import { isSlotAvailable, selectRoundRobinHost } from "@/lib/availability";
+import { findReplacement, swapOrganizer } from "@/features/bookings/server/replacement";
 import { atLeast, TeamError } from "./access";
 import { detachCopies } from "./event-types";
 import { handOver, successorFor } from "./handover";
@@ -55,71 +52,27 @@ async function cancelOne(tx: Tx, row: BookingRow, now: number, hooks: RemovalHoo
   await hooks.onCancelled(tx, next);
 }
 
-/** A free round-robin pool host for the booking's exact time, or null. */
-async function replacementFor(tx: Tx, row: BookingRow, leaving: string, now: number) {
-  const [et] = await tx.select().from(eventType).where(eq(eventType.id, row.eventTypeId));
-  if (!et || et.schedulingType !== "round_robin") return null;
-  const pool = await tx
-    .select({ userId: eventTypeHost.userId, weight: eventTypeHost.weight, priority: eventTypeHost.priority, scheduleId: eventTypeHost.scheduleId, name: user.name })
-    .from(eventTypeHost)
-    .innerJoin(user, eq(user.id, eventTypeHost.userId))
-    .where(and(eq(eventTypeHost.eventTypeId, et.id), eq(eventTypeHost.isFixed, false), sql`${eventTypeHost.userId} <> ${leaving}`));
-  if (!pool.length) return null;
-  const slot = { start: row.startAt.getTime(), end: row.endAt.getTime() };
-  const engineEvent = { ...toEngineEvent(et, (slot.end - slot.start) / MIN), minNoticeMin: 0 };
-  const free = [];
-  for (const p of pool) {
-    const sched = await scheduleForEventType(tx, p.userId, p.scheduleId);
-    if (!sched) continue;
-    const input = await loadHostInput(tx, { hostId: p.userId, schedule: toScheduleInput(sched), window: slot, now, eventType: { id: et.id, limits: engineEvent.limits } });
-    // The booking being moved must not count against its own limits.
-    if (isSlotAvailable(engineEvent, input, slot, { now, rescheduleUid: row.uid }).ok) free.push(p);
-  }
-  if (!free.length) return null;
-  const counts = await tx
-    .select({ organizerId: booking.organizerId, n: count() })
-    .from(booking)
-    .where(
-      and(
-        eq(booking.eventTypeId, et.id),
-        inArray(booking.organizerId, free.map((f) => f.userId)),
-        inArray(booking.status, [...ACTIVE]),
-        gte(booking.startAt, new Date(now - et.roundRobinWindowDays * 24 * 60 * MIN)),
-      ),
-    )
-    .groupBy(booking.organizerId);
-  return selectRoundRobinHost(
-    free.map((f) => ({ userId: f.userId, name: f.name, weight: f.weight, priority: f.priority, recentBookings: counts.find((c) => c.organizerId === f.userId)?.n ?? 0 })),
-    et.roundRobinWindowDays,
-  );
+/** No replacement is free: the leaver drops out and the next co-host becomes the organizer. */
+async function dropHostPromote(tx: Tx, row: BookingRow, leaving: string, organizer: string): Promise<BookingRow> {
+  await tx.delete(bookingHost).where(and(eq(bookingHost.bookingId, row.id), eq(bookingHost.userId, leaving)));
+  const [next] = await tx.update(booking).set({ organizerId: organizer, sequence: row.sequence + 1 }).where(eq(booking.id, row.id)).returning();
+  return next;
 }
 
 async function reassignOne(tx: Tx, row: BookingRow, leaving: string, now: number, hooks: RemovalHooks): Promise<boolean> {
   const hosts = await tx.select().from(bookingHost).where(eq(bookingHost.bookingId, row.id));
   const others = hosts.filter((h) => h.userId !== leaving);
-  const mine = hosts.find((h) => h.userId === leaving)!;
   if (row.organizerId !== leaving) {
     // A collective co-host leaves: the meeting goes on with the others.
     await tx.delete(bookingHost).where(and(eq(bookingHost.bookingId, row.id), eq(bookingHost.userId, leaving)));
     return true;
   }
-  const replacement = await replacementFor(tx, row, leaving, now);
+  const replacement = await findReplacement(tx, row, { exclude: [leaving], now });
   const organizer = replacement?.userId ?? (others.length ? others[0].userId : null);
   if (!organizer) return false;
-  await tx.delete(bookingHost).where(and(eq(bookingHost.bookingId, row.id), eq(bookingHost.userId, leaving)));
-  if (replacement) {
-    // The exclusion constraint still guards against a double booking here.
-    await tx.insert(bookingHost).values({ bookingId: row.id, userId: replacement.userId, blockedStart: mine.blockedStart, blockedEnd: mine.blockedEnd, active: true });
-  }
-  const [next] = await tx
-    .update(booking)
-    .set({
-      organizerId: organizer,
-      sequence: row.sequence + 1,
-      assignmentReason: replacement ? `Reassigned after the previous host left the team. ${replacement.reason}` : row.assignmentReason,
-    })
-    .where(eq(booking.id, row.id))
-    .returning();
+  const next = replacement
+    ? await swapOrganizer(tx, row, leaving, replacement.userId, `Reassigned after the previous host left the team. ${replacement.reason}`)
+    : await dropHostPromote(tx, row, leaving, organizer);
   // Pending requests just change hands: the new host finds them under "Unconfirmed" and the
   // attendee's request stands; confirmed meetings get emails and move calendars.
   if (next.status === "accepted") await hooks.onReassigned(tx, next);
