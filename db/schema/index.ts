@@ -7,3 +7,5 @@ export * from "./integrations";
 export * from "./automation";
 export * from "./instance";
 export * from "./api";
+export * from "./out-of-office";
+export * from "./reassignment";

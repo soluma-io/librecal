@@ -134,6 +134,13 @@
       "when": 1796117511555,
       "tag": "0018_plugin_api",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796424456564,
+      "tag": "0019_team_cover",
+      "breakpoints": true
     }
   ]
 }
