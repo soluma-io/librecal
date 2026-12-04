@@ -46,3 +46,6 @@ next-env.d.ts
 /test-results
 /playwright-report
 /playwright/.cache
+
+# Superteam working files: never in this public repo
+.superteam/
