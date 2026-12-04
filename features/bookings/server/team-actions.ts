@@ -1,0 +1,45 @@
+"use server";
+
+import { sql } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { fromDrizzle } from "pg-boss";
+import { z } from "zod";
+import { getDb } from "@/db/client";
+import { TeamError } from "@/features/teams/server/access";
+import type { ActionState } from "@/lib/actions";
+import { requireUser } from "@/lib/auth/session";
+import { enqueue } from "@/lib/jobs/enqueue";
+import { BookingFailure, cancelByTeamAdmin } from "./service";
+
+const schema = z.object({
+  teamId: z.string().min(1).max(64),
+  bookingId: z.string().min(1).max(64),
+  reason: z.string().trim().max(500).optional(),
+});
+
+/** A team admin or owner cancels any booking of the team's event types (TEAM-013). */
+export async function teamAdminCancelAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  const parsed = schema.safeParse({ teamId: formData.get("teamId"), bookingId: formData.get("bookingId"), reason: formData.get("reason") || undefined });
+  if (!parsed.success) return { status: "error", message: "Invalid request." };
+  try {
+    await cancelByTeamAdmin(getDb(), {
+      actorId: user.id,
+      teamId: parsed.data.teamId,
+      bookingId: parsed.data.bookingId,
+      reason: parsed.data.reason,
+      now: Date.now(),
+      // Queued in the cancelling transaction: the calendar cleanup and emails can't be lost.
+      onCommit: async (tx, cancelled) => {
+        await enqueue("bookingProcess", { bookingId: cancelled.id, event: "cancelled" }, { db: fromDrizzle(tx, sql) });
+      },
+    });
+  } catch (error) {
+    if (error instanceof TeamError) return { status: "error", message: "Only team admins can cancel team bookings." };
+    if (error instanceof BookingFailure) return { status: "error", message: "This booking can't be cancelled anymore." };
+    throw error;
+  }
+  revalidatePath("/bookings");
+  redirect("/bookings?notice=cancelled");
+}
