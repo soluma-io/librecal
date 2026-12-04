@@ -1,3 +1,4 @@
+# LibreCal. To run the published image instead of building, set OPENCALENDAR_IMAGE=ghcr.io/soluma-io/librecal:0.1.0.
 # Production-style stack: `cp .env.example .env`, fill in the secrets (incl. POSTGRES_PASSWORD),
 # then `docker compose up -d`. Add `--profile dev` to also start Mailpit (email at :8025).
 #
@@ -21,7 +22,7 @@ services:
 
   app:
     build: .
-    image: ${OPENCALENDAR_IMAGE:-opencalendar:local}
+    image: ${OPENCALENDAR_IMAGE:-librecal:local}
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -38,7 +39,7 @@ services:
       retries: 10
 
   worker:
-    image: ${OPENCALENDAR_IMAGE:-opencalendar:local}
+    image: ${OPENCALENDAR_IMAGE:-librecal:local}
     restart: unless-stopped
     command: ["node", "worker.js"]
     depends_on:

@@ -65,7 +65,7 @@ test("branding renames the app and controls the footer (ADM-011)", async ({ brow
   await waitForHydration(admin);
   await expectAccessible(admin);
   await admin.getByLabel("App name").fill(APP_NAME);
-  await admin.getByRole("switch", { name: /Hide “Powered by OpenCalendar”/ }).click();
+  await admin.getByRole("switch", { name: /Hide “Powered by LibreCal”/ }).click();
   await save(admin);
 
   await admin.goto("/dashboard");
@@ -218,7 +218,7 @@ test("emails carry the instance name and footer (ADM-011)", async ({ browser }) 
   const message = await waitForEmail(email, /sign in/i);
   // Plain-text rendering upper-cases headings.
   expect(message.text.toLowerCase()).toContain(`sign in to ${APP_NAME}`.toLowerCase());
-  expect(message.text).not.toMatch(/opencalendar/i);
+  expect(message.text).not.toMatch(/librecal/i);
   expect(message.text).toContain("Acme Inc., 1 Main Street");
   await visitor.context().close();
 });
@@ -262,8 +262,8 @@ test("admins disable and promote accounts but can't lock themselves out (ADM-009
 test("restores the default branding", async () => {
   for (const [path, fill] of [
     ["/admin/branding", async () => {
-      await admin.getByLabel("App name").fill("OpenCalendar");
-      await admin.getByRole("switch", { name: /Hide “Powered by OpenCalendar”/ }).click();
+      await admin.getByLabel("App name").fill("LibreCal");
+      await admin.getByRole("switch", { name: /Hide “Powered by LibreCal”/ }).click();
       await admin.getByRole("switch", { name: "Hide the source code link" }).click();
     }],
     ["/admin/theme", async () => {
@@ -288,5 +288,5 @@ test("restores the default branding", async () => {
   await admin.getByRole("button", { name: "Use default" }).click();
   await expect(admin.getByRole("img", { name: "Current favicon" })).toHaveCount(0);
   await admin.goto("/dashboard");
-  await expect(admin.locator("footer").last()).toContainText("Powered by OpenCalendar");
+  await expect(admin.locator("footer").last()).toContainText("Powered by LibreCal");
 });

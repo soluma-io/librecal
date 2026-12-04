@@ -1,15 +1,15 @@
 <div align="center">
 
-# OpenCalendar
+# LibreCal
 
-**Open-source scheduling you can host yourself.**<br>
-Booking pages, availability, calendar sync, team scheduling and embeds, all in the open core.
+**Open scheduling you can host yourself.**<br>
+Everything Cal.com does for scheduling, with no team or paid restriction.
 No license keys, no telemetry.
 
-[![CI](https://github.com/kudretyilmazz/opencalendar/actions/workflows/ci.yml/badge.svg)](https://github.com/kudretyilmazz/opencalendar/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/kudretyilmazz/opencalendar)](https://github.com/kudretyilmazz/opencalendar/releases)
+[![CI](https://github.com/soluma-io/librecal/actions/workflows/ci.yml/badge.svg)](https://github.com/soluma-io/librecal/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/soluma-io/librecal)](https://github.com/soluma-io/librecal/releases)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](./LICENSE)
-[![Docker image](https://img.shields.io/badge/docker-ghcr.io-2496ED?logo=docker&logoColor=white)](https://github.com/kudretyilmazz/opencalendar/pkgs/container/opencalendar)
+[![Docker image](https://img.shields.io/badge/docker-ghcr.io-2496ED?logo=docker&logoColor=white)](https://github.com/soluma-io/librecal/pkgs/container/librecal)
 
 [Quick start](#quick-start-self-hosting) · [Features](#features) · [User guide](./docs/06-user-guide/README.md) · [Self-hosting](./docs/03-architecture/self-hosting.md) · [Changelog](./CHANGELOG.md)
 
@@ -17,14 +17,19 @@ No license keys, no telemetry.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
-  <img alt="The OpenCalendar dashboard: today's and tomorrow's meetings with join, accept and decline, weekly numbers, the booking link, event types and working hours" src="docs/images/dashboard.png" width="100%">
+  <img alt="The LibreCal dashboard: today's and tomorrow's meetings with join, accept and decline, weekly numbers, the booking link, event types and working hours" src="docs/images/dashboard.png" width="100%">
 </picture>
 
 </div>
 
-## Why OpenCalendar
+> Based on OpenCalendar by Kudret Yılmaz, changed by Soluma, 2026-12-04.
+> See [NOTICE](./NOTICE) and [what changed](./CHANGELOG.md#010---2026-12-04).
 
-An alternative to Cal.com and Calendly that you run on your own server.
+## Why LibreCal
+
+LibreCal's purpose is open scheduling: everything Cal.com does for scheduling, with no team
+or paid restriction. Round robin, collective events, routing forms, workflows, webhooks, embeds and
+an API are all in the one free, self-hostable code base, for one person or a whole organisation.
 
 - **Everything is in the open core.** Round robin, collective and managed event types, routing forms, workflows and webhooks are included. Nothing sits behind a paywall.
 - **Self-host first.** One Docker image plus PostgreSQL, with no Redis. Configuration is at runtime, migrations run automatically, and health endpoints and Prometheus metrics are built in.
@@ -119,18 +124,19 @@ Open **Embed** on any event type, your profile, a team or a routing form. Pick i
 ## Quick start (self-hosting)
 
 ```bash
-git clone https://github.com/kudretyilmazz/opencalendar.git && cd opencalendar
+git clone https://github.com/soluma-io/librecal.git && cd librecal
 cp .env.example .env   # set APP_URL, AUTH_SECRET, ENCRYPTION_KEY, POSTGRES_PASSWORD and SMTP
-OPENCALENDAR_IMAGE=ghcr.io/kudretyilmazz/opencalendar:1 docker compose up -d --no-build
+OPENCALENDAR_IMAGE=ghcr.io/soluma-io/librecal:0.1 docker compose up -d --no-build
 ```
 
-The app listens on `127.0.0.1:3000`. Put a TLS reverse proxy (e.g. Caddy) in front and create your account right away: the first account becomes the administrator. Full guide: [self-hosting](./docs/03-architecture/self-hosting.md).
+Environment variables, database names and the embed and webhook protocols keep their OpenCalendar
+names, so an OpenCalendar installation switches by changing only the image. The app listens on `127.0.0.1:3000`. Put a TLS reverse proxy (e.g. Caddy) in front and create your account right away: the first account becomes the administrator. Full guide: [self-hosting](./docs/03-architecture/self-hosting.md).
 
 **Coolify:** paste [`deploy/coolify/opencalendar.yaml`](./deploy/coolify/opencalendar.yaml) into a *Docker Compose Empty* resource, set your SMTP values and deploy. Coolify generates the secrets and the domain ([details](./docs/03-architecture/self-hosting.md#coolify)).
 
 ## Documentation
 
-- [User guide](./docs/06-user-guide/README.md): using OpenCalendar
+- [User guide](./docs/06-user-guide/README.md): using LibreCal
 - [Self-hosting](./docs/03-architecture/self-hosting.md): install, configure, upgrade, back up
 - [Webhooks](./docs/03-architecture/api-and-webhooks.md#webhooks) and [embeds](./docs/03-architecture/embeds.md): reference
 - [Security](./docs/03-architecture/security.md) · [Changelog](./CHANGELOG.md) · [Roadmap](./docs/05-roadmap/roadmap.md)
@@ -156,6 +162,9 @@ Tech stack: Next.js 16 (App Router) · React 19 · TypeScript · PostgreSQL 16 +
 
 Please report vulnerabilities privately; see [SECURITY.md](./SECURITY.md).
 
-## License
+## License and credit
+
+LibreCal is based on [OpenCalendar](https://github.com/kudretyilmazz/opencalendar) by Kudret Yılmaz,
+changed by Soluma (2026-12-04); see [NOTICE](./NOTICE).
 
 [GNU Affero General Public License v3.0](./LICENSE). If you run a modified version as a service, you must offer its source to your users. Set `SOURCE_URL` to your fork; the page footer and the `/about` page link to it (admins can hide the footer link, but `/about` always offers the source).

@@ -289,6 +289,9 @@ X-OpenCalendar-Delivery: 3f0c2a4e-8a51-4c52-9d0e-1f6f3b2d9c11
 X-OpenCalendar-Signature: t=1791201603,v1=5f2b...e9
 ```
 
+The header names and User-Agent keep the OpenCalendar name from before the project was renamed to
+LibreCal, so receivers written for OpenCalendar keep working.
+
 - `v1 = hex(HMAC-SHA256(secret, "<t>.<rawBody>"))`, `t` in Unix seconds. The secret
   (`whsec_` + 32 random bytes, base64url) is generated per subscription, shown once after
   creation or "Roll secret", and stored AES-256-GCM encrypted with the webhook id as AAD.

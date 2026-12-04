@@ -1,9 +1,13 @@
 # Embeds
 
-Covers requirements EMB-001 to EMB-005 and NFR-003. Any website can show an OpenCalendar booking page with one
+Covers requirements EMB-001 to EMB-005 and NFR-003. Any website can show a LibreCal booking page with one
 script: `public/embed.js`, served at `https://<your-instance>/embed.js`. The script is
 hand-written, dependency-free ES2019 with no build step, and stays under **15 KB gzipped** (it is about 4 KB today).
 `lib/embed/embed-size.test.ts` enforces that budget.
+
+The script keeps the names it had before the project was renamed to LibreCal (`window.OpenCalendar`,
+`data-opencalendar-*` attributes, `opencalendar:*` events and the `"opencalendar"` message source), so
+embeds written for OpenCalendar keep working.
 
 ```
 host page ──<script src=instance/embed.js>──► window.OpenCalendar

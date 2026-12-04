@@ -127,18 +127,18 @@ describe("renderEmail", () => {
       bookingFooter: "Acme bookings",
     };
 
-    it("names the instance instead of OpenCalendar and uses its footer, logo and button color", async () => {
+    it("names the instance instead of LibreCal and uses its footer, logo and button color", async () => {
       const email = await renderEmail({ template: "magic-link", props: { url: "https://x.test/m?token=1" } }, acme);
       expect(email.html).toContain("Sign in to Acme Meet");
-      expect(email.html).not.toContain("OpenCalendar");
+      expect(email.html).not.toContain("LibreCal");
       expect(email.text).toContain("Acme Inc., 1 Main St");
       expect(email.html).toContain('src="https://cal.acme.test/api/branding/logo?v=abc"');
       expect(email.html).toContain("background-color:#1d4ed8");
     });
 
-    it("keeps the OpenCalendar footer and no logo by default", async () => {
+    it("keeps the LibreCal footer and no logo by default", async () => {
       const email = await renderEmail({ template: "magic-link", props: { url: "https://x.test/m?token=1" } });
-      expect(email.text).toContain("Sent by OpenCalendar.");
+      expect(email.text).toContain("Sent by LibreCal.");
       expect(email.html).not.toContain("<img");
     });
 

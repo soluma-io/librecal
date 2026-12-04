@@ -54,7 +54,7 @@ export function CreateWebhookForm({ eventTypes, allowPrivate, action: override }
           name="url"
           type="url"
           inputMode="url"
-          placeholder="https://example.com/hooks/opencalendar"
+          placeholder="https://example.com/hooks/librecal"
           required
           maxLength={2048}
           aria-invalid={Boolean(errors.url)}

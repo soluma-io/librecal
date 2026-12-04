@@ -50,7 +50,7 @@ function NavLink({ item, pathname, badge }: { item: NavItem; pathname: string; b
         "flex h-10 items-center gap-3 rounded-md px-3 text-sm transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
         active
           ? // Soluma: the webmail's selected-item marker, the Sunrise (--sol-rise) as a 3px strip down the
-            // item's left edge, full height, clipped by its corners (Cameron 2026-12-01).
+            // item's left edge, full height, clipped by its corners.
             "bg-sidebar-accent bg-[linear-gradient(0deg,#F03D6E_0%,#FF6A45_36%,#FFA640_70%,#FFD873_100%)] bg-[length:3px_100%] bg-no-repeat font-medium text-sidebar-accent-foreground"
           : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
       )}

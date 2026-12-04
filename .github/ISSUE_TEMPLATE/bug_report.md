@@ -13,7 +13,7 @@ labels: bug
 2.
 
 **Environment**
-- OpenCalendar version / image tag:
+- LibreCal version / image tag:
 - Deployment (Docker Compose, other):
 - Browser (if UI):
 

@@ -6,7 +6,7 @@ Control when people can book you by defining schedules and blocking off time whe
 
 A schedule is a set of weekly working hours in a specific time zone. You can have multiple schedules and assign them to different event types. Event types use your default schedule unless you pick another.
 
-When you first open **Availability** (or create an event type), OpenCalendar creates a default schedule called "Working hours": Monday to Friday, 09:00–17:00, in your profile time zone.
+When you first open **Availability** (or create an event type), LibreCal creates a default schedule called "Working hours": Monday to Friday, 09:00–17:00, in your profile time zone.
 
 ### Add a new schedule
 
@@ -77,7 +77,7 @@ If a month has no available times, the booking page says "No times available thi
 
 ## Troubleshoot your availability
 
-If no times are showing for an event type, use the troubleshooter to see why. There is no menu entry for it; open `/availability/troubleshoot` on your OpenCalendar instance.
+If no times are showing for an event type, use the troubleshooter to see why. There is no menu entry for it; open `/availability/troubleshoot` on your LibreCal instance.
 
 1. Select an **Event type** and a **Date**. Team admins can also pick their teams' event types and a **Host**.
 2. Click **Show**.

@@ -119,7 +119,7 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
   };
 
   return betterAuth({
-    appName: "OpenCalendar",
+    appName: "LibreCal",
     baseURL: env.APP_URL,
     secret: env.AUTH_SECRET,
     telemetry: { enabled: false },

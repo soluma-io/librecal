@@ -7,7 +7,7 @@ import { SNIPPET_FORMATS, type SnippetFormat } from "../snippets";
 const FORMAT_LABELS: Record<SnippetFormat, string> = { html: "HTML", iframe: "iframe", link: "Link" };
 
 const FORMAT_HINTS: Record<SnippetFormat, string> = {
-  html: "Paste this where the booking page should appear. It loads the OpenCalendar script.",
+  html: "Paste this where the booking page should appear. It loads the LibreCal script.",
   iframe: "A plain iframe for sites that don't allow scripts. Its height doesn't follow the page.",
   link: "A direct link for platforms that allow neither scripts nor iframes.",
 };

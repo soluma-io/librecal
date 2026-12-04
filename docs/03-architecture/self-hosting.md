@@ -1,6 +1,6 @@
 # Self-hosting
 
-How OpenCalendar is packaged and run by operators: one image, one command, runtime configuration.
+How LibreCal is packaged and run by operators: one image, one command, runtime configuration.
 
 Last updated: 2026-11-29
 
@@ -26,7 +26,7 @@ referenced here: [security.md](./security.md).
   `cli.js` (`migrate`, `rotate-keys`, `create-admin`).
 - Default command: `node server.js`; migrations run on boot from `instrumentation.ts` (`MIGRATE_ON_START=true`), and `node cli.js migrate` is available for operators who disable that. `PORT` (default 3000) and
   `HOSTNAME=0.0.0.0` are honored by the standalone server.
-- Published to `ghcr.io/kudretyilmazz/opencalendar:<version>` and `:latest`, multi-arch
+- Published to `ghcr.io/soluma-io/librecal:<version>` and `:latest`, multi-arch
   (amd64, arm64).
 
 ## Quick start (one command)
@@ -34,11 +34,11 @@ referenced here: [security.md](./security.md).
 On a server with Docker and a DNS name pointing at it:
 
 ```bash
-git clone https://github.com/kudretyilmazz/opencalendar.git && cd opencalendar
+git clone https://github.com/soluma-io/librecal.git && cd librecal
 cp .env.example .env
 # edit .env: APP_URL=https://cal.example.com, AUTH_SECRET and ENCRYPTION_KEY (openssl rand -base64 32),
 #   POSTGRES_PASSWORD (openssl rand -hex 24 — it goes into a URL), and your SMTP settings
-OPENCALENDAR_IMAGE=ghcr.io/kudretyilmazz/opencalendar:1 docker compose up -d --no-build
+OPENCALENDAR_IMAGE=ghcr.io/soluma-io/librecal:0.1 docker compose up -d --no-build
 ```
 
 Without `OPENCALENDAR_IMAGE` the stack builds the image from the checkout instead (`docker compose
@@ -67,7 +67,7 @@ services:
       retries: 10
 
   app:
-    image: ghcr.io/kudretyilmazz/opencalendar:1
+    image: ghcr.io/soluma-io/librecal:0.1
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -83,7 +83,7 @@ services:
       retries: 5
 
   worker:
-    image: ghcr.io/kudretyilmazz/opencalendar:1
+    image: ghcr.io/soluma-io/librecal:0.1
     restart: unless-stopped
     command: ["node", "worker.js"]
     depends_on:
@@ -124,7 +124,7 @@ with a readable error listing missing/invalid values.
 | `SMTP_PORT` | no | `587` | |
 | `SMTP_USER` / `SMTP_PASSWORD` | no | | SMTP auth |
 | `SMTP_SECURE` | no | `false` | `true` for implicit TLS (465) |
-| `SMTP_FROM` | yes* | `OpenCalendar <no-reply@example.com>` | Sender address |
+| `SMTP_FROM` | yes* | `LibreCal <no-reply@example.com>` | Sender address |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | no | | Google login + Calendar/Meet (provider hidden if unset) |
 | `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` | no | | Microsoft login + Outlook/Teams |
 | `MICROSOFT_TENANT_ID` | no | `common` | Restrict to one tenant |
@@ -150,7 +150,7 @@ with a readable error listing missing/invalid values.
 | `ALLOW_PRIVATE_NETWORK_INTEGRATIONS` | no | `false` | Allow CalDAV servers / ICS feeds on private or loopback addresses (LAN Nextcloud) |
 | `METRICS_TOKEN` | no | | Enables `GET /api/metrics` (Prometheus text) for requests with `Authorization: Bearer <token>` (16+ chars) |
 | `DATABASE_POOL_MAX` | no | `20` | Postgres connections per app process; keep replicas × this + worker below `max_connections` |
-| `SOURCE_URL` | no | `https://github.com/kudretyilmazz/opencalendar` | Target of the "Source code" link in every page footer (AGPL-3.0 §13). **Point it at your fork if you modify OpenCalendar.** |
+| `SOURCE_URL` | no | `https://github.com/soluma-io/librecal` | Target of the "Source code" link in every page footer (AGPL-3.0 §13). **Point it at your fork if you modify LibreCal.** |
 | `PORT` / `HOSTNAME` | no | `3000` / `0.0.0.0` | Standalone server bind |
 
 Not yet available (later milestones): Stripe payments (`STRIPE_*`, M5), third-party CAPTCHA
@@ -163,7 +163,7 @@ frozen into prerendered HTML.
 
 ## Single sign-on (OIDC)
 
-OpenCalendar can sign people in through one OpenID Connect provider (Keycloak, Authentik,
+LibreCal can sign people in through one OpenID Connect provider (Keycloak, Authentik,
 Zitadel, Authelia and similar), configured with the `OIDC_*` variables above (AUTH-007,
 [ADR-0008](../adr/0008-single-sign-on-generic-oidc.md)).
 
@@ -190,7 +190,7 @@ How it behaves:
   account only when the provider sends `email_verified: true` and the existing account's address
   is verified as well. Otherwise the sign-in is refused with a message; nothing is linked. A
   provider that never sends `email_verified` never joins existing accounts.
-- Signing out ends the OpenCalendar session only, not the session at the provider.
+- Signing out ends the LibreCal session only, not the session at the provider.
 - **`OIDC_ONLY=true`**: the sign-in and sign-up pages show only the provider's button, and the
   server refuses password sign-in and sign-up, email sign-in links, password resets and changes,
   and Google/Microsoft sign-in. Team invitations tell people to sign in through the provider.
@@ -202,7 +202,7 @@ How it behaves:
 
 When the identity provider also serves people's calendars over CalDAV (a mail and groupware
 server that is its own OIDC provider, for example), signing in can connect those calendars too,
-without anyone typing a password into OpenCalendar (INT-017,
+without anyone typing a password into LibreCal (INT-017,
 [ADR-0009](../adr/0009-calendars-from-the-sign-in-provider.md)).
 
 1. Set up single sign-on as above.
@@ -258,7 +258,7 @@ account becomes the administrator.
 
 ## Reverse proxy and client IPs
 
-Run OpenCalendar behind a reverse proxy (Caddy, nginx, Traefik, a load balancer) that **appends** the client address to `X-Forwarded-For`. Per-IP rate limits use the right-most hop that is not in `TRUSTED_PROXIES`, so values a client puts in the header itself are ignored. If the app port is exposed directly to the internet, clients can choose their apparent IP; per-account lockout still applies, but per-IP limits become weak. Set `TRUSTED_PROXIES` to your proxy's address range if it is not on a private network.
+Run LibreCal behind a reverse proxy (Caddy, nginx, Traefik, a load balancer) that **appends** the client address to `X-Forwarded-For`. Per-IP rate limits use the right-most hop that is not in `TRUSTED_PROXIES`, so values a client puts in the header itself are ignored. If the app port is exposed directly to the internet, clients can choose their apparent IP; per-account lockout still applies, but per-IP limits become weak. Set `TRUSTED_PROXIES` to your proxy's address range if it is not on a private network.
 
 ## First run
 

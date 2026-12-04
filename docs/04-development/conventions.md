@@ -1,6 +1,6 @@
 # Coding Conventions
 
-The rules every contribution to OpenCalendar follows.
+The rules every contribution to LibreCal follows.
 
 Last updated: 2026-09-28
 

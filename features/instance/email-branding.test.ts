@@ -3,13 +3,13 @@ import { DEFAULT_SETTINGS } from "./defaults";
 import { DEFAULT_EMAIL_BRANDING, emailBranding, emailFooter } from "./email-branding";
 
 describe("emailBranding", () => {
-  it("keeps today's OpenCalendar look by default", () => {
+  it("uses the LibreCal name by default", () => {
     expect(DEFAULT_EMAIL_BRANDING).toMatchObject({
-      appName: "OpenCalendar",
+      appName: "LibreCal",
       logoUrl: null,
       buttonColor: "#111827",
       buttonTextColor: "#ffffff",
-      bookingFooter: "Sent by OpenCalendar on behalf of your host.",
+      bookingFooter: "Sent by LibreCal on behalf of your host.",
     });
   });
 

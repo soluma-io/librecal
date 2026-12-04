@@ -16,11 +16,11 @@ We aim to acknowledge reports within **3 business days** and to ship a fix or mi
 
 | Version | Supported |
 |---|---|
-| 1.x (latest minor) | ✅ security fixes |
-| < 1.0 (pre-releases) | ❌ upgrade to 1.x |
+| 0.x (latest minor) | ✅ security fixes |
+| OpenCalendar 1.x | ❌ switch to the latest LibreCal image (see the changelog) |
 
-Security fixes are released as patch versions of the latest 1.x minor. Upgrading within 1.x is
-"pull the new image and restart" (migrations run automatically, see
+Security fixes are released as patch versions of the latest LibreCal minor. Upgrading within a
+minor version is "pull the new image and restart" (migrations run automatically, see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
 ## Scope

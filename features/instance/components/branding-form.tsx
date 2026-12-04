@@ -32,7 +32,7 @@ export function BrandingForm({ settings, sourceUrl }: Props) {
         <div className={fieldsCardClass}>
           <SwitchField
             name="hidePoweredBy"
-            label="Hide “Powered by OpenCalendar”"
+            label="Hide “Powered by LibreCal”"
             hint="Removes the attribution text from the footer."
             defaultChecked={settings.hidePoweredBy}
           />
@@ -46,7 +46,7 @@ export function BrandingForm({ settings, sourceUrl }: Props) {
           {hideSource && (
             <Alert>
               <AlertDescription>
-                If this server runs a modified version of OpenCalendar, the AGPL-3.0 (section 13) requires you to offer
+                If this server runs a modified version of LibreCal, the AGPL-3.0 (section 13) requires you to offer
                 its source code to everyone who uses it. The link stays on <Link href="/about" className="underline">/about</Link>;
                 make sure SOURCE_URL points to your fork (currently {sourceUrl}).
               </AlertDescription>

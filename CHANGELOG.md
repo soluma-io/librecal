@@ -1,12 +1,38 @@
 # Changelog
 
-All notable changes to OpenCalendar are documented here. The format follows
+All notable changes to LibreCal are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). Upgrades within a major version are "pull the new
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
 ## [Unreleased]
+
+## [0.1.0] - 2026-12-04
+
+The first release of **LibreCal**: open scheduling with everything Cal.com does for scheduling, with
+no team or paid restriction. LibreCal is based on OpenCalendar by Kudret Yılmaz, changed by Soluma
+(see [NOTICE](https://github.com/soluma-io/librecal/blob/main/NOTICE)). It contains everything in OpenCalendar 1.3.1 plus the changes below.
+
+**Why the version starts again at 0.1.0.** LibreCal is a new project with its own name, image and
+releases, so it starts its own version line instead of continuing OpenCalendar's 1.x numbers,
+which belong to OpenCalendar and would suggest an OpenCalendar release. 0.x also says that LibreCal's
+own interfaces (the REST API and the additions below) may still change before 1.0. The OpenCalendar
+releases that 0.1.0 builds on are kept below under [OpenCalendar releases](https://github.com/soluma-io/librecal/blob/main/CHANGELOG.md#opencalendar-releases).
+
+### Renamed
+- The project is now **LibreCal**. The default app name, page titles, sign-in and sign-up pages,
+  the "Powered by LibreCal" footer, the About page, email footers and the default sender name in
+  `.env.example` say LibreCal; an instance that set its own app name keeps it. The source link
+  (`SOURCE_URL` default) points at https://github.com/soluma-io/librecal.
+- The Docker image is `ghcr.io/soluma-io/librecal` (tags `0.1.0`, `0.1`, `0` and `latest`), with
+  OCI title, description, source and license labels; the image also carries `LICENSE` and
+  `NOTICE`. `docker-compose.yml` builds `librecal:local` unless `OPENCALENDAR_IMAGE` is set.
+- Unchanged on purpose, so an OpenCalendar installation switches by changing only the image and so
+  upstream fixes still apply: environment variable names (including `OPENCALENDAR_IMAGE`), database
+  and user names, migrations, the npm package name, Prometheus metric names (`opencalendar_*`), the
+  embed API (`window.OpenCalendar`, `data-opencalendar-*`, `opencalendar:*` events) and the webhook
+  and email headers (`X-OpenCalendar-*`, `OpenCalendar-Webhooks/1`).
 
 ### Added
 - **REST API, first part, and connected apps** (API-006, API-007, API-009, API-010, API-013).
@@ -59,19 +85,34 @@ image and restart"; migrations run automatically (see
   `{APP_URL}/api/auth/callback/oidc` at the provider. A **Sign in with {OIDC_NAME}** button comes
   first on the sign-in and sign-up pages. Discovery, PKCE, nonce and ID-token signature checks are
   built in. People from the provider can create an account whatever the sign-up mode; the first
-  account still becomes the administrator. A first sign-in joins an existing account with the
-  same address only when the provider marks the address verified.
+  account still becomes the administrator. A sign-in joins an account only through the provider's
+  subject, never by email address: with several organisations in one provider, an address marked
+  verified proves nothing. Each sign-in copies the person's name and picture from the provider;
+  the account keeps its own email address.
+- **Accounts hook for the identity provider** (AUTH-007): with `SOLUMA_HOOK_SECRET` set,
+  `POST /api/soluma/v1/users/disable` and `/enable` with `{"sub": "<provider subject>"}` and that
+  secret as Bearer token turn the account joined to that subject off (all its sessions end at
+  once) or on again. Without the secret the endpoints answer 404; the last active administrator is
+  never turned off.
+- **Replies reach the other party** of a booking: booking, cancellation, request, decline, "pick a
+  new time" and workflow emails carry `Reply-To` the host (on mail to the invitee and guests) or the
+  booker (on mail to hosts), so mail can go out from a no-reply sender. Account emails, team
+  invitations and calendar-error notices have none.
 - `OIDC_ONLY=true` makes the provider the only way in: the sign-in and sign-up pages show just its
   button, and password sign-in and sign-up, email sign-in links, password resets and changes and
   Google/Microsoft sign-in are refused. Team invitation emails then tell people to sign in through
   the provider.
 
 ### Fixed
+- The usernames `call`, `calls` and `meet` are reserved, so no booking page shadows a meeting
+  server served under `/call` on the same host.
 - Embeds with `theme=light` or `theme=dark` showed the built-in primary and highlight colors (and,
   with `theme=light`, the built-in corner radius) when the visitor's own color mode was the other
   one. They now use the instance theme.
 
 ### Changed
+- The selected item in the dashboard navigation is marked with a thin gradient strip down its left
+  edge.
 - Uploaded logos are fitted into a box 30px tall and 128px wide in headers, instead of always
   being 30px tall (up to 180px wide). A square mark looks as before; a long wordmark no longer
   fills the whole header row (a 6:1 logo is now about 20px tall).
@@ -90,6 +131,16 @@ image and restart"; migrations run automatically (see
   ([self-hosting](docs/03-architecture/self-hosting.md#single-sign-on-oidc)).
 - The theme settings need no migration: they live in the existing `instance_settings.theme`
   column. Instances look as before until an admin picks a neutral base or a surface color.
+
+### Upgrading from OpenCalendar
+- Replace the image `ghcr.io/kudretyilmazz/opencalendar` with `ghcr.io/soluma-io/librecal:0.1.0`
+  (or set `OPENCALENDAR_IMAGE` to it) and restart; migrations run on start as before. Nothing else
+  needs to change. An instance that never set an app name now shows "LibreCal" instead of
+  "OpenCalendar"; set **Administration → Branding → App name** to keep a name of your own.
+
+## OpenCalendar releases
+
+The releases below are OpenCalendar's, by Kudret Yılmaz, which LibreCal 0.1.0 is based on.
 
 ## [1.3.1] - 2026-11-04
 

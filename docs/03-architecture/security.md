@@ -1,6 +1,6 @@
 # Security
 
-Threat model, authentication and authorization rules, and the controls OpenCalendar relies on.
+Threat model, authentication and authorization rules, and the controls LibreCal relies on.
 
 Last updated: 2026-11-29
 

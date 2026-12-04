@@ -1,6 +1,6 @@
 # Local Development Setup
 
-How to run OpenCalendar on your machine for development.
+How to run LibreCal on your machine for development.
 
 Last updated: 2026-09-28
 
@@ -15,7 +15,7 @@ Last updated: 2026-09-28
 ## 1. Install
 
 ```bash
-git clone <repo-url> opencalendar && cd opencalendar
+git clone <repo-url> librecal && cd librecal
 npm install
 ```
 

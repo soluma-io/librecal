@@ -1,6 +1,6 @@
 # Administration
 
-Instance administrators customize how OpenCalendar looks and who can use it. Open **Administration**
+Instance administrators customize how LibreCal looks and who can use it. Open **Administration**
 in the sidebar (under **Instance**); only administrators see it.
 
 **Last updated:** 2026-12-01
@@ -35,10 +35,10 @@ Two rules keep the instance manageable:
 
 ## Branding
 
-- **App name** replaces "OpenCalendar" in page titles, headers and emails.
+- **App name** replaces "LibreCal" in page titles, headers and emails.
 - **Description** is used by search engines and link previews.
 - **Footer**:
-  - **Hide "Powered by OpenCalendar"** removes the attribution text.
+  - **Hide "Powered by LibreCal"** removes the attribution text.
   - **Hide the source code link** replaces the link with an **About** link. The `/about` page always
     offers the source code.
   - With both hidden, pages have no footer.
@@ -54,7 +54,7 @@ Two rules keep the instance manageable:
 | Favicon | ICO, PNG, SVG | 256 KB |
 | Home screen icon | PNG (180×180) | 256 KB |
 
-> **License note.** OpenCalendar is licensed under the AGPL-3.0. If your server runs a modified
+> **License note.** LibreCal is licensed under the AGPL-3.0. If your server runs a modified
 > version, section 13 requires you to offer its source code to everyone who uses it. Hiding the footer
 > link is allowed because `/about` keeps the offer, but set the `SOURCE_URL` environment variable to
 > your fork.

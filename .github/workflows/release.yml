@@ -58,13 +58,13 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           load: true
-          tags: opencalendar:scan
+          tags: librecal:scan
           cache-from: type=gha,scope=${{ matrix.arch }}
       - name: Scan image (fails on high/critical)
         if: matrix.arch == 'amd64'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: opencalendar:scan
+          image-ref: librecal:scan
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
@@ -127,7 +127,7 @@ jobs:
         run: |
           awk -v v="$VERSION" '
             $0 ~ "^## \\[" v "\\]" { on = 1; next }
-            on && /^## \[/ { exit }
+            on && /^## / { exit }
             on { print }
           ' CHANGELOG.md > release-notes.md
           if [ ! -s release-notes.md ]; then echo "CHANGELOG.md has no section for $VERSION"; exit 1; fi
@@ -158,4 +158,9 @@ jobs:
           PRERELEASE: ${{ steps.meta.outputs.prerelease }}
         run: |
           flag="--latest"; if [ "$PRERELEASE" = "true" ]; then flag="--prerelease"; fi
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "OpenCalendar $GITHUB_REF_NAME" --notes-file release-notes.md "$flag"
+          # A maintainer may have published the release by hand already: then only refresh it.
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "LibreCal $GITHUB_REF_NAME" --notes-file release-notes.md "$flag"
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "LibreCal $GITHUB_REF_NAME" --notes-file release-notes.md "$flag"
+          fi

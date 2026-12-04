@@ -1,6 +1,6 @@
 # Data model
 
-Drizzle/PostgreSQL table design for OpenCalendar, with milestones, indexes and double-booking protection.
+Drizzle/PostgreSQL table design for LibreCal, with milestones, indexes and double-booking protection.
 
 Last updated: 2026-09-28
 

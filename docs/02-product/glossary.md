@@ -1,6 +1,6 @@
 # Glossary
 
-Definitions of the scheduling terms used across OpenCalendar's documentation, code and UI.
+Definitions of the scheduling terms used across LibreCal's documentation, code and UI.
 
 Last updated: 2026-09-28
 
@@ -56,13 +56,13 @@ Terms are listed alphabetically. Where the code uses a different identifier from
 : A replacement for a schedule's weekly hours on one specific date, either with custom ranges or as unavailable all day (AVL-002).
 
 **Destination calendar**
-: The calendar where OpenCalendar writes events for new bookings. Each user sets a default, and an event type can override it (INT-007).
+: The calendar where LibreCal writes events for new bookings. Each user sets a default, and an event type can override it (INT-007).
 
 **Dynamic group link**
 : An ad-hoc URL that combines usernames, such as `/alice+bob`. It creates a collective booking among those users without a predefined team event type (TEAM-009).
 
 **Embed**
-: OpenCalendar booking UI placed on a third-party website as an inline iframe, a popup or a floating button. It communicates with the host page through `postMessage` (EMB-001–005).
+: LibreCal booking UI placed on a third-party website as an inline iframe, a popup or a floating button. It communicates with the host page through `postMessage` (EMB-001–005).
 
 **Event type**
 : A bookable meeting template with its own URL, such as "30 min intro". It defines duration(s), location(s), schedule, buffers, notice, horizon, limits, questions and policies (EVT-*). `EventType`.
@@ -83,7 +83,7 @@ Terms are listed alphabetically. Where the code uses a different identifier from
 : A user who owns or attends a booking on the provider side. A personal event type has one host. A team event type has several, and each host can have a weight, a priority and a schedule. `Host`.
 
 **ICS / iCalendar**
-: The calendar data format defined in RFC 5545. OpenCalendar attaches ICS files (`METHOD:REQUEST` or `CANCEL`) to emails and can subscribe to read-only ICS feeds (NTF-002, INT-005).
+: The calendar data format defined in RFC 5545. LibreCal attaches ICS files (`METHOD:REQUEST` or `CANCEL`) to emails and can subscribe to read-only ICS feeds (NTF-002, INT-005).
 
 **Location**
 : Where a meeting takes place: a video provider (Google Meet, Teams, Zoom, Jitsi), a static link, an in-person address or a phone call. An event type can offer several locations (EVT-007, EVT-008).
@@ -149,7 +149,7 @@ Terms are listed alphabetically. Where the code uses a different identifier from
 : A temporary timezone override for a date range. A host who travels keeps the same local working hours in the new timezone (AVL-011).
 
 **Webhook**
-: An HTTP POST that OpenCalendar sends to a subscriber URL when a booking or form event happens. Each request is signed with HMAC-SHA256, and failed deliveries are retried (API-001–005).
+: An HTTP POST that LibreCal sends to a subscriber URL when a booking or form event happens. Each request is signed with HMAC-SHA256, and failed deliveries are retried (API-001–005).
 
 **Weight / Priority**
 : Round-robin tuning. *Weight* sets a host's proportional share of bookings. *Priority* breaks ties between equally loaded hosts (TEAM-006).

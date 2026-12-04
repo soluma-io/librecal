@@ -1,4 +1,4 @@
-# Contributing to OpenCalendar
+# Contributing to LibreCal
 
 Thanks for helping! This guide gets you from clone to pull request.
 
@@ -29,7 +29,7 @@ npm run test:e2e           # Playwright against the running dev server
 
 ## Licensing
 
-OpenCalendar is licensed under the [AGPL-3.0](LICENSE). By contributing, you agree that your contributions are licensed under the same terms.
+LibreCal is licensed under the [AGPL-3.0](LICENSE). By contributing, you agree that your contributions are licensed under the same terms.
 
 ## Code of conduct
 

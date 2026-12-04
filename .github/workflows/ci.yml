@@ -82,7 +82,7 @@ jobs:
       ENCRYPTION_KEY: "wf4VEfVRw5jOoe4gJWTyJ27alTQsUbsJRnZrH1Vwqqc=" # CI-only, not a secret
       SMTP_HOST: localhost
       SMTP_PORT: "1025"
-      SMTP_FROM: OpenCalendar <no-reply@localhost>
+      SMTP_FROM: LibreCal <no-reply@localhost>
       WORKER_MODE: inline
       E2E_BASE_URL: http://localhost:3000
       ALLOW_PRIVATE_NETWORK_INTEGRATIONS: "true"
@@ -154,14 +154,14 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           load: true
-          tags: opencalendar:scan
+          tags: librecal:scan
           cache-from: type=gha,scope=${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
       - name: Scan image (fails on high/critical)
         if: matrix.arch == 'amd64'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: opencalendar:scan
+          image-ref: librecal:scan
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
