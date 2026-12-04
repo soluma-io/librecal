@@ -172,6 +172,8 @@ export const eventType = pgTable(
     eventNameTemplate: text("event_name_template"),
     disableCancelling: boolean("disable_cancelling").notNull().default(false),
     disableRescheduling: boolean("disable_rescheduling").notNull().default(false),
+    /** TEAM-012: round robin: a reschedule stays with the current organizer when they are still a host. */
+    rescheduleWithSameHost: boolean("reschedule_with_same_host").notNull().default(false),
     cancelCutoffMinutes: integer("cancel_cutoff_minutes"),
     lockTimeZone: text("lock_time_zone"),
     enabled: boolean("enabled").notNull().default(true),
