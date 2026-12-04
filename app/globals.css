@@ -1,94 +1,12 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./tokens.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* shadcn/ui token set. Values keep the OpenCalendar slate palette; danger/muted colors are the
-   ones the axe checks (NFR-008) pass with, so change them only with a contrast check. */
-:root,
-.light {
-  --radius: 0.625rem;
-  --background: #fafafa;
-  --foreground: #0f172a;
-  --card: #ffffff;
-  --card-foreground: #0f172a;
-  --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --primary: #111827;
-  --primary-foreground: #ffffff;
-  --secondary: #f1f5f9;
-  --secondary-foreground: #0f172a;
-  --muted: #f1f5f9;
-  /* 4.6:1 on --muted (#f1f5f9), where segmented controls and chips put it; #64748b was 4.34. */
-  --muted-foreground: #607087;
-  --accent: #f1f5f9;
-  --accent-foreground: #0f172a;
-  --destructive: #991b1b;
-  --success: #166534;
-  --success-foreground: #ffffff;
-  /* Highlight: "starts soon" pills, links and progress. Warning: bookings awaiting a decision. */
-  --highlight: #4f46e5;
-  --highlight-foreground: #ffffff;
-  --highlight-text: #4f46e5;
-  --warning: #fef3c7;
-  --warning-foreground: #92400e;
-  --warning-border: #fcd34d;
-  --success-soft: #dcfce7;
-  --destructive-soft: #fee2e2;
-  --destructive-border: #fecaca;
-  --highlight-soft: #eef2ff;
-  --highlight-border: #c7d2fe;
-  --border: #e2e8f0;
-  --input: #cbd5e1;
-  --ring: #6366f1;
-}
-
-.dark {
-  --background: #0b0f17;
-  --foreground: #e5e7eb;
-  --card: #111827;
-  --card-foreground: #e5e7eb;
-  --popover: #111827;
-  --popover-foreground: #e5e7eb;
-  --primary: #f8fafc;
-  --primary-foreground: #0f172a;
-  --secondary: #1e293b;
-  --secondary-foreground: #e5e7eb;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-  --accent: #1e293b;
-  --accent-foreground: #f8fafc;
-  --destructive: #f87171;
-  --success: #4ade80;
-  --success-foreground: #052e16;
-  --highlight: #4f46e5;
-  --highlight-foreground: #ffffff;
-  --highlight-text: #a5b4fc;
-  --warning: #422006;
-  --warning-foreground: #fbbf24;
-  --warning-border: #78350f;
-  --success-soft: #052e16;
-  --destructive-soft: #450a0a;
-  --destructive-border: #7f1d1d;
-  --highlight-soft: #1e1b4b;
-  --highlight-border: #3730a3;
-  --border: #1f2937;
-  --input: #334155;
-  --ring: #818cf8;
-}
-
-/* The dashboard's side panel (and its phone menu) follows the cards unless the instance theme
-   sets a sidebar color. Declared on each scheme class so var() resolves against that scheme. */
-:root,
-.light,
-.dark {
-  --sidebar: var(--card);
-  --sidebar-foreground: var(--card-foreground);
-  --sidebar-accent: var(--muted);
-  --sidebar-accent-foreground: var(--foreground);
-  --sidebar-border: var(--border);
-}
+/* Colours and the shell measures live in tokens.css. Change a colour only with a contrast check
+   (NFR-008): tokens.test.ts runs the pairs. */
 
 @theme inline {
   --color-background: var(--background);
@@ -127,22 +45,37 @@
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
+  --color-faint: var(--faint);
+  --color-tile: var(--tile);
+  --color-mark: var(--mark);
+  --breakpoint-medium: 37.5rem;
+  --breakpoint-wide: 68.75rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: calc(1.25 / 0.8125);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-geist-sans);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-xl: calc(var(--radius) * 1.5);
+  --radius-2xl: calc(var(--radius) * 2);
+}
+
+@utility bg-accent-gradient {
+  background-image: var(--accent-gradient);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-sm text-foreground;
   }
 }
 
