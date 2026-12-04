@@ -2,6 +2,7 @@ import { and, eq, gt, gte, inArray, lt, sql } from "drizzle-orm";
 import { TtlCache } from "@/lib/ttl-cache";
 import type { DbOrTx } from "@/db/client";
 import { booking, bookingHost, slotReservation } from "@/db/schema";
+import { holidayIntervalsFor } from "@/features/out-of-office/server/holidays";
 import { oooIntervals } from "@/features/out-of-office/server/service";
 import type { EventTypeInput, HostInput, Interval, SameTypeBooking, ScheduleInput } from "@/lib/availability/types";
 
@@ -60,7 +61,7 @@ async function loadHostData(db: DbOrTx, input: Omit<HostDataInput, "ownHoldHash"
   const from = new Date(input.window.start - DAY);
   const to = new Date(input.window.end + DAY);
   const span = input.eventType ? sameTypeSpanDays(input.eventType) : null;
-  const [bookings, holds, sameType, ooo] = await Promise.all([
+  const [bookings, holds, sameType, ooo, holidays] = await Promise.all([
     db
       .select({
         uid: booking.uid,
@@ -86,12 +87,14 @@ async function loadHostData(db: DbOrTx, input: Omit<HostDataInput, "ownHoldHash"
       ? loadSameType(db, input.eventType.id, input.window, span)
       : Promise.resolve(undefined),
     oooIntervals(db, input.hostId, { start: from.getTime(), end: to.getTime() }),
+    // Whole days in the host's own time zone, whatever schedule the event uses (AVL-010).
+    holidayIntervalsFor(db, input.hostId, { start: from.getTime(), end: to.getTime() }),
   ]);
   return {
     base: {
       userId: input.hostId,
       schedule: input.schedule,
-      ooo,
+      ooo: [...ooo, ...holidays],
       bookings: bookings.map((b) => ({
         uid: b.uid,
         start: b.start.getTime(),
