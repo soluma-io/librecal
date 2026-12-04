@@ -46,10 +46,15 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-faint: var(--faint);
+  --color-attention: var(--attention);
+  --color-attention-soft: var(--attention-soft);
+  --color-attention-border: var(--attention-border);
   --color-tile: var(--tile);
   --color-mark: var(--mark);
   --breakpoint-medium: 37.5rem;
   --breakpoint-wide: 68.75rem;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: calc(1.125 / 0.8125);
   --text-sm: 0.8125rem;
   --text-sm--line-height: calc(1.25 / 0.8125);
   --font-sans: var(--font-geist-sans);

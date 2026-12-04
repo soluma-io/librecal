@@ -33,6 +33,9 @@
   --highlight-text: #202125;
   --highlight-soft: color-mix(in srgb, #ff6a45 12%, var(--background));
   --highlight-border: color-mix(in srgb, #ff6a45 35%, var(--background));
+  --attention: #b4361c;
+  --attention-soft: #fff1ec;
+  --attention-border: #ffc8b8;
   --border: #ede4d6;
   --input: #96928a;
   --ring: #202125;
@@ -74,6 +77,9 @@
   --highlight-text: #f6f0e6;
   --highlight-soft: color-mix(in srgb, #ff6a45 12%, var(--background));
   --highlight-border: color-mix(in srgb, #ff6a45 35%, var(--background));
+  --attention: #fe8b83;
+  --attention-soft: #422522;
+  --attention-border: #713c38;
   --border: #34363c;
   --input: #96928a;
   --ring: #f6f0e6;
@@ -90,6 +96,8 @@
   --accent-gradient: linear-gradient(90deg, #f03d6e 0%, #ff6a45 36%, #ffa640 70%, #ffd873 100%);
   --shell-panel: 256px;
   --shell-bar: 48px;
+  /* the row under the top bar for tabs, filters and search */
+  --shell-row: 40px;
   --shell-item: 28px;
   --shell-sheet: 400px;
   --shell-drawer: 280px;

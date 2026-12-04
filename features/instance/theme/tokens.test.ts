@@ -27,6 +27,7 @@ describe.each(["light", "dark"] as const)("app/tokens.css, %s", (scheme) => {
     ["foreground", "background"], ["muted-foreground", "background"], ["muted-foreground", "muted"],
     ["muted-foreground", "sidebar"], ["muted-foreground", "accent"], ["foreground", "popover"],
     ["primary-foreground", "primary"], ["warning-foreground", "warning"], ["destructive", "background"],
+    ["attention", "background"], ["attention", "attention-soft"], ["foreground", "attention-soft"],
     ["success", "background"], ["highlight-foreground", "highlight"], ["highlight-text", "background"],
   ])("%s on %s reads at 4.5:1", (fg, bg) => {
     expect(contrastRatio(t[fg], t[bg])).toBeGreaterThanOrEqual(4.5);
@@ -38,4 +39,10 @@ describe.each(["light", "dark"] as const)("app/tokens.css, %s", (scheme) => {
   ])("%s against %s reaches 3:1", (a, b) => {
     expect(contrastRatio(t[a], t[b])).toBeGreaterThanOrEqual(3);
   });
+});
+
+const globals = readFileSync(fileURLToPath(new URL("../../../app/globals.css", import.meta.url)), "utf8");
+it("sets text-sm and text-xs to 13 px: one size for all text", () => {
+  expect(globals).toMatch(/--text-sm:\s*0\.8125rem;/);
+  expect(globals).toMatch(/--text-xs:\s*0\.8125rem;/);
 });
