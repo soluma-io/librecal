@@ -8,6 +8,14 @@ image and restart"; migrations run automatically (see
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-04
+
+### Fixed
+- A host whose booking is already written to their own connected destination calendar no longer
+  gets a second, tentative copy of the event: the host's "scheduled", "rescheduled" and
+  "cancelled" emails leave out the `.ics` invitation in that case. Attendees, guests, collective
+  co-hosts and hosts whose calendar sync did not land keep the invitation.
+
 ## [0.1.0] - 2026-12-04
 
 The first release of **LibreCal**: open scheduling with everything Cal.com does for scheduling, with
