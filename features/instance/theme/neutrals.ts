@@ -4,7 +4,7 @@ import { contrastRatio, HEX_COLOR, mix, readableShade, TEXT_CONTRAST } from "./c
 export type Scheme = "light" | "dark";
 export const SCHEMES = ["light", "dark"] as const satisfies readonly Scheme[];
 
-/** shadcn/ui's base colors. Slate is the built-in look. */
+/** shadcn/ui's base colors. "slate" is the built-in LibreCal look. */
 export const NEUTRAL_BASES = ["slate", "gray", "zinc", "neutral", "stone"] as const satisfies readonly NeutralBase[];
 
 /** The neutral tokens of one scheme: the page, cards (also menus and dialogs), the sidebar, muted areas, lines and text. */
@@ -25,37 +25,43 @@ export type Neutrals = {
 };
 type Surfaces = Omit<Neutrals, "sidebar" | "sidebarAccent" | "sidebarBorder">;
 
-/** app/globals.css as it is: an instance with no neutral base or surface colors looks exactly like this. */
-const SLATE: Record<Scheme, Surfaces> = {
+/** app/tokens.css as it is: an instance with no neutral base or surface colors looks exactly like this. */
+export const BUILT_IN: Record<Scheme, Neutrals> = {
   light: {
-    background: "#fafafa",
-    card: "#ffffff",
-    muted: "#f1f5f9",
-    border: "#e2e8f0",
-    input: "#cbd5e1",
-    foreground: "#0f172a",
-    mutedForeground: "#607087",
-    primary: "#111827",
+    background: "#fffdf8",
+    card: "#fffdf8",
+    muted: "#f6f0e6",
+    border: "#ede4d6",
+    input: "#96928a",
+    foreground: "#202125",
+    mutedForeground: "#625e58",
+    primary: "#202125",
+    sidebar: "#f6f0e6",
+    sidebarAccent: "#ede4d6",
+    sidebarBorder: "#ede4d6",
   },
   dark: {
-    background: "#0b0f17",
-    card: "#111827",
-    muted: "#1e293b",
-    border: "#1f2937",
-    input: "#334155",
-    foreground: "#e5e7eb",
-    mutedForeground: "#94a3b8",
-    primary: "#f8fafc",
+    background: "#131416",
+    card: "#131416",
+    muted: "#202125",
+    border: "#34363c",
+    input: "#96928a",
+    foreground: "#f6f0e6",
+    mutedForeground: "#a8a39a",
+    primary: "#f6f0e6",
+    sidebar: "#202125",
+    sidebarAccent: "#34363c",
+    sidebarBorder: "#34363c",
   },
 };
 
-/** Other text app/globals.css draws on the page and on cards: errors, confirmations and links. */
+/** Other text app/tokens.css draws on the page and on cards: errors, confirmations and links. */
 export const ACCENT_TEXT = {
-  light: { destructive: "#991b1b", success: "#166534", highlightText: "#4f46e5" },
-  dark: { destructive: "#f87171", success: "#4ade80", highlightText: "#a5b4fc" },
+  light: { destructive: "#b7191c", success: "#126635", highlightText: "#202125" },
+  dark: { destructive: "#fe8b83", success: "#79cd91", highlightText: "#f6f0e6" },
 } as const satisfies Record<Scheme, Record<string, string>>;
 
-/** The sidebar following the cards, as globals.css has it when the theme sets no sidebar color. */
+/** The sidebar following the cards, for the bases derived from a scale. */
 function withCardSidebar(tokens: Surfaces): Neutrals {
   return { ...tokens, sidebar: tokens.card, sidebarAccent: tokens.muted, sidebarBorder: tokens.border };
 }
@@ -101,7 +107,7 @@ function fromScale(scale: readonly string[]): Record<Scheme, Neutrals> {
 }
 
 const BASES: Record<NeutralBase, Record<Scheme, Neutrals>> = {
-  slate: { light: withCardSidebar(SLATE.light), dark: withCardSidebar(SLATE.dark) },
+  slate: BUILT_IN,
   gray: fromScale(["#f9fafb", "#f3f4f6", "#e5e7eb", "#d1d5db", "#9ca3af", "#6b7280", "#4b5563", "#374151", "#1f2937", "#111827", "#030712"]),
   zinc: fromScale(["#fafafa", "#f4f4f5", "#e4e4e7", "#d4d4d8", "#a1a1aa", "#71717a", "#52525b", "#3f3f46", "#27272a", "#18181b", "#09090b"]),
   neutral: fromScale(["#fafafa", "#f5f5f5", "#e5e5e5", "#d4d4d4", "#a3a3a3", "#737373", "#525252", "#404040", "#262626", "#171717", "#0a0a0a"]),
@@ -130,7 +136,7 @@ export function neutralBase(theme: InstanceTheme): NeutralBase {
   return NEUTRAL_BASES.find((base) => base === theme.neutral) ?? "slate";
 }
 
-/** Whether the theme changes the neutral tokens of `scheme`; when it doesn't, globals.css applies. */
+/** Whether the theme changes the neutral tokens of `scheme`; when it does not, tokens.css applies. */
 export function customizesNeutrals(theme: InstanceTheme, scheme: Scheme): boolean {
   const palette = theme[scheme];
   return neutralBase(theme) !== "slate" || Boolean(hex(palette?.background) ?? hex(palette?.surface) ?? hex(palette?.sidebar));

@@ -1,0 +1,105 @@
+/* LibreCal design tokens: the one place for colours and the shell's measures. neutrals.ts BUILT_IN
+   repeats the neutral values for the instance theme; tokens.test.ts keeps the two equal and checks
+   text pairs at 4.5:1 and field edges and the focus ring at 3:1 (WCAG 2.2 AA). */
+:root,
+.light {
+  --radius: 0.5rem;
+  --background: #fffdf8;
+  --foreground: #202125;
+  --card: #fffdf8;
+  --card-foreground: #202125;
+  --popover: #ffffff;
+  --popover-foreground: #202125;
+  --primary: #202125;
+  --primary-foreground: #fffdf8;
+  --secondary: #ede4d6;
+  --secondary-foreground: #202125;
+  --muted: #f6f0e6;
+  --muted-foreground: #625e58;
+  --faint: #a8a39a;
+  --accent: #ede4d6;
+  --accent-foreground: #202125;
+  --destructive: #b7191c;
+  --destructive-soft: #ffeeec;
+  --destructive-border: #fcccc6;
+  --success: #126635;
+  --success-foreground: #fffdf8;
+  --success-soft: #e9f8ec;
+  --warning: #ffe7c2;
+  --warning-foreground: #7a4a00;
+  --warning-border: #f7d494;
+  --highlight: #ff6a45;
+  --highlight-foreground: #202125;
+  --highlight-text: #202125;
+  --highlight-soft: color-mix(in srgb, #ff6a45 12%, var(--background));
+  --highlight-border: color-mix(in srgb, #ff6a45 35%, var(--background));
+  --attention: #b4361c;
+  --attention-soft: #fff1ec;
+  --attention-border: #ffc8b8;
+  --border: #ede4d6;
+  --input: #96928a;
+  --ring: #202125;
+  --sidebar: #f6f0e6;
+  --sidebar-foreground: #202125;
+  --sidebar-accent: #ede4d6;
+  --sidebar-accent-foreground: #202125;
+  --sidebar-border: #ede4d6;
+  --tile: #202125;
+}
+
+.dark {
+  --background: #131416;
+  --foreground: #f6f0e6;
+  --card: #131416;
+  --card-foreground: #f6f0e6;
+  --popover: #34363c;
+  --popover-foreground: #f6f0e6;
+  --primary: #f6f0e6;
+  --primary-foreground: #131416;
+  --secondary: #34363c;
+  --secondary-foreground: #f6f0e6;
+  --muted: #202125;
+  --muted-foreground: #a8a39a;
+  --faint: #625e58;
+  --accent: #34363c;
+  --accent-foreground: #f6f0e6;
+  --destructive: #fe8b83;
+  --destructive-soft: #422522;
+  --destructive-border: #713c38;
+  --success: #79cd91;
+  --success-foreground: #131416;
+  --success-soft: #1b3422;
+  --warning: #382c11;
+  --warning-foreground: #ffd873;
+  --warning-border: #604914;
+  --highlight: #ff6a45;
+  --highlight-foreground: #202125;
+  --highlight-text: #f6f0e6;
+  --highlight-soft: color-mix(in srgb, #ff6a45 12%, var(--background));
+  --highlight-border: color-mix(in srgb, #ff6a45 35%, var(--background));
+  --attention: #fe8b83;
+  --attention-soft: #422522;
+  --attention-border: #713c38;
+  --border: #34363c;
+  --input: #96928a;
+  --ring: #f6f0e6;
+  --sidebar: #202125;
+  --sidebar-foreground: #f6f0e6;
+  --sidebar-accent: #34363c;
+  --sidebar-accent-foreground: #f6f0e6;
+  --sidebar-border: #34363c;
+  --tile: #f6f0e6;
+}
+
+:root {
+  --mark: #ffa640;
+  --accent-gradient: linear-gradient(90deg, #f03d6e 0%, #ff6a45 36%, #ffa640 70%, #ffd873 100%);
+  --shell-panel: 256px;
+  --shell-bar: 48px;
+  /* the row under the top bar for tabs, filters and search */
+  --shell-row: 40px;
+  --shell-item: 28px;
+  --shell-sheet: 400px;
+  --shell-drawer: 280px;
+  --shell-drawer-phone: 300px;
+}
