@@ -47,6 +47,8 @@ export const emailContent = z.discriminatedUnion("template", [
   z.object({
     template: z.literal("booking-scheduled"),
     props: bookingView.extend({
+      /** Omitted for a host whose own calendar already holds the event (no duplicate invitation). */
+      ics: calendarPart.optional(),
       rescheduled: z.boolean(),
       /** The host accepted a pending booking (BKG-012). */
       accepted: z.boolean().optional(),

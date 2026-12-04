@@ -21,6 +21,11 @@ export type BookingEmailEvent =
       seat?: AttendeeRow;
       /** Recurring series (EVT-013); `details` is the first occurrence. */
       series?: readonly BookingRow[];
+      /**
+       * The organizer's own destination calendar already holds this booking (the sync wrote it), so
+       * their mail carries no invitation: Exchange would add a second, tentative copy.
+       */
+      hostCalendarSynced?: boolean;
     }
   | {
       kind: "requested";
@@ -30,7 +35,15 @@ export type BookingEmailEvent =
       series?: readonly BookingRow[];
     }
   | { kind: "rejected"; details: BookingDetails; rebookUrl?: string }
-  | { kind: "cancelled"; details: BookingDetails; rebookUrl?: string; skipHost?: boolean; seat?: AttendeeRow };
+  | {
+      kind: "cancelled";
+      details: BookingDetails;
+      rebookUrl?: string;
+      skipHost?: boolean;
+      seat?: AttendeeRow;
+      /** As for `scheduled`: the sync deletes the organizer's calendar event, so no CANCEL is mailed. */
+      hostCalendarSynced?: boolean;
+    };
 
 export const bookingLocation = (b: BookingDetails["booking"]) => b.locationValue ?? undefined;
 
@@ -104,7 +117,7 @@ export function answerList(details: BookingDetails, responses?: BookingRow["resp
     });
 }
 
-type Recipient = { to: string; guest: boolean; audience: "attendee" | "host"; timeZone: string; locale: string; hour12: boolean; link: string; viewer?: AttendeeRow };
+type Recipient = { to: string; guest: boolean; audience: "attendee" | "host"; organizer?: boolean; timeZone: string; locale: string; hour12: boolean; link: string; viewer?: AttendeeRow };
 
 /**
  * Reply-To for a booking email (Soluma): mail goes out from a no-reply sender, so a reply goes to
@@ -137,7 +150,7 @@ function recipients(event: BookingEmailEvent, appUrl: string): Recipient[] {
   return [
     ...people,
     ...[host, ...coHosts(event.details)].map(
-      (h): Recipient => ({ to: h.email, guest: false, audience: "host", timeZone: h.timeZone, locale: h.locale, hour12: h.timeFormat === 12, link: `${appUrl}/bookings` }),
+      (h): Recipient => ({ to: h.email, guest: false, audience: "host", organizer: h.id === host.id, timeZone: h.timeZone, locale: h.locale, hour12: h.timeFormat === 12, link: `${appUrl}/bookings` }),
     ),
   ];
 }
@@ -168,6 +181,8 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
     // The booker's notes and answers go to the host and the booker only, never to guests.
     const notes = privateNotes(event.details, b, viewer ?? ("seat" in event ? event.seat : undefined));
     const privateBits = r.guest ? {} : { ...(notes && { notes }), ...(answers.length && { answers }) };
+    // Only the organizer's calendar is written by the sync; co-hosts still need the invitation.
+    const inHostCalendar = Boolean(r.organizer && "hostCalendarSynced" in event && event.hostCalendarSynced);
     switch (event.kind) {
       case "scheduled": {
         const ics = series
@@ -179,7 +194,7 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
           template: "booking-scheduled",
           props: {
             ...view,
-            ics,
+            ...(!inHostCalendar && { ics }),
             rescheduled: event.rescheduled,
             ...(event.accepted && { accepted: true }),
             ...(event.reassigned && { reassigned: true }),
@@ -210,7 +225,7 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
           props: {
             ...view,
             // A single seat leaving must not cancel the host's (still running) event.
-            ...(!(seatOnly && r.audience === "host") && { ics: { method: "CANCEL" as const, content: bookingIcs(event.details, "CANCEL", appUrl, now, { viewer }) } }),
+            ...(!(seatOnly && r.audience === "host") && !inHostCalendar && { ics: { method: "CANCEL" as const, content: bookingIcs(event.details, "CANCEL", appUrl, now, { viewer }) } }),
             cancelledBy: b.cancelledBy ?? (event.seat ? "attendee" : "system"),
             ...(b.cancellationReason && { reason: b.cancellationReason }),
             ...(r.audience === "attendee" && event.rebookUrl && { rebookUrl: event.rebookUrl }),

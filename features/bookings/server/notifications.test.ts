@@ -80,7 +80,7 @@ describe("buildBookingEmails (NTF-002, NTF-003)", () => {
     expect(attendee.notes).toBe("Agenda");
     expect(host.notes).toBe("Agenda");
     expect(guest.notes).toBeUndefined(); // booker-supplied text is not relayed to guests
-    expect(attendee.ics.method).toBe("REQUEST");
+    expect(attendee.ics?.method).toBe("REQUEST");
     expect(attendee.ics!.content).toContain("UID:ICAL1@cal.example.com");
   });
 
@@ -139,7 +139,7 @@ describe("M3 booking emails (NTF-004, EVT-012, EVT-013)", () => {
     };
     const emails = buildBookingEmails({ kind: "scheduled", details: d, token: "SEAT", rescheduled: false, seat }, APP, NOW);
     expect(emails.map((e) => e.to)).toEqual(["seat2@x.test", "ada@x.test"]);
-    const ics = emails[0].template === "booking-scheduled" ? emails[0].props.ics.content : "";
+    const ics = emails[0].template === "booking-scheduled" ? emails[0].props.ics?.content : "";
     expect(ics).toContain("seat2@x.test");
     expect(ics).not.toContain("grace@x.test");
     expect(emails[0].template === "booking-scheduled" && emails[0].props.manageUrl).toBe(`${APP}/booking/UID123?token=SEAT`);
@@ -151,9 +151,9 @@ describe("M3 booking emails (NTF-004, EVT-012, EVT-013)", () => {
     const emails = buildBookingEmails({ kind: "scheduled", details: d, token: "T", rescheduled: false, series: [d.booking, second] }, APP, NOW);
     const props = emails[0].template === "booking-scheduled" ? emails[0].props : null;
     expect(props?.occurrences).toHaveLength(2);
-    expect(props?.ics.method).toBe("PUBLISH");
-    expect(props?.ics.content).toContain("UID:ICAL1@cal.example.com");
-    expect(props?.ics.content).toContain("UID:ICAL2@cal.example.com");
+    expect(props?.ics?.method).toBe("PUBLISH");
+    expect(props?.ics?.content).toContain("UID:ICAL1@cal.example.com");
+    expect(props?.ics?.content).toContain("UID:ICAL2@cal.example.com");
     expect(emailContent.safeParse(emails[0]).success).toBe(true);
   });
 });
@@ -220,10 +220,67 @@ describe("Reply-To (Soluma: mail goes out from a no-reply sender)", () => {
   it("the invitation's organizer is the host and the attendees are the booking's people, never a Soluma address", () => {
     const [attendee] = buildBookingEmails({ kind: "scheduled", details: details(), token: "T", rescheduled: false }, APP, NOW);
     // Long content lines are folded (RFC 5545 3.1); unfold before reading them.
-    const ics = (attendee.template === "booking-scheduled" ? attendee.props.ics.content : "").replace(/\r\n /g, "");
+    const ics = ((attendee.template === "booking-scheduled" ? attendee.props.ics?.content : "") ?? "").replace(/\r\n /g, "");
     expect(ics).toMatch(/ORGANIZER;CN=Ada:mailto:ada@x\.test/);
     expect(ics).toContain("mailto:grace@x.test");
     expect(ics).toContain("mailto:guest@x.test");
     expect(ics).not.toContain("no-reply");
+  });
+});
+
+describe("hosts whose calendar already has the event (no duplicate invitation)", () => {
+  const icsOf = (e: ReturnType<typeof buildBookingEmails>[number]) => (e.template === "booking-scheduled" || e.template === "booking-cancelled" ? e.props.ics : undefined);
+  const coHostDetails = () => {
+    const d = details();
+    const second = { id: "h2", name: "Linus", email: "linus@x.test", username: "linus", timeZone: "UTC", locale: "en", timeFormat: 24 as const, image: null };
+    return { ...d, hosts: [...d.hosts!, second] };
+  };
+
+  it("scheduled: the organizer gets no invitation, attendees and guests keep it", () => {
+    const emails = buildBookingEmails({ kind: "scheduled", details: details(), token: "T", rescheduled: false, hostCalendarSynced: true }, APP, NOW);
+    expect(emails.map((e) => e.to)).toEqual(["grace@x.test", "guest@x.test", "ada@x.test"]);
+    expect(icsOf(emails[0])?.method).toBe("REQUEST");
+    expect(icsOf(emails[1])?.method).toBe("REQUEST");
+    expect(icsOf(emails[2])).toBeUndefined();
+    for (const e of emails) expect(emailContent.safeParse(e).success).toBe(true);
+  });
+
+  it("rescheduled: the organizer's mail also drops the invitation", () => {
+    const emails = buildBookingEmails({ kind: "scheduled", details: details({ sequence: 1 }), token: "T", rescheduled: true, hostCalendarSynced: true }, APP, NOW);
+    expect(icsOf(emails[2])).toBeUndefined();
+    expect(icsOf(emails[0])?.method).toBe("REQUEST");
+  });
+
+  it("scheduled without a synced calendar: the host keeps the invitation", () => {
+    const emails = buildBookingEmails({ kind: "scheduled", details: details(), token: "T", rescheduled: false }, APP, NOW);
+    expect(icsOf(emails[2])?.method).toBe("REQUEST");
+  });
+
+  it("collective co-hosts keep the invitation: only the organizer's calendar is written", () => {
+    const emails = buildBookingEmails({ kind: "scheduled", details: coHostDetails(), token: "T", rescheduled: false, hostCalendarSynced: true }, APP, NOW);
+    expect(emails.map((e) => e.to)).toEqual(["grace@x.test", "guest@x.test", "ada@x.test", "linus@x.test"]);
+    expect(icsOf(emails[2])).toBeUndefined();
+    expect(icsOf(emails[3])?.method).toBe("REQUEST");
+  });
+
+  it("recurring series: the organizer gets no calendar file", () => {
+    const d = details();
+    const second = { ...d.booking, id: "b2", icalUid: "ICAL2", startAt: new Date("2026-10-12T09:00:00Z"), endAt: new Date("2026-10-12T09:30:00Z") };
+    const emails = buildBookingEmails({ kind: "scheduled", details: d, token: "T", rescheduled: false, series: [d.booking, second], hostCalendarSynced: true }, APP, NOW);
+    expect(icsOf(emails[0])?.method).toBe("PUBLISH");
+    expect(icsOf(emails[2])).toBeUndefined();
+  });
+
+  it("cancelled: the organizer gets no CANCEL, attendees keep it", () => {
+    const d = details({ status: "cancelled", sequence: 1, cancelledBy: "attendee" });
+    const emails = buildBookingEmails({ kind: "cancelled", details: d, hostCalendarSynced: true }, APP, NOW);
+    expect(icsOf(emails[0])?.method).toBe("CANCEL");
+    expect(icsOf(emails[2])).toBeUndefined();
+    for (const e of emails) expect(emailContent.safeParse(e).success).toBe(true);
+  });
+
+  it("cancelled without a synced calendar: the host keeps the CANCEL", () => {
+    const d = details({ status: "cancelled", sequence: 1, cancelledBy: "attendee" });
+    expect(icsOf(buildBookingEmails({ kind: "cancelled", details: d }, APP, NOW)[2])?.method).toBe("CANCEL");
   });
 });

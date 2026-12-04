@@ -1,6 +1,6 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { booking } from "@/db/schema";
+import { booking, bookingReference } from "@/db/schema";
 import { type BookingEmailEvent, buildBookingEmails } from "@/features/bookings/server/notifications";
 import { type BookingDetails, type BookingRow, findBookingById } from "@/features/bookings/server/service";
 import type { IntegrationDeps } from "@/features/calendars/server/credentials";
@@ -77,7 +77,31 @@ async function sync(deps: BookingProcessDeps, payload: BookingProcessPayload, ro
   return { failures, retryable };
 }
 
-function emailEvent(deps: BookingProcessDeps, payload: BookingProcessPayload, details: BookingDetails, series: BookingRow[] | undefined, now: number): BookingEmailEvent {
+/**
+ * True when every given booking has an event in the organizer's own connected calendar (a
+ * calendar reference with an external id: the event exists even if its last update failed). The
+ * organizer's email then carries no invitation, which Exchange would turn into a second,
+ * tentative copy. Provider-agnostic: any calendar the sync wrote to counts. A booking whose
+ * sync failed has no such reference, so its host still gets the invitation.
+ */
+async function hostCalendarSynced(db: Database, bookingIds: string[]): Promise<boolean> {
+  if (!bookingIds.length) return false;
+  const refs = await db
+    .select({ bookingId: bookingReference.bookingId })
+    .from(bookingReference)
+    .where(
+      and(
+        inArray(bookingReference.bookingId, bookingIds),
+        eq(bookingReference.kind, "calendar"),
+        isNotNull(bookingReference.credentialId),
+        isNotNull(bookingReference.externalId),
+      ),
+    );
+  const synced = new Set(refs.map((x) => x.bookingId));
+  return bookingIds.every((id) => synced.has(id));
+}
+
+function emailEvent(deps: BookingProcessDeps, payload: BookingProcessPayload, details: BookingDetails, series: BookingRow[] | undefined, now: number, inHostCalendar: boolean): BookingEmailEvent {
   const token = payload.sealedToken ? deps.cipher.decrypt(payload.sealedToken) : "";
   const seat = payload.seatAttendeeId ? details.attendees.find((a) => a.id === payload.seatAttendeeId) : undefined;
   switch (payload.event) {
@@ -86,7 +110,7 @@ function emailEvent(deps: BookingProcessDeps, payload: BookingProcessPayload, de
     case "rejected":
       return { kind: "rejected", details, rebookUrl: payload.rebookUrl };
     case "cancelled":
-      return { kind: "cancelled", details, rebookUrl: payload.rebookUrl, seat };
+      return { kind: "cancelled", details, rebookUrl: payload.rebookUrl, seat, hostCalendarSynced: inHostCalendar };
     default:
       return {
         kind: "scheduled",
@@ -97,6 +121,7 @@ function emailEvent(deps: BookingProcessDeps, payload: BookingProcessPayload, de
         reassigned: payload.event === "reassigned",
         seat,
         series,
+        hostCalendarSynced: inHostCalendar,
       };
   }
 }
@@ -129,6 +154,9 @@ export function createBookingProcessHandler(deps: BookingProcessDeps) {
       const rows = await seriesRows(deps.db, payload, first.booking);
       const loaded = await Promise.all(rows.map((r) => (r.id === first.booking.id ? first : findBookingById(deps.db, r.id))));
       const all = loaded.filter((d): d is BookingDetails => d !== null && (!wantsActive || !INACTIVE.has(d.booking.status)));
+      // The cancel sync deletes the references, so for a cancellation ask before it runs; otherwise
+      // after it (the sync is what writes them, and it always finishes before the emails go out).
+      const syncedBefore = payload.event === "cancelled" ? await hostCalendarSynced(deps.db, all.map((d) => d.booking.id)) : false;
       const outcome = await sync(deps, payload, all);
       const details = (await findBookingById(deps.db, payload.bookingId)) ?? first; // sync may set the meeting link
 
@@ -147,7 +175,8 @@ export function createBookingProcessHandler(deps: BookingProcessDeps) {
       if (outcome.retryable && !lastAttempt) throw new RetrySyncError(outcome.failures.length);
 
       const series = payload.seriesId ? all.map((d) => d.booking) : undefined;
-      await sendEmails(deps, payload, emailEvent(deps, payload, details, series, now()), lastAttempt);
+      const inHostCalendar = payload.event === "cancelled" ? syncedBefore : await hostCalendarSynced(deps.db, all.map((d) => d.booking.id));
+      await sendEmails(deps, payload, emailEvent(deps, payload, details, series, now(), inHostCalendar), lastAttempt);
       // Seat joins don't restart the booking's workflows or webhooks (EVT-012).
       if (!payload.seatJoined) {
         await scheduleEffects({ db: deps.db, enqueueJob: deps.enqueueJob, now }, payload.event, all.map((d) => d.booking));

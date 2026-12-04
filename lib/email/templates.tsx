@@ -180,7 +180,7 @@ function build(input: EmailTemplateInput, b: EmailBranding): { subject: string; 
             <Button href={p.manageUrl} style={button}>
               {p.audience === "attendee" ? "Reschedule or cancel" : `View in ${b.appName}`}
             </Button>
-            <Text style={styles.muted}>The calendar invitation is attached.</Text>
+            {p.ics ? <Text style={styles.muted}>The calendar invitation is attached.</Text> : <></>}
           </Layout>
         ),
       };

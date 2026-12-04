@@ -465,6 +465,89 @@ describe("booking.process job (retries, cancellation races)", () => {
     expect(google.stats.inserts).toBe(1);
     expect(google.events.get("primary@example.com")![0].start.dateTime).toBe("2026-10-05T11:00:00.000Z");
   });
+
+  describe("host invitation vs. the synced calendar event", () => {
+    type Mail = { to: string; template: string; ics?: { method: string } };
+    const mails = (box: Mail[]) =>
+      createBookingProcessHandler({
+        db,
+        cipher: createCipher({ current: env.ENCRYPTION_KEY }),
+        appUrl: env.APP_URL,
+        authSecret: env.AUTH_SECRET,
+        integrations: deps(),
+        enqueueEmail: async (email) => {
+          box.push({ to: email.to, template: email.template, ics: "ics" in email.props ? email.props.ics : undefined });
+        },
+        enqueueJob: async () => undefined,
+      });
+    const hostMail = (box: Mail[], template: string) => box.find((m) => m.to === "hana@example.com" && m.template === template);
+    const attendeeMail = (box: Mail[], template: string) => box.find((m) => m.to === "grace@example.com" && m.template === template);
+
+    it("a host with a synced destination calendar gets no REQUEST; the attendee keeps it", async () => {
+      const s = await setup();
+      const created = await book(s, Date.parse("2026-10-05T10:00:00Z"));
+      const box: Mail[] = [];
+      await mails(box)([job(created.booking.id)]);
+      expect(google.events.get("primary@example.com")).toHaveLength(1);
+      expect(hostMail(box, "booking-scheduled")).toBeDefined();
+      expect(hostMail(box, "booking-scheduled")!.ics).toBeUndefined();
+      expect(attendeeMail(box, "booking-scheduled")!.ics?.method).toBe("REQUEST");
+    });
+
+    it("a host without a destination calendar keeps the REQUEST", async () => {
+      const s = await setup();
+      await db.execute(sql`DELETE FROM "destination_calendar"`);
+      const created = await book(s, Date.parse("2026-10-05T10:00:00Z"));
+      const box: Mail[] = [];
+      await mails(box)([job(created.booking.id)]);
+      expect(google.stats.inserts).toBe(0);
+      expect(hostMail(box, "booking-scheduled")!.ics?.method).toBe("REQUEST");
+    });
+
+    it("when the sync failed for good, the host keeps the REQUEST so the event is not lost", async () => {
+      const s = await setup();
+      const created = await book(s, Date.parse("2026-10-05T10:00:00Z"));
+      const box: Mail[] = [];
+      google.failOnce(400);
+      await mails(box)([job(created.booking.id, 5)]);
+      expect(google.events.get("primary@example.com")).toHaveLength(0);
+      expect(hostMail(box, "booking-scheduled")!.ics?.method).toBe("REQUEST");
+    });
+
+    it("a reschedule moves the synced event and the host gets no REQUEST", async () => {
+      const s = await setup();
+      const a = await book(s, Date.parse("2026-10-05T10:00:00Z"));
+      await syncCreated(deps(), (await findBookingById(db, a.booking.id))!);
+      const b = await book(s, Date.parse("2026-10-05T11:00:00Z"), { reschedule: { uid: a.booking.uid, token: a.token } });
+      const box: Mail[] = [];
+      await mails(box)([{ id: "jr", data: { event: "rescheduled", bookingId: b.booking.id, previousBookingId: a.booking.id }, retryCount: 0, retryLimit: 5 }]);
+      expect(hostMail(box, "booking-scheduled")!.ics).toBeUndefined();
+      expect(attendeeMail(box, "booking-scheduled")!.ics?.method).toBe("REQUEST");
+    });
+
+    it("on cancellation the host gets no CANCEL even though the sync has already deleted the reference", async () => {
+      const s = await setup();
+      const created = await book(s, Date.parse("2026-10-05T10:00:00Z"));
+      await mails([])([job(created.booking.id)]);
+      expect(await db.select().from(bookingReference)).toHaveLength(1);
+      await cancelBySystem(db, { bookingId: created.booking.id, reason: "test", now });
+      const box: Mail[] = [];
+      await mails(box)([job(created.booking.id, 0, "cancelled")]);
+      expect(await db.select().from(bookingReference)).toHaveLength(0);
+      expect(hostMail(box, "booking-cancelled")).toBeDefined();
+      expect(hostMail(box, "booking-cancelled")!.ics).toBeUndefined();
+      expect(attendeeMail(box, "booking-cancelled")!.ics?.method).toBe("CANCEL");
+    });
+
+    it("cancelling a booking that never reached the host's calendar keeps the host's CANCEL", async () => {
+      const s = await setup();
+      const created = await book(s, Date.parse("2026-10-05T10:00:00Z"));
+      await cancelBySystem(db, { bookingId: created.booking.id, reason: "test", now });
+      const box: Mail[] = [];
+      await mails(box)([job(created.booking.id, 0, "cancelled")]);
+      expect(hostMail(box, "booking-cancelled")!.ics?.method).toBe("CANCEL");
+    });
+  });
 });
 
 describe("credential health (INT-012)", () => {
