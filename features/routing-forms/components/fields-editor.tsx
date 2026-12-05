@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { FormField } from "@/components/form-field";
+import { RowMenu } from "@/components/overflow-menu";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -33,7 +33,10 @@ const keyFrom = (label: string, taken: Set<string>): string => {
   return key;
 };
 
-/** Routing-form field builder (RTE-001). The identifier is also the URL parameter for prefill and headless routing. */
+/** One row per question: label over its identifier, type, required or optional, a ⋮. */
+const ROW = "grid items-start gap-x-3 gap-y-2 py-2 medium:grid-cols-[minmax(0,1fr)_160px_120px_28px]";
+
+/** Routing-form questions. The identifier is also the URL parameter for prefill and headless routing. */
 export function FieldsEditor({ fields, onChange, errors }: Props) {
   const [newType, setNewType] = useState<RoutingFieldType>("text");
   const update = (i: number, patch: Partial<RoutingField>) =>
@@ -47,131 +50,111 @@ export function FieldsEditor({ fields, onChange, errors }: Props) {
   };
 
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="fields-heading">
-      <h2 id="fields-heading" className="font-medium">
+    <section className="flex flex-col" aria-labelledby="fields-heading">
+      <h2 id="fields-heading" className="flex h-8 items-center text-xs font-medium text-muted-foreground">
         Questions
       </h2>
-      <p className="text-sm text-muted-foreground">
-        What visitors are asked. Answers can be prefilled with URL parameters named after the identifier (e.g.{" "}
-        <code>?company=ACME</code>). Answers whose identifier matches a booking question of the target event type
-        prefill the booking form.
-      </p>
       {errors.fields && (
         <Alert variant="destructive">
           <AlertDescription>{errors.fields}</AlertDescription>
         </Alert>
       )}
-      <ol className="flex flex-col gap-3">
-        {fields.map((f, i) => (
-          <li key={i} className="flex flex-col gap-3 rounded-md border border-border p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-medium">{FIELD_LABELS[f.type]}</span>
-              <div className="flex gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Move "${f.label || "question"}" up`}
-                  disabled={i === 0}
-                  onClick={() => move(i, -1)}
-                >
-                  <ArrowUp className="size-4" aria-hidden />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Move "${f.label || "question"}" down`}
-                  disabled={i === fields.length - 1}
-                  onClick={() => move(i, 1)}
-                >
-                  <ArrowDown className="size-4" aria-hidden />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Remove "${f.label || "question"}"`}
-                  onClick={() => onChange(fields.filter((_, j) => j !== i))}
-                >
-                  <Trash2 className="size-4" aria-hidden />
-                </Button>
-              </div>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <FormField label="Question" htmlFor={`f-label-${i}`} error={errors[`fields.${i}.label`]}>
-                <Input
-                  id={`f-label-${i}`}
-                  value={f.label}
-                  maxLength={200}
-                  onChange={(e) => update(i, { label: e.target.value })}
-                />
-              </FormField>
-              <FormField
-                label="Identifier"
-                htmlFor={`f-key-${i}`}
-                error={errors[`fields.${i}.key`]}
-                hint="Lowercase letters, digits and underscores."
-              >
-                <Input
-                  id={`f-key-${i}`}
-                  value={f.key}
-                  maxLength={40}
-                  onChange={(e) => update(i, { key: e.target.value.toLowerCase() })}
-                />
-              </FormField>
-              {FIELD_HAS_OPTIONS.has(f.type) && (
-                <FormField
-                  label="Options (one per line)"
-                  htmlFor={`f-options-${i}`}
-                  error={errors[`fields.${i}.options`]}
-                  className="sm:col-span-2"
-                >
-                  <Textarea
-                    id={`f-options-${i}`}
-                    className="min-h-20"
-                    value={f.options.join("\n")}
-                    onChange={(e) =>
-                      update(i, {
-                        options: e.target.value
-                          .split("\n")
-                          .map((o) => o.trimStart())
-                          .slice(0, 50),
-                      })
-                    }
+      <ol className="flex flex-col">
+        {fields.map((f, i) => {
+          const error = errors[`fields.${i}.label`] ?? errors[`fields.${i}.key`];
+          return (
+            <li key={i} className="border-b border-border">
+              <div className={ROW}>
+                <div className="flex min-w-0 flex-col gap-1">
+                  <Input
+                    id={`f-label-${i}`}
+                    aria-label={`Question ${i + 1}`}
+                    aria-invalid={errors[`fields.${i}.label`] ? true : undefined}
+                    placeholder="Question"
+                    value={f.label}
+                    maxLength={200}
+                    onChange={(e) => update(i, { label: e.target.value })}
                   />
-                </FormField>
+                  <Input
+                    id={`f-key-${i}`}
+                    aria-label={`Identifier of question ${i + 1}`}
+                    aria-invalid={errors[`fields.${i}.key`] ? true : undefined}
+                    placeholder="identifier"
+                    className="font-mono text-muted-foreground"
+                    value={f.key}
+                    maxLength={40}
+                    onChange={(e) => update(i, { key: e.target.value.toLowerCase() })}
+                  />
+                  {error && (
+                    <p role="alert" className="text-xs text-destructive">
+                      {error}
+                    </p>
+                  )}
+                </div>
+                <span className="flex h-8 items-center text-sm text-muted-foreground">{FIELD_LABELS[f.type]}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="bar"
+                  aria-pressed={f.required}
+                  aria-label={`Question ${i + 1} is required`}
+                  className="mt-0.5 justify-start self-start"
+                  onClick={() => update(i, { required: !f.required })}
+                >
+                  {f.required ? "Required" : "Optional"}
+                </Button>
+                <RowMenu label={f.label || `question ${i + 1}`}>
+                  <DropdownMenuItem disabled={i === 0} onSelect={() => move(i, -1)}>
+                    <ArrowUp aria-hidden />
+                    Move up
+                  </DropdownMenuItem>
+                  <DropdownMenuItem disabled={i === fields.length - 1} onSelect={() => move(i, 1)}>
+                    <ArrowDown aria-hidden />
+                    Move down
+                  </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" onSelect={() => onChange(fields.filter((_, j) => j !== i))}>
+                    <Trash2 aria-hidden />
+                    Remove question
+                  </DropdownMenuItem>
+                </RowMenu>
+              </div>
+              {FIELD_HAS_OPTIONS.has(f.type) && (
+                <div className="pb-3">
+                  <FormField label="Options (one per line)" htmlFor={`f-options-${i}`} error={errors[`fields.${i}.options`]}>
+                    <Textarea
+                      id={`f-options-${i}`}
+                      className="min-h-20"
+                      value={f.options.join("\n")}
+                      onChange={(e) =>
+                        update(i, {
+                          options: e.target.value
+                            .split("\n")
+                            .map((o) => o.trimStart())
+                            .slice(0, 50),
+                        })
+                      }
+                    />
+                  </FormField>
+                </div>
               )}
-            </div>
-            <Field orientation="horizontal">
-              <Checkbox
-                id={`f-required-${i}`}
-                checked={f.required}
-                onCheckedChange={(v) => update(i, { required: v === true })}
-              />
-              <FieldLabel htmlFor={`f-required-${i}`} className="font-normal">
-                Required
-              </FieldLabel>
-            </Field>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ol>
       {fields.length < MAX_FIELDS && (
-        <div className="flex items-end gap-2">
-          <FormField label="Add a question" htmlFor="newFieldType" className="w-auto">
-            <Select value={newType} onValueChange={(v) => setNewType(v as RoutingFieldType)}>
-              <SelectTrigger id="newFieldType" className="w-64">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {FIELD_TYPES.map((t) => (
-                  <SelectItem key={t} value={t}>
-                    {FIELD_LABELS[t]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FormField>
+        <div className="flex flex-wrap items-center gap-2 py-2">
+          <Select value={newType} onValueChange={(v) => setNewType(v as RoutingFieldType)}>
+            <SelectTrigger id="newFieldType" aria-label="Type of the new question" className="w-64">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {FIELD_TYPES.map((t) => (
+                <SelectItem key={t} value={t}>
+                  {FIELD_LABELS[t]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Button
             type="button"
             variant="outline"
@@ -188,6 +171,7 @@ export function FieldsEditor({ fields, onChange, errors }: Props) {
               ])
             }
           >
+            <Plus aria-hidden />
             Add question
           </Button>
         </div>

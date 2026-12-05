@@ -38,7 +38,7 @@ const defaultFor = (kind: RoutingAction["kind"], eventTypes: EventTypeOption[]):
 export function ActionPicker({ idPrefix, label, action, eventTypes, onChange, errors, errorPath }: Props) {
   const eventError = errors[`${errorPath}.eventTypeId`];
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-2">
       <FormField label={label} htmlFor={`${idPrefix}-kind`}>
         <Select value={action.kind} onValueChange={(v) => onChange(defaultFor(v as RoutingAction["kind"], eventTypes))}>
           <SelectTrigger id={`${idPrefix}-kind`} className="w-full">
@@ -89,7 +89,6 @@ export function ActionPicker({ idPrefix, label, action, eventTypes, onChange, er
           label="Message"
           htmlFor={`${idPrefix}-message`}
           error={errors[`${errorPath}.message`]}
-          className="sm:col-span-2"
         >
           <Textarea
             id={`${idPrefix}-message`}
