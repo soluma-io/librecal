@@ -33,6 +33,16 @@ The pick must stay explainable: every booking stores a one-sentence reason.
 6. **Deterministic final tiebreak.** The last keys are least recently booked (never booked counts as
    oldest), then user id. Cal.com picks at random here; LibreCal does not.
 
+7. **Counting.** A host's load is the number of their `booking_host` rows on active bookings of the event
+   type in the counting period, not `booking.organizerId`: with host groups only one pick per booking is
+   the organizer, so counting organizers would leave the other groups' hosts at zero. Without groups the
+   two counts are equal. The period is the rolling window, or the current day, week or month; it is
+   measured on the booking's start or creation time and may leave out host no-shows.
+8. **Period time zone.** Day, week and month periods start at local midnight in the time zone of the
+   event type owner's profile: the user who created the type, or who inherited it. That choice is
+   stable, needs no new setting, and a team of 5 to 50 rarely spans many time zones. A team time-zone
+   setting can come later.
+
 ## Why no randomness
 
 A random pick cannot be reproduced, so the stored reason could not be checked and a test could not
@@ -42,5 +52,5 @@ function is pure and takes its candidates in any order: the result does not depe
 
 ## Consequences
 
-- Counting (who counts, period start, basis) lives in a later task; this module only orders candidates.
+- Counting lives in `features/bookings/server/rr-counts.ts`; `lib/availability/round-robin.ts` only orders candidates.
 - Hosts with equal keys alternate by recency, so a tie is not always resolved to the same user id.
