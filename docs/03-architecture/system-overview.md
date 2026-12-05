@@ -204,7 +204,7 @@ are idempotent.
 ├── worker.ts                    # worker entrypoint (bundled to worker.js)
 ├── proxy.ts                     # Next 16 proxy (formerly middleware)
 ├── instrumentation.ts           # optional inline worker (WORKER_MODE=inline)
-├── messages/{en,tr}.json        # next-intl
+├── messages/<locale>/<area>.json # next-intl messages (en, de), one file per feature area
 ├── tests/{integration,e2e}/
 └── docs/
 ```
