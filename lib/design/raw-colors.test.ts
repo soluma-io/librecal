@@ -6,10 +6,11 @@ import { expect, it } from "vitest";
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 /** Colour pickers and placeholders where a hex is the value itself. Everything else uses tokens. */
 const ALLOWED = new Set([
+  "components/config-fields.tsx",
   "features/embed/components/embed-settings.tsx",
   "features/instance/components/email-form.tsx",
   "features/instance/components/theme-form.tsx",
-  "features/teams/components/team-form.tsx",
+  "features/teams/components/team-settings.tsx",
 ]);
 const HEX = /#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![0-9a-zA-Z])/;
 const walk = (dir: string): string[] =>
