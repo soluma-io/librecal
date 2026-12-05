@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PAGE_CLASS, PageHeader } from "@/components/page-header";
+import { Plus } from "lucide-react";
+import { TopBarMenu } from "@/components/overflow-menu";
+import { BarLabel, PageHeader } from "@/components/page-header";
+import { ShellView } from "@/components/shell/shell-view";
+import { ViewRow } from "@/components/shell/view-row";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { DatePicker } from "@/components/ui/date-picker";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { TroubleshootControls } from "@/features/schedules/components/troubleshoot-controls";
 import { getDb } from "@/db/client";
 import { explainDay, REASON_LABELS } from "@/features/bookings/server/explain";
 import { externalBusyFor } from "@/features/calendars/server/runtime";
@@ -71,96 +72,89 @@ export default async function TroubleshootPage({ searchParams }: PageProps<"/ava
     : null;
   const prefs = { locale: user.locale ?? "en", timeZone: result?.timeZone ?? tz, hour12: user.timeFormat === 12 };
 
+  const typeOptions = [
+    ...eventTypes.map((et) => ({ id: et.id, label: et.title })),
+    ...teamTypes.map((et) => ({ id: et.id, label: `${et.teamName}: ${et.title}` })),
+  ];
+
   return (
-    <div className={PAGE_CLASS}>
-      <div className="flex flex-col gap-3">
-        <Link href="/availability" className="flex min-h-11 items-center self-start text-[13px] font-medium text-muted-foreground hover:text-foreground md:min-h-0">
-          ← Availability
-        </Link>
-        <PageHeader title="Troubleshooter" description="See every possible start time of a day and why it can or can’t be booked." />
-      </div>
+    <ShellView>
+      <PageHeader
+        icon="availability"
+        title="Troubleshooter"
+        actions={
+          <>
+            <Button size="bar" variant="outline" asChild>
+              <Link href="/availability?sheet=new">
+                <Plus aria-hidden />
+                <BarLabel>New schedule</BarLabel>
+              </Link>
+            </Button>
+            <TopBarMenu>
+              <DropdownMenuItem asChild>
+                <Link href="/availability">Open your default schedule</Link>
+              </DropdownMenuItem>
+            </TopBarMenu>
+          </>
+        }
+      />
       {!eventType ? (
-        <Card className="gap-0 px-5 py-[18px] text-muted-foreground">Create an event type first.</Card>
+        <p className="py-8 text-center text-muted-foreground">Create an event type first.</p>
       ) : (
         <>
-          <Card className="gap-0 px-5 py-4">
-            <form className="flex flex-wrap items-end gap-3" action="/availability/troubleshoot">
-              <div className="flex w-full flex-col gap-1.5 sm:w-auto">
-                <Label htmlFor="troubleshoot-event-type">Event type</Label>
-                <Select name="eventType" defaultValue={eventType.id}>
-                  <SelectTrigger id="troubleshoot-event-type" className="w-full data-[size=default]:h-11 sm:w-56 md:data-[size=default]:h-10">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {eventTypes.map((et) => (
-                      <SelectItem key={et.id} value={et.id}>
-                        {et.title}
-                      </SelectItem>
-                    ))}
-                    {teamTypes.map((et) => (
-                      <SelectItem key={et.id} value={et.id}>
-                        {et.teamName}: {et.title}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              {isTeam && (
-                <div className="flex w-full flex-col gap-1.5 sm:w-auto">
-                  <Label htmlFor="troubleshoot-host">Host</Label>
-                  {/* Keyed on the event type so its hosts' default is picked up after "Show". */}
-                  <Select key={eventType.id} name="host" defaultValue={host.id}>
-                    <SelectTrigger id="troubleshoot-host" className="w-full data-[size=default]:h-11 sm:w-44 md:data-[size=default]:h-10">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {hosts.map((h) => (
-                        <SelectItem key={h.userId} value={h.userId}>
-                          {h.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-              <div className="flex w-full flex-col gap-1.5 sm:w-auto">
-                <Label htmlFor="troubleshoot-date">Date</Label>
-                <DatePicker id="troubleshoot-date" name="date" defaultValue={date} weekStartsOn={user.weekStart ?? 1} className="w-full sm:w-48 [&>button]:h-11 md:[&>button]:h-10" />
-              </div>
-              <Button type="submit" variant="outline" className="h-11 w-full rounded-md bg-card px-3.5 sm:w-auto md:h-10">
-                Show
-              </Button>
-            </form>
-          </Card>
-          <Card className="gap-0 py-0">
-            <Table>
-              <TableCaption className="mt-0 caption-top p-4 text-left">
-                {date} · {prefs.timeZone.replaceAll("_", " ")} · {eventType.durationMinutes} min{isTeam ? ` · ${host.name}` : ""}
-              </TableCaption>
-              <TableHeader>
-                <TableRow className="border-t">
-                  <TableHead scope="col" className="px-4">Time</TableHead>
-                  <TableHead scope="col" className="px-4">Status</TableHead>
-                  <TableHead scope="col" className="px-4">Because of</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {result?.slots.map((s) => (
-                  <TableRow key={s.start}>
-                    <TableCell className="px-4 tabular-nums">
-                      {formatTime(s.start, prefs)} – {formatTime(s.end, prefs)}
-                    </TableCell>
-                    <TableCell className={cn("px-4", s.status === "available" ? "text-success" : "text-muted-foreground")}>
-                      {s.status === "available" ? `Available${s.seatsRemaining !== undefined ? ` (${s.seatsRemaining} seats left)` : ""}` : REASON_LABELS[s.status]}
-                    </TableCell>
-                    <TableCell className="px-4 text-muted-foreground">{s.source ?? ""}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Card>
+          <ViewRow>
+            <TroubleshootControls
+              eventTypes={typeOptions}
+              eventTypeId={eventType.id}
+              hosts={isTeam ? hosts.map((h) => ({ id: h.userId, label: h.name })) : null}
+              hostId={isTeam ? host.id : undefined}
+              date={date}
+              weekStart={user.weekStart ?? 1}
+            />
+          </ViewRow>
+          <section aria-label="Times of the day">
+            <h2 className="flex h-8 items-center text-xs font-medium text-muted-foreground">
+              {date} · {prefs.timeZone.replaceAll("_", " ")} · {eventType.durationMinutes} min{isTeam ? ` · ${host.name}` : ""}
+            </h2>
+            <table className="w-full table-fixed border-collapse text-sm">
+              <colgroup>
+                <col className="w-[120px]" />
+                <col className="w-[160px]" />
+                <col />
+              </colgroup>
+              <thead>
+                <tr className="h-8 border-b border-border text-left text-xs font-medium text-muted-foreground">
+                  <th scope="col" className="px-2 font-medium">Time</th>
+                  <th scope="col" className="px-2 font-medium">Status</th>
+                  <th scope="col" className="px-2 font-medium">Because of</th>
+                </tr>
+              </thead>
+              <tbody>
+                {result?.slots.map((s) => {
+                  const offered = s.status === "available";
+                  const reason = s.status === "available" ? undefined : REASON_LABELS[s.status];
+                  return (
+                    <tr key={s.start} className="h-8 border-b border-border">
+                      <td className="px-2 tabular-nums">
+                        {formatTime(s.start, prefs)} – {formatTime(s.end, prefs)}
+                      </td>
+                      <td className={cn("px-2", !offered && "text-muted-foreground")}>
+                        {offered ? "Offered" : "Not offered"}
+                        {offered && s.seatsRemaining !== undefined && (
+                          <span className="text-muted-foreground"> ({s.seatsRemaining} seats left)</span>
+                        )}
+                      </td>
+                      <td className="px-2 text-muted-foreground">
+                        {[reason, reason && s.source && `(${s.source})`].filter(Boolean).join(" ")}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </section>
         </>
       )}
-    </div>
+    </ShellView>
   );
 }

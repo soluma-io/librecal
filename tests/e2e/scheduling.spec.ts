@@ -245,11 +245,10 @@ test("schedules: date override removes a day from the booking page (AVL-002)", a
   const iso = date.toISOString().slice(0, 10);
 
   await page.goto("/availability");
-  await page.getByRole("link", { name: "Edit" }).first().click();
   await pickDate(page, page.getByLabel("Add an override for"), iso);
   await page.getByRole("button", { name: "Add override" }).click();
   await page.getByLabel("Unavailable all day").check();
-  await page.getByRole("button", { name: "Save schedule" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Schedule saved.")).toBeVisible();
   await expectAccessible(page);
 

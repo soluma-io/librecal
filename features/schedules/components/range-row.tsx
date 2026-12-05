@@ -5,9 +5,8 @@ import { Button } from "@/components/ui/button";
 import { TimePicker } from "@/components/ui/time-picker";
 import type { Range } from "../week";
 
-/** 84×36 time buttons (44px tall on touch screens). */
-const TIME_CLASS = "w-[84px] rounded-md bg-card data-[size=default]:h-11 md:data-[size=default]:h-9";
-export const ICON_BUTTON_CLASS = "size-11 rounded-md text-muted-foreground md:size-9";
+/** 84 px time buttons on the field ground. */
+const TIME_CLASS = "w-[84px] rounded-md bg-background data-[size=default]:h-8";
 
 /** One "start – end" range with its remove button; `label` names the controls ("Monday range 1"). */
 export function RangeRow(props: { range: Range; label: string; onChange: (r: Range) => void; onRemove: () => void }) {
@@ -28,14 +27,7 @@ export function RangeRow(props: { range: Range; label: string; onChange: (r: Ran
         onValueChange={(end) => props.onChange({ ...props.range, end })}
         className={TIME_CLASS}
       />
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-label={`Remove ${props.label}`}
-        onClick={props.onRemove}
-        className={ICON_BUTTON_CLASS}
-      >
+      <Button type="button" variant="ghost" size="icon-bar" aria-label={`Remove ${props.label}`} onClick={props.onRemove}>
         <Trash2 aria-hidden />
       </Button>
     </div>
