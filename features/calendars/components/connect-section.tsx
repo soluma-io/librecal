@@ -1,84 +1,48 @@
 "use client";
 
-import { Plus, Rss } from "lucide-react";
+import { Calendar } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
-import { HEADER_BUTTON_CLASS } from "@/components/page-header";
+import { SheetAction } from "@/components/shell/sheet-shortcut";
+import { ShellSheet } from "@/components/shell/shell-sheet";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CaldavForm, IcsFeedForm, type PresetKey } from "./connect-forms";
+import { CALENDARS_PATH } from "./display";
 
-/** What a connect dialog opens: a CalDAV preset, or the ICS feed form. */
-export type ConnectTarget = { kind: "caldav"; preset: PresetKey } | { kind: "feed" };
+
+/** The three ways to connect a calendar, the sheet's "How". */
+export type ConnectHow = "caldav" | "signin" | "feed";
 
 type ConnectContextValue = {
-  open: (target: ConnectTarget) => void;
-  /** Message of the last successful connect, shown at the top of the page. */
+  /** Message of the last successful connect, shown under the bars. */
   message: string | null;
+  /** A connect worked: say so and close the sheet, so the refreshed list behind it can be read. */
+  connected: (message: string) => void;
 };
 
 const ConnectContext = createContext<ConnectContextValue | null>(null);
 
-export function useConnect(): ConnectContextValue {
+function useConnect(): ConnectContextValue {
   const value = useContext(ConnectContext);
   if (!value) throw new Error("useConnect must be used inside <ConnectProvider>");
   return value;
 }
 
-/** Owns the connect dialog, so tiles and "Reconnect" buttons anywhere on the page can open it. */
+/** Holds the last connect's message across the sheet closing. */
 export function ConnectProvider({ children }: { children: ReactNode }) {
-  const [target, setTarget] = useState<ConnectTarget | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const open = useCallback((next: ConnectTarget) => {
-    setMessage(null);
-    setTarget(next);
-  }, []);
-  // Closing the dialog on success lets the refreshed list (behind it) take focus and be read.
-  const connected = useCallback((text: string) => {
-    setMessage(text);
-    setTarget(null);
-  }, []);
-  const value = useMemo(() => ({ open, message }), [open, message]);
-
-  return (
-    <ConnectContext.Provider value={value}>
-      {children}
-      <Dialog open={target !== null} onOpenChange={(isOpen) => !isOpen && setTarget(null)}>
-        <DialogContent className="sm:max-w-md">
-          {target?.kind === "caldav" && (
-            <>
-              <DialogHeader>
-                <DialogTitle>Connect a CalDAV calendar</DialogTitle>
-                <DialogDescription>
-                  iCloud, Fastmail, Nextcloud or any CalDAV server. Busy times block your slots; bookings are written
-                  back.
-                </DialogDescription>
-              </DialogHeader>
-              <CaldavForm key={target.preset} initialPreset={target.preset} onConnected={connected} />
-            </>
-          )}
-          {target?.kind === "feed" && (
-            <>
-              <DialogHeader>
-                <DialogTitle>Add a calendar feed</DialogTitle>
-                <DialogDescription>
-                  Any ICS or webcal link. Read-only: its events block your availability.
-                </DialogDescription>
-              </DialogHeader>
-              <IcsFeedForm onConnected={connected} />
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
-    </ConnectContext.Provider>
+  const router = useRouter();
+  const connected = useCallback(
+    (text: string) => {
+      setMessage(text);
+      router.replace(CALENDARS_PATH, { scroll: false });
+    },
+    [router],
   );
+  const value = useMemo(() => ({ message, connected }), [message, connected]);
+  return <ConnectContext.Provider value={value}>{children}</ConnectContext.Provider>;
 }
 
 /** Success message of the last connect ("Calendar connected.", "Feed added."). */
@@ -92,92 +56,81 @@ export function ConnectStatus() {
   );
 }
 
-export const logoClass =
-  "flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-muted text-[13px] font-semibold text-foreground";
-export const tileClass =
-  "flex min-h-11 flex-col items-start gap-2 rounded-[12px] border border-border bg-card p-4 text-left text-foreground outline-none transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50";
+export const logoClass = "flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-semibold text-foreground";
 
-const TILES: { label: string; hint: string; mark: ReactNode; target: ConnectTarget }[] = [
-  { label: "iCloud", hint: "App-specific password", mark: "iC", target: { kind: "caldav", preset: "icloud" } },
-  { label: "Fastmail", hint: "CalDAV", mark: "Fm", target: { kind: "caldav", preset: "fastmail" } },
-  { label: "Nextcloud", hint: "CalDAV", mark: "Nc", target: { kind: "caldav", preset: "nextcloud" } },
-  { label: "Other CalDAV", hint: "Any server URL", mark: "Dv", target: { kind: "caldav", preset: "other" } },
-  {
-    label: "Calendar feed",
-    hint: "ICS link, read-only",
-    mark: <Rss className="size-[18px]" aria-hidden />,
-    target: { kind: "feed" },
-  },
-];
+export type SignInTile = { id: string; name: string; mark: string };
 
-function TileBody({ label, hint, mark }: { label: string; hint: string; mark: ReactNode }) {
+const FORM_ID = "connect-calendar-form";
+
+/** Providers that sign in through their own page: pick one, and the footer's Connect goes there. */
+function SignInForm({ tiles, hints }: { tiles: SignInTile[]; hints: { id: string; name: string; hint: string }[] }) {
+  const [picked, setPicked] = useState(tiles[0]?.id ?? "");
   return (
-    <>
-      <span className={logoClass} aria-hidden>
-        {mark}
-      </span>
-      <span className="text-sm font-medium">{label}</span>
-      <span className="text-xs text-muted-foreground">{hint}</span>
-    </>
+    <form id={FORM_ID} method="get" action={picked ? `/api/integrations/${picked}/connect` : undefined} className="flex flex-col gap-3">
+      {tiles.length === 0 ? (
+        <p className="text-xs text-muted-foreground">No sign-in providers are set up on this instance. Use CalDAV or a .ics feed.</p>
+      ) : (
+        <RadioGroup value={picked} onValueChange={setPicked} aria-label="Sign in with" className="gap-2">
+          {tiles.map((tile) => (
+            <label key={tile.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border bg-card p-3 text-sm">
+              <RadioGroupItem value={tile.id} aria-label={`Connect ${tile.name}`} />
+              <span className={logoClass} aria-hidden>
+                {tile.mark}
+              </span>
+              <span className="font-medium">{tile.name}</span>
+            </label>
+          ))}
+        </RadioGroup>
+      )}
+      {hints.map((h) => (
+        <p key={h.id} className="text-xs text-muted-foreground">
+          <strong>{h.name}</strong> is hidden because it isn&apos;t configured. {h.hint}
+        </p>
+      ))}
+    </form>
   );
 }
 
-type OAuthTile = { id: string; name: string; mark: string };
-
-/** The header's "Connect a calendar" button: the same choices as the tiles, one click away. */
-export function ConnectMenu({ oauth }: { oauth: OAuthTile[] }) {
-  const { open } = useConnect();
+/** `?sheet=connect`: choose how, fill that way's fields, Connect in the footer. */
+export function ConnectSheet({ how: initialHow, preset, signIn, hints }: { how: ConnectHow; preset: PresetKey; signIn: SignInTile[]; hints: { id: string; name: string; hint: string }[] }) {
+  const { connected } = useConnect();
+  const [how, setHow] = useState<ConnectHow>(initialHow);
   return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button className={HEADER_BUTTON_CLASS}>
-          <Plus aria-hidden />
-          Connect a calendar
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        {oauth.map((provider) => (
-          <DropdownMenuItem key={provider.id} asChild>
-            <a href={`/api/integrations/${provider.id}/connect`}>{provider.name}</a>
-          </DropdownMenuItem>
-        ))}
-        {oauth.length > 0 && <DropdownMenuSeparator />}
-        {TILES.map((tile) => (
-          <DropdownMenuItem key={tile.label} onSelect={() => open(tile.target)}>
-            {tile.label}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/** The "Connect another calendar" tiles: OAuth providers link out, the rest open a dialog. */
-export function ConnectTiles({ oauth }: { oauth: OAuthTile[] }) {
-  const { open } = useConnect();
-  return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-      {oauth.map((provider) => (
-        <a
-          key={provider.id}
-          href={`/api/integrations/${provider.id}/connect`}
-          aria-label={`Connect ${provider.name}`}
-          className={tileClass}
-        >
-          <TileBody label={provider.name} hint="Sign in" mark={provider.mark} />
-        </a>
-      ))}
-      {TILES.map((tile) => (
-        <button
-          key={tile.label}
-          type="button"
-          aria-haspopup="dialog"
-          onClick={() => open(tile.target)}
-          className={tileClass}
-        >
-          <TileBody {...tile} />
-        </button>
-      ))}
-    </div>
+    <ShellSheet
+      icon={Calendar}
+      title="Connect a calendar"
+      closeHref={CALENDARS_PATH}
+      footer={{ action: <SheetAction form={FORM_ID}>Connect</SheetAction> }}
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1.5">
+          <span id="connect-how" className="text-xs font-medium text-muted-foreground">
+            How
+          </span>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            spacing={0}
+            value={how}
+            onValueChange={(next) => next && setHow(next as ConnectHow)}
+            aria-labelledby="connect-how"
+            className="w-full"
+          >
+            <ToggleGroupItem value="caldav" className="flex-1">
+              CalDAV
+            </ToggleGroupItem>
+            <ToggleGroupItem value="signin" className="flex-1">
+              Sign in
+            </ToggleGroupItem>
+            <ToggleGroupItem value="feed" className="flex-1">
+              .ics feed
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </div>
+        {how === "caldav" && <CaldavForm key={preset} id={FORM_ID} initialPreset={preset} onConnected={connected} />}
+        {how === "signin" && <SignInForm tiles={signIn} hints={hints} />}
+        {how === "feed" && <IcsFeedForm id={FORM_ID} onConnected={connected} />}
+      </div>
+    </ShellSheet>
   );
 }

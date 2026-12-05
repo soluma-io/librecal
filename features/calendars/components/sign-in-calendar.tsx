@@ -6,35 +6,40 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { authClient } from "@/lib/auth/client";
 import { OIDC_PROVIDER_ID } from "@/lib/auth/oidc";
-import { cn } from "@/lib/cn";
 import { turnOnCalendarFromSignInAction } from "../server/actions";
 import { logoClass } from "./connect-section";
+import { CALENDARS_PATH } from "./display";
 
 /** Back here after the provider; `connected=oidc_caldav` tells the page the sign-in went through. */
-const AFTER_SIGN_IN = "/settings/calendars?connected=oidc_caldav";
+const AFTER_SIGN_IN = `${CALENDARS_PATH}?connected=oidc_caldav`;
 
 /**
  * Calendars from the sign-in provider (INT-017) connect when the person signs in, so connecting
  * or reconnecting them means signing in again. `turnOn` first undoes an earlier removal.
  */
-export function SignInAgainButton({ label, turnOn = false, className }: { label: string; turnOn?: boolean; className?: string }) {
+export function useSignInAgain(turnOn = false) {
   const [pending, startTransition] = useTransition();
   const [failed, setFailed] = useState(false);
-  const signIn = () =>
+  const run = () =>
     startTransition(async () => {
       setFailed(false);
       try {
         if (turnOn) await turnOnCalendarFromSignInAction();
         // Provider errors come back as ?error= on this page.
-        const { error } = await authClient.signIn.social({ provider: OIDC_PROVIDER_ID, callbackURL: AFTER_SIGN_IN, errorCallbackURL: "/settings/calendars" });
+        const { error } = await authClient.signIn.social({ provider: OIDC_PROVIDER_ID, callbackURL: AFTER_SIGN_IN, errorCallbackURL: CALENDARS_PATH });
         if (error) setFailed(true);
       } catch {
         setFailed(true);
       }
     });
+  return { pending, failed, run };
+}
+
+export function SignInAgainButton({ label, turnOn = false }: { label: string; turnOn?: boolean }) {
+  const { pending, failed, run } = useSignInAgain(turnOn);
   return (
     <span className="flex flex-col items-end gap-1">
-      <Button type="button" disabled={pending} onClick={signIn} className={cn("h-9 rounded-md px-3.5 text-[13px]", className)}>
+      <Button type="button" variant="outline" size="bar" disabled={pending} onClick={run}>
         {pending && <Spinner />}
         {label}
       </Button>
@@ -54,15 +59,15 @@ export function SignInAgainButton({ label, turnOn = false, className }: { label:
 export function SignInCalendarCard({ name, offer }: { name: string; offer: "off" | "not_connected" }) {
   const title = `${name} calendar`;
   return (
-    <section aria-labelledby="sign-in-calendar" className="flex flex-wrap items-center gap-x-3.5 gap-y-2 rounded-[12px] border border-border bg-card p-4 md:px-5 md:py-[18px]">
+    <section aria-labelledby="sign-in-calendar" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card p-3">
       <span className={logoClass} aria-hidden>
         {name.slice(0, 2)}
       </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <h2 id="sign-in-calendar" className="truncate text-base font-semibold">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <h2 id="sign-in-calendar" className="truncate text-sm font-semibold">
           {title}
         </h2>
-        <span className="text-[13px] text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           {offer === "off"
             ? `Turned off: signing in with ${name} doesn't connect it. Turn it on to sign in again and connect its calendars.`
             : `Not connected. Sign in with ${name} again to connect its calendars.`}

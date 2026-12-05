@@ -3,7 +3,6 @@
 import { useActionState, useState } from "react";
 import { FormField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
@@ -13,7 +12,7 @@ import { connectCaldavAction, connectIcsAction } from "../server/actions";
 
 export type PresetKey = keyof typeof CALDAV_PRESETS;
 
-/** Called after a successful connect with the action's message (e.g. to close a dialog). */
+/** Called after a successful connect with the action's message (e.g. to close the sheet). */
 type OnConnected = (message: string) => void;
 
 /** Wraps a connect action so `onConnected` runs, inside the same transition, once it succeeds. */
@@ -28,8 +27,6 @@ function notifying(
   };
 }
 
-const FIELD_CLASS = "h-10 rounded-md";
-
 function StatusAlert({ state }: { state: ActionState }) {
   if (!state.message) return null;
   return (
@@ -39,7 +36,18 @@ function StatusAlert({ state }: { state: ActionState }) {
   );
 }
 
-export function CaldavForm({ initialPreset = "icloud", onConnected }: { initialPreset?: PresetKey; onConnected?: OnConnected }) {
+function Pending({ pending, text }: { pending: boolean; text: string }) {
+  if (!pending) return null;
+  return (
+    <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
+      <Spinner />
+      {text}
+    </p>
+  );
+}
+
+/** The sheet's footer action submits these forms through `id`; they carry no button of their own. */
+export function CaldavForm({ id, initialPreset = "icloud", onConnected }: { id: string; initialPreset?: PresetKey; onConnected?: OnConnected }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(notifying(connectCaldavAction, onConnected), idle);
   const [preset, setPreset] = useState<PresetKey>(initialPreset);
   const [serverUrl, setServerUrl] = useState<string>(CALDAV_PRESETS[initialPreset].serverUrl);
@@ -57,7 +65,7 @@ export function CaldavForm({ initialPreset = "icloud", onConnected }: { initialP
             setServerUrl(CALDAV_PRESETS[next].serverUrl);
           }}
         >
-          <SelectTrigger id="caldav-preset" className="w-full rounded-md data-[size=default]:h-10">
+          <SelectTrigger id="caldav-preset" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -70,38 +78,32 @@ export function CaldavForm({ initialPreset = "icloud", onConnected }: { initialP
         </Select>
       </FormField>
       <p className="text-xs text-muted-foreground">{CALDAV_PRESETS[preset].help}</p>
-      <form action={action} className="flex flex-col gap-3">
+      <form id={id} action={action} className="flex flex-col gap-3">
         <FormField label="Server URL" htmlFor="caldav-url" error={errors.serverUrl}>
-          <Input id="caldav-url" name="serverUrl" type="url" required value={serverUrl} onChange={(e) => setServerUrl(e.target.value)} className={FIELD_CLASS} />
+          <Input id="caldav-url" name="serverUrl" type="url" required value={serverUrl} onChange={(e) => setServerUrl(e.target.value)} />
         </FormField>
         <FormField label="Username" htmlFor="caldav-username" error={errors.username}>
-          <Input id="caldav-username" name="username" autoComplete="username" required className={FIELD_CLASS} />
+          <Input id="caldav-username" name="username" autoComplete="username" required />
         </FormField>
         <FormField label="Password" htmlFor="caldav-password" error={errors.password} hint="Use an app-specific password where your provider offers one.">
-          <Input id="caldav-password" name="password" type="password" autoComplete="current-password" required className={FIELD_CLASS} />
+          <Input id="caldav-password" name="password" type="password" autoComplete="current-password" required />
         </FormField>
         <StatusAlert state={state} />
-        <Button type="submit" disabled={pending} className="h-10 self-start rounded-md px-4">
-          {pending && <Spinner />}
-          {pending ? "Connecting…" : "Connect CalDAV"}
-        </Button>
+        <Pending pending={pending} text="Connecting…" />
       </form>
     </div>
   );
 }
 
-export function IcsFeedForm({ onConnected }: { onConnected?: OnConnected }) {
+export function IcsFeedForm({ id, onConnected }: { id: string; onConnected?: OnConnected }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(notifying(connectIcsAction, onConnected), idle);
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <form id={id} action={action} className="flex flex-col gap-3">
       <FormField label="Calendar feed URL (.ics)" htmlFor="ics-url" error={state.fieldErrors?.url} hint="Read-only: its events block your availability, nothing is written back.">
-        <Input id="ics-url" name="url" type="text" inputMode="url" placeholder="https://… or webcal://…" required className={FIELD_CLASS} />
+        <Input id="ics-url" name="url" type="text" inputMode="url" placeholder="https://… or webcal://…" required />
       </FormField>
       <StatusAlert state={state} />
-      <Button type="submit" disabled={pending} className="h-10 self-start rounded-md px-4">
-        {pending && <Spinner />}
-        {pending ? "Adding…" : "Add feed"}
-      </Button>
+      <Pending pending={pending} text="Adding…" />
     </form>
   );
 }

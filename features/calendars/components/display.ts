@@ -59,3 +59,14 @@ export function calendarsSummary(connections: readonly ConnectionView[]): Calend
 }
 
 export const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** How a connection was made, for the "<name> (<kind>) needs attention" line. */
+export function connectionKind(conn: Pick<ConnectionView, "provider" | "viaSignIn">): string {
+  if (conn.viaSignIn) return "single sign-on";
+  if (conn.provider === "caldav") return "CalDAV";
+  if (conn.provider === "ics_feed") return "feed";
+  return "account";
+}
+
+/** The Calendars page. */
+export const CALENDARS_PATH = "/settings/calendars";

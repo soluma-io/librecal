@@ -1,17 +1,24 @@
+import { Plus } from "lucide-react";
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
-import { PAGE_CLASS, PageHeader } from "@/components/page-header";
+import Link from "next/link";
+import { TopBarMenu } from "@/components/overflow-menu";
+import { Banner } from "@/components/banner";
+import { BarLabel, PageHeader } from "@/components/page-header";
+import { ShellView } from "@/components/shell/shell-view";
+import { StatTile } from "@/components/stat-tile";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { getDb } from "@/db/client";
 import { CalendarAccounts } from "@/features/calendars/components/calendar-accounts";
-import { ConnectMenu, ConnectProvider, ConnectStatus, ConnectTiles } from "@/features/calendars/components/connect-section";
-import { calendarsSummary, plural } from "@/features/calendars/components/display";
+import { ConnectProvider, ConnectSheet, type ConnectHow, ConnectStatus } from "@/features/calendars/components/connect-section";
+import { accountDisplay, CALENDARS_PATH, calendarsSummary, connectionKind, plural } from "@/features/calendars/components/display";
 import { SignInCalendarCard, SignInConnectingNotice } from "@/features/calendars/components/sign-in-calendar";
 import { listConnections } from "@/features/calendars/server/connections";
 import { calendarFromSignInOffer } from "@/features/calendars/server/sign-in";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
+import { CALDAV_PRESETS } from "@/lib/integrations/caldav-presets";
 import { listProviders } from "@/lib/integrations/registry";
 
 export const metadata: Metadata = { title: "Calendars" };
@@ -26,14 +33,8 @@ const ERRORS: Record<string, string> = {
 
 const OAUTH_MARKS: Record<string, string> = { google: "G", microsoft: "Ms", zoom: "Zm" };
 
-function SummaryTile({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1 rounded-[12px] border border-border bg-card px-4 py-3.5 md:px-5 md:py-4">
-      <span className="text-[13px] text-muted-foreground">{label}</span>
-      <span className="flex min-w-0 items-center gap-2 text-[15px] font-semibold">{children}</span>
-    </div>
-  );
-}
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+const HOWS: ConnectHow[] = ["caldav", "signin", "feed"];
 
 export default async function CalendarsPage({ searchParams }: PageProps<"/settings/calendars">) {
   const user = await requireUser();
@@ -49,15 +50,48 @@ export default async function CalendarsPage({ searchParams }: PageProps<"/settin
   const oauthTiles = oauthProviders
     .filter(({ configured }) => configured)
     .map(({ provider }) => ({ id: provider.id, name: provider.name, mark: OAUTH_MARKS[provider.id] ?? provider.name.slice(0, 2) }));
+  const hints = isAdmin
+    ? oauthProviders.filter(({ configured }) => !configured).map(({ provider }) => ({ id: provider.id, name: provider.name, hint: provider.configureHint ?? "" }))
+    : [];
+  const how = HOWS.find((h) => h === one(params.how)) ?? "caldav";
+  const presetParam = one(params.preset);
+  const preset = presetParam && presetParam in CALDAV_PRESETS ? (presetParam as keyof typeof CALDAV_PRESETS) : "icloud";
+  const broken = connections.filter((c) => c.invalid);
 
   return (
     <ConnectProvider>
-      <div className={PAGE_CLASS}>
+      <ShellView sheet={one(params.sheet) === "connect" && <ConnectSheet how={how} preset={preset} signIn={oauthTiles} hints={hints} />}>
         <PageHeader
+          icon="calendars"
           title="Calendars"
-          description="Busy times in these calendars block your slots, and new bookings are written to one of them."
-          actions={<ConnectMenu oauth={oauthTiles} />}
+          actions={
+            <>
+              <Button size="bar" asChild>
+                <Link href={`${CALENDARS_PATH}?sheet=connect`} scroll={false}>
+                  <Plus aria-hidden />
+                  <BarLabel>Connect calendar</BarLabel>
+                </Link>
+              </Button>
+              <TopBarMenu>
+                <DropdownMenuItem asChild>
+                  <Link href={`${CALENDARS_PATH}?sheet=connect&how=caldav`} scroll={false}>
+                    Connect with CalDAV
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href={`${CALENDARS_PATH}?sheet=connect&how=feed`} scroll={false}>
+                    Add a calendar feed
+                  </Link>
+                </DropdownMenuItem>
+              </TopBarMenu>
+            </>
+          }
         />
+        {broken.map((conn) => (
+          <Banner key={conn.id} tone="attention" title={`${accountDisplay(conn).title} (${connectionKind(conn)}) needs attention.`}>
+            {(conn.lastError ?? "The connection stopped working").replace(/\.+$/, "")}. Bookings are not checked against it.
+          </Banner>
+        ))}
         {backFromSignIn && <SignInConnectingNotice name={signInName} connected={connections.some((c) => c.viaSignIn)} />}
         {typeof params.connected === "string" && !backFromSignIn && (
           <Alert variant="success">
@@ -66,48 +100,31 @@ export default async function CalendarsPage({ searchParams }: PageProps<"/settin
         )}
         {typeof params.error === "string" && (
           <Alert variant="destructive">
-            <AlertDescription>{ERRORS[params.error] ?? "Something went wrong."}</AlertDescription>
+            <AlertDescription>{ERRORS[params.error as string] ?? "Something went wrong."}</AlertDescription>
           </Alert>
         )}
         <ConnectStatus />
 
         {connections.length === 0 ? (
-          <div className="rounded-[12px] border border-border bg-card p-5 text-sm text-muted-foreground">
-            No calendars connected yet. Connect one below so its busy times block your slots.
-          </div>
+          <p className="text-sm text-muted-foreground">No calendars connected yet. Use Connect calendar so its busy times block your slots.</p>
         ) : (
           <>
-            <section aria-label="Summary" className="grid gap-2.5 sm:grid-cols-3 md:gap-4">
-              <SummaryTile label="Checked for conflicts">{plural(summary.checked, "calendar")}</SummaryTile>
-              <SummaryTile label="New bookings go to">
-                {summary.destination ? <span className="truncate">{summary.destination}</span> : <span className="text-muted-foreground">Not set</span>}
-              </SummaryTile>
-              <SummaryTile label="Connections">
-                {summary.connections}
-                {summary.needsAttention > 0 && <Badge variant="warning">{summary.needsAttention} needs attention</Badge>}
-              </SummaryTile>
+            <section aria-label="Summary" className="grid grid-cols-3 gap-3">
+              <StatTile label="Checked for conflicts" value={plural(summary.checked, "calendar")} />
+              <StatTile
+                label="New bookings go to"
+                value={summary.destination ? <span className="block truncate">{summary.destination}</span> : <span className="text-muted-foreground">Not set</span>}
+              />
+              <StatTile label="Connections" value={summary.connections}>
+                {summary.needsAttention > 0 && `${summary.needsAttention} needs attention`}
+              </StatTile>
             </section>
             <CalendarAccounts connections={connections} oauthProviders={oauthProviders.map(({ provider }) => provider.id)} />
           </>
         )}
 
         {signInOffer && <SignInCalendarCard name={signInName} offer={signInOffer} />}
-
-        <section id="connect" aria-labelledby="connect-title" className="flex scroll-mt-6 flex-col gap-3">
-          <h2 id="connect-title" className="text-base font-semibold">
-            {connections.length === 0 ? "Connect a calendar" : "Connect another calendar"}
-          </h2>
-          <ConnectTiles oauth={oauthTiles} />
-          {isAdmin &&
-            oauthProviders
-              .filter(({ configured }) => !configured)
-              .map(({ provider }) => (
-                <p key={provider.id} className="text-xs text-muted-foreground">
-                  <strong>{provider.name}</strong> is hidden because it isn&apos;t configured. {provider.configureHint}
-                </p>
-              ))}
-        </section>
-      </div>
+      </ShellView>
     </ConnectProvider>
   );
 }
