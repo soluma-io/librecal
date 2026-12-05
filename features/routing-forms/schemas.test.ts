@@ -164,3 +164,30 @@ describe("rawAnswersFromParams", () => {
     expect(rawAnswersFromParams(fields, { name: "", tags: undefined })).toEqual({});
   });
 });
+
+describe("rule hostFilter (RTE-007)", () => {
+  const hostFilter = (fieldKey = "size") => ({
+    filter: { match: "all", conditions: [{ attributeId: "region", operator: "in", value: { kind: "field", fieldKey } }] },
+  });
+  const rule = (patch: Record<string, unknown> = {}) => ({
+    id: "r1",
+    match: "all",
+    conditions: [{ field: "size", operator: "equals", value: ["a"] }],
+    action: { kind: "event_type", eventTypeId: "et1" },
+    ...patch,
+  });
+  it("refuses a hostFilter on an external_url rule", () => {
+    expect(issues(form({ rules: [rule({ action: { kind: "external_url", url: "https://example.com" }, hostFilter: hostFilter() })] }))).not.toEqual([]);
+  });
+  it("refuses a field source naming an unknown field", () => {
+    expect(issues(form({ rules: [rule({ hostFilter: hostFilter("nope") })] }))).not.toEqual([]);
+  });
+  it("accepts a valid hostFilter and defaults fallback and weight", () => {
+    const parsed = routingFormSchema.parse(form({ rules: [rule({ hostFilter: hostFilter() })] }));
+    expect(parsed.rules[0].hostFilter).toMatchObject({ fallback: null, weightAttributeId: null });
+  });
+  it("parses a rule without hostFilter to an object with no hostFilter key", () => {
+    const parsed = routingFormSchema.parse(form({ rules: [rule()] }));
+    expect("hostFilter" in parsed.rules[0]).toBe(false);
+  });
+});

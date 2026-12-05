@@ -16,6 +16,7 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import type { AttributeFilter } from "./attributes";
 import { user } from "./auth";
 import { connectedCalendar } from "./integrations";
 import { routingFormResponse, type RoutingOperator } from "./routing";
@@ -197,6 +198,8 @@ export const eventType = pgTable(
     requiresBookerEmailVerification: boolean("requires_booker_email_verification").notNull().default(false),
     hideOrganizerEmail: boolean("hide_organizer_email").notNull().default(false),
     rescheduleCutoffMinutes: integer("reschedule_cutoff_minutes"),
+    /** Managed templates: which team members get a child event type (ADR-0015). */
+    assigneeFilter: jsonb("assignee_filter").$type<AttributeFilter | null>(),
     splitName: boolean("split_name").notNull().default(false),
     /** Managed template: take over a member's clashing slug. */
     managedSlugTakeover: boolean("managed_slug_takeover").notNull().default(false),

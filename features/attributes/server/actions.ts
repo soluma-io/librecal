@@ -1,0 +1,105 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { getDb } from "@/db/client";
+import { TeamError } from "@/features/teams/server/access";
+import type { ActionState } from "@/lib/actions";
+import { fieldErrors } from "@/lib/actions";
+import { requireUser } from "@/lib/auth/session";
+import { MAX_ATTRIBUTE_CSV_BYTES } from "../csv";
+import { attributeInputSchema, memberValuesSchema } from "../schemas";
+import {
+  AttributeError,
+  deleteAttribute,
+  exportAttributesCsv,
+  importAttributesCsv,
+  saveAttribute,
+  setMemberAttributes,
+} from "./service";
+
+/** TEAM-022 server actions. Authentication here; the admin role is checked in the services. */
+
+const teamPath = (teamId: string) => `/teams/${teamId}`;
+
+const TEAM_MESSAGES: Partial<Record<TeamError["code"], string>> = {
+  NOT_FOUND: "This team or item no longer exists.",
+  FORBIDDEN: "Your role in this team doesn't allow that.",
+  MEMBER_NOT_FOUND: "This person is no longer a member.",
+};
+const ATTRIBUTE_MESSAGES: Record<AttributeError["code"], string> = {
+  NOT_FOUND: "This attribute no longer exists.",
+  SLUG_TAKEN: "Another attribute already uses this key.",
+  TYPE_IN_USE: "Members already have values for this attribute, so its type can't change.",
+  INVALID: "Those values don't fit the attribute.",
+};
+
+async function guard<T extends ActionState>(fn: () => Promise<T>): Promise<T | ActionState> {
+  try {
+    return await fn();
+  } catch (error) {
+    if (error instanceof TeamError) return { status: "error", message: TEAM_MESSAGES[error.code] ?? "Something went wrong." };
+    if (error instanceof AttributeError) return { status: "error", message: ATTRIBUTE_MESSAGES[error.code] };
+    throw error;
+  }
+}
+
+const invalid = (error: import("zod").ZodError): ActionState => ({
+  status: "error",
+  message: "Please fix the highlighted fields.",
+  fieldErrors: fieldErrors(error),
+});
+
+export async function saveAttributeAction(teamId: string, id: string | null, payload: unknown): Promise<ActionState> {
+  const user = await requireUser();
+  const parsed = attributeInputSchema.safeParse(payload);
+  if (!parsed.success) return invalid(parsed.error);
+  return guard(async () => {
+    await saveAttribute(getDb(), user.id, teamId, id, parsed.data);
+    revalidatePath(teamPath(teamId));
+    return { status: "success", message: "Attribute saved." };
+  });
+}
+
+export async function deleteAttributeAction(teamId: string, id: string): Promise<ActionState> {
+  const user = await requireUser();
+  return guard(async () => {
+    await deleteAttribute(getDb(), user.id, teamId, id);
+    revalidatePath(teamPath(teamId));
+    return { status: "success", message: "Attribute deleted." };
+  });
+}
+
+export async function setMemberAttributesAction(teamId: string, userId: string, payload: unknown): Promise<ActionState> {
+  const user = await requireUser();
+  const parsed = memberValuesSchema.safeParse(payload);
+  if (!parsed.success) return invalid(parsed.error);
+  return guard(async () => {
+    await setMemberAttributes(getDb(), user.id, teamId, userId, parsed.data);
+    revalidatePath(teamPath(teamId));
+    return { status: "success", message: "Attributes saved." };
+  });
+}
+
+export async function importAttributesCsvAction(teamId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { status: "error", message: "Choose a CSV file to upload." };
+  if (file.size > MAX_ATTRIBUTE_CSV_BYTES) return { status: "error", message: "The file is larger than 256 KB." };
+  const text = await file.text();
+  return guard(async () => {
+    const { updated, failed } = await importAttributesCsv(getDb(), user.id, teamId, text);
+    revalidatePath(teamPath(teamId));
+    const noun = `${updated} ${updated === 1 ? "member" : "members"}`;
+    if (failed.length === 0) return { status: "success", message: `Updated ${noun}.` };
+    const lines = failed
+      .slice(0, 10)
+      .map((f) => (f.line > 0 ? `Line ${f.line}: ${f.message}` : f.message))
+      .join(" ");
+    return { status: updated > 0 ? "success" : "error", message: `Updated ${noun}. ${failed.length} failed. ${lines}` };
+  });
+}
+
+export async function exportAttributesCsvAction(teamId: string): Promise<ActionState & { filename?: string; csv?: string }> {
+  const user = await requireUser();
+  return guard(async () => ({ status: "success" as const, ...(await exportAttributesCsv(getDb(), user.id, teamId)) }));
+}

@@ -32,11 +32,12 @@ export const insightsFilterSchema = z
     teamId: z.string().max(64).nullable().default(null),
     memberId: z.string().max(64).nullable().default(null),
     eventTypeId: z.string().max(64).nullable().default(null),
+    formId: z.string().max(64).nullable().default(null),
   })
   .refine((f) => f.from <= f.to, { message: "from must not be after to", path: ["to"] })
   .refine((f) => f.from > f.to || spanOk(f.from, f.to), { message: `At most ${MAX_RANGE_DAYS} days`, path: ["to"] });
 
 export type InsightsFilter = z.infer<typeof insightsFilterSchema>;
 
-export const INSIGHTS_KINDS = ["kpis", "over-time", "members", "event-types", "busiest", "cancellations"] as const;
+export const INSIGHTS_KINDS = ["kpis", "over-time", "members", "event-types", "busiest", "cancellations", "routing-forms", "routing-routes", "routing-hosts"] as const;
 export type InsightsKind = (typeof INSIGHTS_KINDS)[number];

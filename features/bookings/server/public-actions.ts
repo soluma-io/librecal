@@ -4,12 +4,13 @@ import { eq, sql } from "drizzle-orm";
 import { headers } from "next/headers";
 import { fromDrizzle } from "pg-boss";
 import { getDb, type Tx } from "@/db/client";
-import { booking, routingFormResponse } from "@/db/schema";
+import { booking } from "@/db/schema";
 import { fieldErrors } from "@/lib/actions";
 import { clientIp, overLimit } from "@/lib/security/public-limits";
 import { externalBusyFor } from "@/features/calendars/server/runtime";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
+import { logger } from "@/lib/logger";
 import { enqueue } from "@/lib/jobs/enqueue";
 import { sealEmail } from "@/lib/jobs/queues";
 import { tokenMatches } from "@/lib/ids";
@@ -25,6 +26,7 @@ import { isUsablePrivateLink } from "@/features/event-types/server/private-links
 import { cancelSeat, findSeat } from "./decisions";
 import { buildBookingEmails } from "./notifications";
 import { BookingFailure, cancelByAttendee, cancelSeriesByAttendee, createBooking, findBookingById, holdSlot } from "./service";
+import { narrowToRouted, routedHostsFor, routingResponseFor } from "./routed-hosts";
 import { resolveBookingTarget, type TargetKey } from "./targets";
 
 /**
@@ -59,16 +61,6 @@ async function resolve(key: TargetKey) {
   const db = getDb();
   const target = await resolveBookingTarget(db, key);
   return target ? { db, target, host: target.host, eventType: target.eventType } : null;
-}
-
-/** RTE-004: only a response that routed to this very event type is linked to the booking. */
-async function routingResponseFor(db: ReturnType<typeof getDb>, id: string | undefined, eventTypeId: string): Promise<string | null> {
-  if (!id) return null;
-  const [row] = await db.select({ action: routingFormResponse.action }).from(routingFormResponse).where(eq(routingFormResponse.id, id));
-  if (row?.action.kind !== "event_type" || row.action.eventTypeId !== eventTypeId) return null;
-  // One response leads to one booking: a shared or replayed URL doesn't attach it again.
-  const [used] = await db.select({ id: booking.id }).from(booking).where(eq(booking.routingFormResponseId, id)).limit(1);
-  return used ? null : id;
 }
 
 export async function holdSlotAction(raw: unknown): Promise<PublicResult> {
@@ -167,7 +159,13 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
   }
   const target = await resolve(input);
   if (!target) return { ok: false, message: "This booking page is not available." };
-  const teamHosts = target.target.hosts;
+  // RTE-007: a routed response narrows the pool to the members its route chose (after TEAM-018, before sticky).
+  const routed = target.target.hosts ? await routedHostsFor(target.db, input.routing, target.eventType.id) : null;
+  let teamHosts = target.target.hosts;
+  if (teamHosts && routed) {
+    teamHosts = narrowToRouted(teamHosts, routed.hosts);
+    if (teamHosts === target.target.hosts) logger.warn("routing.routed_hosts_gone", { responseId: routed.responseId, eventTypeId: target.eventType.id });
+  }
   const answers = validateAnswers(target.eventType.questions, input.responses);
   if (!answers.ok) return answers.result;
   // EVT-009: a split name field asks for both parts and stores them next to the joined name.
