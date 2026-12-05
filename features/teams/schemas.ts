@@ -62,6 +62,8 @@ export const hostsSchema = z
     assignAll: z.boolean().default(false),
     /** TEAM-012: a round-robin reschedule keeps the current organizer. */
     rescheduleWithSameHost: z.boolean().default(false),
+    /** TEAM-018: a collective link may be narrowed with `?hosts=` (collective only). */
+    allowSelectiveHosts: z.boolean().default(false),
     /** TEAM-015: distribution options. */
     ordering: z.enum(["weighted_load", "priority_first"]).default("weighted_load"),
     weightsEnabled: z.boolean().default(true),

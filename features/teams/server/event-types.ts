@@ -199,6 +199,7 @@ export async function setHosts(
         roundRobinWindowDays: input.roundRobinWindowDays,
         assignAllTeamMembers: Boolean(input.assignAll),
         rescheduleWithSameHost: Boolean(input.rescheduleWithSameHost),
+        ...(input.allowSelectiveHosts !== undefined && { allowSelectiveHosts: collective && input.allowSelectiveHosts }),
         ...(input.ordering && { roundRobinOrdering: input.ordering }),
         ...(input.weightsEnabled !== undefined && { roundRobinWeightsEnabled: input.weightsEnabled }),
         ...(input.reset && { roundRobinReset: input.reset }),
