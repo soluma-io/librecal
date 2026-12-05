@@ -78,16 +78,21 @@ jobs:
     env:
       DATABASE_URL: postgres://opencal:opencal@localhost:5432/opencal
       APP_URL: http://localhost:3000
-      AUTH_SECRET: ci-only-auth-secret-not-for-production-000
-      ENCRYPTION_KEY: "wf4VEfVRw5jOoe4gJWTyJ27alTQsUbsJRnZrH1Vwqqc=" # CI-only, not a secret
       SMTP_HOST: localhost
       SMTP_PORT: "1025"
       SMTP_FROM: LibreCal <no-reply@localhost>
       WORKER_MODE: inline
       E2E_BASE_URL: http://localhost:3000
       ALLOW_PRIVATE_NETWORK_INTEGRATIONS: "true"
-      METRICS_TOKEN: ci-metrics-token-0123456789
     steps:
+      # Throwaway secrets, generated per run so no key-shaped literal lives in the repo.
+      - name: Generate CI-only secrets
+        run: |
+          for name in AUTH_SECRET ENCRYPTION_KEY METRICS_TOKEN; do
+            value="$(openssl rand -base64 32)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
