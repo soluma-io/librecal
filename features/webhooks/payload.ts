@@ -15,6 +15,8 @@ export const WEBHOOK_TRIGGERS = [
   "BOOKING_CANCELLED",
   "BOOKING_RESCHEDULED",
   "BOOKING_REJECTED",
+  /** A round-robin booking moved to another host (TEAM-011). */
+  "BOOKING_REASSIGNED",
   "BOOKING_NO_SHOW_UPDATED",
   "MEETING_ENDED",
   /** Reserved (payments, M5). */
@@ -34,6 +36,7 @@ export const SUBSCRIBABLE_TRIGGERS = [
   "BOOKING_CANCELLED",
   "BOOKING_RESCHEDULED",
   "BOOKING_REJECTED",
+  "BOOKING_REASSIGNED",
   "BOOKING_NO_SHOW_UPDATED",
   "MEETING_ENDED",
   "FORM_SUBMITTED",
@@ -47,6 +50,7 @@ export const TRIGGER_LABELS: Record<SubscribableTrigger, string> = {
   BOOKING_CANCELLED: "Booking cancelled",
   BOOKING_RESCHEDULED: "Booking rescheduled",
   BOOKING_REJECTED: "Booking rejected",
+  BOOKING_REASSIGNED: "Booking reassigned",
   BOOKING_NO_SHOW_UPDATED: "No-show updated",
   MEETING_ENDED: "Meeting ended",
   FORM_SUBMITTED: "Routing form submitted",
@@ -80,6 +84,8 @@ export const webhookBookingSchema = z.object({
   rescheduledFromUid: z.string().optional(),
   cancellation: z.object({ by: z.enum(["attendee", "host", "system"]).nullable(), reason: z.string().nullable() }).optional(),
   rejectionReason: z.string().optional(),
+  /** BOOKING_REASSIGNED: the host who handed the booking over. */
+  previousOrganizer: z.object({ id: z.string(), name: z.string(), email: z.string() }).optional(),
 });
 
 export type WebhookBooking = z.infer<typeof webhookBookingSchema>;
@@ -119,7 +125,7 @@ export type FormSubmittedPayload = z.infer<typeof formSubmittedPayloadSchema>;
 export type PingPayload = z.infer<typeof pingPayloadSchema>;
 
 /** Extra facts not in `BookingDetails` (looked up by the emitter). */
-export type BookingPayloadExtras = { rescheduledFromUid?: string };
+export type BookingPayloadExtras = { rescheduledFromUid?: string; previousOrganizer?: { id: string; name: string; email: string } };
 
 /** Builds the `payload` object for a booking trigger. Pure: no I/O, no secrets. */
 export function buildBookingPayload(details: BookingDetails, extras: BookingPayloadExtras = {}): BookingPayload {
@@ -147,6 +153,7 @@ export function buildBookingPayload(details: BookingDetails, extras: BookingPayl
     })),
     ...(extras.rescheduledFromUid ? { rescheduledFromUid: extras.rescheduledFromUid } : {}),
     ...(b.status === "cancelled" ? { cancellation: { by: b.cancelledBy ?? null, reason: b.cancellationReason ?? null } } : {}),
+    ...(extras.previousOrganizer ? { previousOrganizer: extras.previousOrganizer } : {}),
     ...(b.status === "rejected" && b.rejectionReason ? { rejectionReason: b.rejectionReason } : {}),
   };
   return bookingPayloadSchema.parse({ booking });

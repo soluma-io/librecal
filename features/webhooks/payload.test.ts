@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BookingDetails } from "@/features/bookings/server/service";
-import { buildBookingPayload, buildEnvelope, webhookEnvelopeSchema } from "./payload";
+import { buildBookingPayload, buildEnvelope, SUBSCRIBABLE_TRIGGERS, webhookEnvelopeSchema } from "./payload";
 
 const start = new Date("2026-10-05T10:00:00Z");
 const end = new Date("2026-10-05T10:30:00Z");
@@ -112,5 +112,16 @@ describe("buildBookingPayload (API-005)", () => {
     expect(envelope).toMatchObject({ version: 1, id: "d1", trigger: "BOOKING_CREATED", createdAt: "2026-10-05T10:00:00.000Z" });
     expect(webhookEnvelopeSchema.parse(JSON.parse(JSON.stringify(envelope)))).toEqual(envelope);
     expect(buildEnvelope({ id: "d2", trigger: "PING", createdAt: start, payload: { ping: true, webhookId: "w1" } }).payload).toEqual({ ping: true, webhookId: "w1" });
+  });
+});
+
+describe("BOOKING_REASSIGNED", () => {
+  it("is subscribable and carries the previous organizer", () => {
+    expect(SUBSCRIBABLE_TRIGGERS).toContain("BOOKING_REASSIGNED");
+    const payload = buildBookingPayload(details(), { previousOrganizer: { id: "u0", name: "Bo", email: "bo@example.com" } });
+    expect(payload.booking.previousOrganizer).toEqual({ id: "u0", name: "Bo", email: "bo@example.com" });
+    const envelope = buildEnvelope({ id: "d1", trigger: "BOOKING_REASSIGNED", createdAt: start, payload });
+    expect(webhookEnvelopeSchema.parse(JSON.parse(JSON.stringify(envelope)))).toEqual(envelope);
+    expect(buildBookingPayload(details()).booking).not.toHaveProperty("previousOrganizer");
   });
 });

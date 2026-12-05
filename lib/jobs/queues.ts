@@ -166,6 +166,8 @@ export const bookingProcessPayload = z.object({
   seatJoined: z.boolean().optional(),
   /** Recurring series (EVT-013): `bookingId` is the first occurrence. */
   seriesId: z.string().max(64).optional(),
+  /** `reassigned`: the host who handed the booking over; told by email (TEAM-011). */
+  previousOrganizerId: z.string().max(64).optional(),
 });
 export type BookingProcessPayload = z.infer<typeof bookingProcessPayload>;
 

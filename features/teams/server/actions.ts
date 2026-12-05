@@ -145,8 +145,8 @@ export async function changeRoleAction(teamId: string, _prev: ActionState, formD
 }
 
 /** Follow-ups run in the removal transaction: emails and calendar moves through the booking job. */
-const bookingJob = (event: "cancelled" | "reassigned") => async (tx: Tx, row: { id: string }) => {
-  await enqueue("bookingProcess", { bookingId: row.id, event }, { db: fromDrizzle(tx, sql) });
+const bookingJob = (event: "cancelled" | "reassigned") => async (tx: Tx, row: { id: string }, previousOrganizerId?: string) => {
+  await enqueue("bookingProcess", { bookingId: row.id, event, ...(previousOrganizerId && { previousOrganizerId }) }, { db: fromDrizzle(tx, sql) });
 };
 
 export async function removeMemberAction(teamId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
