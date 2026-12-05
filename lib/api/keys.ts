@@ -14,6 +14,17 @@ export const API_SCOPES = [
   "bookings:write",
   "meetings:write",
   "teams:read",
+  "teams:members:read",
+  "teams:write",
+  "bookings:create",
+  "event_types:write",
+  "schedules:read",
+  "schedules:write",
+  "slots:read",
+  "webhooks:read",
+  "webhooks:write",
+  "routing_forms:read",
+  "workflows:read",
 ] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
@@ -27,13 +38,28 @@ export const SCOPE_LABELS: Record<ApiScope, string> = {
   "bookings:write": "Accept, decline and cancel bookings, ask for a new time, mark no-shows",
   "meetings:write": "Create, move and cancel meeting rooms for you",
   "teams:read": "See the bookings of teams you administer",
+  "teams:members:read": "See your teams, their members' names and email addresses, team event types with their hosts, and pending invitations",
+  "teams:write": "Create, change and delete teams, members and invitations",
+  "bookings:create":
+    "Book, reschedule and reserve times on your event types and the team event types you host or administer, change locations and add guests (sends email to attendees)",
+  "event_types:write": "Create, change and delete your event types and your teams' event types",
+  "schedules:read": "See your schedules, out-of-office entries and booking limits",
+  "schedules:write": "Change your schedules, out-of-office entries and booking limits",
+  "slots:read": "See open times on event types you can book",
+  "webhooks:read": "See your webhooks and their deliveries",
+  "webhooks:write": "Create, change, test and delete webhooks",
+  "routing_forms:read": "See your routing forms and their responses",
+  "workflows:read": "See your workflows",
 };
+
+/** What a request without a scope list means: the seven scopes that existed before 0.9, frozen. */
+export const DEFAULT_SCOPES: readonly ApiScope[] = ["profile:read", "event_types:read", "links:write", "bookings:read", "bookings:write", "meetings:write", "teams:read"];
 
 export const isApiScope = (value: unknown): value is ApiScope => typeof value === "string" && (API_SCOPES as readonly string[]).includes(value);
 
-/** Requested scopes, deduplicated in canonical order; unknown ones are dropped. Empty means all. */
+/** Requested scopes, deduplicated in canonical order; unknown ones are dropped. Empty means the pre-0.9 defaults. */
 export function normalizeScopes(requested: unknown): ApiScope[] {
-  if (!Array.isArray(requested) || requested.length === 0) return [...API_SCOPES];
+  if (!Array.isArray(requested) || requested.length === 0) return [...DEFAULT_SCOPES];
   const wanted = new Set(requested.filter(isApiScope));
   return API_SCOPES.filter((s) => wanted.has(s));
 }

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, pgEnum, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { check, index, integer, jsonb, pgEnum, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
 /**
@@ -77,4 +77,33 @@ export const apiMeeting = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("api_meeting_room_idx").on(t.roomId), index("api_meeting_user_end_idx").on(t.userId, t.endAt).where(sql`${t.cancelledAt} IS NULL`)],
+);
+
+/**
+ * One `Idempotency-Key` per person, route and key (API-011): a replay within 24 hours gets the
+ * stored answer, a different body under the same key is refused. `status` is null while the first
+ * request still runs (a short lease in `expires_at`).
+ */
+export const apiIdempotency = pgTable(
+  "api_idempotency",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    /** Method and concrete path, e.g. `POST /api/v1/bookings/<uid>/reschedule`. */
+    route: text("route").notNull(),
+    /** SHA-256 hex of the canonical JSON body. */
+    requestHash: text("request_hash").notNull(),
+    status: integer("status"),
+    response: jsonb("response"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("api_idempotency_key_idx").on(t.userId, t.route, t.key),
+    index("api_idempotency_expires_idx").on(t.expiresAt),
+    check("api_idempotency_key_length", sql`length(${t.key}) BETWEEN 1 AND 255`),
+  ],
 );
