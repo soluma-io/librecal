@@ -8,6 +8,39 @@ image and restart"; migrations run automatically (see
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-05
+
+A release for configuration pages, the booking page on phones and the Embed sheet, plus the
+backend of the next feature release (v0.8.0, member attributes and attribute routing). That
+backend is complete and tested; its screens follow in a later release.
+
+### Changed
+- Configuration pages take one layout: the path on the left of the top bar, a centred title,
+  centred icon tabs, one centred column, and saving as you change with errors at the field. That
+  covers Settings (Profile, Region & time, Appearance, Booking, Danger zone), Administration
+  Branding, Theme, Emails and Platform, and the team Settings tab.
+- The booking page on phones leads with the day strip and opens on the first bookable day.
+- The Email tab in the Embed sheet fits without overlap.
+
+### Fixed
+- A saved time zone stored under an older name (for example `Asia/Calcutta`) showed as empty; it
+  now shows as set.
+
+### Added
+Backend complete, through the REST API, booking links or webhooks; the screens follow in a later
+release:
+- **Member attributes**: attributes on team members with CSV import and export.
+- **Attribute routing**: routing form rules that pick hosts by attribute, with fallback hosts,
+  weights and queues.
+- **Managed event types filtered by attributes**: assign a managed event type only to the members
+  whose attributes match.
+- **Routing insights and preview**: figures on how routing form submissions were routed, and a
+  preview of where a given answer set would route.
+
+### For hosts: upgrading
+Pull `ghcr.io/soluma-io/librecal:0.2.1` and restart. Migration 0024 (member attributes) runs
+automatically on start; nothing has to be run by hand.
+
 ## [0.2.0] - 2026-12-05
 
 The redesign release. LibreCal 0.2.0 keeps everything OpenCalendar 1.3.1 and LibreCal 0.1.1 do,
