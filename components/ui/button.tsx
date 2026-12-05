@@ -21,7 +21,7 @@ const buttonVariants = cva(
       },
       size: {
         // Below 600 px a bar button whose text is visually hidden (BarLabel) becomes a 28 px square.
-        bar: "h-7 gap-1.5 rounded-md px-2.5 [&_svg:not([class*='size-'])]:size-3.5 max-medium:has-[>.max-medium\\:sr-only]:w-7 max-medium:has-[>.max-medium\\:sr-only]:px-0",
+        bar: "h-7 gap-1.5 rounded-md px-2.5 [&_svg:not([class*='size-'])]:size-3.5 max-medium:has-[>[data-bar-label]]:w-7 max-medium:has-[>[data-bar-label]]:px-0",
         "icon-bar": "size-7 rounded-md",
         default:
           "h-8 gap-1.5 rounded-lg px-3.5 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5",

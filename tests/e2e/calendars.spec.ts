@@ -252,6 +252,7 @@ test("locations: invitee picks phone or Jitsi; details show on the confirmation 
   await configureProfile(page, username, HOST_TZ);
   await createEventType(page, "Intro call", { minNotice: "0" });
   await page.getByRole("link", { name: "Intro call", exact: true }).click();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Locations" }).click();
   for (const kind of ["Jitsi Meet", "Phone call (you call the invitee)"]) {
     await pickOption(page, page.getByLabel("Add a location"), kind);
     await page.getByRole("button", { name: "Add", exact: true }).click();

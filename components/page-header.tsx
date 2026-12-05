@@ -40,7 +40,7 @@ export function PageHeader({ title, icon, crumbs, status, actions, description, 
 
 /** A bar button's text: hidden visually below 600 px (the button keeps it as its name), shown above. */
 export function BarLabel({ children }: { children: ReactNode }) {
-  return <span className="max-medium:sr-only">{children}</span>;
+  return <span data-bar-label className="max-medium:sr-only">{children}</span>;
 }
 
 /** The main view's body: 16 px padding, edge to edge. Reading forms put max-w-[46rem] on the body under the bars. */

@@ -19,7 +19,8 @@ async function hostWithOneBooking(page: Page, browser: Browser, options: { confi
   await createEventType(page, "Intro call", { minNotice: "0" });
   if (options.confirm) {
     await page.getByRole("link", { name: "Intro call", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Intro call" })).toBeVisible();
+    await expect(page.locator("[data-shell=top-bar]")).toContainText("Intro call");
+    await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Advanced" }).click();
     await page.getByLabel("Requires confirmation").check();
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Event type saved.")).toBeVisible();

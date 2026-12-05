@@ -116,6 +116,13 @@ test("one bar on a phone (390) on every place", async ({ page }) => {
     if ((await page.locator("[data-shell=top-bar] [data-icon]").count()) === 0) continue;
     await expect(page.locator("header:visible")).toHaveCount(1);
     expect((await page.locator("[data-shell=top-bar]").boundingBox())!.height).toBe(49); // 48 + border
+    // The hamburger is in the top bar itself: no other row sits above it.
+    await expect(page.getByRole("button", { name: "Open menu" }).filter({ visible: true })).toHaveCount(1);
+    expect((await page.locator("[data-shell=top-bar]").boundingBox())!.y, `a row above the top bar on ${href}`).toBe(0);
+    // Below 600 px a bar button shows only its icon, on a 28 px square.
+    const wide = await page.locator("[data-shell=top-bar] [data-slot=button][data-size=bar]:visible").evaluateAll((els) =>
+      els.filter((el) => el.querySelector(":scope > .max-medium\\:sr-only") && el.getBoundingClientRect().width !== 28).map((el) => el.outerHTML.slice(0, 80)));
+    expect(wide, `bar buttons wider than their icon on ${href}`).toEqual([]);
   }
 });
 

@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { MenuButton } from "@/components/shell/menu-button";
 import { Panel } from "@/components/shell/panel";
 import { PanelDrawer } from "@/components/shell/panel-drawer";
 import { ShellProvider } from "@/components/shell/shell-provider";
@@ -65,10 +64,6 @@ export default async function DashboardLayout({ children }: { children: ReactNod
             (Radix renders its hidden form inputs that way); otherwise they escape the scroll box,
             stretch the document and the whole window scrolls past the shell. */}
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-          {/* ceiling: a stand-in so the drawer opens below wide until the top bar carries MenuButton itself; that task removes this row. */}
-          <div className="flex h-[var(--shell-bar)] shrink-0 items-center border-b border-border px-3 wide:hidden">
-            <MenuButton />
-          </div>
           <main data-shell="main" className="flex flex-1 flex-col">
             {children}
           </main>

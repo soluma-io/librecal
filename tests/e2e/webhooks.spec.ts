@@ -3,7 +3,7 @@ import { execSql, guardBrowserErrors, queryValue, signUpVerified } from "./helpe
 
 guardBrowserErrors();
 
-const TRIGGERS = ["Booking created", "Booking requested", "Cancelled", "Rescheduled", "Rejected", "No-show updated", "Meeting ended", "Routing form submitted"];
+const TRIGGERS = ["Booking created", "Booking requested (needs confirmation)", "Booking cancelled", "Booking rescheduled", "Booking rejected", "No-show updated", "Meeting ended", "Routing form submitted"];
 const URL_ONE = "https://1.1.1.1/hooks/librecal";
 
 test("webhooks: a hook is made in the sheet, opens from its row, and its deliveries are a tab", async ({ page }) => {
@@ -21,7 +21,7 @@ test("webhooks: a hook is made in the sheet, opens from its row, and its deliver
   const sheet = page.locator("[data-shell=sheet]");
   await expect(sheet.getByLabel("Endpoint URL")).toBeVisible();
   await expect(sheet.getByText("Event types", { exact: true })).toBeVisible();
-  for (const label of TRIGGERS) await expect(sheet.getByRole("checkbox", { name: label })).toBeVisible();
+  for (const label of TRIGGERS) await expect(sheet.getByRole("checkbox", { name: label, exact: true })).toBeVisible();
   await expect(sheet.getByText("Signing secret", { exact: true })).toBeVisible();
   const foot = sheet.locator("[data-shell=sheet-foot]");
   await expect(foot.getByRole("button", { name: /^Save/ })).toBeVisible();

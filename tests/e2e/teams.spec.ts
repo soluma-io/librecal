@@ -61,7 +61,7 @@ test("round robin assigns each booking to the correct host (flow 7)", async ({ b
   await owner.getByLabel("Title").fill("Team intro");
   await owner.getByLabel("Minimum notice", { exact: true }).fill("0");
   await owner.getByRole("button", { name: "Create event type" }).click();
-  await expect(owner.getByRole("heading", { name: "Team intro" })).toBeVisible();
+  await expect(owner.locator("[data-shell=top-bar]")).toContainText("Team intro");
   await owner.getByLabel("Olga Owner").check();
   await owner.getByLabel("Rui Robin").check();
   await pickOption(owner, owner.getByLabel("Priority for Rui Robin"), "highest");

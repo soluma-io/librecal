@@ -4,6 +4,7 @@ import { configureProfile, createEventType, pickOption, signUpVerified, waitForH
 /** The event type editor: top bar, section list, workflow and single-use link sheets. */
 
 test("the editor's top bar, section list and sheets", async ({ page }) => {
+  test.setTimeout(60_000); // one long walk through every section and both sheets
   await page.setViewportSize({ width: 1440, height: 900 });
   await signUpVerified(page, "Edda Editor", "editor");
   await configureProfile(page, `edda${Date.now().toString(36)}`, "Europe/Istanbul");

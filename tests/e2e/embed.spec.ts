@@ -176,7 +176,7 @@ test("embed loader: a routing form embeds via forms/<id>, posts ready and auto-r
   await page.locator("#f-key-0").fill("company");
   await pickOption(page, page.locator("#fallback-kind"), "A custom message");
   await page.locator("#fallback-message").fill("Thanks!");
-  await page.getByRole("button", { name: "Save routing form" }).click();
+  await page.locator("[data-shell=top-bar]").getByRole("button", { name: "Create form" }).click();
   await expect(page).toHaveURL(/\/routing-forms\/(?!new$)[^/]+$/);
   const formId = new URL(page.url()).pathname.split("/").at(-1)!;
 
