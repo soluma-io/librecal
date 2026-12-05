@@ -52,6 +52,8 @@ export const hostsSchema = z
     roundRobinWindowDays: z.number().int().min(1).max(365).default(30),
     /** Every member is a host, including people who join later; `hosts` then only carries settings. */
     assignAll: z.boolean().default(false),
+    /** TEAM-012: a round-robin reschedule keeps the current organizer. */
+    rescheduleWithSameHost: z.boolean().default(false),
   })
   .refine((v) => new Set(v.hosts.map((h) => h.userId)).size === v.hosts.length, { message: "Each member can only be added once", path: ["hosts"] });
 
