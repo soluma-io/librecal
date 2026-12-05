@@ -28,7 +28,7 @@ function AssetRow({ slot }: { slot: AssetSlot }) {
   const message = uploadState.status === "error" ? uploadState.message : resetState.status === "error" ? resetState.message : undefined;
   const inputId = `asset-${slot.kind}`;
   return (
-    <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center md:px-6">
+    <div className="flex flex-col gap-3 p-3 medium:flex-row medium:items-center">
       <div
         className={cn(
           "flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border",
@@ -47,7 +47,7 @@ function AssetRow({ slot }: { slot: AssetSlot }) {
         <label htmlFor={inputId} className="text-sm font-medium">
           {slot.label}
         </label>
-        <span className="text-[13px] text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           {slot.hint} {rule.types.map((t) => ACCEPT[t].split(",")[0].slice(1).toUpperCase()).join(", ")}, up to {rule.maxBytes / 1024} KB.
         </span>
         {message && <FieldError>{message}</FieldError>}
@@ -61,9 +61,9 @@ function AssetRow({ slot }: { slot: AssetSlot }) {
             name="file"
             required
             accept={rule.types.map((t) => ACCEPT[t]).join(",")}
-            className="max-w-52 text-[13px] file:mr-2 file:rounded-md file:border file:border-input file:bg-background file:px-2.5 file:py-1.5 file:text-[13px]"
+            className="max-w-52 text-xs file:mr-2 file:rounded-md file:border file:border-input file:bg-background file:px-2.5 file:py-1.5 file:text-xs"
           />
-          <Button type="submit" variant="outline" disabled={uploading} className="h-9">
+          <Button type="submit" variant="outline" disabled={uploading} className="h-8">
             {uploading && <Spinner />}
             Upload
           </Button>
@@ -71,7 +71,7 @@ function AssetRow({ slot }: { slot: AssetSlot }) {
         {slot.url && (
           <form action={reset}>
             <input type="hidden" name="kind" value={slot.kind} />
-            <Button type="submit" variant="ghost" disabled={resetting} className="h-9">
+            <Button type="submit" variant="ghost" disabled={resetting} className="h-8">
               Use default
             </Button>
           </form>

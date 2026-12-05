@@ -14,7 +14,7 @@ export function EmailForm({ settings }: Props) {
   const [color, setColor] = useState(settings.emailButtonColor === "#111827" ? "" : settings.emailButtonColor);
   const button = HEX_COLOR.test(color) ? color : "#111827";
   return (
-    <AdminForm id="email-settings" title="Emails" description="How booking and account emails look. They use the app name and the logo from Branding." action={saveEmailAction}>
+    <AdminForm id="email-settings" icon="emails" title="Emails" action={saveEmailAction}>
       <SettingsSection id="email-look" title="Look" description="The logo is included when it is a PNG, JPEG or WebP (email apps don't show SVG).">
         <div className={fieldsCardClass}>
           <ColorField name="emailButtonColor" label="Button color" defaultValue={color} placeholder="#111827" onValueChange={setColor} />

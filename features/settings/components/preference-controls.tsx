@@ -24,7 +24,7 @@ export function ZoneClock({ timeZone, hour12, className }: { timeZone: string; h
 }
 
 const segmentClass =
-  "flex h-[34px] min-h-[34px] items-center justify-center gap-1.5 rounded-md text-[13px] font-medium text-foreground outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=checked]:bg-card data-[state=checked]:shadow-xs max-md:h-11";
+  "flex h-[34px] min-h-[34px] items-center justify-center gap-1.5 rounded-md text-xs font-medium text-foreground outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=checked]:bg-card data-[state=checked]:shadow-xs max-md:h-11";
 
 type TimeFormatProps = {
   defaultValue: string;
@@ -36,7 +36,7 @@ type TimeFormatProps = {
 export function TimeFormatField({ defaultValue, onValueChange, invalid }: TimeFormatProps) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span id="timeFormat-label" className="text-[13px] font-medium">
+      <span id="timeFormat-label" className="text-xs font-medium">
         Time format
       </span>
       <RadioGroupPrimitive.Root
@@ -47,7 +47,7 @@ export function TimeFormatField({ defaultValue, onValueChange, invalid }: TimeFo
         onValueChange={onValueChange}
         aria-labelledby="timeFormat-label"
         aria-invalid={invalid || undefined}
-        className="grid grid-cols-2 gap-1 rounded-[10px] bg-muted p-[3px]"
+        className="grid grid-cols-2 gap-1 rounded-md bg-muted p-[3px]"
       >
         <RadioGroupPrimitive.Item value="12" className={segmentClass}>
           12-hour <span className="text-muted-foreground">2:30 PM</span>
@@ -107,13 +107,13 @@ export function ThemeTiles({ defaultValue, onValueChange }: { defaultValue: stri
       defaultValue={defaultValue}
       onValueChange={onValueChange}
       aria-label="Theme"
-      className="grid grid-cols-3 gap-2 px-3 py-3 sm:gap-4 md:px-6 md:py-5"
+      className="grid grid-cols-3 gap-2 px-3 py-3 sm:gap-4"
     >
       {THEME_TILES.map((tile) => (
         <RadioGroupPrimitive.Item
           key={tile.value}
           value={tile.value}
-          className="flex min-w-0 flex-col gap-2.5 rounded-[12px] border-2 border-transparent p-1.5 text-left text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=checked]:border-highlight sm:p-2.5"
+          className="flex min-w-0 flex-col gap-2.5 rounded-lg border-2 border-transparent p-1.5 text-left text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=checked]:border-highlight sm:p-2.5"
         >
           {tile.preview}
           <span className="px-0.5">{tile.label}</span>

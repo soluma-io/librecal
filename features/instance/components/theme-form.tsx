@@ -127,7 +127,7 @@ export function ThemeForm({ settings }: { settings: Pick<ResolvedSettings, "them
   };
 
   return (
-    <AdminForm id="theme-settings" title="Theme" description="Surfaces, brand colors and shape for every page. Text colors are derived for readability." action={saveThemeAction}>
+    <AdminForm id="theme-settings" icon="theme" title="Theme" action={saveThemeAction}>
       <SettingsSection
         id="surfaces"
         title="Surfaces"
@@ -142,7 +142,7 @@ export function ThemeForm({ settings }: { settings: Pick<ResolvedSettings, "them
             hint="The gray family for text, borders and muted areas (shadcn/ui's base colors)."
             onValueChange={setNeutral}
           />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 medium:grid-cols-2">
             {field("light", "Background", tokens.light.background)}
             {field("dark", "Background", tokens.dark.background)}
             {field("light", "Surface", tokens.light.card)}
@@ -155,13 +155,13 @@ export function ThemeForm({ settings }: { settings: Pick<ResolvedSettings, "them
 
       <SettingsSection id="colors" title="Colors" description="Primary colors buttons and focus rings; highlight colors badges, links and progress. Team and embed brand colors still win on their booking pages.">
         <div className={fieldsCardClass}>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 medium:grid-cols-2">
             {field("light", "Primary", tokens.light.primary)}
             {field("dark", "Primary", tokens.dark.primary)}
             {field("light", "Highlight", DEFAULT_HIGHLIGHT)}
             {field("dark", "Highlight", DEFAULT_HIGHLIGHT)}
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 medium:grid-cols-2">
             <Preview scheme="light" tokens={tokens.light} primary={colors.lightPrimary} highlight={colors.lightHighlight} radius={radius} />
             <Preview scheme="dark" tokens={tokens.dark} primary={colors.darkPrimary} highlight={colors.darkHighlight} radius={radius} />
           </div>
@@ -169,7 +169,7 @@ export function ThemeForm({ settings }: { settings: Pick<ResolvedSettings, "them
       </SettingsSection>
 
       <SettingsSection id="shape" title="Shape and mode" description="Corner rounding, and the color mode for visitors who haven't picked one. Signed-in users' own choice wins.">
-        <div className={cn(fieldsCardClass, "grid gap-4 sm:grid-cols-2")}>
+        <div className={cn(fieldsCardClass, "grid gap-4 medium:grid-cols-2")}>
           <SelectField name="radius" label="Corner radius" defaultValue={settings.radius ?? "default"} options={RADIUS_OPTIONS} />
           <SelectField name="defaultTheme" label="Default color mode" defaultValue={settings.defaultTheme} options={THEME_OPTIONS} />
         </div>

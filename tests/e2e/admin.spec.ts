@@ -55,7 +55,7 @@ test("an admin sees the admin area", async ({ browser }) => {
   await execSql(`UPDATE "user" SET role = 'admin' WHERE email = $1`, [email]);
   await admin.reload();
   await admin.getByRole("link", { name: "Overview" }).click();
-  await expect(admin.getByRole("heading", { name: "Administration" })).toBeVisible();
+  await expect(admin.getByRole("heading", { name: "Overview" })).toBeVisible();
   await expect(admin.getByText("Active administrators")).toBeVisible();
   await expectAccessible(admin);
 });
@@ -244,15 +244,19 @@ test("admins disable and promote accounts but can't lock themselves out (ADM-009
   await waitForHydration(admin);
   await expectAccessible(admin);
   const row = admin.getByTestId(`user-row-${memberEmail}`);
-  await row.getByRole("button", { name: "Disable" }).click();
+  const menu = () => row.getByRole("button", { name: /^More actions for/ }).click();
+  await menu();
+  await admin.getByRole("menuitem", { name: "Disable" }).click();
   await expect(row.getByText("Disabled", { exact: true })).toBeVisible();
 
   await member.goto("/dashboard");
   await expect(member).toHaveURL(/\/login/);
 
-  await row.getByRole("button", { name: "Enable" }).click();
-  await expect(row.getByRole("button", { name: "Disable" })).toBeVisible();
-  await row.getByRole("button", { name: "Make admin" }).click();
+  await menu();
+  await admin.getByRole("menuitem", { name: "Enable" }).click();
+  await expect(row.getByText("Disabled", { exact: true })).toHaveCount(0);
+  await menu();
+  await admin.getByRole("menuitem", { name: "Make admin" }).click();
   await expect(row.getByText("Administrator")).toBeVisible();
 
   await admin.goto("/admin/users?role=admin");
