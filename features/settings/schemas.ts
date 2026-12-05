@@ -46,3 +46,20 @@ export type ProfileSettingsInput = z.infer<typeof profileSettingsSchema>;
 export function listTimeZones(): string[] {
   return [...SUPPORTED_TIME_ZONES].toSorted();
 }
+
+/** Booking counts or booked minutes allowed per period (TEAM-017). Each period is optional. */
+export const periodLimitsSchema = z
+  .object({
+    day: z.number().int().min(1).max(10_000).optional(),
+    week: z.number().int().min(1).max(10_000).optional(),
+    month: z.number().int().min(1).max(100_000).optional(),
+    year: z.number().int().min(1).max(1_000_000).optional(),
+  })
+  .strict();
+
+/** A person's own limits across all their event types (TEAM-017). */
+export const userLimitsSchema = z.object({
+  bookingLimits: periodLimitsSchema.default({}),
+  durationLimits: periodLimitsSchema.default({}),
+});
+export type UserLimitsInput = z.infer<typeof userLimitsSchema>;
