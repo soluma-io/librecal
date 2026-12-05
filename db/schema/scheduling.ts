@@ -37,9 +37,9 @@ export const schedule = pgTable(
   "schedule",
   {
     id: text("id").primaryKey(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    /** Personal schedules: the owner. Null for a team schedule (TEAM-016); exactly one of userId and teamId is set. */
+    userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+    teamId: text("team_id").references(() => team.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     timeZone: text("time_zone").notNull(),
     isDefault: boolean("is_default").notNull().default(false),
@@ -47,6 +47,8 @@ export const schedule = pgTable(
   },
   (t) => [
     index("schedule_user_idx").on(t.userId),
+    index("schedule_team_idx").on(t.teamId).where(sql`${t.teamId} IS NOT NULL`),
+    check("schedule_owner", sql`(${t.userId} IS NULL) <> (${t.teamId} IS NULL)`),
     uniqueIndex("schedule_one_default_per_user").on(t.userId).where(sql`${t.isDefault}`),
   ],
 );
@@ -186,6 +188,10 @@ export const eventType = pgTable(
     disableRescheduling: boolean("disable_rescheduling").notNull().default(false),
     /** TEAM-012: round robin: a reschedule stays with the current organizer when they are still a host. */
     rescheduleWithSameHost: boolean("reschedule_with_same_host").notNull().default(false),
+    /** TEAM-017: a booker may hold at most this many upcoming bookings of the event type. */
+    maxActiveBookingsPerBooker: integer("max_active_bookings_per_booker"),
+    /** TEAM-018: collective: a booker may narrow the hosts with ?hosts=. Off until the owner opts in. */
+    allowSelectiveHosts: boolean("allow_selective_hosts").notNull().default(false),
     cancelCutoffMinutes: integer("cancel_cutoff_minutes"),
     lockTimeZone: text("lock_time_zone"),
     enabled: boolean("enabled").notNull().default(true),
@@ -201,6 +207,10 @@ export const eventType = pgTable(
     check(
       "event_type_round_robin_max_lead",
       sql`${t.roundRobinMaxLead} IS NULL OR ${t.roundRobinMaxLead} BETWEEN 1 AND 1000`,
+    ),
+    check(
+      "event_type_max_active_per_booker",
+      sql`${t.maxActiveBookingsPerBooker} IS NULL OR ${t.maxActiveBookingsPerBooker} BETWEEN 1 AND 100`,
     ),
     index("event_type_owner_position_idx").on(t.ownerUserId, t.position),
     check("event_type_duration_positive", sql`${t.durationMinutes} > 0 AND ${t.durationMinutes} <= 1440`),

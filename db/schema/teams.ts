@@ -1,5 +1,6 @@
-import { index, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { index, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { user } from "./auth";
+import type { PeriodLimits } from "./scheduling";
 
 /** M4 teams (TEAM-001…003): teams, accepted memberships and pending email invitations. */
 
@@ -12,6 +13,9 @@ export const team = pgTable("team", {
   slug: text("slug").notNull().unique(),
   logoUrl: text("logo_url"),
   brandColor: text("brand_color"),
+  /** TEAM-017: limits on each host across all of the team's event types. */
+  bookingLimits: jsonb("booking_limits").$type<PeriodLimits>().notNull().default({}),
+  durationLimits: jsonb("duration_limits").$type<PeriodLimits>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()

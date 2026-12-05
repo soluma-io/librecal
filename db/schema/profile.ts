@@ -1,5 +1,6 @@
-import { boolean, index, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, index, jsonb, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { user } from "./auth";
+import type { PeriodLimits } from "./scheduling";
 
 export const themePreference = pgEnum("theme_preference", ["system", "light", "dark"]);
 
@@ -19,6 +20,9 @@ export const profileSettings = pgTable("profile_settings", {
    * removed that connection, so later sign-ins don't bring it back; they can turn it on again.
    */
   calendarFromSignIn: boolean("calendar_from_sign_in").notNull().default(true),
+  /** TEAM-017: limits across all of this user's event types (bookings and booked minutes per period). */
+  bookingLimits: jsonb("booking_limits").$type<PeriodLimits>().notNull().default({}),
+  durationLimits: jsonb("duration_limits").$type<PeriodLimits>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
