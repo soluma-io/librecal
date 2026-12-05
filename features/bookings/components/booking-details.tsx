@@ -91,7 +91,8 @@ export function BookingDetails(props: Props) {
         {meta.map((item, i) => (
           <p key={item.key} className="flex items-center gap-2">
             {i > 0 && <span aria-hidden className="-ml-0.5 @3xl/booker:hidden">·</span>}
-            <item.icon className="size-4 @max-3xl/booker:hidden" aria-hidden /> {item.label}
+            <item.icon className="size-4 @max-3xl/booker:hidden" aria-hidden />
+            <span>{item.label}</span>
           </p>
         ))}
         {props.zone && (
