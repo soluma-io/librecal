@@ -1,11 +1,9 @@
-import { CalendarPlus, Check, X } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { getDb } from "@/db/client";
 import { CancelBookingForm, LocalTime } from "@/features/bookings/components/manage-booking";
 import { mapLink } from "@/features/bookings/location";
@@ -53,34 +51,28 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   const calendarEvent = { title, start, end, details: (seat ? seat.notes : found.canManage ? b.notes : null) ?? undefined, location: location ?? undefined };
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-12">
-      <Card className="[--card-spacing:--spacing(6)]">
-        <CardContent className="flex flex-col gap-5">
-        <div className="flex items-center gap-3">
-          <span
-            className={`flex size-10 items-center justify-center rounded-full ${cancelled ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"}`}
-            aria-hidden
-          >
-            {cancelled ? <X className="size-5" /> : <Check className="size-5" />}
-          </span>
-          <h1 className="text-xl font-semibold">
-            {b.status === "rejected"
-              ? "This booking request was declined"
-              : cancelled
-                ? b.rescheduled
-                  ? "This booking was rescheduled"
-                  : "This booking is cancelled"
-                : pending
-                  ? "Waiting for the host to confirm"
-                  : isNew
-                    ? "You are scheduled"
-                    : "Your booking"}
-          </h1>
-        </div>
-        {isNew && !cancelled && !pending && <p className="text-sm text-muted-foreground">A calendar invitation is on its way to your email.</p>}
-        {pending && <p className="text-sm text-muted-foreground">{host.name} needs to accept this request. You’ll get an email with the calendar invitation once they do.</p>}
-        {series.length > 1 && <p className="text-sm text-muted-foreground">Part of a recurring booking: {series.length} upcoming occurrences.</p>}
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+    <main className="flex flex-1 flex-col items-center bg-muted medium:px-4 medium:py-12">
+      <div className="flex w-full max-w-[560px] flex-col gap-4 rounded-xl border border-border bg-card p-6 max-medium:flex-1 max-medium:rounded-none max-medium:border-x-0">
+        <Badge variant={cancelled ? "attention" : pending ? "warning" : "chip"} className="self-start">
+          {cancelled ? "Cancelled" : pending ? `Waiting for ${host.name} to confirm` : "Confirmed"}
+        </Badge>
+        <h1 data-type-exception className="text-xl font-semibold">
+          {b.status === "rejected"
+            ? "This booking request was declined"
+            : cancelled
+              ? b.rescheduled
+                ? "This booking was rescheduled"
+                : "This booking is cancelled"
+              : pending
+                ? "Waiting for the host to confirm"
+                : isNew
+                  ? "You are scheduled"
+                  : "Your booking"}
+        </h1>
+        {isNew && !cancelled && !pending && <p className="text-muted-foreground">A calendar invitation is on its way to your email.</p>}
+        {pending && <p className="text-muted-foreground">{host.name} needs to accept this request. You’ll get an email with the calendar invitation once they do.</p>}
+        {series.length > 1 && <p className="text-muted-foreground">Part of a recurring booking: {series.length} upcoming occurrences.</p>}
+        <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-x-4 gap-y-2 border-y border-border py-4">
           <dt className="text-muted-foreground">What</dt>
           <dd className="font-medium">{title}</dd>
           <dt className="text-muted-foreground">When</dt>
@@ -120,12 +112,8 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
         </dl>
 
         {upcoming && !pending && (
-          <>
-          <Separator />
           <div className="flex flex-col gap-2">
-            <p className="flex items-center gap-2 text-sm font-medium">
-              <CalendarPlus className="size-4" aria-hidden /> Add to calendar
-            </p>
+            <p className="font-semibold">Add to calendar</p>
             <div className="flex flex-wrap gap-2">
               <Button asChild variant="outline">
                 <a href={googleCalendarUrl(calendarEvent)} target="_blank" rel="noopener noreferrer">
@@ -144,12 +132,9 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
               </Button>
             </div>
           </div>
-          </>
         )}
 
         {canManage && upcoming && tokenValue && (selfCancel ? (
-          <>
-          <Separator />
           <div className="flex flex-wrap items-start gap-2">
             {selfReschedule && bookingPath && (
               <Button asChild>
@@ -158,25 +143,20 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
             )}
             <CancelBookingForm uid={uid} token={tokenValue} label={seat ? "Cancel my seat" : pending ? "Withdraw request" : "Cancel booking"} series={series.length > 1} />
           </div>
-          </>
         ) : (
-          <>
-          <Separator />
-          <p className="text-sm text-muted-foreground">This booking can’t be changed online anymore. Please contact {host.name} directly.</p>
-          </>
+          <p className="text-muted-foreground">This booking can’t be changed online anymore. Please contact {host.name} directly.</p>
         ))}
         {cancelled && bookingPath && (
           <Alert>
             <AlertDescription>
               Need a new time?{" "}
-              <Link className="font-medium" href={bookingPath}>
+              <Link className="text-foreground underline underline-offset-4" href={bookingPath}>
                 Book again
               </Link>
             </AlertDescription>
           </Alert>
         )}
-        </CardContent>
-      </Card>
+      </div>
     </main>
   );
 }
@@ -188,7 +168,7 @@ const videoName = (kind: string) => (kind === "meeting_server" ? (getEnv().meeti
 /** Location details for participants (INT-010/011). */
 function LocationDetails({ kind, value }: { kind: string; value: string | null }) {
   const link = (url: string, label?: string) => (
-    <a href={url} className="underline" rel="noopener noreferrer" target="_blank">
+    <a href={url} className="text-foreground underline underline-offset-4" rel="noopener noreferrer" target="_blank">
       {label ?? url}
     </a>
   );

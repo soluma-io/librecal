@@ -1,48 +1,60 @@
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { durationsOf, type EventTypeView } from "@/features/event-types/server/service";
 import { formatDuration } from "@/lib/format";
 import { markdownToText } from "@/lib/markdown";
 
 type Props = { heading: string; logoUrl?: string | null; basePath: string; eventTypes: EventTypeView[] };
 
-/** The public list of bookable event types of a person, team or group (BKG-001, TEAM-001). */
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("");
+
+/** The public list of bookable event types of a person, team or group (BKG-001, TEAM-001): one centred 640 px card on the muted ground. */
 export function EventTypeList({ heading, logoUrl, basePath, eventTypes }: Props) {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-12">
-      <header className="flex flex-col items-center gap-2 text-center">
-        {/* eslint-disable-next-line @next/next/no-img-element -- external logo URL, no optimizer config */}
-        {logoUrl && <img src={logoUrl} alt="" className="h-12 w-12 rounded-full object-cover" referrerPolicy="no-referrer" />}
-        <h1 className="text-2xl font-semibold">{heading}</h1>
-        <p className="text-sm text-muted-foreground">Pick a meeting type to see available times.</p>
-      </header>
-      {eventTypes.length === 0 ? (
-        <Card>
-          <CardContent className="text-center text-muted-foreground">No meetings are available to book right now.</CardContent>
-        </Card>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {eventTypes.map((et) => (
-            <li key={et.id}>
-              <Link href={`${basePath}/${et.slug}`} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <Card className="transition hover:ring-foreground/30">
-                  <CardHeader>
-                    <CardTitle>
-                      <h2>{et.title}</h2>
-                    </CardTitle>
-                    <CardDescription>{durationsOf(et).map((d) => formatDuration(d, "en")).join(" / ")}</CardDescription>
-                  </CardHeader>
-                  {et.description && (
-                    <CardContent>
-                      <p className="line-clamp-2">{markdownToText(et.description)}</p>
-                    </CardContent>
-                  )}
-                </Card>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+    <main className="flex flex-1 flex-col items-center bg-muted medium:px-4 medium:py-12">
+      <div className="w-full max-w-[640px] rounded-xl border border-border bg-card max-medium:flex-1 max-medium:rounded-none max-medium:border-x-0">
+        <header className="flex flex-col items-center gap-2 p-6 text-center">
+          {logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- external logo URL, no optimizer config
+            <img src={logoUrl} alt="" className="size-12 rounded-full object-cover" referrerPolicy="no-referrer" />
+          ) : (
+            <span aria-hidden className="flex size-12 items-center justify-center rounded-full bg-tile font-semibold text-mark">
+              {initials(heading)}
+            </span>
+          )}
+          <h1 data-type-exception className="text-xl font-semibold">
+            {heading}
+          </h1>
+        </header>
+        <p className="border-b border-border px-4 pb-2 font-semibold">Pick a meeting type</p>
+        {eventTypes.length === 0 ? (
+          <p className="p-6 text-center text-muted-foreground">No meetings are available to book right now.</p>
+        ) : (
+          <ul>
+            {eventTypes.map((et) => (
+              <li key={et.id} className="border-b border-border last:border-b-0">
+                <Link
+                  href={`${basePath}/${et.slug}`}
+                  className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto_16px] items-center gap-3 px-4 py-2 hover:bg-muted/60"
+                >
+                  <span className="flex min-w-0 flex-col">
+                    <span className="font-medium">{et.title}</span>
+                    {et.description && <span className="line-clamp-2 text-muted-foreground">{markdownToText(et.description)}</span>}
+                  </span>
+                  <span className="text-muted-foreground">{durationsOf(et).map((d) => formatDuration(d, "en")).join(" / ")}</span>
+                  <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </main>
   );
 }

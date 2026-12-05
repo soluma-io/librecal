@@ -27,7 +27,7 @@ function AuthCardHeader({ title, description }: { title: string; description?: s
   return (
     <CardHeader>
       <CardTitle>
-        <h1 className="text-xl font-semibold">{title}</h1>
+        <h1 data-type-exception className="text-xl font-semibold">{title}</h1>
       </CardTitle>
       {description && <CardDescription>{description}</CardDescription>}
     </CardHeader>
@@ -148,7 +148,7 @@ export function LoginForm({ providers, sso, emailSignIn = true, next = "/dashboa
                 </FormField>
               )}
               {status && <StatusAlert status={status} />}
-              <Button type="submit" disabled={pending}>
+              <Button type="submit" disabled={pending} className="w-full">
                 {pending && <Spinner />}
                 {pending ? "Please wait…" : mode === "password" ? "Sign in" : "Email me a sign-in link"}
               </Button>
@@ -211,7 +211,7 @@ export function SignupForm({ providers, sso, emailSignIn = true }: SignInOptions
               <Input id="password" name="password" type="password" autoComplete="new-password" minLength={10} required />
             </FormField>
             {status && <StatusAlert status={status} />}
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={pending} className="w-full">
               {pending && <Spinner />}
               {pending ? "Creating account…" : "Create account"}
             </Button>
@@ -249,7 +249,7 @@ export function ForgotPasswordForm() {
             <Input id="email" name="email" type="email" autoComplete="email" required />
           </FormField>
           {status && <StatusAlert status={status} />}
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending} className="w-full">
             {pending && <Spinner />}
             Send reset link
           </Button>
@@ -285,7 +285,7 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
             <Input id="password" name="password" type="password" autoComplete="new-password" minLength={10} required />
           </FormField>
           {status && <StatusAlert status={status} />}
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending} className="w-full">
             {pending && <Spinner />}
             Update password
           </Button>

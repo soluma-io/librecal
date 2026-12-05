@@ -25,7 +25,7 @@ export default async function SignupPage() {
       <Card>
         <CardHeader>
           <CardTitle>
-            <h1 className="text-xl font-semibold">Sign-ups are closed</h1>
+            <h1 data-type-exception className="text-xl font-semibold">Sign-ups are closed</h1>
           </CardTitle>
           <CardDescription>
             {mode === "invite_only"

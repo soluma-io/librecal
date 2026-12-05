@@ -55,7 +55,7 @@ function navigate(url: string, embed: boolean): void {
 export function RoutingMessage({ message }: { message: string }) {
   return (
     <Alert variant="success">
-      <AlertDescription className="text-base whitespace-pre-line text-current">{message}</AlertDescription>
+      <AlertDescription className="whitespace-pre-line text-current">{message}</AlertDescription>
     </Alert>
   );
 }
@@ -85,7 +85,7 @@ export function PublicRoutingForm({ formId, name, description, fields, prefill, 
   return (
     <form action={action} className="flex flex-col gap-4" data-form-id={formId}>
       <input type="hidden" name="payload" value={JSON.stringify({ answers })} />
-      {!embed && <h1 className="text-2xl font-semibold">{name}</h1>}
+      {!embed && <h1 data-type-exception className="text-xl font-semibold">{name}</h1>}
       {description && <p className="text-sm text-muted-foreground">{description}</p>}
       {state.status === "error" && state.message && !state.fieldErrors && (
         <Alert variant="destructive">
