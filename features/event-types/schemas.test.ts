@@ -42,6 +42,43 @@ describe("eventTypeFormSchema (EVT-001..007)", () => {
   });
 });
 
+describe("conditional questions (EVT-021)", () => {
+  const base = { placeholder: null, hidden: false, options: [] as string[], type: "short_text" };
+  const parent = { ...base, key: "size", label: "Size", required: false };
+  const child = (extra: Record<string, unknown> = {}) => ({
+    ...base,
+    key: "budget",
+    label: "Budget",
+    required: false,
+    condition: { questionKey: "size", operator: "equals", value: ["50+"] },
+    ...extra,
+  });
+  const parse = (questions: unknown[]) => eventTypeFormSchema.safeParse({ ...valid, questions });
+
+  it("accepts a condition on an earlier question and defaults the condition to null", () => {
+    const r = eventTypeFormSchema.parse({ ...valid, questions: [parent, child()] });
+    expect(r.questions[0].condition).toBeNull();
+    expect(r.questions[1].condition).toEqual({ questionKey: "size", operator: "equals", value: ["50+"] });
+  });
+
+  it("refuses a condition on a later or unknown question", () => {
+    expect(parse([child(), parent]).success).toBe(false);
+    expect(parse([parent, child({ condition: { questionKey: "nope", operator: "equals", value: ["x"] } })]).success).toBe(false);
+  });
+
+  it("refuses a chain of two conditions", () => {
+    const grandchild = { ...child({ key: "extra", label: "Extra" }), condition: { questionKey: "budget", operator: "equals", value: ["x"] } };
+    expect(parse([parent, child(), grandchild]).success).toBe(false);
+  });
+
+  it("refuses a required child of an optional parent, with the message on required", () => {
+    const r = parse([parent, child({ required: true })]);
+    expect(r.success).toBe(false);
+    expect(r.error!.issues.some((i) => i.path.join(".") === "questions.1.required")).toBe(true);
+    expect(parse([{ ...parent, required: true }, child({ required: true })]).success).toBe(true);
+  });
+});
+
 describe("slugify", () => {
   it("makes URL-safe slugs, including Turkish characters", () => {
     expect(slugify("Tanışma Görüşmesi (30 dk)")).toBe("tanisma-gorusmesi-30-dk");
