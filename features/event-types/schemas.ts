@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isValidTimeZone } from "@/lib/availability/tz";
+import { OPERATORS } from "@/features/routing-forms/schemas";
 
 export const HORIZON_TYPES = ["rolling_days", "rolling_business_days", "date_range", "unlimited"] as const;
 export const LOCATION_KINDS = ["in_person", "phone_host", "phone_attendee", "link", "meeting_server", "jitsi", "google_meet", "ms_teams", "zoom"] as const;
@@ -93,6 +94,15 @@ export const questionSchema = z
     required: z.boolean(),
     hidden: z.boolean(),
     options: z.array(z.string().trim().max(100)).max(30),
+    /** Shown only when an earlier question's answer matches (EVT-021). */
+    condition: z
+      .object({
+        questionKey: z.string().trim().toLowerCase().min(1).max(40),
+        operator: z.enum(OPERATORS),
+        value: z.array(z.string().max(100)).min(1).max(30),
+      })
+      .nullable()
+      .default(null),
   })
   .superRefine((q, ctx) => {
     if (RESERVED_KEYS.has(q.key)) ctx.addIssue({ code: "custom", path: ["key"], message: "This identifier is reserved" });
@@ -175,6 +185,18 @@ export const eventTypeFormSchema = z
     if (new Set(v.questions.map((q) => q.key)).size !== v.questions.length) {
       ctx.addIssue({ code: "custom", path: ["questions"], message: "Each question needs its own identifier" });
     }
+    v.questions.forEach((q, i) => {
+      if (!q.condition) return;
+      const parentIndex = v.questions.findIndex((p) => p.key === q.condition!.questionKey);
+      const parent = v.questions[parentIndex];
+      if (!parent || parentIndex >= i) {
+        ctx.addIssue({ code: "custom", path: ["questions", i, "condition"], message: "Pick a question that comes earlier in the list" });
+      } else if (parent.condition) {
+        ctx.addIssue({ code: "custom", path: ["questions", i, "condition"], message: "A conditional question can't depend on another conditional question" });
+      } else if (q.required && !parent.required) {
+        ctx.addIssue({ code: "custom", path: ["questions", i, "required"], message: "Can only be required when the question it depends on is required" });
+      }
+    });
     if (v.seatsPerSlot && v.recurringFrequency) {
       ctx.addIssue({ code: "custom", path: ["seatsPerSlot"], message: "Seats can't be combined with recurring bookings" });
     }

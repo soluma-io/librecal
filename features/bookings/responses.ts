@@ -1,5 +1,7 @@
 import { z } from "zod";
+import type { RoutingAnswers } from "@/db/schema/routing";
 import { PHONE_PATTERN, type Question } from "@/features/event-types/schemas";
+import { conditionMatches } from "@/features/routing-forms/evaluate";
 
 /**
  * Validation of booking-question answers (EVT-009), built from the event type's questions so
@@ -61,12 +63,35 @@ function answerSchema(q: Question): z.ZodType<Answer | undefined> {
   return z.union([empty, base]).optional();
 }
 
+/** A raw answer as the routing operators read it: booleans and numbers become strings. */
+function asRoutingAnswer(v: unknown): string | string[] | undefined {
+  if (typeof v === "string") return v;
+  if (typeof v === "boolean" || typeof v === "number") return String(v);
+  if (Array.isArray(v) && v.every((x) => typeof x === "string")) return v as string[];
+  return undefined;
+}
+
+/** The questions the booker is shown: a conditional one only when its parent's raw answer matches (EVT-021). */
+export function visibleQuestions(questions: readonly Question[], raw: Record<string, unknown>): Question[] {
+  return questions.filter((q) => {
+    if (!q.condition) return true;
+    const parent = asRoutingAnswer(raw[q.condition.questionKey]);
+    const answers: RoutingAnswers = parent === undefined ? {} : { [q.condition.questionKey]: parent };
+    return conditionMatches({ field: q.condition.questionKey, operator: q.condition.operator, value: q.condition.value }, answers);
+  });
+}
+
+/** Validates the visible questions only; answers to questions hidden by a condition are stripped. */
 export function answersSchema(questions: readonly Question[]): z.ZodType<Answers> {
-  const shape = Object.fromEntries(questions.map((q) => [q.key, answerSchema(q)]));
-  return z
-    .object(shape)
-    .strip()
-    .transform((v) => Object.fromEntries(Object.entries(v).filter(([, a]) => a !== undefined)) as Answers) as unknown as z.ZodType<Answers>;
+  return z.record(z.string(), z.unknown()).transform((raw, ctx) => {
+    const shape = Object.fromEntries(visibleQuestions(questions, raw).map((q) => [q.key, answerSchema(q)]));
+    const parsed = z.object(shape).strip().safeParse(raw);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) ctx.addIssue({ code: "custom", message: issue.message, path: issue.path });
+      return z.NEVER;
+    }
+    return Object.fromEntries(Object.entries(parsed.data).filter(([, a]) => a !== undefined)) as Answers;
+  }) as unknown as z.ZodType<Answers>;
 }
 
 /** Answers taken from URL parameters (BKG-014): only known keys, multi-values comma-separated. */

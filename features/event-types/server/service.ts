@@ -67,7 +67,7 @@ async function withDurations(db: DbOrTx, rows: EventTypeRow[]): Promise<EventTyp
       .map((l): EventTypeLocationView => ({ kind: l.kind === "phone" ? "phone_host" : l.kind, value: l.value })),
     questions: questions
       .filter((q) => q.eventTypeId === r.id)
-      .map((q): Question => ({ key: q.key, type: q.type, label: q.label, placeholder: q.placeholder, required: q.required, hidden: q.hidden, options: q.options })),
+      .map((q): Question => ({ key: q.key, type: q.type, label: q.label, placeholder: q.placeholder, required: q.required, hidden: q.hidden, options: q.options, condition: q.condition ?? null })),
   }));
 }
 

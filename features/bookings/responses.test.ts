@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Question } from "@/features/event-types/schemas";
-import { answersSchema, prefillAnswers, utmFrom } from "./responses";
+import { answersSchema, prefillAnswers, utmFrom, visibleQuestions } from "./responses";
 
 const q = (key: string, type: Question["type"], extra: Partial<Question> = {}): Question => ({
   key,
@@ -10,6 +10,7 @@ const q = (key: string, type: Question["type"], extra: Partial<Question> = {}): 
   required: false,
   hidden: false,
   options: [],
+  condition: null,
   ...extra,
 });
 
@@ -57,5 +58,35 @@ describe("URL prefill (BKG-014)", () => {
     });
     expect(utmFrom({ utm_source: "newsletter", utm_medium: "email", name: "x", utm_BAD: "y" })).toEqual({ utm_source: "newsletter", utm_medium: "email" });
     expect(utmFrom({})).toBeNull();
+  });
+});
+
+describe("conditional questions (EVT-021)", () => {
+  const cond = (questionKey: string, value: string[], operator: "equals" | "in" = "in") => ({ questionKey, operator, value });
+  const qs: Question[] = [
+    q("size", "select", { options: ["1-10", "50+"] }),
+    q("budget", "short_text", { required: true, condition: cond("size", ["50+"]) }),
+  ];
+
+  it("shows a conditional question only when the parent answer matches", () => {
+    expect(visibleQuestions(qs, { size: "50+" }).map((x) => x.key)).toEqual(["size", "budget"]);
+    expect(visibleQuestions(qs, { size: "1-10" }).map((x) => x.key)).toEqual(["size"]);
+    expect(visibleQuestions(qs, {}).map((x) => x.key)).toEqual(["size"]);
+  });
+
+  it("drops a hidden question's answer and does not enforce its required flag", () => {
+    expect(answersSchema(qs).parse({ size: "1-10", budget: "10k" })).toEqual({ size: "1-10" });
+    expect(answersSchema(qs).parse({ size: "1-10" })).toEqual({ size: "1-10" });
+  });
+
+  it("enforces a required conditional question once it is visible", () => {
+    expect(answersSchema(qs).safeParse({ size: "50+" }).success).toBe(false);
+    expect(answersSchema(qs).parse({ size: "50+", budget: "10k" })).toEqual({ size: "50+", budget: "10k" });
+  });
+
+  it("matches a boolean parent against true and false", () => {
+    const b = [q("vip", "boolean"), q("perk", "short_text", { condition: cond("vip", ["true"], "equals") })];
+    expect(visibleQuestions(b, { vip: true }).map((x) => x.key)).toEqual(["vip", "perk"]);
+    expect(visibleQuestions(b, { vip: false }).map((x) => x.key)).toEqual(["vip"]);
   });
 });
