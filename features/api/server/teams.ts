@@ -1,0 +1,225 @@
+import { eq, sql } from "drizzle-orm";
+import { fromDrizzle } from "pg-boss";
+import { z } from "zod";
+import type { Database, Tx } from "@/db/client";
+import { teamInvitation } from "@/db/schema";
+import { type ApiResult, bad, good, invalid } from "@/features/api/server/event-types";
+import { TEAM_ROLES } from "@/features/teams/roles";
+import { inviteSchema, teamFormSchema } from "@/features/teams/schemas";
+import { TeamError } from "@/features/teams/server/access";
+import { invitationEmail } from "@/features/teams/server/invitation-email";
+import { removeMember } from "@/features/teams/server/removal";
+import {
+  cancelInvitation,
+  changeRole,
+  createTeam,
+  deleteTeam,
+  getTeam,
+  inviteMember,
+  listInvitations,
+  listMembers,
+  listMyTeams,
+  membersOf,
+  type TeamInvitationRow,
+  type TeamMember,
+  type TeamRow,
+  updateTeam,
+} from "@/features/teams/server/service";
+import type { Cipher } from "@/lib/crypto/encryption";
+import type { Env } from "@/lib/env";
+import { enqueue } from "@/lib/jobs/enqueue";
+import { sealEmail } from "@/lib/jobs/queues";
+
+/** Teams, memberships and invitations as the REST API shows them (API-009). Roles are checked in the services. */
+
+const NO_TEAM = "No such team.";
+const FORM_KEYS = new Set(["name", "slug", "logoUrl", "brandColor", "bookingLimits", "durationLimits", "isPrivate"]);
+
+/** `PATCH /api/v1/teams/{id}/memberships/{userId}`. */
+export const memberPatchBody = z.object({ role: z.enum(TEAM_ROLES) }).strict();
+/** `DELETE /api/v1/teams/{id}/memberships/{userId}`, read from the query. */
+export const removeQuery = z.object({ futureBookings: z.enum(["reassign", "cancel"]).default("reassign") });
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const validId = (id: string) => id.length > 0 && id.length <= 64;
+
+export function teamView(row: TeamRow & { role: string }) {
+  return {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    logoUrl: row.logoUrl,
+    brandColor: row.brandColor,
+    isPrivate: row.isPrivate,
+    bookingLimits: row.bookingLimits,
+    durationLimits: row.durationLimits,
+    role: row.role,
+  };
+}
+
+const memberView = (m: TeamMember) => ({ userId: m.userId, name: m.name, email: m.email, username: m.username, role: m.role });
+
+const invitationView = (i: TeamInvitationRow) => ({
+  id: i.id,
+  email: i.email,
+  role: i.role,
+  invitedBy: i.invitedBy,
+  expiresAt: i.expiresAt.toISOString(),
+  createdAt: i.createdAt.toISOString(),
+});
+
+/** The service's error as the envelope's code (NOT_FOUND for non-members, so a team's existence stays private). */
+function teamFailure(error: unknown): ApiResult<never> {
+  if (!(error instanceof TeamError)) throw error;
+  switch (error.code) {
+    case "NOT_FOUND":
+      return bad("not_found", NO_TEAM);
+    case "MEMBER_NOT_FOUND":
+      return bad("not_found", "No such member of this team.");
+    case "INVITATION_NOT_FOUND":
+      return bad("not_found", "No such invitation.");
+    case "FORBIDDEN":
+      if (error.detail === "has_upcoming_bookings") return bad("conflict", "The team has upcoming bookings. Cancel them or turn the event types off first.");
+      return bad("forbidden", "Your role in this team doesn't allow that.");
+    case "SLUG_TAKEN":
+      return bad("conflict", "That slug is already taken.", [{ path: "slug", issue: "Already taken" }]);
+    case "LAST_OWNER":
+      return bad("conflict", "A team needs at least one owner. Make someone else an owner first.");
+    case "ALREADY_MEMBER":
+      return bad("conflict", "That person is already a member of this team.", [{ path: "email", issue: "Already a member" }]);
+    case "RATE_LIMITED":
+      return bad("rate_limited", "Too many invitations. Wait a while, or cancel pending ones first.");
+    case "EMAIL_NOT_VERIFIED":
+      return bad("forbidden", "Verify your email address first.");
+    default:
+      throw error;
+  }
+}
+
+async function guarded<T>(run: () => Promise<ApiResult<T>>): Promise<ApiResult<T>> {
+  try {
+    return await run();
+  } catch (error) {
+    return teamFailure(error);
+  }
+}
+
+// ---------------------------------------------------------------------------- teams
+
+export async function listApiTeams(db: Database, userId: string) {
+  return (await listMyTeams(db, userId)).map(teamView);
+}
+
+export function getApiTeam(db: Database, userId: string, teamId: string) {
+  return guarded(async () => (validId(teamId) ? good(teamView(await getTeam(db, userId, teamId))) : bad("not_found", NO_TEAM)));
+}
+
+export async function createApiTeam(db: Database, userId: string, body: unknown): Promise<ApiResult<ReturnType<typeof teamView>>> {
+  const parsed = teamFormSchema.safeParse(body);
+  if (!parsed.success) return invalid(parsed.error);
+  return guarded(async () => good(teamView(await getTeam(db, userId, await createTeam(db, userId, parsed.data)))));
+}
+
+/** The stored team merged with the keys sent, then parsed as the dashboard form. */
+export async function patchApiTeam(db: Database, userId: string, teamId: string, body: unknown): Promise<ApiResult<ReturnType<typeof teamView>>> {
+  if (!isRecord(body)) return bad("validation_failed", "Send a JSON object.");
+  const unknown = Object.keys(body).filter((key) => !FORM_KEYS.has(key));
+  if (unknown.length) return bad("validation_failed", "Invalid body.", unknown.map((path) => ({ path, issue: "Unknown field" })));
+  return guarded(async () => {
+    if (!validId(teamId)) return bad("not_found", NO_TEAM);
+    const current = await getTeam(db, userId, teamId);
+    const stored = {
+      name: current.name,
+      slug: current.slug,
+      logoUrl: current.logoUrl,
+      brandColor: current.brandColor,
+      bookingLimits: current.bookingLimits,
+      durationLimits: current.durationLimits,
+      isPrivate: current.isPrivate,
+    };
+    const parsed = teamFormSchema.safeParse({ ...stored, ...body });
+    if (!parsed.success) return invalid(parsed.error);
+    await updateTeam(db, userId, teamId, parsed.data);
+    return good(teamView(await getTeam(db, userId, teamId)));
+  });
+}
+
+export function deleteApiTeam(db: Database, userId: string, teamId: string, now: number): Promise<ApiResult<null>> {
+  return guarded(async () => {
+    if (!validId(teamId)) return bad("not_found", NO_TEAM);
+    await deleteTeam(db, userId, teamId, now);
+    return good(null);
+  });
+}
+
+// ---------------------------------------------------------------------------- members
+
+export function listApiMembers(db: Database, userId: string, teamId: string) {
+  return guarded(async () => (validId(teamId) ? good((await listMembers(db, userId, teamId)).map(memberView)) : bad("not_found", NO_TEAM)));
+}
+
+export async function patchApiMember(db: Database, actorId: string, teamId: string, userId: string, body: unknown): Promise<ApiResult<ReturnType<typeof memberView>>> {
+  const parsed = memberPatchBody.safeParse(body);
+  if (!parsed.success) return invalid(parsed.error);
+  return guarded(async () => {
+    if (!validId(teamId) || !validId(userId)) return bad("not_found", NO_TEAM);
+    await changeRole(db, actorId, teamId, userId, parsed.data.role);
+    const changed = (await membersOf(db, teamId)).find((m) => m.userId === userId);
+    return changed ? good(memberView(changed)) : bad("not_found", "No such member of this team.");
+  });
+}
+
+/** Follow-ups run in the removal transaction, as `removeMemberAction` does: emails and calendar moves go through the booking job. */
+const bookingJob = (event: "cancelled" | "reassigned") => async (tx: Tx, row: { id: string }, previousOrganizerId?: string) => {
+  await enqueue("bookingProcess", { bookingId: row.id, event, ...(previousOrganizerId && { previousOrganizerId }) }, { db: fromDrizzle(tx, sql) });
+};
+
+/** Removes a member, or lets the caller leave; their future team bookings are reassigned or cancelled. */
+export function deleteApiMember(
+  db: Database,
+  actorId: string,
+  teamId: string,
+  userId: string,
+  futureBookings: "reassign" | "cancel",
+  now: number,
+): Promise<ApiResult<{ cancelled: number; reassigned: number }>> {
+  return guarded(async () => {
+    if (!validId(teamId) || !validId(userId)) return bad("not_found", NO_TEAM);
+    const result = await removeMember(db, { actorId, teamId, userId, futureBookings, now }, { onCancelled: bookingJob("cancelled"), onReassigned: bookingJob("reassigned") });
+    return good(result);
+  });
+}
+
+// ---------------------------------------------------------------------------- invitations
+
+export function listApiInvitations(db: Database, userId: string, teamId: string) {
+  return guarded(async () => (validId(teamId) ? good((await listInvitations(db, userId, teamId)).map(invitationView)) : bad("not_found", NO_TEAM)));
+}
+
+/** Through the rate-limited `inviteMember`, then the same email the dashboard sends. */
+export async function createApiInvitation(
+  db: Database,
+  deps: { cipher: Cipher; env: Env },
+  actorId: string,
+  teamId: string,
+  body: unknown,
+  now: number,
+): Promise<ApiResult<ReturnType<typeof invitationView>>> {
+  const parsed = inviteSchema.strict().safeParse(body);
+  if (!parsed.success) return invalid(parsed.error);
+  return guarded(async () => {
+    if (!validId(teamId)) return bad("not_found", NO_TEAM);
+    const invite = await inviteMember(db, actorId, teamId, parsed.data, now);
+    await enqueue("emailSend", sealEmail(deps.cipher, invitationEmail(deps.env, invite, parsed.data.email, parsed.data.role)));
+    const [row] = await db.select().from(teamInvitation).where(eq(teamInvitation.id, invite.invitationId));
+    return good(invitationView(row));
+  });
+}
+
+export function deleteApiInvitation(db: Database, actorId: string, teamId: string, invitationId: string): Promise<ApiResult<null>> {
+  return guarded(async () => {
+    if (!validId(teamId) || !validId(invitationId)) return bad("not_found", NO_TEAM);
+    await cancelInvitation(db, actorId, teamId, invitationId);
+    return good(null);
+  });
+}
