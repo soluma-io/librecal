@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import type { Database, DbOrTx } from "@/db/client";
-import { eventType, eventTypeQuestion, membership, routingForm, routingFormResponse, team, user } from "@/db/schema";
+import { attribute, attributeOption, eventType, eventTypeQuestion, membership, routingForm, routingFormResponse, team, user } from "@/db/schema";
 import type { RoutingAction, RoutingAnswers, RoutingField } from "@/db/schema/routing";
 import { startFormWorkflows } from "@/features/workflows/server/start";
 import { requireTeamRole, TeamError } from "@/features/teams/server/access";
@@ -11,6 +11,7 @@ import { stableJobId } from "@/lib/jobs/job-id";
 import type { EnqueueJob } from "@/jobs/booking-effects";
 import { errorSummary, logger } from "@/lib/logger";
 import { evaluateRouting } from "../evaluate";
+import { loadRoutedHosts } from "../hosts";
 import { answersSchema, type RoutingFormInput } from "../schemas";
 import { bookingUrlWithPrefill } from "../target";
 import { type CsvResponse, responsesCsv } from "./csv";
@@ -127,11 +128,56 @@ async function assertTargetsAllowed(db: DbOrTx, owner: Owner, input: Pick<Routin
   if (Object.keys(errors).length > 0) throw new RoutingError("INVALID_TARGET", errors);
 }
 
+/**
+ * RTE-007: a host filter needs a team form, a round-robin event type of the same team as the
+ * route's target, and attributes and options of that team.
+ */
+async function assertHostFiltersAllowed(db: DbOrTx, owner: Owner, input: Pick<RoutingFormInput, "rules">): Promise<void> {
+  const filtered = input.rules.flatMap((rule, i) => (rule.hostFilter != null ? [{ rule, i, hostFilter: rule.hostFilter }] : []));
+  if (filtered.length === 0) return;
+  const errors: Record<string, string> = {};
+  if (owner.teamId === null) {
+    for (const { i } of filtered) errors[`rules.${i}.hostFilter`] = "Host filters need a team form";
+    throw new RoutingError("INVALID_TARGET", errors);
+  }
+  const teamId = owner.teamId;
+  const eventTypeIds = filtered.flatMap(({ rule }) => (rule.action.kind === "event_type" ? [rule.action.eventTypeId] : []));
+  const roundRobin = new Set(
+    eventTypeIds.length === 0
+      ? []
+      : (
+          await db
+            .select({ id: eventType.id })
+            .from(eventType)
+            .where(and(inArray(eventType.id, eventTypeIds), eq(eventType.teamId, teamId), eq(eventType.schedulingType, "round_robin")))
+        ).map((r) => r.id),
+  );
+  const attributes = new Set((await db.select({ id: attribute.id }).from(attribute).where(eq(attribute.teamId, teamId))).map((r) => r.id));
+  const optionRows = await db
+    .select({ id: attributeOption.id, attributeId: attributeOption.attributeId })
+    .from(attributeOption)
+    .innerJoin(attribute, eq(attribute.id, attributeOption.attributeId))
+    .where(eq(attribute.teamId, teamId));
+  const options = new Map(optionRows.map((r) => [r.id, r.attributeId]));
+  for (const { rule, i, hostFilter } of filtered) {
+    const path = `rules.${i}.hostFilter`;
+    if (rule.action.kind !== "event_type" || !roundRobin.has(rule.action.eventTypeId)) errors[path] = "Pick a round-robin event type of this team";
+    const conditions = [...hostFilter.filter.conditions, ...(hostFilter.fallback?.conditions ?? [])];
+    for (const c of conditions) {
+      const optionIds = c.value.kind === "options" ? c.value.optionIds : [];
+      if (!attributes.has(c.attributeId) || optionIds.some((id) => options.get(id) !== c.attributeId)) errors[path] = "Pick attributes of this team";
+    }
+    if (hostFilter.weightAttributeId && !attributes.has(hostFilter.weightAttributeId)) errors[path] = "Pick attributes of this team";
+  }
+  if (Object.keys(errors).length > 0) throw new RoutingError("INVALID_TARGET", errors);
+}
+
 // --- CRUD -----------------------------------------------------------------------------------
 
 export async function createForm(db: Database, userId: string, teamId: string | null, input: RoutingFormInput): Promise<string> {
   if (teamId !== null) await assertCanManage(db, userId, { ownerUserId: userId, teamId });
   await assertTargetsAllowed(db, { userId, teamId }, input);
+  await assertHostFiltersAllowed(db, { userId, teamId }, input);
   const id = newId();
   await db.insert(routingForm).values({ id, ownerUserId: userId, teamId, ...input });
   return id;
@@ -140,6 +186,7 @@ export async function createForm(db: Database, userId: string, teamId: string | 
 export async function updateForm(db: Database, userId: string, formId: string, input: RoutingFormInput): Promise<void> {
   const form = await getManagedForm(db, userId, formId);
   await assertTargetsAllowed(db, { userId: form.ownerUserId, teamId: form.teamId }, input);
+  await assertHostFiltersAllowed(db, { userId: form.ownerUserId, teamId: form.teamId }, input);
   await db.update(routingForm).set(input).where(eq(routingForm.id, formId));
 }
 
@@ -272,6 +319,8 @@ export async function submitResponse(
   const outcome = evaluateRouting(form, answers);
   const responseId = newId();
   const target = await resolveTarget(db, form, outcome.action, answers, responseId);
+  const matched = form.rules.find((r) => r.id === outcome.matchedRuleId);
+  const routed = matched?.hostFilter != null ? await loadRoutedHosts(db, form, matched, answers) : null;
   await db.insert(routingFormResponse).values({
     id: responseId,
     formId,
@@ -279,6 +328,8 @@ export async function submitResponse(
     trace: outcome.trace,
     matchedRuleId: outcome.matchedRuleId,
     action: outcome.action,
+    routedHosts: routed?.hosts ?? null,
+    usedHostFallback: routed?.usedFallback ?? false,
   });
   // API-001: FORM_SUBMITTED webhooks. A failing subscriber setup must never fail the visitor's routing.
   await emitFormSubmitted({ db, enqueue: deps.enqueueDelivery ?? enqueueDelivery }, responseId).catch((error) =>

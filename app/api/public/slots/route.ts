@@ -3,6 +3,8 @@ import { getDb } from "@/db/client";
 import { bookingHost } from "@/db/schema";
 import { slotsQuerySchema } from "@/features/bookings/schemas";
 import { narrowHosts } from "@/features/bookings/selective-hosts";
+import { logger } from "@/lib/logger";
+import { narrowToRouted, routedHostsFor } from "@/features/bookings/server/routed-hosts";
 import { stickyHosts } from "@/features/bookings/sticky";
 import { BookingFailure, findBookingForManage, getAvailableSlots, getTeamSlots } from "@/features/bookings/server/service";
 import { cachedExternalBusyFor } from "@/features/calendars/server/runtime";
@@ -60,7 +62,11 @@ async function compute(request: Request, input: unknown) {
     // TEAM-018: narrowed here, not in the cached context, so the selection never leaks between requests.
     const selected = target.hosts ? narrowHosts(eventType, target.hosts, q.hosts) : undefined;
     if (selected === null) return json({ error: "Not found" }, 404);
-    const hosts = selected && eventType.rescheduleWithSameHost && rescheduleUid ? stickyHosts(selected, previousHostIds) : selected;
+    // RTE-007: a routing response narrows the pool before sticky hosts; a reschedule's response is already used.
+    const routed = selected ? await routedHostsFor(db, q.routing, eventType.id) : null;
+    const routedHosts = selected && routed ? narrowToRouted(selected, routed.hosts) : selected;
+    if (selected && routed && routedHosts === selected) logger.warn("routing.routed_hosts_gone", { responseId: routed.responseId, eventTypeId: eventType.id });
+    const hosts = routedHosts && eventType.rescheduleWithSameHost && rescheduleUid ? stickyHosts(routedHosts, previousHostIds) : routedHosts;
     const slots = hosts
       ? await getTeamSlots(db, { ...request, hosts, externalBusyFor: (hostId) => cachedExternalBusyFor(hosts.find((h) => h.host.id === hostId)!.host, eventType.id) })
       : await getAvailableSlots(db, { ...request, host, externalBusy: cachedExternalBusyFor(host, eventType.id), schedule });
