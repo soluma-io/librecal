@@ -81,6 +81,8 @@ function details(patch: Partial<BookingDetails["booking"]> = {}): BookingDetails
         email: "grace@example.com",
         timeZone: "Europe/Istanbul",
         locale: "en",
+        firstName: null,
+        lastName: null,
         phone: null,
         isGuest: false,
         seatTokenHash: "seat-hash",

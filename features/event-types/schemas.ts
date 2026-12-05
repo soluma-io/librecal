@@ -59,7 +59,7 @@ const minutes = (max: number) => z.number().int().min(0).max(max);
 
 // ---------------------------------------------------------------------------- questions (EVT-009)
 
-export const QUESTION_TYPES = ["short_text", "long_text", "number", "email", "phone", "select", "multi_select", "radio", "checkbox", "boolean", "url"] as const;
+export const QUESTION_TYPES = ["short_text", "long_text", "number", "email", "phone", "select", "multi_select", "radio", "checkbox", "boolean", "url", "address", "multi_email"] as const;
 export type QuestionType = (typeof QUESTION_TYPES)[number];
 export const QUESTION_LABELS: Record<QuestionType, string> = {
   short_text: "Short text",
@@ -73,6 +73,8 @@ export const QUESTION_LABELS: Record<QuestionType, string> = {
   checkbox: "Checkboxes",
   boolean: "Yes / no",
   url: "Link (URL)",
+  address: "Address",
+  multi_email: "Several emails",
 };
 export const QUESTION_HAS_OPTIONS = new Set<QuestionType>(["select", "multi_select", "radio", "checkbox"]);
 /** Keys the booking form already uses; custom questions can't take them (BKG-014 prefill). */

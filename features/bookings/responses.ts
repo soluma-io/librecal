@@ -35,6 +35,14 @@ function answerSchema(q: Question): z.ZodType<Answer | undefined> {
           .refine((v) => PHONE_PATTERN.test(v), "Enter the number in international format, e.g. +90 555 123 4567");
       case "url":
         return text(2000).refine((v) => /^https?:\/\/\S+$/i.test(v), "Enter a valid http(s) link");
+      case "address":
+        return text(500).min(1, "This field is required");
+      case "multi_email":
+        return z
+          .array(text(254).toLowerCase().email("Enter a valid email"))
+          .min(1, "Add at least one email")
+          .max(10, "Add at most 10 emails")
+          .transform((v) => [...new Set(v)]);
       case "select":
       case "radio":
         return oneOf;

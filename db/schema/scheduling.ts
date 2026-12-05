@@ -18,7 +18,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { connectedCalendar } from "./integrations";
-import { routingFormResponse } from "./routing";
+import { routingFormResponse, type RoutingOperator } from "./routing";
 import { team } from "./teams";
 
 /** Scheduling tables introduced in M1 (docs/03-architecture/data-model.md). */
@@ -193,6 +193,13 @@ export const eventType = pgTable(
     /** TEAM-018: collective: a booker may narrow the hosts with ?hosts=. Off until the owner opts in. */
     allowSelectiveHosts: boolean("allow_selective_hosts").notNull().default(false),
     cancelCutoffMinutes: integer("cancel_cutoff_minutes"),
+    emailDomainRule: jsonb("email_domain_rule").$type<{ mode: "allow" | "block"; domains: string[] } | null>(),
+    requiresBookerEmailVerification: boolean("requires_booker_email_verification").notNull().default(false),
+    hideOrganizerEmail: boolean("hide_organizer_email").notNull().default(false),
+    rescheduleCutoffMinutes: integer("reschedule_cutoff_minutes"),
+    splitName: boolean("split_name").notNull().default(false),
+    /** Managed template: take over a member's clashing slug. */
+    managedSlugTakeover: boolean("managed_slug_takeover").notNull().default(false),
     lockTimeZone: text("lock_time_zone"),
     enabled: boolean("enabled").notNull().default(true),
     position: integer("position").notNull().default(0),
@@ -219,6 +226,7 @@ export const eventType = pgTable(
       "event_type_non_negative",
       sql`${t.bufferBeforeMinutes} >= 0 AND ${t.bufferAfterMinutes} >= 0 AND ${t.minNoticeMinutes} >= 0 AND ${t.maxGuests} >= 0`,
     ),
+    check("event_type_reschedule_cutoff_range", sql`${t.rescheduleCutoffMinutes} IS NULL OR ${t.rescheduleCutoffMinutes} BETWEEN 1 AND 43200`),
     check("event_type_seats_positive", sql`${t.seatsPerSlot} IS NULL OR ${t.seatsPerSlot} BETWEEN 1 AND 1000`),
     check(
       "event_type_recurring_pair",
@@ -239,7 +247,12 @@ export const questionType = pgEnum("question_type", [
   "checkbox",
   "boolean",
   "url",
+  "address",
+  "multi_email",
 ]);
+
+/** Shows a question only when the answer to another question matches. */
+export type QuestionCondition = { questionKey: string; operator: RoutingOperator; value: string[] };
 
 /** Custom booking questions (EVT-009). Name and email are built in and never stored here. */
 export const eventTypeQuestion = pgTable(
@@ -257,6 +270,7 @@ export const eventTypeQuestion = pgTable(
     required: boolean("required").notNull().default(false),
     hidden: boolean("hidden").notNull().default(false),
     options: jsonb("options").$type<string[]>().notNull().default([]),
+    condition: jsonb("condition").$type<QuestionCondition | null>(),
     position: integer("position").notNull().default(0),
   },
   (t) => [uniqueIndex("event_type_question_key_idx").on(t.eventTypeId, t.key), index("event_type_question_position_idx").on(t.eventTypeId, t.position)],
@@ -279,6 +293,25 @@ export const privateLink = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("private_link_event_type_idx").on(t.eventTypeId)],
+);
+
+/** Email codes for event types that verify the booker's address. Pruned by the maintenance job. */
+export const bookerEmailCode = pgTable(
+  "booker_email_code",
+  {
+    id: text("id").primaryKey(),
+    eventTypeId: text("event_type_id")
+      .notNull()
+      .references(() => eventType.id, { onDelete: "cascade" }),
+    /** Lower-case. */
+    email: text("email").notNull(),
+    codeHash: text("code_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("booker_email_code_lookup_idx").on(t.eventTypeId, t.email, t.createdAt)],
 );
 
 /** Locations a booker can choose from, in display order (EVT-008). */
@@ -445,6 +478,9 @@ export const attendee = pgTable(
       .notNull()
       .references(() => booking.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
+    /** Filled only when the event type splits the name. */
+    firstName: text("first_name"),
+    lastName: text("last_name"),
     email: text("email").notNull(),
     timeZone: text("time_zone").notNull(),
     locale: text("locale").notNull().default("en"),
