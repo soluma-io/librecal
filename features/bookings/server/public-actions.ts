@@ -170,6 +170,19 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
   const teamHosts = target.target.hosts;
   const answers = validateAnswers(target.eventType.questions, input.responses);
   if (!answers.ok) return answers.result;
+  // EVT-009: a split name field asks for both parts and stores them next to the joined name.
+  let booker = input.booker;
+  if (target.eventType.splitName) {
+    const { firstName, lastName } = input.booker;
+    if (!firstName || !lastName) {
+      return {
+        ok: false,
+        message: "Please check the form.",
+        fieldErrors: { ...(!firstName && { "booker.firstName": "First name is required" }), ...(!lastName && { "booker.lastName": "Last name is required" }) },
+      };
+    }
+    booker = { ...input.booker, name: `${firstName} ${lastName}` };
+  }
   let location;
   try {
     location = resolveLocation(
@@ -199,7 +212,7 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
       eventType: target.eventType,
       start: input.start,
       durationMin: input.duration,
-      booker: { ...input.booker, phone: location?.kind === "phone_attendee" ? input.phone : undefined },
+      booker: { ...booker, phone: location?.kind === "phone_attendee" ? input.phone : undefined },
       guests: input.guests.filter((g) => g !== input.booker.email),
       notes: input.notes,
       idempotencyKey: input.idempotencyKey,

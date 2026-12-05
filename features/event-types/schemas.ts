@@ -176,6 +176,9 @@ export const eventTypeFormSchema = z
     disableRescheduling: z.boolean().default(false),
     cancelCutoffMinutes: z.number().int().min(1).max(30 * 24 * 60).nullable().default(null),
     lockTimeZone: z.string().max(64).nullable().default(null),
+    hideOrganizerEmail: z.boolean().default(false),
+    rescheduleCutoffMinutes: z.number().int().min(1).max(43_200).nullable().default(null),
+    splitName: z.boolean().default(false),
     emailDomainRule: z.object({ mode: z.enum(["allow", "block"]), domains: z.array(domainSchema).min(1).max(50) }).nullable().default(null),
     requiresBookerEmailVerification: z.boolean().default(false),
   })
@@ -289,6 +292,9 @@ export const DEFAULT_EVENT_TYPE: EventTypeFormInput = {
   disableRescheduling: false,
   cancelCutoffMinutes: null,
   lockTimeZone: null,
+  hideOrganizerEmail: false,
+  rescheduleCutoffMinutes: null,
+  splitName: false,
   emailDomainRule: null,
   requiresBookerEmailVerification: false,
 };
