@@ -1,18 +1,18 @@
 "use client";
 
-import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
-import { Rss } from "lucide-react";
-import { useOptimistic, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
+import Link from "next/link";
+import { RowMenu } from "@/components/overflow-menu";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/cn";
 import type { ConnectionView } from "../server/connections";
 import { setDestinationAction, toggleConflictAction } from "../server/actions";
-import { type ConnectTarget, logoClass, useConnect } from "./connect-section";
-import { DisconnectButton } from "./disconnect-button";
-import { accountDisplay } from "./display";
-import { SignInAgainButton } from "./sign-in-calendar";
+import type { ConnectHow } from "./connect-section";
+import { DisconnectDialog } from "./disconnect-button";
+import { accountDisplay, CALENDARS_PATH } from "./display";
+import { useSignInAgain } from "./sign-in-calendar";
 
 type Calendar = ConnectionView["calendars"][number];
 type Change = { type: "conflict"; id: string; enabled: boolean } | { type: "destination"; id: string };
@@ -30,30 +30,16 @@ function applyChange(connections: ConnectionView[], change: Change): ConnectionV
   }));
 }
 
-const PRESET_BY_TITLE: Record<string, ConnectTarget> = {
-  iCloud: { kind: "caldav", preset: "icloud" },
-  Fastmail: { kind: "caldav", preset: "fastmail" },
-  Nextcloud: { kind: "caldav", preset: "nextcloud" },
-};
+const PRESET_BY_TITLE: Record<string, string> = { iCloud: "icloud", Fastmail: "fastmail", Nextcloud: "nextcloud" };
 
-const GRID = "grid grid-cols-[minmax(0,1fr)_72px_72px] items-center gap-3 px-4 md:grid-cols-[minmax(0,1fr)_200px_200px] md:gap-4 md:px-5";
-const cardClass = "overflow-hidden rounded-[12px] border border-border bg-card";
+/** Calendar and account, then the two switches, the provider (from 600 px), the row's ⋮. */
+const GRID =
+  "grid grid-cols-[minmax(0,1fr)_64px_64px_28px] items-center gap-3 px-2 medium:grid-cols-[minmax(0,1fr)_180px_160px_130px_28px]";
 
 type Handlers = {
   onConflict: (cal: Calendar, enabled: boolean) => void;
   onDestination: (id: string) => void;
 };
-
-function ConflictSwitch({ cal, onConflict }: { cal: Calendar; onConflict: Handlers["onConflict"] }) {
-  return (
-    <Switch
-      checked={cal.checkConflicts}
-      onCheckedChange={(enabled) => onConflict(cal, enabled)}
-      aria-label={`Check ${cal.name} for conflicts`}
-      className="after:-inset-3"
-    />
-  );
-}
 
 function ColorDot({ color }: { color: string | null }) {
   return (
@@ -66,164 +52,116 @@ function ColorDot({ color }: { color: string | null }) {
   );
 }
 
-function CalendarTable({ calendars, onConflict, onDestination }: { calendars: Calendar[] } & Handlers) {
-  const destination = calendars.find((c) => c.isDestination)?.id ?? "";
-  return (
-    <>
-      <div className={cn(GRID, "h-9 border-y border-border bg-background text-xs font-medium text-muted-foreground")}>
-        <span>Calendar</span>
-        <span>
-          <span className="md:hidden">Conflicts</span>
-          <span className="hidden md:inline">Check for conflicts</span>
-        </span>
-        <span>
-          <span className="md:hidden">Bookings</span>
-          <span className="hidden md:inline">Add new bookings here</span>
-        </span>
-      </div>
-      <RadioGroupPrimitive.Root value={destination} onValueChange={onDestination} aria-label="Add new bookings here" className="divide-y divide-border">
-        {calendars.map((cal) => (
-          <div key={cal.id} className={cn(GRID, "min-h-[52px] py-2 text-sm md:py-0")}>
-            <span className={cn("flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1", cal.readOnly && "text-muted-foreground")}>
-              <ColorDot color={cal.color} />
-              <span className="min-w-0 truncate">{cal.name}</span>
-              {cal.isDestination && <Badge variant="muted">Destination</Badge>}
-              {cal.readOnly && (
-                <Badge variant="outline" className="text-muted-foreground">
-                  Read-only
-                </Badge>
-              )}
-            </span>
-            <span>
-              <ConflictSwitch cal={cal} onConflict={onConflict} />
-            </span>
-            <span>
-              {cal.readOnly ? (
-                <span className="text-xs text-muted-foreground" aria-label="Read-only: bookings can't be added">
-                  —
-                </span>
-              ) : (
-                <RadioGroupPrimitive.Item
-                  value={cal.id}
-                  aria-label={`Add new bookings to ${cal.name}`}
-                  className="relative flex size-[18px] items-center justify-center rounded-full border-2 border-input outline-none after:absolute after:-inset-3 focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=checked]:border-primary"
-                >
-                  <RadioGroupPrimitive.Indicator className="size-2 rounded-full bg-primary" />
-                </RadioGroupPrimitive.Item>
-              )}
-            </span>
-          </div>
-        ))}
-      </RadioGroupPrimitive.Root>
-    </>
-  );
-}
+type Reconnect = { kind: "oauth" } | { kind: "sheet"; href: string } | { kind: "sign-in" };
 
-function Reconnect({ conn, target }: { conn: ConnectionView; target: ConnectTarget | "oauth" }) {
-  const { open } = useConnect();
-  const className = "h-9 rounded-md px-3.5 text-[13px]";
-  if (target === "oauth") {
-    return (
-      <Button asChild className={className}>
-        <a href={`/api/integrations/${conn.provider}/connect`}>Reconnect</a>
-      </Button>
-    );
-  }
-  return (
-    <Button type="button" className={className} aria-haspopup="dialog" onClick={() => open(target)}>
-      Reconnect
-    </Button>
-  );
-}
-
-function StatusIndicator({ invalid }: { invalid: boolean }) {
-  if (invalid) return <Badge variant="warning">Needs attention</Badge>;
-  return (
-    <span className="flex items-center gap-1.5 text-[13px] text-success">
-      <span aria-hidden className="size-2 rounded-full bg-success" />
-      Connected
-    </span>
-  );
-}
-
-function BrokenNotice({ conn }: { conn: ConnectionView }) {
-  const names = conn.calendars.map((c) => `“${c.name}”`).join(", ");
-  return (
-    <p className="bg-warning px-4 py-3 text-[13px] text-warning-foreground md:px-5">
-      This connection stopped working{conn.lastError ? ` (${conn.lastError})` : ""}.{" "}
-      {conn.viaSignIn ? "Signing in again reconnects it. Bookings still work, but until then," : "Bookings still work, but until you reconnect,"}{" "}
-      {names ? `busy times in ${names} aren't checked and nothing is written there.` : "this account isn't checked or updated."}
-    </p>
-  );
+function reconnectFor(conn: ConnectionView, oauthProviders: string[]): Reconnect {
+  if (conn.viaSignIn) return { kind: "sign-in" };
+  if (oauthProviders.includes(conn.provider)) return { kind: "oauth" };
+  const how: ConnectHow = conn.provider === "ics_feed" ? "feed" : "caldav";
+  const preset = PRESET_BY_TITLE[accountDisplay(conn).title] ?? "other";
+  return { kind: "sheet", href: `${CALENDARS_PATH}?sheet=connect&how=${how}&preset=${preset}` };
 }
 
 /** Removing calendars from the sign-in provider sticks (INT-017). */
 const SIGN_IN_REMOVAL_NOTE = "Signing in won't connect it again; you can turn it back on on this page.";
 
-function AccountCard({ conn, reconnect, ...handlers }: { conn: ConnectionView; reconnect: ConnectTarget | "oauth" } & Handlers) {
-  const display = accountDisplay(conn);
-  const headingId = `account-${conn.id}`;
+/** The row's ⋮: Reconnect (or Sign in again) when the connection is broken, and Disconnect. */
+function ConnectionMenu({ conn, reconnect }: { conn: ConnectionView; reconnect: Reconnect }) {
+  const [confirming, setConfirming] = useState(false);
+  const signIn = useSignInAgain();
+  const title = accountDisplay(conn).title;
   return (
-    <section aria-labelledby={headingId} className={cn(cardClass, conn.invalid && "border-warning-border")}>
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 p-4 md:px-5 md:py-[18px]">
-        <span className={logoClass} aria-hidden>
-          {display.mark}
+    <>
+      <RowMenu label={title}>
+        {conn.invalid && reconnect.kind === "oauth" && (
+          <DropdownMenuItem asChild>
+            <a href={`/api/integrations/${conn.provider}/connect`}>Reconnect</a>
+          </DropdownMenuItem>
+        )}
+        {conn.invalid && reconnect.kind === "sheet" && (
+          <DropdownMenuItem asChild>
+            <Link href={reconnect.href} scroll={false}>
+              Reconnect
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {conn.invalid && reconnect.kind === "sign-in" && <DropdownMenuItem onSelect={signIn.run}>Sign in again</DropdownMenuItem>}
+        <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
+          Disconnect
+        </DropdownMenuItem>
+      </RowMenu>
+      <DisconnectDialog
+        credentialId={conn.id}
+        name={title}
+        note={conn.viaSignIn ? SIGN_IN_REMOVAL_NOTE : undefined}
+        open={confirming}
+        onOpenChange={setConfirming}
+      />
+      {signIn.failed && (
+        <span role="alert" className="sr-only">
+          Couldn&apos;t start the sign-in. Try again.
         </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2 id={headingId} className="truncate text-base font-semibold">
-            {display.title}
-          </h2>
-          <span className="truncate text-[13px] text-muted-foreground">{display.subtitle}</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <StatusIndicator invalid={conn.invalid} />
-          {conn.invalid && (conn.viaSignIn ? <SignInAgainButton label="Sign in again" /> : <Reconnect conn={conn} target={reconnect} />)}
-          <DisconnectButton credentialId={conn.id} name={display.title} note={conn.viaSignIn ? SIGN_IN_REMOVAL_NOTE : undefined} />
-        </div>
-      </div>
-      {conn.invalid ? <BrokenNotice conn={conn} /> : conn.calendars.length > 0 && <CalendarTable calendars={conn.calendars} {...handlers} />}
-    </section>
+      )}
+    </>
   );
 }
 
-function FeedCard({ conn, onConflict }: { conn: ConnectionView; onConflict: Handlers["onConflict"] }) {
+type Row = { key: string; conn: ConnectionView; cal: Calendar | null; first: boolean };
+
+/** One row per calendar; a broken connection, or one with no calendars yet, is one row of its own. */
+function rowsOf(connections: ConnectionView[]): Row[] {
+  return connections.flatMap<Row>((conn) => {
+    if (conn.invalid || conn.calendars.length === 0) return [{ key: conn.id, conn, cal: null, first: true }];
+    return conn.calendars.map((cal, i) => ({ key: cal.id, conn, cal, first: i === 0 }));
+  });
+}
+
+function AccountRow({ row, reconnect, onConflict, onDestination }: { row: Row; reconnect: Reconnect } & Handlers) {
+  const { conn, cal } = row;
   const display = accountDisplay(conn);
-  const headingId = `account-${conn.id}`;
-  const cal = conn.calendars[0];
+  const isFeed = conn.provider === "ics_feed";
   return (
-    <section aria-labelledby={headingId} className={cn(cardClass, conn.invalid && "border-warning-border")}>
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 p-4 md:px-5 md:py-[18px]">
-        <span className={logoClass} aria-hidden>
-          <Rss className="size-[18px]" />
+    <div className={cn(GRID, "min-h-12 border-b border-border py-1.5 text-sm")}>
+      <span className="flex min-w-0 items-center gap-2">
+        <ColorDot color={cal?.color ?? null} />
+        <span className="flex min-w-0 flex-col">
+          <span className={cn("flex min-w-0 items-center gap-2", cal?.readOnly && "text-muted-foreground")}>
+            <span className="truncate">{cal?.name ?? display.title}</span>
+            {cal?.readOnly && !isFeed && <Badge variant="chip">Read-only</Badge>}
+          </span>
+          <span className={cn("truncate text-xs", conn.invalid ? "text-attention" : "text-muted-foreground")}>
+            {conn.invalid ? "Needs attention" : display.subtitle}
+          </span>
         </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2 id={headingId} className="truncate text-base font-semibold">
-            {display.title}
-          </h2>
-          <span className="truncate font-mono text-xs text-muted-foreground">{display.subtitle}</span>
-        </div>
-        <div className="flex items-center gap-3">
-          {conn.invalid ? (
-            <>
-              <Badge variant="warning">Needs attention</Badge>
-              <Reconnect conn={conn} target={{ kind: "feed" }} />
-            </>
+      </span>
+      <span>
+        {cal && (
+          <Switch checked={cal.checkConflicts} onCheckedChange={(enabled) => onConflict(cal, enabled)} aria-label={`Check ${cal.name} for conflicts`} />
+        )}
+      </span>
+      <span>
+        {cal &&
+          (cal.readOnly ? (
+            <span className="text-xs text-muted-foreground" aria-label="Read-only: bookings can't be added">
+              —
+            </span>
           ) : (
-            <>
-              <span className="hidden text-xs text-muted-foreground sm:inline">Calendar feed</span>
-              {cal && <ConflictSwitch cal={cal} onConflict={onConflict} />}
-            </>
-          )}
-          <DisconnectButton credentialId={conn.id} name={display.title} />
-        </div>
-      </div>
-      {conn.invalid && <BrokenNotice conn={conn} />}
-    </section>
+            // One destination at a time: turning another on moves it, so the one that is on stays on.
+            <Switch
+              checked={cal.isDestination}
+              onCheckedChange={(on) => on && onDestination(cal.id)}
+              aria-label={`Add new bookings to ${cal.name}`}
+            />
+          ))}
+      </span>
+      <span className="truncate text-xs text-muted-foreground max-medium:hidden">{isFeed ? "Calendar feed" : display.title}</span>
+      <span>{row.first && <ConnectionMenu conn={conn} reconnect={reconnect} />}</span>
+    </div>
   );
 }
 
 /**
- * Connected accounts (a calendar table each) and ICS feeds. Switches and destination radios
+ * The accounts table: calendars (and ICS feeds) one row each, with their switches. Switches
  * update optimistically and call the existing server actions.
  */
 export function CalendarAccounts({ connections, oauthProviders }: { connections: ConnectionView[]; oauthProviders: string[] }) {
@@ -243,22 +181,29 @@ export function CalendarAccounts({ connections, oauthProviders }: { connections:
       }),
   };
 
-  const reconnectFor = (conn: ConnectionView): ConnectTarget | "oauth" =>
-    oauthProviders.includes(conn.provider) ? "oauth" : (PRESET_BY_TITLE[accountDisplay(conn).title] ?? { kind: "caldav", preset: "other" });
-
-  // Accounts first, then feeds (as in the design).
+  // Accounts first, then feeds.
+  const ordered = [...optimistic.filter((c) => c.provider !== "ics_feed"), ...optimistic.filter((c) => c.provider === "ics_feed")];
   return (
-    <>
-      {optimistic
-        .filter((conn) => conn.provider !== "ics_feed")
-        .map((conn) => (
-          <AccountCard key={conn.id} conn={conn} reconnect={reconnectFor(conn)} {...handlers} />
-        ))}
-      {optimistic
-        .filter((conn) => conn.provider === "ics_feed")
-        .map((conn) => (
-          <FeedCard key={conn.id} conn={conn} onConflict={handlers.onConflict} />
-        ))}
-    </>
+    <section aria-labelledby="accounts-title" className="flex flex-col">
+      <h2 id="accounts-title" className="flex h-8 items-center gap-2 text-xs font-medium text-muted-foreground">
+        Connections <span className="tabular-nums">{optimistic.length}</span>
+      </h2>
+      <div className={cn(GRID, "h-8 border-y border-border text-xs font-medium text-muted-foreground")}>
+        <span>Calendar</span>
+        <span>
+          <span className="medium:hidden">Conflicts</span>
+          <span className="max-medium:hidden">Check for conflicts</span>
+        </span>
+        <span>
+          <span className="medium:hidden">Bookings</span>
+          <span className="max-medium:hidden">Add bookings here</span>
+        </span>
+        <span className="max-medium:hidden">Provider</span>
+        <span />
+      </div>
+      {rowsOf(ordered).map((row) => (
+        <AccountRow key={row.key} row={row} reconnect={reconnectFor(row.conn, oauthProviders)} {...handlers} />
+      ))}
+    </section>
   );
 }

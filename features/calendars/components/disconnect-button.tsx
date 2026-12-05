@@ -9,22 +9,18 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { disconnectAction } from "../server/actions";
 
-/** Ghost "Disconnect" button with an AlertDialog confirmation; `note` adds to the explanation. */
-export function DisconnectButton({ credentialId, name, note }: { credentialId: string; name: string; note?: string }) {
+/** The confirmation behind a row's "Disconnect"; `note` adds to the explanation. */
+export function DisconnectDialog({ credentialId, name, note, open, onOpenChange }: {
+  credentialId: string; name: string; note?: string; open: boolean; onOpenChange: (open: boolean) => void;
+}) {
   const [pending, startTransition] = useTransition();
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button type="button" variant="ghost" className="h-9 rounded-md px-3 text-[13px] text-muted-foreground" aria-label={`Disconnect ${name}`}>
-          Disconnect
-        </Button>
-      </AlertDialogTrigger>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Disconnect {name}?</AlertDialogTitle>
@@ -33,11 +29,11 @@ export function DisconnectButton({ credentialId, name, note }: { credentialId: s
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel className="h-10 rounded-md">Cancel</AlertDialogCancel>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
           <Button
             type="button"
             disabled={pending}
-            className="h-10 rounded-md bg-destructive-soft px-3.5 text-destructive hover:bg-destructive-soft/80"
+            className="bg-destructive-soft text-destructive hover:bg-destructive-soft/80"
             onClick={() => startTransition(() => disconnectAction(credentialId))}
           >
             {pending && <Spinner />}

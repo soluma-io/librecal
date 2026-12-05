@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ConnectionView } from "../server/connections";
-import { accountDisplay, calendarsSummary, plural } from "./display";
+import { accountDisplay, calendarsSummary, connectionKind, plural } from "./display";
 
 type Cal = ConnectionView["calendars"][number];
 const cal = (over: Partial<Cal> = {}): Cal => ({
@@ -71,5 +71,14 @@ describe("plural", () => {
   it("adds an s except for one", () => {
     expect(plural(1, "calendar")).toBe("1 calendar");
     expect(plural(3, "calendar")).toBe("3 calendars");
+  });
+});
+
+describe("connectionKind", () => {
+  it("names how a connection is made, for the attention banner", () => {
+    expect(connectionKind(conn())).toBe("CalDAV");
+    expect(connectionKind(conn({ provider: "ics_feed" }))).toBe("feed");
+    expect(connectionKind(conn({ viaSignIn: true }))).toBe("single sign-on");
+    expect(connectionKind(conn({ provider: "google" }))).toBe("account");
   });
 });

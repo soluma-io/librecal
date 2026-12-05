@@ -92,16 +92,22 @@ async function hostWithCaldav(page: Page, calendarName: string) {
   await configureProfile(page, username, HOST_TZ);
   await createEventType(page, "Intro call", { minNotice: "0" });
 
-  await page.goto("/settings/calendars");
-  await page.getByRole("button", { name: /^Other CalDAV/ }).click();
+  await openConnectSheet(page);
   await pickOption(page, page.getByLabel("Provider"), "Other CalDAV server");
   await page.getByLabel("Server URL").fill(`${CALDAV_FROM_APP}/`);
   await page.getByLabel("Username").fill("host");
   await page.getByLabel("Password", { exact: true }).fill("hostpass");
-  await page.getByRole("button", { name: "Connect CalDAV" }).click();
+  await page.getByRole("button", { name: /^Connect/ }).click();
   await expect(page.getByText("Calendar connected.")).toBeVisible();
   await expect(page.getByRole("switch", { name: `Check ${calendarName} for conflicts` })).toBeChecked();
   return { username, calPath };
+}
+
+/** The top bar's "+ Connect calendar" opens the Connect sheet; CalDAV is its first way. */
+async function openConnectSheet(page: Page) {
+  await page.goto("/settings/calendars");
+  await page.getByRole("link", { name: "Connect calendar" }).click();
+  await expect(page.getByRole("complementary", { name: "Connect a calendar" })).toBeVisible();
 }
 
 async function guestPage(browser: Browser, url: string) {
@@ -114,18 +120,23 @@ async function guestPage(browser: Browser, url: string) {
 
 test("OAuth providers stay hidden when not configured (INT-013)", async ({ page }) => {
   await signUpVerified(page, "Plain User", "plain");
-  await page.goto("/settings/calendars");
-  await expect(page.getByRole("button", { name: /^Other CalDAV/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Connect Google Calendar/ })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /Connect Zoom/ })).toHaveCount(0);
+  await openConnectSheet(page);
+  await expect(page.getByRole("radio", { name: "CalDAV" })).toBeVisible();
+  await page.getByRole("radio", { name: "Sign in" }).click();
+  await expect(page.getByText("No sign-in providers are set up on this instance.")).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Connect Google Calendar/ })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: /Connect Zoom/ })).toHaveCount(0);
 });
 
-test("header 'Connect a calendar' opens a provider menu that leads to the connect dialog", async ({ page }) => {
+test("the top bar's ⋮ leads to the feed way of the Connect sheet; Escape closes it", async ({ page }) => {
   await signUpVerified(page, "Menu User", "menu");
   await page.goto("/settings/calendars");
-  await page.getByRole("button", { name: "Connect a calendar" }).click();
-  await page.getByRole("menuitem", { name: "Calendar feed" }).click();
-  await expect(page.getByRole("dialog", { name: "Add a calendar feed" })).toBeVisible();
+  await page.getByRole("button", { name: "More actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Add a calendar feed" }).click();
+  const sheet = page.getByRole("complementary", { name: "Connect a calendar" });
+  await expect(sheet.getByLabel("Calendar feed URL (.ics)")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
 });
 
 test("CalDAV: busy events block slots; bookings are written, and deleted on cancel (INT-004, AVL-006, INT-007)", async ({
@@ -205,10 +216,10 @@ test("ICS feed blocks availability (INT-005)", async ({ page, browser }) => {
     const username = `feed${Date.now().toString(36)}`;
     await configureProfile(page, username, HOST_TZ);
     await createEventType(page, "Intro call", { minNotice: "0" });
-    await page.goto("/settings/calendars");
-    await page.getByRole("button", { name: /^Calendar feed/ }).click();
+    await openConnectSheet(page);
+    await page.getByRole("radio", { name: ".ics feed" }).click();
     await page.getByLabel("Calendar feed URL (.ics)").fill(`http://${HOST_FROM_APP}:5299/feed.ics`);
-    await page.getByRole("button", { name: "Add feed" }).click();
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect(page.getByText("Feed added.")).toBeVisible();
     await expect(page.getByText(`${HOST_FROM_APP} (read-only feed)`)).toBeVisible();
 
@@ -220,6 +231,12 @@ test("ICS feed blocks availability (INT-005)", async ({ page, browser }) => {
     expect(times).not.toContain("11:30");
     expect(times).toContain("12:00");
     await guest.context.close();
+
+    // The row's ⋮ disconnects the feed, after a confirmation.
+    await page.getByRole("button", { name: /^More actions for/ }).click();
+    await page.getByRole("menuitem", { name: "Disconnect" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Disconnect" }).click();
+    await expect(page.getByText("No calendars connected yet.")).toBeVisible();
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
