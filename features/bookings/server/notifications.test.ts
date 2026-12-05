@@ -284,3 +284,20 @@ describe("hosts whose calendar already has the event (no duplicate invitation)",
     expect(icsOf(buildBookingEmails({ kind: "cancelled", details: d }, APP, NOW)[2])?.method).toBe("CANCEL");
   });
 });
+
+describe("reassigned_away (TEAM-011)", () => {
+  it("mails only the previous host a handed-over cancellation with a CANCEL invitation", () => {
+    const d = details({ sequence: 2 });
+    const previousHost = { name: "Bo", email: "bo@x.test", timeZone: "Europe/Berlin", locale: "de", timeFormat: 24 };
+    const emails = buildBookingEmails({ kind: "reassigned_away", details: d, previousHost }, APP, NOW);
+    expect(emails).toHaveLength(1);
+    expect(emails[0].to).toBe("bo@x.test");
+    expect(emailContent.safeParse(emails[0]).success).toBe(true);
+    expect(emails[0].template).toBe("booking-cancelled");
+    const props = emails[0].template === "booking-cancelled" ? emails[0].props : null;
+    expect(props).toMatchObject({ audience: "host", cancelledBy: "system", reason: "Handed over to Ada.", timeZone: "Europe/Berlin", hour12: false });
+    expect(props!.ics!.method).toBe("CANCEL");
+    expect(props!.ics!.content).toContain("UID:ICAL1@cal.example.com");
+    expect(props!.ics!.content).toContain("METHOD:CANCEL");
+  });
+});

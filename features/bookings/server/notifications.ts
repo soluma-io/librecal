@@ -35,6 +35,12 @@ export type BookingEmailEvent =
       series?: readonly BookingRow[];
     }
   | { kind: "rejected"; details: BookingDetails; rebookUrl?: string }
+  /** The previous host of a reassigned booking: told it was handed over, and its invitation withdrawn (TEAM-011). */
+  | {
+      kind: "reassigned_away";
+      details: BookingDetails;
+      previousHost: { name: string; email: string; timeZone: string; locale: string; timeFormat: number };
+    }
   | {
       kind: "cancelled";
       details: BookingDetails;
@@ -131,6 +137,10 @@ export function replyToFor(audience: "attendee" | "host", to: string, host: { em
 
 function recipients(event: BookingEmailEvent, appUrl: string): Recipient[] {
   const { attendees, host, booking: b } = event.details;
+  if (event.kind === "reassigned_away") {
+    const h = event.previousHost;
+    return [{ to: h.email, guest: false, audience: "host", organizer: true, timeZone: h.timeZone, locale: h.locale, hour12: h.timeFormat === 12, link: `${appUrl}/bookings` }];
+  }
   const only = "seat" in event && event.seat ? [event.seat] : attendees;
   const token = event.kind === "scheduled" || event.kind === "requested" ? event.token : undefined;
   const people = only.map(
@@ -216,6 +226,18 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
           ...reply,
           template: "booking-rejected",
           props: { ...view, ...(b.rejectionReason && { reason: b.rejectionReason }), ...(event.rebookUrl && { rebookUrl: event.rebookUrl }) },
+        };
+      case "reassigned_away":
+        return {
+          to: r.to,
+          ...reply,
+          template: "booking-cancelled",
+          props: {
+            ...view,
+            ics: { method: "CANCEL" as const, content: bookingIcs(event.details, "CANCEL", appUrl, now) },
+            cancelledBy: "system" as const,
+            reason: `Handed over to ${event.details.host.name}.`,
+          },
         };
       case "cancelled":
         return {

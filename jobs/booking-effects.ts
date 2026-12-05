@@ -25,6 +25,7 @@ const WEBHOOK_FOR: Partial<Record<BookingEvent, WebhookTrigger>> = {
   rescheduled: "BOOKING_RESCHEDULED",
   cancelled: "BOOKING_CANCELLED",
   rejected: "BOOKING_REJECTED",
+  reassigned: "BOOKING_REASSIGNED",
 };
 
 const CONFIRMED: ReadonlySet<BookingEvent> = new Set(["created", "accepted", "rescheduled"]);
