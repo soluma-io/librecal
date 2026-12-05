@@ -268,7 +268,7 @@ export function PolicySettings({ form, set, errors, timeZones }: Props) {
       >
         <Combobox
           id="lockTimeZone"
-          options={[{ value: "", label: "The invitee's time zone" }, ...timeZoneOptions(timeZones)]}
+          options={[{ value: "", label: "The invitee's time zone" }, ...timeZoneOptions(timeZones, form.lockTimeZone)]}
           value={form.lockTimeZone ?? ""}
           onValueChange={(value) => set({ lockTimeZone: value || null })}
           searchPlaceholder="Search time zones…"

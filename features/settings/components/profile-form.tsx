@@ -214,7 +214,7 @@ export function ProfileForm({ profile, timeZones, host, isAdmin, section, childr
                   key={profile.timeZone}
                   id="timeZone"
                   name="timeZone"
-                  options={timeZoneOptions(timeZones)}
+                  options={timeZoneOptions(timeZones, profile.timeZone)}
                   defaultValue={profile.timeZone}
                   onValueChange={(value) => {
                     setTimeZone(value);

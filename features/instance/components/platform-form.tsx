@@ -67,7 +67,7 @@ export function PlatformForm({ settings, envSignupMode, providers, timeZones }: 
             <Combobox
               id="defaultTimeZone"
               name="defaultTimeZone"
-              options={[{ value: "default", label: "UTC (default)" }, ...timeZoneOptions(timeZones)]}
+              options={[{ value: "default", label: "UTC (default)" }, ...timeZoneOptions(timeZones, settings.defaultTimeZone)]}
               defaultValue={settings.defaultTimeZone ?? "default"}
               searchPlaceholder="Search time zones…"
               emptyText="No time zone found."
