@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { profileSettings, user } from "@/db/schema";
-import type { ProfileSettingsInput } from "../schemas";
+import type { ProfileSettingsInput, UserLimitsInput } from "../schemas";
 
 export type Profile = {
   name: string;
@@ -71,4 +71,21 @@ export async function updateProfile(
 /** Sets only the time zone (the dashboard's one-click "use my time zone"); callers validate it. */
 export async function setTimeZone(db: Database, userId: string, timeZone: string): Promise<void> {
   await db.update(user).set({ timeZone }).where(eq(user.id, userId));
+}
+
+/** The caller's own booking limits across all their event types (TEAM-017). */
+export async function getUserLimits(db: Database, userId: string): Promise<UserLimitsInput> {
+  const [row] = await db
+    .select({ bookingLimits: profileSettings.bookingLimits, durationLimits: profileSettings.durationLimits })
+    .from(profileSettings)
+    .where(eq(profileSettings.userId, userId));
+  return row ?? { bookingLimits: {}, durationLimits: {} };
+}
+
+/** Saves the caller's own limits. `userId` must come from the session, never from input. */
+export async function saveUserLimits(db: Database, userId: string, input: UserLimitsInput): Promise<void> {
+  await db
+    .insert(profileSettings)
+    .values({ userId, ...input })
+    .onConflictDoUpdate({ target: profileSettings.userId, set: input });
 }

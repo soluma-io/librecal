@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseHostsParam } from "./selective-hosts";
 import { isValidTimeZone } from "@/lib/availability/tz";
 
 const DAY = 86_400_000;
@@ -11,6 +12,11 @@ export const eventRefSchema = z.object({
   username: z.string().max(200).default(""),
   team: z.string().max(64).optional(),
   slug: z.string().min(1).max(64),
+  /** TEAM-018: narrow a collective type that opted in to these usernames ("cy,dee" or a list). */
+  hosts: z
+    .union([z.string().max(300), z.array(z.string().max(32)).max(20)])
+    .optional()
+    .transform((v) => (Array.isArray(v) ? v : v === undefined ? null : parseHostsParam(v)) ?? undefined),
 });
 
 export const rescheduleRefSchema = z.object({ uid: z.string().min(1).max(64), token: z.string().min(1).max(128) });

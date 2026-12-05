@@ -1,12 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { invalidateHostDisplayCache } from "@/features/bookings/server/host-data";
 import { invalidatePublicContext } from "@/features/bookings/server/public-context";
 import { getDb } from "@/db/client";
 import { isValidTimeZone } from "@/lib/availability/tz";
 import { requireUser } from "@/lib/auth/session";
-import { profileSettingsSchema } from "../schemas";
-import { setTimeZone, updateProfile } from "./service";
+import { profileSettingsSchema, userLimitsSchema } from "../schemas";
+import { saveUserLimits, setTimeZone, updateProfile } from "./service";
 
 export type ProfileActionState = {
   status: "idle" | "success" | "error";
@@ -41,4 +42,15 @@ export async function setTimeZoneAction(timeZone: string): Promise<ProfileAction
   invalidatePublicContext();
   revalidatePath("/", "layout");
   return { status: "success", message: "Time zone saved." };
+}
+
+/** Saves the signed-in user's own booking limits (TEAM-017); the payload is `{ bookingLimits, durationLimits }`. */
+export async function saveLimitsAction(payload: unknown): Promise<ProfileActionState> {
+  const user = await requireUser();
+  const parsed = userLimitsSchema.safeParse(payload);
+  if (!parsed.success) return { status: "error", message: "Enter whole numbers of at least 1." };
+  await saveUserLimits(getDb(), user.id, parsed.data);
+  invalidateHostDisplayCache(); // limits change which slots are offered
+  revalidatePath("/", "layout");
+  return { status: "success", message: "Limits saved." };
 }

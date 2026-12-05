@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
 import { attendee, booking, bookingHost, privateLink, slotReservation } from "@/db/schema";
 import { hashToken, newId, randomToken, tokenMatches } from "@/lib/ids";
@@ -102,6 +102,30 @@ async function loadReschedulable(tx: Tx, input: CreateBookingInput): Promise<Boo
 }
 
 /** Marks a single-use link as used (EVT-015); the row lock makes concurrent use impossible. */
+/**
+ * Booker active-booking limit: one email holds at most `maxActiveBookingsPerBooker` active future
+ * bookings (seats included) of the event type. The booking being rescheduled does not count.
+ */
+async function assertBookerLimit(tx: Tx, input: CreateBookingInput, previous: BookingRow | undefined) {
+  const limit = input.eventType.maxActiveBookingsPerBooker;
+  if (!limit) return;
+  const held = await tx
+    .selectDistinct({ id: booking.id, uid: booking.uid })
+    .from(booking)
+    .innerJoin(attendee, eq(attendee.bookingId, booking.id))
+    .where(
+      and(
+        eq(booking.eventTypeId, input.eventType.id),
+        inArray(booking.status, [...ACTIVE]),
+        gt(booking.startAt, new Date(input.now)),
+        eq(attendee.isGuest, false),
+        eq(sql`lower(${attendee.email})`, input.booker.email.toLowerCase()),
+        previous ? ne(booking.id, previous.id) : undefined,
+      ),
+    );
+  if (held.length >= limit) throw new BookingFailure("BOOKER_LIMIT", held[0].uid);
+}
+
 async function consumeLink(tx: Tx, input: CreateBookingInput): Promise<string | null> {
   if (!input.privateLinkToken) {
     if (input.eventType.linkOnly && !input.reschedule) throw new BookingFailure("LINK_INVALID");
@@ -199,6 +223,7 @@ export async function createBooking(db: Database, input: CreateBookingInput): Pr
       await lockHosts(tx, loaded.map((h) => h.plan.host.id));
       const linkId = await consumeLink(tx, input);
       const previous = input.reschedule ? await loadReschedulable(tx, input) : undefined;
+      await assertBookerLimit(tx, input, previous);
       // TEAM-012: stay with the previous hosts, one per group (fixed hosts always stay).
       const previousHostIds = previous && et.rescheduleWithSameHost && input.hosts
         ? (await tx.select({ userId: bookingHost.userId }).from(bookingHost).where(and(eq(bookingHost.bookingId, previous.id), eq(bookingHost.active, true)))).map((r) => r.userId)

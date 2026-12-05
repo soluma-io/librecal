@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, inArray, isNull, max, ne } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
-import { booking, eventType, eventTypeHost, eventTypeHostGroup, membership, team, user } from "@/db/schema";
+import { booking, eventType, eventTypeHost, eventTypeHostGroup, membership, schedule, team, user } from "@/db/schema";
 import type { EventTypeForm } from "@/features/event-types/schemas";
 import { columns, type EventTypeView, loadEventTypeViews, type PublicHost, writeEventTypeDetails } from "@/features/event-types/server/service";
 import { newId } from "@/lib/ids";
@@ -10,7 +10,8 @@ import { requireTeamRole, TeamError } from "./access";
 
 /**
  * Team event types (TEAM-004…008). Admins manage them; hosts must be team members. Team event
- * types have no per-type schedule (each host's own schedule applies), no seats and no recurring
+ * types have no personal per-type schedule (each host's own schedule applies unless a common team
+ * schedule is chosen, TEAM-016), no seats and no recurring
  * series — those stay personal-only in M4.
  */
 
@@ -24,7 +25,7 @@ const isUniqueViolation = (error: unknown) =>
 
 /** Personal-only settings are switched off for team event types. */
 export function teamSafe(input: EventTypeForm): EventTypeForm {
-  return { ...input, scheduleId: null, seatsPerSlot: null, seatsShowAttendees: false, recurringFrequency: null, recurringMaxCount: null, linkOnly: false };
+  return { ...input, seatsPerSlot: null, seatsShowAttendees: false, recurringFrequency: null, recurringMaxCount: null, linkOnly: false };
 }
 
 async function hostsOf(db: Database | Tx, ids: string[]) {
@@ -40,6 +41,13 @@ async function hostsOf(db: Database | Tx, ids: string[]) {
 async function withHosts(db: Database, views: EventTypeView[]): Promise<TeamEventTypeView[]> {
   const hosts = await hostsOf(db, views.map((v) => v.id));
   return views.map((v) => ({ ...v, hosts: hosts.filter((h) => h.host.eventTypeId === v.id).map((h) => ({ ...h.host, name: h.name, email: h.email })) }));
+}
+
+/** A chosen schedule must be one of this team's own (TEAM-016); managed templates keep none. */
+async function assertTeamSchedule(db: Database | Tx, teamId: string, scheduleId: string | null) {
+  if (!scheduleId) return;
+  const [row] = await db.select({ id: schedule.id }).from(schedule).where(and(eq(schedule.id, scheduleId), eq(schedule.teamId, teamId)));
+  if (!row) throw new TeamError("FORBIDDEN");
 }
 
 export async function listTeamEventTypes(db: Database, actorId: string, teamId: string): Promise<TeamEventTypeView[]> {
@@ -59,6 +67,7 @@ export async function getTeamEventType(db: Database, actorId: string, teamId: st
 export async function createTeamEventType(db: Database, actorId: string, teamId: string, schedulingType: SchedulingType, raw: EventTypeForm): Promise<string> {
   await requireTeamRole(db, actorId, teamId, "admin");
   const input = teamSafe(raw);
+  await assertTeamSchedule(db, teamId, input.scheduleId);
   const id = newId();
   try {
     await db.transaction(async (tx) => {
@@ -80,6 +89,7 @@ export async function createTeamEventType(db: Database, actorId: string, teamId:
 export async function updateTeamEventType(db: Database, actorId: string, teamId: string, id: string, raw: EventTypeForm): Promise<void> {
   const current = await getTeamEventType(db, actorId, teamId, id);
   const input = teamSafe(raw);
+  await assertTeamSchedule(db, teamId, input.scheduleId);
   try {
     await db.transaction(async (tx) => {
       await tx.update(eventType).set(columns(input)).where(and(eq(eventType.id, id), eq(eventType.teamId, teamId)));
@@ -189,6 +199,7 @@ export async function setHosts(
         roundRobinWindowDays: input.roundRobinWindowDays,
         assignAllTeamMembers: Boolean(input.assignAll),
         rescheduleWithSameHost: Boolean(input.rescheduleWithSameHost),
+        ...(input.allowSelectiveHosts !== undefined && { allowSelectiveHosts: collective && input.allowSelectiveHosts }),
         ...(input.ordering && { roundRobinOrdering: input.ordering }),
         ...(input.weightsEnabled !== undefined && { roundRobinWeightsEnabled: input.weightsEnabled }),
         ...(input.reset && { roundRobinReset: input.reset }),

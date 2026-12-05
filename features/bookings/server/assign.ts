@@ -1,17 +1,44 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
-import type { Database, Tx } from "@/db/client";
-import { eventTypeHost, eventTypeHostGroup, membership, user } from "@/db/schema";
+import type { Database, DbOrTx, Tx } from "@/db/client";
+import { eventType, eventTypeHost, eventTypeHostGroup, membership, profileSettings, team, user } from "@/db/schema";
 import { isSlotAvailable, selectRoundRobinHost, withinMaxLead } from "@/lib/availability";
 import type { HostInput, SameTypeBooking } from "@/lib/availability/types";
 import { hashToken } from "@/lib/ids";
 import { type PublicHost, toEngineEvent } from "@/features/event-types/server/service";
 import { type ScheduleView, scheduleForEventType, toScheduleInput } from "@/features/schedules/server/service";
+import { scheduleForTeamEventType } from "@/features/schedules/server/team-schedules";
 import { BookingFailure, validationWindow } from "./core";
 import type { CreateBookingInput, HostPlan } from "./create";
-import { loadHostInput } from "./host-data";
+import { type HostScopes, loadHostInput } from "./host-data";
 import { type RoundRobinStats, roundRobinStats } from "./rr-counts";
 
 export type Occurrence = { start: number; end: number };
+
+const hasLimits = (l: { bookings?: object; minutes?: object }) => Object.keys(l.bookings ?? {}).length > 0 || Object.keys(l.minutes ?? {}).length > 0;
+
+/**
+ * The saved user-wide and team-wide limits that apply to `hostId` on `et` (TEAM-017). The team is
+ * the event type's own, or the template's team for a managed copy. Scopes without limits are left
+ * out, so the loader skips their queries.
+ */
+export async function limitScopesFor(db: DbOrTx, hostId: string, et: { teamId: string | null; parentId?: string | null }): Promise<HostScopes | undefined> {
+  const [[mine], [owner]] = await Promise.all([
+    db.select({ bookings: profileSettings.bookingLimits, minutes: profileSettings.durationLimits }).from(profileSettings).where(eq(profileSettings.userId, hostId)),
+    et.teamId
+      ? db.select({ id: team.id, bookings: team.bookingLimits, minutes: team.durationLimits }).from(team).where(eq(team.id, et.teamId))
+      : et.parentId
+        ? db
+            .select({ id: team.id, bookings: team.bookingLimits, minutes: team.durationLimits })
+            .from(eventType)
+            .innerJoin(team, eq(team.id, eventType.teamId))
+            .where(eq(eventType.id, et.parentId))
+        : Promise.resolve([] as { id: string; bookings: object; minutes: object }[]),
+  ]);
+  const scopes: HostScopes = {};
+  if (mine && hasLimits(mine)) scopes.user = mine;
+  if (owner && hasLimits(owner)) scopes.team = owner;
+  return scopes.user || scopes.team ? scopes : undefined;
+}
 
 /**
  * Checks every occurrence for one host; later ones also see the earlier ones (limits, overlaps).
@@ -67,7 +94,8 @@ export async function loadPlans(
   plans: HostPlan[],
   occurrences: (tz: string) => Occurrence[],
 ): Promise<{ loaded: LoadedHost[]; occurrences: Occurrence[] }> {
-  const schedules = await Promise.all(plans.map((p) => scheduleForEventType(db, p.host.id, p.scheduleId)));
+  const common = await scheduleForTeamEventType(db, input.eventType); // TEAM-016
+  const schedules = await Promise.all(plans.map((p) => common ?? scheduleForEventType(db, p.host.id, p.scheduleId)));
   if (plans.some((p, i) => p.fixed && !schedules[i])) throw new BookingFailure("NO_SCHEDULE");
   const usable = plans.flatMap((plan, i) => (schedules[i] ? [{ plan, schedule: schedules[i] }] : []));
   if (!usable.length) throw new BookingFailure("NO_SCHEDULE");
@@ -108,6 +136,7 @@ export async function assign(tx: Tx, input: CreateBookingInput, hosts: LoadedHos
       now: input.now,
       ownHoldHash: input.holdToken ? hashToken(input.holdToken) : undefined,
       eventType: { id: et.id, limits: engineEvent.limits, seats: engineEvent.seats },
+      scopes: await limitScopesFor(tx, h.plan.host.id, et),
     });
     const why = checkOccurrences(input, loaded, occurrences, rescheduleUid, h.external);
     if (why === null) free.add(h.plan.host.id);

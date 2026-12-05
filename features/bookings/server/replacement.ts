@@ -4,9 +4,11 @@ import { booking, bookingHost, bookingReassignment, eventType, eventTypeHost, us
 import { type BookingRow, MIN } from "@/features/bookings/server/core";
 import { toEngineEvent } from "@/features/event-types/server/service";
 import { scheduleForEventType, toScheduleInput } from "@/features/schedules/server/service";
+import { scheduleForTeamEventType } from "@/features/schedules/server/team-schedules";
 import { isSlotAvailable, selectRoundRobinHost } from "@/lib/availability";
 import type { RoundRobinChoice } from "@/lib/availability/round-robin";
 import { newId } from "@/lib/ids";
+import { limitScopesFor } from "./assign";
 import { loadHostInput } from "./host-data";
 import { roundRobinStats } from "./rr-counts";
 
@@ -34,11 +36,12 @@ export async function findReplacement(tx: Tx, row: BookingRow, opts: { exclude: 
   if (!pool.length) return null;
   const slot = { start: row.startAt.getTime(), end: row.endAt.getTime() };
   const engineEvent = { ...toEngineEvent(et, (slot.end - slot.start) / MIN), minNoticeMin: 0 };
+  const common = await scheduleForTeamEventType(tx, et); // TEAM-016
   const free = [];
   for (const p of pool) {
-    const sched = await scheduleForEventType(tx, p.userId, p.scheduleId);
+    const sched = common ?? (await scheduleForEventType(tx, p.userId, p.scheduleId));
     if (!sched) continue;
-    const input = await loadHostInput(tx, { hostId: p.userId, schedule: toScheduleInput(sched), window: slot, now, eventType: { id: et.id, limits: engineEvent.limits } });
+    const input = await loadHostInput(tx, { hostId: p.userId, schedule: toScheduleInput(sched), window: slot, now, eventType: { id: et.id, limits: engineEvent.limits }, scopes: await limitScopesFor(tx, p.userId, et) });
     // The booking being moved must not count against its own limits.
     if (isSlotAvailable(engineEvent, input, slot, { now, rescheduleUid: row.uid }).ok) free.push(p);
   }
