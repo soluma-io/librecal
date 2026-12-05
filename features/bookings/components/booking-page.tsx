@@ -80,7 +80,8 @@ export async function BookingPageView({ target, query }: { target: BookingTarget
       )}
       style={brand}
     >
-      <div className={cn("mx-auto flex w-full flex-col gap-3", embed ? "max-w-5xl" : "max-w-[1000px]")}>
+      {/* On a phone the card is the page: it reaches down to the footer, leaving no empty ground under it. */}
+      <div className={cn("mx-auto flex w-full flex-col gap-3", embed ? "max-w-5xl" : "max-w-[1000px] max-sm:flex-1")}>
         {/* Back to the host's page; a dynamic group (several hosts) has none. */}
         {!embed && target.kind !== "group" && (
           <Link
@@ -97,7 +98,7 @@ export async function BookingPageView({ target, query }: { target: BookingTarget
             "gap-0 overflow-clip py-0 shadow-none ring-0",
             embed
               ? "rounded-none border-0"
-              : "max-sm:rounded-none max-sm:border-0 sm:rounded-xl sm:border sm:border-border",
+              : "max-sm:flex-1 max-sm:rounded-none max-sm:border-0 sm:rounded-xl sm:border sm:border-border",
           )}
         >
           <BookingWidget

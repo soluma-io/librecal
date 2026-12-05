@@ -53,16 +53,43 @@ async function bookingFrame(page: Page): Promise<Frame> {
 /** True when the document needs no scrolling at all. */
 const fits = (scope: Page | Frame) => scope.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight);
 
-test("on a small phone the calendar fits and picking a day brings its times into view", async ({ browser }) => {
-  const context = await browser.newContext({ ...devices["iPhone SE"], timezoneId: "UTC" });
+test("on a phone the day strip follows the details and opens on the first bookable day's times", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, timezoneId: "UTC" });
   const phone = await context.newPage();
   await phone.goto(`/${calLink}`);
-  await expect(phone.locator('section[aria-label="Choose a date"]')).toHaveAttribute("aria-busy", "false", { timeout: 20_000 });
-  expect(await fits(phone)).toBe(true);
-  // Time zone and clock format fold into one line on a phone.
-  await expect(phone.getByRole("button", { name: /UTC · (12h|24h)/ })).toBeVisible();
+  const dates = phone.locator('section[aria-label="Choose a date"]');
+  await expect(dates).toHaveAttribute("aria-busy", "false", { timeout: 20_000 });
 
-  await phone.locator(DAYS).first().tap();
+  // Details, then the day strip: no heading row and no time zone row between them.
+  const details = (await phone.locator("aside").boundingBox())!;
+  const strip = (await dates.boundingBox())!;
+  expect(Math.round(strip.y)).toBe(Math.round(details.y + details.height));
+  // The time zone and clock fold into the details' line, which opens them.
+  const zone = phone.getByRole("button", { name: /UTC · (12h|24h)/ });
+  await expect(zone).toBeVisible();
+  expect((await zone.boundingBox())!.y).toBeLessThan(strip.y);
+  await expect(phone.getByLabel("Time zone")).toBeHidden();
+  await zone.tap();
+  await expect(phone.getByLabel("Time zone")).toBeVisible();
+  await zone.tap();
+  await expect(phone.getByLabel("Time zone")).toBeHidden();
+
+  // The first bookable day is chosen and its times fill the screen in two columns; no empty prompt.
+  await expect(dates.locator('[role=group] button[aria-pressed="true"]')).toHaveCount(1);
+  await expect(phone.locator(TIMES).first()).toBeInViewport();
+  await expect(phone.getByText("Select a date to see available times.")).toBeHidden();
+  const [a, b] = await Promise.all([0, 1].map(async (i) => (await phone.locator(TIMES).nth(i).boundingBox())!));
+  expect(Math.round(a.y)).toBe(Math.round(b.y));
+  expect(b.x).toBeGreaterThan(a.x + a.width);
+
+  // The card is the page: it reaches down to the footer, with no empty ground under it.
+  const card = (await phone.locator("main [data-slot=card]").boundingBox())!;
+  const footer = (await phone.locator("footer").boundingBox())!;
+  expect(card.y + card.height).toBeGreaterThanOrEqual(footer.y - 1);
+
+  // Another day: its times come into view.
+  await phone.locator(DAYS).nth(1).tap();
+  await expect(phone.locator(DAYS).nth(1)).toHaveAttribute("aria-pressed", "true");
   await expect(phone.locator(TIMES).first()).toBeInViewport();
   await context.close();
 });
@@ -90,17 +117,19 @@ test("an inline embed shrinks back when its content gets shorter", async ({ brow
   /** Where the booking card ends inside the iframe: the iframe should end there too, no gap. */
   const contentBottom = () => frame.evaluate(() => Math.ceil(document.querySelector("main")!.firstElementChild!.getBoundingClientRect().bottom));
 
-  // Picking a day adds its times, and the iframe grows with them.
-  const before = await height();
-  await frame.locator(DAYS).first().tap();
+  // The strip opens on a day with its times; opening the time zone controls grows the iframe.
   await expect(frame.locator(TIMES).first()).toBeVisible();
+  const before = await height();
+  const zone = frame.getByRole("button", { name: /UTC · (12h|24h)/ });
+  await zone.tap();
+  await expect(frame.getByLabel("Time zone")).toBeVisible();
   await expect.poll(height).toBeGreaterThan(before);
-  const withTimes = await height();
+  const opened = await height();
 
-  // Another month clears the day: the times go away and the iframe shrinks back, leaving no gap.
-  await frame.getByRole("button", { name: "Next month" }).tap();
-  await expect(frame.locator(TIMES)).toHaveCount(0);
-  await expect.poll(height).toBeLessThan(withTimes);
+  // Closing them shrinks it back, leaving no gap.
+  await zone.tap();
+  await expect(frame.getByLabel("Time zone")).toBeHidden();
+  await expect.poll(height).toBeLessThan(opened);
   await expect.poll(async () => (await height()) - (await contentBottom())).toBeLessThanOrEqual(2);
   await context.close();
 });
@@ -129,8 +158,10 @@ test("a desktop popup fits its content instead of leaving empty space below it",
   const frame = await bookingFrame(page);
   const dialog = page.getByRole("dialog", { name: "Book a meeting" });
   const contentBottom = () => frame.evaluate(() => Math.ceil(document.querySelector("main")!.firstElementChild!.getBoundingClientRect().bottom));
+  // The first day's times load after the first resize: wait for them, then for the popup to follow.
+  await expect(frame.locator(TIMES).first()).toBeVisible();
   await expect.poll(async () => Math.round((await dialog.boundingBox())!.height) - (await contentBottom())).toBeLessThanOrEqual(2);
-  expect(await fits(frame)).toBe(true);
+  await expect.poll(() => fits(frame)).toBe(true);
   await context.close();
 });
 
