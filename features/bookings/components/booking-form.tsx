@@ -284,7 +284,7 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
         </div>
       )}
       {config.requiresConfirmation && !config.reschedule && (
-        <p className="text-sm text-muted-foreground">The host will confirm this booking before it’s final.</p>
+        <p className="text-sm text-muted-foreground">The host confirms requests for this meeting. You get an email either way.</p>
       )}
       {error && (
         <Alert variant="destructive">

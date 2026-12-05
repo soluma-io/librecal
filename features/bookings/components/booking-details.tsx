@@ -51,7 +51,7 @@ export function BookingDetails(props: Props) {
       {props.description && <Markdown source={props.description} className="text-sm text-muted-foreground" />}
       {ready && props.durations.length > 1 && (
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium">Duration</legend>
+          <legend className="mb-1.5 text-sm font-medium">Length</legend>
           <div className="flex flex-wrap gap-2">
             {props.durations.map((d) => (
               <button

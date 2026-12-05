@@ -91,8 +91,7 @@ export function WeekCalendar(props: Props) {
                   <span aria-hidden>{dayName.format(noon(d))}</span>
                   <span
                     aria-hidden
-                    data-type-exception
-                    className={cn("text-base font-semibold", slots.length > 0 && "text-foreground")}
+                    className={cn("text-sm font-semibold", slots.length > 0 && "text-foreground")}
                   >
                     {d.day}
                   </span>
