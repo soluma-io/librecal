@@ -44,8 +44,14 @@ const csvHref = (formId: string) => `/api/routing-forms/${formId}/responses`;
 /** The form page's top bar ⋮: Download CSV, Accepting responses, Delete form. */
 export function FormActionsMenu({ formId, name, accepting }: { formId: string; name: string; accepting: boolean }) {
   const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   return (
     <>
+      {error && (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
       <TopBarMenu>
         <DropdownMenuItem asChild>
           <a href={csvHref(formId)} download>
@@ -53,7 +59,7 @@ export function FormActionsMenu({ formId, name, accepting }: { formId: string; n
             Download CSV
           </a>
         </DropdownMenuItem>
-        <AcceptingMenuItem formId={formId} accepting={accepting} />
+        <AcceptingMenuItem formId={formId} accepting={accepting} onError={setError} />
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
           <Trash2 aria-hidden />

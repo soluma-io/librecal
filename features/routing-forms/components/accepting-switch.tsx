@@ -35,32 +35,27 @@ export function AcceptingSwitch({ formId, name, accepting }: { formId: string; n
   );
 }
 
-/** The top bar ⋮'s "Accepting responses": a checkbox item that opens or closes the form at once. */
-export function AcceptingMenuItem({ formId, accepting }: { formId: string; accepting: boolean }) {
+/**
+ * The top bar ⋮'s "Accepting responses": a checkbox item that opens or closes the form at once.
+ * Selecting closes the menu and unmounts this item, so a failure goes to `onError` (state kept by the caller).
+ */
+export function AcceptingMenuItem({ formId, accepting, onError }: { formId: string; accepting: boolean; onError: (message: string | null) => void }) {
   const [optimistic, setOptimistic] = useOptimistic(accepting);
-  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   return (
-    <>
-      <DropdownMenuCheckboxItem
-        checked={optimistic}
-        disabled={pending}
-        onCheckedChange={(next) => {
-          setError(null);
-          startTransition(async () => {
-            setOptimistic(next);
-            const state = await setRoutingFormAcceptingAction(formId, next);
-            if (state.status === "error") setError(state.message ?? "That didn't work.");
-          });
-        }}
-      >
-        Accepting responses
-      </DropdownMenuCheckboxItem>
-      {error && (
-        <p role="alert" className="px-2 py-1.5 text-xs text-destructive">
-          {error}
-        </p>
-      )}
-    </>
+    <DropdownMenuCheckboxItem
+      checked={optimistic}
+      disabled={pending}
+      onCheckedChange={(next) => {
+        onError(null);
+        startTransition(async () => {
+          setOptimistic(next);
+          const state = await setRoutingFormAcceptingAction(formId, next);
+          if (state.status === "error") onError(state.message ?? "That didn't work.");
+        });
+      }}
+    >
+      Accepting responses
+    </DropdownMenuCheckboxItem>
   );
 }
