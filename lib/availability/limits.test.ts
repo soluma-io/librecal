@@ -146,3 +146,54 @@ describe("seats (EVT-012)", () => {
     expect(result.slots.map((s) => iso(s.start))).toEqual(["2026-10-05T09:00:00.000Z"]);
   });
 });
+
+describe("limit scopes across event types (TEAM-017)", () => {
+  const MON = { start: t("2026-10-05T00:00:00Z"), end: t("2026-10-06T00:00:00Z") };
+  const other = [booked("a", "2026-10-05T09:00:00Z"), booked("b", "2026-10-05T10:00:00Z")];
+
+  it("a user day limit of 2 with two bookings on other event types leaves no slot that day", () => {
+    const h = host([], "UTC", { limitScopes: [{ scope: "user", limits: { bookings: { day: 2 } }, bookings: other }] });
+    const result = computeSlots(event(), h, { now: NOW, window: MON, explain: true });
+    expect(result.slots).toEqual([]);
+    expect(result.excluded!.find((s) => s.start === t("2026-10-05T11:00:00Z"))).toMatchObject({ reason: "limit_reached", ref: "user" });
+  });
+
+  it("the same limit leaves other days open", () => {
+    const h = host([], "UTC", { limitScopes: [{ scope: "user", limits: { bookings: { day: 2 } }, bookings: other }] });
+    const result = computeSlots(event(), h, { now: NOW, window: { start: t("2026-10-06T00:00:00Z"), end: t("2026-10-07T00:00:00Z") } });
+    expect(result.slots).toHaveLength(3);
+  });
+
+  it("a team week limit in minutes counts only the scope's own bookings and reports ref team", () => {
+    const h = host([], "UTC", {
+      limitScopes: [
+        { scope: "team", limits: { minutes: { week: 120 } }, bookings: other },
+        { scope: "user", limits: { minutes: { week: 600 } }, bookings: [] },
+      ],
+    });
+    const result = computeSlots(event(), h, { now: NOW, window: WEEK, explain: true });
+    expect(result.slots).toEqual([]);
+    expect(result.excluded!.find((s) => s.start === t("2026-10-06T09:00:00Z"))).toMatchObject({ reason: "limit_reached", ref: "team" });
+    const under = computeSlots(event(), host([], "UTC", { limitScopes: [{ scope: "team", limits: { minutes: { week: 180 } }, bookings: other }] }), { now: NOW, window: MON });
+    expect(under.slots).toHaveLength(3); // 120 booked + 60 candidate fits a 180 minute week
+  });
+
+  it("a scope with no limits changes nothing", () => {
+    const h = host([], "UTC", { limitScopes: [{ scope: "user", limits: {}, bookings: other }] });
+    expect(computeSlots(event(), h, { now: NOW, window: MON }).slots).toHaveLength(3);
+  });
+
+  it("joining an open seat is not counted against a scope limit", () => {
+    const seatBooking = booked("s", "2026-10-05T09:00:00Z", 60, 1);
+    const h = host([seatBooking], "UTC", { limitScopes: [{ scope: "user", limits: { bookings: { day: 1 } }, bookings: [seatBooking] }] });
+    const result = computeSlots(event({ seats: 3 }), h, { now: NOW, window: MON });
+    expect(result.slots.map((s) => iso(s.start))).toEqual(["2026-10-05T09:00:00.000Z"]);
+  });
+
+  it("the booking being rescheduled does not count against a scope", () => {
+    const h = host([], "UTC", { limitScopes: [{ scope: "user", limits: { bookings: { day: 1 } }, bookings: [booked("a", "2026-10-05T09:00:00Z")] }] });
+    const slot = { start: t("2026-10-05T10:00:00Z"), end: t("2026-10-05T11:00:00Z") };
+    expect(isSlotAvailable(event(), h, slot, { now: NOW })).toEqual({ ok: false, reason: "limit_reached" });
+    expect(isSlotAvailable(event(), h, slot, { now: NOW, rescheduleUid: "a" })).toEqual({ ok: true });
+  });
+});

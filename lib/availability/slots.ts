@@ -59,6 +59,8 @@ type Context = {
   readonly external: IntervalIndex<Ref>;
   readonly holds: IntervalIndex<Interval>;
   readonly limit: LimitChecker | null;
+  /** One checker per user/team limit scope (TEAM-017). */
+  readonly scopeLimits: readonly { readonly scope: "user" | "team"; readonly check: LimitChecker }[];
   /** Seated events: bookings at a start time that still have free seats, and full ones. */
   readonly openSeats: ReadonlyMap<Ms, { uid: string; end: Ms; remaining: number }>;
   readonly fullSeats: ReadonlySet<string>;
@@ -93,6 +95,10 @@ function buildContext(event: EventTypeInput, host: HostInput, query: SlotQuery):
     external: new IntervalIndex(host.externalBusy ?? []),
     holds: new IntervalIndex(host.holds),
     limit: limitChecker(event.limits, sameType, tz),
+    scopeLimits: (host.limitScopes ?? []).flatMap((s) => {
+      const check = limitChecker(s.limits, s.bookings.filter((b) => b.uid !== query.rescheduleUid), tz);
+      return check ? [{ scope: s.scope, check }] : [];
+    }),
     openSeats,
     fullSeats,
   };
@@ -117,6 +123,10 @@ function exclusion(ctx: Context, slot: Slot): { reason: ExclusionReason; ref?: s
   const seat = joinableSeat(ctx, slot);
   // Joining an open seat adds no booking, so limits don't apply to it.
   if (!seat && ctx.limit?.(slot)) return { reason: "limit_reached" };
+  if (!seat) {
+    const scope = ctx.scopeLimits.find((s) => s.check(slot));
+    if (scope) return { reason: "limit_reached", ref: scope.scope };
+  }
   const others = (item: Ref) => item.ref !== seat?.uid;
   const core = ctx.bookings.findOverlap(slot, others);
   if (core) {
