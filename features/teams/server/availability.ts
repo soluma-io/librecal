@@ -5,8 +5,8 @@ import type { ExternalBusyFn } from "@/features/bookings/server/core";
 import { scheduleForEventType, toScheduleInput } from "@/features/schedules/server/service";
 import { expandSchedule, normalize } from "@/lib/availability";
 import type { Interval } from "@/lib/availability/types";
-import { requireTeamRole } from "./access";
-import { membersOf } from "./service";
+import { atLeast, requireTeamRole } from "./access";
+import { isPrivateTeam, membersOf } from "./service";
 
 /**
  * Team availability view (TEAM-010): each member's working hours and busy blocks for a window,
@@ -31,9 +31,11 @@ export async function teamAvailability(
   window: Interval,
   externalBusyFor?: (userId: string) => ExternalBusyFn | undefined,
 ): Promise<MemberAvailability[]> {
-  await requireTeamRole(db, actorId, teamId, "member");
+  const role = await requireTeamRole(db, actorId, teamId, "member");
   const span = { start: window.start, end: Math.min(window.end, window.start + MAX_VIEW_DAYS * 86_400_000) };
-  const members = await membersOf(db, teamId);
+  const all = await membersOf(db, teamId);
+  // TEAM-021: a member of a private team sees only their own column.
+  const members = atLeast(role, "admin") || !(await isPrivateTeam(db, teamId)) ? all : all.filter((m) => m.userId === actorId);
   return Promise.all(
     members.map(async (m): Promise<MemberAvailability> => {
       const [schedule, bookings, external] = await Promise.all([

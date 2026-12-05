@@ -26,6 +26,8 @@ export const teamFormSchema = z.object({
   /** TEAM-017: limits on each host across all of the team's event types. Left alone when absent. */
   bookingLimits: periodLimitsSchema.optional(),
   durationLimits: periodLimitsSchema.optional(),
+  /** TEAM-021: only admins see who is in the team. Left alone when absent. */
+  isPrivate: z.boolean().optional(),
 });
 export type TeamForm = z.infer<typeof teamFormSchema>;
 
@@ -95,11 +97,11 @@ export const LOCKABLE_FIELDS = {
   title: ["title", "description", "eventNameTemplate"],
   durations: ["durationMinutes", "extraDurations", "slotIntervalMinutes"],
   locations: ["locations"],
-  questions: ["questions"],
+  questions: ["questions", "splitName", "emailDomainRule", "requiresBookerEmailVerification"],
   timing: ["bufferBeforeMinutes", "bufferAfterMinutes", "minNoticeMinutes", "horizonType", "horizonDays", "rangeStart", "rangeEnd"],
   limits: ["bookingLimits", "durationLimits", "maxGuests"],
   confirmation: ["requiresConfirmation", "confirmationThresholdMinutes"],
-  policies: ["disableCancelling", "disableRescheduling", "cancelCutoffMinutes", "lockTimeZone", "redirectUrl", "redirectForwardParams"],
+  policies: ["disableCancelling", "disableRescheduling", "cancelCutoffMinutes", "rescheduleCutoffMinutes", "hideOrganizerEmail", "lockTimeZone", "redirectUrl", "redirectForwardParams"],
 } as const;
 export type LockableField = keyof typeof LOCKABLE_FIELDS;
 export const LOCKABLE_LABELS: Record<LockableField, string> = {
@@ -116,4 +118,6 @@ export const LOCKABLE_LABELS: Record<LockableField, string> = {
 export const managedSchema = z.object({
   lockedFields: z.array(z.enum(Object.keys(LOCKABLE_FIELDS) as [LockableField, ...LockableField[]])).max(20).transform((v) => [...new Set(v)]),
   assignees: z.array(z.string().min(1).max(64)).max(200).transform((v) => [...new Set(v)]),
+  assignAll: z.boolean().default(false),
+  takeOverSlugs: z.boolean().default(false),
 });

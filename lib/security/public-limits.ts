@@ -19,6 +19,9 @@ export const PUBLIC_LIMITS = {
   /** Per routing form, across all clients: caps how fast anyone can fill a form's responses. */
   routingForm: { windowMs: 60 * 60_000, max: 500 },
   /** API-013: starting an app connection, and the app's polls (one every 2 s is plenty). */
+  /** EVT-022: booker email codes, per address and per client. */
+  bookerCode: { windowMs: 3_600_000, max: 5 },
+  bookerCodeIp: { windowMs: 3_600_000, max: 20 },
   connect: { windowMs: 60_000, max: 10 },
   connectPoll: { windowMs: 60_000, max: 60 },
 } as const;

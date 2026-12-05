@@ -41,8 +41,14 @@ export const holdSchema = eventRefSchema.extend({
   link: z.string().max(128).optional(),
 });
 
+/** Ask for a booker email code (EVT-022). */
+export const sendBookerCodeSchema = eventRefSchema.extend({ email: z.string().trim().toLowerCase().email().max(320) });
+
 export const bookerSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100),
+  /** Both are required when the event type splits the name field (EVT-009). */
+  firstName: z.string().trim().min(1, "First name is required").max(60).optional(),
+  lastName: z.string().trim().min(1, "Last name is required").max(60).optional(),
   email: z.string().trim().toLowerCase().email("Enter a valid email"),
   timeZone: z.string().refine(isValidTimeZone, "Unknown time zone"),
   // Invalid tags would make Intl throw later (emails); canonicalize or fall back to "en".
@@ -88,6 +94,8 @@ export const createBookingSchema = eventRefSchema.extend({
   recurringCount: z.number().int().min(2).max(52).optional(),
   /** ALTCHA solution when the instance enables it (ADM-007). */
   captcha: z.string().max(2000).optional(),
+  /** Six-digit code from the booker email verification (EVT-022). */
+  emailCode: z.string().regex(/^\d{6}$/).optional(),
   /** The routing-form response that led here (RTE-004). */
   routing: z.string().max(64).optional(),
 });

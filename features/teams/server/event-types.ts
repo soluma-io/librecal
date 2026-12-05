@@ -4,9 +4,10 @@ import { booking, eventType, eventTypeHost, eventTypeHostGroup, membership, sche
 import type { EventTypeForm } from "@/features/event-types/schemas";
 import { columns, type EventTypeView, loadEventTypeViews, type PublicHost, writeEventTypeDetails } from "@/features/event-types/server/service";
 import { newId } from "@/lib/ids";
-import { lockedValues, templateForm } from "../managed";
+import { logger } from "@/lib/logger";
+import { lockedValues, takeoverSlug, templateForm } from "../managed";
 import type { HostForm, HostsInput, SchedulingType } from "../schemas";
-import { requireTeamRole, TeamError } from "./access";
+import { atLeast, requireTeamRole, TeamError } from "./access";
 
 /**
  * Team event types (TEAM-004…008). Admins manage them; hosts must be team members. Team event
@@ -16,7 +17,7 @@ import { requireTeamRole, TeamError } from "./access";
  */
 
 export type HostRow = typeof eventTypeHost.$inferSelect;
-export type TeamEventTypeView = EventTypeView & { hosts: (HostRow & { name: string; email: string })[] };
+export type TeamEventTypeView = EventTypeView & { hosts: (HostRow & { name: string; email: string })[]; otherHostCount?: number };
 
 const ACTIVE = ["accepted", "pending", "awaiting_payment"] as const;
 
@@ -51,9 +52,14 @@ async function assertTeamSchedule(db: Database | Tx, teamId: string, scheduleId:
 }
 
 export async function listTeamEventTypes(db: Database, actorId: string, teamId: string): Promise<TeamEventTypeView[]> {
-  await requireTeamRole(db, actorId, teamId, "member");
+  const role = await requireTeamRole(db, actorId, teamId, "member");
   const rows = await db.select().from(eventType).where(eq(eventType.teamId, teamId)).orderBy(asc(eventType.position), asc(eventType.createdAt));
-  return withHosts(db, await loadEventTypeViews(db, rows));
+  const views = await withHosts(db, await loadEventTypeViews(db, rows));
+  if (atLeast(role, "admin")) return views;
+  const [t] = await db.select({ isPrivate: team.isPrivate }).from(team).where(eq(team.id, teamId));
+  if (!t?.isPrivate) return views;
+  // TEAM-021: in a private team a member sees only their own host row and a count of the rest.
+  return views.map((v) => ({ ...v, hosts: v.hosts.filter((h) => h.userId === actorId), otherHostCount: v.hosts.filter((h) => h.userId !== actorId).length }));
 }
 
 export async function getTeamEventType(db: Database, actorId: string, teamId: string, id: string): Promise<TeamEventTypeView> {
@@ -218,11 +224,24 @@ export async function setHosts(
  */
 export async function addToAssignAllEventTypes(tx: Tx, teamId: string, userId: string): Promise<void> {
   const types = await tx
-    .select({ id: eventType.id, schedulingType: eventType.schedulingType })
+    .select({ id: eventType.id, schedulingType: eventType.schedulingType, takeOver: eventType.managedSlugTakeover })
     .from(eventType)
-    .where(and(eq(eventType.teamId, teamId), eq(eventType.assignAllTeamMembers, true), ne(eventType.schedulingType, "managed")));
+    .where(and(eq(eventType.teamId, teamId), eq(eventType.assignAllTeamMembers, true)));
   for (const et of types) {
     const [{ value }] = await tx.select({ value: max(eventTypeHost.position) }).from(eventTypeHost).where(eq(eventTypeHost.eventTypeId, et.id));
+    if (et.schedulingType === "managed") {
+      const template = await templateView(tx, et.id);
+      const form = templateForm(template);
+      const clash = await personalWithSlug(tx, userId, form.slug);
+      if (clash && !et.takeOver) {
+        logger.info("managed.slug_clash", { teamId, eventTypeId: et.id, userId });
+        continue;
+      }
+      const taken = await createManagedCopy(tx, template, userId, et.takeOver);
+      if (taken) logger.info("managed.slug_takeover", { teamId, eventTypeId: et.id, userId, oldSlug: taken.oldSlug, newSlug: taken.newSlug });
+      await tx.insert(eventTypeHost).values({ eventTypeId: et.id, userId, position: (value ?? -1) + 1, isFixed: true }).onConflictDoNothing();
+      continue;
+    }
     await tx
       .insert(eventTypeHost)
       .values({ ...defaultHost(userId, et.schedulingType === "collective"), eventTypeId: et.id, position: (value ?? -1) + 1 })
@@ -236,6 +255,38 @@ async function templateView(db: Database | Tx, id: string): Promise<EventTypeVie
   const [view] = await loadEventTypeViews(db, await db.select().from(eventType).where(eq(eventType.id, id)));
   if (!view) throw new TeamError("NOT_FOUND");
   return view;
+}
+
+export type TakenOver = { userId: string; eventTypeId: string; oldSlug: string; newSlug: string };
+
+const personalOf = (userId: string) => and(eq(eventType.ownerUserId, userId), isNull(eventType.teamId));
+
+async function personalWithSlug(tx: Tx, userId: string, slug: string) {
+  const [row] = await tx.select({ id: eventType.id }).from(eventType).where(and(personalOf(userId), eq(eventType.slug, slug)));
+  return row ?? null;
+}
+
+/**
+ * Creates a member's copy of a managed template. A personal event type already on the template's
+ * slug is renamed and hidden (not deleted) when `takeOver` is set, otherwise SLUG_TAKEN.
+ */
+async function createManagedCopy(tx: Tx, template: EventTypeView, userId: string, takeOver: boolean): Promise<TakenOver | null> {
+  const form = templateForm(template);
+  const clash = await personalWithSlug(tx, userId, form.slug);
+  if (clash && !takeOver) throw new TeamError("SLUG_TAKEN", userId);
+  let taken: TakenOver | null = null;
+  if (clash) {
+    const slugs = await tx.select({ slug: eventType.slug }).from(eventType).where(personalOf(userId));
+    const newSlug = takeoverSlug(form.slug, new Set(slugs.map((r) => r.slug)));
+    await tx.update(eventType).set({ slug: newSlug, hidden: true }).where(eq(eventType.id, clash.id));
+    taken = { userId, eventTypeId: clash.id, oldSlug: form.slug, newSlug };
+  }
+  const childId = newId();
+  const [{ value }] = await tx.select({ value: max(eventType.position) }).from(eventType).where(personalOf(userId));
+  await tx.insert(eventType).values({ ...columns(form), id: childId, ownerUserId: userId, parentId: template.id, position: (value ?? -1) + 1 });
+  // No per-copy reminder: the team's workflows already apply to managed copies (NTF-007).
+  await writeEventTypeDetails(tx, childId, form);
+  return taken;
 }
 
 /** Pushes the template's locked fields to every member copy (inside the caller's transaction). */
@@ -272,16 +323,22 @@ export async function setManaged(
   actorId: string,
   teamId: string,
   id: string,
-  input: { lockedFields: string[]; assignees: string[]; now: number },
-): Promise<{ detached: string[] }> {
+  input: { lockedFields: string[]; assignees: string[]; assignAll?: boolean; takeOverSlugs?: boolean; now: number },
+): Promise<{ detached: string[]; takenOver: TakenOver[] }> {
   const et = await getTeamEventType(db, actorId, teamId, id);
   if (et.schedulingType !== "managed") throw new TeamError("FORBIDDEN", "not_managed");
-  const assignees = [...new Set(input.assignees)];
   const detached: string[] = [];
+  const takenOver: TakenOver[] = [];
+  const takeOver = Boolean(input.takeOverSlugs);
   try {
     await db.transaction(async (tx) => {
+      // Assign-all reads the members inside the transaction, so nobody who joins meanwhile is missed.
+      const assignees = input.assignAll ? await teamMemberIds(tx, teamId) : [...new Set(input.assignees)];
       await assertMembers(tx, teamId, assignees);
-      await tx.update(eventType).set({ lockedFields: [...new Set(input.lockedFields)] }).where(eq(eventType.id, id));
+      await tx
+        .update(eventType)
+        .set({ lockedFields: [...new Set(input.lockedFields)], assignAllTeamMembers: Boolean(input.assignAll), managedSlugTakeover: takeOver })
+        .where(eq(eventType.id, id));
       const template = await templateView(tx, id);
       const children = await tx.select({ id: eventType.id, owner: eventType.ownerUserId }).from(eventType).where(eq(eventType.parentId, id));
       const wanted = new Set(assignees);
@@ -294,15 +351,9 @@ export async function setManaged(
         }
       }
       const have = new Set(children.map((c) => c.owner));
-      const form = templateForm(template);
       for (const userId of assignees.filter((u) => !have.has(u))) {
-        const childId = newId();
-        const [{ value }] = await tx.select({ value: max(eventType.position) }).from(eventType).where(and(eq(eventType.ownerUserId, userId), isNull(eventType.teamId)));
-        const [taken] = await tx.select({ id: eventType.id }).from(eventType).where(and(eq(eventType.ownerUserId, userId), isNull(eventType.teamId), eq(eventType.slug, form.slug)));
-        if (taken) throw new TeamError("SLUG_TAKEN", userId);
-        await tx.insert(eventType).values({ ...columns(form), id: childId, ownerUserId: userId, parentId: id, position: (value ?? -1) + 1 });
-        // No per-copy reminder: the team's workflows already apply to managed copies (NTF-007).
-        await writeEventTypeDetails(tx, childId, form);
+        const taken = await createManagedCopy(tx, template, userId, takeOver);
+        if (taken) takenOver.push(taken);
       }
       // The host list mirrors the assignees (shown on the team page and the availability view).
       await tx.delete(eventTypeHost).where(eq(eventTypeHost.eventTypeId, id));
@@ -313,7 +364,7 @@ export async function setManaged(
     if (isUniqueViolation(error)) throw new TeamError("SLUG_TAKEN");
     throw error;
   }
-  return { detached };
+  return { detached, takenOver };
 }
 
 /** The template a member's copy belongs to, with its team, for the member's edit page. */
@@ -328,11 +379,11 @@ export async function managedParentOf(db: Database, childParentId: string) {
 
 // ---------------------------------------------------------------------------- public (TEAM-001)
 
-export type PublicTeam = { id: string; name: string; slug: string; logoUrl: string | null; brandColor: string | null };
+export type PublicTeam = { id: string; name: string; slug: string; logoUrl: string | null; brandColor: string | null; isPrivate: boolean };
 
 export async function findPublicTeam(db: Database, slug: string): Promise<PublicTeam | null> {
   const [row] = await db
-    .select({ id: team.id, name: team.name, slug: team.slug, logoUrl: team.logoUrl, brandColor: team.brandColor })
+    .select({ id: team.id, name: team.name, slug: team.slug, logoUrl: team.logoUrl, brandColor: team.brandColor, isPrivate: team.isPrivate })
     .from(team)
     .where(eq(team.slug, slug.toLowerCase()));
   return row ?? null;

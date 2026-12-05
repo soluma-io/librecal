@@ -1,10 +1,11 @@
 "use server";
 
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { fromDrizzle } from "pg-boss";
 import { getDb, type Tx } from "@/db/client";
+import { user as userTable } from "@/db/schema";
 import { invalidatePublicContext } from "@/features/bookings/server/public-context";
 import { eventTypeFormSchema } from "@/features/event-types/schemas";
 import { type ActionState, parsePayload } from "@/lib/actions";
@@ -16,7 +17,7 @@ import { sealEmail } from "@/lib/jobs/queues";
 import { logger } from "@/lib/logger";
 import { hostsSchema, inviteSchema, managedSchema, removeMemberSchema, roleChangeSchema, SCHEDULING_TYPES, type SchedulingType, teamFormSchema } from "../schemas";
 import { TeamError } from "./access";
-import { createTeamEventType, deleteTeamEventType, setHosts, setManaged, setTeamEventTypeEnabled, updateTeamEventType } from "./event-types";
+import { createTeamEventType, type TakenOver, deleteTeamEventType, setHosts, setManaged, setTeamEventTypeEnabled, updateTeamEventType } from "./event-types";
 import { removeMember } from "./removal";
 import { acceptInvitation, cancelInvitation, changeRole, createTeam, declineInvitation, deleteTeam, inviteMember, updateTeam } from "./service";
 
@@ -226,13 +227,44 @@ export async function saveManagedAction(teamId: string, id: string, _prev: Actio
   const parsed = parsePayload(formData, managedSchema);
   if (!parsed.ok) return parsed.state;
   let detached: string[] = [];
+  let takenOver: TakenOver[] = [];
   const state = await run(async () => {
-    detached = (await setManaged(getDb(), user.id, teamId, id, { ...parsed.data, now: Date.now() })).detached;
+    ({ detached, takenOver } = await setManaged(getDb(), user.id, teamId, id, { ...parsed.data, now: Date.now() }));
   }, "Assignments saved.");
+  if (state.status === "success") await emailTakeovers(takenOver);
   invalidatePublicContext();
   revalidatePath(`${teamPath(teamId)}/event-types/${id}`);
   if (state.status === "success" && detached.length) {
     return { status: "success", message: `Saved. ${detached.length} member copy(ies) with upcoming bookings were kept as personal event types.` };
   }
   return state;
+}
+
+/** One email per member whose event type was renamed for a managed template; failures are logged, not fatal. */
+async function emailTakeovers(takenOver: TakenOver[]): Promise<void> {
+  if (!takenOver.length) return;
+  const db = getDb();
+  const env = getEnv();
+  const cipher = cipherFromEnv(env);
+  const appUrl = env.APP_URL;
+  for (const t of takenOver) {
+    try {
+      const [member] = await db.select({ email: userTable.email }).from(userTable).where(eq(userTable.id, t.userId));
+      if (!member) continue;
+      await enqueue(
+        "emailSend",
+        sealEmail(cipher, {
+          to: member.email,
+          template: "workflow",
+          props: {
+            subject: `Your event type /${t.oldSlug} was renamed`,
+            body: `Your team's managed event type now uses /${t.oldSlug}, so yours was renamed to /${t.newSlug} and hidden. Nothing was deleted, and existing bookings are unchanged.`,
+            bookingUrl: `${appUrl}/event-types/${t.eventTypeId}`,
+          },
+        }),
+      );
+    } catch (error) {
+      logger.error("managed.takeover_email_failed", { eventTypeId: t.eventTypeId, error: error instanceof Error ? error.message : String(error) });
+    }
+  }
 }

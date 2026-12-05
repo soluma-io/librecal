@@ -97,7 +97,7 @@ async function resolveTeam(db: Database, teamSlug: string, slug: string, selecte
   const found = await findPublicTeamEventType(db, team.id, slug);
   if (!found || !found.hosts.length) return null;
   const all = found.hosts.map((h): HostPlan => ({ host: h.host, fixed: h.isFixed, weight: h.weight, priority: h.priority, scheduleId: h.scheduleId, groupId: h.groupId }));
-  const hosts = narrowHosts(found.eventType, all, selected);
+  const hosts = team.isPrivate ? all : narrowHosts(found.eventType, all, selected);
   if (!hosts) return null;
   return {
     kind: "team",
