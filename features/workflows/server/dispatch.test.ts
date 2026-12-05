@@ -7,6 +7,7 @@ const wf = (trigger: WorkflowRow["trigger"], offsetMinutes = 0, extra: Partial<W
   ownerUserId: "h",
   eventTypeId: "et",
   teamId: null,
+  routingFormId: null,
   name: trigger,
   trigger,
   offsetMinutes,
