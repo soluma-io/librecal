@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { attributeFilterSchema } from "@/features/attributes/schemas";
 import { periodLimitsSchema } from "@/features/settings/schemas";
 import { slugSchema } from "@/features/event-types/schemas";
 import { TEAM_ROLES } from "./roles";
@@ -120,4 +121,10 @@ export const managedSchema = z.object({
   assignees: z.array(z.string().min(1).max(64)).max(200).transform((v) => [...new Set(v)]),
   assignAll: z.boolean().default(false),
   takeOverSlugs: z.boolean().default(false),
+  assigneeFilter: attributeFilterSchema.nullable().default(null),
+}).superRefine((input, ctx) => {
+  if (!input.assigneeFilter) return;
+  if (!input.assignAll) ctx.addIssue({ code: "custom", path: ["assigneeFilter"], message: "A filter needs assigning all team members." });
+  // There are no routing answers when a template is saved, so a form-field source can never match.
+  if (input.assigneeFilter.conditions.some((c) => c.value.kind === "field")) ctx.addIssue({ code: "custom", path: ["assigneeFilter"], message: "A filter cannot use form fields." });
 });
