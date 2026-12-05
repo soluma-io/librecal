@@ -152,7 +152,9 @@ async function assertHostFiltersAllowed(db: DbOrTx, owner: Owner, input: Pick<Ro
             .where(and(inArray(eventType.id, eventTypeIds), eq(eventType.teamId, teamId), eq(eventType.schedulingType, "round_robin")))
         ).map((r) => r.id),
   );
-  const attributes = new Set((await db.select({ id: attribute.id }).from(attribute).where(eq(attribute.teamId, teamId))).map((r) => r.id));
+  const attributeRows = await db.select({ id: attribute.id, type: attribute.type }).from(attribute).where(eq(attribute.teamId, teamId));
+  const attributes = new Set(attributeRows.map((r) => r.id));
+  const selects = new Set(attributeRows.filter((r) => r.type === "single_select" || r.type === "multi_select").map((r) => r.id));
   const optionRows = await db
     .select({ id: attributeOption.id, attributeId: attributeOption.attributeId })
     .from(attributeOption)
@@ -168,6 +170,7 @@ async function assertHostFiltersAllowed(db: DbOrTx, owner: Owner, input: Pick<Ro
       if (!attributes.has(c.attributeId) || optionIds.some((id) => options.get(id) !== c.attributeId)) errors[path] = "Pick attributes of this team";
     }
     if (hostFilter.weightAttributeId && !attributes.has(hostFilter.weightAttributeId)) errors[path] = "Pick attributes of this team";
+    else if (hostFilter.weightAttributeId && !selects.has(hostFilter.weightAttributeId)) errors[path] = "Weights need a single-select or multi-select attribute";
   }
   if (Object.keys(errors).length > 0) throw new RoutingError("INVALID_TARGET", errors);
 }
@@ -330,6 +333,7 @@ export async function submitResponse(
     action: outcome.action,
     routedHosts: routed?.hosts ?? null,
     usedHostFallback: routed?.usedFallback ?? false,
+    queueKey: routed?.queueKey ?? null,
   });
   // API-001: FORM_SUBMITTED webhooks. A failing subscriber setup must never fail the visitor's routing.
   await emitFormSubmitted({ db, enqueue: deps.enqueueDelivery ?? enqueueDelivery }, responseId).catch((error) =>
