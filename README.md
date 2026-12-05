@@ -17,7 +17,7 @@ No license keys, no telemetry.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
-  <img alt="The LibreCal dashboard: today's and tomorrow's meetings with join, accept and decline, weekly numbers, the booking link, event types and working hours" src="docs/images/dashboard.png" width="100%">
+  <img alt="LibreCal Home: the sidebar, a set-up checklist, tiles for today, this week, requests to confirm and no-shows, and the next meetings grouped by day" src="docs/images/dashboard.png" width="100%">
 </picture>
 
 </div>
@@ -42,8 +42,8 @@ Invitees see times in their own time zone, choose a duration and book in a few c
 
 <table>
   <tr>
-    <td width="50%"><img alt="Booking page in month layout with a day open and its free times" src="docs/images/booking-page.png"></td>
-    <td width="50%"><img alt="Booking page in week layout with free times per day" src="docs/images/booking-week.png"></td>
+    <td width="50%"><img alt="Booking page in month layout: the event details and length on the left, a month calendar with a day picked and its free times beside it" src="docs/images/booking-page.png"></td>
+    <td width="50%"><img alt="Booking page in week layout: a column of free times under each weekday" src="docs/images/booking-week.png"></td>
   </tr>
   <tr>
     <td align="center"><sub>Month layout: pick a day, then a time</sub></td>
@@ -55,8 +55,8 @@ Invitees see times in their own time zone, choose a duration and book in a few c
 
 <table>
   <tr>
-    <td width="50%"><img alt="Bookings list with tab counts, a date range filter, rows grouped by day and expandable details" src="docs/images/bookings.png"></td>
-    <td width="50%"><img alt="Event types with filters, weekly booking counts, on/off switches and an actions menu" src="docs/images/event-types.png"></td>
+    <td width="50%"><img alt="Upcoming bookings with filters for event type, team and date, rows grouped by day, and one booking open in a sheet on the right" src="docs/images/bookings.png"></td>
+    <td width="50%"><img alt="Event types with All, Active, Hidden and Off counts, an owner filter and search, each row with its link, length, location, an on/off switch and a menu" src="docs/images/event-types.png"></td>
   </tr>
   <tr>
     <td align="center"><sub><b>Bookings</b>: accept requests, reschedule, cancel, mark no-shows</sub></td>
@@ -64,7 +64,7 @@ Invitees see times in their own time zone, choose a duration and book in a few c
   </tr>
 </table>
 
-<img alt="Availability editor with weekly hours, a week-at-a-glance chart and date overrides" src="docs/images/availability.png" width="100%">
+<img alt="Availability: a schedule's weekly hours with a switch per day, date overrides, and a week-at-a-glance chart" src="docs/images/availability.png" width="100%">
 <p align="center"><sub><b>Availability</b>: weekly hours, date overrides, several schedules, and a troubleshooter that explains why a time is or isn't offered</sub></p>
 
 ## Embed it anywhere, even in an email
@@ -73,11 +73,11 @@ Open **Embed** on any event type, your profile, a team or a routing form. Pick i
 
 <table>
   <tr>
-    <td width="50%"><img alt="Embed builder with settings, a live preview on a sample page and copy-ready code" src="docs/images/embed-builder.png"></td>
-    <td width="50%"><img alt="Email embed: free times picked from the week and the email preview with a button per time" src="docs/images/email-embed.png"></td>
+    <td width="50%"><img alt="The Embed sheet beside the event types list: inline, floating button, popup and email tabs, size, theme, brand color and layout settings, and Copy code" src="docs/images/embed-builder.png"></td>
+    <td width="50%"><img alt="The Email tab of the Embed sheet: times picked from a week of days, a message, and a preview of the email with a button per time" src="docs/images/email-embed.png"></td>
   </tr>
   <tr>
-    <td align="center"><sub><b>Embed builder</b>: inline, floating button, popup, iframe or plain link</sub></td>
+    <td align="center"><sub><b>Embed</b>: a sheet beside the list, with inline, floating button and popup code</sub></td>
     <td align="center"><sub><b>Email embed</b>: paste free times into Gmail or Outlook; each one opens the booking form on that time</sub></td>
   </tr>
 </table>
@@ -91,8 +91,8 @@ Open **Embed** on any event type, your profile, a team or a routing form. Pick i
 
 <table>
   <tr>
-    <td align="center" width="50%"><img alt="Dashboard on a phone" src="docs/images/mobile-dashboard.png" width="280"></td>
-    <td align="center" width="50%"><img alt="Booking page on a phone" src="docs/images/mobile-booking.png" width="280"></td>
+    <td align="center" width="50%"><img alt="Home on a phone: one bar with the menu button, the checklist and the tiles two by two" src="docs/images/mobile-dashboard.png" width="280"></td>
+    <td align="center" width="50%"><img alt="Booking page on a phone: the event details, then a strip of open days" src="docs/images/mobile-booking.png" width="280"></td>
   </tr>
 </table>
 
