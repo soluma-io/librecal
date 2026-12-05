@@ -4,7 +4,8 @@ import { ShellView } from "@/components/shell/shell-view";
 import { getDb } from "@/db/client";
 import { EmbedSheet } from "@/features/embed/components/embed-sheet";
 import { teamEventTypeTarget } from "@/features/embed/targets";
-import { EditorBody, editorSections, resolveSection } from "@/features/event-types/components/editor-sections";
+import { SectionLayout } from "@/components/section-layout";
+import { editorSections, resolveSection } from "@/features/event-types/components/editor-sections";
 import {
   EditorMenu,
   EditorProvider,
@@ -88,7 +89,7 @@ export default async function TeamEventTypePage({ params, searchParams }: PagePr
             </>
           }
         />
-        <EditorBody nav={<SectionNav sections={sections} current={section} basePath={basePath} counts={{}} />}>
+        <SectionLayout nav={<SectionNav sections={sections} current={section} basePath={basePath} counts={{}} />}>
           <h2 className="sr-only">{et.title}</h2>
           <p className="text-sm text-muted-foreground">{SCHEDULING_LABELS[et.schedulingType!]}</p>
           <EventTypeFormView
@@ -127,7 +128,7 @@ export default async function TeamEventTypePage({ params, searchParams }: PagePr
               action={saveHostsAction.bind(null, id, eventTypeId)}
             />
           )}
-        </EditorBody>
+        </SectionLayout>
       </ShellView>
     </EditorProvider>
   );

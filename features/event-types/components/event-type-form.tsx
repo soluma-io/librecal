@@ -51,7 +51,8 @@ import {
   slugify,
 } from "../schemas";
 import { AdvancedSettings, BookingLimits, PolicySettings } from "./advanced-settings";
-import { Row, SECTION_LABELS, type SectionKey } from "./editor-sections";
+import { FieldRow, InvalidMark, SECTION_LINK_CLASS, SECTION_NAV_CLASS } from "@/components/section-layout";
+import { SECTION_LABELS, type SectionKey } from "./editor-sections";
 import { QuestionsEditor } from "./questions-editor";
 
 export type CalendarOption = { id: string; name: string; account: string; readOnly: boolean };
@@ -157,23 +158,17 @@ export function SectionNav({ sections, current, basePath, counts }: {
     <nav
       aria-label="Sections"
       data-shell="view-row"
-      className="sticky top-[calc(var(--shell-bar)+1px)] z-10 -mx-4 flex h-[var(--shell-row)] items-center gap-1 overflow-x-auto border-b border-border bg-background px-4 wide:top-[calc(var(--shell-bar)+1rem)] wide:z-0 wide:mx-0 wide:h-auto wide:flex-col wide:items-stretch wide:self-start wide:overflow-visible wide:border-b-0 wide:px-0"
+      className={SECTION_NAV_CLASS}
     >
       {sections.map((s) => {
         const count = shown[s.key];
         const invalid = state.invalid.includes(s.key);
-        const className =
-          "flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm hover:bg-accent/60 aria-[current=page]:bg-accent aria-[current=page]:font-medium wide:h-8 wide:justify-between";
+        const className = SECTION_LINK_CLASS;
         const body = (
           <>
             <span className="flex items-center gap-1.5">
               {s.label}
-              {invalid && (
-                <>
-                  <span aria-hidden className="size-1.5 rounded-full bg-destructive" />
-                  <span className="sr-only">(has errors)</span>
-                </>
-              )}
+              {invalid && <InvalidMark />}
             </span>
             {count !== undefined && count > 0 && <span className="text-muted-foreground tabular-nums">{count}</span>}
           </>
@@ -430,7 +425,7 @@ export function EventTypeFormView(props: {
       )}
 
       <Section id="basics" current={props.section}>
-        <Row label="Title" htmlFor="title" error={errors.title}>
+        <FieldRow label="Title" htmlFor="title" error={errors.title}>
           <Input
             id="title"
             value={form.title}
@@ -438,8 +433,8 @@ export function EventTypeFormView(props: {
             maxLength={100}
             onChange={(e) => set({ title: e.target.value, ...(slugTouched ? {} : { slug: slugify(e.target.value) }) })}
           />
-        </Row>
-        <Row label="URL" htmlFor="slug" error={errors.slug} hint={`${props.profileUrl}/${form.slug || "…"}`}>
+        </FieldRow>
+        <FieldRow label="URL" htmlFor="slug" error={errors.slug} hint={`${props.profileUrl}/${form.slug || "…"}`}>
           <Input
             id="slug"
             value={form.slug}
@@ -449,8 +444,8 @@ export function EventTypeFormView(props: {
               set({ slug: e.target.value.toLowerCase() });
             }}
           />
-        </Row>
-        <Row
+        </FieldRow>
+        <FieldRow
           label="Description"
           htmlFor="description"
           error={errors.description}
@@ -463,19 +458,19 @@ export function EventTypeFormView(props: {
             maxLength={5000}
             onChange={(e) => set({ description: e.target.value || null })}
           />
-        </Row>
-        <Row label="On my page">
+        </FieldRow>
+        <FieldRow label="On my page">
           <Field orientation="horizontal">
             <Checkbox id="hidden" checked={form.hidden} onCheckedChange={(v) => set({ hidden: v === true })} />
             <FieldLabel htmlFor="hidden" className="font-normal">
               Hide from my profile page (still bookable by direct link)
             </FieldLabel>
           </Field>
-        </Row>
+        </FieldRow>
       </Section>
 
       <Section id="duration" current={props.section}>
-        <Row label="Default duration (minutes)" htmlFor="duration-minutes" error={errors.durationMinutes}>
+        <FieldRow label="Default duration (minutes)" htmlFor="duration-minutes" error={errors.durationMinutes}>
           <Input
             id="duration-minutes"
             type="number"
@@ -486,8 +481,8 @@ export function EventTypeFormView(props: {
             value={form.durationMinutes}
             onChange={(e) => set({ durationMinutes: num(e.target.value) })}
           />
-        </Row>
-        <Row label="Also let bookers choose">
+        </FieldRow>
+        <FieldRow label="Also let bookers choose">
           <div role="group" aria-label="Also let bookers choose" className="flex flex-wrap gap-x-4 gap-y-3">
             {DURATION_CHOICES.filter((d) => d !== form.durationMinutes).map((d) => (
               <Field key={d} orientation="horizontal" className="w-auto">
@@ -502,8 +497,8 @@ export function EventTypeFormView(props: {
               </Field>
             ))}
           </div>
-        </Row>
-        <Row
+        </FieldRow>
+        <FieldRow
           label="Start times every (minutes)"
           htmlFor="interval"
           error={errors.slotIntervalMinutes}
@@ -519,11 +514,11 @@ export function EventTypeFormView(props: {
             value={form.slotIntervalMinutes ?? ""}
             onChange={(e) => set({ slotIntervalMinutes: e.target.value === "" ? null : num(e.target.value) })}
           />
-        </Row>
+        </FieldRow>
       </Section>
 
       <Section id="limits" current={props.section}>
-        <Row label="Buffer before (minutes)" htmlFor="bufferBefore" error={errors.bufferBeforeMinutes}>
+        <FieldRow label="Buffer before (minutes)" htmlFor="bufferBefore" error={errors.bufferBeforeMinutes}>
           <Input
             id="bufferBefore"
             type="number"
@@ -534,8 +529,8 @@ export function EventTypeFormView(props: {
             value={form.bufferBeforeMinutes}
             onChange={(e) => set({ bufferBeforeMinutes: num(e.target.value) })}
           />
-        </Row>
-        <Row label="Buffer after (minutes)" htmlFor="bufferAfter" error={errors.bufferAfterMinutes}>
+        </FieldRow>
+        <FieldRow label="Buffer after (minutes)" htmlFor="bufferAfter" error={errors.bufferAfterMinutes}>
           <Input
             id="bufferAfter"
             type="number"
@@ -546,8 +541,8 @@ export function EventTypeFormView(props: {
             value={form.bufferAfterMinutes}
             onChange={(e) => set({ bufferAfterMinutes: num(e.target.value) })}
           />
-        </Row>
-        <Row label="Minimum notice" htmlFor="notice" error={errors.minNoticeMinutes}>
+        </FieldRow>
+        <FieldRow label="Minimum notice" htmlFor="notice" error={errors.minNoticeMinutes}>
           <div className="flex gap-2">
             <Input
               id="notice"
@@ -568,8 +563,8 @@ export function EventTypeFormView(props: {
               </SelectContent>
             </Select>
           </div>
-        </Row>
-        <Row label="Bookable" htmlFor="horizonType" error={errors.horizonType}>
+        </FieldRow>
+        <FieldRow label="Bookable" htmlFor="horizonType" error={errors.horizonType}>
           <Select
             value={form.horizonType}
             onValueChange={(value) =>
@@ -624,9 +619,9 @@ export function EventTypeFormView(props: {
               </FormField>
             </div>
           )}
-        </Row>
+        </FieldRow>
         {!props.team && (
-          <Row label="Availability schedule" htmlFor="scheduleId" error={errors.scheduleId}>
+          <FieldRow label="Availability schedule" htmlFor="scheduleId" error={errors.scheduleId}>
             <Select value={form.scheduleId ?? NONE} onValueChange={(value) => set({ scheduleId: fromSelect(value) })}>
               <SelectTrigger id="scheduleId" className="w-full max-w-72">
                 <SelectValue />
@@ -641,9 +636,9 @@ export function EventTypeFormView(props: {
                 ))}
               </SelectContent>
             </Select>
-          </Row>
+          </FieldRow>
         )}
-        <Row label="Additional guests allowed" htmlFor="maxGuests" error={errors.maxGuests}>
+        <FieldRow label="Additional guests allowed" htmlFor="maxGuests" error={errors.maxGuests}>
           <Input
             id="maxGuests"
             type="number"
@@ -653,7 +648,7 @@ export function EventTypeFormView(props: {
             value={form.maxGuests}
             onChange={(e) => set({ maxGuests: num(e.target.value) })}
           />
-        </Row>
+        </FieldRow>
         <BookingLimits form={form} set={set} />
       </Section>
 
@@ -775,7 +770,7 @@ export function EventTypeFormView(props: {
             </p>
           ) : (
             <>
-              <Row label="Check these calendars for conflicts" hint="None selected = your account defaults.">
+              <FieldRow label="Check these calendars for conflicts" hint="None selected = your account defaults.">
                 <div role="group" aria-label="Check these calendars for conflicts" className="flex flex-col gap-2">
                   {props.calendars.map((cal) => (
                     <Field key={cal.id} orientation="horizontal">
@@ -798,8 +793,8 @@ export function EventTypeFormView(props: {
                     </Field>
                   ))}
                 </div>
-              </Row>
-              <Row label="Add new bookings to" htmlFor="destinationCalendarId" error={errors.destinationCalendarId}>
+              </FieldRow>
+              <FieldRow label="Add new bookings to" htmlFor="destinationCalendarId" error={errors.destinationCalendarId}>
                 <Select
                   value={calendarSettings.destinationCalendarId ?? NONE}
                   onValueChange={(value) =>
@@ -820,7 +815,7 @@ export function EventTypeFormView(props: {
                       ))}
                   </SelectContent>
                 </Select>
-              </Row>
+              </FieldRow>
             </>
           )}
         </Section>

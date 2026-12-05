@@ -16,7 +16,8 @@ import {
   SectionNav,
   UnsavedStatus,
 } from "@/features/event-types/components/event-type-form";
-import { EditorBody, editorSections, resolveSection } from "@/features/event-types/components/editor-sections";
+import { SectionLayout } from "@/components/section-layout";
+import { editorSections, resolveSection } from "@/features/event-types/components/editor-sections";
 import { saveEventTypeAction, deleteEventTypeAction, duplicateEventTypeAction } from "@/features/event-types/server/actions";
 import { eventTypeToForm } from "@/features/event-types/form-input";
 import { PrivateLinksPanel } from "@/features/event-types/components/private-links-panel";
@@ -95,7 +96,7 @@ export default async function EditEventTypePage({ params, searchParams }: PagePr
             </>
           }
         />
-        <EditorBody
+        <SectionLayout
           nav={<SectionNav sections={sections} current={section} basePath={basePath} counts={{ workflows: workflows.length, links: links.length }} />}
         >
           <h2 className="sr-only">{et.title}</h2>
@@ -150,7 +151,7 @@ export default async function EditEventTypePage({ params, searchParams }: PagePr
               }))}
             />
           )}
-        </EditorBody>
+        </SectionLayout>
       </ShellView>
     </EditorProvider>
   );

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/page-header";
 import { ShellView } from "@/components/shell/shell-view";
 import { getDb } from "@/db/client";
-import { EditorBody, editorSections } from "@/features/event-types/components/editor-sections";
+import { SectionLayout } from "@/components/section-layout";
+import { editorSections } from "@/features/event-types/components/editor-sections";
 import {
   EditorProvider,
   EventTypeFormView,
@@ -47,7 +48,7 @@ export default async function NewEventTypePage() {
           actions={<SaveButton isNew />}
         />
         {/* A new event type shows every section in one scroll; the list jumps to them. */}
-        <EditorBody nav={<SectionNav sections={sections} current={null} basePath="/event-types/new" counts={{}} />}>
+        <SectionLayout nav={<SectionNav sections={sections} current={null} basePath="/event-types/new" counts={{}} />}>
           <EventTypeFormView
             meetingServerName={getEnv().meetingServer?.name ?? null}
             initial={getEnv().meetingServer ? { ...DEFAULT_EVENT_TYPE, locations: [{ kind: "meeting_server", value: null }] } : DEFAULT_EVENT_TYPE}
@@ -59,7 +60,7 @@ export default async function NewEventTypePage() {
             action={createEventTypeAction}
             section={null}
           />
-        </EditorBody>
+        </SectionLayout>
       </ShellView>
     </EditorProvider>
   );
