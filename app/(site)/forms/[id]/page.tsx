@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Card, CardContent } from "@/components/ui/card";
 import { getDb } from "@/db/client";
 import { PublicRoutingForm, RoutingMessage } from "@/features/routing-forms/components/public-form";
 import { rawAnswersFromParams } from "@/features/routing-forms/schemas";
@@ -37,9 +36,13 @@ export default async function RoutingFormPage({ params, searchParams }: PageProp
   const brand = brandStyle(embed?.brand);
 
   return (
-    <main className={cn("mx-auto flex w-full flex-1 flex-col", embed ? "max-w-xl bg-background p-4 text-foreground" : "max-w-xl px-4 py-10", theme)} style={brand}>
-      <Card className={cn("[--card-spacing:--spacing(6)]", embed ? "rounded-none shadow-none ring-0" : "shadow-sm")}>
-        <CardContent>
+    <main className={cn("flex flex-1 flex-col items-center", embed ? "bg-background p-4 text-foreground" : "bg-muted medium:px-4 medium:py-12", theme)} style={brand}>
+      <div
+        className={cn(
+          "w-full max-w-[560px] bg-card p-6",
+          embed ? "rounded-none" : "rounded-xl border border-border max-medium:flex-1 max-medium:rounded-none max-medium:border-x-0",
+        )}
+      >
         {message ? (
           <RoutingMessage message={message} />
         ) : (
@@ -53,8 +56,7 @@ export default async function RoutingFormPage({ params, searchParams }: PageProp
             submit={submitRoutingFormAction.bind(null, form.id)}
           />
         )}
-        </CardContent>
-      </Card>
+      </div>
     </main>
   );
 }

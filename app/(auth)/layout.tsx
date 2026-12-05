@@ -1,24 +1,36 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
-import { BrandLogo } from "@/components/brand/logo";
+import { AppTile, BrandLogo } from "@/components/brand/logo";
 import { SourceFooter } from "@/components/source-footer";
 import { getDb } from "@/db/client";
 import { getInstanceSettings } from "@/features/instance/server/service";
 
+/** Public frame for sign-in and sign-up: muted ground, one centred 400 px card, no shell. */
 export default async function AuthLayout({ children }: { children: ReactNode }) {
-  const { loginMessage } = await getInstanceSettings(getDb());
+  const { loginMessage, appName, assets } = await getInstanceSettings(getDb());
   return (
-    <>
-      <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-12">
-        <BrandLogo href="/" className="text-lg" />
+    <div className="flex min-h-svh flex-1 flex-col bg-muted">
+      <main className="flex flex-1 flex-col items-center justify-center gap-4 py-6 medium:px-4 medium:py-12">
+        {/* An uploaded logo replaces the built-in mark and name. */}
+        {assets.logo ? (
+          <BrandLogo href="/" />
+        ) : (
+          <Link href="/" className="flex items-center gap-2 text-sm font-semibold">
+            <AppTile />
+            {appName}
+          </Link>
+        )}
         {/* Admin-set notice (ADM-009), plain text: React escapes it. */}
         {loginMessage && (
-          <p data-testid="login-message" className="max-w-sm text-center text-sm whitespace-pre-line text-muted-foreground">
+          <p data-testid="login-message" className="max-w-sm px-4 text-center text-sm whitespace-pre-line text-muted-foreground">
             {loginMessage}
           </p>
         )}
-        <div className="w-full max-w-sm">{children}</div>
+        <div className="w-full max-w-[400px] max-medium:max-w-none [&_[data-slot=card]]:rounded-xl max-medium:[&_[data-slot=card]]:rounded-none max-medium:[&_[data-slot=card]]:border-x-0">
+          {children}
+        </div>
       </main>
       <SourceFooter />
-    </>
+    </div>
   );
 }

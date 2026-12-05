@@ -11,7 +11,7 @@ export default async function CheckEmailPage({ searchParams }: PageProps<"/check
     <Card>
       <CardHeader>
         <CardTitle>
-          <h1 className="text-xl font-semibold">Check your email</h1>
+          <h1 data-type-exception className="text-xl font-semibold">Check your email</h1>
         </CardTitle>
         <CardDescription>
           We sent a verification link{typeof email === "string" ? <> to <strong className="text-foreground">{email}</strong></> : null}.
