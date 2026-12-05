@@ -79,7 +79,7 @@ export function MonthCalendar(props: Props) {
 
   return (
     // Side by side once the panel (not the window) is wide enough; see BookingWidget.
-    <div className={cn("grid gap-4 @xl/panel:gap-6", !props.stacked && "@4xl/panel:grid-cols-[minmax(0,1fr)_220px]")}>
+    <div className={cn("grid gap-4 @xl/panel:gap-6", !props.stacked && "@xl/panel:grid-cols-[minmax(0,1fr)_220px]")}>
       <section aria-label="Choose a date" aria-busy={props.busy} className="min-w-0">
         <div className="mb-2 flex items-center @xl/panel:mb-4">
           <h2 className="flex-1 font-semibold" aria-live="polite">
