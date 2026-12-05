@@ -43,8 +43,12 @@ export const hostSchema = z.object({
   isFixed: z.boolean(),
   weight: z.number().int().min(1).max(1000),
   priority: z.number().int().min(0).max(4),
+  /** TEAM-014: index into the `groups` list sent with the hosts; null/absent = the implicit group. */
+  groupIndex: z.number().int().min(0).nullable().optional(),
 });
 export type HostForm = z.infer<typeof hostSchema>;
+
+export const hostGroupSchema = z.object({ id: z.string().optional(), name: z.string().trim().min(1).max(60) });
 
 export const hostsSchema = z
   .object({
@@ -54,8 +58,20 @@ export const hostsSchema = z
     assignAll: z.boolean().default(false),
     /** TEAM-012: a round-robin reschedule keeps the current organizer. */
     rescheduleWithSameHost: z.boolean().default(false),
+    /** TEAM-015: distribution options. */
+    ordering: z.enum(["weighted_load", "priority_first"]).default("weighted_load"),
+    weightsEnabled: z.boolean().default(true),
+    reset: z.enum(["rolling", "day", "week", "month"]).default("rolling"),
+    basis: z.enum(["start", "created"]).default("start"),
+    includeNoShows: z.boolean().default(true),
+    adjustNewHosts: z.boolean().default(false),
+    maxLead: z.number().int().min(1).max(1000).nullable().default(null),
+    /** TEAM-014: round-robin host groups, in position order. */
+    groups: z.array(hostGroupSchema).max(10).default([]),
   })
-  .refine((v) => new Set(v.hosts.map((h) => h.userId)).size === v.hosts.length, { message: "Each member can only be added once", path: ["hosts"] });
+  .refine((v) => new Set(v.hosts.map((h) => h.userId)).size === v.hosts.length, { message: "Each member can only be added once", path: ["hosts"] })
+  .refine((v) => v.hosts.every((h) => h.groupIndex == null || h.groupIndex < v.groups.length), { message: "Pick one of the groups", path: ["hosts"] });
+export type HostsInput = z.input<typeof hostsSchema>;
 
 export const SCHEDULING_TYPES = ["collective", "round_robin", "managed"] as const;
 export type SchedulingType = (typeof SCHEDULING_TYPES)[number];
