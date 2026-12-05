@@ -6,6 +6,7 @@ import type { HostInput, SameTypeBooking } from "@/lib/availability/types";
 import { hashToken } from "@/lib/ids";
 import { type PublicHost, toEngineEvent } from "@/features/event-types/server/service";
 import { type ScheduleView, scheduleForEventType, toScheduleInput } from "@/features/schedules/server/service";
+import { scheduleForTeamEventType } from "@/features/schedules/server/team-schedules";
 import { BookingFailure, validationWindow } from "./core";
 import type { CreateBookingInput, HostPlan } from "./create";
 import { loadHostInput } from "./host-data";
@@ -67,7 +68,8 @@ export async function loadPlans(
   plans: HostPlan[],
   occurrences: (tz: string) => Occurrence[],
 ): Promise<{ loaded: LoadedHost[]; occurrences: Occurrence[] }> {
-  const schedules = await Promise.all(plans.map((p) => scheduleForEventType(db, p.host.id, p.scheduleId)));
+  const common = await scheduleForTeamEventType(db, input.eventType); // TEAM-016
+  const schedules = await Promise.all(plans.map((p) => common ?? scheduleForEventType(db, p.host.id, p.scheduleId)));
   if (plans.some((p, i) => p.fixed && !schedules[i])) throw new BookingFailure("NO_SCHEDULE");
   const usable = plans.flatMap((plan, i) => (schedules[i] ? [{ plan, schedule: schedules[i] }] : []));
   if (!usable.length) throw new BookingFailure("NO_SCHEDULE");

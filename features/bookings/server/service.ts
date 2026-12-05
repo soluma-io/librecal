@@ -6,6 +6,7 @@ import type { HostInput, Interval, Slot } from "@/lib/availability/types";
 import { hashToken, newId, tokenMatches } from "@/lib/ids";
 import { durationsOf, type EventTypeView, type PublicHost, toEngineEvent } from "@/features/event-types/server/service";
 import { type ScheduleView, scheduleForEventType, toScheduleInput } from "@/features/schedules/server/service";
+import { scheduleForTeamEventType } from "@/features/schedules/server/team-schedules";
 import { ACTIVE, assertPlausibleStart, BookingFailure, type AttendeeRow, type BookingRow, deactivate, type ExternalBusyFn, HOLD_TTL_MS, isHostOf, MIN, validationWindow, withExternal } from "./core";
 import { requireTeamRole } from "@/features/teams/server/access";
 import { canRequestReschedule } from "../reschedulable";
@@ -118,10 +119,12 @@ export async function getTeamSlots(db: Database, input: TeamSlotsRequest): Promi
     const allowed = hostsWithinMaxLead(pool, stats, input.eventType.roundRobinMaxLead);
     plans = plans.filter((p) => p.fixed || allowed.has(p.host.id));
   }
+  // TEAM-016: a common team schedule replaces every host's own hours.
+  const common = await scheduleForTeamEventType(db, input.eventType);
   const perHost = await Promise.all(
     plans.map(async (plan) => {
       const [sched, loaded, external] = await Promise.all([
-        scheduleForEventType(db, plan.host.id, plan.scheduleId),
+        common ?? scheduleForEventType(db, plan.host.id, plan.scheduleId),
         (input.displayCache ? loadHostInputForDisplay : loadHostInput)(db, {
           hostId: plan.host.id,
           schedule: { timeZone: "UTC", rules: [], overrides: [] },
