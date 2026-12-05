@@ -18,12 +18,15 @@ export function EmbedCode({
   error,
   format,
   onFormat,
+  showCopy = true,
 }: {
   code: string;
   error: string | null;
   format: SnippetFormat;
   /** Only inline embeds have iframe/link alternatives; leave out to hide the switch. */
   onFormat?: (format: SnippetFormat) => void;
+  /** False where the surrounding sheet carries "Copy code" in its footer. */
+  showCopy?: boolean;
 }) {
   return (
     <section aria-label="Code" className="flex flex-col gap-2">
@@ -47,14 +50,16 @@ export function EmbedCode({
         ) : (
           <span />
         )}
-        <CopyButton
-          value={code}
-          copiedMessage="Embed code copied to clipboard"
-          disabled={!code}
-          className="h-10 rounded-md px-3.5 text-sm md:h-9"
-        >
-          Copy code
-        </CopyButton>
+        {showCopy && (
+          <CopyButton
+            value={code}
+            copiedMessage="Embed code copied to clipboard"
+            disabled={!code}
+            className="h-10 rounded-md px-3.5 text-sm md:h-9"
+          >
+            Copy code
+          </CopyButton>
+        )}
       </div>
       {onFormat && <p className="text-xs text-muted-foreground">{FORMAT_HINTS[format]}</p>}
       {error ? (

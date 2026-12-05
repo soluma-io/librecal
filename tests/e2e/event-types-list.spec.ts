@@ -1,0 +1,81 @@
+import { expect, test } from "@playwright/test";
+import { configureProfile, createEventType, signUpVerified, waitForHydration } from "./helpers";
+
+test.describe.configure({ timeout: 120_000 });
+
+test("event types: one table with tabs and search in the view row, row menu, and the Embed sheet", async ({ page }) => {
+  await signUpVerified(page, "Lia List", "etlist");
+  const username = `etl${Date.now().toString(36)}`;
+  await configureProfile(page, username, "Europe/Istanbul");
+  await createEventType(page, "Alpha chat");
+  await createEventType(page, "Beta talk");
+
+  // Hide one from the profile page.
+  await page.getByRole("link", { name: "Beta talk", exact: true }).click();
+  await waitForHydration(page);
+  await page.getByLabel("Hide from my profile page (still bookable by direct link)").check();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Event type saved." })).toBeVisible();
+  await page.goto("/event-types");
+
+  // Top bar: the place, one primary link and a ⋮.
+  const bar = page.locator('[data-shell="top-bar"]');
+  await expect(bar.getByRole("heading", { level: 1, name: "Event types" })).toBeVisible();
+  await expect(bar.locator('[data-icon="event-types"]')).toBeVisible();
+  await expect(bar.getByRole("link", { name: "New event type" })).toBeVisible();
+  await bar.getByRole("button", { name: "More actions", exact: true }).click();
+  for (const name of ["Copy page link", "Preview page", "Embed"]) {
+    await expect(page.getByRole("menuitem", { name })).toBeVisible();
+  }
+  await page.keyboard.press("Escape");
+
+  // View row: tabs with counts and a search field.
+  const row = page.locator('[data-shell="view-row"]');
+  const tabs = row.getByRole("navigation", { name: "Event type status" });
+  for (const [label, count] of [
+    ["All", "2"],
+    ["Active", "1"],
+    ["Hidden", "1"],
+    ["Off", "0"],
+  ]) {
+    await expect(tabs.getByRole("link", { name: `${label} ${count}` })).toBeVisible();
+  }
+  const search = row.getByRole("searchbox", { name: "Search event types" });
+  await expect(search).toBeVisible();
+  expect((await search.boundingBox())?.height).toBe(32);
+
+  // ?tab=hidden lists one row.
+  await page.goto("/event-types?tab=hidden");
+  const main = page.locator('[data-shell="main"]');
+  await expect(main.getByRole("link", { name: "Beta talk", exact: true })).toBeVisible();
+  await expect(main.getByRole("link", { name: "Alpha chat", exact: true })).toHaveCount(0);
+
+  // Row ⋮ and the switch as the last cell before it.
+  await page.goto("/event-types");
+  await page.getByRole("button", { name: "More actions for Alpha chat" }).click();
+  for (const name of ["Copy link", "Edit", "Embed", "Duplicate", "Move up", "Move down", "Delete"]) {
+    await expect(page.getByRole("menuitem", { name })).toBeVisible();
+  }
+  await page.keyboard.press("Escape");
+  const alpha = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Alpha chat", exact: true }) });
+  const cells = alpha.locator(":scope > *");
+  // The link under the title is the booking page's path; This week is a bare count, or why there is none.
+  await expect(alpha.getByText(`/${username}/alpha-chat`, { exact: true })).toBeVisible();
+  await expect(alpha.getByText("0", { exact: true })).toBeVisible();
+  const beta = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Beta talk", exact: true }) });
+  await expect(beta.getByText("by link", { exact: true })).toBeVisible();
+  await expect(cells.nth(-2).getByRole("switch", { name: "Alpha chat can be booked" })).toBeVisible();
+  await expect(cells.nth(-1).getByRole("button", { name: "More actions for Alpha chat" })).toBeVisible();
+
+  // The Embed sheet from the top bar ⋮.
+  await bar.getByRole("button", { name: "More actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Embed" }).click();
+  const sheet = page.locator('[data-shell="sheet"]');
+  await expect(page).toHaveURL(/embed=profile/);
+  await expect(sheet.getByRole("heading", { name: "Embed" })).toBeVisible();
+  const sheetTabs = sheet.getByRole("navigation", { name: "Embed type" });
+  for (const name of ["Inline", "Floating button", "Popup"]) {
+    await expect(sheetTabs.getByRole("link", { name })).toBeVisible();
+  }
+  await expect(sheet.locator("[data-sheet-action]")).toHaveText(/Copy code/);
+});
