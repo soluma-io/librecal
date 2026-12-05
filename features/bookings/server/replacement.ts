@@ -1,11 +1,12 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Tx } from "@/db/client";
-import { booking, bookingHost, eventType, eventTypeHost, user } from "@/db/schema";
+import { booking, bookingHost, bookingReassignment, eventType, eventTypeHost, user } from "@/db/schema";
 import { type BookingRow, MIN } from "@/features/bookings/server/core";
 import { toEngineEvent } from "@/features/event-types/server/service";
 import { scheduleForEventType, toScheduleInput } from "@/features/schedules/server/service";
 import { isSlotAvailable, selectRoundRobinHost } from "@/lib/availability";
 import type { RoundRobinChoice } from "@/lib/availability/round-robin";
+import { newId } from "@/lib/ids";
 import { countRecentBookings } from "./assign";
 import { loadHostInput } from "./host-data";
 
@@ -38,15 +39,18 @@ export async function findReplacement(tx: Tx, row: BookingRow, opts: { exclude: 
   );
 }
 
+export type ReassignmentHistory = { kind: "manual" | "automatic" | "member_removed"; actorId: string | null; reason: string | null };
+
 /**
  * Hands a booking from one host to another: the new host blocks the same range, the organizer
- * changes and the sequence goes up. It calls no hooks.
+ * changes, the sequence goes up and a `booking_reassignment` row records it. It calls no hooks.
  */
-export async function swapOrganizer(tx: Tx, row: BookingRow, from: string, to: string, assignmentReason: string | null): Promise<BookingRow> {
+export async function swapOrganizer(tx: Tx, row: BookingRow, from: string, to: string, assignmentReason: string | null, history: ReassignmentHistory): Promise<BookingRow> {
   const [mine] = await tx.select().from(bookingHost).where(and(eq(bookingHost.bookingId, row.id), eq(bookingHost.userId, from)));
   await tx.delete(bookingHost).where(and(eq(bookingHost.bookingId, row.id), eq(bookingHost.userId, from)));
   // The exclusion constraint still guards against a double booking here.
   await tx.insert(bookingHost).values({ bookingId: row.id, userId: to, blockedStart: mine.blockedStart, blockedEnd: mine.blockedEnd, active: true });
   const [next] = await tx.update(booking).set({ organizerId: to, sequence: row.sequence + 1, assignmentReason }).where(eq(booking.id, row.id)).returning();
+  await tx.insert(bookingReassignment).values({ id: newId(), bookingId: row.id, fromUserId: from, toUserId: to, actorId: history.actorId, kind: history.kind, reason: history.reason });
   return next;
 }
