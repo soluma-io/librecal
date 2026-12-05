@@ -5,6 +5,7 @@ import { bucketFor, dayCount, rangeOf } from "@/features/insights/range";
 import { INSIGHTS_KINDS, type InsightsKind, insightsFilterSchema } from "@/features/insights/schemas";
 import { toCsv } from "@/features/insights/server/csv";
 import { bookingsOverTime, busiest, byEventType, byMember, cancellationReasons, kpis } from "@/features/insights/server/queries";
+import { routingByHost, routingByRoute, routingFunnel } from "@/features/insights/server/routing";
 import { resolveScope } from "@/features/insights/server/scope";
 import { TeamError } from "@/features/teams/server/access";
 import { requireUser } from "@/lib/auth/session";
@@ -26,7 +27,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/insights/[ki
     const scope = await resolveScope(db, actor.id, filter);
     const [row] = await db.select({ tz: userTable.timeZone }).from(userTable).where(eq(userTable.id, actor.id));
     const range = { ...rangeOf(filter.from, filter.to, row?.tz ?? "UTC"), now: Date.now() };
-    const rows = await tableFor(kind as InsightsKind, db, scope, range, filter.eventTypeId, bucketFor(dayCount(filter.from, filter.to)));
+    const rows = await tableFor(kind as InsightsKind, db, scope, range, filter.eventTypeId, filter.formId, bucketFor(dayCount(filter.from, filter.to)));
     return new Response(toCsv(rows), {
       headers: {
         "content-type": "text/csv; charset=utf-8",
@@ -50,6 +51,7 @@ async function tableFor(
   scope: Awaited<ReturnType<typeof resolveScope>>,
   range: Parameters<typeof kpis>[2],
   eventTypeId: string | null,
+  formId: string | null,
   bucket: "day" | "week" | "month",
 ): Promise<Rows> {
   switch (kind) {
@@ -65,5 +67,11 @@ async function tableFor(
       return busiest(db, scope, range, eventTypeId);
     case "cancellations":
       return cancellationReasons(db, scope, range, eventTypeId);
+    case "routing-forms":
+      return routingFunnel(db, scope, range, formId);
+    case "routing-routes":
+      return routingByRoute(db, scope, range, formId);
+    case "routing-hosts":
+      return routingByHost(db, scope, range, formId);
   }
 }
