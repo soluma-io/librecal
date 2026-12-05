@@ -51,7 +51,7 @@ const req = (key: string, method: string, path: string, body?: unknown) =>
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 const idCtx = (id: string) => ({ params: Promise.resolve({ id }) }) as never;
-// biome-ignore lint/suspicious/noExplicitAny: test helper over an untyped envelope
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- test helper over an untyped envelope
 const json = async (res: Response) => (await res.json()) as { data: any; error: { code: string; details?: { path: string }[] } | null };
 
 const week = (weekday: number, start = "09:00", end = "17:00") => ({ weekday, start, end });
