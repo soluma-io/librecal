@@ -70,6 +70,8 @@ describe("upgrade from the previous pre-release (NFR-013)", () => {
     expect(b.rows[0]).toEqual({ status: "accepted", assignment_reason: null, routing_form_response_id: null, manage_token_sealed: null });
     const w = await pool.query(`SELECT event_type_id, team_id FROM workflow WHERE id = 'w1'`);
     expect(w.rows[0]).toEqual({ event_type_id: "et1", team_id: null });
+    const steps = await pool.query(`SELECT position, kind, config FROM workflow_step WHERE workflow_id = 'w1'`);
+    expect(steps.rows).toEqual([{ position: 0, kind: "email", config: { recipient: "attendees", address: null, subject: "S", body: "B" } }]);
     // New tables exist and the double-booking constraint still holds.
     const tables = await pool.query(`SELECT to_regclass('team') AS team, to_regclass('routing_form') AS form, to_regclass('event_type_host') AS host`);
     expect(tables.rows[0]).toEqual({ team: "team", form: "routing_form", host: "event_type_host" });

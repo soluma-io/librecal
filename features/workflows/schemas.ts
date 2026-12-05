@@ -1,6 +1,18 @@
 import { z } from "zod";
 
-export const WORKFLOW_TRIGGERS = ["booking_created", "booking_cancelled", "booking_rescheduled", "before_start", "after_end"] as const;
+export const WORKFLOW_TRIGGERS = [
+  "booking_created",
+  "booking_cancelled",
+  "booking_rescheduled",
+  "before_start",
+  "after_end",
+  "booking_requested",
+  "booking_rejected",
+  "no_show_updated",
+  "booking_reassigned",
+  "form_submitted",
+  "form_submitted_no_booking",
+] as const;
 export type WorkflowTrigger = (typeof WORKFLOW_TRIGGERS)[number];
 export const WORKFLOW_RECIPIENTS = ["host", "attendees", "address"] as const;
 export type WorkflowRecipient = (typeof WORKFLOW_RECIPIENTS)[number];
@@ -11,6 +23,12 @@ export const TRIGGER_LABELS: Record<WorkflowTrigger, string> = {
   booking_rescheduled: "When a booking is rescheduled",
   before_start: "Before the event starts",
   after_end: "After the event ends",
+  booking_requested: "Booking requested",
+  booking_rejected: "Booking rejected",
+  no_show_updated: "No-show updated",
+  booking_reassigned: "Booking reassigned",
+  form_submitted: "Routing form submitted",
+  form_submitted_no_booking: "Routing form submitted, no booking",
 };
 
 export const RECIPIENT_LABELS: Record<WorkflowRecipient, string> = {

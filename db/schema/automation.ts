@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, index, integer, jsonb, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, jsonb, pgEnum, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { user } from "./auth";
+import { routingForm, type RoutingCondition } from "./routing";
 import { eventType } from "./scheduling";
 import { team } from "./teams";
 
@@ -14,7 +15,19 @@ const timestamps = {
     .$onUpdate(() => new Date()),
 };
 
-export const workflowTrigger = pgEnum("workflow_trigger", ["booking_created", "booking_cancelled", "booking_rescheduled", "before_start", "after_end"]);
+export const workflowTrigger = pgEnum("workflow_trigger", [
+  "booking_created",
+  "booking_cancelled",
+  "booking_rescheduled",
+  "before_start",
+  "after_end",
+  "booking_requested",
+  "booking_rejected",
+  "no_show_updated",
+  "booking_reassigned",
+  "form_submitted",
+  "form_submitted_no_booking",
+]);
 export const workflowRecipient = pgEnum("workflow_recipient", ["host", "attendees", "address"]);
 
 /**
@@ -32,13 +45,19 @@ export const workflow = pgTable(
     /** Exactly one of: an event type, or a team (then it applies to all its event types, NTF-007). */
     eventTypeId: text("event_type_id").references(() => eventType.id, { onDelete: "cascade" }),
     teamId: text("team_id").references(() => team.id, { onDelete: "cascade" }),
+    /** Form-triggered workflows hang off a routing form instead of an event type. */
+    routingFormId: text("routing_form_id").references(() => routingForm.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     trigger: workflowTrigger("trigger").notNull(),
     offsetMinutes: integer("offset_minutes").notNull().default(0),
+    /** @deprecated mirror of the first email step; dropped in Task 53 */
     recipient: workflowRecipient("recipient").notNull(),
     /** Fixed recipient when `recipient` = address. */
+    /** @deprecated mirror of the first email step; dropped in Task 53 */
     address: text("address"),
+    /** @deprecated mirror of the first email step; dropped in Task 53 */
     subject: text("subject").notNull(),
+    /** @deprecated mirror of the first email step; dropped in Task 53 */
     body: text("body").notNull(),
     enabled: boolean("enabled").notNull().default(true),
     /** The 24-hour reminder every new event type gets (NTF-006). */
@@ -48,11 +67,51 @@ export const workflow = pgTable(
   (t) => [
     index("workflow_event_type_idx").on(t.eventTypeId),
     index("workflow_team_idx").on(t.teamId),
-    check("workflow_scope", sql`(${t.eventTypeId} IS NULL) <> (${t.teamId} IS NULL)`),
+    index("workflow_routing_form_idx").on(t.routingFormId),
+    check("workflow_scope", sql`num_nonnulls(${t.eventTypeId}, ${t.teamId}, ${t.routingFormId}) = 1`),
+    check(
+      "workflow_trigger_scope",
+      sql`CASE WHEN ${t.trigger}::text IN ('form_submitted','form_submitted_no_booking') THEN ${t.eventTypeId} IS NULL ELSE ${t.routingFormId} IS NULL END`,
+    ),
     check("workflow_offset_range", sql`${t.offsetMinutes} BETWEEN 0 AND 43200`),
     check("workflow_address_needed", sql`${t.recipient} <> 'address' OR ${t.address} IS NOT NULL`),
   ],
 );
+
+export const workflowStepKind = pgEnum("workflow_step_kind", ["email", "sms", "webhook", "delay", "filter"]);
+
+export type WorkflowStepConfig =
+  | { recipient: "host" | "attendees" | "address"; address: string | null; subject: string; body: string; senderName?: string | null; attachIcs?: boolean }
+  | { recipient: "attendees" | "number"; number: string | null; phoneQuestionKey: string | null; body: string }
+  | { url: string; sealedSecret: string }
+  | { minutes: number }
+  | { match: "all" | "any"; conditions: RoutingCondition[] };
+
+/** One step of a workflow, run in `position` order, each as its own job. */
+export const workflowStep = pgTable(
+  "workflow_step",
+  {
+    id: text("id").primaryKey(),
+    workflowId: text("workflow_id")
+      .notNull()
+      .references(() => workflow.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    kind: workflowStepKind("kind").notNull(),
+    config: jsonb("config").$type<WorkflowStepConfig>().notNull().default({} as WorkflowStepConfig),
+  },
+  (t) => [
+    uniqueIndex("workflow_step_position_idx").on(t.workflowId, t.position),
+    check("workflow_step_position_range", sql`${t.position} BETWEEN 0 AND 19`),
+  ],
+);
+
+/** Phone numbers (E.164) that replied STOP or were opted out by the provider. */
+export const smsOptOut = pgTable("sms_opt_out", {
+  phone: text("phone").primaryKey(),
+  /** "inbound" or "provider". */
+  source: text("source").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const webhookDeliveryStatus = pgEnum("webhook_delivery_status", ["pending", "success", "failed"]);
 
@@ -76,12 +135,16 @@ export const webhook = pgTable(
     triggers: text("triggers").array().notNull(),
     active: boolean("active").notNull().default(true),
     payloadVersion: integer("payload_version").notNull().default(1),
+    /** AES-GCM sealed JSON Record<string, string> of custom headers, webhook id as AAD. */
+    customHeadersSealed: text("custom_headers_sealed"),
+    payloadTemplate: text("payload_template"),
     ...timestamps,
   },
   (t) => [
     index("webhook_owner_idx").on(t.ownerUserId),
     index("webhook_team_idx").on(t.teamId),
     check("webhook_team_or_event_type", sql`${t.teamId} IS NULL OR ${t.eventTypeId} IS NULL`),
+    check("webhook_payload_template_length", sql`${t.payloadTemplate} IS NULL OR length(${t.payloadTemplate}) <= 10000`),
   ],
 );
 
