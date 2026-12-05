@@ -28,7 +28,7 @@ describe("v0.6.0 schema", () => {
   it("deletes a workflow's steps with the workflow", async () => {
     await db.insert(workflowStep).values({ id: "s0", workflowId: "w1", position: 0, kind: "delay", config: { minutes: 5 } });
     await db.delete(workflow).where(eq(workflow.id, "w1"));
-    expect(await db.select().from(workflowStep)).toEqual([]);
+    expect(await db.select().from(workflowStep).where(eq(workflowStep.workflowId, "w1"))).toEqual([]);
   });
 
   it("enforces one scope and a trigger that fits it", async () => {
