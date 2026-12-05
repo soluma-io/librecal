@@ -27,33 +27,36 @@ const segmentClass =
   "flex h-[34px] min-h-[34px] items-center justify-center gap-1.5 rounded-md text-xs font-medium text-foreground outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=checked]:bg-card data-[state=checked]:shadow-xs max-md:h-11";
 
 type TimeFormatProps = {
-  /** The id of the element that names the control (its row's label). */
-  labelledBy: string;
   defaultValue: string;
   onValueChange: (value: string) => void;
   invalid?: boolean;
 };
 
 /** 12/24-hour segmented control (a radio group submitting `timeFormat`). */
-export function TimeFormatField({ labelledBy, defaultValue, onValueChange, invalid }: TimeFormatProps) {
+export function TimeFormatField({ defaultValue, onValueChange, invalid }: TimeFormatProps) {
   return (
-    <RadioGroupPrimitive.Root
-      // Keyed on the saved value: see SelectField in profile-form.tsx.
-      key={defaultValue}
-      name="timeFormat"
-      defaultValue={defaultValue}
-      onValueChange={onValueChange}
-      aria-labelledby={labelledBy}
-      aria-invalid={invalid || undefined}
-      className="grid grid-cols-2 gap-1 rounded-md bg-muted p-[3px]"
-    >
-      <RadioGroupPrimitive.Item value="12" className={segmentClass}>
-        12-hour <span className="text-muted-foreground">2:30 PM</span>
-      </RadioGroupPrimitive.Item>
-      <RadioGroupPrimitive.Item value="24" className={segmentClass}>
-        24-hour <span className="text-muted-foreground">14:30</span>
-      </RadioGroupPrimitive.Item>
-    </RadioGroupPrimitive.Root>
+    <div className="flex flex-col gap-1.5">
+      <span id="timeFormat-label" className="text-xs font-medium">
+        Time format
+      </span>
+      <RadioGroupPrimitive.Root
+        // Keyed on the saved value: see SelectField in profile-form.tsx.
+        key={defaultValue}
+        name="timeFormat"
+        defaultValue={defaultValue}
+        onValueChange={onValueChange}
+        aria-labelledby="timeFormat-label"
+        aria-invalid={invalid || undefined}
+        className="grid grid-cols-2 gap-1 rounded-md bg-muted p-[3px]"
+      >
+        <RadioGroupPrimitive.Item value="12" className={segmentClass}>
+          12-hour <span className="text-muted-foreground">2:30 PM</span>
+        </RadioGroupPrimitive.Item>
+        <RadioGroupPrimitive.Item value="24" className={segmentClass}>
+          24-hour <span className="text-muted-foreground">14:30</span>
+        </RadioGroupPrimitive.Item>
+      </RadioGroupPrimitive.Root>
+    </div>
   );
 }
 
@@ -96,20 +99,15 @@ const THEME_TILES = [
 ] as const;
 
 /** System / Light / Dark tiles with mini previews (a radio group submitting `theme`). */
-export function ThemeTiles({ labelledBy, defaultValue, onValueChange }: {
-  /** The id of the element that names the group (its row's label). */
-  labelledBy: string;
-  defaultValue: string;
-  onValueChange: () => void;
-}) {
+export function ThemeTiles({ defaultValue, onValueChange }: { defaultValue: string; onValueChange: () => void }) {
   return (
     <RadioGroupPrimitive.Root
       key={defaultValue}
       name="theme"
       defaultValue={defaultValue}
       onValueChange={onValueChange}
-      aria-labelledby={labelledBy}
-      className="grid grid-cols-3 gap-2 sm:gap-3"
+      aria-label="Theme"
+      className="grid grid-cols-3 gap-2 px-3 py-3 sm:gap-4"
     >
       {THEME_TILES.map((tile) => (
         <RadioGroupPrimitive.Item
