@@ -14,6 +14,7 @@ import { triggersSchema } from "./scoped";
 import { emitTeamPing } from "./emit";
 import { WebhookError } from "./errors";
 import {
+  setTeamWebhookOptions,
   createTeamWebhook,
   deleteTeamWebhook,
   redeliverTeam,
@@ -24,6 +25,7 @@ import {
 } from "./team-service";
 import { checkWebhookUrl } from "./url";
 import type { WebhookActionState } from "./actions";
+import { optionsErrorState, optionsFromForm } from "./options";
 
 /** Team-scope server actions (API-001). Authorization is the service's live admin check. */
 
@@ -113,4 +115,15 @@ export async function redeliverTeamAction(teamId: string, deliveryId: string): P
   const user = await requireUser();
   await redeliverTeam({ db: getDb(), enqueue: enqueueDelivery }, user.id, idSchema.parse(teamId), idSchema.parse(deliveryId)).catch(failure);
   revalidatePath(pathOf(teamId));
+}
+
+export async function setTeamWebhookOptionsAction(teamId: string, id: string, _prev: WebhookActionState, formData: FormData): Promise<WebhookActionState> {
+  const user = await requireUser();
+  try {
+    await setTeamWebhookOptions(getDb(), cipherFromEnv(getEnv()), user.id, idSchema.parse(teamId), idSchema.parse(id), optionsFromForm(formData));
+  } catch (error) {
+    return optionsErrorState(error) ?? failure(error);
+  }
+  revalidatePath(pathOf(teamId));
+  return { status: "success", message: "Delivery options saved." };
 }

@@ -5,7 +5,7 @@ import { findBookingById } from "@/features/bookings/server/service";
 import { requireTeamRole } from "@/features/teams/server/access";
 import { newId } from "@/lib/ids";
 import { logger } from "@/lib/logger";
-import { buildBookingPayload, buildEnvelope, type BookingPayload, type FormSubmittedPayload, type WebhookTrigger } from "../payload";
+import { buildBookingPayload, buildEnvelope, type BookingPayload, type FormSubmittedPayload, type OooPayload, type WebhookTrigger } from "../payload";
 import { stableId } from "./delivery-ids";
 import { WebhookError } from "./errors";
 import { findIn } from "./scoped";
@@ -45,7 +45,7 @@ export async function queueDeliveries(
   deps: EmitDeps,
   subscriptions: readonly { id: string }[],
   trigger: WebhookTrigger,
-  payload: BookingPayload | FormSubmittedPayload,
+  payload: BookingPayload | FormSubmittedPayload | OooPayload,
   eventKey?: string,
 ): Promise<{ id: string }[]> {
   const createdAt = new Date((deps.now ?? Date.now)());

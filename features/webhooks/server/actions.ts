@@ -10,6 +10,8 @@ import { getEnv } from "@/lib/env";
 import { enqueue } from "@/lib/jobs/enqueue";
 import { errorSummary, logger } from "@/lib/logger";
 import { emitPing } from "./emit";
+import { optionsErrorState, optionsFromForm } from "./options";
+import { setWebhookOptions } from "./service";
 import { createWebhook, deleteWebhook, redeliver, rollWebhookSecret, triggersSchema, updateWebhook, WebhookError, webhookInputSchema } from "./service";
 import { checkWebhookUrl } from "./url";
 
@@ -35,6 +37,17 @@ const enqueueDelivery = async (deliveryId: string) => {
 };
 
 const idSchema = z.string().min(1).max(64);
+
+export async function setWebhookOptionsAction(id: string, _prev: WebhookActionState, formData: FormData): Promise<WebhookActionState> {
+  const user = await requireUser();
+  try {
+    await setWebhookOptions(getDb(), cipherFromEnv(getEnv()), user.id, idSchema.parse(id), optionsFromForm(formData));
+  } catch (error) {
+    return optionsErrorState(error) ?? failure(error);
+  }
+  revalidatePath(PATH);
+  return { status: "success", message: "Delivery options saved." };
+}
 
 export async function createWebhookAction(_prev: WebhookActionState, formData: FormData): Promise<WebhookActionState> {
   const user = await requireUser();

@@ -1,6 +1,35 @@
 import { describe, expect, it } from "vitest";
 import type { BookingDetails } from "@/features/bookings/server/service";
-import { buildBookingPayload, buildEnvelope, SUBSCRIBABLE_TRIGGERS, webhookEnvelopeSchema } from "./payload";
+import { buildBookingPayload, buildEnvelope, SUBSCRIBABLE_TRIGGERS, WEBHOOK_TRIGGERS, webhookEnvelopeSchema } from "./payload";
+
+describe("OOO_CREATED and reserved triggers", () => {
+  it("parses an OOO_CREATED envelope", () => {
+    const envelope = buildEnvelope({
+      id: "d1",
+      trigger: "OOO_CREATED",
+      createdAt: new Date("2026-10-05T10:00:00Z"),
+      payload: {
+        ooo: {
+          id: "o1",
+          user: { id: "u1", name: "Ada", username: "ada" },
+          start: "2026-10-05T10:00:00.000Z",
+          end: "2026-10-06T10:00:00.000Z",
+          reason: "vacation",
+          notes: null,
+          forwardTo: { name: "Bob", username: "bob" },
+          createdBy: null,
+        },
+      },
+    });
+    expect(webhookEnvelopeSchema.parse(envelope).trigger).toBe("OOO_CREATED");
+  });
+
+  it("keeps LOCATION_UPDATED reserved, not subscribable", () => {
+    expect(WEBHOOK_TRIGGERS).toContain("LOCATION_UPDATED");
+    expect(SUBSCRIBABLE_TRIGGERS).not.toContain("LOCATION_UPDATED");
+    for (const t of ["MEETING_STARTED", "OOO_CREATED", "FORM_SUBMITTED_NO_EVENT", "ROUTING_FORM_FALLBACK_HIT"]) expect(SUBSCRIBABLE_TRIGGERS).toContain(t);
+  });
+});
 
 const start = new Date("2026-10-05T10:00:00Z");
 const end = new Date("2026-10-05T10:30:00Z");
