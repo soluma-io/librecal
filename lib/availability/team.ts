@@ -5,8 +5,9 @@ import type { EventTypeInput, ExcludedSlot, HostInput, Slot, SlotQuery } from ".
  * Team availability (TEAM-004/005/007): per-host slots from the single-host engine, combined.
  *
  * - Every **fixed** host must be free (collective = all hosts fixed).
- * - When there is a round-robin **pool**, at least one pool host must also be free; the slot
- *   carries the free pool hosts so the booking step can pick one (TEAM-006).
+ * - When there is a round-robin **pool**, at least one pool host of **every** host group must
+ *   also be free; the slot carries the free pool hosts so the booking step can pick one per
+ *   group (TEAM-006, TEAM-014). Pool hosts without a group form one implicit group.
  *
  * Pure: the same inputs always give the same slots (NFR-005).
  */
@@ -15,11 +16,15 @@ export interface TeamHostInput {
   readonly host: HostInput;
   /** Always attends. In a collective event type every host is fixed. */
   readonly fixed: boolean;
+  /** Round-robin host group (TEAM-014). Pool hosts without one form one implicit group. */
+  readonly groupId?: string;
 }
 
 export interface TeamSlot extends Slot {
   /** Pool hosts free at this slot (round robin only), in input order. */
   readonly poolHostIds?: readonly string[];
+  /** The same free pool hosts by group id (`""` = the implicit group); every group is non-empty. */
+  readonly poolHostIdsByGroup?: ReadonlyMap<string, readonly string[]>;
 }
 
 export interface TeamSlotResult {
@@ -40,7 +45,8 @@ export function computeTeamSlots(event: EventTypeInput, hosts: readonly TeamHost
   // Candidates: slots of the first fixed host (they must all agree), else the pool's union.
   const seed = fixed.length ? perHost.get(fixed[0].host.userId)!.slots : pool.flatMap((h) => perHost.get(h.host.userId)!.slots);
   const fixedFree = fixed.slice(1).map((h) => freeKeys(h.host.userId));
-  const poolFree = pool.map((h) => ({ id: h.host.userId, free: freeKeys(h.host.userId) }));
+  const poolFree = pool.map((h) => ({ id: h.host.userId, group: h.groupId ?? "", free: freeKeys(h.host.userId) }));
+  const groupIds = [...new Set(poolFree.map((p) => p.group))];
 
   const byKey = new Map<string, TeamSlot>();
   for (const slot of seed) {
@@ -50,8 +56,9 @@ export function computeTeamSlots(event: EventTypeInput, hosts: readonly TeamHost
       byKey.set(k, { start: slot.start, end: slot.end });
       continue;
     }
-    const poolHostIds = poolFree.filter((p) => p.free.has(k)).map((p) => p.id);
-    if (poolHostIds.length) byKey.set(k, { start: slot.start, end: slot.end, poolHostIds });
+    const freePool = poolFree.filter((p) => p.free.has(k));
+    const poolHostIdsByGroup = new Map(groupIds.map((g) => [g, freePool.filter((p) => p.group === g).map((p) => p.id)]));
+    if ([...poolHostIdsByGroup.values()].every((ids) => ids.length)) byKey.set(k, { start: slot.start, end: slot.end, poolHostIds: freePool.map((p) => p.id), poolHostIdsByGroup });
   }
   const slots = [...byKey.values()].toSorted((a, b) => a.start - b.start);
   if (!query.explain) return { slots };
@@ -60,16 +67,17 @@ export function computeTeamSlots(event: EventTypeInput, hosts: readonly TeamHost
 
 /**
  * Booking-time check for one slot: which hosts can take it. `ok` needs every fixed host free and,
- * with a pool, at least one free pool host (TEAM-005/007).
+ * with a pool, at least one free host in every group (TEAM-005/007, TEAM-014).
  */
 export function teamSlotAvailability(
   isFree: (hostId: string) => boolean,
-  hosts: readonly { userId: string; fixed: boolean }[],
+  hosts: readonly { userId: string; fixed: boolean; groupId?: string }[],
 ): { ok: true; poolHostIds: string[] } | { ok: false; blockedBy: string } {
   const blockedFixed = hosts.find((h) => h.fixed && !isFree(h.userId));
   if (blockedFixed) return { ok: false, blockedBy: blockedFixed.userId };
   const pool = hosts.filter((h) => !h.fixed);
   const poolHostIds = pool.filter((h) => isFree(h.userId)).map((h) => h.userId);
-  if (pool.length && !poolHostIds.length) return { ok: false, blockedBy: "pool" };
+  const emptyGroup = [...new Set(pool.map((h) => h.groupId ?? ""))].find((g) => !pool.some((h) => (h.groupId ?? "") === g && isFree(h.userId)));
+  if (emptyGroup !== undefined) return { ok: false, blockedBy: emptyGroup ? `group:${emptyGroup}` : "pool" };
   return { ok: true, poolHostIds };
 }

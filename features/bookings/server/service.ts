@@ -121,7 +121,7 @@ export async function getTeamSlots(db: Database, input: TeamSlotsRequest): Promi
         }),
         input.externalBusyFor?.(plan.host.id)?.(windows.external),
       ]);
-      return sched ? { host: { ...loaded, schedule: toScheduleInput(sched), ...(external && { externalBusy: external }) }, fixed: plan.fixed } : { missing: plan.fixed };
+      return sched ? { host: { ...loaded, schedule: toScheduleInput(sched), ...(external && { externalBusy: external }) }, fixed: plan.fixed, ...(plan.groupId && { groupId: plan.groupId }) } : { missing: plan.fixed };
     }),
   );
   if (perHost.some((h) => "missing" in h && h.missing)) return [];

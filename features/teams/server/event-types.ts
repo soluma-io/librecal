@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, inArray, isNull, max, ne } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
-import { booking, eventType, eventTypeHost, membership, team, user } from "@/db/schema";
+import { booking, eventType, eventTypeHost, eventTypeHostGroup, membership, team, user } from "@/db/schema";
 import type { EventTypeForm } from "@/features/event-types/schemas";
 import { columns, type EventTypeView, loadEventTypeViews, type PublicHost, writeEventTypeDetails } from "@/features/event-types/server/service";
 import { newId } from "@/lib/ids";
@@ -298,13 +298,13 @@ export async function listPublicTeamEventTypes(db: Database, teamId: string): Pr
   return loadEventTypeViews(db, rows);
 }
 
-export type PublicTeamHost = { host: PublicHost; isFixed: boolean; weight: number; priority: number; scheduleId: string | null };
+export type PublicTeamHost = { host: PublicHost; isFixed: boolean; weight: number; priority: number; scheduleId: string | null; groupId: string | null };
 
 /**
  * A bookable team event type with its hosts. Hosts must still be members, verified and not
  * disabled; unusable pool hosts are skipped, an unusable fixed host makes it unbookable.
  */
-export async function findPublicTeamEventType(db: Database, teamId: string, slug: string): Promise<{ eventType: EventTypeView; hosts: PublicTeamHost[] } | null> {
+export async function findPublicTeamEventType(db: Database, teamId: string, slug: string): Promise<{ eventType: EventTypeView; hosts: PublicTeamHost[]; groups: { id: string; name: string; position: number }[] } | null> {
   const rows = await db
     .select()
     .from(eventType)
@@ -330,7 +330,13 @@ export async function findPublicTeamEventType(db: Database, teamId: string, slug
         weight: r.h.weight,
         priority: r.h.priority,
         scheduleId: r.h.scheduleId,
+        groupId: r.h.groupId,
       }),
     );
-  return { eventType: view, hosts };
+  const groups = await db
+    .select({ id: eventTypeHostGroup.id, name: eventTypeHostGroup.name, position: eventTypeHostGroup.position })
+    .from(eventTypeHostGroup)
+    .where(eq(eventTypeHostGroup.eventTypeId, view.id))
+    .orderBy(asc(eventTypeHostGroup.position), asc(eventTypeHostGroup.id));
+  return { eventType: view, hosts, groups };
 }

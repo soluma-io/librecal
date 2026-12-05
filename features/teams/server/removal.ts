@@ -63,7 +63,21 @@ async function reassignOne(tx: Tx, row: BookingRow, leaving: string, actorId: st
   const hosts = await tx.select().from(bookingHost).where(eq(bookingHost.bookingId, row.id));
   const others = hosts.filter((h) => h.userId !== leaving);
   if (row.organizerId !== leaving) {
-    // A collective co-host leaves: the meeting goes on with the others.
+    // A round-robin group host leaves (TEAM-014): the next free host of the same group steps in.
+    const [slot] = await tx
+      .select({ groupId: eventTypeHost.groupId, isFixed: eventTypeHost.isFixed, schedulingType: eventType.schedulingType })
+      .from(eventTypeHost)
+      .innerJoin(eventType, eq(eventType.id, eventTypeHost.eventTypeId))
+      .where(and(eq(eventTypeHost.eventTypeId, row.eventTypeId), eq(eventTypeHost.userId, leaving)));
+    if (slot?.schedulingType === "round_robin" && !slot.isFixed) {
+      const stepIn = await findReplacement(tx, row, { exclude: [leaving, ...others.map((o) => o.userId)], now, groupOf: slot.groupId ?? "" });
+      if (stepIn) {
+        const next = await swapOrganizer(tx, row, leaving, stepIn.userId, null, { kind: "member_removed", actorId, reason: null }, { keepOrganizer: true });
+        if (next.status === "accepted") await hooks.onReassigned(tx, next, leaving);
+        return true;
+      }
+    }
+    // Otherwise (a collective co-host, or nobody free in the group) the meeting goes on with the others.
     await tx.delete(bookingHost).where(and(eq(bookingHost.bookingId, row.id), eq(bookingHost.userId, leaving)));
     return true;
   }

@@ -69,6 +69,64 @@ describe("computeTeamSlots", () => {
   });
 });
 
+describe("host groups (TEAM-014)", () => {
+  it("offers a slot only when every group has someone free", () => {
+    const result = computeTeamSlots(
+      event,
+      [
+        { host: host("ae1", "09:00", "12:00", [["2026-10-05T09:00:00Z", 60]]), fixed: false, groupId: "ae" },
+        { host: host("se1", "09:00", "12:00"), fixed: false, groupId: "se" },
+        { host: host("se2", "10:00", "12:00"), fixed: false, groupId: "se" },
+      ],
+      query,
+    );
+    expect(result.slots.map((s) => hhmm(s.start))).toEqual(["10:00", "11:00"]);
+    expect(result.slots[0].poolHostIdsByGroup).toEqual(new Map([["ae", ["ae1"]], ["se", ["se1", "se2"]]]));
+    expect(result.slots[0].poolHostIds).toEqual(["ae1", "se1", "se2"]);
+  });
+
+  it("works together with a fixed host", () => {
+    const result = computeTeamSlots(
+      event,
+      [
+        { host: host("lead", "10:00", "11:00"), fixed: true },
+        { host: host("a", "09:00", "12:00"), fixed: false, groupId: "g1" },
+        { host: host("b", "09:00", "12:00", [["2026-10-05T10:00:00Z", 60]]), fixed: false, groupId: "g2" },
+      ],
+      query,
+    );
+    expect(result.slots).toEqual([]);
+    const ok = computeTeamSlots(
+      event,
+      [
+        { host: host("lead", "10:00", "11:00"), fixed: true },
+        { host: host("a", "09:00", "12:00"), fixed: false, groupId: "g1" },
+        { host: host("b", "09:00", "12:00"), fixed: false, groupId: "g2" },
+      ],
+      query,
+    );
+    expect(ok.slots.map((s) => [hhmm(s.start), s.poolHostIds])).toEqual([["10:00", ["a", "b"]]]);
+  });
+
+  it("treats ungrouped pool hosts as one implicit group", () => {
+    const result = computeTeamSlots(event, [{ host: host("a", "09:00", "10:00"), fixed: false }, { host: host("b", "10:00", "11:00"), fixed: false }], query);
+    expect(result.slots.map((s) => [hhmm(s.start), s.poolHostIdsByGroup])).toEqual([
+      ["09:00", new Map([["", ["a"]]])],
+      ["10:00", new Map([["", ["b"]]])],
+    ]);
+  });
+
+  it("booking-time check needs a free host in every group", () => {
+    const hosts = [
+      { userId: "a", fixed: false, groupId: "g1" },
+      { userId: "b", fixed: false, groupId: "g2" },
+      { userId: "c", fixed: false, groupId: "g2" },
+    ];
+    expect(teamSlotAvailability((id) => id !== "b", hosts)).toEqual({ ok: true, poolHostIds: ["a", "c"] });
+    expect(teamSlotAvailability((id) => id === "a", hosts)).toEqual({ ok: false, blockedBy: "group:g2" });
+  });
+});
+
 describe("teamSlotAvailability", () => {
   const hosts = [
     { userId: "lead", fixed: true },
