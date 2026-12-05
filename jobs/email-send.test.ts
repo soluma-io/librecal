@@ -72,6 +72,30 @@ describe("createEmailSendHandler", () => {
     expect("replyTo" in sent[1]).toBe(false);
   });
 
+  it("sends from the workflow's sender name with the configured address", async () => {
+    const sent: OutgoingEmail[] = [];
+    const mailer: Mailer = { send: async (m) => void sent.push(m) };
+    const request = { to: "a@b.test", fromName: "Acme Support", template: "magic-link" as const, props: { url: "https://x.test/m" } };
+    expect(openEmail(cipher, sealEmail(cipher, request))).toMatchObject({ fromName: "Acme Support" });
+    expect(() => sealEmail(cipher, { ...request, fromName: "x".repeat(61) })).toThrow();
+    await createEmailSendHandler({ mailer, from: "LibreCal <no-reply@cal.test>", cipher })([job(sealEmail(cipher, request))]);
+    await createEmailSendHandler({ mailer, from: "no-reply@cal.test", cipher })([job(sealEmail(cipher, request))]);
+    expect(sent.map((m) => m.from)).toEqual(['"Acme Support" <no-reply@cal.test>', '"Acme Support" <no-reply@cal.test>']);
+  });
+
+  it("attaches a workflow's .ics as the calendar part", async () => {
+    const sent: OutgoingEmail[] = [];
+    const mailer: Mailer = { send: async (m) => void sent.push(m) };
+    const ics = { method: "REQUEST" as const, content: "BEGIN:VCALENDAR\r\nEND:VCALENDAR" };
+    const handler = createEmailSendHandler({ mailer, from: "x@x.test", cipher });
+    await handler([
+      job(sealEmail(cipher, { to: "a@b.test", template: "workflow", props: { subject: "S", body: "B", bookingUrl: "https://x.test/b", ics } })),
+      job(sealEmail(cipher, { to: "a@b.test", template: "workflow", props: { subject: "S", body: "B", bookingUrl: "https://x.test/b" } }), "job-2"),
+    ]);
+    expect(sent[0].calendar).toEqual(ics);
+    expect("calendar" in sent[1]).toBe(false);
+  });
+
   it("renders with the instance branding when one is provided", async () => {
     const sent: OutgoingEmail[] = [];
     const mailer: Mailer = { send: async (m) => void sent.push(m) };

@@ -133,6 +133,23 @@ const baseSchema = z.object({
   ALLOW_PRIVATE_NETWORK_INTEGRATIONS: booleanish(false),
   /** Lets webhook targets be private/loopback addresses and plain http (e.g. a LAN n8n). */
   WEBHOOK_ALLOW_PRIVATE: booleanish(false),
+  /**
+   * NTF-009: SMS for workflows. "twilio" or "http" (your own gateway: POST JSON {to, from, body});
+   * "none" turns SMS off.
+   */
+  SMS_PROVIDER: z.enum(["none", "twilio", "http"]).default("none"),
+  TWILIO_ACCOUNT_SID: optionalString,
+  TWILIO_AUTH_TOKEN: optionalString,
+  TWILIO_FROM: optionalString,
+  TWILIO_MESSAGING_SERVICE_SID: optionalString,
+  SMS_HTTP_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
+  SMS_HTTP_TOKEN: optionalString,
+  SMS_HTTP_FROM: optionalString,
+  /** Bearer secret the HTTP gateway sends with inbound replies (STOP). */
+  SMS_INBOUND_SECRET: optionalString,
+  /** Caps the SMS send job applies: messages per number and in total, per day. */
+  SMS_PER_NUMBER_DAILY: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).default(5)),
+  SMS_DAILY_LIMIT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).default(500)),
   /** AVL-007: how often connected calendars are re-read (CalDAV/ICS; Google/Microsoft at most every 2 min). */
   CALENDAR_POLL_SECONDS: z.preprocess(emptyToUndefined, z.coerce.number().int().min(30).max(3600).default(300)),
   /** ADM-007: "altcha" adds a privacy-friendly proof-of-work check to public booking. */
@@ -196,6 +213,25 @@ const schema = baseSchema.superRefine((env, ctx) => {
   // The issuer's discovery document names the endpoints that receive the client secret.
   if (env.NODE_ENV === "production" && env.OIDC_ISSUER && !/^https:\/\//i.test(env.OIDC_ISSUER)) {
     ctx.addIssue({ code: "custom", path: ["OIDC_ISSUER"], message: "must use https in production" });
+  }
+  if (env.SMS_PROVIDER === "twilio") {
+    for (const name of ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN"] as const) {
+      if (!env[name]) ctx.addIssue({ code: "custom", path: [name], message: "is required when SMS_PROVIDER=twilio" });
+    }
+    if (!env.TWILIO_FROM && !env.TWILIO_MESSAGING_SERVICE_SID) {
+      ctx.addIssue({ code: "custom", path: ["TWILIO_FROM"], message: "or TWILIO_MESSAGING_SERVICE_SID is required when SMS_PROVIDER=twilio" });
+    }
+  }
+  if (env.SMS_PROVIDER === "http") {
+    if (!env.SMS_HTTP_URL) {
+      ctx.addIssue({ code: "custom", path: ["SMS_HTTP_URL"], message: "is required when SMS_PROVIDER=http" });
+    } else if (env.NODE_ENV === "production" && !/^https:\/\//i.test(env.SMS_HTTP_URL) && !env.WEBHOOK_ALLOW_PRIVATE) {
+      ctx.addIssue({ code: "custom", path: ["SMS_HTTP_URL"], message: "must use https in production" });
+    }
+    if (!env.SMS_HTTP_TOKEN) ctx.addIssue({ code: "custom", path: ["SMS_HTTP_TOKEN"], message: "is required when SMS_PROVIDER=http" });
+    if (!env.SMS_INBOUND_SECRET || env.SMS_INBOUND_SECRET.length < 32) {
+      ctx.addIssue({ code: "custom", path: ["SMS_INBOUND_SECRET"], message: "must be at least 32 characters when SMS_PROVIDER=http" });
+    }
   }
   const oidcConfigured = Boolean(env.OIDC_ISSUER && env.OIDC_CLIENT_ID && env.OIDC_CLIENT_SECRET);
   // Without a provider, OIDC_ONLY would leave no way to sign in at all.

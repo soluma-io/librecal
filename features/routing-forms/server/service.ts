@@ -2,10 +2,13 @@ import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import type { Database, DbOrTx } from "@/db/client";
 import { eventType, eventTypeQuestion, membership, routingForm, routingFormResponse, team, user } from "@/db/schema";
 import type { RoutingAction, RoutingAnswers, RoutingField } from "@/db/schema/routing";
+import { startFormWorkflows } from "@/features/workflows/server/start";
 import { requireTeamRole, TeamError } from "@/features/teams/server/access";
 import { emitFormSubmitted } from "@/features/webhooks/server/emit-form";
 import { newId } from "@/lib/ids";
 import { enqueue } from "@/lib/jobs/enqueue";
+import { stableJobId } from "@/lib/jobs/job-id";
+import type { EnqueueJob } from "@/jobs/booking-effects";
 import { errorSummary, logger } from "@/lib/logger";
 import { evaluateRouting } from "../evaluate";
 import { answersSchema, type RoutingFormInput } from "../schemas";
@@ -221,7 +224,25 @@ async function resolveTarget(
   return { kind: "redirect", url: bookingUrlWithPrefill(path, { questionKeys: questions.map((q) => q.key), fields: form.fields, answers, responseId }) };
 }
 
-export type SubmitDeps = { enqueueDelivery?: (deliveryId: string) => Promise<void> };
+/** Minutes after a submission before an event type route with no booking counts as "no booking" (API-014). */
+export const FORM_NO_BOOKING_DELAY_MINUTES = 15;
+
+export type SubmitDeps = {
+  enqueueDelivery?: (deliveryId: string) => Promise<void>;
+  /** Schedules the delayed no-booking check; defaults to the job queue. */
+  enqueueJob?: (key: "formNoBooking", payload: { responseId: string }, options: { id: string; startAfter: Date }) => Promise<void>;
+  /** Starts form-triggered workflows; defaults to the job queue. */
+  enqueueWorkflow?: EnqueueJob;
+  now?: () => number;
+};
+
+const enqueueWorkflowJob: EnqueueJob = async (key, payload, options) => {
+  await enqueue(key, payload, options);
+};
+
+const enqueueNoBookingJob: NonNullable<SubmitDeps["enqueueJob"]> = async (key, payload, options) => {
+  await enqueue(key, payload, options);
+};
 
 const enqueueDelivery = async (deliveryId: string): Promise<void> => {
   await enqueue("webhookDeliver", { deliveryId });
@@ -263,5 +284,16 @@ export async function submitResponse(
   await emitFormSubmitted({ db, enqueue: deps.enqueueDelivery ?? enqueueDelivery }, responseId).catch((error) =>
     logger.error("webhook.form_submitted_failed", { responseId, ...errorSummary(error) }),
   );
+  // NTF-011: workflows triggered by the submission. Same rule: never fail the visitor's routing.
+  await startFormWorkflows(db, deps.enqueueWorkflow ?? enqueueWorkflowJob, "form_submitted", responseId).catch((error) =>
+    logger.error("workflow.form_submitted_failed", { responseId, ...errorSummary(error) }),
+  );
+  if (outcome.action.kind === "event_type") {
+    // API-014: FORM_SUBMITTED_NO_EVENT fires later when no booking carries this response.
+    const startAfter = new Date((deps.now ?? Date.now)() + FORM_NO_BOOKING_DELAY_MINUTES * 60_000);
+    await (deps.enqueueJob ?? enqueueNoBookingJob)("formNoBooking", { responseId }, { id: stableJobId(`form-no-booking:${responseId}`), startAfter }).catch((error) =>
+      logger.error("routing.no_booking_check_failed", { responseId, ...errorSummary(error) }),
+    );
+  }
   return { responseId, target };
 }

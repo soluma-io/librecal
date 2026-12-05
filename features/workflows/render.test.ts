@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { renderSubject, renderTemplate, type TemplateContext } from "./render";
+import { renderSubject, renderTemplate, splitName, type TemplateContext } from "./render";
+import { TEMPLATE_VARIABLES } from "./schemas";
 
 const ctx: TemplateContext = {
   eventName: "Intro",
@@ -13,6 +14,10 @@ const ctx: TemplateContext = {
   cancelUrl: "https://cal.example.com/booking/U1?token=t",
   rescheduleUrl: "",
   answers: [{ label: "Company", value: "ACME" }],
+  attendeeFirstName: "Grace",
+  attendeeLastName: "Hopper",
+  eventSlug: "intro",
+  answersByKey: { company: "ACME" },
 };
 
 describe("workflow templates (NTF-005)", () => {
@@ -33,5 +38,21 @@ describe("workflow templates (NTF-005)", () => {
     expect(renderTemplate("{nope} {attendee_email}", ctx, { locale: "en", timeZone: "UTC", hour12: false })).toBe("{nope} grace@x.test");
     const evil = { ...ctx, attendeeName: "Bob\r\nBcc: x@evil.test" };
     expect(renderSubject("Hi {attendee_name}", evil, { locale: "en", timeZone: "UTC", hour12: false })).toBe("Hi Bob Bcc: x@evil.test");
+  });
+
+  it("splits the attendee name and fills the slug and answers by key", () => {
+    const prefs = { locale: "en", timeZone: "UTC", hour12: false };
+    expect(renderTemplate("{attendee_first_name}|{attendee_last_name}|{event_slug}|{answer:company}|{answer:size}", ctx, prefs)).toBe("Grace|Hopper|intro|ACME|—");
+  });
+
+  it("derives first and last name at the first whitespace", () => {
+    expect(splitName("Ada Lovelace")).toEqual({ first: "Ada", last: "Lovelace" });
+    expect(splitName("Ada  King Lovelace")).toEqual({ first: "Ada", last: "King Lovelace" });
+    expect(splitName("Cher")).toEqual({ first: "Cher", last: "" });
+    expect(splitName("")).toEqual({ first: "", last: "" });
+  });
+
+  it("lists every variable it can fill", () => {
+    for (const v of ["{attendee_first_name}", "{attendee_last_name}", "{event_slug}", "{answer:<key>}"]) expect(TEMPLATE_VARIABLES).toContain(v);
   });
 });

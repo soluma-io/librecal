@@ -178,6 +178,39 @@ describe("parseEnv", () => {
     });
   });
 
+  describe("SMS (NTF-009)", () => {
+    const twilio = { ...base, SMS_PROVIDER: "twilio", TWILIO_ACCOUNT_SID: "AC1", TWILIO_AUTH_TOKEN: "tok", TWILIO_FROM: "+14155550199" };
+    const http = { ...base, SMS_PROVIDER: "http", SMS_HTTP_URL: "https://sms.example.test/send", SMS_HTTP_TOKEN: "tok", SMS_INBOUND_SECRET: "s".repeat(32) };
+
+    it("needs nothing for none and defaults the caps", () => {
+      const env = parseEnv(base);
+      expect(env.SMS_PROVIDER).toBe("none");
+      expect(env.SMS_PER_NUMBER_DAILY).toBe(5);
+      expect(env.SMS_DAILY_LIMIT).toBe(500);
+      expect(parseEnv({ ...base, SMS_PER_NUMBER_DAILY: "", SMS_DAILY_LIMIT: "20" }).SMS_DAILY_LIMIT).toBe(20);
+    });
+
+    it("twilio needs the SID, the token and a sender", () => {
+      expect(parseEnv(twilio).SMS_PROVIDER).toBe("twilio");
+      expect(parseEnv({ ...twilio, TWILIO_FROM: "", TWILIO_MESSAGING_SERVICE_SID: "MG1" }).SMS_PROVIDER).toBe("twilio");
+      expect(() => parseEnv({ ...twilio, TWILIO_AUTH_TOKEN: "" })).toThrow(/TWILIO_AUTH_TOKEN/);
+      expect(() => parseEnv({ ...twilio, TWILIO_ACCOUNT_SID: "" })).toThrow(/TWILIO_ACCOUNT_SID/);
+      expect(() => parseEnv({ ...twilio, TWILIO_FROM: "" })).toThrow(/TWILIO_FROM/);
+    });
+
+    it("http needs the URL, a token and a 32-character inbound secret", () => {
+      expect(parseEnv(http).SMS_PROVIDER).toBe("http");
+      expect(() => parseEnv({ ...http, SMS_INBOUND_SECRET: undefined })).toThrow(/SMS_INBOUND_SECRET/);
+      expect(() => parseEnv({ ...http, SMS_INBOUND_SECRET: "s".repeat(31) })).toThrow(/SMS_INBOUND_SECRET/);
+      expect(() => parseEnv({ ...http, SMS_HTTP_TOKEN: "" })).toThrow(/SMS_HTTP_TOKEN/);
+      expect(() => parseEnv({ ...http, SMS_HTTP_URL: "" })).toThrow(/SMS_HTTP_URL/);
+      const prodKey = Buffer.from(Array.from({ length: 32 }, (_, i) => i)).toString("base64");
+      const prod = { ...http, NODE_ENV: "production", ENCRYPTION_KEY: prodKey };
+      expect(parseEnv(prod).SMS_PROVIDER).toBe("http");
+      expect(() => parseEnv({ ...prod, SMS_HTTP_URL: "http://sms.example.test/send" })).toThrow(/SMS_HTTP_URL must use https/);
+    });
+  });
+
   it("rejects an unknown signup mode", () => {
     expect(() => parseEnv({ ...base, SIGNUP_MODE: "sometimes" })).toThrow(/SIGNUP_MODE/);
   });

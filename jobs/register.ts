@@ -7,13 +7,18 @@ import { createWebhookDeliverHandler } from "@/features/webhooks/server/deliver"
 import type { Cipher } from "@/lib/crypto/encryption";
 import type { Mailer } from "@/lib/email/transport";
 import type { Env } from "@/lib/env";
+import { createSafeFetch } from "@/lib/integrations/safe-fetch";
+import { smsSenderFromEnv } from "@/lib/integrations/sms";
 import { enqueueWith } from "@/lib/jobs/enqueue";
 import { type EmailRequest, QUEUES, SCHEDULES, sealEmail } from "@/lib/jobs/queues";
 import type { EnqueueJob } from "./booking-effects";
 import { createBookingEndedHandler } from "./booking-ended";
+import { createBookingStartedHandler } from "./booking-started";
+import { createFormNoBookingHandler } from "./form-no-booking";
 import { createBookingProcessHandler } from "./booking-process";
 import { createEmailSendHandler } from "./email-send";
 import { createMaintenanceHandler } from "./maintenance";
+import { createSmsSendHandler } from "./sms-send";
 import { createWorkflowRunHandler } from "./workflow-run";
 
 export type WorkerDeps = { db: Database; mailer: Mailer; from: string; cipher: Cipher; env: Env };
@@ -45,12 +50,35 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
     { batchSize: 1, includeMetadata: true, localConcurrency: 2, ...polling },
     createBookingProcessHandler({ db: deps.db, cipher: deps.cipher, appUrl: deps.env.APP_URL, authSecret: deps.env.AUTH_SECRET, integrations, enqueueEmail, enqueueJob }),
   );
-  await boss.work(QUEUES.workflowRun.name, { batchSize: 1, localConcurrency: 2, ...polling }, createWorkflowRunHandler({ db: deps.db, appUrl: deps.env.APP_URL, cipher: deps.cipher, enqueueEmail }));
+  const sms = smsSenderFromEnv(deps.env);
+  await boss.work(
+    QUEUES.workflowRun.name,
+    { batchSize: 1, localConcurrency: 2, ...polling },
+    createWorkflowRunHandler({
+      db: deps.db,
+      appUrl: deps.env.APP_URL,
+      cipher: deps.cipher,
+      enqueueEmail,
+      enqueueJob,
+      sms,
+      fetch: createSafeFetch({ allowPrivate: deps.env.WEBHOOK_ALLOW_PRIVATE }),
+      now: Date.now,
+      allowPrivate: deps.env.WEBHOOK_ALLOW_PRIVATE,
+    }),
+  );
+  await boss.work(
+    QUEUES.smsSend.name,
+    { batchSize: 1, localConcurrency: 2, ...polling },
+    createSmsSendHandler({ db: deps.db, cipher: deps.cipher, sms, now: Date.now, perNumberDaily: deps.env.SMS_PER_NUMBER_DAILY, dailyLimit: deps.env.SMS_DAILY_LIMIT }),
+  );
   await boss.work(
     QUEUES.bookingEnded.name,
     { batchSize: 1 },
     createBookingEndedHandler({ db: deps.db, enqueueDelivery: (deliveryId) => enqueueJob("webhookDeliver", { deliveryId }, { id: deliveryId }) }),
   );
+  const enqueueDelivery = (deliveryId: string) => enqueueJob("webhookDeliver", { deliveryId }, { id: deliveryId });
+  await boss.work(QUEUES.bookingStarted.name, { batchSize: 1 }, createBookingStartedHandler({ db: deps.db, enqueueDelivery }));
+  await boss.work(QUEUES.formNoBooking.name, { batchSize: 1 }, createFormNoBookingHandler({ db: deps.db, enqueueDelivery, enqueueJob, now: Date.now }));
   await boss.work(
     QUEUES.webhookDeliver.name,
     { batchSize: 1, includeMetadata: true, localConcurrency: 4, ...polling },

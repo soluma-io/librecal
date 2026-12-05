@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { workflowFormSchema } from "@/features/workflows/schemas";
+import { fromLegacyForm, workflowFormSchema } from "@/features/workflows/schemas";
 import { createWorkflow, deleteWorkflow, setWorkflowEnabled, updateWorkflow, WorkflowError } from "@/features/workflows/server/service";
 import { type ActionState, parsePayload } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
@@ -49,8 +49,8 @@ export async function saveWorkflowAction(eventTypeId: string, workflowId: string
   const parsed = parsePayload(formData, workflowFormSchema);
   if (!parsed.ok) return parsed.state;
   try {
-    if (workflowId) await updateWorkflow(getDb(), user.id, workflowId, parsed.data);
-    else await createWorkflow(getDb(), user.id, eventTypeId, parsed.data);
+    if (workflowId) await updateWorkflow(getDb(), user.id, workflowId, fromLegacyForm(parsed.data));
+    else await createWorkflow(getDb(), user.id, eventTypeId, fromLegacyForm(parsed.data));
   } catch (error) {
     if (error instanceof WorkflowError) return { status: "error", message: "This workflow no longer exists." };
     throw error;

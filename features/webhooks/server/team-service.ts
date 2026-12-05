@@ -5,6 +5,7 @@ import { requireTeamRole } from "@/features/teams/server/access";
 import type { Cipher } from "@/lib/crypto/encryption";
 import { newId } from "@/lib/ids";
 import { WebhookError } from "./errors";
+import { headerNamesIn, setDeliveryOptionsIn, type DeliveryOptionsInput } from "./options";
 import {
   countIn,
   deleteIn,
@@ -99,4 +100,14 @@ export async function redeliverTeam(
 ): Promise<void> {
   await resetDeliveryIn(deps.db, await admin(deps.db, userId, teamId), deliveryId);
   await deps.enqueue(deliveryId);
+}
+
+/** API-014: custom headers and payload template of a team webhook (admin). */
+export async function setTeamWebhookOptions(db: Database, cipher: Cipher, userId: string, teamId: string, id: string, input: DeliveryOptionsInput): Promise<void> {
+  await setDeliveryOptionsIn(db, cipher, await admin(db, userId, teamId), id, input);
+}
+
+/** The names (never the values) of a team webhook's custom headers (admin). */
+export async function teamWebhookHeaderNames(db: Database, cipher: Cipher, userId: string, teamId: string, id: string): Promise<string[]> {
+  return headerNamesIn(db, cipher, await admin(db, userId, teamId), id);
 }
