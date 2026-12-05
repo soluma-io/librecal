@@ -38,19 +38,29 @@ export function AcceptingSwitch({ formId, name, accepting }: { formId: string; n
 /** The top bar ⋮'s "Accepting responses": a checkbox item that opens or closes the form at once. */
 export function AcceptingMenuItem({ formId, accepting }: { formId: string; accepting: boolean }) {
   const [optimistic, setOptimistic] = useOptimistic(accepting);
+  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   return (
-    <DropdownMenuCheckboxItem
-      checked={optimistic}
-      disabled={pending}
-      onCheckedChange={(next) =>
-        startTransition(async () => {
-          setOptimistic(next);
-          await setRoutingFormAcceptingAction(formId, next);
-        })
-      }
-    >
-      Accepting responses
-    </DropdownMenuCheckboxItem>
+    <>
+      <DropdownMenuCheckboxItem
+        checked={optimistic}
+        disabled={pending}
+        onCheckedChange={(next) => {
+          setError(null);
+          startTransition(async () => {
+            setOptimistic(next);
+            const state = await setRoutingFormAcceptingAction(formId, next);
+            if (state.status === "error") setError(state.message ?? "That didn't work.");
+          });
+        }}
+      >
+        Accepting responses
+      </DropdownMenuCheckboxItem>
+      {error && (
+        <p role="alert" className="px-2 py-1.5 text-xs text-destructive">
+          {error}
+        </p>
+      )}
+    </>
   );
 }

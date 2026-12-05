@@ -20,7 +20,7 @@ import { AcceptingMenuItem } from "./accepting-switch";
 
 /** Deletes a routing form and its responses after a confirmation (the action redirects to the list). */
 function DeleteFormDialog({ formId, name, open, onOpenChange }: { formId: string; name: string; open: boolean; onOpenChange: (open: boolean) => void }) {
-  const [, startTransition] = useTransition();
+  const [pending, startTransition] = useTransition();
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
@@ -30,7 +30,7 @@ function DeleteFormDialog({ formId, name, open, onOpenChange }: { formId: string
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={() => startTransition(() => deleteRoutingFormAction(formId))}>
+          <AlertDialogAction variant="destructive" disabled={pending} onClick={() => startTransition(() => deleteRoutingFormAction(formId))}>
             Delete form
           </AlertDialogAction>
         </AlertDialogFooter>
