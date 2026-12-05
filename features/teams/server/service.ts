@@ -99,8 +99,16 @@ export async function getTeam(db: Database, actorId: string, teamId: string): Pr
 
 /** Members, for any member of the team. */
 export async function listMembers(db: Database, actorId: string, teamId: string): Promise<TeamMember[]> {
-  await requireTeamRole(db, actorId, teamId, "member");
-  return membersOf(db, teamId);
+  const role = await requireTeamRole(db, actorId, teamId, "member");
+  const members = await membersOf(db, teamId);
+  if (atLeast(role, "admin") || !(await isPrivateTeam(db, teamId))) return members;
+  return members.filter((m) => m.userId === actorId);
+}
+
+/** TEAM-021: whether the team hides its member list from people below admin. */
+export async function isPrivateTeam(db: Database | Tx, teamId: string): Promise<boolean> {
+  const [row] = await db.select({ isPrivate: team.isPrivate }).from(team).where(eq(team.id, teamId));
+  return row?.isPrivate ?? false;
 }
 
 export async function membersOf(db: Database | Tx, teamId: string): Promise<TeamMember[]> {

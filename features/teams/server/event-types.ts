@@ -7,7 +7,7 @@ import { newId } from "@/lib/ids";
 import { logger } from "@/lib/logger";
 import { lockedValues, takeoverSlug, templateForm } from "../managed";
 import type { HostForm, HostsInput, SchedulingType } from "../schemas";
-import { requireTeamRole, TeamError } from "./access";
+import { atLeast, requireTeamRole, TeamError } from "./access";
 
 /**
  * Team event types (TEAM-004…008). Admins manage them; hosts must be team members. Team event
@@ -17,7 +17,7 @@ import { requireTeamRole, TeamError } from "./access";
  */
 
 export type HostRow = typeof eventTypeHost.$inferSelect;
-export type TeamEventTypeView = EventTypeView & { hosts: (HostRow & { name: string; email: string })[] };
+export type TeamEventTypeView = EventTypeView & { hosts: (HostRow & { name: string; email: string })[]; otherHostCount?: number };
 
 const ACTIVE = ["accepted", "pending", "awaiting_payment"] as const;
 
@@ -52,9 +52,14 @@ async function assertTeamSchedule(db: Database | Tx, teamId: string, scheduleId:
 }
 
 export async function listTeamEventTypes(db: Database, actorId: string, teamId: string): Promise<TeamEventTypeView[]> {
-  await requireTeamRole(db, actorId, teamId, "member");
+  const role = await requireTeamRole(db, actorId, teamId, "member");
   const rows = await db.select().from(eventType).where(eq(eventType.teamId, teamId)).orderBy(asc(eventType.position), asc(eventType.createdAt));
-  return withHosts(db, await loadEventTypeViews(db, rows));
+  const views = await withHosts(db, await loadEventTypeViews(db, rows));
+  if (atLeast(role, "admin")) return views;
+  const [t] = await db.select({ isPrivate: team.isPrivate }).from(team).where(eq(team.id, teamId));
+  if (!t?.isPrivate) return views;
+  // TEAM-021: in a private team a member sees only their own host row and a count of the rest.
+  return views.map((v) => ({ ...v, hosts: v.hosts.filter((h) => h.userId === actorId), otherHostCount: v.hosts.filter((h) => h.userId !== actorId).length }));
 }
 
 export async function getTeamEventType(db: Database, actorId: string, teamId: string, id: string): Promise<TeamEventTypeView> {
@@ -374,11 +379,11 @@ export async function managedParentOf(db: Database, childParentId: string) {
 
 // ---------------------------------------------------------------------------- public (TEAM-001)
 
-export type PublicTeam = { id: string; name: string; slug: string; logoUrl: string | null; brandColor: string | null };
+export type PublicTeam = { id: string; name: string; slug: string; logoUrl: string | null; brandColor: string | null; isPrivate: boolean };
 
 export async function findPublicTeam(db: Database, slug: string): Promise<PublicTeam | null> {
   const [row] = await db
-    .select({ id: team.id, name: team.name, slug: team.slug, logoUrl: team.logoUrl, brandColor: team.brandColor })
+    .select({ id: team.id, name: team.name, slug: team.slug, logoUrl: team.logoUrl, brandColor: team.brandColor, isPrivate: team.isPrivate })
     .from(team)
     .where(eq(team.slug, slug.toLowerCase()));
   return row ?? null;
