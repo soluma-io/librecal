@@ -176,6 +176,13 @@
       "when": 1796477115323,
       "tag": "0024_member_attributes",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796491739570,
+      "tag": "0025_api_writes",
+      "breakpoints": true
     }
   ]
 }
