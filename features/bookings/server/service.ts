@@ -9,6 +9,8 @@ import { type ScheduleView, scheduleForEventType, toScheduleInput } from "@/feat
 import { ACTIVE, assertPlausibleStart, BookingFailure, type AttendeeRow, type BookingRow, deactivate, type ExternalBusyFn, HOLD_TTL_MS, isHostOf, MIN, validationWindow, withExternal } from "./core";
 import { requireTeamRole } from "@/features/teams/server/access";
 import { canRequestReschedule } from "../reschedulable";
+import { hostsWithinMaxLead } from "./assign";
+import { roundRobinStats } from "./rr-counts";
 import { attendeeMayCancel, findSeat, lockSeries, policyFor } from "./decisions";
 import { teamBookingWhere } from "./team-list";
 import { invalidateHostDisplayCache, loadHostInput, loadHostInputForDisplay, refreshDisplay } from "./host-data";
@@ -107,8 +109,17 @@ export async function getTeamSlots(db: Database, input: TeamSlotsRequest): Promi
   const windows = slotWindows(input.window, input.now);
   if (!windows || !input.hosts.length) return [];
   const scope = engineScope(input.eventType);
+  // Load balancing: pool hosts too far ahead of their group's least-loaded host are not offered.
+  // Counted once per request and never cached (the display cache is per host).
+  let plans = input.hosts;
+  const pool = plans.filter((p) => !p.fixed);
+  if (input.eventType.roundRobinMaxLead !== null && pool.length) {
+    const stats = await roundRobinStats(db, input.eventType, pool.map((p) => p.host.id), input.now);
+    const allowed = hostsWithinMaxLead(pool, stats, input.eventType.roundRobinMaxLead);
+    plans = plans.filter((p) => p.fixed || allowed.has(p.host.id));
+  }
   const perHost = await Promise.all(
-    input.hosts.map(async (plan) => {
+    plans.map(async (plan) => {
       const [sched, loaded, external] = await Promise.all([
         scheduleForEventType(db, plan.host.id, plan.scheduleId),
         (input.displayCache ? loadHostInputForDisplay : loadHostInput)(db, {
