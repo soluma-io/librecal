@@ -75,7 +75,7 @@ export async function BookingPageView({ target, query }: { target: BookingTarget
     <main
       className={cn(
         "flex w-full flex-1 flex-col",
-        embed ? "bg-background text-foreground" : "bg-muted sm:px-4 sm:py-10",
+        embed ? "bg-background text-foreground" : "min-h-svh bg-muted sm:px-4 sm:py-10",
         theme,
       )}
       style={brand}
