@@ -1,6 +1,9 @@
 import { and, asc, eq, gte, inArray, isNull, max, ne } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
+import type { AttributeFilter } from "@/db/schema/attributes";
 import { booking, eventType, eventTypeHost, eventTypeHostGroup, membership, schedule, team, user } from "@/db/schema";
+import { filterMatches } from "@/features/attributes/match";
+import { loadCatalog, loadMemberAttributes } from "@/features/attributes/server/service";
 import type { EventTypeForm } from "@/features/event-types/schemas";
 import { columns, type EventTypeView, loadEventTypeViews, type PublicHost, writeEventTypeDetails } from "@/features/event-types/server/service";
 import { newId } from "@/lib/ids";
@@ -147,6 +150,13 @@ async function teamMemberIds(tx: Database | Tx, teamId: string): Promise<string[
   return rows.map((r) => r.userId);
 }
 
+/** The members among `userIds` (default: everyone) that an assignee filter lets through (TEAM-023). */
+async function matchingMembers(tx: Tx, teamId: string, filter: AttributeFilter, userIds: string[]): Promise<string[]> {
+  const catalog = await loadCatalog(tx, teamId);
+  const members = await loadMemberAttributes(tx, teamId, userIds);
+  return userIds.filter((id) => filterMatches(filter, members.get(id) ?? new Map(), catalog, {}));
+}
+
 /**
  * TEAM-004…007: replaces the host list of a collective or round-robin event type. With
  * `assignAll`, every current member becomes a host (keeping any settings sent for them) and
@@ -224,12 +234,16 @@ export async function setHosts(
  */
 export async function addToAssignAllEventTypes(tx: Tx, teamId: string, userId: string): Promise<void> {
   const types = await tx
-    .select({ id: eventType.id, schedulingType: eventType.schedulingType, takeOver: eventType.managedSlugTakeover })
+    .select({ id: eventType.id, schedulingType: eventType.schedulingType, takeOver: eventType.managedSlugTakeover, filter: eventType.assigneeFilter })
     .from(eventType)
     .where(and(eq(eventType.teamId, teamId), eq(eventType.assignAllTeamMembers, true)));
   for (const et of types) {
     const [{ value }] = await tx.select({ value: max(eventTypeHost.position) }).from(eventTypeHost).where(eq(eventTypeHost.eventTypeId, et.id));
     if (et.schedulingType === "managed") {
+      if (et.filter && !(await matchingMembers(tx, teamId, et.filter, [userId])).includes(userId)) {
+        logger.info("managed.filtered_out", { teamId, eventTypeId: et.id, userId });
+        continue;
+      }
       const template = await templateView(tx, et.id);
       const form = templateForm(template);
       const clash = await personalWithSlug(tx, userId, form.slug);
@@ -323,21 +337,26 @@ export async function setManaged(
   actorId: string,
   teamId: string,
   id: string,
-  input: { lockedFields: string[]; assignees: string[]; assignAll?: boolean; takeOverSlugs?: boolean; now: number },
-): Promise<{ detached: string[]; takenOver: TakenOver[] }> {
+  input: { lockedFields: string[]; assignees: string[]; assignAll?: boolean; takeOverSlugs?: boolean; assigneeFilter?: AttributeFilter | null; now: number },
+): Promise<{ detached: string[]; takenOver: TakenOver[]; matched: number }> {
   const et = await getTeamEventType(db, actorId, teamId, id);
   if (et.schedulingType !== "managed") throw new TeamError("FORBIDDEN", "not_managed");
   const detached: string[] = [];
   const takenOver: TakenOver[] = [];
   const takeOver = Boolean(input.takeOverSlugs);
+  // A filter only means something with "assign all team members"; without it none is stored.
+  const filter = input.assignAll ? (input.assigneeFilter ?? null) : null;
+  let matched = 0;
   try {
     await db.transaction(async (tx) => {
       // Assign-all reads the members inside the transaction, so nobody who joins meanwhile is missed.
-      const assignees = input.assignAll ? await teamMemberIds(tx, teamId) : [...new Set(input.assignees)];
-      await assertMembers(tx, teamId, assignees);
+      const everyone = input.assignAll ? await teamMemberIds(tx, teamId) : [...new Set(input.assignees)];
+      await assertMembers(tx, teamId, everyone);
+      const assignees = filter ? await matchingMembers(tx, teamId, filter, everyone) : everyone;
+      matched = assignees.length;
       await tx
         .update(eventType)
-        .set({ lockedFields: [...new Set(input.lockedFields)], assignAllTeamMembers: Boolean(input.assignAll), managedSlugTakeover: takeOver })
+        .set({ lockedFields: [...new Set(input.lockedFields)], assignAllTeamMembers: Boolean(input.assignAll), managedSlugTakeover: takeOver, assigneeFilter: filter })
         .where(eq(eventType.id, id));
       const template = await templateView(tx, id);
       const children = await tx.select({ id: eventType.id, owner: eventType.ownerUserId }).from(eventType).where(eq(eventType.parentId, id));
@@ -364,7 +383,7 @@ export async function setManaged(
     if (isUniqueViolation(error)) throw new TeamError("SLUG_TAKEN");
     throw error;
   }
-  return { detached, takenOver };
+  return { detached, takenOver, matched };
 }
 
 /** The template a member's copy belongs to, with its team, for the member's edit page. */
