@@ -68,7 +68,7 @@ async function compute(request: Request, input: unknown) {
     if (selected && routed && routedHosts === selected) logger.warn("routing.routed_hosts_gone", { responseId: routed.responseId, eventTypeId: eventType.id });
     const hosts = routedHosts && eventType.rescheduleWithSameHost && rescheduleUid ? stickyHosts(routedHosts, previousHostIds) : routedHosts;
     const slots = hosts
-      ? await getTeamSlots(db, { ...request, hosts, externalBusyFor: (hostId) => cachedExternalBusyFor(hosts.find((h) => h.host.id === hostId)!.host, eventType.id) })
+      ? await getTeamSlots(db, { ...request, hosts, queueKey: routed?.queueKey, externalBusyFor: (hostId) => cachedExternalBusyFor(hosts.find((h) => h.host.id === hostId)!.host, eventType.id) })
       : await getAvailableSlots(db, { ...request, host, externalBusy: cachedExternalBusyFor(host, eventType.id), schedule });
     return json({ slots: slots.map((s) => ({ start: s.start, end: s.end, ...(s.seatsRemaining !== undefined && { seats: s.seatsRemaining }) })) });
   } catch (error) {

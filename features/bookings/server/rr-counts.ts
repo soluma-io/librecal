@@ -1,6 +1,6 @@
 import { and, count, eq, gte, inArray, lt, max, type SQL } from "drizzle-orm";
 import type { DbOrTx } from "@/db/client";
-import { booking, bookingHost, eventTypeHost, user } from "@/db/schema";
+import { booking, bookingHost, eventTypeHost, routingFormResponse, user } from "@/db/schema";
 import type { EventTypeRow } from "@/features/event-types/server/service";
 import { periodKey } from "@/lib/availability/limits";
 import { newHostCredit, type RoundRobinOptions } from "@/lib/availability/round-robin";
@@ -53,10 +53,11 @@ export async function roundRobinStats(
   et: EventTypeRow,
   hostIds: string[],
   now: number,
+  options: { queueKey?: string | null } = {},
 ): Promise<RoundRobinStats> {
   const [owner] = await db.select({ timeZone: user.timeZone }).from(user).where(eq(user.id, et.ownerUserId));
   const period = periodOf(et, owner?.timeZone ?? "UTC", now);
-  const options: RoundRobinOptions = {
+  const rrOptions: RoundRobinOptions = {
     ordering: et.roundRobinOrdering,
     weightsEnabled: et.roundRobinWeightsEnabled,
     periodLabel: period.label,
@@ -68,6 +69,10 @@ export async function roundRobinStats(
     gte(clock, new Date(period.start)),
     ...(period.end === null ? [] : [lt(clock, new Date(period.end))]),
     ...(et.roundRobinIncludeNoShows ? [] : [eq(booking.hostNoShow, false)]),
+    // RTE-007: a virtual queue counts only the bookings that came through its route and value.
+    ...(options.queueKey
+      ? [inArray(booking.routingFormResponseId, db.select({ id: routingFormResponse.id }).from(routingFormResponse).where(eq(routingFormResponse.queueKey, options.queueKey)))]
+      : []),
   ];
 
   const rows = hostIds.length
@@ -94,7 +99,7 @@ export async function roundRobinStats(
         },
       ]),
     ),
-    options,
+    options: rrOptions,
   };
 }
 
