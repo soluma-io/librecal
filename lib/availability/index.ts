@@ -2,6 +2,14 @@ export { clamp, contains, intersect, normalize, overlaps, subtract, union } from
 export { expandSchedule } from "./schedule";
 export { computeSlots, horizonEnd, isSlotAvailable } from "./slots";
 export { computeTeamSlots, teamSlotAvailability, type TeamHostInput, type TeamSlot } from "./team";
-export { PRIORITY_LABELS, type RoundRobinCandidate, selectRoundRobinHost } from "./round-robin";
+export {
+  newHostCredit,
+  PRIORITY_LABELS,
+  type RoundRobinCandidate,
+  type RoundRobinOptions,
+  selectRoundRobinHost,
+  selectRoundRobinHostLegacy,
+  withinMaxLead,
+} from "./round-robin";
 export * from "./tz";
 export type * from "./types";
