@@ -1,85 +1,111 @@
 import { Plus } from "lucide-react";
 import type { Metadata } from "next";
-import { HEADER_BUTTON_CLASS, PAGE_CLASS, PageHeader } from "@/components/page-header";
+import Link from "next/link";
+import { TopBarMenu } from "@/components/overflow-menu";
+import { BarLabel, PageHeader } from "@/components/page-header";
+import { ShellView } from "@/components/shell/shell-view";
+import { ViewRow, ViewTabs } from "@/components/shell/view-row";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { getDb } from "@/db/client";
 import { getProfile } from "@/features/settings/server/service";
-import { CreateWebhookForm } from "@/features/webhooks/components/create-webhook-form";
+import { DeliveryLog, deliveryRows } from "@/features/webhooks/components/delivery-log";
 import { WebhookList } from "@/features/webhooks/components/webhook-list";
-import {
-  deleteWebhookAction,
-  pingWebhookAction,
-  redeliverAction,
-  rollSecretAction,
-  setWebhookActiveAction,
-  updateTriggersAction,
-} from "@/features/webhooks/server/actions";
+import { scopeActions, type WebhookScopeView } from "@/features/webhooks/components/webhook-scope";
+import { WebhookSheet } from "@/features/webhooks/components/webhook-sheet";
 import { personalWebhookOverview } from "@/features/webhooks/server/overview";
 import { listOwnerEventTypes } from "@/features/webhooks/server/service";
 import { requireUser } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
 import { getEnv } from "@/lib/env";
+import { cn } from "@/lib/cn";
 
 export const metadata: Metadata = { title: "Webhooks" };
 
-export default async function WebhooksPage() {
+const PATH = "/settings/webhooks";
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
+export default async function WebhooksPage({ searchParams }: PageProps<"/settings/webhooks">) {
   const user = await requireUser();
   const env = getEnv();
   const db = getDb();
+  const params = await searchParams;
   const now = requestTime();
   const [overview, eventTypes, profile] = await Promise.all([personalWebhookOverview(db, user.id, now), listOwnerEventTypes(db, user.id), getProfile(db, user.id)]);
   const prefs = { locale: profile?.locale ?? "en", timeZone: profile?.timeZone ?? "UTC", hour12: profile?.timeFormat === 12 };
+  const scope: WebhookScopeView = { kind: "user", eventTypes };
+
+  const deliveries = one(params.tab) === "deliveries";
+  const show = deliveries && one(params.show) === "failed" ? "failed" : "all";
+  const webhookParam = one(params.webhook);
+  const open = webhookParam === "new" ? "new" : overview.webhooks.find((h) => h.id === webhookParam);
+  const closeHref = deliveries ? `${PATH}?tab=deliveries${show === "failed" ? "&show=failed" : ""}` : PATH;
+  const rows = deliveryRows(overview, now, prefs, show);
 
   return (
-    <div className={PAGE_CLASS}>
+    <ShellView sheet={open && <WebhookSheet key={open === "new" ? "new" : open.id} hook={open === "new" ? null : open} scope={scope} closeHref={closeHref} />}>
       <PageHeader
+        icon="webhooks"
         title="Webhooks"
-        description={
+        actions={
           <>
-            We POST a signed JSON payload to your URL when bookings change or routing forms are submitted. Failed deliveries are retried.{" "}
-            <a className="text-highlight-text underline underline-offset-4" href={`${env.SOURCE_URL}/blob/main/docs/03-architecture/api-and-webhooks.md#webhooks`}>
-              Payload and signature docs
-            </a>
+            <Button size="bar" asChild>
+              <Link href={`${PATH}?webhook=new`} scroll={false}>
+                <Plus aria-hidden />
+                <BarLabel>New webhook</BarLabel>
+              </Link>
+            </Button>
+            <TopBarMenu>
+              <DropdownMenuItem asChild>
+                <a href={`${env.SOURCE_URL}/blob/main/docs/03-architecture/api-and-webhooks.md#webhooks`} target="_blank" rel="noreferrer">
+                  Payload and signature docs
+                </a>
+              </DropdownMenuItem>
+            </TopBarMenu>
           </>
         }
-        actions={
-          <Button asChild className={HEADER_BUTTON_CLASS}>
-            <a href="#add-webhook">
-              <Plus aria-hidden />
-              Add webhook
-            </a>
-          </Button>
+      />
+      <ViewRow
+        end={
+          deliveries && (
+            <span className="inline-flex h-7 items-center gap-1 rounded-md border border-border px-1.5">
+              Show:
+              {(["all", "failed"] as const).map((value) => (
+                <Link
+                  key={value}
+                  href={value === "all" ? `${PATH}?tab=deliveries` : `${PATH}?tab=deliveries&show=failed`}
+                  scroll={false}
+                  aria-current={show === value ? "true" : undefined}
+                  className={cn("rounded-sm px-1 hover:text-foreground", show === value && "bg-accent font-medium text-foreground")}
+                >
+                  {value}
+                </Link>
+              ))}
+            </span>
+          )
         }
-      />
-      <WebhookList
-        overview={overview}
-        now={now}
-        prefs={prefs}
-        emptyText="No webhooks yet."
-        scopeLabel={(hook) => (hook.eventTypeTitle ? `${hook.eventTypeTitle} only` : "All my event types")}
-        actionsFor={(hook) => ({
-          setActive: setWebhookActiveAction.bind(null, hook.id),
-          remove: deleteWebhookAction.bind(null, hook.id),
-          updateTriggers: updateTriggersAction.bind(null, hook.id),
-          roll: rollSecretAction.bind(null, hook.id),
-          ping: pingWebhookAction.bind(null, hook.id),
-        })}
-        redeliver={redeliverAction}
-      />
-      <section id="add-webhook" aria-labelledby="add-webhook-title" className="scroll-mt-6">
-        <Card className="gap-4 px-4 py-4 md:px-5 md:py-[18px]">
-          <div className="flex flex-col gap-1">
-            <h2 id="add-webhook-title" className="text-base font-semibold">
-              Add a webhook
-            </h2>
-            <p className="text-[13px] text-muted-foreground">
-              Covers your personal event types; team event types use the webhooks on each team page.
-            </p>
-          </div>
-          <CreateWebhookForm eventTypes={eventTypes} allowPrivate={env.WEBHOOK_ALLOW_PRIVATE} />
-        </Card>
-      </section>
-    </div>
+      >
+        <ViewTabs
+          label="Webhooks views"
+          tabs={[
+            { label: "Webhooks", href: PATH, count: overview.webhooks.length, current: !deliveries },
+            { label: "Deliveries", href: `${PATH}?tab=deliveries`, count: overview.recent.length, current: deliveries },
+          ]}
+        />
+      </ViewRow>
+      {deliveries ? (
+        <DeliveryLog rows={rows} redeliver={scopeActions(scope).redeliver} emptyText={show === "failed" ? "No failed deliveries." : "No deliveries yet."} />
+      ) : (
+        <WebhookList
+          hooks={overview.webhooks}
+          latestByWebhook={overview.latestByWebhook}
+          now={now}
+          scope={scope}
+          hrefFor={(id) => `${PATH}?webhook=${id}`}
+          currentId={open && open !== "new" ? open.id : undefined}
+          emptyText="No webhooks yet. Use New webhook to send a signed JSON payload to your URL when bookings change or routing forms are submitted."
+        />
+      )}
+    </ShellView>
   );
 }
