@@ -1,5 +1,5 @@
 {
-  "id": "f900d2a8-9378-4384-a0ff-394e9edd2854",
+  "id": "2ffbdc70-03c3-4e5a-b94e-2f9e55a0c520",
   "prevId": "e4616d8f-7e45-47d5-8b40-5b18bd1af086",
   "version": "7",
   "dialect": "postgresql",
@@ -4797,6 +4797,13 @@
           "type": "smallint",
           "primaryKey": false,
           "notNull": false
+        },
+        "require_two_factor": {
+          "name": "require_two_factor",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "updated_at": {
           "name": "updated_at",

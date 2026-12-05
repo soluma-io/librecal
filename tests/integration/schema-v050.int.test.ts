@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { eventType, profileSettings, schedule, team, twoFactor, user } from "@/db/schema";
+import { eventType, instanceSettings, profileSettings, schedule, team, twoFactor, user } from "@/db/schema";
 import { createTeamEventType } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
 import { form, world } from "./team-fixtures";
@@ -63,5 +63,11 @@ describe("v0.5.0 schema", () => {
     await db.insert(twoFactor).values({ id: "tf1", userId: "eve", secret: "s", backupCodes: "[]" });
     await db.delete(user).where(eq(user.id, "eve"));
     expect(await db.select().from(twoFactor)).toEqual([]);
+  });
+
+  it("defaults instance two-factor enforcement off", async () => {
+    await db.insert(instanceSettings).values({ id: 1 }).onConflictDoNothing();
+    const [row] = await db.select().from(instanceSettings).where(eq(instanceSettings.id, 1));
+    expect(row.requireTwoFactor).toBe(false);
   });
 });
