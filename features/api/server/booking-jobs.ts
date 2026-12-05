@@ -1,4 +1,5 @@
 import { getDb } from "@/db/client";
+import { startNoShowWorkflows } from "@/features/workflows/server/start";
 import { emitWebhooks } from "@/features/webhooks/server/emit";
 import { enqueue } from "@/lib/jobs/enqueue";
 import { errorSummary, logger } from "@/lib/logger";
@@ -17,5 +18,8 @@ export const bookingActionJobs: BookingActionJobs = {
       { db: getDb(), enqueue: async (deliveryId) => void (await enqueue("webhookDeliver", { deliveryId })) },
       { trigger: "BOOKING_NO_SHOW_UPDATED", bookingId },
     ).catch((error) => logger.error("webhooks.no_show_emit_failed", { bookingId, ...errorSummary(error) }));
+    await startNoShowWorkflows(getDb(), async (key, payload, options) => void (await enqueue(key, payload, options)), bookingId, Date.now()).catch((error) =>
+      logger.error("workflows.no_show_start_failed", { bookingId, ...errorSummary(error) }),
+    );
   },
 };

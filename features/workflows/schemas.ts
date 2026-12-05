@@ -39,6 +39,10 @@ export const RECIPIENT_LABELS: Record<WorkflowRecipient, string> = {
   address: "A fixed email address",
 };
 
+export const FORM_TRIGGERS = ["form_submitted", "form_submitted_no_booking"] as const;
+export type FormTrigger = (typeof FORM_TRIGGERS)[number];
+export const isFormTrigger = (trigger: string): trigger is FormTrigger => (FORM_TRIGGERS as readonly string[]).includes(trigger);
+
 export const isTimed = (trigger: WorkflowTrigger) => trigger === "before_start" || trigger === "after_end";
 
 /** Template variables (NTF-005). Times are shown in each recipient's own time zone. */

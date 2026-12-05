@@ -15,6 +15,9 @@ const IMMEDIATE: Partial<Record<BookingEvent, WorkflowRow["trigger"]>> = {
   accepted: "booking_created",
   rescheduled: "booking_rescheduled",
   cancelled: "booking_cancelled",
+  requested: "booking_requested",
+  rejected: "booking_rejected",
+  reassigned: "booking_reassigned",
 };
 
 /** Events after which the booking is confirmed and timed reminders apply. */
