@@ -93,7 +93,7 @@ export function EmbedSheetView({
             </DropdownMenuItem>
           </TopBarMenu>
         ),
-        // ceiling: the Email tab keeps its own copy buttons (they copy the picked times), so no footer action there.
+        // The Email tab copies the times picked in its own panel, with that panel's buttons, so the footer has no action there.
         action:
           tab === "email" ? null : (
             // The key hint's muted text is too faint on the ink button, so it takes the button's own text colour.

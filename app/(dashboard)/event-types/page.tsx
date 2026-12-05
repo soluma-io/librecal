@@ -1,4 +1,4 @@
-import { Code, ExternalLink, Plus } from "lucide-react";
+import { Code, ExternalLink, Plus, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Banner } from "@/components/banner";
@@ -28,6 +28,7 @@ import {
 import { countWeekBookings, listMyTeamEventTypes } from "@/features/event-types/server/list";
 import { durationsOf, type EventTypeView, listEventTypes } from "@/features/event-types/server/service";
 import { getProfile } from "@/features/settings/server/service";
+import { listMyTeams } from "@/features/teams/server/service";
 import { requireUser } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
 import { getEnv } from "@/lib/env";
@@ -76,10 +77,11 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
   const profile = await getProfile(db, user.id);
   const timeZone = profile?.timeZone ?? "UTC";
   const weekStart = profile?.weekStart ?? 1;
-  const [eventTypes, weekCounts, teamTypes] = await Promise.all([
+  const [eventTypes, weekCounts, teamTypes, myTeams] = await Promise.all([
     listEventTypes(db, user.id),
     countWeekBookings(db, user.id, { now: requestTime(), timeZone, weekStart }),
     listMyTeamEventTypes(db, user.id),
+    listMyTeams(db, user.id),
   ]);
 
   const appUrl = getEnv().APP_URL.replace(/\/$/, "");
@@ -87,8 +89,8 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
   const pageUrl = username ? `${appUrl}/${username}` : null;
   const mine = eventTypes.map((et) => toRow(et, weekCounts, pageUrl, username));
 
-  // Owner filter: everyone's by default, or only mine, or one team's.
-  const teams = [...new Map(teamTypes.map((t) => [t.teamId, t.teamName])).entries()];
+  // Owner filter: everyone's by default, or only mine, or one team's (every team the host is in).
+  const teams = myTeams.map((t) => [t.id, t.name] as const);
   const ownerParam = first(params.owner);
   const owner = ownerParam === "me" || teams.some(([id]) => id === ownerParam) ? (ownerParam ?? null) : null;
   const all: ListRow[] = [
@@ -172,28 +174,36 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
             href: href({ ...keep, tab: f.value === "all" ? null : f.value }),
           }))}
         />
-        {teams.length > 0 && (
-          <OwnerFilter
-            current={owner}
-            options={[
-              { value: null, label: "me and my teams", href: href({ ...keep, owner: null }) },
-              { value: "me", label: "Me", href: href({ ...keep, owner: "me" }) },
-              ...teams.map(([id, name]) => ({ value: id, label: name, href: href({ ...keep, owner: id }) })),
-            ]}
-          />
-        )}
-        <form action="/event-types" method="get" role="search" className="ml-auto shrink-0">
-          {tab !== "all" && <input type="hidden" name="tab" value={tab} />}
-          {owner && <input type="hidden" name="owner" value={owner} />}
-          <input
-            type="search"
-            name="q"
-            defaultValue={q}
-            aria-label="Search event types"
-            placeholder="Search event types"
-            className="h-7 w-56 rounded-md border border-input bg-background px-2 text-sm placeholder:text-muted-foreground"
-          />
-        </form>
+        {/* The owner filter and the search sit together at the row's end. */}
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {teams.length > 0 && (
+            <OwnerFilter
+              current={owner}
+              options={[
+                { value: null, label: "me and my teams", href: href({ ...keep, owner: null }) },
+                { value: "me", label: "Me", href: href({ ...keep, owner: "me" }) },
+                ...teams.map(([id, name]) => ({ value: id, label: name, href: href({ ...keep, owner: id }) })),
+              ]}
+            />
+          )}
+          <form action="/event-types" method="get" role="search" className="relative shrink-0">
+            {tab !== "all" && <input type="hidden" name="tab" value={tab} />}
+            {owner && <input type="hidden" name="owner" value={owner} />}
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground"
+              strokeWidth={1.75}
+            />
+            <input
+              type="search"
+              name="q"
+              defaultValue={q}
+              aria-label="Search event types"
+              placeholder="Search event types"
+              className="h-8 w-56 rounded-md border border-input bg-background pr-2 pl-8 text-sm placeholder:text-muted-foreground"
+            />
+          </form>
+        </div>
       </ViewRow>
       {typeof error === "string" && <Banner tone="attention" title={error.slice(0, 200)} />}
       {!user.emailVerified && (

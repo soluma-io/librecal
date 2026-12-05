@@ -5,7 +5,8 @@ test.describe.configure({ timeout: 120_000 });
 
 test("event types: one table with tabs and search in the view row, row menu, and the Embed sheet", async ({ page }) => {
   await signUpVerified(page, "Lia List", "etlist");
-  await configureProfile(page, `etl${Date.now().toString(36)}`, "Europe/Istanbul");
+  const username = `etl${Date.now().toString(36)}`;
+  await configureProfile(page, username, "Europe/Istanbul");
   await createEventType(page, "Alpha chat");
   await createEventType(page, "Beta talk");
 
@@ -39,7 +40,9 @@ test("event types: one table with tabs and search in the view row, row menu, and
   ]) {
     await expect(tabs.getByRole("link", { name: `${label} ${count}` })).toBeVisible();
   }
-  await expect(row.getByRole("searchbox", { name: "Search event types" })).toBeVisible();
+  const search = row.getByRole("searchbox", { name: "Search event types" });
+  await expect(search).toBeVisible();
+  expect((await search.boundingBox())?.height).toBe(32);
 
   // ?tab=hidden lists one row.
   await page.goto("/event-types?tab=hidden");
@@ -56,6 +59,11 @@ test("event types: one table with tabs and search in the view row, row menu, and
   await page.keyboard.press("Escape");
   const alpha = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Alpha chat", exact: true }) });
   const cells = alpha.locator(":scope > *");
+  // The link under the title is the booking page's path; This week is a bare count, or why there is none.
+  await expect(alpha.getByText(`/${username}/alpha-chat`, { exact: true })).toBeVisible();
+  await expect(alpha.getByText("0", { exact: true })).toBeVisible();
+  const beta = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Beta talk", exact: true }) });
+  await expect(beta.getByText("by link", { exact: true })).toBeVisible();
   await expect(cells.nth(-2).getByRole("switch", { name: "Alpha chat can be booked" })).toBeVisible();
   await expect(cells.nth(-1).getByRole("button", { name: "More actions for Alpha chat" })).toBeVisible();
 
