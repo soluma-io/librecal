@@ -141,7 +141,7 @@ export async function setHosts(
   actorId: string,
   teamId: string,
   id: string,
-  input: { hosts: HostForm[]; roundRobinWindowDays: number; assignAll?: boolean },
+  input: { hosts: HostForm[]; roundRobinWindowDays: number; assignAll?: boolean; rescheduleWithSameHost?: boolean },
 ): Promise<void> {
   const et = await getTeamEventType(db, actorId, teamId, id);
   if (et.schedulingType === "managed") throw new TeamError("FORBIDDEN", "managed");
@@ -157,7 +157,7 @@ export async function setHosts(
     if (hosts.length) await tx.insert(eventTypeHost).values(hosts.map((h, position) => ({ ...h, eventTypeId: id, position })));
     await tx
       .update(eventType)
-      .set({ roundRobinWindowDays: input.roundRobinWindowDays, assignAllTeamMembers: Boolean(input.assignAll) })
+      .set({ roundRobinWindowDays: input.roundRobinWindowDays, assignAllTeamMembers: Boolean(input.assignAll), rescheduleWithSameHost: Boolean(input.rescheduleWithSameHost) })
       .where(eq(eventType.id, id));
   });
 }

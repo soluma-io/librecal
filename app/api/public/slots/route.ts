@@ -1,5 +1,6 @@
 import { getDb } from "@/db/client";
 import { slotsQuerySchema } from "@/features/bookings/schemas";
+import { stickyHosts } from "@/features/bookings/sticky";
 import { BookingFailure, findBookingForManage, getAvailableSlots, getTeamSlots } from "@/features/bookings/server/service";
 import { cachedExternalBusyFor } from "@/features/calendars/server/runtime";
 import { publicBookingContext } from "@/features/bookings/server/public-context";
@@ -37,9 +38,13 @@ async function compute(request: Request, input: unknown) {
   const { target, host, eventType, schedule } = context;
   // The booking being moved only stops counting as busy for someone holding its manage token.
   let rescheduleUid: string | undefined;
+  let previousOrganizerId: string | undefined;
   if (q.reschedule && q.token) {
     const manage = await findBookingForManage(db, q.reschedule, q.token);
-    if (manage?.canManage && manage.booking.eventTypeId === eventType.id) rescheduleUid = q.reschedule;
+    if (manage?.canManage && manage.booking.eventTypeId === eventType.id) {
+      rescheduleUid = q.reschedule;
+      previousOrganizerId = manage.booking.organizerId;
+    }
   }
   // Link-only event types answer only for holders of a usable single-use link (EVT-015) or of
   // a booking they are moving.
@@ -48,8 +53,10 @@ async function compute(request: Request, input: unknown) {
   }
   try {
     const request = { eventType, durationMin: q.duration, window: { start: q.start, end: q.end }, now: Date.now(), rescheduleUid, ownHoldToken: q.hold, displayCache: true };
-    const slots = target.hosts
-      ? await getTeamSlots(db, { ...request, hosts: target.hosts, externalBusyFor: (hostId) => cachedExternalBusyFor(target.hosts!.find((h) => h.host.id === hostId)!.host, eventType.id) })
+    // TEAM-012: a reschedule with "same host" offers only the current organizer's times (plus fixed hosts).
+    const hosts = target.hosts && eventType.rescheduleWithSameHost && rescheduleUid ? stickyHosts(target.hosts, previousOrganizerId) : target.hosts;
+    const slots = hosts
+      ? await getTeamSlots(db, { ...request, hosts, externalBusyFor: (hostId) => cachedExternalBusyFor(hosts.find((h) => h.host.id === hostId)!.host, eventType.id) })
       : await getAvailableSlots(db, { ...request, host, externalBusy: cachedExternalBusyFor(host, eventType.id), schedule });
     return json({ slots: slots.map((s) => ({ start: s.start, end: s.end, ...(s.seatsRemaining !== undefined && { seats: s.seatsRemaining }) })) });
   } catch (error) {

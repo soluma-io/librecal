@@ -18,6 +18,7 @@ import {
   needsConfirmation,
   pgCode,
 } from "./core";
+import { stickyHosts } from "../sticky";
 import { type Assignment, assign, loadPlans, type Occurrence } from "./assign";
 import { refreshDisplay } from "./host-data";
 
@@ -198,7 +199,11 @@ export async function createBooking(db: Database, input: CreateBookingInput): Pr
       await lockHosts(tx, loaded.map((h) => h.plan.host.id));
       const linkId = await consumeLink(tx, input);
       const previous = input.reschedule ? await loadReschedulable(tx, input) : undefined;
-      const assignment = await assign(tx, input, loaded, occurrences, previous?.uid);
+      // TEAM-012: stay with the current organizer (fixed hosts always stay).
+      const keep = previous && et.rescheduleWithSameHost && input.hosts
+        ? new Set(stickyHosts(loaded.map((l) => l.plan), previous.organizerId).map((p) => p.host.id))
+        : null;
+      const assignment = await assign(tx, input, keep ? loaded.filter((l) => keep.has(l.plan.host.id)) : loaded, occurrences, previous?.uid);
 
       if (et.seatsPerSlot && !previous && !input.hosts) {
         const joined = await joinSeat(tx, input, occurrences[0], token);
