@@ -1,7 +1,8 @@
-import { ChevronDown, Plus, Save } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { CONFIG_COLUMN_CLASS } from "@/components/config-page";
 import { BarLabel, PageHeader } from "@/components/page-header";
 import { ShellView } from "@/components/shell/shell-view";
 import { Button } from "@/components/ui/button";
@@ -11,9 +12,8 @@ import { EmbedSheet } from "@/features/embed/components/embed-sheet";
 import { teamEventTypeTarget, teamTarget } from "@/features/embed/targets";
 import { durationsOf } from "@/features/event-types/server/service";
 import { InviteSheet, MembersPanel, TeamActionsMenu } from "@/features/teams/components/members-panel";
-import { PayloadForm } from "@/features/teams/components/payload-form";
 import { TeamTitle, TeamTypeRows, type TeamTab, TeamViewRow } from "@/features/teams/components/team-cards";
-import { TeamForm } from "@/features/teams/components/team-form";
+import { TeamSettings } from "@/features/teams/components/team-settings";
 import { todayWindow } from "@/features/teams/overview";
 import { atLeast } from "@/features/teams/roles";
 import { SCHEDULING_LABELS, SCHEDULING_TYPES } from "@/features/teams/schemas";
@@ -37,13 +37,13 @@ import { listTeamWorkflows } from "@/features/workflows/server/service";
 import { requireUser } from "@/lib/auth/session";
 import { isValidTimeZone } from "@/lib/availability/tz";
 import { requestTime } from "@/lib/clock";
+import { cn } from "@/lib/cn";
 import { getEnv } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Team" };
 
 const TABS = ["types", "members", "availability", "workflows", "webhooks", "settings"] as const satisfies readonly TeamTab[];
 const ADMIN_TABS: readonly TeamTab[] = ["workflows", "webhooks", "settings"];
-const SETTINGS_FORM_ID = "team-settings";
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
@@ -164,11 +164,6 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
           <BarLabel>New webhook</BarLabel>
         </Link>
       </Button>
-    ) : tab === "settings" ? (
-      <Button type="submit" form={SETTINGS_FORM_ID} size="bar">
-        <Save aria-hidden />
-        <BarLabel>Save</BarLabel>
-      </Button>
     ) : null;
 
   return (
@@ -227,36 +222,14 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
       {tab === "webhooks" && <TeamWebhooksPanel teamId={id} userId={user.id} webhook={first(query.webhook)} basePath={`${base}?tab=webhooks`} />}
 
       {tab === "settings" && (
-        <div className="flex max-w-[46rem] flex-col gap-6">
-          <TeamForm
+        // A configuration tab (rule 13): one centred column under the team's own bars, saved on change.
+        <div className={cn(CONFIG_COLUMN_CLASS, "-mt-4")}>
+          <TeamSettings
             initial={{ name: team.name, slug: team.slug, logoUrl: team.logoUrl ?? "", brandColor: team.brandColor ?? "" }}
-            action={updateTeamAction.bind(null, id)}
+            update={updateTeamAction.bind(null, id)}
+            remove={team.role === "owner" ? deleteTeamAction.bind(null, id) : undefined}
             appUrl={appUrl}
-            submitLabel="Save team"
-            formId={SETTINGS_FORM_ID}
           />
-          {team.role === "owner" && (
-            <section aria-labelledby="delete-team" className="flex flex-col gap-2 border-t border-border pt-4">
-              <h2 id="delete-team" className="text-sm font-semibold">
-                Delete team
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Deletes the team, its event types and routing forms. Not possible while there are upcoming bookings.
-              </p>
-              <PayloadForm
-                action={deleteTeamAction.bind(null, id)}
-                payload={{}}
-                submitLabel="Delete team"
-                variant="outline"
-                buttonClassName="border-destructive/40 text-destructive hover:bg-destructive/10"
-                confirm={{
-                  title: `Delete ${team.name}?`,
-                  description: "The team, its event types and routing forms are removed. This can't be undone.",
-                  action: "Delete team",
-                }}
-              />
-            </section>
-          )}
         </div>
       )}
     </ShellView>

@@ -33,6 +33,8 @@ type Props = {
   confirm?: { title: string; description: string; action: string };
   /** Names the form so a button elsewhere (a sheet's footer, the top bar) submits it with `form=`; then it draws no button of its own. */
   formId?: string;
+  /** Drawn before the label (an outline button with its icon, rule 9). */
+  icon?: ReactNode;
 };
 
 /** A form that posts its state as the JSON `payload` field (see `parsePayload`), with feedback. */
@@ -47,6 +49,7 @@ export function PayloadForm({
   submitAriaLabel,
   confirm,
   formId,
+  icon,
 }: Props) {
   const [state, formAction, pending] = useActionState(action, idle);
   const formRef = useRef<HTMLFormElement>(null);
@@ -66,7 +69,7 @@ export function PayloadForm({
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button type="button" variant={variant} className={buttonClassName} disabled={pending} aria-label={submitAriaLabel}>
-                {pending && <Spinner />}
+                {pending ? <Spinner /> : icon}
                 {pending ? "Saving…" : submitLabel}
               </Button>
             </AlertDialogTrigger>
@@ -85,7 +88,7 @@ export function PayloadForm({
           </AlertDialog>
         ) : (
           <Button type="submit" variant={variant} className={buttonClassName} disabled={pending} aria-label={submitAriaLabel}>
-            {pending && <Spinner />}
+            {pending ? <Spinner /> : icon}
             {pending ? "Saving…" : submitLabel}
           </Button>
         )}

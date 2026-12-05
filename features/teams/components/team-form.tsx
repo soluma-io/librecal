@@ -7,18 +7,16 @@ import { slugify } from "@/features/event-types/schemas";
 import type { ActionState } from "@/lib/actions";
 import { PayloadForm } from "./payload-form";
 
-type TeamValues = { name: string; slug: string; logoUrl: string; brandColor: string };
+type TeamValues = { name: string; slug: string };
 
-/** Create or edit a team (TEAM-001). */
+/** Create a team (TEAM-001); its Settings tab edits it (team-settings.tsx). */
 export function TeamForm({
-  initial,
   action,
   appUrl,
   submitLabel,
   stacked = false,
   formId,
 }: {
-  initial?: TeamValues;
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   appUrl: string;
   submitLabel: string;
@@ -27,8 +25,8 @@ export function TeamForm({
   /** Submitted by a button elsewhere (the sheet footer, the top bar) through `form=`. */
   formId?: string;
 }) {
-  const [values, setValues] = useState<TeamValues>(initial ?? { name: "", slug: "", logoUrl: "", brandColor: "" });
-  const [slugTouched, setSlugTouched] = useState(Boolean(initial));
+  const [values, setValues] = useState<TeamValues>({ name: "", slug: "" });
+  const [slugTouched, setSlugTouched] = useState(false);
   const set = (patch: Partial<TeamValues>) => setValues((v) => ({ ...v, ...patch }));
   return (
     <PayloadForm action={action} payload={values} submitLabel={submitLabel} formId={formId}>
@@ -60,31 +58,6 @@ export function TeamForm({
               }}
             />
           </FormField>
-          {initial && (
-            <>
-              <FormField label="Logo URL" htmlFor="team-logo" error={errors.logoUrl} hint="Optional, https:// only.">
-                <Input
-                  id="team-logo"
-                  value={values.logoUrl}
-                  maxLength={2000}
-                  onChange={(e) => set({ logoUrl: e.target.value })}
-                />
-              </FormField>
-              <FormField
-                label="Brand color"
-                htmlFor="team-color"
-                error={errors.brandColor}
-                hint="Optional, e.g. #2563eb."
-              >
-                <Input
-                  id="team-color"
-                  value={values.brandColor}
-                  maxLength={7}
-                  onChange={(e) => set({ brandColor: e.target.value })}
-                />
-              </FormField>
-            </>
-          )}
         </div>
       )}
     </PayloadForm>
