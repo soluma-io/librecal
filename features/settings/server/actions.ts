@@ -6,7 +6,7 @@ import { invalidatePublicContext } from "@/features/bookings/server/public-conte
 import { getDb } from "@/db/client";
 import { isValidTimeZone } from "@/lib/availability/tz";
 import { requireUser } from "@/lib/auth/session";
-import { profileSettingsSchema, userLimitsSchema } from "../schemas";
+import { profileSettingsPatchSchema, userLimitsSchema } from "../schemas";
 import { saveUserLimits, setTimeZone, updateProfile } from "./service";
 
 export type ProfileActionState = {
@@ -15,12 +15,15 @@ export type ProfileActionState = {
   fieldErrors?: Partial<Record<string, string>>;
 };
 
-export async function saveProfileAction(_prev: ProfileActionState, formData: FormData): Promise<ProfileActionState> {
-  // 1. authenticate  2. validate  3. act only on the session user's own row (never an id from input)
+/**
+ * Saves the settings given and only those (the Settings page saves each one as it changes, rule 13).
+ * The patch is `{ field: value }`: text as typed, a switch as a boolean.
+ */
+export async function saveSettingsAction(patch: Record<string, unknown>): Promise<ProfileActionState> {
   const user = await requireUser();
-  const parsed = profileSettingsSchema.safeParse(Object.fromEntries(formData));
+  const parsed = profileSettingsPatchSchema.safeParse(patch);
   if (!parsed.success) {
-    const fieldErrors = Object.fromEntries(parsed.error.issues.map((issue) => [String(issue.path[0]), issue.message]));
+    const fieldErrors = Object.fromEntries(parsed.error.issues.map((issue) => [String(issue.path[0] ?? "form"), issue.message]));
     return { status: "error", message: "Please fix the highlighted fields.", fieldErrors };
   }
   const result = await updateProfile(getDb(), user.id, parsed.data);

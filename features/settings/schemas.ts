@@ -43,6 +43,13 @@ export const profileSettingsSchema = z.object({
 
 export type ProfileSettingsInput = z.infer<typeof profileSettingsSchema>;
 
+/** Some of the settings, as the page saves them one at a time (rule 13: saving on change). */
+export const profileSettingsPatchSchema = profileSettingsSchema
+  .partial()
+  .strict()
+  .refine((patch) => Object.keys(patch).length > 0, "Nothing to save");
+export type ProfileSettingsPatch = z.infer<typeof profileSettingsPatchSchema>;
+
 export function listTimeZones(): string[] {
   return [...SUPPORTED_TIME_ZONES].toSorted();
 }
