@@ -62,6 +62,11 @@ export function guardBrowserErrors() {
 const AXE_EXCLUDE = ['iframe[title="Email preview"]'];
 
 export async function expectAccessible(page: Page) {
+  // Let enter transitions (a dialog fading in) finish: axe measures contrast on what is painted,
+  // and a half-faded dialog reads as low contrast.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity),
+  );
   const builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]);
   for (const selector of AXE_EXCLUDE) builder.exclude(selector);
   const results = await builder.analyze();
