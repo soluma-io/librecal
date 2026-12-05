@@ -5,6 +5,7 @@ import { PanelDrawer } from "@/components/shell/panel-drawer";
 import { ShellProvider } from "@/components/shell/shell-provider";
 import { SourceFooter } from "@/components/source-footer";
 import { getDb } from "@/db/client";
+import { getInstanceSettings } from "@/features/instance/server/service";
 import { ThemeSync } from "@/features/dashboard/components/shell-controls";
 import { buildNav } from "@/features/dashboard/nav";
 import { hasInvalidCredentials } from "@/features/calendars/server/connections";
@@ -21,7 +22,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const user = await requireUser();
   const db = getDb();
   const now = requestTime();
-  const [profile, brokenCalendars, counts, teams, schedules, invitations, forms] = await Promise.all([
+  const [profile, brokenCalendars, counts, teams, schedules, invitations, forms, settings] = await Promise.all([
     getProfile(db, user.id),
     hasInvalidCredentials(db, user.id),
     countHostBookings(db, user.id, { now }),
@@ -29,6 +30,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     listSchedules(db, user.id),
     listMyInvitations(db, { id: user.id, email: user.email, emailVerified: user.emailVerified }, now),
     listForms(db, user.id),
+    getInstanceSettings(db),
   ]);
   const isAdmin = user.role === "admin";
   const sections = buildNav({
@@ -43,6 +45,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   });
   const panelProps = {
     sections,
+    settings,
     account: { name: user.name, email: user.email, isAdmin, username: profile?.username ?? null, appUrl: getEnv().APP_URL },
   };
 

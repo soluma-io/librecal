@@ -1,13 +1,10 @@
 import Link from "next/link";
 import { AppTile } from "@/components/brand/logo";
-import { getDb } from "@/db/client";
 import { AccountMenu, type AccountMenuProps } from "@/features/dashboard/components/shell-controls";
-import { assetUrl } from "@/features/instance/defaults";
-import { getInstanceSettings } from "@/features/instance/server/service";
+import { assetUrl, type ResolvedSettings } from "@/features/instance/defaults";
 
 /** The panel's head: the entity block. The app on the left, its account menu on the right. */
-export async function PanelHead({ account }: { account: AccountMenuProps }) {
-  const settings = await getInstanceSettings(getDb());
+export function PanelHead({ account, settings }: { account: AccountMenuProps; settings: ResolvedSettings }) {
   const { logo, logo_dark: logoDark } = settings.assets;
   const imgClass = "h-auto max-h-6 w-auto max-w-32 object-contain";
   return (
