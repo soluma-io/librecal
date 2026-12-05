@@ -5,7 +5,7 @@
  *   npx tsx --env-file=.env scripts/screenshots/design-seed.ts <email>
  * Idempotent: it removes what a previous run made first. Local development databases only.
  */
-import { and, eq, like } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { connectedCalendar, credential, eventType, routingForm, routingFormResponse, schedule, team, teamInvitation, user, webhook, webhookDelivery } from "@/db/schema";
 import { routingFormSchema } from "@/features/routing-forms/schemas";
@@ -35,7 +35,7 @@ async function main(): Promise<void> {
   // Remove a previous run's rows (responses, deliveries and calendars go with their parents).
   await db.delete(routingForm).where(and(eq(routingForm.ownerUserId, host.id), eq(routingForm.name, FORM_NAME)));
   await db.delete(webhook).where(and(eq(webhook.ownerUserId, host.id), eq(webhook.url, HOOK_URL)));
-  await db.delete(credential).where(and(eq(credential.userId, host.id), like(credential.label, CALENDAR_LABEL)));
+  await db.delete(credential).where(and(eq(credential.userId, host.id), eq(credential.label, CALENDAR_LABEL)));
   await db.delete(schedule).where(and(eq(schedule.userId, host.id), eq(schedule.name, SCHEDULE_NAME)));
   await db.delete(team).where(eq(team.slug, slug));
 
