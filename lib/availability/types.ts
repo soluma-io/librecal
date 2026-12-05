@@ -72,6 +72,14 @@ export interface SameTypeBooking {
 export type LimitPeriod = "day" | "week" | "month" | "year";
 export type PeriodLimits = Readonly<Partial<Record<LimitPeriod, number>>>;
 
+/** A cross-event-type limit (TEAM-017): the host's own bookings ("user") or a team's ("team"). */
+export interface LimitScope {
+  readonly scope: "user" | "team";
+  readonly limits: { readonly bookings?: PeriodLimits; readonly minutes?: PeriodLimits };
+  /** Active bookings counted by this scope, across every event type it covers. */
+  readonly bookings: readonly SameTypeBooking[];
+}
+
 export interface HostInput {
   readonly userId: string;
   readonly schedule: ScheduleInput;
@@ -83,6 +91,8 @@ export interface HostInput {
   readonly externalBusy?: readonly (Interval & { readonly ref?: string })[];
   /** Active bookings of this event type around the window, for limits and seats. */
   readonly sameTypeBookings?: readonly SameTypeBooking[];
+  /** User-wide and team-wide booking limits, each checked like the event type's own (TEAM-017). */
+  readonly limitScopes?: readonly LimitScope[];
 }
 
 export type Horizon =
