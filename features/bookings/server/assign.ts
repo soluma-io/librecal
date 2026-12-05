@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
 import { eventTypeHost, eventTypeHostGroup, membership, user } from "@/db/schema";
-import { isSlotAvailable, selectRoundRobinHost } from "@/lib/availability";
+import { isSlotAvailable, selectRoundRobinHost, withinMaxLead } from "@/lib/availability";
 import type { HostInput, SameTypeBooking } from "@/lib/availability/types";
 import { hashToken } from "@/lib/ids";
 import { type PublicHost, toEngineEvent } from "@/features/event-types/server/service";
@@ -9,7 +9,7 @@ import { type ScheduleView, scheduleForEventType, toScheduleInput } from "@/feat
 import { BookingFailure, validationWindow } from "./core";
 import type { CreateBookingInput, HostPlan } from "./create";
 import { loadHostInput } from "./host-data";
-import { roundRobinStats } from "./rr-counts";
+import { type RoundRobinStats, roundRobinStats } from "./rr-counts";
 
 export type Occurrence = { start: number; end: number };
 
@@ -38,6 +38,21 @@ export function checkOccurrences(
     };
   }
   return null;
+}
+
+/**
+ * Load-balancing threshold: within each host group, the pool hosts no more than `maxLead` bookings
+ * ahead of that group's least-loaded host. Measured over every pool host of the group, free or not,
+ * so a busy low-load host keeps the slot from going to a busier one.
+ */
+export function hostsWithinMaxLead(pool: readonly HostPlan[], stats: RoundRobinStats, maxLead: number | null): Set<string> {
+  const allowed = new Set<string>();
+  for (const g of new Set(pool.map((p) => p.groupId ?? ""))) {
+    const members = pool.filter((p) => (p.groupId ?? "") === g);
+    const candidates = members.map((p) => ({ userId: p.host.id, name: p.host.name, weight: p.weight, priority: p.priority, ...stats.candidates.get(p.host.id)! }));
+    for (const id of withinMaxLead(candidates, maxLead, stats.options.weightsEnabled)) allowed.add(id);
+  }
+  return allowed;
 }
 
 /** The organizer, every host who blocks the time, and why (round robin). */
@@ -106,9 +121,16 @@ export async function assign(tx: Tx, input: CreateBookingInput, hosts: LoadedHos
   const emptyGroup = [...new Set(pool.map(groupOf))].some((g) => !pool.some((h) => groupOf(h) === g && free.has(h.plan.host.id)));
   if (blocked || emptyGroup) throw new BookingFailure("SLOT_UNAVAILABLE", failure ?? "booking_conflict");
   const fixedIds = fixed.map((h) => h.plan.host.id);
-  const candidates = pool.filter((h) => free.has(h.plan.host.id));
+  let candidates = pool.filter((h) => free.has(h.plan.host.id));
   if (!candidates.length) return { organizer: fixed[0].plan.host, hostIds: fixedIds, reason: null };
-  const stats = await roundRobinStats(tx, et, candidates.map((c) => c.plan.host.id), input.now);
+  // Counted under the lock, so two bookings cannot both slip a host past the threshold.
+  const activePool = pool.filter((h) => active.has(h.plan.host.id));
+  const stats = await roundRobinStats(tx, et, activePool.map((h) => h.plan.host.id), input.now);
+  if (et.roundRobinMaxLead !== null) {
+    const allowed = hostsWithinMaxLead(activePool.map((h) => h.plan), stats, et.roundRobinMaxLead);
+    candidates = candidates.filter((h) => allowed.has(h.plan.host.id));
+    if ([...new Set(pool.map(groupOf))].some((g) => !candidates.some((h) => groupOf(h) === g))) throw new BookingFailure("SLOT_UNAVAILABLE", "load_balancing");
+  }
   // One pick per group, in position order with the implicit group last; the first pick organizes.
   const groups = await tx
     .select({ id: eventTypeHostGroup.id, name: eventTypeHostGroup.name })
