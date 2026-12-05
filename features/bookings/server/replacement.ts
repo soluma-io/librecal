@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Tx } from "@/db/client";
 import { booking, bookingHost, bookingReassignment, eventType, eventTypeHost, user } from "@/db/schema";
 import { type BookingRow, MIN } from "@/features/bookings/server/core";
@@ -10,16 +10,27 @@ import { newId } from "@/lib/ids";
 import { loadHostInput } from "./host-data";
 import { roundRobinStats } from "./rr-counts";
 
-/** A free round-robin pool host for the booking's exact time, or null. */
-export async function findReplacement(tx: Tx, row: BookingRow, opts: { exclude: string[]; now: number }): Promise<RoundRobinChoice | null> {
+/** A host's group id on an event type: `""` for the implicit group (no group). */
+async function groupIdOf(tx: Tx, eventTypeId: string, userId: string): Promise<string> {
+  const [h] = await tx.select({ groupId: eventTypeHost.groupId }).from(eventTypeHost).where(and(eq(eventTypeHost.eventTypeId, eventTypeId), eq(eventTypeHost.userId, userId)));
+  return h?.groupId ?? "";
+}
+
+/**
+ * A free round-robin pool host for the booking's exact time, or null. Only hosts of the leaving
+ * host's group are considered (TEAM-014): `groupOf` is that group's id (`""` = the implicit
+ * group); left out, it is the group of the booking's organizer.
+ */
+export async function findReplacement(tx: Tx, row: BookingRow, opts: { exclude: string[]; now: number; groupOf?: string }): Promise<RoundRobinChoice | null> {
   const { exclude, now } = opts;
   const [et] = await tx.select().from(eventType).where(eq(eventType.id, row.eventTypeId));
   if (!et || et.schedulingType !== "round_robin") return null;
+  const group = opts.groupOf ?? (await groupIdOf(tx, et.id, row.organizerId));
   const pool = await tx
     .select({ userId: eventTypeHost.userId, weight: eventTypeHost.weight, priority: eventTypeHost.priority, scheduleId: eventTypeHost.scheduleId, name: user.name })
     .from(eventTypeHost)
     .innerJoin(user, eq(user.id, eventTypeHost.userId))
-    .where(and(eq(eventTypeHost.eventTypeId, et.id), eq(eventTypeHost.isFixed, false), ...exclude.map((id) => sql`${eventTypeHost.userId} <> ${id}`)));
+    .where(and(eq(eventTypeHost.eventTypeId, et.id), eq(eventTypeHost.isFixed, false), group ? eq(eventTypeHost.groupId, group) : isNull(eventTypeHost.groupId), ...exclude.map((id) => sql`${eventTypeHost.userId} <> ${id}`)));
   if (!pool.length) return null;
   const slot = { start: row.startAt.getTime(), end: row.endAt.getTime() };
   const engineEvent = { ...toEngineEvent(et, (slot.end - slot.start) / MIN), minNoticeMin: 0 };
@@ -43,14 +54,22 @@ export type ReassignmentHistory = { kind: "manual" | "automatic" | "member_remov
 
 /**
  * Hands a booking from one host to another: the new host blocks the same range, the organizer
- * changes, the sequence goes up and a `booking_reassignment` row records it. It calls no hooks.
+ * changes (unless `keepOrganizer`: a non-organizer group host was swapped), the sequence goes up and a `booking_reassignment` row records it. It calls no hooks.
  */
-export async function swapOrganizer(tx: Tx, row: BookingRow, from: string, to: string, assignmentReason: string | null, history: ReassignmentHistory): Promise<BookingRow> {
+export async function swapOrganizer(
+  tx: Tx,
+  row: BookingRow,
+  from: string,
+  to: string,
+  assignmentReason: string | null,
+  history: ReassignmentHistory,
+  opts: { keepOrganizer?: boolean } = {},
+): Promise<BookingRow> {
   const [mine] = await tx.select().from(bookingHost).where(and(eq(bookingHost.bookingId, row.id), eq(bookingHost.userId, from)));
   await tx.delete(bookingHost).where(and(eq(bookingHost.bookingId, row.id), eq(bookingHost.userId, from)));
   // The exclusion constraint still guards against a double booking here.
   await tx.insert(bookingHost).values({ bookingId: row.id, userId: to, blockedStart: mine.blockedStart, blockedEnd: mine.blockedEnd, active: true });
-  const [next] = await tx.update(booking).set({ organizerId: to, sequence: row.sequence + 1, assignmentReason }).where(eq(booking.id, row.id)).returning();
+  const [next] = await tx.update(booking).set(opts.keepOrganizer ? { sequence: row.sequence + 1 } : { organizerId: to, sequence: row.sequence + 1, assignmentReason }).where(eq(booking.id, row.id)).returning();
   await tx.insert(bookingReassignment).values({ id: newId(), bookingId: row.id, fromUserId: from, toUserId: to, actorId: history.actorId, kind: history.kind, reason: history.reason });
   return next;
 }

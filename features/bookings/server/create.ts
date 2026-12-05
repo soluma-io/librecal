@@ -33,7 +33,7 @@ export type Responses = BookingRow["responses"];
  * A host of a team booking (TEAM-004…007). Fixed hosts always attend; among the others (the
  * round-robin pool) one free host is picked.
  */
-export type HostPlan = { host: PublicHost; fixed: boolean; weight: number; priority: number; scheduleId: string | null };
+export type HostPlan = { host: PublicHost; fixed: boolean; weight: number; priority: number; scheduleId: string | null; groupId: string | null };
 
 export type CreateBookingInput = {
   /** Personal event types: the host. Team targets: the first host (see `hosts`). */
@@ -190,7 +190,7 @@ export async function createBooking(db: Database, input: CreateBookingInput): Pr
     if (dup) throw new BookingFailure("DUPLICATE", dup.uid);
   }
   assertPlausibleStart(input.start, input.now);
-  const plans = input.hosts ?? [{ host: input.host, fixed: true, weight: 100, priority: 2, scheduleId: et.scheduleId }];
+  const plans = input.hosts ?? [{ host: input.host, fixed: true, weight: 100, priority: 2, scheduleId: et.scheduleId, groupId: null }];
   const { loaded, occurrences } = await loadPlans(db, input, plans, (tz) => planOccurrences(input, tz));
   const token = randomToken();
 
@@ -199,9 +199,12 @@ export async function createBooking(db: Database, input: CreateBookingInput): Pr
       await lockHosts(tx, loaded.map((h) => h.plan.host.id));
       const linkId = await consumeLink(tx, input);
       const previous = input.reschedule ? await loadReschedulable(tx, input) : undefined;
-      // TEAM-012: stay with the current organizer (fixed hosts always stay).
+      // TEAM-012: stay with the previous hosts, one per group (fixed hosts always stay).
+      const previousHostIds = previous && et.rescheduleWithSameHost && input.hosts
+        ? (await tx.select({ userId: bookingHost.userId }).from(bookingHost).where(and(eq(bookingHost.bookingId, previous.id), eq(bookingHost.active, true)))).map((r) => r.userId)
+        : [];
       const keep = previous && et.rescheduleWithSameHost && input.hosts
-        ? new Set(stickyHosts(loaded.map((l) => l.plan), previous.organizerId).map((p) => p.host.id))
+        ? new Set(stickyHosts(loaded.map((l) => l.plan), [previous.organizerId, ...previousHostIds]).map((p) => p.host.id))
         : null;
       const assignment = await assign(tx, input, keep ? loaded.filter((l) => keep.has(l.plan.host.id)) : loaded, occurrences, previous?.uid);
 

@@ -78,7 +78,7 @@ async function resolveGroup(db: Database, usernames: string[], slug: string): Pr
     kind: "group",
     eventType,
     host: people[0],
-    hosts: people.map((host) => ({ host, fixed: true, weight: 100, priority: 2, scheduleId: null })),
+    hosts: people.map((host) => ({ host, fixed: true, weight: 100, priority: 2, scheduleId: null, groupId: null })),
     displayName: people.map((h) => h.name).join(" & "),
     basePath: `/${people.map((h) => h.username).join("+")}`,
   };
@@ -93,7 +93,7 @@ async function resolveTeam(db: Database, teamSlug: string, slug: string): Promis
     kind: "team",
     eventType: found.eventType,
     host: found.hosts[0].host,
-    hosts: found.hosts.map((h) => ({ host: h.host, fixed: h.isFixed, weight: h.weight, priority: h.priority, scheduleId: h.scheduleId })),
+    hosts: found.hosts.map((h) => ({ host: h.host, fixed: h.isFixed, weight: h.weight, priority: h.priority, scheduleId: h.scheduleId, groupId: h.groupId })),
     displayName: team.name,
     basePath: `/team/${team.slug}`,
     team,

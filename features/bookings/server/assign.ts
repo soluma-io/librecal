@@ -1,6 +1,6 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
-import { eventTypeHost, membership, user } from "@/db/schema";
+import { eventTypeHost, eventTypeHostGroup, membership, user } from "@/db/schema";
 import { isSlotAvailable, selectRoundRobinHost } from "@/lib/availability";
 import type { HostInput, SameTypeBooking } from "@/lib/availability/types";
 import { hashToken } from "@/lib/ids";
@@ -101,17 +101,33 @@ export async function assign(tx: Tx, input: CreateBookingInput, hosts: LoadedHos
   const fixed = hosts.filter((h) => h.plan.fixed);
   const pool = hosts.filter((h) => !h.plan.fixed);
   const blocked = fixed.find((h) => !free.has(h.plan.host.id));
-  if (blocked || (pool.length && !pool.some((h) => free.has(h.plan.host.id)))) throw new BookingFailure("SLOT_UNAVAILABLE", failure ?? "booking_conflict");
+  // TEAM-014: every host group needs someone free; hosts without a group form one implicit group.
+  const groupOf = (h: LoadedHost) => h.plan.groupId ?? "";
+  const emptyGroup = [...new Set(pool.map(groupOf))].some((g) => !pool.some((h) => groupOf(h) === g && free.has(h.plan.host.id)));
+  if (blocked || emptyGroup) throw new BookingFailure("SLOT_UNAVAILABLE", failure ?? "booking_conflict");
   const fixedIds = fixed.map((h) => h.plan.host.id);
   const candidates = pool.filter((h) => free.has(h.plan.host.id));
   if (!candidates.length) return { organizer: fixed[0].plan.host, hostIds: fixedIds, reason: null };
   const stats = await roundRobinStats(tx, et, candidates.map((c) => c.plan.host.id), input.now);
-  const choice = selectRoundRobinHost(
-    candidates.map((c) => ({ userId: c.plan.host.id, name: c.plan.host.name, weight: c.plan.weight, priority: c.plan.priority, ...stats.candidates.get(c.plan.host.id)! })),
-    stats.options,
-  )!;
-  const organizer = candidates.find((c) => c.plan.host.id === choice.userId)!.plan.host;
-  return { organizer, hostIds: [organizer.id, ...fixedIds], reason: choice.reason };
+  // One pick per group, in position order with the implicit group last; the first pick organizes.
+  const groups = await tx
+    .select({ id: eventTypeHostGroup.id, name: eventTypeHostGroup.name })
+    .from(eventTypeHostGroup)
+    .where(eq(eventTypeHostGroup.eventTypeId, et.id))
+    .orderBy(asc(eventTypeHostGroup.position), asc(eventTypeHostGroup.id));
+  const present = new Set(candidates.map(groupOf));
+  const order = [...groups.filter((g) => present.has(g.id)), ...(present.has("") ? [{ id: "", name: "Other hosts" }] : [])];
+  const picks = order.map((g) => {
+    const members = candidates.filter((c) => groupOf(c) === g.id);
+    const choice = selectRoundRobinHost(
+      members.map((c) => ({ userId: c.plan.host.id, name: c.plan.host.name, weight: c.plan.weight, priority: c.plan.priority, ...stats.candidates.get(c.plan.host.id)! })),
+      stats.options,
+    )!;
+    return { group: g.name, choice, host: members.find((c) => c.plan.host.id === choice.userId)!.plan.host };
+  });
+  const organizer = picks[0].host;
+  const reason = picks.length === 1 ? picks[0].choice.reason : picks.map((p) => `${p.group}: ${p.choice.reason}`).join("; ");
+  return { organizer, hostIds: [organizer.id, ...picks.slice(1).map((p) => p.host.id), ...fixedIds], reason };
 }
 
 /** Hosts of a team event type who are still members of the team. */
