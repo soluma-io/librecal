@@ -131,6 +131,14 @@ export const slugSchema = z
   .toLowerCase()
   .regex(/^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/, "Letters, numbers and hyphens only");
 
+/** Lower-case hostname, optionally `*.`-prefixed to match subdomains (EVT-022). */
+const domainSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(253)
+  .regex(/^(?:\*\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/, "Enter a domain such as acme.com or *.acme.com");
+
 export const eventTypeFormSchema = z
   .object({
     title: z.string().trim().min(1, "Title is required").max(100),
@@ -168,6 +176,8 @@ export const eventTypeFormSchema = z
     disableRescheduling: z.boolean().default(false),
     cancelCutoffMinutes: z.number().int().min(1).max(30 * 24 * 60).nullable().default(null),
     lockTimeZone: z.string().max(64).nullable().default(null),
+    emailDomainRule: z.object({ mode: z.enum(["allow", "block"]), domains: z.array(domainSchema).min(1).max(50) }).nullable().default(null),
+    requiresBookerEmailVerification: z.boolean().default(false),
   })
   .superRefine((v, ctx) => {
     const rolling = v.horizonType === "rolling_days" || v.horizonType === "rolling_business_days";
@@ -279,4 +289,6 @@ export const DEFAULT_EVENT_TYPE: EventTypeFormInput = {
   disableRescheduling: false,
   cancelCutoffMinutes: null,
   lockTimeZone: null,
+  emailDomainRule: null,
+  requiresBookerEmailVerification: false,
 };
