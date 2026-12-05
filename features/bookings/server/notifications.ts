@@ -1,4 +1,4 @@
-import { prefers12Hour } from "@/lib/format";
+import { formatDateTimeRange, prefers12Hour } from "@/lib/format";
 import { buildIcs, buildIcsCalendar, type IcsEvent } from "@/lib/ics";
 import type { EmailRequest } from "@/lib/jobs/queues";
 import type { AttendeeRow, BookingDetails, BookingRow } from "./service";
@@ -35,6 +35,11 @@ export type BookingEmailEvent =
       series?: readonly BookingRow[];
     }
   | { kind: "rejected"; details: BookingDetails; rebookUrl?: string }
+  /**
+   * The location or the guest list changed, time and uid kept (BKG-016). Guests just added get the
+   * normal confirmation; everyone else an update carrying a REQUEST at the new sequence.
+   */
+  | { kind: "updated"; details: BookingDetails; change: "location" | "guests"; addedAttendeeIds: string[]; hostCalendarSynced: boolean }
   /** The previous host of a reassigned booking: told it was handed over, and its invitation withdrawn (TEAM-011). */
   | {
       kind: "reassigned_away";
@@ -143,6 +148,14 @@ export function replyToFor(
   return other && other.toLowerCase() !== to.toLowerCase() ? { replyTo: other } : {};
 }
 
+/** Plain-text body of an update, in the recipient's own zone and clock. */
+function updateBody(event: Extract<BookingEmailEvent, { kind: "updated" }>, r: Recipient): string {
+  const b = event.details.booking;
+  const when = formatDateTimeRange(b.startAt.getTime(), b.endAt.getTime(), { locale: r.locale, timeZone: r.timeZone, hour12: r.hour12 });
+  const what = event.change === "location" ? "The location of this booking changed." : "Guests were added to this booking.";
+  return [what, "", b.title, when, `Where: ${bookingLocation(b) ?? "to be announced"}`, "", "The attached invitation replaces the earlier one."].join("\n");
+}
+
 function recipients(event: BookingEmailEvent, appUrl: string): Recipient[] {
   const { attendees, host, booking: b } = event.details;
   if (event.kind === "reassigned_away") {
@@ -222,6 +235,20 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
             manageUrl: r.link,
             ...privateBits,
           },
+        };
+      }
+      case "updated": {
+        const invitation = { method: "REQUEST" as const, content: bookingIcs(event.details, "REQUEST", appUrl, now, { viewer, anonymous }) };
+        // A guest added by this change is new to the booking: the normal confirmation (BKG-016).
+        if (viewer && event.addedAttendeeIds.includes(viewer.id)) {
+          return { to: r.to, ...reply, template: "booking-scheduled", props: { ...view, ics: invitation, rescheduled: false, manageUrl: r.link, ...privateBits } };
+        }
+        // The update has no template of its own (templates are not ours to edit): the plain-text `workflow` one carries it.
+        return {
+          to: r.to,
+          ...reply,
+          template: "workflow",
+          props: { subject: `Updated: ${b.title}`.slice(0, 200), body: updateBody(event, r), bookingUrl: r.link, ...(!inHostCalendar && { ics: invitation }) },
         };
       }
       case "requested":
