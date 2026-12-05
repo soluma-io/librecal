@@ -100,9 +100,11 @@ test("round robin assigns each booking to the correct host (flow 7)", async ({ b
   await expect(member.getByText("First Guest").first()).toBeVisible();
   // Team bookings carry the team's badge, and the team filter separates them from personal ones.
   await expect(member.getByText(`Team: Robin ${stamp}`).first()).toBeAttached();
+  await member.getByRole("button", { name: /^Team:/ }).click();
   await pickOption(member, member.getByLabel("Team", { exact: true }), "Personal only");
   await expect(member).toHaveURL(/team=personal/);
   await expect(member.getByText("First Guest")).toHaveCount(0);
+  await member.getByRole("button", { name: /^Team:/ }).click();
   await pickOption(member, member.getByLabel("Team", { exact: true }), `Robin ${stamp}`);
   await expect(member.getByText("First Guest").first()).toBeVisible();
   await expectAccessible(member);

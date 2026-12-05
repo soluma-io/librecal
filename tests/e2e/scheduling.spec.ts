@@ -24,6 +24,12 @@ async function setupHost(page: Page) {
   return { hostEmail, username };
 }
 
+/** Opens an item of the booking sheet's footer ⋮ (the sheet is open by default at wide). */
+async function sheetMenuItem(page: Page, name: string) {
+  await page.locator("[data-shell=sheet-foot]").getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name }).click();
+}
+
 /** Books the first available slot as a guest in `timeZone`; returns the booker's email. */
 async function bookAsGuest(browser: Browser, url: string, timeZone: string, locale = "en-US") {
   const context = await browser.newContext({ timezoneId: timeZone, locale });
@@ -169,7 +175,7 @@ test("host asks the invitee to pick a new time; nothing is cancelled until they 
   await page.goto("/bookings");
 
   // The dialog says an email goes out and asks for confirmation; backing out sends nothing.
-  await page.getByRole("button", { name: "Request reschedule" }).click();
+  await sheetMenuItem(page, "Reschedule");
   const dialog = page.getByRole("alertdialog", { name: "Email Bob Booker to pick a new time?" });
   await expect(dialog).toContainText(`(${booked.email}) will get an email asking them to choose a new date and time`);
   await expect(dialog).toContainText("The meeting is not cancelled");
@@ -178,7 +184,7 @@ test("host asks the invitee to pick a new time; nothing is cancelled until they 
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText("New time requested")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Request reschedule" }).click();
+  await sheetMenuItem(page, "Reschedule");
   await dialog.getByLabel(/Message to Bob Booker/).fill("Can we move this?");
   await dialog.getByRole("button", { name: "Send email" }).click();
   await expect(page.getByText("We emailed Bob Booker a link to pick a new time. The meeting stays booked until they do.")).toBeVisible();
@@ -215,9 +221,10 @@ test("host cancels from the dashboard and the invitee is notified (BKG-010)", as
   const booked = await bookAsGuest(browser, `/${username}/intro-call`, "UTC");
   await booked.context.close();
   await page.goto("/bookings");
-  await page.getByRole("button", { name: "Cancel booking" }).click();
-  await page.getByLabel(/Reason for cancelling/).fill("Double-booked, sorry");
-  await page.getByRole("button", { name: "Cancel booking" }).click();
+  await sheetMenuItem(page, "Cancel booking");
+  const cancelDialog = page.getByRole("alertdialog");
+  await cancelDialog.getByLabel(/Reason for cancelling/).fill("Double-booked, sorry");
+  await cancelDialog.getByRole("button", { name: "Cancel booking" }).click();
   await expect(page.getByText("Booking cancelled. The invitee has been notified.")).toBeVisible();
   const mail = await waitForEmail(booked.email, /^Cancelled: Intro call/);
   expect(mail.text).toContain("Double-booked, sorry");

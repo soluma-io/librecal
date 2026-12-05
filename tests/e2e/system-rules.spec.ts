@@ -30,7 +30,8 @@ async function checkPage(page: Page, href: string) {
   const itemIcon = await item.evaluate((el) => {
     const own = el.querySelector("[data-icon]");
     if (own) return own.getAttribute("data-icon");
-    return el.closest("li")?.parentElement?.closest("li")?.querySelector(":scope > a [data-icon]")?.getAttribute("data-icon") ?? null;
+    // A child sits in its parent's wrapper, after the parent's own link.
+    return el.parentElement?.querySelector(":scope > a [data-icon]")?.getAttribute("data-icon") ?? null;
   });
   expect(await glyph.getAttribute("data-icon")).toBe(itemIcon);
   // S2: at most one primary in the top bar; no primary in the main view outside a form or a sheet.
