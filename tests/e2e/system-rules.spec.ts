@@ -50,6 +50,9 @@ async function checkPage(page: Page, href: string) {
     expect(STRICT, `${href} has no rules-following top bar`).toBe(false);
     return;
   }
+  // The top bar spans the main view edge to edge: not shifted past it, not inset.
+  const [barBox, mainBox] = [await bar.boundingBox(), await page.locator("[data-shell=main]").boundingBox()];
+  expect([barBox!.x, barBox!.width], `top bar not flush with the main view on ${href}`).toEqual([mainBox!.x, mainBox!.width]);
   const item = page.locator("[data-shell=panel] [aria-current=page]").first();
   // S1: the top bar names the picked panel item, with its icon (a child borrows its parent's).
   await expect(bar.locator("h1")).toHaveText((await item.innerText()).split("\n")[0].trim());

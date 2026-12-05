@@ -47,13 +47,11 @@ export default async function DashboardPage() {
   const stepsLeft = steps.filter((s) => !s.done).length;
 
   return (
-    <>
+    <ShellView>
       <PageHeader icon="home" title="Home" />
-      <ShellView>
-        {stepsLeft > 0 && <SetupCard steps={steps} firstName={firstName} stepsLeft={stepsLeftText(stepsLeft)} />}
-        <StatTiles today={data.today} data={data} />
-        {groups.length > 0 ? <UpcomingCard groups={groups} prefs={prefs} now={now} /> : <EmptyBookings />}
-      </ShellView>
-    </>
+      {stepsLeft > 0 && <SetupCard steps={steps} firstName={firstName} stepsLeft={stepsLeftText(stepsLeft)} />}
+      <StatTiles today={data.today} data={data} />
+      {groups.length > 0 ? <UpcomingCard groups={groups} prefs={prefs} now={now} /> : <EmptyBookings />}
+    </ShellView>
   );
 }
