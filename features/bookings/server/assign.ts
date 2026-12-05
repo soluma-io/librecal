@@ -7,6 +7,7 @@ import { hashToken } from "@/lib/ids";
 import { type PublicHost, toEngineEvent } from "@/features/event-types/server/service";
 import { type ScheduleView, scheduleForEventType, toScheduleInput } from "@/features/schedules/server/service";
 import { scheduleForTeamEventType } from "@/features/schedules/server/team-schedules";
+import { openAvailability } from "./any-time";
 import { BookingFailure, validationWindow } from "./core";
 import type { CreateBookingInput, HostPlan } from "./create";
 import { type HostScopes, loadHostInput } from "./host-data";
@@ -51,8 +52,10 @@ export function checkOccurrences(
   rescheduleUid: string | undefined,
   external: HostInput["externalBusy"][],
 ): string | null {
-  const engineEvent = toEngineEvent(input.eventType, input.durationMin);
-  let host = base;
+  // BKG-017: a host booking any time is checked against opened-up availability (bookings, buffers, holds, seats and external busy stay).
+  const opened = input.anyTime ? openAvailability(toEngineEvent(input.eventType, input.durationMin), base) : null;
+  const engineEvent = opened?.event ?? toEngineEvent(input.eventType, input.durationMin);
+  let host = opened?.host ?? base;
   for (const [i, o] of occurrences.entries()) {
     const check = isSlotAvailable(engineEvent, { ...host, externalBusy: external[i] ?? host.externalBusy }, o, { now: input.now, rescheduleUid });
     if (!check.ok) return occurrences.length > 1 ? `${check.reason}:${i + 1}` : check.reason;
