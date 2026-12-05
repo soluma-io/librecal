@@ -26,6 +26,8 @@ export const teamFormSchema = z.object({
   /** TEAM-017: limits on each host across all of the team's event types. Left alone when absent. */
   bookingLimits: periodLimitsSchema.optional(),
   durationLimits: periodLimitsSchema.optional(),
+  /** TEAM-021: only admins see who is in the team. Left alone when absent. */
+  isPrivate: z.boolean().optional(),
 });
 export type TeamForm = z.infer<typeof teamFormSchema>;
 
