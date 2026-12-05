@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { OPERATORS } from "@/features/routing-forms/schemas";
+import { toE164 } from "@/lib/integrations/sms/e164";
 
 export const WORKFLOW_TRIGGERS = [
   "booking_created",
@@ -90,3 +92,92 @@ export const DEFAULT_REMINDER: WorkflowForm = {
   body: "Hi {attendee_name},\n\nThis is a reminder of {event_name} with {host_name} on {date} at {time} ({timezone}).\n\nLocation: {location}\nDetails: {booking_url}",
   enabled: true,
 };
+
+export const WORKFLOW_STEP_KINDS = ["email", "sms", "webhook", "delay", "filter"] as const;
+export type WorkflowStepKind = (typeof WORKFLOW_STEP_KINDS)[number];
+
+/** Same shape as a booking question key (features/event-types/schemas.ts). */
+const QUESTION_KEY = /^[a-z][a-z0-9_-]{0,39}$/;
+const stepId = z.string().min(1).max(64).optional();
+
+const emailStep = z
+  .object({
+    kind: z.literal("email"),
+    id: stepId,
+    recipient: z.enum(WORKFLOW_RECIPIENTS),
+    address: z.string().trim().toLowerCase().email("Enter a valid email").nullable().default(null),
+    subject: z.string().trim().min(1, "Subject is required").max(200),
+    body: z.string().trim().min(1, "Message is required").max(5000),
+    senderName: z.string().trim().max(100).nullable().optional(),
+    attachIcs: z.boolean().optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.recipient === "address" && !v.address) ctx.addIssue({ code: "custom", path: ["address"], message: "Enter the email address" });
+  })
+  .transform((v) => ({ ...v, address: v.recipient === "address" ? v.address : null }));
+
+const smsStep = z
+  .object({
+    kind: z.literal("sms"),
+    id: stepId,
+    recipient: z.enum(["attendees", "number"]),
+    number: z.string().trim().max(40).nullable().default(null),
+    phoneQuestionKey: z.string().regex(QUESTION_KEY, "Enter a question key").nullable().default(null),
+    body: z.string().trim().min(1, "Message is required").max(480),
+  })
+  .superRefine((v, ctx) => {
+    if (v.recipient === "number" && !(v.number && toE164(v.number))) ctx.addIssue({ code: "custom", path: ["number"], message: "Enter a phone number with country code, like +14155550123" });
+  })
+  .transform((v) => ({ ...v, number: v.recipient === "number" && v.number ? toE164(v.number) : null, phoneQuestionKey: v.recipient === "attendees" ? v.phoneQuestionKey : null }));
+
+/** The input carries no secret: the service generates one per new webhook step. */
+const webhookStep = z.object({ kind: z.literal("webhook"), id: stepId, url: z.string().trim().url("Enter a valid URL").max(2048) });
+const delayStep = z.object({ kind: z.literal("delay"), id: stepId, minutes: z.number().int().min(1).max(43_200) });
+const filterStep = z.object({
+  kind: z.literal("filter"),
+  id: stepId,
+  match: z.enum(["all", "any"]),
+  conditions: z
+    .array(
+      z.object({
+        field: z.string().min(1).max(40),
+        operator: z.enum(OPERATORS),
+        value: z.array(z.string().trim().min(1).max(200)).max(50),
+      }),
+    )
+    .min(1)
+    .max(10),
+});
+
+export const workflowStepSchema = z.union([emailStep, smsStep, webhookStep, delayStep, filterStep]);
+export type WorkflowStepInput = z.output<typeof workflowStepSchema>;
+
+export const workflowInputSchema = z
+  .object({
+    name: z.string().trim().min(1, "Name is required").max(100),
+    trigger: z.enum(WORKFLOW_TRIGGERS),
+    offsetMinutes: z.number().int().min(0).max(43_200),
+    enabled: z.boolean(),
+    steps: z.array(workflowStepSchema).min(1).max(20),
+  })
+  .superRefine((v, ctx) => {
+    if (v.steps[0] && (v.steps[0].kind === "delay" || v.steps[0].kind === "filter"))
+      ctx.addIssue({ code: "custom", path: ["steps", 0], message: "The first step must send something" });
+    if (isTimed(v.trigger) && v.offsetMinutes < 1) ctx.addIssue({ code: "custom", path: ["offsetMinutes"], message: "Enter how long before/after" });
+  })
+  .transform((v) => ({ ...v, offsetMinutes: isTimed(v.trigger) ? v.offsetMinutes : 0 }));
+
+export type WorkflowInput = z.output<typeof workflowInputSchema>;
+
+/** The old single-email form as one email step. */
+export function fromLegacyForm(form: WorkflowForm): WorkflowInput {
+  return {
+    name: form.name,
+    trigger: form.trigger,
+    offsetMinutes: form.offsetMinutes,
+    enabled: form.enabled,
+    steps: [{ kind: "email", recipient: form.recipient, address: form.address, subject: form.subject, body: form.body }],
+  };
+}
+
+export const isLegacyForm = (input: WorkflowForm | WorkflowInput): input is WorkflowForm => !("steps" in input);

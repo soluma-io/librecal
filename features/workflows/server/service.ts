@@ -1,23 +1,114 @@
 import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { eventType, workflow } from "@/db/schema";
+import { eventType, workflow, workflowStep } from "@/db/schema";
+import type { WorkflowStepConfig } from "@/db/schema/automation";
+import { getManagedForm, RoutingError } from "@/features/routing-forms/server/service";
 import { requireTeamRole, TeamError } from "@/features/teams/server/access";
+import { generateWebhookSecret, sealSecret } from "@/features/webhooks/server/scoped";
+import type { Cipher } from "@/lib/crypto/encryption";
 import { newId } from "@/lib/ids";
-import { DEFAULT_REMINDER, type WorkflowForm } from "../schemas";
+import { DEFAULT_REMINDER, fromLegacyForm, isLegacyForm, type WorkflowForm, type WorkflowInput, type WorkflowStepInput } from "../schemas";
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 export type WorkflowRow = typeof workflow.$inferSelect;
+export type WorkflowStepRow = typeof workflowStep.$inferSelect;
+
+/** A step as pages see it: a webhook step's sealed secret never leaves the server. */
+export type WorkflowStepView = Omit<WorkflowStepRow, "config"> & { config: Exclude<WorkflowStepConfig, { sealedSecret: string }> | { url: string } };
+export type WorkflowView = WorkflowRow & { steps: WorkflowStepView[] };
+
+export type WorkflowScope = { kind: "event_type" | "team" | "routing_form"; id: string };
+export type NewSecret = { position: number; secret: string };
 
 export class WorkflowError extends Error {
-  constructor(public readonly code: "NOT_FOUND") {
+  constructor(public readonly code: "NOT_FOUND" | "INVALID_SCOPE") {
     super(code);
     this.name = "WorkflowError";
   }
 }
 
+const FORM_TRIGGERS: ReadonlySet<string> = new Set(["form_submitted", "form_submitted_no_booking"]);
+
+/**
+ * The deprecated single-email columns, kept as a write-only mirror of the first email step until
+ * the schema task drops them. Nothing reads them.
+ */
+export function legacyMirror(input: Pick<WorkflowInput, "steps">): Pick<WorkflowRow, "recipient" | "address" | "subject" | "body"> {
+  const first = input.steps.find((s) => s.kind === "email");
+  return first?.kind === "email"
+    ? { recipient: first.recipient, address: first.address, subject: first.subject, body: first.body }
+    : { recipient: "host", address: null, subject: "-", body: "-" };
+}
+
+const stepConfig = (step: WorkflowStepInput, sealedSecret: string | null): WorkflowStepConfig => {
+  switch (step.kind) {
+    case "email":
+      return {
+        recipient: step.recipient,
+        address: step.address,
+        subject: step.subject,
+        body: step.body,
+        ...(step.senderName ? { senderName: step.senderName } : {}),
+        ...(step.attachIcs ? { attachIcs: true } : {}),
+      };
+    case "sms":
+      return { recipient: step.recipient, number: step.number, phoneQuestionKey: step.phoneQuestionKey, body: step.body };
+    case "webhook":
+      return { url: step.url, sealedSecret: sealedSecret! };
+    case "delay":
+      return { minutes: step.minutes };
+    case "filter":
+      return { match: step.match, conditions: step.conditions };
+  }
+};
+
+/** Replaces a workflow's steps. A step whose id matches an existing step of this workflow keeps its row id and webhook secret. */
+async function replaceSteps(tx: Tx, cipher: Cipher | undefined, workflowId: string, steps: readonly WorkflowStepInput[]): Promise<NewSecret[]> {
+  const existing = new Map((await tx.select().from(workflowStep).where(eq(workflowStep.workflowId, workflowId))).map((s) => [s.id, s]));
+  await tx.delete(workflowStep).where(eq(workflowStep.workflowId, workflowId));
+  const secrets: NewSecret[] = [];
+  const used = new Set<string>();
+  const rows: (typeof workflowStep.$inferInsert)[] = steps.map((step, position) => {
+    const previous = step.id && !used.has(step.id) ? existing.get(step.id) : undefined;
+    const kept = previous && previous.kind === step.kind ? previous : undefined;
+    const id = kept ? kept.id : newId();
+    used.add(id);
+    let sealed: string | null = null;
+    if (step.kind === "webhook") {
+      if (kept) sealed = (kept.config as { sealedSecret: string }).sealedSecret;
+      else {
+        if (!cipher) throw new Error("A cipher is needed to create a webhook step");
+        const secret = generateWebhookSecret();
+        sealed = sealSecret(cipher, id, secret);
+        secrets.push({ position, secret });
+      }
+    }
+    return { id, workflowId, position, kind: step.kind, config: stepConfig(step, sealed) };
+  });
+  await tx.insert(workflowStep).values(rows);
+  return secrets;
+}
+
+const stepInput = (row: WorkflowStepRow): WorkflowStepInput => {
+  const config = row.config as Record<string, unknown>;
+  const { sealedSecret: _sealed, ...rest } = config;
+  return { kind: row.kind, id: row.id, ...rest } as WorkflowStepInput;
+};
+
 /** NTF-006: every new event type starts with a 24-hour reminder to attendees. */
 export async function createDefaultReminder(tx: Tx | Database, ownerUserId: string, eventTypeId: string): Promise<void> {
-  await tx.insert(workflow).values({ id: newId(), ownerUserId, eventTypeId, ...DEFAULT_REMINDER, isDefault: true });
+  const id = newId();
+  const input = fromLegacyForm(DEFAULT_REMINDER);
+  await tx.insert(workflow).values({ id, ownerUserId, eventTypeId, ...DEFAULT_REMINDER, isDefault: true });
+  await tx.insert(workflowStep).values({ id: newId(), workflowId: id, position: 0, kind: "email", config: stepConfig(input.steps[0], null) });
+}
+
+/** NTF-006/007: teams start with the 24-hour reminder for all their event types. */
+export async function createTeamDefaultReminder(tx: Tx | Database, ownerUserId: string, teamId: string): Promise<void> {
+  const id = newId();
+  const input = fromLegacyForm(DEFAULT_REMINDER);
+  await tx.insert(workflow).values({ id, ownerUserId, teamId, ...DEFAULT_REMINDER, isDefault: true });
+  await tx.insert(workflowStep).values({ id: newId(), workflowId: id, position: 0, kind: "email", config: stepConfig(input.steps[0], null) });
 }
 
 /**
@@ -32,42 +123,128 @@ async function assertEventTypeOwned(db: Database, userId: string, eventTypeId: s
   if (!row) throw new WorkflowError("NOT_FOUND");
 }
 
-export async function listWorkflows(db: Database, userId: string, eventTypeId: string): Promise<WorkflowRow[]> {
-  return db
+async function withSteps(db: Database, rows: WorkflowRow[]): Promise<WorkflowView[]> {
+  if (rows.length === 0) return [];
+  const steps = await db
+    .select()
+    .from(workflowStep)
+    .where(
+      inArray(
+        workflowStep.workflowId,
+        rows.map((r) => r.id),
+      ),
+    )
+    .orderBy(asc(workflowStep.position));
+  return rows.map((row) => ({
+    ...row,
+    steps: steps
+      .filter((s) => s.workflowId === row.id)
+      .map((s) => (s.kind === "webhook" ? { ...s, config: { url: (s.config as { url: string }).url } } : s)),
+  }));
+}
+
+export async function listWorkflows(db: Database, userId: string, eventTypeId: string): Promise<WorkflowView[]> {
+  const rows = await db
     .select()
     .from(workflow)
     .where(and(eq(workflow.ownerUserId, userId), eq(workflow.eventTypeId, eventTypeId)))
     .orderBy(asc(workflow.createdAt));
+  return withSteps(db, rows);
 }
 
-export async function createWorkflow(db: Database, userId: string, eventTypeId: string, input: WorkflowForm): Promise<string> {
-  await assertEventTypeOwned(db, userId, eventTypeId);
-  const id = newId();
-  await db.insert(workflow).values({ id, ownerUserId: userId, eventTypeId, ...input });
-  return id;
+/** Workflows hanging off one routing form, for the form's managers. */
+export async function listFormWorkflows(db: Database, userId: string, formId: string): Promise<WorkflowView[]> {
+  await assertScope(db, userId, { kind: "routing_form", id: formId });
+  return withSteps(db, await db.select().from(workflow).where(eq(workflow.routingFormId, formId)).orderBy(asc(workflow.createdAt)));
 }
+
+/** Throws NOT_FOUND unless `userId` may manage workflows in this scope. */
+async function assertScope(db: Database, userId: string, scope: WorkflowScope): Promise<void> {
+  try {
+    if (scope.kind === "event_type") await assertEventTypeOwned(db, userId, scope.id);
+    else if (scope.kind === "team") await requireTeamRole(db, userId, scope.id, "admin");
+    else await getManagedForm(db, userId, scope.id);
+  } catch (error) {
+    if (error instanceof WorkflowError) throw error;
+    if (error instanceof TeamError || error instanceof RoutingError) throw new WorkflowError("NOT_FOUND");
+    throw error;
+  }
+}
+
+const scopeOf = (row: Pick<WorkflowRow, "eventTypeId" | "teamId" | "routingFormId">): WorkflowScope | null =>
+  row.eventTypeId ? { kind: "event_type", id: row.eventTypeId } : row.teamId ? { kind: "team", id: row.teamId } : row.routingFormId ? { kind: "routing_form", id: row.routingFormId } : null;
 
 /**
  * The workflow, if `userId` may manage it: a personal one by its owner, a team one (NTF-007) by
- * any admin or owner of the team.
+ * any admin or owner of the team, a form one by whoever manages the form.
  */
 async function manageable(db: Database, userId: string, id: string): Promise<WorkflowRow> {
   const [row] = await db.select().from(workflow).where(eq(workflow.id, id));
   if (!row) throw new WorkflowError("NOT_FOUND");
-  if (row.teamId) {
-    await requireTeamRole(db, userId, row.teamId, "admin").catch((error) => {
-      throw error instanceof TeamError ? new WorkflowError("NOT_FOUND") : error;
-    });
-    return row;
-  }
-  if (row.ownerUserId !== userId || !row.eventTypeId) throw new WorkflowError("NOT_FOUND");
-  await assertEventTypeOwned(db, userId, row.eventTypeId);
+  const scope = scopeOf(row);
+  if (!scope) throw new WorkflowError("NOT_FOUND");
+  if (scope.kind === "event_type" && row.ownerUserId !== userId) throw new WorkflowError("NOT_FOUND");
+  await assertScope(db, userId, scope);
   return row;
 }
 
-export async function updateWorkflow(db: Database, userId: string, id: string, input: WorkflowForm): Promise<void> {
-  await manageable(db, userId, id);
-  await db.update(workflow).set(input).where(eq(workflow.id, id));
+/**
+ * The multi-step save path: creates (`workflowId` null) or replaces a workflow and its steps in
+ * one transaction. Only new webhook secrets are returned, once; editing other steps never re-keys one.
+ */
+export async function saveWorkflowSteps(
+  db: Database,
+  cipher: Cipher | undefined,
+  actor: string,
+  scope: WorkflowScope,
+  workflowId: string | null,
+  input: WorkflowInput,
+): Promise<{ id: string; secrets: NewSecret[] }> {
+  const formTrigger = FORM_TRIGGERS.has(input.trigger);
+  if (scope.kind === "event_type" && formTrigger) throw new WorkflowError("INVALID_SCOPE");
+  if (scope.kind === "routing_form" && !formTrigger) throw new WorkflowError("INVALID_SCOPE");
+  await assertScope(db, actor, scope);
+  if (workflowId) {
+    const existing = await manageable(db, actor, workflowId);
+    const current = scopeOf(existing);
+    if (current?.kind !== scope.kind || current.id !== scope.id) throw new WorkflowError("NOT_FOUND");
+  }
+  const fields = { name: input.name, trigger: input.trigger, offsetMinutes: input.offsetMinutes, enabled: input.enabled, ...legacyMirror(input) };
+  return db.transaction(async (tx) => {
+    let id = workflowId;
+    if (id) await tx.update(workflow).set(fields).where(eq(workflow.id, id));
+    else {
+      id = newId();
+      const target = scope.kind === "event_type" ? { eventTypeId: scope.id } : scope.kind === "team" ? { teamId: scope.id } : { routingFormId: scope.id };
+      await tx.insert(workflow).values({ id, ownerUserId: actor, ...target, ...fields });
+    }
+    return { id, secrets: await replaceSteps(tx, cipher, id, input.steps) };
+  });
+}
+
+/**
+ * A legacy single-email form edits the first email step in place; any other steps (and their
+ * webhook secrets) stay as they are.
+ */
+async function mergeLegacy(db: Database, workflowId: string, form: WorkflowForm): Promise<WorkflowInput> {
+  const legacy = fromLegacyForm(form);
+  const rows = await db.select().from(workflowStep).where(eq(workflowStep.workflowId, workflowId)).orderBy(asc(workflowStep.position));
+  const first = rows.find((r) => r.kind === "email");
+  if (!first) return { ...legacy, steps: [legacy.steps[0], ...rows.map(stepInput)] };
+  const [email] = legacy.steps;
+  return { ...legacy, steps: rows.map((r) => (r.id === first.id ? { ...email, id: r.id } : stepInput(r))) };
+}
+
+export async function createWorkflow(db: Database, userId: string, eventTypeId: string, input: WorkflowForm | WorkflowInput, cipher?: Cipher): Promise<string> {
+  const full = isLegacyForm(input) ? fromLegacyForm(input) : input;
+  return (await saveWorkflowSteps(db, cipher, userId, { kind: "event_type", id: eventTypeId }, null, full)).id;
+}
+
+export async function updateWorkflow(db: Database, userId: string, id: string, input: WorkflowForm | WorkflowInput, cipher?: Cipher): Promise<void> {
+  const row = await manageable(db, userId, id);
+  const scope = scopeOf(row)!;
+  const full = isLegacyForm(input) ? await mergeLegacy(db, id, input) : input;
+  await saveWorkflowSteps(db, cipher, userId, scope, id, full);
 }
 
 export async function setWorkflowEnabled(db: Database, userId: string, id: string, enabled: boolean): Promise<void> {
@@ -81,21 +258,23 @@ export async function deleteWorkflow(db: Database, userId: string, id: string): 
 }
 
 /** NTF-007: team workflows apply to every event type of the team (and managed copies). */
-export async function listTeamWorkflows(db: Database, userId: string, teamId: string): Promise<WorkflowRow[]> {
+export async function listTeamWorkflows(db: Database, userId: string, teamId: string): Promise<WorkflowView[]> {
   await requireTeamRole(db, userId, teamId, "admin");
-  return db.select().from(workflow).where(eq(workflow.teamId, teamId)).orderBy(asc(workflow.createdAt));
+  return withSteps(db, await db.select().from(workflow).where(eq(workflow.teamId, teamId)).orderBy(asc(workflow.createdAt)));
 }
 
-export async function createTeamWorkflow(db: Database, userId: string, teamId: string, input: WorkflowForm): Promise<string> {
+export async function createTeamWorkflow(db: Database, userId: string, teamId: string, input: WorkflowForm | WorkflowInput, cipher?: Cipher): Promise<string> {
   await requireTeamRole(db, userId, teamId, "admin");
-  const id = newId();
-  await db.insert(workflow).values({ id, ownerUserId: userId, teamId, ...input });
-  return id;
+  const full = isLegacyForm(input) ? fromLegacyForm(input) : input;
+  return (await saveWorkflowSteps(db, cipher, userId, { kind: "team", id: teamId }, null, full)).id;
 }
 
 /** Only this scope's workflows: guards update/delete against ids from another scope. */
-export async function workflowScope(db: Database, id: string): Promise<{ eventTypeId: string | null; teamId: string | null } | null> {
-  const [row] = await db.select({ eventTypeId: workflow.eventTypeId, teamId: workflow.teamId }).from(workflow).where(eq(workflow.id, id));
+export async function workflowScope(db: Database, id: string): Promise<{ eventTypeId: string | null; teamId: string | null; routingFormId: string | null } | null> {
+  const [row] = await db
+    .select({ eventTypeId: workflow.eventTypeId, teamId: workflow.teamId, routingFormId: workflow.routingFormId })
+    .from(workflow)
+    .where(eq(workflow.id, id));
   return row ?? null;
 }
 

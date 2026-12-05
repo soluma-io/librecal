@@ -1,144 +1,84 @@
-import { eq } from "drizzle-orm";
-import type { Database } from "@/db/client";
-import { workflow } from "@/db/schema";
-import { answerList, manageUrl, replyToFor } from "@/features/bookings/server/notifications";
-import { type BookingDetails, findBookingById } from "@/features/bookings/server/service";
-import { renderSubject, renderTemplate, type TemplateContext } from "@/features/workflows/render";
-import { prefers12Hour } from "@/lib/format";
+import { asc, eq } from "drizzle-orm";
+import { routingForm, routingFormResponse, workflow, workflowStep } from "@/db/schema";
+import { findBookingById } from "@/features/bookings/server/service";
+import { STEP_RUNNERS } from "@/features/workflows/steps";
+import type { StepDeps, StepSubject } from "@/features/workflows/steps/types";
 import { stableJobId } from "@/lib/jobs/job-id";
-import { type EmailRequest, workflowRunPayload } from "@/lib/jobs/queues";
-import { bookingPagePath } from "@/features/bookings/server/booking-path";
-import type { Cipher } from "@/lib/crypto/encryption";
-import { errorSummary, logger } from "@/lib/logger";
+import { workflowRunPayload } from "@/lib/jobs/queues";
+import { logger } from "@/lib/logger";
 
-export type WorkflowRunDeps = {
-  db: Database;
-  appUrl: string;
-  /** Opens the booker's sealed manage token for their cancel/reschedule links (NTF-005). */
-  cipher?: Cipher;
-  enqueueEmail(email: EmailRequest, jobId: string): Promise<void>;
-};
-
-type Links = { booker: Partial<TemplateContext>; host: Partial<TemplateContext> };
+export type WorkflowRunDeps = StepDeps;
 
 /**
- * Per-audience links (NTF-005): the booker gets working cancel/reschedule links (their manage
- * token, sealed on the booking); hosts get the dashboard; guests only the read-only page.
- */
-async function linksFor(deps: WorkflowRunDeps, details: BookingDetails): Promise<Links> {
-  const b = details.booking;
-  const dashboard = `${deps.appUrl}/bookings`;
-  const host = { bookingUrl: dashboard, cancelUrl: dashboard, rescheduleUrl: dashboard };
-  let token: string | null = null;
-  try {
-    token = b.manageTokenSealed && deps.cipher ? deps.cipher.decrypt(b.manageTokenSealed, b.id) : null;
-  } catch (error) {
-    logger.warn("workflow.token_unreadable", { bookingId: b.id, ...errorSummary(error) });
-  }
-  if (!token) return { booker: {}, host };
-  const manage = manageUrl(deps.appUrl, b.uid, token);
-  const policy = details.eventType;
-  const path = policy.disableRescheduling || b.recurringSeriesId ? null : await bookingPagePath(deps.db, b.eventTypeId, b.organizerId);
-  return {
-    booker: {
-      bookingUrl: manage,
-      cancelUrl: policy.disableCancelling ? "" : manage,
-      rescheduleUrl: path ? `${deps.appUrl}${path}?reschedule=${encodeURIComponent(b.uid)}&token=${encodeURIComponent(token)}` : "",
-    },
-    host,
-  };
-}
-
-/** `replyTo` (Soluma): the other party of the booking (see replyToFor). */
-type Recipient = { to: string; locale: string; timeZone: string; hour12: boolean; ctx: Partial<TemplateContext>; replyTo?: string };
-
-/**
- * Recipients with their own view of the booking: attendees see their own name and answers only
- * (seats never learn about each other, guests never see the booker's answers, EVT-012).
- */
-function recipientsFor(row: typeof workflow.$inferSelect, details: BookingDetails, links: Links): Recipient[] {
-  const seated = details.eventType.seatsPerSlot !== null;
-  const host = { locale: details.host.locale, timeZone: details.host.timeZone, hour12: details.host.timeFormat === 12 };
-  const people = details.attendees.filter((a) => !a.isGuest);
-  const hostCtx: Partial<TemplateContext> = {
-    ...links.host,
-    ...(seated && { attendeeName: people.map((a) => a.name).join(", "), attendeeEmail: "", answers: [] }),
-  };
-  // Host-side mail replies to the booker; seated events have no single booker, so no Reply-To there.
-  const booker = seated ? undefined : people[0];
-  if (row.recipient === "host") {
-    // Every host of a collective booking, each in their own settings (TEAM-004).
-    const hosts = details.hosts?.length ? details.hosts : [details.host];
-    return hosts.map((h) => ({ to: h.email, locale: h.locale, timeZone: h.timeZone, hour12: h.timeFormat === 12, ctx: hostCtx, ...replyToFor("host", h.email, details.host, booker) }));
-  }
-  // A fixed address is outside the booking: no tokenized links, no dashboard.
-  if (row.recipient === "address" && row.address)
-    return [{ to: row.address, ...host, ctx: { ...hostCtx, bookingUrl: "", cancelUrl: "", rescheduleUrl: "" }, ...replyToFor("host", row.address, details.host, booker) }];
-  return details.attendees.map((a) => ({
-    to: a.email,
-    ...replyToFor("attendee", a.email, details.host),
-    locale: a.locale,
-    timeZone: a.timeZone,
-    hour12: prefers12Hour(a.locale),
-    ctx: {
-      // Only the booker holds the manage token; seats have their own tokens (not sealed).
-      ...(!a.isGuest && !seated ? links.booker : {}),
-      attendeeName: a.isGuest ? a.email : a.name,
-      attendeeEmail: a.email,
-      answers: a.isGuest ? [] : seated ? answerList(details, a.responses) : answerList(details),
-    },
-  }));
-}
-
-/**
- * Runs one workflow step for one booking (NTF-005). Stale steps are dropped: the workflow was
- * disabled or deleted, the booking was cancelled (for non-cancellation triggers) or moved (its
- * start no longer matches), so reschedules and cancellations need no job bookkeeping.
+ * Runs one step of one workflow for one booking or form submission (NTF-005, NTF-011). Stale
+ * steps are dropped: the workflow was disabled or deleted, the booking was cancelled (for
+ * non-cancellation triggers) or moved (its start no longer matches), so reschedules and
+ * cancellations need no job bookkeeping. A step that finishes queues the next position, at once
+ * or delayed; the next job's id is derived from this job's, so a retry never schedules it twice.
  */
 export function createWorkflowRunHandler(deps: WorkflowRunDeps) {
   return async (jobs: { id: string; data: unknown }[]): Promise<void> => {
     for (const job of jobs) {
       const payload = workflowRunPayload.parse(job.data);
       const [row] = await deps.db.select().from(workflow).where(eq(workflow.id, payload.workflowId));
-      const details = await findBookingById(deps.db, payload.bookingId);
-      const wantsCancelled = row?.trigger === "booking_cancelled";
-      const stale =
-        !row ||
-        !row.enabled ||
-        !details ||
-        details.booking.startAt.getTime() !== payload.expectedStart ||
-        (wantsCancelled ? details.booking.status !== "cancelled" : details.booking.status !== "accepted");
-      if (stale) {
+      if (!row || !row.enabled) {
         logger.info("workflow.skipped_stale", { jobId: job.id });
         continue;
       }
-      const booker = details.attendees.find((a) => !a.isGuest) ?? details.attendees[0];
-      const ctx: TemplateContext = {
-        eventName: details.booking.title,
-        hostName: details.host.name,
-        attendeeName: booker?.name ?? "",
-        attendeeEmail: booker?.email ?? "",
-        start: details.booking.startAt.getTime(),
-        end: details.booking.endAt.getTime(),
-        location: details.booking.locationValue,
-        bookingUrl: manageUrl(deps.appUrl, details.booking.uid),
-        cancelUrl: "",
-        rescheduleUrl: "",
-        answers: answerList(details),
-      };
-      const links = await linksFor(deps, details);
-      for (const r of recipientsFor(row, details, links)) {
-        const prefs = { locale: r.locale, timeZone: r.timeZone, hour12: r.hour12 };
-        const mine = { ...ctx, ...r.ctx };
-        const email: EmailRequest = {
-          to: r.to,
-          ...(r.replyTo && { replyTo: r.replyTo }),
-          template: "workflow",
-          props: { subject: renderSubject(row.subject, mine, prefs), body: renderTemplate(row.body, mine, prefs), bookingUrl: mine.bookingUrl || manageUrl(deps.appUrl, details.booking.uid) },
-        };
-        await deps.enqueueEmail(email, stableJobId(`workflow-email:${job.id}:${r.to}`));
+      const steps = await deps.db.select().from(workflowStep).where(eq(workflowStep.workflowId, row.id)).orderBy(asc(workflowStep.position));
+      const step = steps.find((s) => s.position === payload.position);
+      if (!step) {
+        logger.info("workflow.skipped_stale", { jobId: job.id });
+        continue;
       }
-      logger.info("workflow.sent", { jobId: job.id, trigger: row.trigger });
+      // A chain that waited in a delay while the workflow was edited must not run the new step.
+      if (payload.position > 0 && payload.stepId !== undefined && payload.stepId !== step.id) {
+        logger.info("workflow.step_changed", { jobId: job.id });
+        continue;
+      }
+      const subject = await loadSubject(deps, payload, row.trigger);
+      if (!subject) {
+        logger.info("workflow.skipped_stale", { jobId: job.id });
+        continue;
+      }
+      const outcome = await STEP_RUNNERS[step.kind](step, subject, { jobId: job.id, workflow: row }, deps);
+      if (outcome.next === "stop") {
+        logger.info("workflow.stopped", { jobId: job.id, reason: outcome.reason });
+        continue;
+      }
+      const next = steps.find((s) => s.position === payload.position + 1);
+      if (!next) {
+        logger.info("workflow.sent", { jobId: job.id, trigger: row.trigger });
+        continue;
+      }
+      if (!deps.enqueueJob) {
+        logger.warn("workflow.chain_disabled", { jobId: job.id });
+        continue;
+      }
+      await deps.enqueueJob(
+        "workflowRun",
+        { ...payload, position: next.position, stepId: next.id },
+        { id: stableJobId(`${job.id}:next:${next.position}`), ...(outcome.next === "later" && { startAfter: new Date(outcome.at) }) },
+      );
+      logger.info("workflow.step_done", { jobId: job.id, position: payload.position });
     }
   };
+}
+
+async function loadSubject(deps: WorkflowRunDeps, payload: ReturnType<typeof workflowRunPayload.parse>, trigger: string): Promise<StepSubject | null> {
+  if (payload.bookingId !== undefined) {
+    const details = await findBookingById(deps.db, payload.bookingId);
+    const wantsCancelled = trigger === "booking_cancelled";
+    const stale =
+      !details ||
+      details.booking.startAt.getTime() !== payload.expectedStart ||
+      (wantsCancelled ? details.booking.status !== "cancelled" : details.booking.status !== "accepted");
+    return stale ? null : { kind: "booking", details };
+  }
+  const [found] = await deps.db
+    .select({ form: routingForm, response: routingFormResponse })
+    .from(routingFormResponse)
+    .innerJoin(routingForm, eq(routingForm.id, routingFormResponse.formId))
+    .where(eq(routingFormResponse.id, payload.responseId!));
+  return found ? { kind: "form", ...found } : null;
 }
