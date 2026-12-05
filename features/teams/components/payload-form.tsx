@@ -29,6 +29,8 @@ type Props = {
   submitAriaLabel?: string;
   /** Ask first (destructive actions): the submit button opens this dialog, which submits on confirm. */
   confirm?: { title: string; description: string; action: string };
+  /** Names the form so a button elsewhere (a sheet's footer, the top bar) submits it with `form=`; then it draws no button of its own. */
+  formId?: string;
 };
 
 /** A form that posts its state as the JSON `payload` field (see `parsePayload`), with feedback. */
@@ -41,12 +43,14 @@ export function PayloadForm({
   className,
   submitAriaLabel,
   confirm,
+  formId,
 }: Props) {
   const [state, formAction, pending] = useActionState(action, idle);
   const formRef = useRef<HTMLFormElement>(null);
   const errors = state.fieldErrors ?? {};
   return (
     <form
+      id={formId}
       ref={formRef}
       action={formAction}
       onSubmit={submitWithoutReset(formAction)}
@@ -55,7 +59,7 @@ export function PayloadForm({
       <input type="hidden" name="payload" value={JSON.stringify(payload)} />
       {children?.(errors)}
       <div className="flex flex-wrap items-center gap-3">
-        {confirm ? (
+        {formId ? null : confirm ? (
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button type="button" variant={variant} disabled={pending} aria-label={submitAriaLabel}>

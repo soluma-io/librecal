@@ -16,6 +16,7 @@ export function TeamForm({
   appUrl,
   submitLabel,
   stacked = false,
+  formId,
 }: {
   initial?: TeamValues;
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
@@ -23,14 +24,16 @@ export function TeamForm({
   submitLabel: string;
   /** One field per row (narrow cards). */
   stacked?: boolean;
+  /** Submitted by a button elsewhere (the sheet footer, the top bar) through `form=`. */
+  formId?: string;
 }) {
   const [values, setValues] = useState<TeamValues>(initial ?? { name: "", slug: "", logoUrl: "", brandColor: "" });
   const [slugTouched, setSlugTouched] = useState(Boolean(initial));
   const set = (patch: Partial<TeamValues>) => setValues((v) => ({ ...v, ...patch }));
   return (
-    <PayloadForm action={action} payload={values} submitLabel={submitLabel}>
+    <PayloadForm action={action} payload={values} submitLabel={submitLabel} formId={formId}>
       {(errors) => (
-        <div className={stacked ? "grid gap-4" : "grid gap-4 sm:grid-cols-2"}>
+        <div className={stacked ? "grid gap-4" : "grid max-w-[46rem] gap-4 medium:grid-cols-2"}>
           <FormField label="Team name" htmlFor="team-name" error={errors.name}>
             <Input
               id="team-name"
