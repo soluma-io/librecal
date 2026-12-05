@@ -5,8 +5,9 @@ import { assertValidDocument, buildOpenApi, type OpenApiFragment } from "./opena
 const info = { version: "1.2.3", serverUrl: "https://cal.test" };
 const item = z.object({ id: z.string() });
 
-// biome-ignore lint/suspicious/noExplicitAny: the document is inspected structurally
-const build = (paths: OpenApiFragment["paths"]) => buildOpenApi([{ tag: "T", paths }], info) as any;
+type Node = { [key: string]: Node } & Node[] & { name?: string; in?: string; required?: boolean; find: (fn: (p: { name: string }) => boolean) => Node };
+type Doc = { openapi: string; info: { version: string }; servers: { url: string }[]; paths: Record<string, Record<string, Node>> };
+const build = (paths: OpenApiFragment["paths"]) => buildOpenApi([{ tag: "T", paths }], info) as Doc;
 
 describe("buildOpenApi", () => {
   it("is OpenAPI 3.1.0 with the server and version", () => {
@@ -32,8 +33,7 @@ describe("buildOpenApi", () => {
       "/a": { post: { summary: "a", scope: null, body: z.object({ n: z.number() }), response: item, idempotent: "required", errors: [] } },
       "/b": { post: { summary: "b", scope: null, response: item, idempotent: "optional", errors: [] } },
     });
-    // biome-ignore lint/suspicious/noExplicitAny: structural inspection
-    const header = (path: string) => doc.paths[path].post.parameters.find((p: any) => p.name === "Idempotency-Key");
+    const header = (path: string) => doc.paths[path].post.parameters.find((p: { name: string }) => p.name === "Idempotency-Key");
     expect(header("/a").in).toBe("header");
     expect(header("/a").required).toBe(true);
     expect(header("/b").required).toBe(false);
