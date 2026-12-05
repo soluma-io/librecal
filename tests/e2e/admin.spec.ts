@@ -44,7 +44,7 @@ test.afterAll(async () => {
 test("members can't reach the admin area", async ({ browser }) => {
   member = await freshPage(browser);
   memberEmail = await signUpVerified(member, "Member Mo", "member");
-  await expect(member.getByRole("link", { name: "Administration" })).toHaveCount(0);
+  await expect(member.getByRole("link", { name: "Overview" })).toHaveCount(0);
   await member.goto("/admin/branding");
   await expect(member).toHaveURL(/\/dashboard$/);
 });
@@ -54,7 +54,7 @@ test("an admin sees the admin area", async ({ browser }) => {
   const email = await signUpVerified(admin, "Admin Ada", "admin");
   await execSql(`UPDATE "user" SET role = 'admin' WHERE email = $1`, [email]);
   await admin.reload();
-  await admin.getByRole("link", { name: "Administration" }).click();
+  await admin.getByRole("link", { name: "Overview" }).click();
   await expect(admin.getByRole("heading", { name: "Administration" })).toBeVisible();
   await expect(admin.getByText("Active administrators")).toBeVisible();
   await expectAccessible(admin);

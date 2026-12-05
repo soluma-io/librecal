@@ -1,91 +1,62 @@
 "use client";
 
-import { AppWindow, Calendar, CalendarCheck, Clock, House, Layers, Link as LinkIcon, Route, Settings, ShieldCheck, Users } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { NAV_ICONS } from "@/components/shell/nav-icons";
+import { useShell } from "@/components/shell/shell-provider";
 import { cn } from "@/lib/cn";
+import { isCurrent, isOpen, type NavNode, type NavSection } from "../nav";
 
-type NavItem = { href: string; label: string; icon: LucideIcon };
+type At = { pathname: string; search: URLSearchParams };
 
-const GROUPS: { label?: string; items: NavItem[] }[] = [
-  {
-    items: [
-      { href: "/dashboard", label: "Home", icon: House },
-      { href: "/bookings", label: "Bookings", icon: CalendarCheck },
-      { href: "/event-types", label: "Event types", icon: Layers },
-      { href: "/availability", label: "Availability", icon: Clock },
-    ],
-  },
-  {
-    label: "Team",
-    items: [
-      { href: "/teams", label: "Teams", icon: Users },
-      { href: "/routing-forms", label: "Routing forms", icon: Route },
-    ],
-  },
-  {
-    label: "Integrations",
-    items: [
-      { href: "/settings/calendars", label: "Calendars", icon: Calendar },
-      { href: "/settings/webhooks", label: "Webhooks", icon: LinkIcon },
-      { href: "/settings/apps", label: "Connected apps", icon: AppWindow },
-    ],
-  },
-];
-
-/** Instance administration (ADM-009, ADM-011): only shown to admins; the pages check the role too. */
-const ADMIN_GROUP = { label: "Instance", items: [{ href: "/admin", label: "Administration", icon: ShieldCheck }] };
-
-const SETTINGS: NavItem = { href: "/settings/profile", label: "Settings", icon: Settings };
-
-function NavLink({ item, pathname, badge }: { item: NavItem; pathname: string; badge?: number }) {
-  const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-  const Icon = item.icon;
+function Item({ node, at, child = false }: { node: NavNode; at: At; child?: boolean }) {
+  const { setNavOpen } = useShell();
+  const current = isCurrent(node, at);
+  const Icon = node.icon ? NAV_ICONS[node.icon] : null;
   return (
     <Link
-      href={item.href}
-      aria-current={active ? "page" : undefined}
+      href={node.href}
+      data-shell="nav-item"
+      aria-current={current ? "page" : undefined}
+      onClick={() => setNavOpen(false)}
       className={cn(
-        "flex h-10 items-center gap-3 rounded-md px-3 text-sm transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-        active
-          ? // Soluma: the webmail's selected-item marker, the Sunrise (--sol-rise) as a 3px strip down the
-            // item's left edge, full height, clipped by its corners.
-            "bg-sidebar-accent bg-[linear-gradient(0deg,#F03D6E_0%,#FF6A45_36%,#FFA640_70%,#FFD873_100%)] bg-[length:3px_100%] bg-no-repeat font-medium text-sidebar-accent-foreground"
-          : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
+        "flex h-[var(--shell-item)] items-center gap-2 rounded-md px-2 text-sm hover:bg-sidebar-accent/60",
+        child && "pl-8",
+        current && "bg-sidebar-accent font-semibold",
       )}
     >
-      <Icon className="size-[18px] shrink-0" strokeWidth={1.8} aria-hidden />
-      <span className="flex-1 truncate">{item.label}</span>
-      {badge ? (
-        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-highlight px-1.5 text-xs font-semibold text-highlight-foreground">
-          {badge}
-          <span className="sr-only"> awaiting confirmation</span>
+      {Icon && <Icon data-icon={node.icon} className="size-4 shrink-0 stroke-[1.75] text-muted-foreground" aria-hidden />}
+      <span className="flex-1 truncate">{node.label}</span>
+      {node.mark && <span className="text-xs text-muted-foreground">{node.mark}</span>}
+      {node.count !== undefined && (
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {node.count}
+          {node.countLabel && <span className="sr-only"> {node.countLabel}</span>}
         </span>
-      ) : null}
+      )}
+      {node.dot && <span role="img" aria-label={node.dot} className="size-1.5 shrink-0 rounded-full bg-attention" />}
     </Link>
   );
 }
 
-/** Grouped main navigation; `pending` puts a count on Bookings. */
-export function AppNav({ pending, isAdmin = false }: { pending: number; isAdmin?: boolean }) {
+/** The panel's places; a parent's children show only while it or one of them is current. */
+export function AppNav({ sections }: { sections: NavSection[] }) {
   const pathname = usePathname();
-  const groups = isAdmin ? [...GROUPS, ADMIN_GROUP] : GROUPS;
+  const search = useSearchParams();
+  const at = { pathname, search };
   return (
-    <nav aria-label="Main" className="flex flex-col gap-5">
-      {groups.map((group) => (
-        <div key={group.label ?? "main"} className="flex flex-col gap-0.5">
-          {group.label && <p className="mb-1.5 px-3 text-xs font-medium text-muted-foreground">{group.label}</p>}
-          {group.items.map((item) => (
-            <NavLink key={item.href} item={item} pathname={pathname} badge={item.href === "/bookings" ? pending : undefined} />
+    <div className="flex flex-col">
+      {sections.map((section) => (
+        <div key={section.label ?? "main"} className={cn("flex flex-col gap-px", section.label && "mt-3")}>
+          {section.label && <p className="flex h-7 items-center px-2 text-xs font-medium text-muted-foreground">{section.label}</p>}
+          {section.items.map((node) => (
+            <div key={node.href} className="flex flex-col gap-px">
+              <Item node={node} at={at} />
+              {isOpen(node, at) && node.children?.map((c) => <Item key={c.href} node={c} at={at} child />)}
+            </div>
           ))}
         </div>
       ))}
-    </nav>
+    </div>
   );
-}
-
-export function SettingsNavLink() {
-  const pathname = usePathname();
-  return <NavLink item={SETTINGS} pathname={pathname} />;
 }

@@ -10,8 +10,6 @@ const ALLOWED = new Set([
   "features/instance/components/email-form.tsx",
   "features/instance/components/theme-form.tsx",
   "features/teams/components/team-form.tsx",
-  // TEMPORARY: the gradient strip on the current nav item; Task 92 removes it and this line.
-  "features/dashboard/components/app-nav.tsx",
 ]);
 const HEX = /#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![0-9a-zA-Z])/;
 const walk = (dir: string): string[] =>
