@@ -45,7 +45,8 @@ async function checkPage(page: Page, href: string) {
   await expectNoSkeleton(page, href);
   const bar = page.locator("[data-shell=top-bar]");
   const glyph = bar.locator("[data-icon]");
-  if ((await glyph.count()) === 0) {
+  const config = (await bar.getAttribute("data-config-page")) !== null;
+  if ((await glyph.count()) === 0 && !config) {
     test.info().annotations.push({ type: "not yet on the system rules", description: href });
     expect(STRICT, `${href} has no rules-following top bar`).toBe(false);
     return;
@@ -54,15 +55,28 @@ async function checkPage(page: Page, href: string) {
   const [barBox, mainBox] = [await bar.boundingBox(), await page.locator("[data-shell=main]").boundingBox()];
   expect([barBox!.x, barBox!.width], `top bar not flush with the main view on ${href}`).toEqual([mainBox!.x, mainBox!.width]);
   const item = page.locator("[data-shell=panel] [aria-current=page]").first();
-  // S1: the top bar names the picked panel item, with its icon (a child borrows its parent's).
-  await expect(bar.locator("h1")).toHaveText((await item.innerText()).split("\n")[0].trim());
-  const itemIcon = await item.evaluate((el) => {
-    const own = el.querySelector("[data-icon]");
-    if (own) return own.getAttribute("data-icon");
-    // A child sits in its parent's wrapper, after the parent's own link.
-    return el.parentElement?.querySelector(":scope > a [data-icon]")?.getAttribute("data-icon") ?? null;
-  });
-  expect(await glyph.getAttribute("data-icon")).toBe(itemIcon);
+  const itemName = (await item.innerText()).split("\n")[0].trim();
+  if (config) {
+    // S13: a configuration page names the place with its path on the left and the title centred, no icon;
+    // it saves on change, so no Save button anywhere.
+    const title = bar.locator("h1");
+    await expect(title).toHaveText(itemName);
+    expect(await title.locator("svg").count(), `an icon in the centred title on ${href}`).toBe(0);
+    await expect(bar.getByRole("navigation", { name: "Path" }).locator("[aria-current=page]")).toHaveText(itemName);
+    const box = (await title.boundingBox())!;
+    expect(Math.abs(box.x + box.width / 2 - (barBox!.x + barBox!.width / 2)), `title not centred on ${href}`).toBeLessThan(2);
+    await expect(page.locator("[data-shell=main]").getByRole("button", { name: /^save/i })).toHaveCount(0);
+  } else {
+    // S1: the top bar names the picked panel item, with its icon (a child borrows its parent's).
+    await expect(bar.locator("h1")).toHaveText(itemName);
+    const itemIcon = await item.evaluate((el) => {
+      const own = el.querySelector("[data-icon]");
+      if (own) return own.getAttribute("data-icon");
+      // A child sits in its parent's wrapper, after the parent's own link.
+      return el.parentElement?.querySelector(":scope > a [data-icon]")?.getAttribute("data-icon") ?? null;
+    });
+    expect(await glyph.getAttribute("data-icon")).toBe(itemIcon);
+  }
   // S2: at most one primary in the top bar; no primary in the main view outside a form or a sheet.
   expect(await bar.locator("[data-slot=button][data-variant=default]").count()).toBeLessThanOrEqual(1);
   expect(await page.locator("[data-shell=main] [data-slot=button][data-variant=default]").evaluateAll(
@@ -116,7 +130,7 @@ test("one bar on a phone (390) on every place", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const href of hrefs) {
     await page.goto(href);
-    if ((await page.locator("[data-shell=top-bar] [data-icon]").count()) === 0) continue;
+    if ((await page.locator("[data-shell=top-bar] [data-icon], [data-shell=top-bar][data-config-page]").count()) === 0) continue;
     await expect(page.locator("header:visible")).toHaveCount(1);
     expect((await page.locator("[data-shell=top-bar]").boundingBox())!.height).toBe(49); // 48 + border
     // The hamburger is in the top bar itself: no other row sits above it.

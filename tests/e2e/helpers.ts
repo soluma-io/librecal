@@ -127,14 +127,24 @@ export async function waitForHydration(page: Page) {
   });
 }
 
+/**
+ * Waits until a configuration page (rule 13: no Save button, saving on change) has saved every
+ * change: nothing waiting or running, and no refused value.
+ */
+export async function expectSaved(page: Page) {
+  await expect(page.locator("main form[data-saving]")).toHaveCount(0);
+  await expect(page.locator("main form > [role=status]")).toHaveText("Saved.");
+}
+
 /** Sets username and time zone for a host. */
 export async function configureProfile(page: Page, username: string, timeZone: string) {
   await page.goto("/settings/profile");
   await waitForHydration(page);
   await page.getByLabel("Username").fill(username);
+  await expectSaved(page);
+  await page.getByRole("link", { name: "Region & time" }).click();
   await pickOption(page, page.getByLabel("Time zone"), timeZone.replaceAll("_", " "));
-  await page.getByRole("button", { name: "Save settings" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Settings saved." })).toBeVisible();
+  await expectSaved(page);
 }
 
 /** Creates an event type through the UI; returns its slug. */
