@@ -8,6 +8,198 @@ image and restart"; migrations run automatically (see
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-05
+
+A release for configuration pages, the booking page on phones and the Embed sheet, plus the
+backend of the next feature release (v0.8.0, member attributes and attribute routing). That
+backend is complete and tested; its screens follow in a later release.
+
+### Changed
+- Configuration pages take one layout: the path on the left of the top bar, a centred title,
+  centred icon tabs, one centred column, and saving as you change with errors at the field. That
+  covers Settings (Profile, Region & time, Appearance, Booking, Danger zone), Administration
+  Branding, Theme, Emails and Platform, and the team Settings tab.
+- The booking page on phones leads with the day strip and opens on the first bookable day.
+- The Email tab in the Embed sheet fits without overlap.
+
+### Fixed
+- A saved time zone stored under an older name (for example `Asia/Calcutta`) showed as empty; it
+  now shows as set.
+
+### Added
+Backend complete, through the REST API, booking links or webhooks; the screens follow in a later
+release:
+- **Member attributes**: attributes on team members with CSV import and export.
+- **Attribute routing**: routing form rules that pick hosts by attribute, with fallback hosts,
+  weights and queues.
+- **Managed event types filtered by attributes**: assign a managed event type only to the members
+  whose attributes match.
+- **Routing insights and preview**: figures on how routing form submissions were routed, and a
+  preview of where a given answer set would route.
+
+### For hosts: upgrading
+Pull `ghcr.io/soluma-io/librecal:0.2.1` and restart. Migration 0024 (member attributes) runs
+automatically on start; nothing has to be run by hand.
+
+## [0.2.0] - 2026-12-05
+
+The redesign release. LibreCal 0.2.0 keeps everything OpenCalendar 1.3.1 and LibreCal 0.1.1 do,
+gives every feature one place in a new dashboard shell and a new look, and ships the backend of
+the next five feature releases (team cover, round-robin fairness, team hours and limits,
+workflows and webhooks, team administration and the booking form). Those backends are complete
+and tested, and they are reachable through the REST API, booking links and webhooks today; most
+of their screens follow in later releases, as listed under "Added" below.
+
+**What changed from OpenCalendar 1.3.1, in short:** the name (LibreCal, since 0.1.0, with the
+image `ghcr.io/soluma-io/librecal`), the 0.1.x additions (REST API and connected apps, single
+sign-on, an own meeting server, neutral theme surfaces; see 0.1.0 below), this redesign, and the
+backend features below. Environment variable names, database and user names, the embed API, the
+webhook and email headers and the metric names are still OpenCalendar's, so an OpenCalendar
+installation switches by changing only the image.
+
+### Changed
+- A new look: warm off-white surfaces, dark ink, a warm gradient as the only accent, and one 13 px
+  text size throughout, in light and dark. Field edges and the focus ring meet WCAG 2.2 AA.
+- A new dashboard shell. A 256 px side panel lists every place, with booking tabs, schedules,
+  teams and routing forms under their section while you are in it, and Integrations and
+  Administration as groups. Its head holds the account menu: your booking page (copy, preview,
+  embed), settings, theme and sign out. A 48 px top bar names the place and carries the action
+  that opens a sheet plus a menu for the rest; tabs, filters and search sit in a row under it.
+  Sheets open on the right with their action, a menu and a keyboard shortcut in their footer.
+  Below 1100 px the panel opens from a menu button; on phones there is one bar.
+- Every feature has one place: booking actions in the booking's sheet; event types in one table
+  with team types; the event type editor as a full page with sections; schedules and the
+  troubleshooter under Availability; team tabs; webhooks and their deliveries; calendars and
+  connected apps; routing form tabs; settings as sections.
+- The booking page shows details and calendar side by side and a day strip on phones; the
+  profile, booking management and sign-in pages share one frame.
+- Nothing pulses while a page loads: the frame draws at once and the content area stays empty or
+  shows one quiet line.
+- The built-in theme is the new palette. Instances that chose a neutral base, colours or a radius
+  keep them.
+
+### Added
+Usable from the dashboard now:
+- **More webhook triggers**: booking reassigned, meeting started, out-of-office created, routing
+  form submitted without a booking, and routing form fallback hit; pick them in the webhook sheet.
+- **More workflow triggers**: booking requested, rejected, no-show updated, reassigned, and
+  routing form submitted (with or without a booking), in the workflow sheet.
+- **New booking question types**: address and multiple email addresses.
+
+Backend complete, through the REST API, booking links or webhooks; the screens follow in a later
+release:
+- **Team cover**: out-of-office entries that block slots, forward bookings to a colleague and let
+  round robin skip the away host; public holidays per country; reassigning a round-robin booking
+  to another host (`POST /api/v1/bookings/{uid}/reassign`, with emails, the calendar move and a
+  `BOOKING_REASSIGNED` webhook); keeping the same round-robin host on reschedule; team bookings for
+  team admins (`GET /api/v1/teams/{id}/bookings`) with admin cancel.
+- **Round-robin fairness**: host groups, priority-first ordering, weights on or off, a reset period
+  (rolling, day, week, month), counting by start or by booking time, no-shows counted or not,
+  credit for new hosts and a load-balancing threshold.
+- **Team hours and limits**: a common team schedule for every host of a team event type, booking
+  and duration limits across all of a person's or a team's event types, a cap on active bookings
+  per booker, opt-in selective collective hosts (`?hosts=` on the booking link), and two-factor
+  sign-in with an authenticator app and backup codes (with an instance setting to require it).
+- **Workflows and webhooks**: multi-step workflows with email, SMS, webhook, delay and filter
+  steps; SMS through Twilio or your own HTTP gateway, with STOP opt-out and daily caps (see the
+  SMS variables below); an `.ics` attachment, a sender name, duplicating and new variables for
+  workflow emails; custom headers and payload templates for webhooks.
+- **Team administration and the booking form**: team invites from a CSV file and invite links,
+  private teams, managed event types for every member with slug takeover, conditional booking
+  questions, email-domain rules and booker email verification, hiding the organizer's email, a
+  reschedule cutoff and a split first and last name.
+- **Insights**: booking figures (totals, over time, by event type, by member, busiest times,
+  cancellation reasons) as CSV downloads at `/api/insights/{kind}` for a signed-in person's own
+  bookings or, for team admins, the team's.
+
+### Removed
+- Loading skeletons (the pulsing grey blocks) on the booking page and in the email embed builder.
+
+### For hosts: upgrading
+
+An existing OpenCalendar or LibreCal installation upgrades in place: pull
+`ghcr.io/soluma-io/librecal:0.2.0` (or set `OPENCALENDAR_IMAGE` to it) and restart. Migrations
+0019 to 0023 run automatically when the web process starts (`MIGRATE_ON_START`, on by default);
+nothing has to be run by hand, and no data is moved or removed. Variable names, database and user
+names are those of OpenCalendar, so an OpenCalendar `.env` works unchanged. Every new setting is
+optional and off until you set it.
+
+### For hosts: what you set
+
+Everything is read at runtime from the environment (`.env` with docker compose); changing a value
+needs a restart, never a rebuild. Full reference: `.env.example` and
+[self-hosting](https://github.com/soluma-io/librecal/blob/main/docs/03-architecture/self-hosting.md#environment-variables).
+**New** marks a variable OpenCalendar 1.3.1 does not have, with the LibreCal version that added it.
+
+Required:
+- `DATABASE_URL`: Postgres connection URL (docker compose sets it from `POSTGRES_PASSWORD`).
+- `APP_URL`: public base URL, used in links, OAuth callbacks and calendar invitations.
+- `AUTH_SECRET`: 32 or more random characters (`openssl rand -base64 32`).
+- `ENCRYPTION_KEY`: 32 bytes, base64 (`openssl rand -base64 32`); encrypts stored credentials.
+- `SMTP_HOST`, `SMTP_FROM`: the mail server and the sender address.
+
+docker compose only: `POSTGRES_PASSWORD` (required), `OPENCALENDAR_IMAGE` (the image to run),
+`ENV_FILE`, `APP_BIND` (default `127.0.0.1`), `APP_PORT` (default `3000`), `MAILPIT_PORT`.
+
+Optional, by area:
+- Database and keys: `DATABASE_POOL_MAX` (20), `ENCRYPTION_KEY_PREVIOUS` (old key during
+  rotation), `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` (needed with several replicas).
+- Email: `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE` (false).
+- Instance: `SIGNUP_MODE` (`open`, `invite_only` or `disabled`; an admin can override it),
+  `WORKER_MODE` (`external` or `inline`), `MIGRATE_ON_START` (true), `LOG_LEVEL` (info),
+  `TRUSTED_PROXIES` (loopback and private ranges), `PORT` / `HOSTNAME` (3000 / 0.0.0.0),
+  `SOURCE_URL` (the source link in every footer; point it at your fork if you change the code).
+- Sign-in with Google or Microsoft (also their calendars and meetings): `GOOGLE_CLIENT_ID`,
+  `GOOGLE_CLIENT_SECRET`, `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT_ID`
+  (common).
+- Single sign-on through one OpenID Connect provider, **new in 0.1.0**: `OIDC_ISSUER`,
+  `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_NAME` (button label), `OIDC_SCOPES`
+  (`openid email profile`), `OIDC_ONLY` (false; true allows no other sign-in), `OIDC_CALDAV_URL`
+  (the provider's CalDAV server: each sign-in also connects the person's calendars there).
+- Accounts hook for the identity provider, **new in 0.1.0**: `SOLUMA_HOOK_SECRET` (32 or more
+  characters; lets the provider disable and enable an account; unset, the endpoints answer 404).
+- Video: `ZOOM_CLIENT_ID`, `ZOOM_CLIENT_SECRET`, `JITSI_BASE_URL` (https://meet.jit.si). Own
+  meeting server, **new in 0.1.0**: `MEETING_SERVER_URL`, `MEETING_SERVER_SECRET` (32 or more
+  characters), `MEETING_SERVER_NAME` (Video call).
+- SMS for workflow steps, **new in 0.2.0**: `SMS_PROVIDER` (`none`, `twilio` or `http`; default
+  `none`, SMS off). With `twilio`: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM`
+  or `TWILIO_MESSAGING_SERVICE_SID`. With `http` (your own gateway, which gets a JSON POST of
+  `{to, from, body}`): `SMS_HTTP_URL`, `SMS_HTTP_TOKEN`, `SMS_INBOUND_SECRET` (32 or more
+  characters; the gateway sends it with STOP replies), optional `SMS_HTTP_FROM`. Caps:
+  `SMS_PER_NUMBER_DAILY` (5), `SMS_DAILY_LIMIT` (500). The instance checks these at start and
+  names any that is missing.
+- Integrations: `ALLOW_PRIVATE_NETWORK_INTEGRATIONS` (false; CalDAV servers and ICS feeds on a
+  private network), `WEBHOOK_ALLOW_PRIVATE` (false; webhook and SMS gateway targets on a private
+  network or plain http), `CALENDAR_POLL_SECONDS` (300).
+- Booking pages and embeds: `CAPTCHA` (`off` or `altcha`, a self-hosted proof-of-work check),
+  `EMBED_ALLOWED_ORIGINS` (sites allowed to frame booking pages; empty means any, `none` means
+  none).
+- Monitoring: `METRICS_TOKEN` (16 or more characters; turns on `GET /api/metrics`).
+
+### For hosts: database migrations
+
+Each runs once, automatically, when the web process starts; each only adds tables, columns, types
+and indexes, with defaults that keep every existing event type, team and booking working as
+before.
+- **0019 team cover**: out-of-office entries (with an optional forward-to person), public holiday
+  settings per person, a history of booking reassignments, and the event type option to keep the
+  same host when a booking is rescheduled.
+- **0020 round-robin fairness**: round-robin host groups and the distribution options (ordering,
+  weights on or off, the reset period, the counting basis, whether no-shows count, credit for new
+  hosts, a maximum lead).
+- **0021 team hours and limits**: schedules owned by a team, booking and duration limits for a
+  person and for a team across all event types, a cap on active bookings per booker, opt-in
+  selective collective hosts, and two-factor sign-in (a `two_factor` table, a per-user flag and an
+  instance setting to require it).
+- **0022 workflows and webhooks**: multi-step workflows (email, SMS, webhook, delay and filter
+  steps), six new workflow triggers (booking requested, rejected, no-show updated, reassigned,
+  routing form submitted, submitted without a booking), routing-form workflows, SMS opt-outs, and
+  custom headers (stored encrypted) and payload templates for webhooks.
+- **0023 team admin and booking form**: team invite links, private teams, address and
+  multiple-email questions, conditional questions, first and last name for attendees, and the
+  event type options for email-domain rules, booker email verification, hiding the organizer's
+  email, a reschedule cutoff, a split name field and managed-slug takeover.
+
 ## [0.1.1] - 2026-12-04
 
 ### Fixed

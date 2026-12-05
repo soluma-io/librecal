@@ -149,6 +149,13 @@ with a readable error listing missing/invalid values.
 | `CALENDAR_POLL_SECONDS` | no | `300` | How often connected CalDAV calendars and ICS feeds are re-read (30–3600); Google/Microsoft at most every 2 minutes |
 | `ALLOW_PRIVATE_NETWORK_INTEGRATIONS` | no | `false` | Allow CalDAV servers / ICS feeds on private or loopback addresses (LAN Nextcloud) |
 | `METRICS_TOKEN` | no | | Enables `GET /api/metrics` (Prometheus text) for requests with `Authorization: Bearer <token>` (16+ chars) |
+| `SMS_PROVIDER` | no | `none` | SMS for workflow steps: `none`, `twilio` or `http` (your own gateway) |
+| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` | with `twilio` | | Twilio account; the token also verifies inbound STOP replies at `/api/sms/inbound/twilio` |
+| `TWILIO_FROM` / `TWILIO_MESSAGING_SERVICE_SID` | with `twilio` | `+14155550100` | Sender number in E.164, or a messaging service used instead |
+| `SMS_HTTP_URL` / `SMS_HTTP_TOKEN` | with `http` | `https://sms.example.com/send` | LibreCal POSTs JSON `{to, from, body}` with `Authorization: Bearer <token>` (https in production unless `WEBHOOK_ALLOW_PRIVATE`) |
+| `SMS_HTTP_FROM` | no | | Sender id or number passed to the gateway as `from` |
+| `SMS_INBOUND_SECRET` | with `http` | 32+ random characters | Bearer secret the gateway sends when it POSTs replies (STOP) to `/api/sms/inbound/http` |
+| `SMS_PER_NUMBER_DAILY` / `SMS_DAILY_LIMIT` | no | `5` / `500` | Most SMS per number per day, and in total per day |
 | `DATABASE_POOL_MAX` | no | `20` | Postgres connections per app process; keep replicas × this + worker below `max_connections` |
 | `SOURCE_URL` | no | `https://github.com/soluma-io/librecal` | Target of the "Source code" link in every page footer (AGPL-3.0 §13). **Point it at your fork if you modify LibreCal.** |
 | `PORT` / `HOSTNAME` | no | `3000` / `0.0.0.0` | Standalone server bind |

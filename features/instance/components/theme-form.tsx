@@ -1,18 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { ColorSetting, SelectSetting } from "@/components/config-fields";
+import { ConfigSection } from "@/components/config-page";
 import type { InstanceTheme, NeutralBase } from "@/db/schema";
-import { SettingsSection } from "@/features/settings/components/settings-section";
 import { cn } from "@/lib/cn";
 import type { ResolvedSettings } from "../defaults";
 import { saveThemeAction } from "../server/actions";
 import { contrastRatio, HEX_COLOR, readableForeground, TEXT_CONTRAST, UI_CONTRAST } from "../theme/contrast";
 import { textShade } from "../theme/css";
 import { ACCENT_TEXT, type Neutrals, neutralBase, neutralTokens, type Scheme } from "../theme/neutrals";
-import { AdminForm, ColorField, fieldsCardClass, SelectField } from "./admin-form";
+import { AdminConfigPage, useAdminSettings } from "./admin-form";
 
-/** globals.css's highlight, shown as the placeholder and used by the preview when the field is blank. */
-const DEFAULT_HIGHLIGHT = "#4f46e5";
+/** tokens.css's highlight, shown as the placeholder and used by the preview when the field is blank. */
+const DEFAULT_HIGHLIGHT = "#ff6a45";
 
 const NEUTRAL_OPTIONS = { default: "Slate (default)", gray: "Gray", zinc: "Zinc", neutral: "Neutral", stone: "Stone" };
 const RADIUS_OPTIONS = { default: "Default", "0rem": "Square", "0.375rem": "Small", "0.625rem": "Medium", "1rem": "Large" };
@@ -93,87 +93,76 @@ function Preview({ scheme, tokens, primary, highlight, radius }: { scheme: Schem
 
 export function ThemeForm({ settings }: { settings: Pick<ResolvedSettings, "theme" | "radius" | "defaultTheme"> }) {
   const { theme } = settings;
-  const savedNeutral = neutralBase(theme) === "slate" ? "default" : neutralBase(theme);
-  const [neutral, setNeutral] = useState<string>(savedNeutral);
-  const [colors, setColors] = useState<Colors>({
-    lightPrimary: theme.light?.primary ?? "",
-    lightHighlight: theme.light?.highlight ?? "",
-    lightBackground: theme.light?.background ?? "",
-    lightSurface: theme.light?.surface ?? "",
-    lightSidebar: theme.light?.sidebar ?? "",
-    darkPrimary: theme.dark?.primary ?? "",
-    darkHighlight: theme.dark?.highlight ?? "",
-    darkBackground: theme.dark?.background ?? "",
-    darkSurface: theme.dark?.surface ?? "",
-    darkSidebar: theme.dark?.sidebar ?? "",
-  });
-  const radius = settings.radius ?? "";
-  const current = formTheme(neutral, colors);
+  const form = useAdminSettings<Colors & { neutral: string; radius: string; defaultTheme: string }>(
+    {
+      neutral: neutralBase(theme) === "slate" ? "default" : neutralBase(theme),
+      lightPrimary: theme.light?.primary ?? "",
+      lightHighlight: theme.light?.highlight ?? "",
+      lightBackground: theme.light?.background ?? "",
+      lightSurface: theme.light?.surface ?? "",
+      lightSidebar: theme.light?.sidebar ?? "",
+      darkPrimary: theme.dark?.primary ?? "",
+      darkHighlight: theme.dark?.highlight ?? "",
+      darkBackground: theme.dark?.background ?? "",
+      darkSurface: theme.dark?.surface ?? "",
+      darkSidebar: theme.dark?.sidebar ?? "",
+      radius: settings.radius ?? "default",
+      defaultTheme: settings.defaultTheme,
+    },
+    saveThemeAction,
+  );
+  const colors = form.values;
+  const current = formTheme(form.values.neutral, colors);
   const tokens = { light: neutralTokens(current, "light"), dark: neutralTokens(current, "dark") };
+  const radius = form.values.radius === "default" ? "" : form.values.radius;
 
   // A blank field's placeholder is what applies: the base's color, a surface that follows the
   // background, or a sidebar that follows the surface. Light mode on the left, dark on the right.
-  const field = (scheme: Scheme, key: ColorKey, placeholder: string) => {
-    const name = `${scheme}${key}` as const;
-    return (
-      <ColorField
-        name={name}
-        label={`${key} (${scheme})`}
-        defaultValue={colors[name]}
-        placeholder={placeholder}
-        onValueChange={(value) => setColors((c) => ({ ...c, [name]: value }))}
-      />
-    );
-  };
+  const field = (scheme: Scheme, key: ColorKey, placeholder: string) => (
+    <ColorSetting form={form} name={`${scheme}${key}`} label={`${key} (${scheme})`} placeholder={placeholder} />
+  );
 
   return (
-    <AdminForm id="theme-settings" title="Theme" description="Surfaces, brand colors and shape for every page. Text colors are derived for readability." action={saveThemeAction}>
-      <SettingsSection
-        id="surfaces"
+    <AdminConfigPage title="Theme" form={form}>
+      <ConfigSection id="neutral-heading" title="Neutral base" description="The gray family for text, borders and muted areas (shadcn/ui's base colors).">
+        <SelectSetting form={form} name="neutral" label="Neutral base" options={NEUTRAL_OPTIONS} />
+      </ConfigSection>
+
+      <ConfigSection
+        id="surfaces-heading"
         title="Surfaces"
         description="Background colors the page; surface colors cards, menus and dialogs; sidebar colors the dashboard's side panel and its phone menu (blank: the surface color). Borders, muted areas and secondary text follow from them, tinted by the neutral base."
       >
-        <div className={fieldsCardClass}>
-          <SelectField
-            name="neutral"
-            label="Neutral base"
-            defaultValue={savedNeutral}
-            options={NEUTRAL_OPTIONS}
-            hint="The gray family for text, borders and muted areas (shadcn/ui's base colors)."
-            onValueChange={setNeutral}
-          />
-          <div className="grid gap-4 sm:grid-cols-2">
-            {field("light", "Background", tokens.light.background)}
-            {field("dark", "Background", tokens.dark.background)}
-            {field("light", "Surface", tokens.light.card)}
-            {field("dark", "Surface", tokens.dark.card)}
-            {field("light", "Sidebar", tokens.light.sidebar)}
-            {field("dark", "Sidebar", tokens.dark.sidebar)}
-          </div>
+        <div className="grid gap-4 medium:grid-cols-2">
+          {field("light", "Background", tokens.light.background)}
+          {field("dark", "Background", tokens.dark.background)}
+          {field("light", "Surface", tokens.light.card)}
+          {field("dark", "Surface", tokens.dark.card)}
+          {field("light", "Sidebar", tokens.light.sidebar)}
+          {field("dark", "Sidebar", tokens.dark.sidebar)}
         </div>
-      </SettingsSection>
+      </ConfigSection>
 
-      <SettingsSection id="colors" title="Colors" description="Primary colors buttons and focus rings; highlight colors badges, links and progress. Team and embed brand colors still win on their booking pages.">
-        <div className={fieldsCardClass}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {field("light", "Primary", tokens.light.primary)}
-            {field("dark", "Primary", tokens.dark.primary)}
-            {field("light", "Highlight", DEFAULT_HIGHLIGHT)}
-            {field("dark", "Highlight", DEFAULT_HIGHLIGHT)}
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Preview scheme="light" tokens={tokens.light} primary={colors.lightPrimary} highlight={colors.lightHighlight} radius={radius} />
-            <Preview scheme="dark" tokens={tokens.dark} primary={colors.darkPrimary} highlight={colors.darkHighlight} radius={radius} />
-          </div>
+      <ConfigSection id="colors-heading" title="Colors" description="Primary colors buttons and focus rings; highlight colors badges, links and progress. Team and embed brand colors still win on their booking pages.">
+        <div className="grid gap-4 medium:grid-cols-2">
+          {field("light", "Primary", tokens.light.primary)}
+          {field("dark", "Primary", tokens.dark.primary)}
+          {field("light", "Highlight", DEFAULT_HIGHLIGHT)}
+          {field("dark", "Highlight", DEFAULT_HIGHLIGHT)}
         </div>
-      </SettingsSection>
+        <div className="grid gap-3 medium:grid-cols-2">
+          <Preview scheme="light" tokens={tokens.light} primary={colors.lightPrimary} highlight={colors.lightHighlight} radius={radius} />
+          <Preview scheme="dark" tokens={tokens.dark} primary={colors.darkPrimary} highlight={colors.darkHighlight} radius={radius} />
+        </div>
+      </ConfigSection>
 
-      <SettingsSection id="shape" title="Shape and mode" description="Corner rounding, and the color mode for visitors who haven't picked one. Signed-in users' own choice wins.">
-        <div className={cn(fieldsCardClass, "grid gap-4 sm:grid-cols-2")}>
-          <SelectField name="radius" label="Corner radius" defaultValue={settings.radius ?? "default"} options={RADIUS_OPTIONS} />
-          <SelectField name="defaultTheme" label="Default color mode" defaultValue={settings.defaultTheme} options={THEME_OPTIONS} />
-        </div>
-      </SettingsSection>
-    </AdminForm>
+      <ConfigSection id="radius-heading" title="Corner radius" description="How round buttons, fields and cards are.">
+        <SelectSetting form={form} name="radius" label="Corner radius" options={RADIUS_OPTIONS} />
+      </ConfigSection>
+
+      <ConfigSection id="mode-heading" title="Default color mode" description="For visitors who haven't picked one. Signed-in users' own choice wins.">
+        <SelectSetting form={form} name="defaultTheme" label="Default color mode" options={THEME_OPTIONS} />
+      </ConfigSection>
+    </AdminConfigPage>
   );
 }

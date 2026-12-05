@@ -7,17 +7,17 @@ import { contrastRatio, relativeLuminance, TEXT_CONTRAST, UI_CONTRAST } from "./
 import { textShade } from "./css";
 import { ACCENT_TEXT, customizesNeutrals, NEUTRAL_BASES, neutralTokens, type Scheme, SCHEMES, unreadableSurfaces } from "./neutrals";
 
-/** The custom properties of one rule in app/globals.css, by the rule's selector. */
-function globalsTokens(selector: string): Record<string, string> {
-  const css = readFileSync(fileURLToPath(new URL("../../../app/globals.css", import.meta.url)), "utf8");
+/** The custom properties of one rule in app/tokens.css, by the rule's selector. */
+function tokenValues(selector: string): Record<string, string> {
+  const css = readFileSync(fileURLToPath(new URL("../../../app/tokens.css", import.meta.url)), "utf8");
   const body = css.split(`${selector} {`)[1].split("}")[0];
   return Object.fromEntries([...body.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]));
 }
 
 describe("neutral bases", () => {
-  it("leave the built-in slate look of app/globals.css as it is", () => {
+  it("leave the built-in look of app/tokens.css as it is", () => {
     for (const [scheme, selector] of [["light", ":root,\n.light"], ["dark", ".dark"]] as const) {
-      const css = globalsTokens(selector);
+      const css = tokenValues(selector);
       expect(neutralTokens({}, scheme)).toEqual({
         background: css.background,
         card: css.card,
@@ -27,22 +27,14 @@ describe("neutral bases", () => {
         foreground: css.foreground,
         mutedForeground: css["muted-foreground"],
         primary: css.primary,
-        sidebar: css.card,
-        sidebarAccent: css.muted,
-        sidebarBorder: css.border,
+        sidebar: css.sidebar,
+        sidebarAccent: css["sidebar-accent"],
+        sidebarBorder: css["sidebar-border"],
       });
       expect(ACCENT_TEXT[scheme]).toEqual({ destructive: css.destructive, success: css.success, highlightText: css["highlight-text"] });
-      // The tokens the stylesheet fills from these: popovers are cards, secondary and accent are muted.
-      expect([css.popover, css.secondary, css.accent]).toEqual([css.card, css.muted, css.muted]);
+      // The stylesheet draws secondary like accent, and the sidebar's active item with the same fill.
+      expect([css.secondary, css["sidebar-accent"]]).toEqual([css.accent, css.accent]);
     }
-    // Without a sidebar color, the sidebar is drawn with the card tokens, in either scheme.
-    expect(globalsTokens(":root,\n.light,\n.dark")).toEqual({
-      sidebar: "var(--card)",
-      "sidebar-foreground": "var(--card-foreground)",
-      "sidebar-accent": "var(--muted)",
-      "sidebar-accent-foreground": "var(--foreground)",
-      "sidebar-border": "var(--border)",
-    });
   });
 
   it("use their Tailwind scale", () => {
@@ -91,7 +83,7 @@ describe("custom surfaces", () => {
 
   it("use an exact surface color when one is given", () => {
     expect(neutralTokens({ light: { background: "#fffdf8", surface: "#f6f0e6" } }, "light")).toMatchObject({ background: "#fffdf8", card: "#f6f0e6" });
-    expect(neutralTokens({ dark: { surface: "#2a2b2f" } }, "dark")).toMatchObject({ background: "#0b0f17", card: "#2a2b2f" });
+    expect(neutralTokens({ dark: { surface: "#2a2b2f" } }, "dark")).toMatchObject({ background: "#131416", card: "#2a2b2f" });
   });
 
   it("ignore anything that is not #rrggbb", () => {

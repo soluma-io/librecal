@@ -1,0 +1,45 @@
+import type { LucideIcon } from "lucide-react";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { SheetClose } from "@/components/shell/sheet-close";
+import { cn } from "@/lib/cn";
+
+/**
+ * The sheet: 400 px beside the page at wide, over it with a scrim at medium, full screen on phones.
+ * Head: an icon tile, the title, a close. Its action lives in the footer bar, never in the body.
+ */
+export function ShellSheet({ icon: Icon, title, closeHref, defaultOpen, footer, children }: {
+  icon: LucideIcon; title: string; closeHref: string; defaultOpen?: boolean;
+  footer?: { action: ReactNode; menu?: ReactNode }; children: ReactNode;
+}) {
+  return (
+    <>
+      {!defaultOpen && (
+        <Link href={closeHref} scroll={false} aria-hidden tabIndex={-1} className="fixed inset-0 z-30 hidden bg-black/40 medium:block wide:hidden" />
+      )}
+      <aside
+        data-shell="sheet"
+        aria-label={title}
+        className={cn(
+          "fixed inset-y-0 right-0 z-40 flex w-full flex-col bg-background medium:w-[var(--shell-sheet)] medium:border-l medium:border-border medium:shadow-lg wide:z-10 wide:shadow-none",
+          defaultOpen && "hidden wide:flex",
+        )}
+      >
+        <div data-shell="sheet-head" className="flex h-[var(--shell-bar)] shrink-0 items-center gap-2 border-b border-border bg-background px-3">
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted">
+            <Icon className="size-3.5" aria-hidden />
+          </span>
+          <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
+          <SheetClose closeHref={closeHref} />
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
+        {footer && (
+          <div data-shell="sheet-foot" className="flex h-[var(--shell-bar)] shrink-0 items-center justify-end gap-2 border-t border-border bg-background px-3">
+            {footer.menu}
+            {footer.action}
+          </div>
+        )}
+      </aside>
+    </>
+  );
+}

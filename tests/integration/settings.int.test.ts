@@ -61,6 +61,17 @@ describe("profile settings service (ADM-005)", () => {
     expect(await updateProfile(db, "u2", { ...input, username: "ada" })).toEqual({ ok: false, error: "USERNAME_TAKEN" });
   });
 
+  it("saves one setting and leaves the others as they were", async () => {
+    await updateProfile(db, "u2", input);
+    expect(await updateProfile(db, "u2", { theme: "dark" })).toEqual({ ok: true });
+    expect(await updateProfile(db, "u2", { weekStart: 1 })).toEqual({ ok: true });
+    expect(await getProfile(db, "u2")).toMatchObject({ ...input, theme: "dark", weekStart: 1 });
+    // A first save of a switch, before any other setting was saved.
+    expect(await updateProfile(db, "u1", { allowDynamicGroup: true })).toEqual({ ok: true });
+    expect(await getProfile(db, "u1")).toMatchObject({ name: "Ada", username: "ada", theme: "system", allowDynamicGroup: true });
+    expect(await updateProfile(db, "u2", { username: "ada" })).toEqual({ ok: false, error: "USERNAME_TAKEN" });
+  });
+
   it("returns null for an unknown user", async () => {
     expect(await getProfile(db, "missing")).toBeNull();
   });

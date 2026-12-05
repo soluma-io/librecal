@@ -3,7 +3,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Toggle } from "@/components/ui/toggle";
 import { formatDate, type LocalDate, wallToUtc } from "@/lib/availability/tz";
 import { cn } from "@/lib/cn";
@@ -52,7 +51,8 @@ export function EmailSlotPicker(props: EmailSlotPickerProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7" role="group" aria-label="Days">
+      {/* Two rows of four in the sheet; one row of seven only where each day has room for its label. */}
+      <div className="grid grid-cols-4 gap-1.5 @2xl/email:grid-cols-7" role="group" aria-label="Days">
         {days.map((day) => {
           const key = formatDate(day);
           const count = slotsByDay.get(key)?.length ?? 0;
@@ -66,7 +66,7 @@ export function EmailSlotPicker(props: EmailSlotPickerProps) {
               disabled={!loading && count === 0}
               onClick={() => onActiveDay(key)}
               className={cn(
-                "flex flex-col items-center rounded-md border border-border px-1 py-1.5 text-xs outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
+                "flex min-w-0 flex-col items-center rounded-md border border-border px-1 py-1.5 text-xs whitespace-nowrap outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
                 active ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted",
               )}
             >
@@ -87,15 +87,13 @@ export function EmailSlotPicker(props: EmailSlotPickerProps) {
           </AlertDescription>
         </Alert>
       ) : loading && daySlots.length === 0 ? (
-        <div className="flex flex-wrap gap-2" aria-busy="true" aria-label="Loading available times">
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-8 w-16" />
-          ))}
-        </div>
+        <p className="text-sm text-muted-foreground" aria-busy="true">
+          Loading available times…
+        </p>
       ) : daySlots.length === 0 ? (
         <p className="text-sm text-muted-foreground">No free times this week. Try the next week.</p>
       ) : (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Available times">
+        <div className="grid grid-cols-3 gap-2 @xl/email:grid-cols-4" role="group" aria-label="Available times">
           {daySlots.map((slot) => {
             const pressed = selected.includes(slot);
             return (
@@ -106,7 +104,7 @@ export function EmailSlotPicker(props: EmailSlotPickerProps) {
                 pressed={pressed}
                 disabled={!pressed && full}
                 onPressedChange={() => onToggle(slot)}
-                className="rounded-md tabular-nums data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                className="w-full rounded-md tabular-nums data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
               >
                 {formatTime(Date.parse(slot), prefs)}
               </Toggle>

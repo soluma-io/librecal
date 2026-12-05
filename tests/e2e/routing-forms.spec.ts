@@ -17,6 +17,7 @@ test("routing form: rule to a prefilled booking page, fallback message, headless
   await configureProfile(page, username, "UTC");
   await createEventType(page, "Sales demo", { minNotice: "0" });
   await page.getByRole("link", { name: "Sales demo", exact: true }).click();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Booking questions" }).click();
   await page.getByRole("button", { name: "Add question" }).click();
   await page.getByLabel("Question", { exact: true }).fill("Company");
   await page.getByLabel("Identifier").fill("company");
@@ -37,7 +38,7 @@ test("routing form: rule to a prefilled booking page, fallback message, headless
   await pickOption(page, page.locator("#rule-0-action-event"), "Sales demo (/sales-demo)");
   await pickOption(page, page.locator("#fallback-kind"), "A custom message");
   await page.locator("#fallback-message").fill("Thanks! We will email you.");
-  await page.getByRole("button", { name: "Save routing form" }).click();
+  await page.getByRole("button", { name: "Create form" }).click();
   await expect(page).toHaveURL(/\/routing-forms\/(?!new$)[^/]+$/);
   const formId = new URL(page.url()).pathname.split("/").at(-1)!;
   await expectAccessible(page);
@@ -73,15 +74,41 @@ test("routing form: rule to a prefilled booking page, fallback message, headless
   await visitor.goto(`/forms/${formId}/route?company=acme%20inc`);
   await expect(visitor).toHaveURL(new RegExp(`/${username}/sales-demo\\?`));
 
-  // Responses and CSV (RTE-005)
+  // Responses tab and CSV (RTE-005): the old responses address lands on the tab.
   await page.goto(`/routing-forms/${formId}/responses`);
+  await expect(page).toHaveURL(new RegExp(`/routing-forms/${formId}\\?tab=responses`));
   await expect(page.getByText("ACME Corp")).toBeVisible();
   await expect(page.getByText("Globex")).toBeVisible();
+  await expect(page.getByText("Rule 1").first()).toBeVisible();
   await expectAccessible(page);
   const csv = await page.request.get(`/api/routing-forms/${formId}/responses`);
   expect(csv.headers()["content-type"]).toContain("text/csv");
   const body = await csv.text();
   expect(body).toContain("ACME Corp");
   expect(body).toContain("fallback");
+
+  // The form page: top bar names the form, tabs carry counts, Share offers the three ways to use it.
+  await expect(page.locator("[data-shell=top-bar] h1")).toHaveText("Qualify");
+  await expect(page.getByRole("link", { name: /^Questions 1$/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Rules 1$/ })).toBeVisible();
+  await page.getByRole("link", { name: /^Rules/ }).click();
+  await expect(page.locator("#rule-0-c0-value")).toHaveValue("acme");
+  await page.getByRole("link", { name: "Share" }).click();
+  await expect(page.getByText(`/forms/${formId}/route?company=value`)).toBeVisible();
+  await page.getByRole("link", { name: "Get code" }).click();
+  await expect(page).toHaveURL(/embed=form/);
+  await page.keyboard.press("Escape");
+  await expect(page).not.toHaveURL(/embed=/);
+  await expectAccessible(page);
+
+  // The ⋮: Download CSV, Accepting responses (closes the public form), Delete form.
+  await page.getByRole("button", { name: "More actions", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Download CSV" })).toBeVisible();
+  await page.getByRole("menuitemcheckbox", { name: "Accepting responses" }).click();
+  await expect(page.locator("[data-shell=top-bar]")).toContainText("Not accepting");
+  await page.getByRole("button", { name: "More actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Delete form" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete form" }).click();
+  await expect(page).toHaveURL(/\/routing-forms$/);
   await visitor.context().close();
 });

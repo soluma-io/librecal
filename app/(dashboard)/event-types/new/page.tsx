@@ -1,9 +1,16 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { PAGE_CLASS, PageHeader } from "@/components/page-header";
-import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/components/page-header";
+import { ShellView } from "@/components/shell/shell-view";
 import { getDb } from "@/db/client";
-import { EventTypeFormView } from "@/features/event-types/components/event-type-form";
+import { SectionLayout } from "@/components/section-layout";
+import { editorSections } from "@/features/event-types/components/editor-sections";
+import {
+  EditorProvider,
+  EventTypeFormView,
+  SaveButton,
+  SectionNav,
+  UnsavedStatus,
+} from "@/features/event-types/components/event-type-form";
 import { DEFAULT_EVENT_TYPE } from "@/features/event-types/schemas";
 import { createEventTypeAction } from "@/features/event-types/server/actions";
 import { listConnections } from "@/features/calendars/server/connections";
@@ -28,16 +35,20 @@ export default async function NewEventTypePage() {
   const db = getDb();
   await ensureDefaultSchedule(db, user.id, user.timeZone ?? "UTC");
   const [schedules, calendars] = await Promise.all([listSchedules(db, user.id), calendarProps(user.id)]);
+  const sections = editorSections({ team: false, isNew: true });
   return (
-    <div className={PAGE_CLASS}>
-      <div className="flex flex-col gap-2">
-        <Link href="/event-types" className="w-fit text-sm text-muted-foreground underline-offset-4 hover:underline">
-          ← Event types
-        </Link>
-        <PageHeader title="New event type" description="A meeting people can book, like a 30-minute intro call." />
-      </div>
-      <Card className="max-w-3xl">
-        <CardContent>
+    <EditorProvider>
+      <ShellView>
+        <PageHeader
+          className="-mb-4"
+          icon="event-types"
+          title="Event types"
+          crumbs={[{ label: "New event type" }]}
+          status={<UnsavedStatus />}
+          actions={<SaveButton isNew />}
+        />
+        {/* A new event type shows every section in one scroll; the list jumps to them. */}
+        <SectionLayout nav={<SectionNav sections={sections} current={null} basePath="/event-types/new" counts={{}} />}>
           <EventTypeFormView
             meetingServerName={getEnv().meetingServer?.name ?? null}
             initial={getEnv().meetingServer ? { ...DEFAULT_EVENT_TYPE, locations: [{ kind: "meeting_server", value: null }] } : DEFAULT_EVENT_TYPE}
@@ -47,9 +58,10 @@ export default async function NewEventTypePage() {
             {...calendars}
             calendarSettings={{ conflictCalendarIds: [], destinationCalendarId: null }}
             action={createEventTypeAction}
+            section={null}
           />
-        </CardContent>
-      </Card>
-    </div>
+        </SectionLayout>
+      </ShellView>
+    </EditorProvider>
   );
 }

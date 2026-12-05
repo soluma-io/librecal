@@ -1,0 +1,258 @@
+"use client";
+
+import { RotateCcw } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
+import { FieldDescription, FieldError } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/cn";
+import type { Autosave } from "@/lib/use-autosave";
+
+/**
+ * Controls for a configuration page (rule 13), each bound to one field of a page's useAutosave:
+ * a text field saves half a second after typing stops (and on leaving it), a select or a switch
+ * at once. A refused save shows its error under the field and keeps the value in it.
+ */
+type Values = Record<string, unknown>;
+type Bound<V extends Values> = { form: Autosave<V>; name: keyof V & string };
+
+/** 32 high (40 on a phone) and the column's width. */
+export const CONFIG_FIELD_CLASS = "h-8 w-full rounded-md max-medium:h-10";
+
+const describedBy = (name: string, error?: string, hint?: ReactNode) =>
+  error ? `${name}-error` : hint ? `${name}-hint` : undefined;
+
+/** The small label above, the control, then its hint or its error. */
+export function ConfigField({ name, label, hint, error, children }: {
+  name: string; label: string; hint?: ReactNode; error?: string; children: ReactNode;
+}) {
+  return (
+    <div data-invalid={error ? true : undefined} className="flex min-w-0 flex-col gap-1.5">
+      <label htmlFor={name} className="text-xs text-muted-foreground">{label}</label>
+      {children}
+      {hint && !error && <FieldDescription id={`${name}-hint`} className="text-xs">{hint}</FieldDescription>}
+      {error && <FieldError id={`${name}-error`} className="text-xs">{error}</FieldError>}
+    </div>
+  );
+}
+
+export function TextSetting<V extends Values>({ form, name, label, hint, multiline, prefix, ...input }: Bound<V> & {
+  label: string; hint?: ReactNode; multiline?: boolean; placeholder?: string; maxLength?: number; required?: boolean;
+  /** Text before the field, inside its frame (a host before a username). */
+  prefix?: string;
+  autoComplete?: string;
+  spellCheck?: boolean;
+}) {
+  const error = form.errors[name];
+  const common = {
+    id: name,
+    name,
+    value: String(form.values[name] ?? ""),
+    onChange: (e: { target: { value: string } }) => form.set(name, e.target.value as V[typeof name], { debounce: true }),
+    onBlur: () => form.flush(name),
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": describedBy(name, error, hint),
+    ...input,
+  };
+  return (
+    <ConfigField name={name} label={label} hint={hint} error={error}>
+      {multiline ? (
+        <Textarea rows={3} {...common} />
+      ) : prefix ? (
+        <div className="flex h-8 min-w-0 items-stretch rounded-md border border-input focus-within:border-foreground has-aria-invalid:border-destructive max-medium:h-10">
+          <span className="flex max-w-[55%] shrink-0 items-center truncate border-r border-input px-3 text-sm text-muted-foreground">{prefix}</span>
+          <Input {...common} className="h-full rounded-l-none border-0 focus-visible:border-0 aria-invalid:ring-0" />
+        </div>
+      ) : (
+        <Input {...common} className={CONFIG_FIELD_CLASS} />
+      )}
+    </ConfigField>
+  );
+}
+
+export function SelectSetting<V extends Values>({ form, name, label, hint, options, onPick }: Bound<V> & {
+  label: string; hint?: ReactNode;
+  /** Pairs keep their order; a record's integer-like keys would sort first. */
+  options: Record<string, string> | readonly (readonly [string, string])[];
+  onPick?: (value: string) => void;
+}) {
+  const error = form.errors[name];
+  const entries = Array.isArray(options) ? options : Object.entries(options);
+  const value = form.values[name];
+  return (
+    <ConfigField name={name} label={label} hint={hint} error={error}>
+      <Select
+        value={String(value)}
+        onValueChange={(next) => {
+          onPick?.(next);
+          // A number field (week start) keeps its type.
+          form.set(name, (typeof value === "number" ? Number(next) : next) as V[typeof name]);
+        }}
+      >
+        <SelectTrigger
+          id={name}
+          className={cn(CONFIG_FIELD_CLASS, "data-[size=default]:h-8 max-medium:data-[size=default]:h-10")}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(name, error, hint)}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {entries.map(([v, l]) => (
+            <SelectItem key={v} value={v}>{l}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </ConfigField>
+  );
+}
+
+export function ComboboxSetting<V extends Values>({ form, name, label, hint, options, searchPlaceholder, emptyText, className, children }: Bound<V> & {
+  label: string; hint?: ReactNode; options: readonly ComboboxOption[]; searchPlaceholder: string; emptyText: string; className?: string;
+  /** Drawn over the field's end (the time zone's clock). */
+  children?: ReactNode;
+}) {
+  const error = form.errors[name];
+  return (
+    <ConfigField name={name} label={label} hint={hint} error={error}>
+      <div className="relative">
+        <Combobox
+          id={name}
+          options={options}
+          value={String(form.values[name])}
+          onValueChange={(v) => form.set(name, v as V[typeof name])}
+          searchPlaceholder={searchPlaceholder}
+          emptyText={emptyText}
+          className={cn(CONFIG_FIELD_CLASS, className)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(name, error, hint)}
+        />
+        {children}
+      </div>
+    </ConfigField>
+  );
+}
+
+/** On/off settings that belong together: one bordered list (the page's only box). */
+export function SwitchList({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col divide-y divide-border rounded-lg border border-border">{children}</div>;
+}
+
+/** A row: title, description, the switch at the end; its error under the description. */
+export function SwitchSetting<V extends Values>({ form, name, title, description, onPick }: Bound<V> & {
+  title: string; description?: ReactNode; onPick?: (checked: boolean) => void;
+}) {
+  const error = form.errors[name];
+  return (
+    <div data-invalid={error ? true : undefined} className="flex min-h-14 items-center gap-3 px-3 py-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <label htmlFor={name} className="text-sm font-medium">{title}</label>
+        {description && <span id={`${name}-hint`} className="text-xs text-muted-foreground">{description}</span>}
+        {error && <FieldError id={`${name}-error`} className="text-xs">{error}</FieldError>}
+      </div>
+      <Switch
+        id={name}
+        checked={Boolean(form.values[name])}
+        onCheckedChange={(checked) => {
+          onPick?.(checked);
+          form.set(name, checked as V[typeof name]);
+        }}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(name, error, description)}
+      />
+    </div>
+  );
+}
+
+/**
+ * A colour: a picker and a hex field (blank is the built-in default, shown as the placeholder).
+ * The picker saves at once; the hex field like any text.
+ */
+export function ColorSetting<V extends Values>({ form, name, label, placeholder, blank, hint }: Bound<V> & {
+  label: string; placeholder: string; hint?: ReactNode;
+  /** What a blank field shows; the placeholder colour is the default by default. */
+  blank?: string;
+}) {
+  const error = form.errors[name];
+  const value = String(form.values[name] ?? "");
+  const valid = /^#[0-9a-f]{6}$/i.test(value);
+  return (
+    <ConfigField name={name} label={label} hint={hint} error={error}>
+      <div className="flex items-center gap-2">
+        <input
+          type="color"
+          aria-label={`${label} picker`}
+          value={valid ? value.toLowerCase() : /^#[0-9a-f]{6}$/i.test(placeholder) ? placeholder.toLowerCase() : "#000000"}
+          onChange={(e) => form.set(name, e.target.value as V[typeof name], { debounce: true })}
+          onBlur={() => form.flush(name)}
+          className="h-8 w-10 shrink-0 cursor-pointer rounded-md border border-input bg-background p-1 max-medium:h-10"
+        />
+        <Input
+          id={name}
+          name={name}
+          value={value}
+          onChange={(e) => form.set(name, e.target.value.trim() as V[typeof name], { debounce: true })}
+          onBlur={() => form.flush(name)}
+          placeholder={blank ?? `${placeholder} (default)`}
+          maxLength={7}
+          spellCheck={false}
+          className={cn(CONFIG_FIELD_CLASS, "font-mono")}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(name, error, hint)}
+        />
+        {value && (
+          <Button type="button" variant="outline" className="h-8 shrink-0 max-medium:h-10" onClick={() => form.set(name, "" as V[typeof name])}>
+            <RotateCcw aria-hidden />
+            Reset
+          </Button>
+        )}
+      </div>
+    </ConfigField>
+  );
+}
+
+/** The last section of its tab: "Danger zone", what it does, and an outline button with its icon (behind a confirm). */
+export function DangerZone({ description, children }: { description: ReactNode; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 id="danger-zone" className="text-sm font-semibold">Danger zone</h2>
+        <p className="text-sm text-muted-foreground">{description}</p>
+      </div>
+      <div>{children}</div>
+    </section>
+  );
+}
+
+/** The outline button in the danger colour; it carries its icon (a bin). */
+export const DANGER_BUTTON_CLASS = "h-8 border-destructive/60 bg-transparent text-destructive hover:bg-destructive/10 hover:text-destructive";
+
+/**
+ * What a screen reader hears as the page saves (the page itself shows only errors, as Twenty).
+ * Also wraps the column in a form, so Enter in a field saves it rather than reloading the page.
+ */
+export function ConfigForm<V extends Values>({ form, children, className }: { form: Autosave<V>; children: ReactNode; className?: string }) {
+  // Nothing to say until the first change.
+  const [touched, setTouched] = useState(false);
+  if (form.saving && !touched) setTouched(true);
+  const status = !touched ? "" : form.saving ? "Saving…" : Object.keys(form.errors).length ? "Not saved." : form.dirty ? "" : "Saved.";
+  return (
+    <form
+      noValidate
+      data-saving={form.saving || undefined}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const field = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("name") ?? (document.activeElement as HTMLInputElement | null)?.name;
+        if (field && field in form.values) form.flush(field as keyof V & string);
+      }}
+      className={cn("flex min-w-0 flex-col gap-8", className)}
+    >
+      <p role="status" className="sr-only">{status}</p>
+      {children}
+    </form>
+  );
+}

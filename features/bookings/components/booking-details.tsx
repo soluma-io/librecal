@@ -1,8 +1,8 @@
 "use client";
 
-import { Clock, MapPin, Repeat, Users } from "lucide-react";
+import { CircleCheck, Clock, MapPin, Repeat, Users } from "lucide-react";
+import type { ReactNode } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { type FormatPrefs, formatDateLong, formatDuration, formatTime } from "@/lib/format";
 import { Markdown } from "@/lib/markdown";
@@ -22,62 +22,87 @@ type Props = {
   prefs: FormatPrefs;
   /** False before hydration: only the static details render (no browser locale/zone yet). */
   ready: boolean;
+  /** The booker's zone and clock, shown in the header line of a narrow booker; null elsewhere. */
+  zone?: ReactNode;
   onDuration: (minutes: number) => void;
 };
 
 /** The event details column of the booking page (BKG-002). */
 export function BookingDetails(props: Props) {
   const { form, prefs, duration, ready } = props;
+  const meta: { key: string; icon: typeof Clock; label: string }[] = [
+    { key: "length", icon: Clock, label: formatDuration(duration, prefs.locale) },
+    ...(ready && form.recurring
+      ? [{ key: "recurring", icon: Repeat, label: `Can repeat ${form.recurring.frequency === "weekly" ? "weekly" : "monthly"}, up to ${form.recurring.maxCount} times` }]
+      : []),
+    ...(ready && props.seated ? [{ key: "seated", icon: Users, label: "Group event" }] : []),
+    ...(ready ? form.locations.map((loc) => ({ key: `at-${loc.kind}`, icon: MapPin, label: loc.label })) : []),
+    ...(ready && form.requiresConfirmation && !form.reschedule
+      ? [{ key: "confirms", icon: CircleCheck, label: `${props.hostName} confirms each request` }]
+      : []),
+  ];
   return (
     <aside
       className={cn(
-        // Compact on phones: the calendar should start as high on the screen as possible.
-        "flex flex-col gap-1.5 border-b border-border px-4 py-3 @lg/booker:gap-3 @lg/booker:p-6",
+        // Compact on phones: the day strip should start as high on the screen as possible.
+        "flex flex-col gap-2 border-b border-border px-4 pt-5 pb-3 @lg/booker:gap-3 @lg/booker:p-6",
         !props.stacked && "@3xl/booker:border-b-0 @3xl/booker:border-r",
         props.hideDetails && "sr-only",
       )}
     >
       <p className="text-sm text-muted-foreground">{props.hostName}</p>
-      <h1 className="text-lg font-semibold @lg/booker:text-xl">{props.title}</h1>
+      <h1 data-type-exception className="text-xl font-semibold">
+        {props.title}
+      </h1>
       {ready && form.reschedule && (
         <Alert>
           <AlertDescription>
-            Rescheduling your booking from {formatDateLong(form.reschedule.previousStart, prefs)}, {formatTime(form.reschedule.previousStart, prefs)}.
+            Rescheduling your booking from {formatDateLong(form.reschedule.previousStart, prefs)},{" "}
+            {formatTime(form.reschedule.previousStart, prefs)}.
           </AlertDescription>
         </Alert>
       )}
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Clock className="size-4" aria-hidden /> {formatDuration(duration, prefs.locale)}
-      </p>
-      {ready && form.recurring && (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Repeat className="size-4" aria-hidden /> Can repeat {form.recurring.frequency === "weekly" ? "weekly" : "monthly"}, up to {form.recurring.maxCount} times
-        </p>
-      )}
-      {ready && props.seated && (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Users className="size-4" aria-hidden /> Group event
-        </p>
-      )}
-      {ready &&
-        form.locations.map((loc) => (
-          <p key={loc.kind} className="flex items-center gap-2 text-sm text-muted-foreground">
-            <MapPin className="size-4" aria-hidden /> {loc.label}
-          </p>
-        ))}
-      {props.description && <Markdown source={props.description} className="text-sm" />}
+      {props.description && <Markdown source={props.description} className="text-sm text-muted-foreground" />}
       {ready && props.durations.length > 1 && (
         <fieldset>
-          <legend className="mb-1 text-sm font-medium">Duration</legend>
+          <legend className="mb-1.5 text-sm font-medium">Length</legend>
           <div className="flex flex-wrap gap-2">
             {props.durations.map((d) => (
-              <Button key={d} type="button" variant={d === duration ? "default" : "outline"} aria-pressed={d === duration} onClick={() => props.onDuration(d)}>
+              <button
+                key={d}
+                type="button"
+                aria-pressed={d === duration}
+                onClick={() => props.onDuration(d)}
+                className={cn(
+                  "h-7 rounded-md border px-2.5 text-sm font-medium",
+                  d === duration
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-background text-foreground hover:bg-accent",
+                )}
+              >
                 {formatDuration(d, prefs.locale)}
-              </Button>
+              </button>
             ))}
           </div>
         </fieldset>
       )}
+      {/* The meta lines run on one line on phones, as plain words with the zone at the end; beside the calendar they stack with icons. */}
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground @3xl/booker:flex-col @3xl/booker:items-start @3xl/booker:gap-y-1.5">
+        {meta.map((item, i) => (
+          <p key={item.key} className="flex items-center gap-2">
+            {i > 0 && <span aria-hidden className="-ml-0.5 @3xl/booker:hidden">·</span>}
+            <item.icon className="size-4 @max-3xl/booker:hidden" aria-hidden />
+            <span>{item.label}</span>
+          </p>
+        ))}
+        {props.zone && (
+          <span className="flex min-w-0 items-center gap-1.5 @xl/booker:hidden">
+            <span aria-hidden className="@3xl/booker:hidden">·</span>
+            {props.zone}
+          </span>
+        )}
+      </div>
+      <div className="mt-auto hidden h-[3px] rounded-full bg-accent-gradient @3xl/booker:block" aria-hidden />
     </aside>
   );
 }

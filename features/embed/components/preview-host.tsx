@@ -45,7 +45,7 @@ function Bar({ className }: { className: string }) {
 }
 
 /**
- * The embed builder's preview: a neutral "your website" skeleton running the real loader with the
+ * The embed builder's preview: a neutral "your website" mock page running the real loader with the
  * chosen settings, exactly as the generated snippet would (data attributes for inline and popup,
  * `OpenCalendar.floatingButton` for the floating button).
  */

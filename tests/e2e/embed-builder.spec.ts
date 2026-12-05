@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { configureProfile, createEventType, expectAccessible, guardBrowserErrors, signUpVerified } from "./helpers";
+import { configureProfile, createEventType, execSql, expectAccessible, guardBrowserErrors, signUpVerified } from "./helpers";
 import { uniqueEmail } from "./mailpit";
 
 guardBrowserErrors();
@@ -16,13 +16,13 @@ async function setupHost(page: Page, prefix: string) {
   return { username, calLink: `${username}/intro-call` };
 }
 
-async function openEmbedDialog(page: Page) {
+async function openEmbedSheet(page: Page) {
   await page.goto("/event-types");
   await page.getByRole("button", { name: "More actions for Intro call" }).click();
   await page.getByRole("menuitem", { name: "Embed" }).click();
-  const dialog = page.getByRole("dialog", { name: "Embed Intro call" });
-  await expect(dialog).toBeVisible();
-  return dialog;
+  const sheet = page.locator('[data-shell="sheet"]');
+  await expect(sheet.getByRole("heading", { name: "Embed" })).toBeVisible();
+  return sheet;
 }
 
 async function fillBookingForm(page: Page) {
@@ -39,66 +39,67 @@ async function guest(browser: Browser) {
 
 test("embed builder: inline, floating and popup code with a live preview (EMB-007)", async ({ page }) => {
   const { calLink } = await setupHost(page, "emb");
-  const dialog = await openEmbedDialog(page);
-  const code = dialog.getByLabel("Embed code");
+  const sheet = await openEmbedSheet(page);
+  const code = sheet.getByLabel("Embed code");
 
   // Inline: the snippet targets this event type and the preview runs the real loader.
   await expect(code).toContainText(`data-opencalendar-inline="${calLink}"`);
   await expect(code).toContainText("/embed.js");
-  const preview = dialog.frameLocator('iframe[title="Preview of the Intro call embed"]');
+  const preview = sheet.frameLocator('iframe[title="Preview of the Intro call embed"]');
   await expect(preview.frameLocator("iframe").first().getByRole("heading", { name: "Intro call" })).toBeVisible({ timeout: 20_000 });
 
   // Other formats of the same inline embed.
-  await dialog.getByRole("radio", { name: "iframe" }).click();
+  await sheet.getByRole("radio", { name: "iframe" }).click();
   await expect(code).toContainText(`${calLink}?`);
   await expect(code).toContainText("embed=1");
-  await dialog.getByRole("radio", { name: "Link" }).click();
+  await sheet.getByRole("radio", { name: "Link" }).click();
   await expect(code).toContainText(`/${calLink}`);
 
   // Floating button: loader call plus a working button in the preview.
-  await dialog.getByRole("tab", { name: "Floating button" }).click();
+  await sheet.getByRole("link", { name: "Floating button" }).click();
   await expect(code).toContainText("OpenCalendar.floatingButton(");
   await expect(code).toContainText(calLink);
-  const floating = dialog.frameLocator('iframe[title="Preview of the Intro call embed"]');
+  await sheet.getByRole("region", { name: "Preview" }).scrollIntoViewIfNeeded();
+  const floating = sheet.frameLocator('iframe[title="Preview of the Intro call embed"]');
   await floating.getByRole("button", { name: "Book a meeting" }).click({ timeout: 20_000 });
   await expect(floating.getByRole("dialog", { name: "Book a meeting" })).toBeVisible();
 
   // Popup on click.
-  await dialog.getByRole("tab", { name: "Popup" }).click();
+  await sheet.getByRole("link", { name: "Popup" }).click();
   await expect(code).toContainText(`data-opencalendar-link="${calLink}"`);
 
   // An event type offers the email embed.
-  await expect(dialog.getByRole("tab", { name: "Email" })).toBeVisible();
+  await expect(sheet.getByRole("link", { name: "Email" })).toBeVisible();
   await expectAccessible(page);
 });
 
 test("email embed: picked times link straight to the booking form (EMB-008)", async ({ page, browser }) => {
   const { calLink } = await setupHost(page, "eml");
-  const dialog = await openEmbedDialog(page);
-  await dialog.getByRole("tab", { name: "Email" }).click();
+  const sheet = await openEmbedSheet(page);
+  await sheet.getByRole("link", { name: "Email" }).click();
 
   // The first day with free times (this week or a following one: the default schedule is Mon–Fri).
-  const days = dialog.getByRole("group", { name: "Days" });
+  const days = sheet.getByRole("group", { name: "Days" });
   // Days with no times are disabled; the enabled ones have free times.
   const freeDay = days.locator("button[data-day]:not([disabled])").first();
   for (let i = 0; i < 3 && !(await freeDay.isVisible().catch(() => false)); i++) {
-    await dialog.getByRole("button", { name: "Next week" }).click();
+    await sheet.getByRole("button", { name: "Next week" }).click();
     await page.waitForTimeout(500);
   }
   await freeDay.click();
-  const chips = dialog.locator("[data-slot-start]");
+  const chips = sheet.locator("[data-slot-start]");
   await expect(chips.first()).toBeVisible();
   await chips.nth(0).click();
   await chips.nth(1).click();
   await expect(chips.nth(0)).toHaveAttribute("aria-pressed", "true");
-  await expect(dialog.getByTestId("email-embed-count")).toHaveText("2 of 10 times selected");
+  await expect(sheet.getByTestId("email-embed-count")).toHaveText("2 of 10 times selected");
 
   // The generated email: one link per picked time, pointing at that start. (Read from the HTML
   // source: the preview iframe is sandboxed without scripts, which Playwright can't look into.)
   const firstStart = (await chips.nth(0).getAttribute("data-slot-start"))!;
-  await expect(dialog.getByTitle("Email preview")).toBeVisible();
-  await dialog.getByText("Show HTML").click();
-  const source = await dialog.getByLabel("Email HTML").inputValue();
+  await expect(sheet.getByTitle("Email preview")).toBeVisible();
+  await sheet.getByText("Show HTML").click();
+  const source = await sheet.getByLabel("Email HTML").inputValue();
   const hrefs = [...source.matchAll(/href="([^"]*slot=[^"]*)"/g)].map((m) => m[1].replaceAll("&amp;", "&"));
   expect(hrefs).toHaveLength(2);
   expect(source).not.toContain("<script");
@@ -121,6 +122,48 @@ test("email embed: picked times link straight to the booking form (EMB-008)", as
   await expect(second.page.getByRole("status").filter({ hasText: "That time is no longer available" })).toBeVisible({ timeout: 20_000 });
   await expect(second.page.getByLabel("Your name")).toHaveCount(0);
   await second.context.close();
+});
+
+test("email embed fits the 400 px sheet on a wide screen: no day overlaps, no field is cut off", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { username } = await setupHost(page, "emw");
+  // Three lengths, so the Duration field shows beside the clock.
+  await execSql(
+    `INSERT INTO event_type_duration_option (event_type_id, duration_minutes)
+     SELECT e.id, d FROM event_type e JOIN "user" u ON u.id = e.owner_user_id, unnest(ARRAY[45, 60]) AS d
+     WHERE u.username = $1 AND e.slug = 'intro-call'`,
+    [username],
+  );
+  const sheet = await openEmbedSheet(page);
+  await sheet.getByRole("link", { name: "Email" }).click();
+  const days = sheet.getByRole("group", { name: "Days" }).locator("button[data-day]");
+  await expect(days).toHaveCount(7);
+  await expect(sheet.getByLabel("Duration")).toBeVisible();
+
+  // Every control lies inside the sheet's body and shows its whole text.
+  const layout = await sheet.evaluate((el) => {
+    const body = el.querySelector("[data-shell=sheet-head]")!.nextElementSibling!.getBoundingClientRect();
+    const box = (node: Element) => {
+      const r = node.getBoundingClientRect();
+      // Clipped: the control or any text inside it is wider than its box (cut off or truncated).
+      const clipped = [node, ...node.querySelectorAll("*")].some((n) => n instanceof HTMLElement && n.scrollWidth > n.clientWidth + 1);
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, clipped };
+    };
+    const days = [...el.querySelectorAll('[role=group][aria-label=Days] button')].map(box);
+    const fields = ["#email-embed-duration", "#email-embed-tz", '[aria-labelledby="email-embed-clock"]'].map((s) => box(el.querySelector(s)!));
+    return { body: { left: body.left, right: body.right }, days, fields };
+  });
+  const inside = (b: { left: number; right: number }) => b.left >= layout.body.left && b.right <= layout.body.right + 0.5;
+  for (const b of [...layout.days, ...layout.fields]) {
+    expect(inside(b)).toBe(true);
+    expect(b.clipped).toBe(false);
+  }
+  const overlaps = (a: (typeof layout.days)[number], b: (typeof layout.days)[number]) =>
+    a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+  for (const [i, a] of layout.days.entries()) for (const b of layout.days.slice(i + 1)) expect(overlaps(a, b)).toBe(false);
+  // The week lies in two rows in the sheet.
+  expect(new Set(layout.days.map((d) => Math.round(d.top))).size).toBe(2);
+  await expectAccessible(page);
 });
 
 test("week layout: book from the week view; the booker can switch layouts (EMB-009)", async ({ page, browser }) => {

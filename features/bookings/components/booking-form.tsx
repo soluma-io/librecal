@@ -53,6 +53,9 @@ type Props = {
   onTaken: () => void;
 };
 
+/** Booking fields are 36 px tall with 8 px corners. */
+const FIELD = "h-9 rounded-lg";
+
 const FREQUENCY_WORD = { weekly: "week", monthly: "month" } as const;
 
 /** The booker's details form: identity, guests, location, questions, series length (BKG-004). */
@@ -91,7 +94,12 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
       slug: config.slug,
       start: slot.start,
       duration,
-      booker: { name: String(data.get("name") ?? ""), email: String(data.get("email") ?? ""), timeZone: prefs.timeZone, locale: prefs.locale },
+      booker: {
+        name: String(data.get("name") ?? ""),
+        email: String(data.get("email") ?? ""),
+        timeZone: prefs.timeZone,
+        locale: prefs.locale,
+      },
       guests,
       notes: String(data.get("notes") ?? "") || undefined,
       idempotencyKey: tokens().idempotencyKey,
@@ -136,76 +144,131 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
     if (/taken/.test(result.message)) onTaken();
   };
 
-  const verb = config.reschedule ? "Confirm new time" : config.requiresConfirmation ? "Request booking" : "Confirm booking";
+  const verb = config.reschedule
+    ? "Confirm new time"
+    : config.requiresConfirmation
+      ? "Request booking"
+      : "Confirm booking";
 
+  const halves = "col-span-2 @lg/panel:col-span-1";
   return (
-    <form onSubmit={submit} className="flex max-w-md flex-col gap-4">
+    <form onSubmit={submit} className="flex flex-col gap-4">
       <div>
-        <Button type="button" variant="ghost" className="-ml-2.5" onClick={onBack}>
-          <ChevronLeft className="size-4" aria-hidden /> Back
-        </Button>
-        <p className="font-medium">
+        <h2 className="text-sm font-semibold">
           {formatDateLong(slot.start, prefs)}, {formatTime(slot.start, prefs)} – {formatTime(slot.end, prefs)}
-        </p>
+        </h2>
         <p className="text-sm text-muted-foreground">{prefs.timeZone.replaceAll("_", " ")}</p>
       </div>
-      <FormField label="Your name" htmlFor="name" error={error?.fields?.["booker.name"]}>
-        <Input id="name" name="name" autoComplete="name" required maxLength={100} defaultValue={config.reschedule?.name ?? config.prefill.name} />
-      </FormField>
-      <FormField label="Email" htmlFor="email" error={error?.fields?.["booker.email"]}>
-        <Input id="email" name="email" type="email" autoComplete="email" required defaultValue={config.reschedule?.email ?? config.prefill.email} />
-      </FormField>
-      {config.maxGuests > 0 && !config.reschedule && (showGuests || error?.fields?.guests) && (
-        <FormField label="Guests (optional)" htmlFor="guests" hint={`Up to ${config.maxGuests} emails, separated by commas.`} error={error?.fields?.guests}>
-          <Input id="guests" name="guests" autoFocus={showGuests} />
+      <div className="grid grid-cols-2 gap-3">
+        <FormField className={halves} label="Your name" htmlFor="name" error={error?.fields?.["booker.name"]}>
+          <Input
+            className={FIELD}
+            id="name"
+            name="name"
+            autoComplete="name"
+            required
+            maxLength={100}
+            defaultValue={config.reschedule?.name ?? config.prefill.name}
+          />
         </FormField>
-      )}
-      {config.locations.length > 1 && (
-        <FieldSet className="gap-1.5">
-          <FieldLegend variant="label" className="mb-1">
-            Location
-          </FieldLegend>
-          <RadioGroup name="location" value={String(locationIndex)} onValueChange={(v) => setLocationIndex(Number(v))}>
-            {config.locations.map((loc, i) => (
-              <Field key={loc.kind} orientation="horizontal">
-                <RadioGroupItem id={`location-${i}`} value={String(i)} />
-                <FieldLabel htmlFor={`location-${i}`} className="font-normal">
-                  {loc.label}
-                </FieldLabel>
-              </Field>
-            ))}
-          </RadioGroup>
-        </FieldSet>
-      )}
-      {chosenKind === "phone_attendee" && (
-        <FormField label="Your phone number" htmlFor="phone" hint="International format, e.g. +1 415 555 0100" error={error?.fields?.phone}>
-          <Input id="phone" name="phone" type="tel" autoComplete="tel" required />
+        <FormField className={halves} label="Email" htmlFor="email" error={error?.fields?.["booker.email"]}>
+          <Input
+            className={FIELD}
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            defaultValue={config.reschedule?.email ?? config.prefill.email}
+          />
         </FormField>
-      )}
-      {visible.map((q) => (
-        <QuestionField key={q.key} question={q} value={answers[q.key]} error={error?.fields?.[`answers.${q.key}`]} onChange={(v) => setAnswer(q.key, v)} />
-      ))}
-      {config.recurring && !config.reschedule && (
-        <FormField label="Number of occurrences" htmlFor="occurrences" hint={`Repeats every ${FREQUENCY_WORD[config.recurring.frequency]} at the same time.`}>
-          <Select value={String(count)} onValueChange={(v) => setCount(Number(v))}>
-            <SelectTrigger id="occurrences" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {Array.from({ length: config.recurring.maxCount }, (_, i) => i + 1).map((n) => (
-                <SelectItem key={n} value={String(n)}>
-                  {n === 1 ? "Just this once" : `${n} times`}
-                </SelectItem>
+        {config.maxGuests > 0 && !config.reschedule && (showGuests || error?.fields?.guests) && (
+          <FormField
+            className="col-span-2"
+            label="Guests (optional)"
+            htmlFor="guests"
+            hint={`Up to ${config.maxGuests} emails, separated by commas.`}
+            error={error?.fields?.guests}
+          >
+            <Input className={FIELD} id="guests" name="guests" autoFocus={showGuests} />
+          </FormField>
+        )}
+        {config.locations.length > 1 && (
+          <FieldSet className="col-span-2 gap-1.5">
+            <FieldLegend variant="label" className="mb-1">
+              Location
+            </FieldLegend>
+            <RadioGroup
+              name="location"
+              value={String(locationIndex)}
+              onValueChange={(v) => setLocationIndex(Number(v))}
+            >
+              {config.locations.map((loc, i) => (
+                <Field key={loc.kind} orientation="horizontal">
+                  <RadioGroupItem id={`location-${i}`} value={String(i)} />
+                  <FieldLabel htmlFor={`location-${i}`} className="font-normal">
+                    {loc.label}
+                  </FieldLabel>
+                </Field>
               ))}
-            </SelectContent>
-          </Select>
-        </FormField>
-      )}
-      {showNotes && (
-        <FormField label="Notes (optional)" htmlFor="notes">
-          <Textarea id="notes" name="notes" maxLength={2000} defaultValue={config.prefill.notes} autoFocus={!config.prefill.notes} className="min-h-20" />
-        </FormField>
-      )}
+            </RadioGroup>
+          </FieldSet>
+        )}
+        {chosenKind === "phone_attendee" && (
+          <FormField
+            className="col-span-2"
+            label="Your phone number"
+            htmlFor="phone"
+            hint="International format, e.g. +1 415 555 0100"
+            error={error?.fields?.phone}
+          >
+            <Input className={FIELD} id="phone" name="phone" type="tel" autoComplete="tel" required />
+          </FormField>
+        )}
+        {visible.map((q) => (
+          <div key={q.key} className="col-span-2">
+            <QuestionField
+              question={q}
+              value={answers[q.key]}
+              error={error?.fields?.[`answers.${q.key}`]}
+              onChange={(v) => setAnswer(q.key, v)}
+            />
+          </div>
+        ))}
+        {config.recurring && !config.reschedule && (
+          <FormField
+            className="col-span-2"
+            label="Number of occurrences"
+            htmlFor="occurrences"
+            hint={`Repeats every ${FREQUENCY_WORD[config.recurring.frequency]} at the same time.`}
+          >
+            <Select value={String(count)} onValueChange={(v) => setCount(Number(v))}>
+              <SelectTrigger id="occurrences" className="h-9 w-full rounded-lg">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Array.from({ length: config.recurring.maxCount }, (_, i) => i + 1).map((n) => (
+                  <SelectItem key={n} value={String(n)}>
+                    {n === 1 ? "Just this once" : `${n} times`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FormField>
+        )}
+        {showNotes && (
+          <FormField className="col-span-2" label="Notes (optional)" htmlFor="notes">
+            <Textarea
+              id="notes"
+              name="notes"
+              maxLength={2000}
+              defaultValue={config.prefill.notes}
+              autoFocus={!config.prefill.notes}
+              className="min-h-20 rounded-lg"
+            />
+          </FormField>
+        )}
+      </div>
       {((config.maxGuests > 0 && !config.reschedule && !showGuests && !error?.fields?.guests) || !showNotes) && (
         <div className="-ml-2.5 flex flex-wrap gap-1">
           {config.maxGuests > 0 && !config.reschedule && !showGuests && !error?.fields?.guests && (
@@ -220,15 +283,20 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
           )}
         </div>
       )}
-      {config.requiresConfirmation && !config.reschedule && <p className="text-sm text-muted-foreground">The host will confirm this booking before it’s final.</p>}
+      {config.requiresConfirmation && !config.reschedule && (
+        <p className="text-sm text-muted-foreground">The host confirms requests for this meeting. You get an email either way.</p>
+      )}
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{error.message}</AlertDescription>
         </Alert>
       )}
-      {/* On phones the button stays at the bottom of the screen while the form scrolls. */}
-      <div className="sticky bottom-0 -mx-4 border-t border-border bg-card px-4 py-3 @lg/booker:-mx-6 @lg/booker:px-6 @xl/panel:static @xl/panel:mx-0 @xl/panel:border-0 @xl/panel:bg-transparent @xl/panel:p-0">
-        <Button type="submit" size="lg" disabled={submitting} className="w-full">
+      {/* On phones the buttons stay at the bottom of the screen while the form scrolls. */}
+      <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-border bg-card px-4 py-3 @lg/booker:-mx-6 @lg/booker:px-6 @xl/panel:static @xl/panel:mx-0 @xl/panel:border-0 @xl/panel:bg-transparent @xl/panel:p-0">
+        <Button type="button" size="lg" variant="outline" onClick={onBack}>
+          <ChevronLeft className="size-4" aria-hidden /> Back
+        </Button>
+        <Button type="submit" size="lg" disabled={submitting} className="flex-1 @xl/panel:flex-none">
           {submitting && <Spinner />}
           {submitting ? "Sending…" : verb}
         </Button>

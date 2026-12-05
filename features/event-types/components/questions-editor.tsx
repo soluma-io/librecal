@@ -41,19 +41,18 @@ export function QuestionsEditor({ questions, onChange, errors }: Props) {
   };
 
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="font-medium">Booking questions</h2>
+    <div className="flex flex-col gap-3 py-3">
       <p className="text-sm text-muted-foreground">
         Name and email are always asked. Answers can be prefilled with URL parameters named after the identifier (e.g. <code>?company=ACME</code>).
       </p>
       {errors.questions && (
-        <Alert variant="destructive">
+        <Alert variant="destructive" data-invalid>
           <AlertDescription>{errors.questions}</AlertDescription>
         </Alert>
       )}
       <ol className="flex flex-col gap-3">
         {questions.map((q, i) => (
-          <li key={i} className="flex flex-col gap-3 rounded-md border border-border p-3">
+          <li key={i} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-medium">{QUESTION_LABELS[q.type]}</span>
               <div className="flex gap-1">
@@ -144,6 +143,6 @@ export function QuestionsEditor({ questions, onChange, errors }: Props) {
           </Button>
         </div>
       )}
-    </section>
+    </div>
   );
 }

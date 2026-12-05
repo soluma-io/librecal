@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDb } from "@/db/client";
 import { DecisionForm } from "@/features/bookings/components/decision-form";
 import { LocalTime } from "@/features/bookings/components/manage-booking";
@@ -31,10 +30,12 @@ export default async function DecidePage({ params, searchParams }: PageProps<"/b
   const valid = verifyAction(getEnv().AUTH_SECRET, { subject: found.booking.id, action, expiresAt: Number(exp) }, sig, requestTime());
   if (!valid) {
     return (
-      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-12">
-        <Alert variant="destructive">
-          <AlertDescription>This link is invalid or has expired. Open your bookings dashboard to accept or reject requests.</AlertDescription>
-        </Alert>
+      <main className="flex flex-1 flex-col items-center bg-muted medium:px-4 medium:py-12">
+        <div className="w-full max-w-[560px] rounded-xl border border-border bg-card p-6 max-medium:flex-1 max-medium:rounded-none max-medium:border-x-0">
+          <Alert variant="destructive">
+            <AlertDescription>This link is invalid or has expired. Open your bookings dashboard to accept or reject requests.</AlertDescription>
+          </Alert>
+        </div>
       </main>
     );
   }
@@ -42,15 +43,12 @@ export default async function DecidePage({ params, searchParams }: PageProps<"/b
   const booker = attendees.find((a) => !a.isGuest) ?? attendees[0];
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-12">
-      <Card className="[--card-spacing:--spacing(6)]">
-        <CardHeader>
-          <CardTitle>
-            <h1 className="text-xl font-semibold">Booking request</h1>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+    <main className="flex flex-1 flex-col items-center bg-muted medium:px-4 medium:py-12">
+      <div className="flex w-full max-w-[560px] flex-col gap-4 rounded-xl border border-border bg-card p-6 max-medium:flex-1 max-medium:rounded-none max-medium:border-x-0">
+        <h1 data-type-exception className="text-xl font-semibold">
+          {action === "reject" ? "Reject this booking?" : "Accept this booking?"}
+        </h1>
+        <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-x-4 gap-y-2 border-y border-border py-4">
           <dt className="text-muted-foreground">What</dt>
           <dd className="font-medium">{b.title}</dd>
           <dt className="text-muted-foreground">When</dt>
@@ -69,8 +67,7 @@ export default async function DecidePage({ params, searchParams }: PageProps<"/b
             <AlertDescription>This request was already {b.status === "accepted" ? "accepted" : b.status === "rejected" ? "rejected" : "cancelled"}.</AlertDescription>
           </Alert>
         )}
-        </CardContent>
-      </Card>
+      </div>
     </main>
   );
 }

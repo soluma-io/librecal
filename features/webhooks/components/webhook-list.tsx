@@ -1,57 +1,64 @@
-import { Card } from "@/components/ui/card";
-import type { FormatPrefs } from "@/lib/format";
-import { deliveredPercent, deliveryRow } from "../overview";
-import { MAX_DELIVERY_ATTEMPTS, type WebhookOverview } from "../server/overview";
+import Link from "next/link";
+import { cn } from "@/lib/cn";
+import { type DeliveryFacts, webhookHealth } from "../overview";
 import type { WebhookSummary } from "../server/scoped";
-import { DeliveryLog } from "./delivery-log";
-import { WebhookCard, type WebhookCardActions } from "./webhook-card";
+import { lastText, triggerNames } from "./list-text";
+import { ActiveSwitch } from "./webhook-controls";
+import { scopeActions, scopeLabel, type WebhookScopeView } from "./webhook-scope";
+
+/** The hook and what it covers, its triggers, its last delivery, the Active switch. */
+const GRID = "grid grid-cols-[minmax(0,1fr)_40px] items-center gap-x-3 px-2 medium:grid-cols-[minmax(0,1fr)_260px_160px_60px]";
 
 /**
- * A scope's webhook cards followed by its recent deliveries (API-001, API-003). The personal page
- * and the team panel pass their own scope-bound actions and wording.
+ * A scope's webhooks as bare rows (API-001): the address over what it covers, its triggers, its last
+ * delivery and the Active switch. A row opens the hook's sheet by its link; the switch is the only
+ * control on it.
  */
 export function WebhookList({
-  overview,
+  hooks,
+  latestByWebhook,
   now,
-  prefs,
-  scopeLabel,
-  actionsFor,
-  redeliver,
-  headingLevel = 2,
+  scope,
+  hrefFor,
+  currentId,
   emptyText,
 }: {
-  overview: WebhookOverview;
+  hooks: readonly WebhookSummary[];
+  latestByWebhook: Record<string, DeliveryFacts[]>;
   now: number;
-  prefs: FormatPrefs;
-  scopeLabel: (hook: WebhookSummary) => string;
-  actionsFor: (hook: WebhookSummary) => WebhookCardActions;
-  redeliver: (deliveryId: string) => Promise<void>;
-  headingLevel?: 2 | 3;
+  scope: WebhookScopeView;
+  hrefFor: (hookId: string) => string;
+  currentId?: string;
   emptyText: string;
 }) {
-  const rows = overview.recent.map((d) => deliveryRow(d, { now, prefs, maxAttempts: MAX_DELIVERY_ATTEMPTS }));
-  if (overview.webhooks.length === 0)
-    return (
-      <Card className="gap-0 px-4 py-4 md:px-5 md:py-[18px]">
-        <p className="text-sm text-muted-foreground">{emptyText}</p>
-      </Card>
-    );
+  if (hooks.length === 0) return <p className="text-sm text-muted-foreground">{emptyText}</p>;
+  const actions = scopeActions(scope);
   return (
-    <>
-      <ul className="flex flex-col gap-4 md:gap-6">
-        {overview.webhooks.map((hook) => (
-          <WebhookCard
-            key={hook.id}
-            hook={hook}
-            latest={overview.latestByWebhook[hook.id] ?? []}
-            now={now}
-            scopeLabel={scopeLabel(hook)}
-            actions={actionsFor(hook)}
-            headingLevel={headingLevel}
-          />
-        ))}
-      </ul>
-      <DeliveryLog rows={rows} deliveredPercent={deliveredPercent(overview.week)} redeliver={redeliver} headingLevel={headingLevel} />
-    </>
+    <ul aria-label="Webhooks" className="flex flex-col">
+      {hooks.map((hook) => {
+        const latest = latestByWebhook[hook.id] ?? [];
+        const failing = webhookHealth(hook.active, latest) === "failing";
+        return (
+          <li key={hook.id} className={cn("relative min-h-14 border-b border-border py-2 hover:bg-accent/40", GRID, hook.id === currentId && "bg-accent")}>
+            <Link
+              href={hrefFor(hook.id)}
+              scroll={false}
+              aria-current={hook.id === currentId ? "true" : undefined}
+              className="flex min-w-0 flex-col after:absolute after:inset-0"
+            >
+              <span className="truncate font-medium">{hook.url.replace(/^https?:\/\//, "")}</span>
+              <span className="truncate text-xs text-muted-foreground">{scopeLabel(scope, hook)}</span>
+            </Link>
+            <span className="truncate text-muted-foreground max-medium:hidden" title={triggerNames(hook.triggers)}>
+              {triggerNames(hook.triggers)}
+            </span>
+            <span className={cn("truncate tabular-nums max-medium:hidden", failing ? "text-attention" : "text-muted-foreground")}>{lastText(latest, now)}</span>
+            <span className="relative z-10 flex justify-end">
+              <ActiveSwitch url={hook.url} active={hook.active} action={actions.setActive(hook.id)} />
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

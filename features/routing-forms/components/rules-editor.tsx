@@ -1,12 +1,14 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { FormField } from "@/components/form-field";
+import { RowMenu } from "@/components/overflow-menu";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import type { RoutingCondition, RoutingField, RoutingOperator, RoutingRule } from "@/db/schema/routing";
+import type { RoutingAction, RoutingCondition, RoutingField, RoutingOperator, RoutingRule } from "@/db/schema/routing";
 import { MAX_CONDITIONS, MAX_RULES, OPERATOR_LABELS, operatorsFor } from "../schemas";
 import type { EventTypeOption } from "../server/service";
 import { ActionPicker } from "./action-picker";
@@ -18,9 +20,11 @@ const fromSelect = (v: string) => (v === NONE ? "" : v);
 
 type Props = {
   rules: RoutingRule[];
+  fallback: RoutingAction;
   fields: RoutingField[];
   eventTypes: EventTypeOption[];
   onChange: (next: RoutingRule[]) => void;
+  onFallbackChange: (next: RoutingAction) => void;
   errors: Errors;
 };
 
@@ -145,7 +149,7 @@ function ConditionRow({
     onChange({ field: key, operator, value: operator === condition.operator ? condition.value : [] });
   };
   return (
-    <div className="grid items-start gap-3 sm:grid-cols-[1fr_1fr_2fr_auto]">
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-2 rounded-md border border-border p-2">
       <FormField label="Question" htmlFor={`${id}-field`} error={errors[`${errorPath}.field`]}>
         <Select value={condition.field || NONE} onValueChange={(v) => pickField(fromSelect(v))}>
           <SelectTrigger id={`${id}-field`} className="w-full">
@@ -180,29 +184,34 @@ function ConditionRow({
           </SelectContent>
         </Select>
       </FormField>
-      <ValueInput
-        id={`${id}-value`}
-        condition={condition}
-        field={field}
-        onChange={(value) => onChange({ ...condition, value })}
-        error={errors[`${errorPath}.value`]}
-      />
       <Button
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-bar"
         className="mt-6"
         aria-label="Remove condition"
         onClick={onRemove}
       >
-        <Trash2 className="size-4" aria-hidden />
+        <Trash2 aria-hidden />
       </Button>
+      <div className="col-span-3">
+        <ValueInput
+          id={`${id}-value`}
+          condition={condition}
+          field={field}
+          onChange={(value) => onChange({ ...condition, value })}
+          error={errors[`${errorPath}.value`]}
+        />
+      </div>
     </div>
   );
 }
 
-/** Ordered routing rules with AND/OR conditions (RTE-002). The first matching rule wins. */
-export function RulesEditor({ rules, fields, eventTypes, onChange, errors }: Props) {
+/** "Rule n" (or "Fallback"), the condition, the target, a ⋮. */
+const ROW = "grid items-start gap-x-3 gap-y-2 border-b border-border py-2 medium:grid-cols-[60px_minmax(0,1fr)_minmax(0,1fr)_28px]";
+
+/** Ordered routing rules with AND/OR conditions (RTE-002). The first matching rule wins; the fallback is last. */
+export function RulesEditor({ rules, fallback, fields, eventTypes, onChange, onFallbackChange, errors }: Props) {
   const update = (i: number, patch: Partial<RoutingRule>) =>
     onChange(rules.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const move = (i: number, delta: number) => {
@@ -224,65 +233,29 @@ export function RulesEditor({ rules, fields, eventTypes, onChange, errors }: Pro
     ]);
 
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="rules-heading">
-      <h2 id="rules-heading" className="font-medium">
-        Routing rules
+    <section className="flex flex-col" aria-labelledby="rules-heading">
+      <h2 id="rules-heading" className="flex h-8 items-center text-xs font-medium text-muted-foreground">
+        Rules
       </h2>
-      <p className="text-sm text-muted-foreground">
-        Rules are checked from top to bottom; the first one that matches decides where the visitor goes.
-      </p>
-      <ol className="flex flex-col gap-3">
+      <ol className="flex flex-col">
         {rules.map((rule, i) => (
-          <li key={rule.id} className="flex flex-col gap-3 rounded-md border border-border p-3">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-medium">Rule {i + 1}</h3>
-              <div className="flex gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Move rule ${i + 1} up`}
-                  disabled={i === 0}
-                  onClick={() => move(i, -1)}
-                >
-                  <ArrowUp className="size-4" aria-hidden />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Move rule ${i + 1} down`}
-                  disabled={i === rules.length - 1}
-                  onClick={() => move(i, 1)}
-                >
-                  <ArrowDown className="size-4" aria-hidden />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Remove rule ${i + 1}`}
-                  onClick={() => onChange(rules.filter((_, j) => j !== i))}
-                >
-                  <Trash2 className="size-4" aria-hidden />
-                </Button>
-              </div>
-            </div>
-            {errors[`rules.${i}.conditions`] && (
-              <p className="text-sm text-destructive">{errors[`rules.${i}.conditions`]}</p>
-            )}
-            <FormField label="When" htmlFor={`rule-${i}-match`}>
-              <Select value={rule.match} onValueChange={(v) => update(i, { match: v as RoutingRule["match"] })}>
-                <SelectTrigger id={`rule-${i}-match`} className="w-full sm:w-72">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All of these match (AND)</SelectItem>
-                  <SelectItem value="any">Any of these matches (OR)</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-            <div className="flex flex-col gap-3">
+          <li key={rule.id} className={ROW}>
+            <h3 className="flex h-8 items-center text-sm font-medium">Rule {i + 1}</h3>
+            <div className="flex min-w-0 flex-col gap-2">
+              {errors[`rules.${i}.conditions`] && (
+                <p className="text-sm text-destructive">{errors[`rules.${i}.conditions`]}</p>
+              )}
+              <FormField label="When" htmlFor={`rule-${i}-match`}>
+                <Select value={rule.match} onValueChange={(v) => update(i, { match: v as RoutingRule["match"] })}>
+                  <SelectTrigger id={`rule-${i}-match`} className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All of these match (AND)</SelectItem>
+                    <SelectItem value="any">Any of these matches (OR)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </FormField>
               {rule.conditions.map((c, j) => (
                 <ConditionRow
                   key={j}
@@ -295,21 +268,22 @@ export function RulesEditor({ rules, fields, eventTypes, onChange, errors }: Pro
                   onRemove={() => update(i, { conditions: rule.conditions.filter((_, k) => k !== j) })}
                 />
               ))}
+              {rule.conditions.length < MAX_CONDITIONS && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="self-start"
+                  onClick={() =>
+                    update(i, {
+                      conditions: [...rule.conditions, { field: fields[0]?.key ?? "", operator: "equals", value: [] }],
+                    })
+                  }
+                >
+                  <Plus aria-hidden />
+                  Add condition
+                </Button>
+              )}
             </div>
-            {rule.conditions.length < MAX_CONDITIONS && (
-              <Button
-                type="button"
-                variant="outline"
-                className="self-start"
-                onClick={() =>
-                  update(i, {
-                    conditions: [...rule.conditions, { field: fields[0]?.key ?? "", operator: "equals", value: [] }],
-                  })
-                }
-              >
-                Add condition
-              </Button>
-            )}
             <ActionPicker
               idPrefix={`rule-${i}-action`}
               label="Then route to"
@@ -319,14 +293,50 @@ export function RulesEditor({ rules, fields, eventTypes, onChange, errors }: Pro
               errorPath={`rules.${i}.action`}
               onChange={(action) => update(i, { action })}
             />
+            <RowMenu label={`rule ${i + 1}`}>
+              <DropdownMenuItem disabled={i === 0} onSelect={() => move(i, -1)}>
+                <ArrowUp aria-hidden />
+                Move up
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={i === rules.length - 1} onSelect={() => move(i, 1)}>
+                <ArrowDown aria-hidden />
+                Move down
+              </DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onSelect={() => onChange(rules.filter((_, j) => j !== i))}>
+                <Trash2 aria-hidden />
+                Remove rule
+              </DropdownMenuItem>
+            </RowMenu>
           </li>
         ))}
+        <li aria-labelledby="fallback-heading" className={ROW}>
+          <h3 id="fallback-heading" className="flex h-8 items-center text-sm font-medium">
+            Fallback
+          </h3>
+          <p className="flex min-h-8 items-center text-sm text-muted-foreground">
+            {rules.length > 0 ? "No rule matched" : "Everyone"}
+          </p>
+          <ActionPicker
+            idPrefix="fallback"
+            label="Route to"
+            action={fallback}
+            eventTypes={eventTypes}
+            errors={errors}
+            errorPath="fallback"
+            onChange={onFallbackChange}
+          />
+          <span aria-hidden />
+        </li>
       </ol>
-      {rules.length < MAX_RULES && (
-        <Button type="button" variant="outline" className="self-start" onClick={addRule}>
-          Add rule
-        </Button>
-      )}
+      <div className="flex flex-wrap items-center gap-3 py-2">
+        {rules.length < MAX_RULES && (
+          <Button type="button" variant="outline" onClick={addRule}>
+            <Plus aria-hidden />
+            Add rule
+          </Button>
+        )}
+        <p className="text-xs text-muted-foreground">Rules run top to bottom; the fallback is last.</p>
+      </div>
     </section>
   );
 }

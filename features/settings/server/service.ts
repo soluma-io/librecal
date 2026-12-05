@@ -46,20 +46,27 @@ export async function getProfile(db: Database, userId: string): Promise<Profile 
   return { ...row, theme: row.theme ?? "system", allowDynamicGroup: row.allowDynamicGroup ?? false };
 }
 
-/** Updates the caller's own profile. `userId` must come from the session, never from input. */
+/**
+ * Updates the caller's own profile: all of it, or the settings given (the page saves one at a
+ * time). `userId` must come from the session, never from input.
+ */
 export async function updateProfile(
   db: Database,
   userId: string,
-  input: ProfileSettingsInput,
+  input: Partial<ProfileSettingsInput>,
 ): Promise<UpdateProfileResult> {
-  const { theme, allowDynamicGroup, ...userFields } = input;
+  const { theme, allowDynamicGroup, ...rest } = input;
+  const userFields = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
+  const settingFields = { ...(theme !== undefined && { theme }), ...(allowDynamicGroup !== undefined && { allowDynamicGroup }) };
   try {
     await db.transaction(async (tx) => {
-      await tx.update(user).set(userFields).where(eq(user.id, userId));
-      await tx
-        .insert(profileSettings)
-        .values({ userId, theme, allowDynamicGroup })
-        .onConflictDoUpdate({ target: profileSettings.userId, set: { theme, allowDynamicGroup } });
+      if (Object.keys(userFields).length) await tx.update(user).set(userFields).where(eq(user.id, userId));
+      if (Object.keys(settingFields).length) {
+        await tx
+          .insert(profileSettings)
+          .values({ userId, ...settingFields })
+          .onConflictDoUpdate({ target: profileSettings.userId, set: settingFields });
+      }
     });
     return { ok: true };
   } catch (error) {

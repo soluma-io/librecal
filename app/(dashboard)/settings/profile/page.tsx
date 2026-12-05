@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { PAGE_CLASS } from "@/components/page-header";
 import { getDb } from "@/db/client";
 import { DeleteAccount } from "@/features/account/components/delete-account";
-import { ProfileForm } from "@/features/settings/components/profile-form";
-import { SettingsSection } from "@/features/settings/components/settings-section";
+import { SettingsPage } from "@/features/settings/components/settings-page";
 import { listTimeZones } from "@/features/settings/schemas";
 import { getProfile } from "@/features/settings/server/service";
 import { requireUser } from "@/lib/auth/session";
@@ -19,11 +17,8 @@ export default async function ProfileSettingsPage() {
   const host = getEnv().APP_URL.replace(/\/$/, "").replace(/^https?:\/\//, "");
 
   return (
-    <div className={PAGE_CLASS}>
-      <ProfileForm profile={profile} timeZones={listTimeZones()} host={host} isAdmin={user.role === "admin"} />
-      <SettingsSection id="danger" title="Danger zone" description="This can't be undone." danger>
-        <DeleteAccount email={profile.email} />
-      </SettingsSection>
-    </div>
+    <SettingsPage profile={profile} timeZones={listTimeZones()} host={host}>
+      <DeleteAccount email={profile.email} />
+    </SettingsPage>
   );
 }

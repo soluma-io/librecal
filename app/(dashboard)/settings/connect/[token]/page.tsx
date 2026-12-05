@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PAGE_CLASS, PageHeader } from "@/components/page-header";
-import { Card } from "@/components/ui/card";
 import { getDb } from "@/db/client";
 import { ConnectConsent } from "@/features/api/components/connect-consent";
 import { findPendingConnect } from "@/features/api/server/connect";
@@ -24,21 +23,21 @@ export default async function ConnectPage({ params }: PageProps<"/settings/conne
     return (
       <div className={PAGE_CLASS}>
         <PageHeader title="Connect an app" />
-        <Card className="gap-2 px-4 py-4 md:px-5 md:py-[18px]">
+        <div className="flex max-w-[46rem] flex-col gap-2 rounded-lg border border-border bg-card p-3">
           <p className="text-sm">This link has expired or was used already. Start again from the app.</p>
           <p className="text-sm text-muted-foreground">
             Your connected apps are in <Link className="underline underline-offset-4" href="/settings/apps">Connected apps</Link>.
           </p>
-        </Card>
+        </div>
       </div>
     );
 
   return (
     <div className={PAGE_CLASS}>
       <PageHeader title={`Connect ${request.appName}?`} description={`${request.appName} asks to use your account, ${user.email}.`} />
-      <Card className="gap-4 px-4 py-4 md:px-5 md:py-[18px]" data-testid="connect-request">
+      <div className="flex max-w-[46rem] flex-col gap-4 rounded-lg border border-border bg-card p-3" data-testid="connect-request">
         <div className="flex flex-col gap-2">
-          <h2 className="text-base font-semibold">It will be able to</h2>
+          <h2 className="text-sm font-semibold">It will be able to</h2>
           <ul className="list-disc space-y-1 ps-5 text-sm">
             {request.scopes.map((scope) => (
               <li key={scope}>{SCOPE_LABELS[scope]}</li>
@@ -50,7 +49,7 @@ export default async function ConnectPage({ params }: PageProps<"/settings/conne
           change your password, settings or event types.
         </p>
         <ConnectConsent token={token} appName={request.appName} />
-      </Card>
+      </div>
     </div>
   );
 }

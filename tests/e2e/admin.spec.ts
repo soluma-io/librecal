@@ -4,6 +4,7 @@ import {
   createEventType,
   execSql,
   expectAccessible,
+  expectSaved,
   guardBrowserErrors,
   pickOption,
   signUpVerified,
@@ -13,7 +14,8 @@ import { uniqueEmail, waitForEmail } from "./mailpit";
 
 /**
  * Instance administration (ADM-009, ADM-011): branding, footer, theme, emails, platform settings
- * and account management, as an admin and as everyone else. Runs in order; the last test (and
+ * and account management, as an admin and as everyone else. Branding, Theme, Emails and Platform
+ * are configuration pages (rule 13): they save each change by itself and show a refusal at its field. Runs in order; the last test (and
  * afterAll, as a backstop) puts the instance back to its defaults for the other specs.
  */
 test.describe.configure({ mode: "serial" });
@@ -31,10 +33,7 @@ async function freshPage(browser: Browser): Promise<Page> {
   return (await browser.newContext()).newPage();
 }
 
-async function save(page: Page) {
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Settings saved." })).toBeVisible();
-}
+const save = expectSaved;
 
 test.afterAll(async () => {
   await execSql("DELETE FROM instance_settings");
@@ -44,7 +43,7 @@ test.afterAll(async () => {
 test("members can't reach the admin area", async ({ browser }) => {
   member = await freshPage(browser);
   memberEmail = await signUpVerified(member, "Member Mo", "member");
-  await expect(member.getByRole("link", { name: "Administration" })).toHaveCount(0);
+  await expect(member.getByRole("link", { name: "Overview" })).toHaveCount(0);
   await member.goto("/admin/branding");
   await expect(member).toHaveURL(/\/dashboard$/);
 });
@@ -54,8 +53,8 @@ test("an admin sees the admin area", async ({ browser }) => {
   const email = await signUpVerified(admin, "Admin Ada", "admin");
   await execSql(`UPDATE "user" SET role = 'admin' WHERE email = $1`, [email]);
   await admin.reload();
-  await admin.getByRole("link", { name: "Administration" }).click();
-  await expect(admin.getByRole("heading", { name: "Administration" })).toBeVisible();
+  await admin.getByRole("link", { name: "Overview" }).click();
+  await expect(admin.getByRole("heading", { name: "Overview" })).toBeVisible();
   await expect(admin.getByText("Active administrators")).toBeVisible();
   await expectAccessible(admin);
 });
@@ -64,7 +63,16 @@ test("branding renames the app and controls the footer (ADM-011)", async ({ brow
   await admin.goto("/admin/branding");
   await waitForHydration(admin);
   await expectAccessible(admin);
+  // Administration / Branding on the left, the title centred, no Save button.
+  const bar = admin.locator("[data-shell=top-bar]");
+  await expect(bar.getByRole("navigation", { name: "Path" }).getByRole("link", { name: "Administration" })).toHaveAttribute("href", "/admin");
+  await expect(bar.locator("h1")).toHaveText("Branding");
+  await expect(admin.getByRole("button", { name: /^Save/ })).toHaveCount(0);
+  // A blank app name is refused at its field and the saved name stays.
+  await admin.getByLabel("App name").fill("");
+  await expect(admin.getByText("App name is required")).toBeVisible();
   await admin.getByLabel("App name").fill(APP_NAME);
+  await save(admin);
   await admin.getByRole("switch", { name: /Hide “Powered by LibreCal”/ }).click();
   await save(admin);
 
@@ -94,8 +102,8 @@ test("branding renames the app and controls the footer (ADM-011)", async ({ brow
 test("uploads a favicon served from the database (ADM-011)", async () => {
   await admin.goto("/admin/branding");
   await waitForHydration(admin);
+  // Picking the file uploads it.
   await admin.locator("#asset-favicon").setInputFiles({ name: "icon.png", mimeType: "image/png", buffer: PNG });
-  await admin.locator("#asset-favicon").locator("xpath=following-sibling::button").click();
   await expect(admin.getByRole("img", { name: "Current favicon" })).toBeVisible();
 
   const href = await admin.locator('link[rel="icon"]').first().getAttribute("href");
@@ -108,7 +116,6 @@ test("uploads a favicon served from the database (ADM-011)", async () => {
 
   // A file that only claims to be an image is refused.
   await admin.locator("#asset-logo").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: Buffer.from("<html></html>") });
-  await admin.locator("#asset-logo").locator("xpath=following-sibling::button").click();
   await expect(admin.getByText(/Unsupported file type/)).toBeVisible();
 });
 
@@ -118,7 +125,6 @@ test("an uploaded logo fits the header instead of filling it (ADM-011)", async (
   await admin.goto("/admin/branding");
   await waitForHydration(admin);
   await admin.locator("#asset-logo").setInputFiles({ name: "logo.svg", mimeType: "image/svg+xml", buffer: wide });
-  await admin.locator("#asset-logo").locator("xpath=following-sibling::button").click();
   await expect(admin.getByRole("img", { name: "Current logo" })).toBeVisible();
 
   await admin.goto("/dashboard");
@@ -130,7 +136,7 @@ test("an uploaded logo fits the header instead of filling it (ADM-011)", async (
 
   await admin.goto("/admin/branding");
   await waitForHydration(admin);
-  await admin.locator("form").filter({ has: admin.locator('input[name="kind"][value="logo"]') }).getByRole("button", { name: "Use default" }).click();
+  await admin.getByRole("button", { name: "Remove the logo", exact: true }).click();
   await expect(admin.getByRole("img", { name: "Current logo" })).toHaveCount(0);
 });
 
@@ -139,8 +145,8 @@ test("theme colors apply everywhere and unreadable ones are refused (ADM-011)", 
   await waitForHydration(admin);
   await expectAccessible(admin);
   await admin.getByLabel("Primary (light)", { exact: true }).fill("#f5f5f5");
-  await admin.getByRole("button", { name: "Save changes" }).click();
   await expect(admin.getByText(/Too close to the light background/)).toBeVisible();
+  await expect(admin.getByLabel("Primary (light)", { exact: true })).toHaveAttribute("aria-invalid", "true");
 
   await admin.getByLabel("Primary (light)", { exact: true }).fill("#1d4ed8");
   await save(admin);
@@ -161,10 +167,9 @@ test("surfaces follow the neutral base, background and sidebar colors, embeds in
   await admin.goto("/admin/theme");
   await waitForHydration(admin);
   await admin.getByLabel("Background (dark)", { exact: true }).fill("#d4d4d8");
-  await admin.getByRole("button", { name: "Save changes" }).click();
   await expect(admin.getByText(/Too close to the text colors/)).toBeVisible();
 
-  await pickOption(admin, admin.getByLabel("Neutral base"), "Stone");
+  await pickOption(admin, admin.getByLabel("Neutral base", { exact: true }), "Stone");
   await admin.getByLabel("Background (light)", { exact: true }).fill("#fffdf8");
   await admin.getByLabel("Background (dark)", { exact: true }).fill("#202125");
   await admin.getByLabel("Sidebar (light)", { exact: true }).fill("#f6f0e6");
@@ -206,8 +211,16 @@ test("emails carry the instance name and footer (ADM-011)", async ({ browser }) 
   await admin.goto("/admin/emails");
   await waitForHydration(admin);
   await expectAccessible(admin);
-  await admin.getByLabel("Footer text").fill("Acme Inc., 1 Main Street");
+  // A button too light for a white email is refused at its field; the footer still saves.
+  await admin.getByLabel("Button color", { exact: true }).fill("#fefefe");
+  await expect(admin.getByText(/Too light for a button/)).toBeVisible();
+  await admin.getByLabel("Footer text", { exact: true }).fill("Acme Inc., 1 Main Street");
+  await expect(admin.locator("main form > [role=status]")).toHaveText("Not saved.");
+  await admin.getByRole("button", { name: "Reset" }).click();
   await save(admin);
+  await admin.reload();
+  await expect(admin.getByLabel("Button color", { exact: true })).toHaveValue("");
+  await expect(admin.getByLabel("Footer text", { exact: true })).toHaveValue("Acme Inc., 1 Main Street");
 
   const visitor = await freshPage(browser);
   const email = uniqueEmail("branded");
@@ -244,15 +257,19 @@ test("admins disable and promote accounts but can't lock themselves out (ADM-009
   await waitForHydration(admin);
   await expectAccessible(admin);
   const row = admin.getByTestId(`user-row-${memberEmail}`);
-  await row.getByRole("button", { name: "Disable" }).click();
+  const menu = () => row.getByRole("button", { name: /^More actions for/ }).click();
+  await menu();
+  await admin.getByRole("menuitem", { name: "Disable" }).click();
   await expect(row.getByText("Disabled", { exact: true })).toBeVisible();
 
   await member.goto("/dashboard");
   await expect(member).toHaveURL(/\/login/);
 
-  await row.getByRole("button", { name: "Enable" }).click();
-  await expect(row.getByRole("button", { name: "Disable" })).toBeVisible();
-  await row.getByRole("button", { name: "Make admin" }).click();
+  await menu();
+  await admin.getByRole("menuitem", { name: "Enable" }).click();
+  await expect(row.getByText("Disabled", { exact: true })).toHaveCount(0);
+  await menu();
+  await admin.getByRole("menuitem", { name: "Make admin" }).click();
   await expect(row.getByText("Administrator")).toBeVisible();
 
   await admin.goto("/admin/users?role=admin");
@@ -267,12 +284,12 @@ test("restores the default branding", async () => {
       await admin.getByRole("switch", { name: "Hide the source code link" }).click();
     }],
     ["/admin/theme", async () => {
-      await pickOption(admin, admin.getByLabel("Neutral base"), "Slate (default)");
+      await pickOption(admin, admin.getByLabel("Neutral base", { exact: true }), "Slate (default)");
       for (const label of ["Primary (light)", "Background (light)", "Background (dark)", "Sidebar (light)"]) {
         await admin.getByLabel(label, { exact: true }).fill("");
       }
     }],
-    ["/admin/emails", async () => admin.getByLabel("Footer text").fill("")],
+    ["/admin/emails", async () => admin.getByLabel("Footer text", { exact: true }).fill("")],
     ["/admin/platform", async () => {
       await admin.getByLabel("Who can create an account").click();
       await admin.getByRole("option", { name: /^Server default/ }).click();
@@ -285,7 +302,7 @@ test("restores the default branding", async () => {
     await save(admin);
   }
   await admin.goto("/admin/branding");
-  await admin.getByRole("button", { name: "Use default" }).click();
+  await admin.getByRole("button", { name: "Remove the favicon" }).click();
   await expect(admin.getByRole("img", { name: "Current favicon" })).toHaveCount(0);
   await admin.goto("/dashboard");
   await expect(admin.locator("footer").last()).toContainText("Powered by LibreCal");

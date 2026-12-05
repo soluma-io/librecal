@@ -1,38 +1,47 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { noShowAction } from "../server/decision-actions";
 
-type Person = { id: string; label: string; noShow: boolean };
+export type NoShowPerson = { id: string; label: string; noShow: boolean };
 
-/** BKG-013: toggles no-show for the host and each attendee of a past booking. */
-export function NoShowControls({ bookingId, host, attendees }: { bookingId: string; host: { noShow: boolean }; attendees: Person[] }) {
-  const [pending, startTransition] = useTransition();
+/**
+ * BKG-013: one checkable ⋮ item per person (the host, then each attendee) of a past booking;
+ * checking marks that person as a no-show. A failure shows as a line under the items.
+ */
+export function NoShowItems({ bookingId, host, attendees }: { bookingId: string; host: { noShow: boolean }; attendees: NoShowPerson[] }) {
+  const [, startTransition] = useTransition();
+  const people: NoShowPerson[] = [{ id: "host", label: "You (host)", noShow: host.noShow }, ...attendees];
+  const [marks, setMarks] = useState<Record<string, boolean>>(() => Object.fromEntries(people.map((p) => [p.id, p.noShow])));
   const [error, setError] = useState<string | null>(null);
-  const people: Person[] = [{ id: "host", label: "You (host)", noShow: host.noShow }, ...attendees];
 
-  const toggle = (target: string, noShow: boolean) =>
+  const toggle = (target: string, noShow: boolean) => {
+    setMarks((m) => ({ ...m, [target]: noShow }));
     startTransition(async () => {
       const result = await noShowAction({ bookingId, target, noShow });
-      setError(result.status === "error" ? (result.message ?? "That didn't work.") : null);
+      if (result.status === "error") {
+        setMarks((m) => ({ ...m, [target]: !noShow }));
+        setError(result.message ?? "That didn't work.");
+      } else setError(null);
     });
+  };
 
   return (
-    <FieldSet className="gap-1.5" disabled={pending}>
-      <FieldLegend variant="label" className="mb-1">
-        No-show
-      </FieldLegend>
+    <>
+      <DropdownMenuSeparator />
+      <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Mark no-show</DropdownMenuLabel>
       {people.map((p) => (
-        <Field key={p.id} orientation="horizontal" data-disabled={pending || undefined}>
-          <Checkbox id={`no-show-${bookingId}-${p.id}`} defaultChecked={p.noShow} onCheckedChange={(checked) => toggle(p.id, checked === true)} />
-          <FieldLabel htmlFor={`no-show-${bookingId}-${p.id}`} className="font-normal">
-            {p.label}
-          </FieldLabel>
-        </Field>
+        <DropdownMenuCheckboxItem
+          key={p.id}
+          checked={marks[p.id]}
+          onSelect={(event) => event.preventDefault()}
+          onCheckedChange={(checked) => toggle(p.id, checked === true)}
+        >
+          No-show: {p.label}
+        </DropdownMenuCheckboxItem>
       ))}
-      {error && <FieldError>{error}</FieldError>}
-    </FieldSet>
+      {error && <p role="alert" className="px-2 py-1.5 text-xs text-destructive">{error}</p>}
+    </>
   );
 }

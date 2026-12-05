@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -28,9 +28,9 @@ type Props = {
   /** Column layout: times below the calendar at every width. */
   stacked: boolean;
   nowMs: number;
-  preferences: ReactNode;
   onChangeMonth: (delta: number) => void;
-  onSelectDate: (key: string) => void;
+  /** `picked` is false when the day strip opens on its first bookable day by itself. */
+  onSelectDate: (key: string, picked: boolean) => void;
   onChooseSlot: (slot: Slot) => void;
 };
 
@@ -45,74 +45,132 @@ export function MonthCalendar(props: Props) {
   const days = monthDays(month);
   const leading = (weekdayOf(days[0]) - props.weekStart + 7) % 7;
   const weekdayNames = Array.from({ length: 7 }, (_, i) =>
-    new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(Date.UTC(2026, 0, 4 + ((props.weekStart + i) % 7))),
+    new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(
+      Date.UTC(2026, 0, 4 + ((props.weekStart + i) % 7)),
+    ),
   );
-  const monthLabel = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(Date.UTC(month.year, month.month - 1, 1));
+  const monthLabel = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(
+    Date.UTC(month.year, month.month - 1, 1),
+  );
+  const weekdayName = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
   const canGoBack = month.year > today.year || (month.year === today.year && month.month > today.month);
 
   // When the times sit below the calendar (phones, narrow embeds, column layout), picking a day
   // brings them into view; otherwise they would appear off screen with nothing visibly changing.
   const timesRef = useRef<HTMLElement>(null);
+  // In the phone's day strip, the first bookable day (or the chosen one) starts the visible row.
+  const stripRef = useRef<HTMLDivElement>(null);
   const revealPending = useRef(false);
   useEffect(() => {
     const el = timesRef.current;
     if (!revealPending.current || !el || !selectedDate) return;
     revealPending.current = false;
-    if (shouldReveal(el.getBoundingClientRect(), window.innerHeight)) el.scrollIntoView({ block: "start", behavior: revealBehavior() });
+    if (shouldReveal(el.getBoundingClientRect(), window.innerHeight))
+      el.scrollIntoView({ block: "start", behavior: revealBehavior() });
   }, [selectedDate]);
+
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip || props.busy || getComputedStyle(strip).overflowX !== "auto") return;
+    const target =
+      strip.querySelector<HTMLElement>('[aria-pressed="true"]') ??
+      strip.querySelector<HTMLElement>("button:not([disabled])");
+    if (target) strip.scrollTo({ left: target.offsetLeft - strip.offsetLeft - 16 });
+  }, [props.busy, month, selectedDate]);
+
+  // The calendar shows a day's times, never an empty prompt: with no day chosen it opens on the
+  // first bookable one of the month.
+  const { onSelectDate } = props;
+  useEffect(() => {
+    if (props.busy || selectedDate) return;
+    const first = monthDays(month).map(formatDate).find((key) => (byDate.get(key)?.length ?? 0) > 0);
+    if (first) onSelectDate(first, false);
+  }, [props.busy, month, selectedDate, byDate, onSelectDate]);
 
   return (
     // Side by side once the panel (not the window) is wide enough; see BookingWidget.
-    <div className={cn("grid gap-4 @xl/panel:gap-6", !props.stacked && "@xl/panel:grid-cols-[1fr_220px]")}>
-      <section aria-label="Choose a date" aria-busy={props.busy}>
-        <div className="mb-2 flex items-center justify-between @xl/panel:mb-4">
-          <h2 className="font-medium" aria-live="polite">
+    <div className={cn("grid gap-4 @max-2xl/booker:gap-3 @xl/panel:gap-6", !props.stacked && "@xl/panel:grid-cols-[minmax(0,1fr)_220px]")}>
+      <section
+        aria-label="Choose a date"
+        aria-busy={props.busy}
+        className="min-w-0 @max-2xl/booker:border-b @max-2xl/booker:border-border @max-2xl/booker:px-4 @max-2xl/booker:py-3"
+      >
+        <div className="mb-2 flex items-center @xl/panel:mb-4">
+          <h2 className="flex-1 font-semibold" aria-live="polite">
             {monthLabel}
           </h2>
           <div className="flex gap-1">
-            <Button type="button" variant="ghost" size="icon" aria-label="Previous month" disabled={!canGoBack} onClick={() => props.onChangeMonth(-1)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-bar"
+              aria-label="Previous month"
+              disabled={!canGoBack}
+              onClick={() => props.onChangeMonth(-1)}
+            >
               <ChevronLeft className="size-4" aria-hidden />
             </Button>
-            <Button type="button" variant="ghost" size="icon" aria-label="Next month" onClick={() => props.onChangeMonth(1)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-bar"
+              aria-label="Next month"
+              onClick={() => props.onChangeMonth(1)}
+            >
               <ChevronRight className="size-4" aria-hidden />
             </Button>
           </div>
         </div>
-        <div className="grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground" aria-hidden>
+        <div
+          className="grid grid-cols-7 gap-1.5 text-center text-xs text-muted-foreground @max-2xl/booker:hidden"
+          aria-hidden
+        >
           {weekdayNames.map((w) => (
             <div key={w}>{w}</div>
           ))}
         </div>
-        <div className="mt-1 grid grid-cols-7 gap-1" role="group" aria-label="Days">
+        <div
+          ref={stripRef}
+          className="mt-1.5 grid grid-cols-7 content-start gap-1.5 @2xl/booker:min-h-[294px] @max-2xl/booker:mt-0 @max-2xl/booker:flex @max-2xl/booker:snap-x @max-2xl/booker:gap-2 @max-2xl/booker:overflow-x-auto @max-2xl/booker:pb-1"
+          role="group"
+          aria-label="Days"
+        >
           {Array.from({ length: leading }, (_, i) => (
-            <div key={`pad-${i}`} />
+            <div key={`pad-${i}`} className="@max-2xl/booker:hidden" />
           ))}
           {days.map((d) => {
             const key = formatDate(d);
             const available = (byDate.get(key)?.length ?? 0) > 0;
             const selected = key === selectedDate;
-            const label = formatDateLong(wallToUtc(d, 12 * 60, "UTC"), { ...prefs, timeZone: "UTC" });
+            const noon = wallToUtc(d, 12 * 60, "UTC");
+            const label = formatDateLong(noon, { ...prefs, timeZone: "UTC" });
             return (
               <Button
                 key={key}
                 type="button"
-                variant={selected ? "default" : available ? "secondary" : "ghost"}
+                variant={selected ? "default" : "ghost"}
                 disabled={!available}
                 aria-pressed={selected}
                 aria-label={`${label}${available ? "" : ", no times available"}`}
                 onClick={() => {
                   revealPending.current = true;
-                  props.onSelectDate(key);
+                  props.onSelectDate(key, true);
                 }}
                 // No transition: axe must never sample a day mid-fade from the dimmed loading state.
+                // Below the booker's 2xl width the same buttons form a scrolling strip of 52 x 60 cards.
                 className={cn(
-                  // Square, but capped: in a wide panel the cells would otherwise grow huge.
-                  "aspect-square h-auto max-h-14 w-full rounded-md text-sm transition-none",
-                  available && "font-medium hover:bg-primary hover:text-primary-foreground",
-                  !available && "text-muted-foreground",
+                  "h-11 w-full rounded-lg text-sm transition-none",
+                  "@max-2xl/booker:h-[60px] @max-2xl/booker:w-[52px] @max-2xl/booker:shrink-0 @max-2xl/booker:snap-start @max-2xl/booker:flex-col @max-2xl/booker:gap-0.5 @max-2xl/booker:rounded-[10px]",
+                  available && !selected && "bg-muted font-semibold text-foreground hover:bg-accent",
+                  !available && "text-faint @max-2xl/booker:hidden",
                 )}
               >
-                {d.day}
+                <span aria-hidden className="hidden text-xs font-normal @max-2xl/booker:block">
+                  {weekdayName.format(noon)}
+                </span>
+                <span data-type-exception className="@max-2xl/booker:text-base @max-2xl/booker:font-semibold">
+                  {d.day}
+                </span>
               </Button>
             );
           })}
@@ -130,30 +188,36 @@ export function MonthCalendar(props: Props) {
         {!props.loading && !props.loadError && props.empty && (
           <p className="mt-3 text-sm text-muted-foreground">No times available this month. Try the next month.</p>
         )}
-        {props.preferences}
       </section>
-      <section ref={timesRef} aria-label="Choose a time" className="scroll-mt-4">
+      <section ref={timesRef} aria-label="Choose a time" className="scroll-mt-4 @max-2xl/booker:px-4 @max-2xl/booker:pb-4">
         {selectedDate ? (
           <>
-            <h2 className="mb-3 text-sm font-medium">{formatDateLong(byDate.get(selectedDate)?.[0]?.start ?? props.nowMs, prefs)}</h2>
+            {/* In the strip the chosen day is the dark card above, so its name is only spoken. */}
+            <h2 className="mb-3 text-sm font-semibold @max-2xl/booker:sr-only">
+              {formatDateLong(byDate.get(selectedDate)?.[0]?.start ?? props.nowMs, prefs)}
+            </h2>
             {/* Below the calendar: a compact grid, no scroll box inside the scrolling page.
                 Beside it: a column that scrolls within the calendar's height. */}
             <ul
               className={cn(
-                "grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2",
-                !props.stacked && "@xl/panel:flex @xl/panel:max-h-96 @xl/panel:flex-col @xl/panel:overflow-y-auto",
+                "grid grid-cols-2 gap-2 @2xl/booker:grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))]",
+                !props.stacked && "@xl/panel:flex @xl/panel:max-h-80 @xl/panel:flex-col @xl/panel:overflow-y-auto",
               )}
             >
               {(byDate.get(selectedDate) ?? []).map((s) => (
                 <li key={s.start}>
-                  <SlotButton slot={s} prefs={prefs} seated={props.seated} className="w-full" onChoose={props.onChooseSlot} />
+                  <SlotButton
+                    slot={s}
+                    prefs={prefs}
+                    seated={props.seated}
+                    className="w-full"
+                    onChoose={props.onChooseSlot}
+                  />
                 </li>
               ))}
             </ul>
           </>
-        ) : (
-          <p className="text-sm text-muted-foreground">Select a date to see available times.</p>
-        )}
+        ) : null /* No prompt: the first bookable day is chosen once times load, and a month without any says so above. */}
       </section>
     </div>
   );

@@ -1,7 +1,6 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -23,7 +22,6 @@ type Props = {
   loading: boolean;
   loadError: string | null;
   seated: boolean;
-  preferences: ReactNode;
   onChangeWeek: (delta: number) => void;
   onChooseSlot: (slot: Slot) => void;
 };
@@ -38,7 +36,12 @@ export function WeekCalendar(props: Props) {
   const { prefs, byDate, week } = props;
   const utc = { ...prefs, timeZone: "UTC" };
   const days = weekDays(week);
-  const rangeLabel = new Intl.DateTimeFormat(prefs.locale, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).formatRange(noon(days[0]), noon(days[6]));
+  const rangeLabel = new Intl.DateTimeFormat(prefs.locale, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).formatRange(noon(days[0]), noon(days[6]));
   const dayName = new Intl.DateTimeFormat(prefs.locale, { weekday: "short", timeZone: "UTC" });
   const canGoBack = compareDates(week, props.firstWeek) > 0;
   const empty = days.every((d) => !byDate.get(formatDate(d))?.length);
@@ -46,14 +49,27 @@ export function WeekCalendar(props: Props) {
   return (
     <section aria-label="Choose a date and time" aria-busy={props.busy} data-layout="week">
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="font-medium" aria-live="polite">
+        <h2 className="font-semibold" aria-live="polite">
           {rangeLabel}
         </h2>
         <div className="flex gap-1">
-          <Button type="button" variant="ghost" size="icon" aria-label="Previous week" disabled={!canGoBack} onClick={() => props.onChangeWeek(-1)}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-bar"
+            aria-label="Previous week"
+            disabled={!canGoBack}
+            onClick={() => props.onChangeWeek(-1)}
+          >
             <ChevronLeft className="size-4" aria-hidden />
           </Button>
-          <Button type="button" variant="ghost" size="icon" aria-label="Next week" onClick={() => props.onChangeWeek(1)}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-bar"
+            aria-label="Next week"
+            onClick={() => props.onChangeWeek(1)}
+          >
             <ChevronRight className="size-4" aria-hidden />
           </Button>
         </div>
@@ -68,12 +84,15 @@ export function WeekCalendar(props: Props) {
               <div key={key} className="flex min-w-0 flex-col gap-2">
                 <h3
                   className={cn(
-                    "flex flex-col items-center rounded-md py-1 text-xs text-muted-foreground",
+                    "flex flex-col items-center rounded-lg py-1 text-xs text-muted-foreground",
                     key === props.selectedDate && "bg-muted text-foreground",
                   )}
                 >
                   <span aria-hidden>{dayName.format(noon(d))}</span>
-                  <span aria-hidden className={cn("text-base font-medium", slots.length > 0 && "text-foreground")}>
+                  <span
+                    aria-hidden
+                    className={cn("text-sm font-semibold", slots.length > 0 && "text-foreground")}
+                  >
                     {d.day}
                   </span>
                   <span className="sr-only">{label}</span>
@@ -82,7 +101,14 @@ export function WeekCalendar(props: Props) {
                   <ul aria-label={label} className="flex max-h-96 flex-col gap-1.5 overflow-y-auto">
                     {slots.map((s) => (
                       <li key={s.start}>
-                        <SlotButton slot={s} prefs={prefs} seated={props.seated} compact className="w-full" onChoose={props.onChooseSlot} />
+                        <SlotButton
+                          slot={s}
+                          prefs={prefs}
+                          seated={props.seated}
+                          compact
+                          className="w-full"
+                          onChoose={props.onChooseSlot}
+                        />
                       </li>
                     ))}
                   </ul>
@@ -107,8 +133,9 @@ export function WeekCalendar(props: Props) {
           <AlertDescription>{props.loadError}</AlertDescription>
         </Alert>
       )}
-      {!props.loading && !props.loadError && empty && <p className="mt-3 text-sm text-muted-foreground">No times available this week. Try the next week.</p>}
-      {props.preferences}
+      {!props.loading && !props.loadError && empty && (
+        <p className="mt-3 text-sm text-muted-foreground">No times available this week. Try the next week.</p>
+      )}
     </section>
   );
 }

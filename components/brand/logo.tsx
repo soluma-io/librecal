@@ -1,4 +1,4 @@
-import { Calendar } from "lucide-react";
+import { Calendar, CalendarCheck } from "lucide-react";
 import Link from "next/link";
 import { getDb } from "@/db/client";
 import { assetUrl } from "@/features/instance/defaults";
@@ -12,6 +12,15 @@ import { cn } from "@/lib/cn";
  * filling the header row.
  */
 const LOGO_FIT = "h-auto max-h-[30px] w-auto max-w-32 object-contain";
+
+/** The built-in app mark: a 24 px ink tile with the calendar glyph in the mark colour. */
+export function AppTile({ className }: { className?: string }) {
+  return (
+    <span aria-hidden className={cn("flex size-6 shrink-0 items-center justify-center rounded-md bg-tile", className)}>
+      <CalendarCheck className="size-3.5 text-mark" strokeWidth={2.2} />
+    </span>
+  );
+}
 
 /**
  * The instance logo (ADM-011): the uploaded image (with its dark-mode variant when there is

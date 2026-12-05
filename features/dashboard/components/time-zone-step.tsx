@@ -5,7 +5,6 @@ import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { setTimeZoneAction } from "@/features/settings/server/actions";
-import { cn } from "@/lib/cn";
 
 /** The browser's zone, or null when it reports none or UTC (then the user picks one in Settings). */
 function detectTimeZone(): string | null {
@@ -21,7 +20,7 @@ function detectTimeZone(): string | null {
  * Setup step: offers the browser's time zone as a one-click fix. The zone is only known after
  * hydration, so the first render matches the server's (no zone named yet).
  */
-export function TimeZoneStep({ current, buttonClassName }: { current: boolean; buttonClassName: string }) {
+export function TimeZoneStep() {
   const [detected, setDetected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -32,11 +31,9 @@ export function TimeZoneStep({ current, buttonClassName }: { current: boolean; b
   const label = detected?.replaceAll("_", " ");
   return (
     <>
-      <div className="flex min-w-48 flex-1 flex-col gap-1">
-        <span className={cn("text-sm", current ? "font-semibold" : "font-medium")}>Set your time zone</span>
-        <span className="text-[13px] text-muted-foreground">
-          Invitees see your hours in their own time.{label ? ` We detected ${label}.` : ""}
-        </span>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="font-medium">Set your time zone</span>
+        <span className="text-xs text-muted-foreground">Invitees see your hours in their own time.{label ? ` We detected ${label}.` : ""}</span>
         {error && (
           <span role="alert" className="text-xs text-destructive">
             {error}
@@ -46,9 +43,9 @@ export function TimeZoneStep({ current, buttonClassName }: { current: boolean; b
       {detected ? (
         <Button
           type="button"
-          variant={current ? "default" : "outline"}
+          variant="outline"
           disabled={pending}
-          className={cn(buttonClassName, !current && "bg-transparent")}
+          className="shrink-0"
           onClick={() =>
             startTransition(async () => {
               const result = await setTimeZoneAction(detected);
@@ -60,7 +57,7 @@ export function TimeZoneStep({ current, buttonClassName }: { current: boolean; b
           Use {label}
         </Button>
       ) : (
-        <Button asChild variant={current ? "default" : "outline"} className={buttonClassName}>
+        <Button asChild variant="outline" className="shrink-0">
           <Link href="/settings/profile">Set time zone</Link>
         </Button>
       )}
