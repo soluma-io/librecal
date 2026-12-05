@@ -116,4 +116,6 @@ export const LOCKABLE_LABELS: Record<LockableField, string> = {
 export const managedSchema = z.object({
   lockedFields: z.array(z.enum(Object.keys(LOCKABLE_FIELDS) as [LockableField, ...LockableField[]])).max(20).transform((v) => [...new Set(v)]),
   assignees: z.array(z.string().min(1).max(64)).max(200).transform((v) => [...new Set(v)]),
+  assignAll: z.boolean().default(false),
+  takeOverSlugs: z.boolean().default(false),
 });
