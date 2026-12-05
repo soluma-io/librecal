@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PageHeader } from "@/components/page-header";
+import { PAGE_CLASS, PageHeader } from "@/components/page-header";
 import { ViewRow } from "@/components/shell/view-row";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -46,7 +46,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
   const from = total === 0 ? 0 : (page - 1) * USERS_PAGE_SIZE + 1;
 
   return (
-    <>
+    <div className={PAGE_CLASS}>
       <PageHeader
         icon="users"
         title="Users"
@@ -111,6 +111,6 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
           )}
         </nav>
       )}
-    </>
+    </div>
   );
 }

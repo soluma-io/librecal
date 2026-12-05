@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
+import { Trash2, Upload } from "lucide-react";
+import { useActionState, useRef } from "react";
+import { ConfigSection } from "@/components/config-page";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
-import { SettingsSection, settingsCardClass } from "@/features/settings/components/settings-section";
 import { type ActionState, idle } from "@/lib/actions";
 import { cn } from "@/lib/cn";
 import { ASSET_RULES } from "../assets";
@@ -21,75 +22,81 @@ const ACCEPT: Record<string, string> = {
   "image/svg+xml": ".svg",
 };
 
-function AssetRow({ slot }: { slot: AssetSlot }) {
+/**
+ * One image (rule 13): a square preview, Upload and Remove (icon and word), a short helper line.
+ * Picking a file uploads it at once; Remove puts the default back. An error shows under the image.
+ */
+function AssetSection({ slot }: { slot: AssetSlot }) {
   const [uploadState, upload, uploading] = useActionState<ActionState, FormData>(uploadAssetAction, idle);
   const [resetState, reset, resetting] = useActionState<ActionState, FormData>(resetAssetAction, idle);
+  const formRef = useRef<HTMLFormElement>(null);
   const rule = ASSET_RULES[slot.kind];
   const message = uploadState.status === "error" ? uploadState.message : resetState.status === "error" ? resetState.message : undefined;
   const inputId = `asset-${slot.kind}`;
+  const headingId = `asset-${slot.kind}-heading`;
   return (
-    <div className="flex flex-col gap-3 p-3 medium:flex-row medium:items-center">
-      <div
-        className={cn(
-          "flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border",
-          // The dark logo on the dark page background (the instance's own), whatever the current mode.
-          slot.dark ? "dark bg-background" : "bg-background",
-        )}
-      >
-        {slot.url ? (
-          // eslint-disable-next-line @next/next/no-img-element -- preview of our own branding route
-          <img src={slot.url} alt={`Current ${slot.label.toLowerCase()}`} className="max-h-14 max-w-14 object-contain" />
-        ) : (
-          <span className="text-xs text-muted-foreground">Default</span>
-        )}
+    <ConfigSection id={headingId} title={slot.label} description={slot.hint}>
+      <div className="flex items-center gap-4">
+        <div
+          className={cn(
+            "flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border",
+            // The dark logo on the dark page background (the instance's own), whatever the current mode.
+            slot.dark ? "dark bg-background" : "bg-muted/40",
+          )}
+        >
+          {slot.url ? (
+            // eslint-disable-next-line @next/next/no-img-element -- preview of our own branding route
+            <img src={slot.url} alt={`Current ${slot.label.toLowerCase()}`} className="max-h-14 max-w-14 object-contain" />
+          ) : (
+            <span className="text-xs text-muted-foreground">Default</span>
+          )}
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="flex flex-wrap gap-2">
+            <form ref={formRef} action={upload}>
+              <input type="hidden" name="kind" value={slot.kind} />
+              <input
+                id={inputId}
+                type="file"
+                name="file"
+                aria-labelledby={headingId}
+                accept={rule.types.map((t) => ACCEPT[t]).join(",")}
+                className="sr-only"
+                tabIndex={-1}
+                onChange={(e) => e.currentTarget.files?.length && formRef.current?.requestSubmit()}
+              />
+              <Button type="button" variant="outline" className="h-7 font-normal" disabled={uploading} onClick={() => document.getElementById(inputId)?.click()}>
+                {uploading ? <Spinner /> : <Upload aria-hidden />}
+                Upload
+              </Button>
+            </form>
+            {slot.url && (
+              <form action={reset}>
+                <input type="hidden" name="kind" value={slot.kind} />
+                <Button type="submit" variant="outline" className="h-7 font-normal" disabled={resetting} aria-label={`Remove the ${slot.label.toLowerCase()}`}>
+                  {resetting ? <Spinner /> : <Trash2 aria-hidden />}
+                  Remove
+                </Button>
+              </form>
+            )}
+          </div>
+          <span className="text-xs text-muted-foreground">
+            {rule.types.map((t) => ACCEPT[t].split(",")[0].slice(1).toUpperCase()).join(", ")}, up to {rule.maxBytes / 1024} KB.
+          </span>
+        </div>
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <label htmlFor={inputId} className="text-sm font-medium">
-          {slot.label}
-        </label>
-        <span className="text-xs text-muted-foreground">
-          {slot.hint} {rule.types.map((t) => ACCEPT[t].split(",")[0].slice(1).toUpperCase()).join(", ")}, up to {rule.maxBytes / 1024} KB.
-        </span>
-        {message && <FieldError>{message}</FieldError>}
-      </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <form action={upload} className="flex items-center gap-2">
-          <input type="hidden" name="kind" value={slot.kind} />
-          <input
-            id={inputId}
-            type="file"
-            name="file"
-            required
-            accept={rule.types.map((t) => ACCEPT[t]).join(",")}
-            className="max-w-52 text-xs file:mr-2 file:rounded-md file:border file:border-input file:bg-background file:px-2.5 file:py-1.5 file:text-xs"
-          />
-          <Button type="submit" variant="outline" disabled={uploading} className="h-8">
-            {uploading && <Spinner />}
-            Upload
-          </Button>
-        </form>
-        {slot.url && (
-          <form action={reset}>
-            <input type="hidden" name="kind" value={slot.kind} />
-            <Button type="submit" variant="ghost" disabled={resetting} className="h-8">
-              Use default
-            </Button>
-          </form>
-        )}
-      </div>
-    </div>
+      {message && <FieldError className="text-xs">{message}</FieldError>}
+    </ConfigSection>
   );
 }
 
-/** Logo and icon uploads, each with its own form (they save immediately, not with the page). */
+/** The logo and icons, each its own section; they save as soon as a file is picked. Stored in the database. */
 export function AssetUploads({ slots }: { slots: AssetSlot[] }) {
   return (
-    <SettingsSection id="images" title="Logo and icons" description="Uploads take effect immediately. Images are stored in the database.">
-      <div className={cn(settingsCardClass, "divide-y divide-border")}>
-        {slots.map((slot) => (
-          <AssetRow key={slot.kind} slot={slot} />
-        ))}
-      </div>
-    </SettingsSection>
+    <>
+      {slots.map((slot) => (
+        <AssetSection key={slot.kind} slot={slot} />
+      ))}
+    </>
   );
 }

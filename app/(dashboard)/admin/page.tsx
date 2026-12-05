@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Banner } from "@/components/banner";
-import { PageHeader } from "@/components/page-header";
+import { PAGE_CLASS, PageHeader } from "@/components/page-header";
 import { StatTile } from "@/components/stat-tile";
 import { getDb } from "@/db/client";
 import { userCounts } from "@/features/admin-users/server/service";
@@ -27,7 +27,7 @@ export default async function AdminOverviewPage() {
   const env = getEnv();
   const [counts, settings, mode] = await Promise.all([userCounts(db), loadInstanceSettings(db), effectiveSignupMode(db, env)]);
   return (
-    <>
+    <div className={PAGE_CLASS}>
       <PageHeader icon="overview" title="Overview" status={`Instance settings for ${settings.appName}`} />
       {settings.hideSourceLink && env.SOURCE_URL === UPSTREAM_SOURCE_URL && (
         <Banner tone="warning" title="The footer source link is hidden">
@@ -41,6 +41,6 @@ export default async function AdminOverviewPage() {
         <Stat label="Disabled accounts" value={counts.disabled} href="/admin/users?status=disabled" />
         <Stat label="Sign-ups" value={MODE_LABELS[mode]} href="/admin/platform" />
       </div>
-    </>
+    </div>
   );
 }
