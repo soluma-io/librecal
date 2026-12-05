@@ -28,7 +28,7 @@ export async function GET(request: Request) {
 /**
  * POST /api/v1/bookings (bookings:create), `Idempotency-Key` required. Books an event type the
  * caller owns, hosts or administers: `{eventTypeId, start, attendee, duration?, guests?, notes?,
- * responses?, locationIndex?, phone?, reservationUid?}`. 201 with the booking; a retry with the same
+ * responses?, locationIndex?, phone?, reservationUid?, anyTime?}`. `anyTime: true` books outside the host's availability (BKG-017). 201 with the booking; a retry with the same
  * key and body returns the first answer with `Idempotent-Replayed: true`. API callers are trusted,
  * so the booker email code does not apply, and a link-only event type needs no link.
  */

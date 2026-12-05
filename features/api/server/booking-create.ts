@@ -52,6 +52,7 @@ export const apiCreateInput = z
       .pipe(z.string().regex(/^\+[1-9]\d{6,14}$/, "Enter the number in international format, e.g. +14155550100"))
       .optional(),
     reservationUid: z.string().max(128).optional(),
+    anyTime: z.boolean().default(false).describe("Book outside the host's availability (working hours, overrides, out of office, minimum notice, horizon and booking limits). Other bookings, buffers, holds and calendar conflicts still block."),
   })
   .strict();
 
@@ -231,6 +232,7 @@ export async function createApiBooking(db: Database, caller: ApiCaller, input: A
       responses: answers.data,
       location,
       holdToken: input.reservationUid,
+      ...(input.anyTime && { anyTime: { actorId: caller.user.id } }),
     },
     idem ? hashToken(`${caller.user.id}:${idem.key}:${idem.hash}`) : undefined,
     deps,
