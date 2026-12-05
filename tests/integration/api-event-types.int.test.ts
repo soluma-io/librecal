@@ -1,0 +1,172 @@
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { eventType } from "@/db/schema";
+import { answerConnect, pollConnect, startConnect } from "@/features/api/server/connect";
+import { type ApiResult, createApiEventType, deleteApiEventType, getApiEventType, patchApiEventType } from "@/features/api/server/event-types";
+import {
+  createApiTeamEventType,
+  deleteApiTeamEventType,
+  getApiTeamEventType,
+  listApiTeamEventTypes,
+  patchApiTeamEventType,
+  putApiHosts,
+} from "@/features/api/server/team-event-types";
+import { createBooking } from "@/features/bookings/server/service";
+import { findPublicEventType, findPublicHost } from "@/features/event-types/server/service";
+import { createTeamEventType, setHosts, setManaged } from "@/features/teams/server/event-types";
+import { updateTeam } from "@/features/teams/server/service";
+import { authenticate, resetApiRates } from "@/lib/api/auth";
+import { testDatabase } from "./helpers";
+import { booker, form, MON, NOW, world } from "./team-fixtures";
+
+/** Event types through the API (API-009): the editor's schemas, ownership, team roles. */
+
+const { db, close } = testDatabase();
+afterAll(close);
+
+const ctx = { appUrl: "https://cal.test", username: "ada" };
+const body = (patch: Record<string, unknown> = {}) => ({ title: "Intro", slug: "intro", ...patch });
+const questions = [
+  { key: "company", type: "short_text", label: "Company", placeholder: null, required: false, hidden: false, options: [], condition: null },
+  { key: "size", type: "select", label: "Size", placeholder: null, required: false, hidden: false, options: ["small", "large"], condition: { questionKey: "company", operator: "contains", value: ["inc"] } },
+];
+const locations = [
+  { kind: "in_person", value: "1 Main St" },
+  { kind: "link", value: "https://meet.example.com/x" },
+];
+
+/** The error code and detail paths of a failed answer; throws on success. */
+function failure(result: ApiResult<unknown>) {
+  if (result.ok) throw new Error("expected a failure");
+  return { code: result.code, paths: (result.details ?? []).map((d) => d.path) };
+}
+function data<T>(result: ApiResult<T>): T {
+  if (!result.ok) throw new Error(`${result.code}: ${result.message}`);
+  return result.data;
+}
+
+let teamId: string;
+
+beforeEach(async () => {
+  teamId = await world(db);
+});
+
+describe("personal event types (API-009)", () => {
+  it("creates with questions and locations, reads them back, and a PATCH of the title leaves them", async () => {
+    const created = data(await createApiEventType(db, "ada", body({ questions, locations }), ctx));
+    expect(created.questions?.map((q) => q.key)).toEqual(["company", "size"]);
+    expect(created.questions?.[1].condition).toMatchObject({ questionKey: "company" });
+    expect(created.locations.map((l) => l.kind)).toEqual(["in_person", "link"]);
+    expect(created.url).toBe("https://cal.test/ada/intro");
+
+    const read = (await getApiEventType(db, "ada", created.id, ctx))!;
+    expect(read.questions).toEqual(created.questions);
+
+    const patched = data(await patchApiEventType(db, "ada", created.id, { title: "Renamed" }, ctx));
+    expect(patched.title).toBe("Renamed");
+    expect(patched.questions).toEqual(created.questions);
+    expect(patched.locations).toEqual(created.locations);
+  });
+
+  it("refuses a duplicate slug, a bad question type and an unknown schedule", async () => {
+    data(await createApiEventType(db, "ada", body(), ctx));
+    expect(failure(await createApiEventType(db, "ada", body(), ctx)).code).toBe("conflict");
+    const badType = failure(await createApiEventType(db, "ada", body({ slug: "two", questions: [{ ...questions[0], type: "nope" }] }), ctx));
+    expect(badType.code).toBe("validation_failed");
+    expect(badType.paths).toContain("questions.0.type");
+    const badSchedule = failure(await createApiEventType(db, "ada", body({ slug: "three", scheduleId: "missing" }), ctx));
+    expect(badSchedule).toMatchObject({ code: "validation_failed", paths: ["scheduleId"] });
+  });
+
+  it("gives another person's event type not_found on GET, PATCH and DELETE, even with upcoming bookings", async () => {
+    const created = data(await createApiEventType(db, "ada", body({ minNoticeMinutes: 0 }), ctx));
+    const host = (await findPublicHost(db, "ada"))!;
+    const et = (await findPublicEventType(db, host.id, "intro"))!;
+    await createBooking(db, { host, eventType: et, start: MON("10:00"), durationMin: 30, booker: booker(), guests: [], now: NOW });
+
+    expect(await getApiEventType(db, "bob", created.id, { appUrl: ctx.appUrl, username: "bob" })).toBeNull();
+    expect(failure(await patchApiEventType(db, "bob", created.id, { title: "x" }, ctx)).code).toBe("not_found");
+    expect(failure(await deleteApiEventType(db, "bob", created.id, NOW)).code).toBe("not_found");
+    // The owner is told about the bookings, as in the dashboard.
+    expect(failure(await deleteApiEventType(db, "ada", created.id, NOW)).code).toBe("conflict");
+    expect(await getApiEventType(db, "ada", created.id, ctx)).not.toBeNull();
+  });
+
+  it("deletes an event type with no bookings", async () => {
+    const created = data(await createApiEventType(db, "ada", body(), ctx));
+    expect(data(await deleteApiEventType(db, "ada", created.id, NOW))).toBeNull();
+    expect(await getApiEventType(db, "ada", created.id, ctx)).toBeNull();
+  });
+
+  it("keeps the template's value for a locked field on a managed copy", async () => {
+    const template = await createTeamEventType(db, "ada", teamId, "managed", form({ title: "Template", slug: "tpl" }));
+    await setManaged(db, "ada", teamId, template, { lockedFields: ["title"], assignees: ["cy"], now: NOW });
+    const [copy] = await db.select().from(eventType).where(eq(eventType.parentId, template));
+    const patched = data(await patchApiEventType(db, "cy", copy.id, { title: "Mine" }, { appUrl: ctx.appUrl, username: "cy" }));
+    expect(patched.title).toBe("Template");
+  });
+});
+
+describe("team event types (API-009)", () => {
+  it("lets an admin create a round-robin type and set weighted hosts; members read only", async () => {
+    const created = data(await createApiTeamEventType(db, "bob", teamId, body({ schedulingType: "round_robin" })));
+    expect(created.schedulingType).toBe("round_robin");
+
+    const put = data(
+      await putApiHosts(db, "bob", teamId, created.id, { hosts: [{ userId: "cy", isFixed: false, weight: 200, priority: 2 }, { userId: "dee", isFixed: false, weight: 50, priority: 2 }], roundRobinWindowDays: 30 }, NOW),
+    );
+    expect(put.hosts.map((h) => [h.userId, h.weight]).sort()).toEqual([["cy", 200], ["dee", 50]]);
+
+    for (const result of [
+      await createApiTeamEventType(db, "cy", teamId, body({ slug: "x", schedulingType: "collective" })),
+      await patchApiTeamEventType(db, "cy", teamId, created.id, { title: "x" }),
+      await deleteApiTeamEventType(db, "cy", teamId, created.id, NOW),
+      await putApiHosts(db, "cy", teamId, created.id, { hosts: [] }, NOW),
+    ]) {
+      expect(failure(result).code).toBe("forbidden");
+    }
+    expect(data(await listApiTeamEventTypes(db, "cy", teamId))).toHaveLength(1);
+    expect(data(await getApiTeamEventType(db, "cy", teamId, created.id)).id).toBe(created.id);
+
+    expect(failure(await getApiTeamEventType(db, "eve", teamId, created.id)).code).toBe("not_found");
+    expect(failure(await listApiTeamEventTypes(db, "eve", teamId)).code).toBe("not_found");
+
+    const patched = data(await patchApiTeamEventType(db, "bob", teamId, created.id, { title: "Renamed" }));
+    expect(patched.title).toBe("Renamed");
+    expect(patched.hosts).toHaveLength(2);
+    expect(data(await deleteApiTeamEventType(db, "bob", teamId, created.id, NOW))).toBeNull();
+  });
+
+  it("shows a member of a private team only themselves as a host, and an admin everyone", async () => {
+    const id = await createTeamEventType(db, "ada", teamId, "round_robin", form());
+    const host = (userId: string) => ({ userId, isFixed: true, weight: 100, priority: 2 });
+    await setHosts(db, "ada", teamId, id, { hosts: [host("bob"), host("cy"), host("dee")], roundRobinWindowDays: 30 });
+    await updateTeam(db, "ada", teamId, { name: "Acme", slug: "acme", logoUrl: null, brandColor: null, isPrivate: true });
+
+    const seen = data(await getApiTeamEventType(db, "cy", teamId, id));
+    expect(seen.hosts.map((h) => h.userId)).toEqual(["cy"]);
+    expect(seen.otherHostCount).toBe(2);
+    const all = data(await getApiTeamEventType(db, "bob", teamId, id));
+    expect(all.hosts.map((h) => h.userId).sort()).toEqual(["bob", "cy", "dee"]);
+  });
+
+  it("refuses hosts on a managed type", async () => {
+    const created = data(await createApiTeamEventType(db, "bob", teamId, body({ schedulingType: "managed" })));
+    const result = await putApiHosts(db, "bob", teamId, created.id, { hosts: [{ userId: "cy", isFixed: false, weight: 100, priority: 2 }], roundRobinWindowDays: 30 }, NOW);
+    expect(failure(result).code).toBe("validation_failed");
+  });
+});
+
+describe("scopes", () => {
+  it("keeps event_types:read from writing and from reading a team's hosts", async () => {
+    resetApiRates();
+    const flow = await startConnect(db, { appName: "Reader", scopes: ["event_types:read"], now: NOW });
+    await answerConnect(db, { loginToken: flow.loginToken, userId: "ada", allow: true, now: NOW });
+    const polled = await pollConnect(db, { pollToken: flow.pollToken, now: NOW });
+    if (polled.state !== "approved") throw new Error(polled.state);
+    const request = new Request("https://cal.test/api/v1/event-types", { headers: { authorization: `Bearer ${polled.key}` } });
+    expect(await authenticate(request, "event_types:read", db, NOW)).not.toBeInstanceOf(Response);
+    expect(((await authenticate(request, "event_types:write", db, NOW)) as Response).status).toBe(403);
+    expect(((await authenticate(request, "teams:members:read", db, NOW)) as Response).status).toBe(403);
+  });
+});
