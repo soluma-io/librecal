@@ -1,10 +1,11 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
+import { DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
 import { setRoutingFormAcceptingAction } from "../server/actions";
 
-/** The overview's "Accepting" toggle: opens or closes a form for new responses right away. */
+/** The list's "Accepting" switch: opens or closes a form for new responses right away. */
 export function AcceptingSwitch({ formId, name, accepting }: { formId: string; name: string; accepting: boolean }) {
   const [optimistic, setOptimistic] = useOptimistic(accepting);
   const [error, setError] = useState<string | null>(null);
@@ -31,5 +32,25 @@ export function AcceptingSwitch({ formId, name, accepting }: { formId: string; n
         </p>
       )}
     </div>
+  );
+}
+
+/** The top bar ⋮'s "Accepting responses": a checkbox item that opens or closes the form at once. */
+export function AcceptingMenuItem({ formId, accepting }: { formId: string; accepting: boolean }) {
+  const [optimistic, setOptimistic] = useOptimistic(accepting);
+  const [pending, startTransition] = useTransition();
+  return (
+    <DropdownMenuCheckboxItem
+      checked={optimistic}
+      disabled={pending}
+      onCheckedChange={(next) =>
+        startTransition(async () => {
+          setOptimistic(next);
+          await setRoutingFormAcceptingAction(formId, next);
+        })
+      }
+    >
+      Accepting responses
+    </DropdownMenuCheckboxItem>
   );
 }

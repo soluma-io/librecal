@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { PAGE_CLASS, PageHeader } from "@/components/page-header";
-import { Card } from "@/components/ui/card";
+import { BarLabel, PageHeader, PAGE_CLASS } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
 import { getDb } from "@/db/client";
-import { RoutingFormBuilder } from "@/features/routing-forms/components/routing-form-builder";
+import { ROUTING_FORM_ID, RoutingFormBuilder } from "@/features/routing-forms/components/routing-form-builder";
 import { DEFAULT_ROUTING_FORM } from "@/features/routing-forms/schemas";
 import { createRoutingFormAction } from "@/features/routing-forms/server/actions";
 import { listEventTypeOptions, listManageableTeams } from "@/features/routing-forms/server/service";
@@ -23,21 +22,24 @@ export default async function NewRoutingFormPage() {
 
   return (
     <div className={PAGE_CLASS}>
-      <div className="flex flex-col gap-2">
-        <Link href="/routing-forms" className="w-fit text-sm text-muted-foreground underline-offset-4 hover:underline">
-          ← Routing forms
-        </Link>
-        <PageHeader title="New routing form" description="Add questions, then rules that decide where each visitor goes." />
-      </div>
-      <Card className="gap-4 px-4 py-4 md:px-6 md:py-5">
-        <RoutingFormBuilder
-          initial={DEFAULT_ROUTING_FORM}
-          owners={owners}
-          ownerKey="personal"
-          eventTypesByOwner={eventTypesByOwner}
-          action={createRoutingFormAction}
-        />
-      </Card>
+      <PageHeader
+        icon="routing-forms"
+        title="Routing forms"
+        crumbs={[{ label: "New form" }]}
+        actions={
+          <Button type="submit" form={ROUTING_FORM_ID} size="bar">
+            <BarLabel>Create form</BarLabel>
+          </Button>
+        }
+      />
+      <RoutingFormBuilder
+        view="all"
+        initial={DEFAULT_ROUTING_FORM}
+        owners={owners}
+        ownerKey="personal"
+        eventTypesByOwner={eventTypesByOwner}
+        action={createRoutingFormAction}
+      />
     </div>
   );
 }
