@@ -18,6 +18,7 @@ import {
   needsConfirmation,
   pgCode,
 } from "./core";
+import { emailAllowed } from "../email-domains";
 import { stickyHosts } from "../sticky";
 import { type Assignment, assign, loadPlans, type Occurrence } from "./assign";
 import { refreshDisplay } from "./host-data";
@@ -213,6 +214,7 @@ export async function createBooking(db: Database, input: CreateBookingInput): Pr
       .where(and(eq(booking.eventTypeId, et.id), eq(booking.idempotencyKey, input.idempotencyKey)));
     if (dup) throw new BookingFailure("DUPLICATE", dup.uid);
   }
+  if (!emailAllowed(et.emailDomainRule, input.booker.email)) throw new BookingFailure("EMAIL_DOMAIN");
   assertPlausibleStart(input.start, input.now);
   const plans = input.hosts ?? [{ host: input.host, fixed: true, weight: 100, priority: 2, scheduleId: et.scheduleId, groupId: null }];
   const { loaded, occurrences } = await loadPlans(db, input, plans, (tz) => planOccurrences(input, tz));
