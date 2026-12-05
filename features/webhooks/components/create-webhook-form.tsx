@@ -1,102 +1,77 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { FormField } from "@/components/form-field";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Spinner } from "@/components/ui/spinner";
-import { createWebhookAction, type WebhookActionState } from "../server/actions";
-import { SecretNotice } from "./secret-notice";
 import { TriggerCheckboxes } from "./trigger-checkboxes";
 
-const initial: WebhookActionState = { status: "idle" };
 const DEFAULT_TRIGGERS = ["BOOKING_CREATED", "BOOKING_CANCELLED", "BOOKING_RESCHEDULED"];
 /** Radix Select items can't have an empty value; "all event types" submits "" as before. */
 const ALL_EVENT_TYPES = "__all";
 
-export type CreateWebhookFormProps = {
-  /** Omit for team scope: team webhooks cover all of the team's event types (API-001). */
+export type WebhookFieldsProps = {
+  /** An existing hook: its address and scope are read-only (they are set when it is made). */
+  hook: { url: string; triggers: readonly string[]; scope: string } | null;
+  /** Personal scope only; team webhooks cover all of the team's event types (API-001). */
   eventTypes?: readonly { id: string; title: string }[];
   allowPrivate: boolean;
-  /** Defaults to the personal action; team scope passes its team-bound one. */
-  action?: (prev: WebhookActionState, formData: FormData) => Promise<WebhookActionState>;
+  errors: Partial<Record<string, string>>;
 };
 
-export function CreateWebhookForm({ eventTypes, allowPrivate, action: override }: CreateWebhookFormProps) {
-  const [state, action, pending] = useActionState<WebhookActionState, FormData>(
-    override ?? createWebhookAction,
-    initial,
-  );
+/** The sheet's fields: Endpoint URL, Event types (scope), Triggers, Signing secret. The sheet's footer submits them. */
+export function WebhookFields({ hook, eventTypes, allowPrivate, errors }: WebhookFieldsProps) {
   const [eventTypeId, setEventTypeId] = useState(ALL_EVENT_TYPES);
-  // A successful create resets the form (React resets uncontrolled fields); do the same for the select.
-  const [seenState, setSeenState] = useState(state);
-  if (seenState !== state) {
-    setSeenState(state);
-    if (state.status === "success") setEventTypeId(ALL_EVENT_TYPES);
-  }
-  const errors = state.fieldErrors ?? {};
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <FormField
         label="Endpoint URL"
         htmlFor="webhook-url"
         error={errors.url}
-        hint={
-          allowPrivate
-            ? "http:// and private network addresses are allowed on this instance."
-            : "Must be a public https:// address."
-        }
+        hint={hook ? undefined : allowPrivate ? "http:// and private network addresses are allowed on this instance." : "Must be a public https:// address."}
       >
         <Input
           id="webhook-url"
-          name="url"
+          name={hook ? undefined : "url"}
           type="url"
           inputMode="url"
           placeholder="https://example.com/hooks/librecal"
-          required
+          required={!hook}
           maxLength={2048}
+          readOnly={Boolean(hook)}
+          defaultValue={hook?.url}
           aria-invalid={Boolean(errors.url)}
+          aria-describedby={errors.url ? "webhook-url-error" : undefined}
         />
       </FormField>
-      {eventTypes && (
-        <FormField label="Event types" htmlFor="webhook-event-type" error={errors.eventTypeId}>
-          <input type="hidden" name="eventTypeId" value={eventTypeId === ALL_EVENT_TYPES ? "" : eventTypeId} />
-          <Select value={eventTypeId} onValueChange={setEventTypeId}>
-            <SelectTrigger
-              id="webhook-event-type"
-              className="w-full"
-              aria-invalid={errors.eventTypeId ? true : undefined}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL_EVENT_TYPES}>All my event types</SelectItem>
-              {eventTypes.map((et) => (
-                <SelectItem key={et.id} value={et.id}>
-                  {et.title}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+      {hook ? (
+        <FormField label="Event types" htmlFor="webhook-event-type">
+          <Input id="webhook-event-type" readOnly value={hook.scope} />
         </FormField>
+      ) : (
+        eventTypes && (
+          <FormField label="Event types" htmlFor="webhook-event-type" error={errors.eventTypeId}>
+            <input type="hidden" name="eventTypeId" value={eventTypeId === ALL_EVENT_TYPES ? "" : eventTypeId} />
+            <Select value={eventTypeId} onValueChange={setEventTypeId}>
+              <SelectTrigger id="webhook-event-type" className="w-full" aria-invalid={errors.eventTypeId ? true : undefined}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_EVENT_TYPES}>All my event types</SelectItem>
+                {eventTypes.map((et) => (
+                  <SelectItem key={et.id} value={et.id}>
+                    {et.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FormField>
+        )
       )}
-      <TriggerCheckboxes
-        idPrefix={eventTypes ? "webhook-new" : "team-webhook-new"}
-        selected={DEFAULT_TRIGGERS}
-        error={errors.triggers}
-      />
-      {state.message && (
-        <Alert variant={state.status === "success" ? "success" : "destructive"}>
-          <AlertDescription>{state.message}</AlertDescription>
-        </Alert>
-      )}
-      {state.secret && <SecretNotice secret={state.secret} />}
-      <Button type="submit" disabled={pending} className="self-start">
-        {pending && <Spinner />}
-        {pending ? "Creating…" : "Create webhook"}
-      </Button>
-    </form>
+      <TriggerCheckboxes idPrefix={hook ? "webhook-edit" : "webhook-new"} selected={hook ? hook.triggers : DEFAULT_TRIGGERS} error={errors.triggers} />
+      <FormField label="Signing secret" htmlFor="webhook-secret" hint="Shown once when made. Roll it from the ⋮ menu to get a new one.">
+        <Input id="webhook-secret" readOnly value={hook ? "whsec_••••••••••••" : "Made when you save"} />
+      </FormField>
+    </div>
   );
 }
