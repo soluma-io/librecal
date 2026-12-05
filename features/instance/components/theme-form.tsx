@@ -11,8 +11,8 @@ import { textShade } from "../theme/css";
 import { ACCENT_TEXT, type Neutrals, neutralBase, neutralTokens, type Scheme } from "../theme/neutrals";
 import { AdminForm, ColorField, fieldsCardClass, SelectField } from "./admin-form";
 
-/** globals.css's highlight, shown as the placeholder and used by the preview when the field is blank. */
-const DEFAULT_HIGHLIGHT = "#4f46e5";
+/** tokens.css's highlight, shown as the placeholder and used by the preview when the field is blank. */
+const DEFAULT_HIGHLIGHT = "#ff6a45";
 
 const NEUTRAL_OPTIONS = { default: "Slate (default)", gray: "Gray", zinc: "Zinc", neutral: "Neutral", stone: "Stone" };
 const RADIUS_OPTIONS = { default: "Default", "0rem": "Square", "0.375rem": "Small", "0.625rem": "Medium", "1rem": "Large" };
