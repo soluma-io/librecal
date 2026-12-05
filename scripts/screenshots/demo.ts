@@ -20,8 +20,12 @@ export function midMorningZone(now = Date.now()): string {
     const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now).split(":").map(Number);
     return h * 60 + m;
   };
+  // seed.ts books a 60 min slot three hours after "the next half hour, 20+ min away", and a 60 min
+  // slot is only offered on the hour: skip zones where that half hour is not an hour.
+  const seedable = (tz: string) => (Math.ceil((minutesOfDay(tz) + 20) / 30) * 30) % 60 === 0;
   const target = 10 * 60 + 30;
-  return ZONES.reduce((best, tz) => (Math.abs(minutesOfDay(tz) - target) < Math.abs(minutesOfDay(best) - target) ? tz : best));
+  const candidates = ZONES.filter(seedable);
+  return (candidates.length ? candidates : ZONES).reduce((best, tz) => (Math.abs(minutesOfDay(tz) - target) < Math.abs(minutesOfDay(best) - target) ? tz : best));
 }
 
 export function seed(...args: string[]) {
