@@ -51,6 +51,10 @@ export const TEMPLATE_VARIABLES = [
   "{host_name}",
   "{attendee_name}",
   "{attendee_email}",
+  "{attendee_first_name}",
+  "{attendee_last_name}",
+  "{event_slug}",
+  "{answer:<key>}",
   "{date}",
   "{time}",
   "{end_time}",
@@ -112,8 +116,14 @@ const emailStep = z
     address: z.string().trim().toLowerCase().email("Enter a valid email").nullable().default(null),
     subject: z.string().trim().min(1, "Subject is required").max(200),
     body: z.string().trim().min(1, "Message is required").max(5000),
-    senderName: z.string().trim().max(100).nullable().optional(),
-    attachIcs: z.boolean().optional(),
+    senderName: z
+      .string()
+      .trim()
+      .max(60)
+      .regex(/^[^"<>\r\n]*$/, "Sender name can't contain quotes, angle brackets or line breaks")
+      .nullable()
+      .default(null),
+    attachIcs: z.boolean().default(false),
   })
   .superRefine((v, ctx) => {
     if (v.recipient === "address" && !v.address) ctx.addIssue({ code: "custom", path: ["address"], message: "Enter the email address" });
@@ -180,7 +190,7 @@ export function fromLegacyForm(form: WorkflowForm): WorkflowInput {
     trigger: form.trigger,
     offsetMinutes: form.offsetMinutes,
     enabled: form.enabled,
-    steps: [{ kind: "email", recipient: form.recipient, address: form.address, subject: form.subject, body: form.body }],
+    steps: [{ kind: "email", recipient: form.recipient, address: form.address, subject: form.subject, body: form.body, senderName: null, attachIcs: false }],
   };
 }
 

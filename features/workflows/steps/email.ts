@@ -2,14 +2,14 @@ import { eq } from "drizzle-orm";
 import { user } from "@/db/schema";
 import type { WorkflowStepConfig } from "@/db/schema/automation";
 import { bookingPagePath } from "@/features/bookings/server/booking-path";
-import { answerList, manageUrl, replyToFor } from "@/features/bookings/server/notifications";
-import type { BookingDetails } from "@/features/bookings/server/service";
+import { answerList, bookingIcs, manageUrl, replyToFor } from "@/features/bookings/server/notifications";
+import type { AttendeeRow, BookingDetails } from "@/features/bookings/server/service";
 import { prefers12Hour } from "@/lib/format";
 import { stableJobId } from "@/lib/jobs/job-id";
 import type { EmailRequest } from "@/lib/jobs/queues";
 import { errorSummary, logger } from "@/lib/logger";
 import { renderSubject, renderTemplate, type TemplateContext } from "../render";
-import { formEmail, templateContext } from "./context";
+import { answersByKey, formEmail, nameParts, templateContext } from "./context";
 import type { StepDeps, StepRunner, StepSubject } from "./types";
 
 type EmailConfig = Extract<WorkflowStepConfig, { subject: string }>;
@@ -45,7 +45,7 @@ async function linksFor(deps: StepDeps, details: BookingDetails): Promise<Links>
 }
 
 /** `replyTo` (Soluma): the other party of the booking (see replyToFor). */
-type Recipient = { to: string; locale: string; timeZone: string; hour12: boolean; ctx: Partial<TemplateContext>; replyTo?: string };
+type Recipient = { to: string; locale: string; timeZone: string; hour12: boolean; ctx: Partial<TemplateContext>; replyTo?: string; viewer?: AttendeeRow };
 
 /**
  * Recipients with their own view of the booking: attendees see their own name and answers only
@@ -57,7 +57,7 @@ function recipientsFor(config: EmailConfig, details: BookingDetails, links: Link
   const people = details.attendees.filter((a) => !a.isGuest);
   const hostCtx: Partial<TemplateContext> = {
     ...links.host,
-    ...(seated && { attendeeName: people.map((a) => a.name).join(", "), attendeeEmail: "", answers: [] }),
+    ...(seated && { attendeeName: people.map((a) => a.name).join(", "), ...nameParts(""), attendeeEmail: "", answers: [], answersByKey: {} }),
   };
   // Host-side mail replies to the booker; seated events have no single booker, so no Reply-To there.
   const booker = seated ? undefined : people[0];
@@ -75,12 +75,15 @@ function recipientsFor(config: EmailConfig, details: BookingDetails, links: Link
     locale: a.locale,
     timeZone: a.timeZone,
     hour12: prefers12Hour(a.locale),
+    viewer: a,
     ctx: {
       // Only the booker holds the manage token; seats have their own tokens (not sealed).
       ...(!a.isGuest && !seated ? links.booker : {}),
       attendeeName: a.isGuest ? a.email : a.name,
+      ...nameParts(a.isGuest ? a.email : a.name),
       attendeeEmail: a.email,
       answers: a.isGuest ? [] : seated ? answerList(details, a.responses) : answerList(details),
+      answersByKey: a.isGuest ? {} : seated ? answersByKey(details, a.responses) : answersByKey(details),
     },
   }));
 }
@@ -104,11 +107,16 @@ export const runEmailStep: StepRunner = async (step, subject, run, deps) => {
   for (const r of recipients) {
     const prefs = { locale: r.locale, timeZone: r.timeZone, hour12: r.hour12 };
     const mine = { ...ctx, ...r.ctx };
+    const ics =
+      config.attachIcs && subject.kind === "booking" && subject.details.booking.status !== "cancelled"
+        ? { method: "REQUEST" as const, content: bookingIcs(subject.details, "REQUEST", deps.appUrl, (deps.now ?? Date.now)(), { viewer: r.viewer }) }
+        : undefined;
     const email: EmailRequest = {
       to: r.to,
+      ...(config.senderName && { fromName: config.senderName }),
       ...(r.replyTo && { replyTo: r.replyTo }),
       template: "workflow",
-      props: { subject: renderSubject(config.subject, mine, prefs), body: renderTemplate(config.body, mine, prefs), bookingUrl: mine.bookingUrl || ctx.bookingUrl || deps.appUrl },
+      props: { subject: renderSubject(config.subject, mine, prefs), body: renderTemplate(config.body, mine, prefs), bookingUrl: mine.bookingUrl || ctx.bookingUrl || deps.appUrl, ...(ics && { ics }) },
     };
     await deps.enqueueEmail(email, stableJobId(`workflow-email:${run.jobId}:${r.to}`));
   }
