@@ -46,6 +46,7 @@ const FAILURE_MESSAGES: Record<string, string> = {
   IN_PAST: "This meeting has already taken place.",
   LINK_INVALID: "This booking link is invalid, expired or has already been used.",
   NOT_ALLOWED: "The host doesn't allow changing this booking online anymore. Please contact them directly.",
+  BOOKER_LIMIT: "You already have the maximum number of upcoming bookings for this event. Reschedule your existing booking instead.",
   INVALID_RECURRENCE: "That number of occurrences isn't available for this event.",
 };
 
