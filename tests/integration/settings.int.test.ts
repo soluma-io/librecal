@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { user } from "@/db/schema";
-import { getProfile, setTimeZone, updateProfile } from "@/features/settings/server/service";
+import { userLimitsSchema } from "@/features/settings/schemas";
+import { getProfile, getUserLimits, saveUserLimits, setTimeZone, updateProfile } from "@/features/settings/server/service";
 import { resetDatabase, testDatabase } from "./helpers";
 
 const { db, close } = testDatabase();
@@ -62,5 +63,32 @@ describe("profile settings service (ADM-005)", () => {
 
   it("returns null for an unknown user", async () => {
     expect(await getProfile(db, "missing")).toBeNull();
+  });
+});
+
+describe("user booking limits (TEAM-017)", () => {
+  it("defaults to no limits and saves only the given user's row", async () => {
+    expect(await getUserLimits(db, "u1")).toEqual({ bookingLimits: {}, durationLimits: {} });
+    await saveUserLimits(db, "u1", { bookingLimits: { day: 2, week: 8 }, durationLimits: { day: 240 } });
+    expect(await getUserLimits(db, "u1")).toEqual({ bookingLimits: { day: 2, week: 8 }, durationLimits: { day: 240 } });
+    expect(await getUserLimits(db, "u2")).toEqual({ bookingLimits: {}, durationLimits: {} });
+    await saveUserLimits(db, "u1", { bookingLimits: {}, durationLimits: {} });
+    expect(await getUserLimits(db, "u1")).toEqual({ bookingLimits: {}, durationLimits: {} });
+  });
+
+  it("keeps the other profile settings when limits are saved", async () => {
+    await updateProfile(db, "u1", { ...input, username: "ada", theme: "dark" });
+    await saveUserLimits(db, "u1", { bookingLimits: { day: 1 }, durationLimits: {} });
+    expect(await getProfile(db, "u1")).toMatchObject({ theme: "dark" });
+    await updateProfile(db, "u1", { ...input, username: "ada", theme: "light" });
+    expect((await getUserLimits(db, "u1")).bookingLimits).toEqual({ day: 1 });
+  });
+
+  it("the schema rejects zero, fractions, unknown periods and oversized values", () => {
+    expect(userLimitsSchema.safeParse({ bookingLimits: { day: 0 } }).success).toBe(false);
+    expect(userLimitsSchema.safeParse({ bookingLimits: { day: 1.5 } }).success).toBe(false);
+    expect(userLimitsSchema.safeParse({ bookingLimits: { hour: 1 } }).success).toBe(false);
+    expect(userLimitsSchema.safeParse({ durationLimits: { day: 10_001 } }).success).toBe(false);
+    expect(userLimitsSchema.parse({})).toEqual({ bookingLimits: {}, durationLimits: {} });
   });
 });

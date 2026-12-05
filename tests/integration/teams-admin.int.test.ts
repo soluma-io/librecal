@@ -18,7 +18,7 @@ import {
   setManaged,
   setTeamEventTypeEnabled,
 } from "@/features/teams/server/event-types";
-import { hostsSchema } from "@/features/teams/schemas";
+import { hostsSchema, teamFormSchema } from "@/features/teams/schemas";
 import { removeMember } from "@/features/teams/server/removal";
 import {
   acceptInvitation,
@@ -213,6 +213,29 @@ describe("workflows and team resources are safe when people leave (NTF-007, ADM-
     await deleteAccount(db, "eve", NOW);
     expect(await listMyTeams(db, "cy")).toMatchObject([{ id: teamId }]);
     expect(await code(getTeam(db, "cy", solo))).toBe("NOT_FOUND");
+  });
+});
+
+describe("team booking limits (TEAM-017)", () => {
+  beforeEach(async () => {
+    await world(db);
+  });
+
+  it("an admin saves the team limits, a member gets FORBIDDEN", async () => {
+    const [acme] = await listMyTeams(db, "ada");
+    const values = { name: "Acme", slug: "acme", logoUrl: null, brandColor: null, bookingLimits: { day: 3 }, durationLimits: { week: 600 } };
+    expect(await code(updateTeam(db, "cy", acme.id, values))).toBe("FORBIDDEN");
+    expect((await getTeam(db, "ada", acme.id)).bookingLimits).toEqual({});
+    expect(await code(updateTeam(db, "bob", acme.id, values))).toBe("OK");
+    const saved = await getTeam(db, "cy", acme.id);
+    expect([saved.bookingLimits, saved.durationLimits]).toEqual([{ day: 3 }, { week: 600 }]);
+  });
+
+  it("the form schema validates the limits and treats them as optional", () => {
+    const base = { name: "Acme", slug: "acme" };
+    expect(teamFormSchema.parse(base).bookingLimits).toBeUndefined();
+    expect(teamFormSchema.safeParse({ ...base, bookingLimits: { day: 0 } }).success).toBe(false);
+    expect(teamFormSchema.safeParse({ ...base, durationLimits: { fortnight: 2 } }).success).toBe(false);
   });
 });
 

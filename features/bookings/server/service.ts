@@ -10,7 +10,7 @@ import { scheduleForTeamEventType } from "@/features/schedules/server/team-sched
 import { ACTIVE, assertPlausibleStart, BookingFailure, type AttendeeRow, type BookingRow, deactivate, type ExternalBusyFn, HOLD_TTL_MS, isHostOf, MIN, validationWindow, withExternal } from "./core";
 import { requireTeamRole } from "@/features/teams/server/access";
 import { canRequestReschedule } from "../reschedulable";
-import { hostsWithinMaxLead } from "./assign";
+import { hostsWithinMaxLead, limitScopesFor } from "./assign";
 import { roundRobinStats } from "./rr-counts";
 import { attendeeMayCancel, findSeat, lockSeries, policyFor } from "./decisions";
 import { teamBookingWhere } from "./team-list";
@@ -87,6 +87,7 @@ export async function getAvailableSlots(db: Database, input: SlotsRequest): Prom
       now: req.now,
       ownHoldHash: req.ownHoldToken ? hashToken(req.ownHoldToken) : undefined,
       eventType: engineScope(req.eventType),
+      scopes: await limitScopesFor(db, req.host.id, req.eventType),
     }),
     req.externalBusy?.(windows.external),
   ]);
@@ -132,6 +133,7 @@ export async function getTeamSlots(db: Database, input: TeamSlotsRequest): Promi
           now: input.now,
           ownHoldHash: input.ownHoldToken ? hashToken(input.ownHoldToken) : undefined,
           eventType: scope,
+          scopes: await limitScopesFor(db, plan.host.id, input.eventType),
         }),
         input.externalBusyFor?.(plan.host.id)?.(windows.external),
       ]);
@@ -177,6 +179,7 @@ export async function holdSlot(
     now: input.now,
     ownHoldHash: sessionTokenHash,
     eventType: engineScope(input.eventType),
+    scopes: await limitScopesFor(db, input.host.id, input.eventType),
   });
   // Cheap check first: only a slot the schedule offers is worth an external calendar read.
   const pre = isSlotAvailable(engineEvent, local, slot, { now: input.now });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { periodLimitsSchema } from "@/features/settings/schemas";
 import { slugSchema } from "@/features/event-types/schemas";
 import { TEAM_ROLES } from "./roles";
 
@@ -22,6 +23,9 @@ export const teamFormSchema = z.object({
     .nullable()
     .or(z.literal("").transform(() => null))
     .default(null),
+  /** TEAM-017: limits on each host across all of the team's event types. Left alone when absent. */
+  bookingLimits: periodLimitsSchema.optional(),
+  durationLimits: periodLimitsSchema.optional(),
 });
 export type TeamForm = z.infer<typeof teamFormSchema>;
 
