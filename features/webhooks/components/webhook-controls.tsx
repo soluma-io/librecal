@@ -89,7 +89,7 @@ type Confirm = "roll" | "delete" | null;
  */
 export function WebhookSheetFrame({ hook, eventTypes, allowPrivate, closeHref, save, roll, ping, remove }: WebhookSheetFrameProps) {
   const router = useRouter();
-  const [state, saveAction] = useActionState<WebhookActionState, FormData>(save, initial);
+  const [state, saveAction, saving] = useActionState<WebhookActionState, FormData>(save, initial);
   const [rollState, rollAction, rolling] = useActionState<WebhookActionState>(roll ?? (async () => initial), initial);
   const [pingState, pingAction, pinging] = useActionState<WebhookActionState>(ping ?? (async () => initial), initial);
   const [confirm, setConfirm] = useState<Confirm>(null);
@@ -182,7 +182,7 @@ export function WebhookSheetFrame({ hook, eventTypes, allowPrivate, closeHref, s
           </>
         ) : (
           <>
-            <form id="webhook-form" action={saveAction} className="flex flex-col gap-4">
+            <form id="webhook-form" action={saveAction} onSubmit={(e) => saving && e.preventDefault()} className="flex flex-col gap-4">
               <WebhookFields hook={hook} eventTypes={eventTypes} allowPrivate={allowPrivate} errors={state.fieldErrors ?? {}} />
             </form>
             <Message state={state} />

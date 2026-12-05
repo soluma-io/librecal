@@ -13,6 +13,7 @@ import { DeliveryLog, deliveryRows } from "@/features/webhooks/components/delive
 import { WebhookList } from "@/features/webhooks/components/webhook-list";
 import { scopeActions, type WebhookScopeView } from "@/features/webhooks/components/webhook-scope";
 import { WebhookSheet } from "@/features/webhooks/components/webhook-sheet";
+import { deliveredPercent } from "@/features/webhooks/overview";
 import { personalWebhookOverview } from "@/features/webhooks/server/overview";
 import { listOwnerEventTypes } from "@/features/webhooks/server/service";
 import { requireUser } from "@/lib/auth/session";
@@ -40,6 +41,7 @@ export default async function WebhooksPage({ searchParams }: PageProps<"/setting
   const webhookParam = one(params.webhook);
   const open = webhookParam === "new" ? "new" : overview.webhooks.find((h) => h.id === webhookParam);
   const closeHref = deliveries ? `${PATH}?tab=deliveries${show === "failed" ? "&show=failed" : ""}` : PATH;
+  const percent = deliveredPercent(overview.week);
   const rows = deliveryRows(overview, now, prefs, show);
 
   return (
@@ -68,20 +70,23 @@ export default async function WebhooksPage({ searchParams }: PageProps<"/setting
       <ViewRow
         end={
           deliveries && (
-            <span className="inline-flex h-7 items-center gap-1 rounded-md border border-border px-1.5">
-              Show:
-              {(["all", "failed"] as const).map((value) => (
-                <Link
-                  key={value}
-                  href={value === "all" ? `${PATH}?tab=deliveries` : `${PATH}?tab=deliveries&show=failed`}
-                  scroll={false}
-                  aria-current={show === value ? "true" : undefined}
-                  className={cn("rounded-sm px-1 hover:text-foreground", show === value && "bg-accent font-medium text-foreground")}
-                >
-                  {value}
-                </Link>
-              ))}
-            </span>
+            <>
+              {percent !== null && <span className="text-muted-foreground">{percent}% delivered · 7 days</span>}
+              <span className="inline-flex h-7 items-center gap-1 rounded-md border border-border px-1.5">
+                Show:
+                {(["all", "failed"] as const).map((value) => (
+                  <Link
+                    key={value}
+                    href={value === "all" ? `${PATH}?tab=deliveries` : `${PATH}?tab=deliveries&show=failed`}
+                    scroll={false}
+                    aria-current={show === value ? "true" : undefined}
+                    className={cn("rounded-sm px-1 hover:text-foreground", show === value && "bg-accent font-medium text-foreground")}
+                  >
+                    {value}
+                  </Link>
+                ))}
+              </span>
+            </>
           )
         }
       >

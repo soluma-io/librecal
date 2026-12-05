@@ -32,7 +32,10 @@ test("webhooks: a hook is made in the sheet, opens from its row, and its deliver
   await sheet.getByLabel("Endpoint URL").fill(URL_ONE);
   await sheet.getByRole("checkbox", { name: "Meeting ended" }).check();
   await sheet.getByLabel("Endpoint URL").press("ControlOrMeta+Enter");
+  await sheet.getByLabel("Endpoint URL").press("ControlOrMeta+Enter").catch(() => {});
   await expect(sheet.getByLabel("Signing secret")).toContainText("whsec_", { timeout: 15_000 });
+  // A second press while the first save is pending does not make a second webhook.
+  expect(await queryValue<string>(`SELECT count(*)::text FROM webhook WHERE url = $1`, [URL_ONE])).toBe("1");
   const main = page.locator("[data-shell=main]");
   const row = main.getByRole("link", { name: new RegExp("1.1.1.1/hooks/librecal") });
   await expect(row).toBeVisible();
@@ -75,6 +78,7 @@ test("webhooks: a hook is made in the sheet, opens from its row, and its deliver
   await mk("d-e2e-bad", "failed", 500, 3, "BOOKING_REQUESTED");
   await page.getByRole("link", { name: /^Deliveries/ }).click();
   await expect(page).toHaveURL(/tab=deliveries/);
+  await expect(page.locator("[data-shell=view-row]")).toContainText("50% delivered · 7 days");
   const table = main.getByRole("table", { name: "Deliveries" });
   await expect(table.getByRole("row")).toHaveCount(3);
   await expect(table.getByRole("row", { name: /Booking requested/ })).toContainText("500");
