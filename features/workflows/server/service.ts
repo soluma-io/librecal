@@ -1,13 +1,13 @@
 import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { eventType, workflow, workflowStep } from "@/db/schema";
+import { eventType, routingForm, workflow, workflowStep } from "@/db/schema";
 import type { WorkflowStepConfig } from "@/db/schema/automation";
 import { getManagedForm, RoutingError } from "@/features/routing-forms/server/service";
 import { requireTeamRole, TeamError } from "@/features/teams/server/access";
 import { generateWebhookSecret, sealSecret } from "@/features/webhooks/server/scoped";
 import type { Cipher } from "@/lib/crypto/encryption";
 import { newId } from "@/lib/ids";
-import { DEFAULT_REMINDER, fromLegacyForm, isLegacyForm, type WorkflowForm, type WorkflowInput, type WorkflowStepInput } from "../schemas";
+import { DEFAULT_REMINDER, type FormTrigger, fromLegacyForm, isFormTrigger, isLegacyForm, type WorkflowForm, type WorkflowInput, type WorkflowStepInput } from "../schemas";
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 export type WorkflowRow = typeof workflow.$inferSelect;
@@ -26,8 +26,6 @@ export class WorkflowError extends Error {
     this.name = "WorkflowError";
   }
 }
-
-const FORM_TRIGGERS: ReadonlySet<string> = new Set(["form_submitted", "form_submitted_no_booking"]);
 
 /**
  * The deprecated single-email columns, kept as a write-only mirror of the first email step until
@@ -200,7 +198,7 @@ export async function saveWorkflowSteps(
   workflowId: string | null,
   input: WorkflowInput,
 ): Promise<{ id: string; secrets: NewSecret[] }> {
-  const formTrigger = FORM_TRIGGERS.has(input.trigger);
+  const formTrigger = isFormTrigger(input.trigger);
   if (scope.kind === "event_type" && formTrigger) throw new WorkflowError("INVALID_SCOPE");
   if (scope.kind === "routing_form" && !formTrigger) throw new WorkflowError("INVALID_SCOPE");
   await assertScope(db, actor, scope);
@@ -290,4 +288,17 @@ export async function activeWorkflows(db: Database, eventTypeId: string): Promis
     .select()
     .from(workflow)
     .where(and(eq(workflow.enabled, true), or(eq(workflow.eventTypeId, eventTypeId), teams.length ? inArray(workflow.teamId, teams) : undefined)));
+}
+
+/** Enabled workflows with this form trigger on a routing form, plus its team's (NTF-011). */
+export async function activeFormWorkflows(db: Database, formId: string, trigger: FormTrigger): Promise<WorkflowRow[]> {
+  const [form] = await db.select({ teamId: routingForm.teamId }).from(routingForm).where(eq(routingForm.id, formId));
+  if (!form) return [];
+  return db
+    .select()
+    .from(workflow)
+    .where(
+      and(eq(workflow.enabled, true), eq(workflow.trigger, trigger), or(eq(workflow.routingFormId, formId), form.teamId ? eq(workflow.teamId, form.teamId) : undefined)),
+    )
+    .orderBy(asc(workflow.createdAt));
 }

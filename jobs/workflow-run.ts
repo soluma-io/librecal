@@ -65,14 +65,18 @@ export function createWorkflowRunHandler(deps: WorkflowRunDeps) {
   };
 }
 
+/** The booking status a trigger's steps still apply to; any other status makes the run stale. */
+export function expectedStatus(trigger: string): "cancelled" | "pending" | "rejected" | "accepted" {
+  if (trigger === "booking_cancelled") return "cancelled";
+  if (trigger === "booking_requested") return "pending";
+  if (trigger === "booking_rejected") return "rejected";
+  return "accepted";
+}
+
 async function loadSubject(deps: WorkflowRunDeps, payload: ReturnType<typeof workflowRunPayload.parse>, trigger: string): Promise<StepSubject | null> {
   if (payload.bookingId !== undefined) {
     const details = await findBookingById(deps.db, payload.bookingId);
-    const wantsCancelled = trigger === "booking_cancelled";
-    const stale =
-      !details ||
-      details.booking.startAt.getTime() !== payload.expectedStart ||
-      (wantsCancelled ? details.booking.status !== "cancelled" : details.booking.status !== "accepted");
+    const stale = !details || details.booking.startAt.getTime() !== payload.expectedStart || details.booking.status !== expectedStatus(trigger);
     return stale ? null : { kind: "booking", details };
   }
   const [found] = await deps.db

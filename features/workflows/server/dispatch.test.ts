@@ -60,4 +60,16 @@ describe("workflowJobsFor (NTF-005)", () => {
     const moved = workflowJobsFor(all, "rescheduled", { ...booking, startAt: new Date("2026-10-06T09:00:00Z"), endAt: new Date("2026-10-06T09:30:00Z") }, NOW);
     expect(moved.find((j) => j.payload.workflowId === "w-before_start")!.id).not.toBe(again.find((j) => j.payload.workflowId === "w-before_start")!.id);
   });
+
+  it("requested, rejected and reassigned start their own trigger and no other", () => {
+    const more = [...all, wf("booking_requested"), wf("booking_rejected"), wf("booking_reassigned")];
+    for (const [event, workflowId] of [
+      ["requested", "w-booking_requested"],
+      ["rejected", "w-booking_rejected"],
+      ["reassigned", "w-booking_reassigned"],
+    ] as const) {
+      expect(workflowJobsFor(more, event, booking, NOW).map((j) => j.payload.workflowId)).toEqual([workflowId]);
+    }
+    expect(workflowJobsFor(more, "created", booking, NOW).map((j) => j.payload.workflowId)).not.toContain("w-booking_requested");
+  });
 });
