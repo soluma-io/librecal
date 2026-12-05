@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { configureProfile, createEventType, signUpVerified, waitForHydration } from "./helpers";
+import { configureProfile, createEventType, pickOption, signUpVerified, waitForHydration } from "./helpers";
 
 /** The event type editor: top bar, section list, workflow and single-use link sheets. */
 
@@ -53,6 +53,26 @@ test("the editor's top bar, section list and sheets", async ({ page }) => {
   await expect(page.getByLabel("Buffer before (minutes)")).toBeVisible();
   await expect(page.getByLabel("Title")).toBeHidden();
 
+  // An error the server finds in a hidden section takes the user there, and the list marks that section.
+  await sections.getByRole("link", { name: "Locations" }).click();
+  await pickOption(page, page.getByLabel("Add a location"), "Custom meeting link");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByLabel("Meeting link")).toBeVisible();
+  await sections.getByRole("link", { name: "Basics" }).click();
+  await expect(page).toHaveURL(/section=basics/);
+  await page.getByLabel("Title").fill("Onboarding chat");
+  await bar.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Please fix the highlighted fields.")).toBeVisible();
+  await expect(page).toHaveURL(/section=locations/);
+  await expect(page.getByText("Enter the location details")).toBeVisible();
+  await expect(sections.locator('[data-invalid="true"]')).toHaveCount(1);
+  await expect(sections.getByRole("link", { name: "Locations" })).toHaveAttribute("data-invalid", "true");
+  // Fixing it and saving clears the mark.
+  await page.getByLabel("Meeting link").fill("https://meet.example.com/onboarding");
+  await bar.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Event type saved.")).toBeVisible();
+  await expect(sections.locator("[data-invalid]")).toHaveCount(0);
+
   // A workflow opens in a sheet whose footer saves it.
   await sections.getByRole("link", { name: "Workflows" }).click();
   await page.getByRole("link", { name: "New workflow" }).click();
@@ -71,6 +91,15 @@ test("the editor's top bar, section list and sheets", async ({ page }) => {
   await sheet.locator("[data-sheet-action]").click();
   await expect(sheet).toBeHidden();
   await expect(page.getByText("unused").first()).toBeVisible();
+
+  // Embed from the ⋮ replaces an open sheet rather than stacking on it.
+  await page.getByRole("link", { name: "New link" }).click();
+  await expect(sheet).toBeVisible();
+  await bar.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Embed" }).click();
+  await expect(page).toHaveURL(/embed=/);
+  await expect(page).not.toHaveURL(/[?&]link=/);
+  await expect(sheet).toHaveCount(1);
 });
 
 test("a new event type's top bar says Create event type; below 1100 px the sections are a row of tabs", async ({ page }) => {

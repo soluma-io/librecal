@@ -46,7 +46,7 @@ export function QuestionsEditor({ questions, onChange, errors }: Props) {
         Name and email are always asked. Answers can be prefilled with URL parameters named after the identifier (e.g. <code>?company=ACME</code>).
       </p>
       {errors.questions && (
-        <Alert variant="destructive">
+        <Alert variant="destructive" data-invalid>
           <AlertDescription>{errors.questions}</AlertDescription>
         </Alert>
       )}

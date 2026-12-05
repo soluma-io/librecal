@@ -11,6 +11,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useTransition,
 } from "react";
@@ -85,16 +86,23 @@ const FORM_ID = "event-type-form";
 
 // ------------------------------------------------------------------------ what the bars show
 
-type EditorState = { dirty: boolean; pending: boolean; counts: Partial<Record<SectionKey, number>> };
-const INITIAL_STATE: EditorState = { dirty: false, pending: false, counts: {} };
+type EditorState = {
+  dirty: boolean;
+  pending: boolean;
+  counts: Partial<Record<SectionKey, number>>;
+  /** Sections holding a field with an error, in page order. */
+  invalid: SectionKey[];
+};
+const INITIAL_STATE: EditorState = { dirty: false, pending: false, counts: {}, invalid: [] };
 
 const sameState = (a: EditorState, b: EditorState) =>
   a.dirty === b.dirty &&
   a.pending === b.pending &&
   a.counts.locations === b.counts.locations &&
-  a.counts.questions === b.counts.questions;
+  a.counts.questions === b.counts.questions &&
+  a.invalid.join() === b.invalid.join();
 
-const EditorContext = createContext<{ state: EditorState; report: (next: EditorState) => void }>({
+const EditorContext = createContext<{ state: EditorState; report: (patch: Partial<EditorState>) => void }>({
   state: INITIAL_STATE,
   report: () => {},
 });
@@ -102,7 +110,14 @@ const EditorContext = createContext<{ state: EditorState; report: (next: EditorS
 /** Wraps the whole page: the form reports its state here so the top bar and the section list can show it. */
 export function EditorProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState(INITIAL_STATE);
-  const report = useCallback((next: EditorState) => setState((prev) => (sameState(prev, next) ? prev : next)), []);
+  const report = useCallback(
+    (patch: Partial<EditorState>) =>
+      setState((prev) => {
+        const next = { ...prev, ...patch };
+        return sameState(prev, next) ? prev : next;
+      }),
+    [],
+  );
   const value = useMemo(() => ({ state, report }), [state, report]);
   return <EditorContext.Provider value={value}>{children}</EditorContext.Provider>;
 }
@@ -146,16 +161,25 @@ export function SectionNav({ sections, current, basePath, counts }: {
     >
       {sections.map((s) => {
         const count = shown[s.key];
+        const invalid = state.invalid.includes(s.key);
         const className =
           "flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm hover:bg-accent/60 aria-[current=page]:bg-accent aria-[current=page]:font-medium wide:h-8 wide:justify-between";
         const body = (
           <>
-            {s.label}
+            <span className="flex items-center gap-1.5">
+              {s.label}
+              {invalid && (
+                <>
+                  <span aria-hidden className="size-1.5 rounded-full bg-destructive" />
+                  <span className="sr-only">(has errors)</span>
+                </>
+              )}
+            </span>
             {count !== undefined && count > 0 && <span className="text-muted-foreground tabular-nums">{count}</span>}
           </>
         );
         return current === null ? (
-          <a key={s.key} href={`#${s.key}`} className={className}>{body}</a>
+          <a key={s.key} href={`#${s.key}`} data-invalid={invalid || undefined} className={className}>{body}</a>
         ) : (
           <Link
             key={s.key}
@@ -163,6 +187,7 @@ export function SectionNav({ sections, current, basePath, counts }: {
             replace
             scroll={false}
             aria-current={s.key === current ? "page" : undefined}
+            data-invalid={invalid || undefined}
             className={className}
           >
             {body}
@@ -192,6 +217,9 @@ export function EditorMenu({ title, previewUrl, copyUrl, embedTarget, duplicate,
   const [error, setError] = useState<string | null>(null);
   const embedParams = new URLSearchParams(search);
   embedParams.delete("embedTab");
+  // The Embed sheet replaces any sheet already open on the page, so two never stack.
+  embedParams.delete("workflow");
+  embedParams.delete("link");
   if (embedTarget) embedParams.set("embed", embedTarget);
 
   return (
@@ -353,6 +381,22 @@ export function EventTypeFormView(props: {
     report({ dirty, pending, counts: { locations: locationCount, questions: questionCount } });
   }, [report, dirty, pending, locationCount, questionCount]);
 
+  // Errors the server returns show only in their own rows, and those may sit in hidden sections. After each
+  // save, mark the sections that hold an error, and if the one shown has none, show the first that does.
+  const formRef = useRef<HTMLFormElement>(null);
+  const handled = useRef(state);
+  useEffect(() => {
+    const invalid = [...(formRef.current?.querySelectorAll<HTMLElement>("[data-section]") ?? [])]
+      .filter((section) => section.querySelector("[data-invalid]"))
+      .map((section) => section.dataset.section as SectionKey);
+    report({ invalid });
+    if (handled.current === state) return;
+    handled.current = state;
+    if (props.section !== null && invalid.length > 0 && !invalid.includes(props.section)) {
+      router.replace(`${pathname}?section=${invalid[0]}`, { scroll: false });
+    }
+  }, [state, report, props.section, router, pathname]);
+
   const toggleExtra = (d: number) =>
     set({
       extraDurations: form.extraDurations.includes(d)
@@ -365,6 +409,7 @@ export function EventTypeFormView(props: {
   return (
     <form
       id={FORM_ID}
+      ref={formRef}
       action={action}
       onSubmit={(event) => {
         setSubmitted(snapshot);
@@ -394,7 +439,7 @@ export function EventTypeFormView(props: {
             onChange={(e) => set({ title: e.target.value, ...(slugTouched ? {} : { slug: slugify(e.target.value) }) })}
           />
         </Row>
-        <Row label="Link" htmlFor="slug" error={errors.slug} hint={`${props.profileUrl}/${form.slug || "…"}`}>
+        <Row label="URL" htmlFor="slug" error={errors.slug} hint={`${props.profileUrl}/${form.slug || "…"}`}>
           <Input
             id="slug"
             value={form.slug}
@@ -618,7 +663,7 @@ export function EventTypeFormView(props: {
             Add one or more. With several, the invitee chooses when booking.
           </p>
           {errors.locations && (
-            <Alert variant="destructive">
+            <Alert variant="destructive" data-invalid>
               <AlertDescription>{errors.locations}</AlertDescription>
             </Alert>
           )}
