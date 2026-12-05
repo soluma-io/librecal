@@ -4,7 +4,7 @@ import { booking, bookingReference, user } from "@/db/schema";
 import { type BookingEmailEvent, buildBookingEmails } from "@/features/bookings/server/notifications";
 import { type BookingDetails, type BookingRow, findBookingById } from "@/features/bookings/server/service";
 import type { IntegrationDeps } from "@/features/calendars/server/credentials";
-import { type SyncOutcome, syncCancelled, syncCreated, syncRescheduled } from "@/features/calendars/server/sync";
+import { type SyncOutcome, syncCancelled, syncCreated, syncRescheduled, syncUpdated } from "@/features/calendars/server/sync";
 import type { Cipher } from "@/lib/crypto/encryption";
 import { stableJobId } from "@/lib/jobs/job-id";
 import { type BookingProcessPayload, bookingProcessPayload, type EmailRequest } from "@/lib/jobs/queues";
@@ -49,6 +49,7 @@ async function syncOne(deps: BookingProcessDeps, payload: BookingProcessPayload,
   if (SYNCS_CREATE.has(payload.event)) return syncCreated(deps.integrations, details);
   if (payload.event === "rescheduled") return syncRescheduled(deps.integrations, details, payload.previousBookingId!);
   if (payload.event === "cancelled") return syncCancelled(deps.integrations, details.booking.id);
+  if (payload.event === "updated") return syncUpdated(deps.integrations, details);
   if (payload.event === "reassigned") {
     // The event moves from the old organizer's calendar to the new one's (TEAM-002).
     const removed = await syncCancelled(deps.integrations, details.booking.id);
@@ -111,6 +112,8 @@ function emailEvent(deps: BookingProcessDeps, payload: BookingProcessPayload, de
       return { kind: "rejected", details, rebookUrl: payload.rebookUrl };
     case "cancelled":
       return { kind: "cancelled", details, rebookUrl: payload.rebookUrl, seat, hostCalendarSynced: inHostCalendar };
+    case "updated":
+      return { kind: "updated", details, change: payload.change ?? "location", addedAttendeeIds: payload.addedAttendeeIds ?? [], hostCalendarSynced: inHostCalendar };
     default:
       return {
         kind: "scheduled",
@@ -180,7 +183,7 @@ export function createBookingProcessHandler(deps: BookingProcessDeps) {
       if (payload.event === "reassigned" && payload.previousOrganizerId) await sendHandedOver(deps, payload, details, lastAttempt);
       // Seat joins don't restart the booking's workflows or webhooks (EVT-012).
       if (!payload.seatJoined) {
-        await scheduleEffects({ db: deps.db, enqueueJob: deps.enqueueJob, now }, payload.event, all.map((d) => d.booking));
+        await scheduleEffects({ db: deps.db, enqueueJob: deps.enqueueJob, now }, payload.event, all.map((d) => d.booking), payload.change, payload.previousLocation);
       }
       logger.info("booking.processed", { jobId: job.id, bookingEvent: payload.event, syncFailures: outcome.failures.length });
     }
@@ -210,10 +213,10 @@ async function sendHandedOver(deps: BookingProcessDeps, payload: BookingProcessP
  */
 async function sendEmails(deps: BookingProcessDeps, payload: BookingProcessPayload, event: BookingEmailEvent, lastAttempt: boolean) {
   const emails = buildBookingEmails(event, deps.appUrl, (deps.now ?? Date.now)());
-  // A booking can be reassigned more than once (TEAM-002): each change has its own sequence.
+  // A booking can be reassigned or updated more than once (TEAM-002, BKG-016): each change has its own sequence.
   const scope = payload.seatAttendeeId
     ? `${payload.event}:${payload.seatAttendeeId}`
-    : payload.event === "reassigned"
+    : payload.event === "reassigned" || payload.event === "updated"
       ? `${payload.event}:${event.details.booking.sequence}`
       : payload.event;
   for (const [i, email] of emails.entries()) {

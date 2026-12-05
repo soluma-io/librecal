@@ -27,7 +27,7 @@ export const WEBHOOK_TRIGGERS = [
   "FORM_SUBMITTED_NO_EVENT",
   /** A routing form submission matched no rule and used the fallback (API-014). */
   "ROUTING_FORM_FALLBACK_HIT",
-  /** Reserved until a booking's location can change (Task 68); never subscribable before then. */
+  /** A booking's location changed (BKG-016); the payload carries the previous one. */
   "LOCATION_UPDATED",
   /** Reserved (payments, M5). */
   "BOOKING_PAID",
@@ -54,6 +54,7 @@ export const SUBSCRIBABLE_TRIGGERS = [
   "FORM_SUBMITTED",
   "FORM_SUBMITTED_NO_EVENT",
   "ROUTING_FORM_FALLBACK_HIT",
+  "LOCATION_UPDATED",
 ] as const satisfies readonly WebhookTrigger[];
 
 export type SubscribableTrigger = (typeof SUBSCRIBABLE_TRIGGERS)[number];
@@ -72,6 +73,7 @@ export const TRIGGER_LABELS: Record<SubscribableTrigger, string> = {
   FORM_SUBMITTED: "Routing form submitted",
   FORM_SUBMITTED_NO_EVENT: "Routing form submitted, no booking",
   ROUTING_FORM_FALLBACK_HIT: "Routing form fallback used",
+  LOCATION_UPDATED: "Location changed",
 };
 
 const responseValue = z.union([z.string(), z.array(z.string()), z.boolean(), z.number()]);
@@ -104,6 +106,8 @@ export const webhookBookingSchema = z.object({
   rejectionReason: z.string().optional(),
   /** BOOKING_REASSIGNED: the host who handed the booking over. */
   previousOrganizer: z.object({ id: z.string(), name: z.string(), email: z.string() }).optional(),
+  /** LOCATION_UPDATED: where the booking was before (null: it had none). */
+  previousLocation: z.object({ kind: z.string(), value: z.string().nullable() }).nullable().optional(),
 });
 
 export type WebhookBooking = z.infer<typeof webhookBookingSchema>;
