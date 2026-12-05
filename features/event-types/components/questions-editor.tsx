@@ -136,7 +136,7 @@ export function QuestionsEditor({ questions, onChange, errors }: Props) {
             variant="outline"
             onClick={() => {
               const taken = new Set(questions.map((q) => q.key));
-              onChange([...questions, { key: keyFrom(QUESTION_LABELS[newType], taken), type: newType, label: "", placeholder: null, required: false, hidden: false, options: [] }]);
+              onChange([...questions, { key: keyFrom(QUESTION_LABELS[newType], taken), type: newType, label: "", placeholder: null, required: false, hidden: false, options: [], condition: null }]);
             }}
           >
             Add question

@@ -46,8 +46,8 @@ const details = (patch: Partial<BookingDetails["booking"]> = {}): BookingDetails
     ...patch,
   },
   attendees: [
-    { id: "a1", bookingId: "b1", name: "Grace", email: "grace@x.test", timeZone: "America/New_York", locale: "en-US", phone: null, isGuest: false, seatTokenHash: null, responses: null, notes: null, noShow: false, createdAt: new Date() },
-    { id: "a2", bookingId: "b1", name: "guest@x.test", email: "guest@x.test", timeZone: "America/New_York", locale: "en-US", phone: null, isGuest: true, seatTokenHash: null, responses: null, notes: null, noShow: false, createdAt: new Date() },
+    { id: "a1", bookingId: "b1", name: "Grace", email: "grace@x.test", timeZone: "America/New_York", locale: "en-US", firstName: null, lastName: null, phone: null, isGuest: false, seatTokenHash: null, responses: null, notes: null, noShow: false, createdAt: new Date() },
+    { id: "a2", bookingId: "b1", name: "guest@x.test", email: "guest@x.test", timeZone: "America/New_York", locale: "en-US", firstName: null, lastName: null, phone: null, isGuest: true, seatTokenHash: null, responses: null, notes: null, noShow: false, createdAt: new Date() },
   ],
   eventType: {
     id: "et1",
@@ -58,6 +58,7 @@ const details = (patch: Partial<BookingDetails["booking"]> = {}): BookingDetails
     disableCancelling: false,
     disableRescheduling: false,
     cancelCutoffMinutes: null,
+    hideOrganizerEmail: false,
     questions: [{ key: "company", label: "Company" }],
   },
   host: { id: "h1", name: "Ada", email: "ada@x.test", username: "ada", timeZone: "Europe/Istanbul", locale: "tr", timeFormat: 24, image: null },
@@ -282,5 +283,50 @@ describe("hosts whose calendar already has the event (no duplicate invitation)",
   it("cancelled without a synced calendar: the host keeps the CANCEL", () => {
     const d = details({ status: "cancelled", sequence: 1, cancelledBy: "attendee" });
     expect(icsOf(buildBookingEmails({ kind: "cancelled", details: d }, APP, NOW)[2])?.method).toBe("CANCEL");
+  });
+});
+
+describe("reassigned_away (TEAM-011)", () => {
+  it("mails only the previous host a handed-over cancellation with a CANCEL invitation", () => {
+    const d = details({ sequence: 2 });
+    const previousHost = { name: "Bo", email: "bo@x.test", timeZone: "Europe/Berlin", locale: "de", timeFormat: 24 };
+    const emails = buildBookingEmails({ kind: "reassigned_away", details: d, previousHost }, APP, NOW);
+    expect(emails).toHaveLength(1);
+    expect(emails[0].to).toBe("bo@x.test");
+    expect(emailContent.safeParse(emails[0]).success).toBe(true);
+    expect(emails[0].template).toBe("booking-cancelled");
+    const props = emails[0].template === "booking-cancelled" ? emails[0].props : null;
+    expect(props).toMatchObject({ audience: "host", cancelledBy: "system", reason: "Handed over to Ada.", timeZone: "Europe/Berlin", hour12: false });
+    expect(props!.ics!.method).toBe("CANCEL");
+    expect(props!.ics!.content).toContain("UID:ICAL1@cal.example.com");
+    expect(props!.ics!.content).toContain("METHOD:CANCEL");
+  });
+});
+
+describe("hide the organizer's email (EVT-023)", () => {
+  const hidden = () => {
+    const d = details();
+    d.eventType = { ...d.eventType, hideOrganizerEmail: true };
+    return d;
+  };
+  const unfold = (s: string) => s.replace(/\r\n[ \t]/g, "");
+
+  it("attendee mail gets no Reply-To; the host still replies to the booker", () => {
+    const emails = buildBookingEmails({ kind: "scheduled", details: hidden(), token: "T", rescheduled: false }, APP, NOW);
+    expect(Object.fromEntries(emails.map((e) => [e.to, e.replyTo ?? null]))).toEqual({ "grace@x.test": null, "guest@x.test": null, "ada@x.test": "grace@x.test" });
+  });
+
+  it("the attendee's invitation names the no-reply organizer; the host's own copy is unchanged", () => {
+    const emails = buildBookingEmails({ kind: "scheduled", details: hidden(), token: "T", rescheduled: false }, APP, NOW);
+    const ics = (to: string) => unfold((emails.find((e) => e.to === to)!.props as { ics?: { content: string } }).ics?.content ?? "");
+    expect(ics("grace@x.test")).toContain("ORGANIZER;CN=Ada:mailto:no-reply@cal.example.com");
+    expect(ics("grace@x.test")).not.toContain("ada@x.test");
+  });
+
+  it("without the setting both are as before", () => {
+    const emails = buildBookingEmails({ kind: "scheduled", details: details(), token: "T", rescheduled: false }, APP, NOW);
+    expect(emails.find((e) => e.to === "grace@x.test")!.replyTo).toBe("ada@x.test");
+    const ics = unfold((emails.find((e) => e.to === "grace@x.test")!.props as { ics: { content: string } }).ics.content);
+    expect(ics).toContain("mailto:ada@x.test");
   });
 });

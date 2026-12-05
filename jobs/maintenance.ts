@@ -3,6 +3,7 @@ import type { Database } from "@/db/client";
 import { booking, rateLimit } from "@/db/schema";
 import { pruneConnects } from "@/features/api/server/connect";
 import { pruneExpiredHolds } from "@/features/bookings/server/service";
+import { pruneBookerCodes } from "@/features/bookings/server/verify-email";
 import { pruneBusyCache } from "@/features/calendars/server/busy";
 import { pruneLoginAttempts } from "@/lib/auth/lockout";
 import { logger } from "@/lib/logger";
@@ -21,6 +22,7 @@ export function createMaintenanceHandler(deps: { db: Database; now?: () => Date 
     await pruneExpiredHolds(deps.db, now.getTime());
     await pruneBusyCache(deps.db, now.getTime());
     await pruneCaptchaSolutions(deps.db, now.getTime());
+    await pruneBookerCodes(deps.db, now.getTime());
     await pruneConnects(deps.db, now.getTime());
     await deps.db.delete(rateLimit).where(lt(rateLimit.lastRequest, now.getTime() - RATE_LIMIT_RETENTION_MS));
     await deps.db

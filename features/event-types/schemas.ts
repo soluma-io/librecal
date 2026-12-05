@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isValidTimeZone } from "@/lib/availability/tz";
+import { OPERATORS } from "@/features/routing-forms/schemas";
 
 export const HORIZON_TYPES = ["rolling_days", "rolling_business_days", "date_range", "unlimited"] as const;
 export const LOCATION_KINDS = ["in_person", "phone_host", "phone_attendee", "link", "meeting_server", "jitsi", "google_meet", "ms_teams", "zoom"] as const;
@@ -59,7 +60,7 @@ const minutes = (max: number) => z.number().int().min(0).max(max);
 
 // ---------------------------------------------------------------------------- questions (EVT-009)
 
-export const QUESTION_TYPES = ["short_text", "long_text", "number", "email", "phone", "select", "multi_select", "radio", "checkbox", "boolean", "url"] as const;
+export const QUESTION_TYPES = ["short_text", "long_text", "number", "email", "phone", "select", "multi_select", "radio", "checkbox", "boolean", "url", "address", "multi_email"] as const;
 export type QuestionType = (typeof QUESTION_TYPES)[number];
 export const QUESTION_LABELS: Record<QuestionType, string> = {
   short_text: "Short text",
@@ -73,6 +74,8 @@ export const QUESTION_LABELS: Record<QuestionType, string> = {
   checkbox: "Checkboxes",
   boolean: "Yes / no",
   url: "Link (URL)",
+  address: "Address",
+  multi_email: "Several emails",
 };
 export const QUESTION_HAS_OPTIONS = new Set<QuestionType>(["select", "multi_select", "radio", "checkbox"]);
 /** Keys the booking form already uses; custom questions can't take them (BKG-014 prefill). */
@@ -91,6 +94,15 @@ export const questionSchema = z
     required: z.boolean(),
     hidden: z.boolean(),
     options: z.array(z.string().trim().max(100)).max(30),
+    /** Shown only when an earlier question's answer matches (EVT-021). */
+    condition: z
+      .object({
+        questionKey: z.string().trim().toLowerCase().min(1).max(40),
+        operator: z.enum(OPERATORS),
+        value: z.array(z.string().max(100)).min(1).max(30),
+      })
+      .nullable()
+      .default(null),
   })
   .superRefine((q, ctx) => {
     if (RESERVED_KEYS.has(q.key)) ctx.addIssue({ code: "custom", path: ["key"], message: "This identifier is reserved" });
@@ -118,6 +130,14 @@ export const slugSchema = z
   .trim()
   .toLowerCase()
   .regex(/^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/, "Letters, numbers and hyphens only");
+
+/** Lower-case hostname, optionally `*.`-prefixed to match subdomains (EVT-022). */
+const domainSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(253)
+  .regex(/^(?:\*\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/, "Enter a domain such as acme.com or *.acme.com");
 
 export const eventTypeFormSchema = z
   .object({
@@ -148,6 +168,7 @@ export const eventTypeFormSchema = z
     bookingLimits: periodLimits.default({}),
     durationLimits: periodLimits.default({}),
     linkOnly: z.boolean().default(false),
+    maxActiveBookingsPerBooker: z.number().int().min(1).max(100).nullable().default(null),
     redirectUrl: z.string().trim().max(2000).nullable().default(null),
     redirectForwardParams: z.boolean().default(false),
     eventNameTemplate: z.string().trim().max(200).nullable().default(null),
@@ -155,6 +176,11 @@ export const eventTypeFormSchema = z
     disableRescheduling: z.boolean().default(false),
     cancelCutoffMinutes: z.number().int().min(1).max(30 * 24 * 60).nullable().default(null),
     lockTimeZone: z.string().max(64).nullable().default(null),
+    hideOrganizerEmail: z.boolean().default(false),
+    rescheduleCutoffMinutes: z.number().int().min(1).max(43_200).nullable().default(null),
+    splitName: z.boolean().default(false),
+    emailDomainRule: z.object({ mode: z.enum(["allow", "block"]), domains: z.array(domainSchema).min(1).max(50) }).nullable().default(null),
+    requiresBookerEmailVerification: z.boolean().default(false),
   })
   .superRefine((v, ctx) => {
     const rolling = v.horizonType === "rolling_days" || v.horizonType === "rolling_business_days";
@@ -172,6 +198,18 @@ export const eventTypeFormSchema = z
     if (new Set(v.questions.map((q) => q.key)).size !== v.questions.length) {
       ctx.addIssue({ code: "custom", path: ["questions"], message: "Each question needs its own identifier" });
     }
+    v.questions.forEach((q, i) => {
+      if (!q.condition) return;
+      const parentIndex = v.questions.findIndex((p) => p.key === q.condition!.questionKey);
+      const parent = v.questions[parentIndex];
+      if (!parent || parentIndex >= i) {
+        ctx.addIssue({ code: "custom", path: ["questions", i, "condition"], message: "Pick a question that comes earlier in the list" });
+      } else if (parent.condition) {
+        ctx.addIssue({ code: "custom", path: ["questions", i, "condition"], message: "A conditional question can't depend on another conditional question" });
+      } else if (q.required && !parent.required) {
+        ctx.addIssue({ code: "custom", path: ["questions", i, "required"], message: "Can only be required when the question it depends on is required" });
+      }
+    });
     if (v.seatsPerSlot && v.recurringFrequency) {
       ctx.addIssue({ code: "custom", path: ["seatsPerSlot"], message: "Seats can't be combined with recurring bookings" });
     }
@@ -246,6 +284,7 @@ export const DEFAULT_EVENT_TYPE: EventTypeFormInput = {
   bookingLimits: {},
   durationLimits: {},
   linkOnly: false,
+  maxActiveBookingsPerBooker: null,
   redirectUrl: null,
   redirectForwardParams: false,
   eventNameTemplate: null,
@@ -253,4 +292,9 @@ export const DEFAULT_EVENT_TYPE: EventTypeFormInput = {
   disableRescheduling: false,
   cancelCutoffMinutes: null,
   lockTimeZone: null,
+  hideOrganizerEmail: false,
+  rescheduleCutoffMinutes: null,
+  splitName: false,
+  emailDomainRule: null,
+  requiresBookerEmailVerification: false,
 };

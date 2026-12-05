@@ -1,6 +1,35 @@
 import { describe, expect, it } from "vitest";
 import type { BookingDetails } from "@/features/bookings/server/service";
-import { buildBookingPayload, buildEnvelope, webhookEnvelopeSchema } from "./payload";
+import { buildBookingPayload, buildEnvelope, SUBSCRIBABLE_TRIGGERS, WEBHOOK_TRIGGERS, webhookEnvelopeSchema } from "./payload";
+
+describe("OOO_CREATED and reserved triggers", () => {
+  it("parses an OOO_CREATED envelope", () => {
+    const envelope = buildEnvelope({
+      id: "d1",
+      trigger: "OOO_CREATED",
+      createdAt: new Date("2026-10-05T10:00:00Z"),
+      payload: {
+        ooo: {
+          id: "o1",
+          user: { id: "u1", name: "Ada", username: "ada" },
+          start: "2026-10-05T10:00:00.000Z",
+          end: "2026-10-06T10:00:00.000Z",
+          reason: "vacation",
+          notes: null,
+          forwardTo: { name: "Bob", username: "bob" },
+          createdBy: null,
+        },
+      },
+    });
+    expect(webhookEnvelopeSchema.parse(envelope).trigger).toBe("OOO_CREATED");
+  });
+
+  it("keeps LOCATION_UPDATED reserved, not subscribable", () => {
+    expect(WEBHOOK_TRIGGERS).toContain("LOCATION_UPDATED");
+    expect(SUBSCRIBABLE_TRIGGERS).not.toContain("LOCATION_UPDATED");
+    for (const t of ["MEETING_STARTED", "OOO_CREATED", "FORM_SUBMITTED_NO_EVENT", "ROUTING_FORM_FALLBACK_HIT"]) expect(SUBSCRIBABLE_TRIGGERS).toContain(t);
+  });
+});
 
 const start = new Date("2026-10-05T10:00:00Z");
 const end = new Date("2026-10-05T10:30:00Z");
@@ -52,6 +81,8 @@ function details(patch: Partial<BookingDetails["booking"]> = {}): BookingDetails
         email: "grace@example.com",
         timeZone: "Europe/Istanbul",
         locale: "en",
+        firstName: null,
+        lastName: null,
         phone: null,
         isGuest: false,
         seatTokenHash: "seat-hash",
@@ -112,5 +143,16 @@ describe("buildBookingPayload (API-005)", () => {
     expect(envelope).toMatchObject({ version: 1, id: "d1", trigger: "BOOKING_CREATED", createdAt: "2026-10-05T10:00:00.000Z" });
     expect(webhookEnvelopeSchema.parse(JSON.parse(JSON.stringify(envelope)))).toEqual(envelope);
     expect(buildEnvelope({ id: "d2", trigger: "PING", createdAt: start, payload: { ping: true, webhookId: "w1" } }).payload).toEqual({ ping: true, webhookId: "w1" });
+  });
+});
+
+describe("BOOKING_REASSIGNED", () => {
+  it("is subscribable and carries the previous organizer", () => {
+    expect(SUBSCRIBABLE_TRIGGERS).toContain("BOOKING_REASSIGNED");
+    const payload = buildBookingPayload(details(), { previousOrganizer: { id: "u0", name: "Bo", email: "bo@example.com" } });
+    expect(payload.booking.previousOrganizer).toEqual({ id: "u0", name: "Bo", email: "bo@example.com" });
+    const envelope = buildEnvelope({ id: "d1", trigger: "BOOKING_REASSIGNED", createdAt: start, payload });
+    expect(webhookEnvelopeSchema.parse(JSON.parse(JSON.stringify(envelope)))).toEqual(envelope);
+    expect(buildBookingPayload(details()).booking).not.toHaveProperty("previousOrganizer");
   });
 });

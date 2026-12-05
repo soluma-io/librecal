@@ -1,7 +1,7 @@
 import { and, asc, eq, gt, gte, inArray, sql } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
-import { booking, eventType, membership, team, teamInvitation, user, workflow } from "@/db/schema";
-import { DEFAULT_REMINDER } from "@/features/workflows/schemas";
+import { booking, eventType, membership, team, teamInvitation, user } from "@/db/schema";
+import { createTeamDefaultReminder } from "@/features/workflows/server/service";
 import { ensureDefaultSchedule } from "@/features/schedules/server/service";
 import { newId } from "@/lib/ids";
 import type { TeamForm } from "../schemas";
@@ -37,7 +37,7 @@ export async function createTeam(db: Database, userId: string, input: TeamForm):
       await tx.insert(team).values({ id, ...input });
       await tx.insert(membership).values({ teamId: id, userId, role: "owner" });
       // NTF-006/007: teams start with the 24-hour reminder for all their event types.
-      await tx.insert(workflow).values({ id: newId(), ownerUserId: userId, teamId: id, ...DEFAULT_REMINDER, isDefault: true });
+      await createTeamDefaultReminder(tx, userId, id);
     });
   } catch (error) {
     if (isUniqueViolation(error)) throw new TeamError("SLUG_TAKEN");
@@ -99,8 +99,16 @@ export async function getTeam(db: Database, actorId: string, teamId: string): Pr
 
 /** Members, for any member of the team. */
 export async function listMembers(db: Database, actorId: string, teamId: string): Promise<TeamMember[]> {
-  await requireTeamRole(db, actorId, teamId, "member");
-  return membersOf(db, teamId);
+  const role = await requireTeamRole(db, actorId, teamId, "member");
+  const members = await membersOf(db, teamId);
+  if (atLeast(role, "admin") || !(await isPrivateTeam(db, teamId))) return members;
+  return members.filter((m) => m.userId === actorId);
+}
+
+/** TEAM-021: whether the team hides its member list from people below admin. */
+export async function isPrivateTeam(db: Database | Tx, teamId: string): Promise<boolean> {
+  const [row] = await db.select({ isPrivate: team.isPrivate }).from(team).where(eq(team.id, teamId));
+  return row?.isPrivate ?? false;
 }
 
 export async function membersOf(db: Database | Tx, teamId: string): Promise<TeamMember[]> {
@@ -129,10 +137,28 @@ export async function inviteMember(
   input: { email: string; role: TeamRole },
   now: number,
 ): Promise<{ invitationId: string; teamName: string; inviterName: string }> {
+  return createInvitation(db, actorId, teamId, input, now, async () => {
+    if (await hitAccountLimit(db, { key: `team-invite:${actorId}`, ...INVITE_LIMIT, now: new Date(now) })) throw new TeamError("RATE_LIMITED");
+  });
+}
+
+/**
+ * The shared core of inviting: role checks, the pending cap, the member check and the upsert.
+ * `beforeInsert` runs once the caller is known to be allowed to invite (rate limits go there, so
+ * a person who cannot invite never uses up a limit).
+ */
+export async function createInvitation(
+  db: Database,
+  actorId: string,
+  teamId: string,
+  input: { email: string; role: TeamRole },
+  now: number,
+  beforeInsert?: () => Promise<void>,
+): Promise<{ invitationId: string; teamName: string; inviterName: string }> {
   const role = await requireTeamRole(db, actorId, teamId, "admin");
   if (input.role === "owner" && role !== "owner") throw new TeamError("FORBIDDEN");
   await assertVerified(db, actorId);
-  if (await hitAccountLimit(db, { key: `team-invite:${actorId}`, ...INVITE_LIMIT, now: new Date(now) })) throw new TeamError("RATE_LIMITED");
+  await beforeInsert?.();
   const pending = await db.$count(teamInvitation, eq(teamInvitation.teamId, teamId));
   if (pending >= MAX_PENDING_INVITATIONS) throw new TeamError("RATE_LIMITED");
   const email = input.email.toLowerCase();
@@ -204,9 +230,7 @@ export async function acceptInvitation(db: Database, invitee: Invitee, invitatio
     // An invitation grants no more than its sender still holds (a demoted or departed inviter).
     const inviterRole = invite.invitedBy ? await roleIn(tx, invite.invitedBy, invite.teamId) : null;
     const role = inviterRole && atLeast(inviterRole, invite.role) ? invite.role : "member";
-    await tx.insert(membership).values({ teamId: invite.teamId, userId: invitee.id, role }).onConflictDoNothing();
-    // Event types set to "assign all team members" take new members on as hosts at once.
-    await addToAssignAllEventTypes(tx, invite.teamId, invitee.id);
+    await joinTeam(tx, invite.teamId, invitee.id, role);
     await tx.delete(teamInvitation).where(eq(teamInvitation.id, invite.id));
     return invite.teamId;
   });
@@ -214,8 +238,14 @@ export async function acceptInvitation(db: Database, invitee: Invitee, invitatio
   return teamId;
 }
 
+/** Adds the membership; event types set to "assign all team members" take the new member on as host at once. */
+export async function joinTeam(tx: Tx, teamId: string, userId: string, role: TeamRole): Promise<void> {
+  await tx.insert(membership).values({ teamId, userId, role }).onConflictDoNothing();
+  await addToAssignAllEventTypes(tx, teamId, userId);
+}
+
 /** Team hosts use their default schedule; members who never opened Availability get one. */
-async function ensureScheduleFor(db: Database, userId: string) {
+export async function ensureScheduleFor(db: Database, userId: string) {
   const [row] = await db.select({ timeZone: user.timeZone }).from(user).where(eq(user.id, userId));
   await ensureDefaultSchedule(db, userId, row?.timeZone ?? "UTC");
 }

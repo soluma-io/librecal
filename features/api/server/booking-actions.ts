@@ -6,6 +6,7 @@ import { attendee } from "@/db/schema";
 import { BookingFailure } from "@/features/bookings/server/core";
 import { setNoShow } from "@/features/bookings/server/decisions";
 import { requestReschedule, rescheduleRequestEmail } from "@/features/bookings/server/reschedule-request";
+import { type ReassignErrorCode, reassignBooking } from "@/features/bookings/server/reassign";
 import { cancelByHost } from "@/features/bookings/server/service";
 import type { Cipher } from "@/lib/crypto/encryption";
 import type { BookingProcessPayload, EmailJobPayload } from "@/lib/jobs/queues";
@@ -56,6 +57,31 @@ export async function cancelApiBooking(db: Database, jobs: BookingActionJobs, in
     now: input.now,
     onCommit: (tx, cancelled) => jobs.bookingProcess(tx, { bookingId: cancelled.id, event: "cancelled" }),
   });
+}
+
+/** What a failed reassignment says, for the API and the dashboard dialog (TEAM-011). */
+export const REASSIGN_MESSAGES: Record<ReassignErrorCode, string> = {
+  NOT_FOUND: "No such booking of yours.",
+  FORBIDDEN: "Only the organizer or a team admin can reassign this booking.",
+  NOT_ROUND_ROBIN: "Only round-robin bookings can be reassigned.",
+  IN_PAST: "This booking has already started or is over.",
+  NOT_A_HOST: "That person isn't another host of this event type.",
+  HOST_BUSY: "That host is busy at this time.",
+  NO_FREE_HOST: "No other host is free at this time.",
+};
+
+export const reassignInput = z.object({ toUserId: z.string().trim().min(1).max(64).optional(), reason: z.string().trim().max(500).optional() }).strict();
+
+/** Moves a round-robin booking to another host (TEAM-011). The emails, calendar move and webhook follow from the job queued in the same transaction. */
+export async function reassignApiBooking(
+  db: Database,
+  jobs: BookingActionJobs,
+  input: { actorId: string; bookingId: string; toUserId?: string; reason?: string; now: number },
+): Promise<{ toUserId: string }> {
+  const out = await reassignBooking(db, input, {
+    onReassigned: (tx, row, fromUserId) => jobs.bookingProcess(tx, { bookingId: row.id, event: "reassigned", previousOrganizerId: fromUserId }),
+  });
+  return { toUserId: out.toUserId };
 }
 
 /**

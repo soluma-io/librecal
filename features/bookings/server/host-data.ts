@@ -2,7 +2,9 @@ import { and, eq, gt, gte, inArray, lt, sql } from "drizzle-orm";
 import { TtlCache } from "@/lib/ttl-cache";
 import type { DbOrTx } from "@/db/client";
 import { booking, bookingHost, slotReservation } from "@/db/schema";
-import type { EventTypeInput, HostInput, Interval, SameTypeBooking, ScheduleInput } from "@/lib/availability/types";
+import { holidayIntervalsFor } from "@/features/out-of-office/server/holidays";
+import { oooIntervals } from "@/features/out-of-office/server/service";
+import type { EventTypeInput, HostInput, Interval, LimitScope, PeriodLimits, SameTypeBooking, ScheduleInput } from "@/lib/availability/types";
 
 const DAY = 86_400_000;
 const PERIOD_DAYS = { day: 1, week: 7, month: 31, year: 366 } as const;
@@ -43,6 +45,72 @@ async function loadSameType(
   return rows.map((r) => ({ uid: r.uid, start: r.start.getTime(), end: r.end.getTime(), seatsTaken: r.seats }));
 }
 
+type ScopeLimits = { bookings?: PeriodLimits; minutes?: PeriodLimits };
+/** User-wide and team-wide booking limits to enforce on top of the event type's own (TEAM-017). */
+export type HostScopes = { user?: ScopeLimits; team?: { id: string } & ScopeLimits };
+
+const ACTIVE = ["accepted", "pending", "awaiting_payment"] as const;
+
+/** Days a scope's limits reach around the window: its widest active period. 0 = no limits. */
+function scopeSpanDays(limits: ScopeLimits | undefined): number {
+  const periods = (["day", "week", "month", "year"] as const).filter(
+    (p) => limits?.bookings?.[p] !== undefined || limits?.minutes?.[p] !== undefined,
+  );
+  return Math.max(0, ...periods.map((p) => PERIOD_DAYS[p]));
+}
+
+const toSameType = (rows: { uid: string; start: Date; end: Date }[]): SameTypeBooking[] =>
+  rows.map((r) => ({ uid: r.uid, start: r.start.getTime(), end: r.end.getTime() }));
+
+/** Active bookings of the host, whatever the event type (user scope). */
+async function loadUserScope(db: DbOrTx, hostId: string, window: Interval, spanDays: number) {
+  const rows = await db
+    .selectDistinct({ uid: booking.uid, start: booking.startAt, end: booking.endAt })
+    .from(bookingHost)
+    .innerJoin(booking, eq(booking.id, bookingHost.bookingId))
+    .where(
+      and(
+        eq(bookingHost.userId, hostId),
+        eq(bookingHost.active, true),
+        inArray(booking.status, [...ACTIVE]),
+        gte(booking.startAt, new Date(window.start - spanDays * DAY)),
+        lt(booking.startAt, new Date(window.end + spanDays * DAY)),
+      ),
+    );
+  return toSameType(rows);
+}
+
+/** Active bookings on the team's event types, including managed copies of its templates. */
+async function loadTeamScope(db: DbOrTx, teamId: string, window: Interval, spanDays: number) {
+  const rows = await db
+    .select({ uid: booking.uid, start: booking.startAt, end: booking.endAt })
+    .from(booking)
+    .where(
+      and(
+        sql`${booking.eventTypeId} IN (SELECT e.id FROM event_type e WHERE e.team_id = ${teamId} OR e.parent_id IN (SELECT t.id FROM event_type t WHERE t.team_id = ${teamId}))`,
+        inArray(booking.status, [...ACTIVE]),
+        gte(booking.startAt, new Date(window.start - spanDays * DAY)),
+        lt(booking.startAt, new Date(window.end + spanDays * DAY)),
+      ),
+    );
+  return toSameType(rows);
+}
+
+async function loadLimitScopes(db: DbOrTx, hostId: string, window: Interval, scopes: HostScopes | undefined): Promise<LimitScope[]> {
+  const user = scopes?.user;
+  const team = scopes?.team;
+  const userSpan = scopeSpanDays(user);
+  const teamSpan = scopeSpanDays(team);
+  const [userBookings, teamBookings] = await Promise.all([
+    userSpan > 0 ? loadUserScope(db, hostId, window, userSpan) : undefined,
+    team && teamSpan > 0 ? loadTeamScope(db, team.id, window, teamSpan) : undefined,
+  ]);
+  const out: LimitScope[] = [];
+  if (user && userBookings) out.push({ scope: "user", limits: { bookings: user.bookings, minutes: user.minutes }, bookings: userBookings });
+  if (team && teamBookings) out.push({ scope: "team", limits: { bookings: team.bookings, minutes: team.minutes }, bookings: teamBookings });
+  return out;
+}
+
 type HostDataInput = {
   hostId: string;
   schedule: ScheduleInput;
@@ -51,6 +119,8 @@ type HostDataInput = {
   ownHoldHash?: string;
   /** The event type being booked, when it has limits or seats. */
   eventType?: { id: string } & Pick<EventTypeInput, "limits" | "seats">;
+  /** User-wide and team-wide limits (TEAM-017); the loader reads the bookings they count. */
+  scopes?: HostScopes;
 };
 
 type HostData = { base: Omit<HostInput, "holds">; holds: { start: number; end: number; hash: string }[] };
@@ -59,7 +129,7 @@ async function loadHostData(db: DbOrTx, input: Omit<HostDataInput, "ownHoldHash"
   const from = new Date(input.window.start - DAY);
   const to = new Date(input.window.end + DAY);
   const span = input.eventType ? sameTypeSpanDays(input.eventType) : null;
-  const [bookings, holds, sameType] = await Promise.all([
+  const [bookings, holds, sameType, ooo, holidays, limitScopes] = await Promise.all([
     db
       .select({
         uid: booking.uid,
@@ -84,12 +154,16 @@ async function loadHostData(db: DbOrTx, input: Omit<HostDataInput, "ownHoldHash"
     span !== null && input.eventType
       ? loadSameType(db, input.eventType.id, input.window, span)
       : Promise.resolve(undefined),
+    oooIntervals(db, input.hostId, { start: from.getTime(), end: to.getTime() }),
+    // Whole days in the host's own time zone, whatever schedule the event uses (AVL-010).
+    holidayIntervalsFor(db, input.hostId, { start: from.getTime(), end: to.getTime() }),
+    loadLimitScopes(db, input.hostId, input.window, input.scopes),
   ]);
   return {
     base: {
       userId: input.hostId,
       schedule: input.schedule,
-      ooo: [],
+      ooo: [...ooo, ...holidays],
       bookings: bookings.map((b) => ({
         uid: b.uid,
         start: b.start.getTime(),
@@ -98,6 +172,7 @@ async function loadHostData(db: DbOrTx, input: Omit<HostDataInput, "ownHoldHash"
         bufferAfterMin: b.bufferAfter,
       })),
       ...(sameType && { sameTypeBookings: sameType }),
+      ...(limitScopes.length > 0 && { limitScopes }),
     },
     holds: holds.map((h) => ({ start: h.start.getTime(), end: h.end.getTime(), hash: h.hash })),
   };
@@ -146,7 +221,7 @@ export async function refreshDisplay<T>(write: Promise<T>): Promise<T> {
 }
 
 export async function loadHostInputForDisplay(db: DbOrTx, input: HostDataInput): Promise<HostInput> {
-  const key = [input.hostId, input.window.start, input.window.end, input.eventType?.id ?? "", JSON.stringify(input.eventType?.limits ?? {}), input.eventType?.seats ?? ""].join("|");
+  const key = [input.hostId, input.window.start, input.window.end, input.eventType?.id ?? "", JSON.stringify(input.eventType?.limits ?? {}), input.eventType?.seats ?? "", JSON.stringify(input.scopes ?? {})].join("|");
   const { ownHoldHash, ...rest } = input;
   return withHolds(await displayCache.get(key, () => loadHostData(db, rest)), ownHoldHash);
 }

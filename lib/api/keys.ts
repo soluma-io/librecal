@@ -13,6 +13,7 @@ export const API_SCOPES = [
   "bookings:read",
   "bookings:write",
   "meetings:write",
+  "teams:read",
 ] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
@@ -25,6 +26,7 @@ export const SCOPE_LABELS: Record<ApiScope, string> = {
   "bookings:read": "See your bookings and who booked them",
   "bookings:write": "Accept, decline and cancel bookings, ask for a new time, mark no-shows",
   "meetings:write": "Create, move and cancel meeting rooms for you",
+  "teams:read": "See the bookings of teams you administer",
 };
 
 export const isApiScope = (value: unknown): value is ApiScope => typeof value === "string" && (API_SCOPES as readonly string[]).includes(value);

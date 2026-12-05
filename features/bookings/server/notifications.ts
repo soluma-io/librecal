@@ -35,6 +35,12 @@ export type BookingEmailEvent =
       series?: readonly BookingRow[];
     }
   | { kind: "rejected"; details: BookingDetails; rebookUrl?: string }
+  /** The previous host of a reassigned booking: told it was handed over, and its invitation withdrawn (TEAM-011). */
+  | {
+      kind: "reassigned_away";
+      details: BookingDetails;
+      previousHost: { name: string; email: string; timeZone: string; locale: string; timeFormat: number };
+    }
   | {
       kind: "cancelled";
       details: BookingDetails;
@@ -124,13 +130,25 @@ type Recipient = { to: string; guest: boolean; audience: "attendee" | "host"; or
  * the other party: the host for the invitee and their guests, the booker for every host. Not set
  * when it would point back at the recipient.
  */
-export function replyToFor(audience: "attendee" | "host", to: string, host: { email: string }, booker?: { email: string }): { replyTo?: string } {
+export function replyToFor(
+  audience: "attendee" | "host",
+  to: string,
+  host: { email: string },
+  booker?: { email: string },
+  hideOrganizerEmail = false,
+): { replyTo?: string } {
+  // EVT-023: attendees never learn the organizer's address from a reply path.
+  if (audience === "attendee" && hideOrganizerEmail) return {};
   const other = audience === "attendee" ? host.email : booker?.email;
   return other && other.toLowerCase() !== to.toLowerCase() ? { replyTo: other } : {};
 }
 
 function recipients(event: BookingEmailEvent, appUrl: string): Recipient[] {
   const { attendees, host, booking: b } = event.details;
+  if (event.kind === "reassigned_away") {
+    const h = event.previousHost;
+    return [{ to: h.email, guest: false, audience: "host", organizer: true, timeZone: h.timeZone, locale: h.locale, hour12: h.timeFormat === 12, link: `${appUrl}/bookings` }];
+  }
   const only = "seat" in event && event.seat ? [event.seat] : attendees;
   const token = event.kind === "scheduled" || event.kind === "requested" ? event.token : undefined;
   const people = only.map(
@@ -176,8 +194,11 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
 
   return recipients(event, appUrl).map((r): EmailRequest => {
     const view = { ...common, audience: r.audience, timeZone: r.timeZone, locale: r.locale, hour12: r.hour12 };
-    const reply = replyToFor(r.audience, r.to, event.details.host, booker);
+    const hide = Boolean(event.details.eventType.hideOrganizerEmail);
+    const reply = replyToFor(r.audience, r.to, event.details.host, booker, hide);
     const viewer = r.audience === "attendee" ? r.viewer : undefined;
+    // EVT-023: the attendee's invitation names this instance's no-reply organizer.
+    const anonymous = hide && r.audience === "attendee";
     // The booker's notes and answers go to the host and the booker only, never to guests.
     const notes = privateNotes(event.details, b, viewer ?? ("seat" in event ? event.seat : undefined));
     const privateBits = r.guest ? {} : { ...(notes && { notes }), ...(answers.length && { answers }) };
@@ -186,8 +207,8 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
     switch (event.kind) {
       case "scheduled": {
         const ics = series
-          ? { method: "PUBLISH" as const, content: buildIcsCalendar(series.map((o) => icsEvent(event.details, o, appUrl, now, { viewer })), "PUBLISH") }
-          : { method: "REQUEST" as const, content: bookingIcs(event.details, "REQUEST", appUrl, now, { viewer }) };
+          ? { method: "PUBLISH" as const, content: buildIcsCalendar(series.map((o) => icsEvent(event.details, o, appUrl, now, { viewer, anonymous })), "PUBLISH") }
+          : { method: "REQUEST" as const, content: bookingIcs(event.details, "REQUEST", appUrl, now, { viewer, anonymous }) };
         return {
           to: r.to,
           ...reply,
@@ -217,6 +238,18 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
           template: "booking-rejected",
           props: { ...view, ...(b.rejectionReason && { reason: b.rejectionReason }), ...(event.rebookUrl && { rebookUrl: event.rebookUrl }) },
         };
+      case "reassigned_away":
+        return {
+          to: r.to,
+          ...reply,
+          template: "booking-cancelled",
+          props: {
+            ...view,
+            ics: { method: "CANCEL" as const, content: bookingIcs(event.details, "CANCEL", appUrl, now) },
+            cancelledBy: "system" as const,
+            reason: `Handed over to ${event.details.host.name}.`,
+          },
+        };
       case "cancelled":
         return {
           to: r.to,
@@ -225,7 +258,7 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
           props: {
             ...view,
             // A single seat leaving must not cancel the host's (still running) event.
-            ...(!(seatOnly && r.audience === "host") && !inHostCalendar && { ics: { method: "CANCEL" as const, content: bookingIcs(event.details, "CANCEL", appUrl, now, { viewer }) } }),
+            ...(!(seatOnly && r.audience === "host") && !inHostCalendar && { ics: { method: "CANCEL" as const, content: bookingIcs(event.details, "CANCEL", appUrl, now, { viewer, anonymous }) } }),
             cancelledBy: b.cancelledBy ?? (event.seat ? "attendee" : "system"),
             ...(b.cancellationReason && { reason: b.cancellationReason }),
             ...(r.audience === "attendee" && event.rebookUrl && { rebookUrl: event.rebookUrl }),

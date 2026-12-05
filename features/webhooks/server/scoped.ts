@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, isNull, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db/client";
 import { eventType, webhook, webhookDelivery } from "@/db/schema";
@@ -48,6 +48,9 @@ export async function listIn(db: Database, scope: WebhookScope) {
       triggers: webhook.triggers,
       active: webhook.active,
       payloadVersion: webhook.payloadVersion,
+      /** Header values are never listed; `headerNamesIn` returns the names. */
+      hasHeaders: isNotNull(webhook.customHeadersSealed).mapWith(Boolean),
+      payloadTemplate: webhook.payloadTemplate,
       createdAt: webhook.createdAt,
     })
     .from(webhook)

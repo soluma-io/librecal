@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { booking, bookingReference } from "@/db/schema";
+import { booking, bookingReference, user } from "@/db/schema";
 import { type BookingEmailEvent, buildBookingEmails } from "@/features/bookings/server/notifications";
 import { type BookingDetails, type BookingRow, findBookingById } from "@/features/bookings/server/service";
 import type { IntegrationDeps } from "@/features/calendars/server/credentials";
@@ -177,6 +177,7 @@ export function createBookingProcessHandler(deps: BookingProcessDeps) {
       const series = payload.seriesId ? all.map((d) => d.booking) : undefined;
       const inHostCalendar = payload.event === "cancelled" ? syncedBefore : await hostCalendarSynced(deps.db, all.map((d) => d.booking.id));
       await sendEmails(deps, payload, emailEvent(deps, payload, details, series, now(), inHostCalendar), lastAttempt);
+      if (payload.event === "reassigned" && payload.previousOrganizerId) await sendHandedOver(deps, payload, details, lastAttempt);
       // Seat joins don't restart the booking's workflows or webhooks (EVT-012).
       if (!payload.seatJoined) {
         await scheduleEffects({ db: deps.db, enqueueJob: deps.enqueueJob, now }, payload.event, all.map((d) => d.booking));
@@ -184,6 +185,22 @@ export function createBookingProcessHandler(deps: BookingProcessDeps) {
       logger.info("booking.processed", { jobId: job.id, bookingEvent: payload.event, syncFailures: outcome.failures.length });
     }
   };
+}
+
+/** The previous host's handed-over notice (TEAM-011); its job id carries the booking sequence like the others. */
+async function sendHandedOver(deps: BookingProcessDeps, payload: BookingProcessPayload, details: BookingDetails, lastAttempt: boolean) {
+  const [previous] = await deps.db.select().from(user).where(eq(user.id, payload.previousOrganizerId!));
+  if (!previous || previous.id === details.booking.organizerId) return;
+  const previousHost = { name: previous.name, email: previous.email, timeZone: previous.timeZone, locale: previous.locale, timeFormat: previous.timeFormat };
+  const emails = buildBookingEmails({ kind: "reassigned_away", details, previousHost }, deps.appUrl, (deps.now ?? Date.now)());
+  for (const email of emails) {
+    try {
+      await deps.enqueueEmail(email, stableJobId(`${payload.bookingId}:reassigned_away:${details.booking.sequence}`));
+    } catch (error) {
+      logger.error("booking.email_enqueue_failed", { bookingId: payload.bookingId, template: email.template, lastAttempt, ...errorSummary(error) });
+      if (!lastAttempt) throw error;
+    }
+  }
 }
 
 /**

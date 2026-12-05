@@ -134,6 +134,41 @@
       "when": 1796117511555,
       "tag": "0018_plugin_api",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796424456564,
+      "tag": "0019_team_cover",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796433042041,
+      "tag": "0020_round_robin_fairness",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796439125081,
+      "tag": "0021_team_hours_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796453621727,
+      "tag": "0022_workflows_webhooks",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796463940260,
+      "tag": "0023_team_admin_booking_form",
+      "breakpoints": true
     }
   ]
 }

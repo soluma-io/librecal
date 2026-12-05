@@ -18,7 +18,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { connectedCalendar } from "./integrations";
-import { routingFormResponse } from "./routing";
+import { routingFormResponse, type RoutingOperator } from "./routing";
 import { team } from "./teams";
 
 /** Scheduling tables introduced in M1 (docs/03-architecture/data-model.md). */
@@ -37,9 +37,9 @@ export const schedule = pgTable(
   "schedule",
   {
     id: text("id").primaryKey(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    /** Personal schedules: the owner. Null for a team schedule (TEAM-016); exactly one of userId and teamId is set. */
+    userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+    teamId: text("team_id").references(() => team.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     timeZone: text("time_zone").notNull(),
     isDefault: boolean("is_default").notNull().default(false),
@@ -47,6 +47,8 @@ export const schedule = pgTable(
   },
   (t) => [
     index("schedule_user_idx").on(t.userId),
+    index("schedule_team_idx").on(t.teamId).where(sql`${t.teamId} IS NOT NULL`),
+    check("schedule_owner", sql`(${t.userId} IS NULL) <> (${t.teamId} IS NULL)`),
     uniqueIndex("schedule_one_default_per_user").on(t.userId).where(sql`${t.isDefault}`),
   ],
 );
@@ -93,6 +95,9 @@ export const horizonType = pgEnum("horizon_type", ["rolling_days", "rolling_busi
 export const recurringFrequency = pgEnum("recurring_frequency", ["weekly", "monthly"]);
 /** TEAM-004/005/008: how a team event type assigns hosts. Personal event types have none. */
 export const schedulingType = pgEnum("scheduling_type", ["collective", "round_robin", "managed"]);
+export const rrOrdering = pgEnum("rr_ordering", ["weighted_load", "priority_first"]);
+export const rrReset = pgEnum("rr_reset", ["rolling", "day", "week", "month"]);
+export const rrBasis = pgEnum("rr_basis", ["start", "created"]);
 
 /** Max bookings (EVT-010 frequency) or booked minutes (duration) per period, in the schedule's zone. */
 export type PeriodLimits = { day?: number; week?: number; month?: number; year?: number };
@@ -131,6 +136,15 @@ export const eventType = pgTable(
     /** TEAM-005: round robin counts each host's bookings over this many recent days. */
     roundRobinWindowDays: integer("round_robin_window_days").notNull().default(30),
     /** Collective/round robin: every team member is a host, including people who join later. */
+    roundRobinOrdering: rrOrdering("round_robin_ordering").notNull().default("weighted_load"),
+    roundRobinWeightsEnabled: boolean("round_robin_weights_enabled").notNull().default(true),
+    /** rolling = count over roundRobinWindowDays; otherwise a calendar period. */
+    roundRobinReset: rrReset("round_robin_reset").notNull().default("rolling"),
+    roundRobinBasis: rrBasis("round_robin_basis").notNull().default("start"),
+    roundRobinIncludeNoShows: boolean("round_robin_include_no_shows").notNull().default(true),
+    roundRobinAdjustNewHosts: boolean("round_robin_adjust_new_hosts").notNull().default(false),
+    /** null = maximise availability. */
+    roundRobinMaxLead: integer("round_robin_max_lead"),
     assignAllTeamMembers: boolean("assign_all_team_members").notNull().default(false),
     title: text("title").notNull(),
     slug: text("slug").notNull(),
@@ -172,7 +186,20 @@ export const eventType = pgTable(
     eventNameTemplate: text("event_name_template"),
     disableCancelling: boolean("disable_cancelling").notNull().default(false),
     disableRescheduling: boolean("disable_rescheduling").notNull().default(false),
+    /** TEAM-012: round robin: a reschedule stays with the current organizer when they are still a host. */
+    rescheduleWithSameHost: boolean("reschedule_with_same_host").notNull().default(false),
+    /** TEAM-017: a booker may hold at most this many upcoming bookings of the event type. */
+    maxActiveBookingsPerBooker: integer("max_active_bookings_per_booker"),
+    /** TEAM-018: collective: a booker may narrow the hosts with ?hosts=. Off until the owner opts in. */
+    allowSelectiveHosts: boolean("allow_selective_hosts").notNull().default(false),
     cancelCutoffMinutes: integer("cancel_cutoff_minutes"),
+    emailDomainRule: jsonb("email_domain_rule").$type<{ mode: "allow" | "block"; domains: string[] } | null>(),
+    requiresBookerEmailVerification: boolean("requires_booker_email_verification").notNull().default(false),
+    hideOrganizerEmail: boolean("hide_organizer_email").notNull().default(false),
+    rescheduleCutoffMinutes: integer("reschedule_cutoff_minutes"),
+    splitName: boolean("split_name").notNull().default(false),
+    /** Managed template: take over a member's clashing slug. */
+    managedSlugTakeover: boolean("managed_slug_takeover").notNull().default(false),
     lockTimeZone: text("lock_time_zone"),
     enabled: boolean("enabled").notNull().default(true),
     position: integer("position").notNull().default(0),
@@ -184,6 +211,14 @@ export const eventType = pgTable(
     index("event_type_parent_idx").on(t.parentId).where(sql`${t.parentId} IS NOT NULL`),
     check("event_type_team_scheduling", sql`(${t.teamId} IS NULL) = (${t.schedulingType} IS NULL)`),
     check("event_type_rr_window", sql`${t.roundRobinWindowDays} BETWEEN 1 AND 365`),
+    check(
+      "event_type_round_robin_max_lead",
+      sql`${t.roundRobinMaxLead} IS NULL OR ${t.roundRobinMaxLead} BETWEEN 1 AND 1000`,
+    ),
+    check(
+      "event_type_max_active_per_booker",
+      sql`${t.maxActiveBookingsPerBooker} IS NULL OR ${t.maxActiveBookingsPerBooker} BETWEEN 1 AND 100`,
+    ),
     index("event_type_owner_position_idx").on(t.ownerUserId, t.position),
     check("event_type_duration_positive", sql`${t.durationMinutes} > 0 AND ${t.durationMinutes} <= 1440`),
     check("event_type_interval_positive", sql`${t.slotIntervalMinutes} IS NULL OR ${t.slotIntervalMinutes} > 0`),
@@ -191,6 +226,7 @@ export const eventType = pgTable(
       "event_type_non_negative",
       sql`${t.bufferBeforeMinutes} >= 0 AND ${t.bufferAfterMinutes} >= 0 AND ${t.minNoticeMinutes} >= 0 AND ${t.maxGuests} >= 0`,
     ),
+    check("event_type_reschedule_cutoff_range", sql`${t.rescheduleCutoffMinutes} IS NULL OR ${t.rescheduleCutoffMinutes} BETWEEN 1 AND 43200`),
     check("event_type_seats_positive", sql`${t.seatsPerSlot} IS NULL OR ${t.seatsPerSlot} BETWEEN 1 AND 1000`),
     check(
       "event_type_recurring_pair",
@@ -211,7 +247,12 @@ export const questionType = pgEnum("question_type", [
   "checkbox",
   "boolean",
   "url",
+  "address",
+  "multi_email",
 ]);
+
+/** Shows a question only when the answer to another question matches. */
+export type QuestionCondition = { questionKey: string; operator: RoutingOperator; value: string[] };
 
 /** Custom booking questions (EVT-009). Name and email are built in and never stored here. */
 export const eventTypeQuestion = pgTable(
@@ -229,6 +270,7 @@ export const eventTypeQuestion = pgTable(
     required: boolean("required").notNull().default(false),
     hidden: boolean("hidden").notNull().default(false),
     options: jsonb("options").$type<string[]>().notNull().default([]),
+    condition: jsonb("condition").$type<QuestionCondition | null>(),
     position: integer("position").notNull().default(0),
   },
   (t) => [uniqueIndex("event_type_question_key_idx").on(t.eventTypeId, t.key), index("event_type_question_position_idx").on(t.eventTypeId, t.position)],
@@ -251,6 +293,25 @@ export const privateLink = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("private_link_event_type_idx").on(t.eventTypeId)],
+);
+
+/** Email codes for event types that verify the booker's address. Pruned by the maintenance job. */
+export const bookerEmailCode = pgTable(
+  "booker_email_code",
+  {
+    id: text("id").primaryKey(),
+    eventTypeId: text("event_type_id")
+      .notNull()
+      .references(() => eventType.id, { onDelete: "cascade" }),
+    /** Lower-case. */
+    email: text("email").notNull(),
+    codeHash: text("code_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("booker_email_code_lookup_idx").on(t.eventTypeId, t.email, t.createdAt)],
 );
 
 /** Locations a booker can choose from, in display order (EVT-008). */
@@ -284,6 +345,20 @@ export const eventTypeDurationOption = pgTable(
   ],
 );
 
+/** Round-robin host groups (TEAM-014): one host per group attends each booking. */
+export const eventTypeHostGroup = pgTable(
+  "event_type_host_group",
+  {
+    id: text("id").primaryKey(),
+    eventTypeId: text("event_type_id")
+      .notNull()
+      .references(() => eventType.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [index("event_type_host_group_et_idx").on(t.eventTypeId)],
+);
+
 /**
  * Hosts of a team event type (TEAM-004…007). Collective: everyone. Round robin: fixed hosts
  * always attend, one of the others is picked per booking by weight and priority.
@@ -304,6 +379,8 @@ export const eventTypeHost = pgTable(
     /** null = the host's default schedule. */
     scheduleId: text("schedule_id").references(() => schedule.id, { onDelete: "set null" }),
     position: integer("position").notNull().default(0),
+    groupId: text("group_id").references(() => eventTypeHostGroup.id, { onDelete: "set null" }),
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     primaryKey({ columns: [t.eventTypeId, t.userId] }),
@@ -401,6 +478,9 @@ export const attendee = pgTable(
       .notNull()
       .references(() => booking.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
+    /** Filled only when the event type splits the name. */
+    firstName: text("first_name"),
+    lastName: text("last_name"),
     email: text("email").notNull(),
     timeZone: text("time_zone").notNull(),
     locale: text("locale").notNull().default("en"),
@@ -440,7 +520,11 @@ export const bookingHost = pgTable(
     blockedEnd: timestamp("blocked_end", { withTimezone: true }).notNull(),
     active: boolean("active").notNull().default(true),
   },
-  (t) => [primaryKey({ columns: [t.bookingId, t.userId] })],
+  (t) => [
+    primaryKey({ columns: [t.bookingId, t.userId] }),
+    // Insights self scope and round-robin counts look rows up by user, including inactive ones.
+    index("booking_host_user_idx").on(t.userId),
+  ],
 );
 
 /** Temporary hold on a slot while a booker fills in the form (BKG-006). */

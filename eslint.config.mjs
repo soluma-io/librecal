@@ -26,6 +26,8 @@ const eslintConfig = defineConfig([
     "coverage/**",
     "test-results/**",
     "playwright-report/**",
+    // Local agent worktrees (untracked)
+    ".claude/**",
   ]),
 ]);
 

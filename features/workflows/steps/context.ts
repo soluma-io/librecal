@@ -1,0 +1,90 @@
+import { answerList, manageUrl } from "@/features/bookings/server/notifications";
+import type { BookingDetails } from "@/features/bookings/server/service";
+import { splitName, type TemplateContext } from "../render";
+import type { StepSubject } from "./types";
+
+/** The answers a filter step can test: booking answers or form answers, plus a few fixed facts. */
+export function facts(subject: StepSubject): Record<string, string | string[] | number> {
+  if (subject.kind === "form") return { ...subject.response.answers };
+  const { details } = subject;
+  const answers: Record<string, string | string[] | number> = {};
+  for (const [key, value] of Object.entries(details.booking.responses)) answers[key] = typeof value === "boolean" ? (value ? "true" : "false") : value;
+  const booker = details.attendees.find((a) => !a.isGuest) ?? details.attendees[0];
+  return { ...answers, attendee_email: booker?.email ?? "", event_type_slug: details.eventType.slug };
+}
+
+/** First answer to an `email`-typed field of the form, "" when none. */
+export function formEmail(subject: Extract<StepSubject, { kind: "form" }>): string {
+  for (const field of subject.form.fields) {
+    if (field.type !== "email") continue;
+    const answer = subject.response.answers[field.key];
+    if (typeof answer === "string" && answer.trim()) return answer.trim().toLowerCase();
+  }
+  return "";
+}
+
+const asText = (v: unknown): string => (Array.isArray(v) ? v.join(", ") : typeof v === "boolean" ? (v ? "Yes" : "No") : String(v));
+
+/** Answers by question key, empty ones left out (they render as a dash). */
+export function answersByKey(details: BookingDetails, responses?: BookingDetails["booking"]["responses"] | null): Record<string, string> {
+  const values = responses ?? details.booking.responses;
+  const out: Record<string, string> = {};
+  for (const q of details.eventType.questions) if (values[q.key] !== undefined && values[q.key] !== "") out[q.key] = asText(values[q.key]);
+  return out;
+}
+
+/** The name parts a recipient's own view overrides along with `attendeeName`. */
+export const nameParts = (name: string, stored?: { firstName: string | null; lastName: string | null }): Pick<TemplateContext, "attendeeFirstName" | "attendeeLastName"> => {
+  if (stored?.firstName && stored.lastName) return { attendeeFirstName: stored.firstName, attendeeLastName: stored.lastName };
+  const { first, last } = splitName(name);
+  return { attendeeFirstName: first, attendeeLastName: last };
+};
+
+export function templateContext(subject: StepSubject, appUrl: string): TemplateContext {
+  if (subject.kind === "form") {
+    const at = subject.response.createdAt.getTime();
+    return {
+      eventName: subject.form.name,
+      hostName: "",
+      attendeeName: "",
+      attendeeEmail: formEmail(subject),
+      ...nameParts(""),
+      eventSlug: "",
+      answersByKey: Object.fromEntries(
+        subject.form.fields
+          .filter((f) => subject.response.answers[f.key] !== undefined && subject.response.answers[f.key] !== "")
+          .map((f) => [f.key, asText(subject.response.answers[f.key])]),
+      ),
+      start: at,
+      end: at,
+      location: null,
+      bookingUrl: appUrl,
+      cancelUrl: "",
+      rescheduleUrl: "",
+      answers: subject.form.fields
+        .filter((f) => subject.response.answers[f.key] !== undefined && subject.response.answers[f.key] !== "")
+        .map((f) => {
+          const v = subject.response.answers[f.key];
+          return { label: f.label, value: Array.isArray(v) ? v.join(", ") : String(v) };
+        }),
+    };
+  }
+  const { details } = subject;
+  const booker = details.attendees.find((a) => !a.isGuest) ?? details.attendees[0];
+  return {
+    eventName: details.booking.title,
+    hostName: details.host.name,
+    attendeeName: booker?.name ?? "",
+    attendeeEmail: booker?.email ?? "",
+    ...nameParts(booker?.name ?? "", booker),
+    eventSlug: details.eventType.slug,
+    answersByKey: answersByKey(details),
+    start: details.booking.startAt.getTime(),
+    end: details.booking.endAt.getTime(),
+    location: details.booking.locationValue,
+    bookingUrl: manageUrl(appUrl, details.booking.uid),
+    cancelUrl: "",
+    rescheduleUrl: "",
+    answers: answerList(details),
+  };
+}

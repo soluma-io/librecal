@@ -4,6 +4,7 @@ import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { type GenericOAuthConfig, genericOAuth } from "better-auth/plugins/generic-oauth";
 import { magicLink } from "better-auth/plugins/magic-link";
+import { twoFactor } from "better-auth/plugins/two-factor";
 import { and, count, eq, gt } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { resolveSignupMode } from "@/features/instance/defaults";
@@ -131,6 +132,7 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
         account: schema.account,
         verification: schema.verification,
         rateLimit: schema.rateLimit,
+        twoFactor: schema.twoFactor,
       },
     }),
     advanced: {
@@ -307,6 +309,9 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
         sendMagicLink: async ({ email, url }) => sendEmail({ to: email, template: "magic-link", props: { url } }),
       }),
       genericOAuth({ config: env.oidc ? [oidcProviderConfig(env.oidc)] : [] }),
+      // Wrong second-factor codes count towards the plugin's own account lockout (10 failures,
+      // 15 minutes); lib/auth/lockout.ts keeps counting password guesses only.
+      twoFactor({ issuer: "LibreCal" }),
       nextCookies(), // must stay last
     ],
   });

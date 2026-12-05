@@ -38,5 +38,10 @@ export function eventTypeToForm(et: EventTypeView): EventTypeFormInput {
     disableRescheduling: et.disableRescheduling,
     cancelCutoffMinutes: et.cancelCutoffMinutes,
     lockTimeZone: et.lockTimeZone,
+    hideOrganizerEmail: et.hideOrganizerEmail,
+    rescheduleCutoffMinutes: et.rescheduleCutoffMinutes,
+    splitName: et.splitName,
+    emailDomainRule: et.emailDomainRule,
+    requiresBookerEmailVerification: et.requiresBookerEmailVerification,
   };
 }

@@ -6,6 +6,12 @@ import type { Mailer } from "@/lib/email/transport";
 import { emailJobPayload, openEmail } from "@/lib/jobs/queues";
 import { errorSummary, logger } from "@/lib/logger";
 
+/** `"Name" <address>` from SMTP_FROM, which may or may not carry a display name of its own. */
+function withDisplayName(from: string, name: string): string {
+  const address = /<([^<>]+)>\s*$/.exec(from)?.[1] ?? from;
+  return `"${name}" <${address.trim()}>`;
+}
+
 /**
  * Consumer for `email.send` (NTF-001). Throwing marks the job failed so pg-boss retries it with
  * exponential backoff; after the retry limit it moves to the dead-letter queue, which is how
@@ -28,10 +34,11 @@ export function createEmailSendHandler(deps: {
         logger.error("email.invalid_payload", { jobId: job.id, ...errorSummary(error) });
         throw error;
       }
-      const { to, replyTo, ...content } = request;
+      const { to, replyTo, fromName, ...content } = request;
       const rendered = await renderEmail(content, await deps.branding?.());
       try {
-        await deps.mailer.send({ from: deps.from, to, ...(replyTo && { replyTo }), ...rendered });
+        const calendar = rendered.calendar ?? (request.template === "workflow" ? request.props.ics : undefined);
+        await deps.mailer.send({ from: fromName ? withDisplayName(deps.from, fromName) : deps.from, to, ...(replyTo && { replyTo }), ...rendered, ...(calendar && { calendar }) });
         logger.info("email.sent", { jobId: job.id, template: content.template });
       } catch (error) {
         logger.warn("email.failed", { jobId: job.id, template: content.template, ...errorSummary(error) });

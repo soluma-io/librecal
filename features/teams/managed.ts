@@ -32,3 +32,16 @@ export function lockedValues(template: EventTypeView): Partial<EventTypeForm> {
   const source = templateForm(template);
   return Object.fromEntries([...lockedKeys(template.lockedFields)].map((k) => [k, source[k]])) as Partial<EventTypeForm>;
 }
+
+/**
+ * The slug a member's own event type moves to when a managed template takes its URL: the first of
+ * `${slug}-personal`, `${slug}-personal-2`, ... not in `taken`, at most 64 characters.
+ */
+export function takeoverSlug(slug: string, taken: ReadonlySet<string>): string {
+  for (let n = 1; ; n++) {
+    const suffix = n === 1 ? "-personal" : `-personal-${n}`;
+    const base = slug.slice(0, 64 - suffix.length).replace(/-+$/, "");
+    const candidate = `${base}${suffix}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}

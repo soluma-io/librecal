@@ -1,0 +1,137 @@
+import { and, asc, desc, eq, gt, gte, inArray, lt, or, type SQL, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Database } from "@/db/client";
+import { booking, eventType, team, user } from "@/db/schema";
+import { bookingListQuery, decodeCursor, encodeCursor, serializeBooking } from "@/features/api/server/bookings";
+import { requireTeamRole, TeamError } from "@/features/teams/server/access";
+import type { ApiCaller } from "@/lib/api/auth";
+import { fail, issues, ok } from "@/lib/api/respond";
+import { isHostOf } from "./core";
+import { enrichBookingRows, type HostBooking, type HostBookingFilter, tabWhere } from "./service";
+
+/** Team bookings for admins and owners (TEAM-013): every booking of the team's event types. */
+
+/** The team's own event types, and managed copies whose template belongs to the team. */
+export function teamBookingWhere(teamId: string): SQL {
+  return sql`EXISTS (SELECT 1 FROM event_type et LEFT JOIN event_type p ON p.id = et.parent_id WHERE et.id = ${booking.eventTypeId} AND (et.team_id = ${teamId} OR p.team_id = ${teamId}))`;
+}
+
+export type TeamBookingFilter = Omit<HostBookingFilter, "team"> & { memberId?: string };
+
+function filterWhere(teamId: string, filter: Omit<TeamBookingFilter, "tab">) {
+  return and(
+    teamBookingWhere(teamId),
+    filter.memberId ? isHostOf(filter.memberId) : undefined,
+    filter.eventTypeId ? eq(booking.eventTypeId, filter.eventTypeId) : undefined,
+    filter.from !== undefined ? gte(booking.startAt, new Date(filter.from)) : undefined,
+    filter.to !== undefined ? lt(booking.startAt, new Date(filter.to)) : undefined,
+  );
+}
+
+const selection = {
+  booking,
+  eventTitle: eventType.title,
+  teamName: team.name,
+  disableRescheduling: eventType.disableRescheduling,
+  seatsPerSlot: eventType.seatsPerSlot,
+  schedulingType: eventType.schedulingType,
+  organizerName: user.name,
+};
+
+export type TeamBooking = HostBooking & { organizerName: string; canReassign: boolean };
+
+export async function listTeamBookings(db: Database, actorId: string, teamId: string, filter: TeamBookingFilter): Promise<TeamBooking[]> {
+  await requireTeamRole(db, actorId, teamId, "admin");
+  const now = new Date(filter.now);
+  const rows = await db
+    .select(selection)
+    .from(booking)
+    .innerJoin(eventType, eq(eventType.id, booking.eventTypeId))
+    .innerJoin(user, eq(user.id, booking.organizerId))
+    .leftJoin(team, eq(team.id, eventType.teamId))
+    .where(and(filterWhere(teamId, filter), tabWhere(filter.tab, now)))
+    .orderBy(filter.tab === "upcoming" || filter.tab === "unconfirmed" ? asc(booking.startAt) : desc(booking.startAt))
+    .limit(200);
+  const enriched = await enrichBookingRows(db, rows);
+  return enriched.map((b, i) => ({
+    ...b,
+    organizerName: rows[i].organizerName,
+    // ceiling: a round-robin booking that is still ahead; the reassignment service owns the exact rule.
+    canReassign: rows[i].schedulingType === "round_robin" && (b.status === "accepted" || b.status === "pending") && b.endAt.getTime() > filter.now,
+  }));
+}
+
+export async function countTeamBookings(
+  db: Database,
+  actorId: string,
+  teamId: string,
+  filter: Omit<TeamBookingFilter, "tab">,
+): Promise<{ upcoming: number; unconfirmed: number }> {
+  await requireTeamRole(db, actorId, teamId, "admin");
+  const now = new Date(filter.now);
+  const [row] = await db
+    .select({
+      upcoming: sql<number>`count(*) FILTER (WHERE ${tabWhere("upcoming", now)})`.mapWith(Number),
+      unconfirmed: sql<number>`count(*) FILTER (WHERE ${tabWhere("unconfirmed", now)})`.mapWith(Number),
+    })
+    .from(booking)
+    .where(and(filterWhere(teamId, filter), gte(booking.endAt, now)));
+  return { upcoming: row?.upcoming ?? 0, unconfirmed: row?.unconfirmed ?? 0 };
+}
+
+// ---------------------------------------------------------------------------- REST API
+
+export const teamBookingQuery = bookingListQuery.extend({ member: z.string().min(1).max(64).optional() }).strict();
+
+/** GET /api/v1/teams/{id}/bookings: the team's bookings in start order with a cursor (admins and owners). */
+export async function handleTeamBookings(
+  request: Request,
+  db: Database,
+  caller: ApiCaller,
+  teamId: string,
+  ctx: { appUrl: string; meetingServerName: string | null; now?: number },
+): Promise<Response> {
+  const parsed = teamBookingQuery.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+  if (!parsed.success) return fail(request, "validation_failed", "Invalid query.", { details: issues(parsed.error) });
+  const query = parsed.data;
+  const after = query.cursor ? decodeCursor(query.cursor) : null;
+  if (query.cursor && !after) return fail(request, "validation_failed", "Invalid cursor.");
+  try {
+    await requireTeamRole(db, caller.user.id, teamId, "admin");
+  } catch (error) {
+    if (error instanceof TeamError) {
+      return error.code === "FORBIDDEN" ? fail(request, "forbidden", "Only team admins and owners can list the team's bookings.") : fail(request, "not_found", "No such team.");
+    }
+    throw error;
+  }
+  const rows = await db
+    .select(selection)
+    .from(booking)
+    .innerJoin(eventType, eq(eventType.id, booking.eventTypeId))
+    .innerJoin(user, eq(user.id, booking.organizerId))
+    .leftJoin(team, eq(team.id, eventType.teamId))
+    .where(
+      and(
+        filterWhere(teamId, { now: ctx.now ?? Date.now(), memberId: query.member }),
+        query.status ? inArray(booking.status, query.status) : undefined,
+        query.from !== undefined ? gte(booking.endAt, new Date(query.from)) : undefined,
+        query.to !== undefined ? lt(booking.startAt, new Date(query.to)) : undefined,
+        query.updatedSince !== undefined ? gt(booking.updatedAt, new Date(query.updatedSince)) : undefined,
+        after ? or(gt(booking.startAt, after.start), and(eq(booking.startAt, after.start), gt(booking.id, after.id))) : undefined,
+      ),
+    )
+    .orderBy(asc(booking.startAt), asc(booking.id))
+    .limit(query.limit + 1);
+  const page = rows.slice(0, query.limit);
+  const last = page.at(-1);
+  const enriched = await enrichBookingRows(db, page);
+  const data = enriched.map((b, i) =>
+    serializeBooking(
+      page[i].booking,
+      { eventTitle: b.eventTitle, teamName: b.teamName, attendees: b.attendees, questionLabels: b.questionLabels, policy: { disableRescheduling: page[i].disableRescheduling, seatsPerSlot: page[i].seatsPerSlot } },
+      ctx,
+    ),
+  );
+  const nextCursor = rows.length > query.limit && last ? encodeCursor(last.booking.startAt, last.booking.id) : null;
+  return ok(request, data, { meta: { nextCursor, limit: query.limit } });
+}

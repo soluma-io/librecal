@@ -28,7 +28,11 @@ export type BookingError =
   | "NOT_ALLOWED"
   | "INVALID_RECURRENCE"
   /** Accept/reject on a booking that is not pending (BKG-012). */
-  | "NOT_PENDING";
+  | "NOT_PENDING"
+  /** The booker holds the most active future bookings this event type allows; `detail` is the uid of one (to reschedule). */
+  | "BOOKER_LIMIT"
+  /** The booker's email domain is excluded by the event type's allow or block list (EVT-022). */
+  | "EMAIL_DOMAIN";
 
 export class BookingFailure extends Error {
   constructor(

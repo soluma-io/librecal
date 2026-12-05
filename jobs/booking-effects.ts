@@ -25,6 +25,7 @@ const WEBHOOK_FOR: Partial<Record<BookingEvent, WebhookTrigger>> = {
   rescheduled: "BOOKING_RESCHEDULED",
   cancelled: "BOOKING_CANCELLED",
   rejected: "BOOKING_REJECTED",
+  reassigned: "BOOKING_REASSIGNED",
 };
 
 const CONFIRMED: ReadonlySet<BookingEvent> = new Set(["created", "accepted", "rescheduled"]);
@@ -38,6 +39,10 @@ export async function scheduleEffects(deps: EffectsDeps, event: BookingEvent, ro
     if (CONFIRMED.has(event)) {
       const end = row.endAt.getTime();
       await deps.enqueueJob("bookingEnded", { bookingId: row.id, expectedEnd: end }, { id: stableJobId(`ended:${row.id}:${end}`), startAfter: row.endAt });
+    }
+    if (CONFIRMED.has(event) && row.startAt.getTime() > deps.now()) {
+      const start = row.startAt.getTime();
+      await deps.enqueueJob("bookingStarted", { bookingId: row.id, expectedStart: start }, { id: stableJobId(`started:${row.id}:${start}`), startAfter: row.startAt });
     }
     const trigger = WEBHOOK_FOR[event];
     if (trigger) {

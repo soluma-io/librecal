@@ -92,12 +92,22 @@ export function attendeeMayCancel(policy: Policy, start: number, now: number): b
   return policy.cancelCutoffMinutes === null || start - now >= policy.cancelCutoffMinutes * MIN;
 }
 
+type ReschedulePolicy = { disableRescheduling: boolean; rescheduleCutoffMinutes: number | null; cancelCutoffMinutes: number | null };
+
+/** EVT-009: may the attendee reschedule right now? The reschedule cutoff, when set, replaces the cancel cutoff. */
+export function attendeeMayReschedule(policy: ReschedulePolicy, start: number, now: number): boolean {
+  if (policy.disableRescheduling) return false;
+  const cutoff = policy.rescheduleCutoffMinutes ?? policy.cancelCutoffMinutes;
+  return cutoff === null || start - now >= cutoff * MIN;
+}
+
 export async function policyFor(db: Database | Tx, eventTypeId: string) {
   const [row] = await db
     .select({
       disableCancelling: eventType.disableCancelling,
       disableRescheduling: eventType.disableRescheduling,
       cancelCutoffMinutes: eventType.cancelCutoffMinutes,
+      rescheduleCutoffMinutes: eventType.rescheduleCutoffMinutes,
       seatsPerSlot: eventType.seatsPerSlot,
       seatsShowAttendees: eventType.seatsShowAttendees,
     })

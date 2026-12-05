@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { booking, user } from "@/db/schema";
+import { startNoShowWorkflows } from "@/features/workflows/server/start";
 import { emitWebhooks } from "@/features/webhooks/server/emit";
 import type { ActionState } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
@@ -98,6 +99,9 @@ export async function noShowAction(raw: unknown): Promise<ActionState> {
     { db: getDb(), enqueue: async (deliveryId) => void (await enqueue("webhookDeliver", { deliveryId })) },
     { trigger: "BOOKING_NO_SHOW_UPDATED", bookingId },
   ).catch((error) => logger.error("webhooks.no_show_emit_failed", { bookingId, message: error instanceof Error ? error.message : "error" }));
+  await startNoShowWorkflows(getDb(), async (key, payload, options) => void (await enqueue(key, payload, options)), bookingId, Date.now()).catch((error) =>
+    logger.error("workflows.no_show_start_failed", { bookingId, message: error instanceof Error ? error.message : "error" }),
+  );
   revalidatePath("/bookings");
   return { status: "success", message: "Saved." };
 }

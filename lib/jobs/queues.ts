@@ -83,7 +83,7 @@ export const emailContent = z.discriminatedUnion("template", [
   z.object({
     /** Email workflow step (NTF-005): already rendered plain text. */
     template: z.literal("workflow"),
-    props: z.object({ subject: z.string().max(200), body: z.string().max(20_000), bookingUrl: url }),
+    props: z.object({ subject: z.string().max(200), body: z.string().max(20_000), bookingUrl: url, ics: calendarPart.optional() }),
   }),
   z.object({
     template: z.literal("integration-error"),
@@ -116,7 +116,9 @@ export const emailContent = z.discriminatedUnion("template", [
 
 export type EmailContent = z.infer<typeof emailContent>;
 /** `replyTo` (Soluma): the other party of a booking, so replies don't go to the no-reply sender. */
-export type EmailRequest = EmailContent & { to: string; replyTo?: string };
+export type EmailRequest = EmailContent & { to: string; replyTo?: string; fromName?: string };
+
+const fromName = z.string().max(60);
 
 /**
  * Stored job payload: the recipient in clear (for debugging and dead-letter triage) and the
@@ -127,6 +129,8 @@ export const emailJobPayload = z.object({
   to: z.string().email(),
   /** In clear like `to` (an address only); absent for account mail and for jobs queued before it existed. */
   replyTo: z.string().email().optional(),
+  /** Display name for the From header (workflow email steps); in clear like the addresses. */
+  fromName: fromName.optional(),
   // Derived from the content schema so a new template can't be forgotten here.
   template: z.enum(emailContent.options.map((o) => o.shape.template.value) as [EmailContent["template"], ...EmailContent["template"][]]),
   sealed: z.string().min(1),
@@ -135,14 +139,14 @@ export const emailJobPayload = z.object({
 export type EmailJobPayload = z.infer<typeof emailJobPayload>;
 
 export function sealEmail(cipher: Cipher, request: EmailRequest): EmailJobPayload {
-  const { to, replyTo, ...content } = request;
+  const { to, replyTo, fromName, ...content } = request;
   const parsed = emailContent.parse(content);
-  return emailJobPayload.parse({ to, ...(replyTo && { replyTo }), template: parsed.template, sealed: cipher.encrypt(JSON.stringify(parsed.props)) });
+  return emailJobPayload.parse({ to, ...(replyTo && { replyTo }), ...(fromName && { fromName }), template: parsed.template, sealed: cipher.encrypt(JSON.stringify(parsed.props)) });
 }
 
 export function openEmail(cipher: Cipher, payload: EmailJobPayload): EmailRequest {
   const props: unknown = JSON.parse(cipher.decrypt(payload.sealed));
-  return { to: payload.to, ...(payload.replyTo && { replyTo: payload.replyTo }), ...emailContent.parse({ template: payload.template, props }) };
+  return { to: payload.to, ...(payload.replyTo && { replyTo: payload.replyTo }), ...(payload.fromName && { fromName: payload.fromName }), ...emailContent.parse({ template: payload.template, props }) };
 }
 
 /**
@@ -166,6 +170,8 @@ export const bookingProcessPayload = z.object({
   seatJoined: z.boolean().optional(),
   /** Recurring series (EVT-013): `bookingId` is the first occurrence. */
   seriesId: z.string().max(64).optional(),
+  /** `reassigned`: the host who handed the booking over; told by email (TEAM-011). */
+  previousOrganizerId: z.string().max(64).optional(),
 });
 export type BookingProcessPayload = z.infer<typeof bookingProcessPayload>;
 
@@ -177,14 +183,32 @@ export const webhookDeliverPayload = z.object({ deliveryId: z.string().min(1).ma
  * re-check that the booking is still active and still starts at `expectedStart`, so reschedules
  * and cancellations need no cleanup.
  */
-export const workflowRunPayload = z.object({
-  workflowId: z.string().min(1).max(64),
-  bookingId: z.string().min(1).max(64),
-  expectedStart: z.number().int(),
-});
+export const workflowRunPayload = z
+  .object({
+    workflowId: z.string().min(1).max(64),
+    /** The step to run; jobs queued before multi-step workflows carry none and start at the first. */
+    position: z.number().int().min(0).max(19).default(0),
+    /** From position 1 on: the step id the previous step saw, so an edited workflow stops the chain. */
+    stepId: z.string().min(1).max(64).optional(),
+    bookingId: z.string().min(1).max(64).optional(),
+    /** Form-triggered workflows run for a routing form response instead of a booking. */
+    responseId: z.string().min(1).max(64).optional(),
+    expectedStart: z.number().int().optional(),
+  })
+  .refine((v) => (v.bookingId === undefined) !== (v.responseId === undefined), { message: "exactly one of bookingId and responseId" })
+  .refine((v) => (v.expectedStart !== undefined) === (v.bookingId !== undefined), { message: "expectedStart goes with bookingId" });
+
+/** One SMS to send (NTF-009). The body is sealed like email props; the number is in clear for triage. */
+export const smsSendPayload = z.object({ to: z.string().regex(/^\+[1-9]\d{6,14}$/), sealedBody: z.string().min(1) });
 
 /** Fires at a booking's end: MEETING_ENDED webhooks (API-001). */
 export const bookingEndedPayload = z.object({ bookingId: z.string().min(1).max(64), expectedEnd: z.number().int() });
+
+/** Fires at a booking's start: MEETING_STARTED webhooks (API-014). */
+export const bookingStartedPayload = z.object({ bookingId: z.string().min(1).max(64), expectedStart: z.number().int() });
+
+/** Fires after the grace period of a routing form submission that sent the visitor to an event type (API-014). */
+export const formNoBookingPayload = z.object({ responseId: z.string().min(1).max(64) });
 
 export const QUEUES = {
   emailSend: {
@@ -214,10 +238,28 @@ export const QUEUES = {
     schema: workflowRunPayload,
     options: { notify: true, retryLimit: 5, retryDelay: 30, retryBackoff: true, retryDelayMax: 1800, deleteAfterSeconds: 7 * 24 * 3600 },
   },
+  smsSend: {
+    name: "sms.send",
+    deadLetter: "sms.send.dead",
+    schema: smsSendPayload,
+    options: { notify: true, retryLimit: 8, retryDelay: 1, retryBackoff: true, retryDelayMax: 600, deleteAfterSeconds: 3600 },
+  },
   bookingEnded: {
     name: "booking.ended",
     deadLetter: "booking.ended.dead",
     schema: bookingEndedPayload,
+    options: { retryLimit: 5, retryDelay: 30, retryBackoff: true, deleteAfterSeconds: 7 * 24 * 3600 },
+  },
+  bookingStarted: {
+    name: "booking.started",
+    deadLetter: "booking.started.dead",
+    schema: bookingStartedPayload,
+    options: { retryLimit: 5, retryDelay: 30, retryBackoff: true, deleteAfterSeconds: 7 * 24 * 3600 },
+  },
+  formNoBooking: {
+    name: "form.no-booking",
+    deadLetter: "form.no-booking.dead",
+    schema: formNoBookingPayload,
     options: { retryLimit: 5, retryDelay: 30, retryBackoff: true, deleteAfterSeconds: 7 * 24 * 3600 },
   },
   maintenance: {

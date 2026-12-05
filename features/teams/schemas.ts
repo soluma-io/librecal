@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { periodLimitsSchema } from "@/features/settings/schemas";
 import { slugSchema } from "@/features/event-types/schemas";
 import { TEAM_ROLES } from "./roles";
 
@@ -22,6 +23,11 @@ export const teamFormSchema = z.object({
     .nullable()
     .or(z.literal("").transform(() => null))
     .default(null),
+  /** TEAM-017: limits on each host across all of the team's event types. Left alone when absent. */
+  bookingLimits: periodLimitsSchema.optional(),
+  durationLimits: periodLimitsSchema.optional(),
+  /** TEAM-021: only admins see who is in the team. Left alone when absent. */
+  isPrivate: z.boolean().optional(),
 });
 export type TeamForm = z.infer<typeof teamFormSchema>;
 
@@ -43,8 +49,12 @@ export const hostSchema = z.object({
   isFixed: z.boolean(),
   weight: z.number().int().min(1).max(1000),
   priority: z.number().int().min(0).max(4),
+  /** TEAM-014: index into the `groups` list sent with the hosts; null/absent = the implicit group. */
+  groupIndex: z.number().int().min(0).nullable().optional(),
 });
 export type HostForm = z.infer<typeof hostSchema>;
+
+export const hostGroupSchema = z.object({ id: z.string().optional(), name: z.string().trim().min(1).max(60) });
 
 export const hostsSchema = z
   .object({
@@ -52,8 +62,24 @@ export const hostsSchema = z
     roundRobinWindowDays: z.number().int().min(1).max(365).default(30),
     /** Every member is a host, including people who join later; `hosts` then only carries settings. */
     assignAll: z.boolean().default(false),
+    /** TEAM-012: a round-robin reschedule keeps the current organizer. */
+    rescheduleWithSameHost: z.boolean().default(false),
+    /** TEAM-018: a collective link may be narrowed with `?hosts=` (collective only). */
+    allowSelectiveHosts: z.boolean().default(false),
+    /** TEAM-015: distribution options. */
+    ordering: z.enum(["weighted_load", "priority_first"]).default("weighted_load"),
+    weightsEnabled: z.boolean().default(true),
+    reset: z.enum(["rolling", "day", "week", "month"]).default("rolling"),
+    basis: z.enum(["start", "created"]).default("start"),
+    includeNoShows: z.boolean().default(true),
+    adjustNewHosts: z.boolean().default(false),
+    maxLead: z.number().int().min(1).max(1000).nullable().default(null),
+    /** TEAM-014: round-robin host groups, in position order. */
+    groups: z.array(hostGroupSchema).max(10).default([]),
   })
-  .refine((v) => new Set(v.hosts.map((h) => h.userId)).size === v.hosts.length, { message: "Each member can only be added once", path: ["hosts"] });
+  .refine((v) => new Set(v.hosts.map((h) => h.userId)).size === v.hosts.length, { message: "Each member can only be added once", path: ["hosts"] })
+  .refine((v) => v.hosts.every((h) => h.groupIndex == null || h.groupIndex < v.groups.length), { message: "Pick one of the groups", path: ["hosts"] });
+export type HostsInput = z.input<typeof hostsSchema>;
 
 export const SCHEDULING_TYPES = ["collective", "round_robin", "managed"] as const;
 export type SchedulingType = (typeof SCHEDULING_TYPES)[number];
@@ -71,11 +97,11 @@ export const LOCKABLE_FIELDS = {
   title: ["title", "description", "eventNameTemplate"],
   durations: ["durationMinutes", "extraDurations", "slotIntervalMinutes"],
   locations: ["locations"],
-  questions: ["questions"],
+  questions: ["questions", "splitName", "emailDomainRule", "requiresBookerEmailVerification"],
   timing: ["bufferBeforeMinutes", "bufferAfterMinutes", "minNoticeMinutes", "horizonType", "horizonDays", "rangeStart", "rangeEnd"],
   limits: ["bookingLimits", "durationLimits", "maxGuests"],
   confirmation: ["requiresConfirmation", "confirmationThresholdMinutes"],
-  policies: ["disableCancelling", "disableRescheduling", "cancelCutoffMinutes", "lockTimeZone", "redirectUrl", "redirectForwardParams"],
+  policies: ["disableCancelling", "disableRescheduling", "cancelCutoffMinutes", "rescheduleCutoffMinutes", "hideOrganizerEmail", "lockTimeZone", "redirectUrl", "redirectForwardParams"],
 } as const;
 export type LockableField = keyof typeof LOCKABLE_FIELDS;
 export const LOCKABLE_LABELS: Record<LockableField, string> = {
@@ -92,4 +118,6 @@ export const LOCKABLE_LABELS: Record<LockableField, string> = {
 export const managedSchema = z.object({
   lockedFields: z.array(z.enum(Object.keys(LOCKABLE_FIELDS) as [LockableField, ...LockableField[]])).max(20).transform((v) => [...new Set(v)]),
   assignees: z.array(z.string().min(1).max(64)).max(200).transform((v) => [...new Set(v)]),
+  assignAll: z.boolean().default(false),
+  takeOverSlugs: z.boolean().default(false),
 });

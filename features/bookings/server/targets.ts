@@ -3,6 +3,7 @@ import type { Database } from "@/db/client";
 import { membership, profileSettings } from "@/db/schema";
 import { type EventTypeView, findPublicEventType, findPublicHost, type PublicHost } from "@/features/event-types/server/service";
 import { findPublicTeam, findPublicTeamEventType, type PublicTeam } from "@/features/teams/server/event-types";
+import { narrowHosts } from "../selective-hosts";
 import type { HostPlan } from "./create";
 
 /**
@@ -27,7 +28,13 @@ export type BookingTarget = {
   team?: PublicTeam;
 };
 
-export type TargetKey = { username?: string; team?: string; slug: string };
+export type TargetKey = {
+  username?: string;
+  team?: string;
+  slug: string;
+  /** TEAM-018: only applies to a collective type with `allowSelectiveHosts`; ignored otherwise. */
+  hosts?: string[];
+};
 
 export const MAX_GROUP_SIZE = 5;
 
@@ -78,22 +85,25 @@ async function resolveGroup(db: Database, usernames: string[], slug: string): Pr
     kind: "group",
     eventType,
     host: people[0],
-    hosts: people.map((host) => ({ host, fixed: true, weight: 100, priority: 2, scheduleId: null })),
+    hosts: people.map((host) => ({ host, fixed: true, weight: 100, priority: 2, scheduleId: null, groupId: null })),
     displayName: people.map((h) => h.name).join(" & "),
     basePath: `/${people.map((h) => h.username).join("+")}`,
   };
 }
 
-async function resolveTeam(db: Database, teamSlug: string, slug: string): Promise<BookingTarget | null> {
+async function resolveTeam(db: Database, teamSlug: string, slug: string, selected?: string[]): Promise<BookingTarget | null> {
   const team = await findPublicTeam(db, teamSlug);
   if (!team) return null;
   const found = await findPublicTeamEventType(db, team.id, slug);
   if (!found || !found.hosts.length) return null;
+  const all = found.hosts.map((h): HostPlan => ({ host: h.host, fixed: h.isFixed, weight: h.weight, priority: h.priority, scheduleId: h.scheduleId, groupId: h.groupId }));
+  const hosts = team.isPrivate ? all : narrowHosts(found.eventType, all, selected);
+  if (!hosts) return null;
   return {
     kind: "team",
     eventType: found.eventType,
-    host: found.hosts[0].host,
-    hosts: found.hosts.map((h) => ({ host: h.host, fixed: h.isFixed, weight: h.weight, priority: h.priority, scheduleId: h.scheduleId })),
+    host: hosts[0].host,
+    hosts,
     displayName: team.name,
     basePath: `/team/${team.slug}`,
     team,
@@ -101,7 +111,7 @@ async function resolveTeam(db: Database, teamSlug: string, slug: string): Promis
 }
 
 export async function resolveBookingTarget(db: Database, key: TargetKey): Promise<BookingTarget | null> {
-  if (key.team) return resolveTeam(db, key.team, key.slug);
+  if (key.team) return resolveTeam(db, key.team, key.slug, key.hosts);
   if (!key.username) return null;
   const group = groupUsernames(key.username);
   if (group) return resolveGroup(db, group, key.slug);

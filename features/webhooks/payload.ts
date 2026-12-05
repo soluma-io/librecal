@@ -15,8 +15,20 @@ export const WEBHOOK_TRIGGERS = [
   "BOOKING_CANCELLED",
   "BOOKING_RESCHEDULED",
   "BOOKING_REJECTED",
+  /** A round-robin booking moved to another host (TEAM-011). */
+  "BOOKING_REASSIGNED",
   "BOOKING_NO_SHOW_UPDATED",
   "MEETING_ENDED",
+  /** Fires at a booking's start (API-014). */
+  "MEETING_STARTED",
+  /** An out-of-office entry was created (API-014). */
+  "OOO_CREATED",
+  /** A routing form sent the visitor to an event type, but no booking followed (API-014). */
+  "FORM_SUBMITTED_NO_EVENT",
+  /** A routing form submission matched no rule and used the fallback (API-014). */
+  "ROUTING_FORM_FALLBACK_HIT",
+  /** Reserved until a booking's location can change (Task 68); never subscribable before then. */
+  "LOCATION_UPDATED",
   /** Reserved (payments, M5). */
   "BOOKING_PAID",
   /** Routing form response stored (RTE-005, API-001). */
@@ -34,9 +46,14 @@ export const SUBSCRIBABLE_TRIGGERS = [
   "BOOKING_CANCELLED",
   "BOOKING_RESCHEDULED",
   "BOOKING_REJECTED",
+  "BOOKING_REASSIGNED",
   "BOOKING_NO_SHOW_UPDATED",
   "MEETING_ENDED",
+  "MEETING_STARTED",
+  "OOO_CREATED",
   "FORM_SUBMITTED",
+  "FORM_SUBMITTED_NO_EVENT",
+  "ROUTING_FORM_FALLBACK_HIT",
 ] as const satisfies readonly WebhookTrigger[];
 
 export type SubscribableTrigger = (typeof SUBSCRIBABLE_TRIGGERS)[number];
@@ -47,9 +64,14 @@ export const TRIGGER_LABELS: Record<SubscribableTrigger, string> = {
   BOOKING_CANCELLED: "Booking cancelled",
   BOOKING_RESCHEDULED: "Booking rescheduled",
   BOOKING_REJECTED: "Booking rejected",
+  BOOKING_REASSIGNED: "Booking reassigned",
   BOOKING_NO_SHOW_UPDATED: "No-show updated",
   MEETING_ENDED: "Meeting ended",
+  MEETING_STARTED: "Meeting started",
+  OOO_CREATED: "Out of office created",
   FORM_SUBMITTED: "Routing form submitted",
+  FORM_SUBMITTED_NO_EVENT: "Routing form submitted, no booking",
+  ROUTING_FORM_FALLBACK_HIT: "Routing form fallback used",
 };
 
 const responseValue = z.union([z.string(), z.array(z.string()), z.boolean(), z.number()]);
@@ -80,6 +102,8 @@ export const webhookBookingSchema = z.object({
   rescheduledFromUid: z.string().optional(),
   cancellation: z.object({ by: z.enum(["attendee", "host", "system"]).nullable(), reason: z.string().nullable() }).optional(),
   rejectionReason: z.string().optional(),
+  /** BOOKING_REASSIGNED: the host who handed the booking over. */
+  previousOrganizer: z.object({ id: z.string(), name: z.string(), email: z.string() }).optional(),
 });
 
 export type WebhookBooking = z.infer<typeof webhookBookingSchema>;
@@ -103,6 +127,20 @@ export const formSubmittedPayloadSchema = z.object({
   }),
 });
 
+/** OOO_CREATED (API-014). */
+export const oooPayloadSchema = z.object({
+  ooo: z.object({
+    id: z.string(),
+    user: z.object({ id: z.string(), name: z.string(), username: z.string() }),
+    start: z.string().datetime(),
+    end: z.string().datetime(),
+    reason: z.string().nullable(),
+    notes: z.string().nullable(),
+    forwardTo: z.object({ name: z.string(), username: z.string() }).nullable(),
+    createdBy: z.object({ name: z.string() }).nullable(),
+  }),
+});
+
 export const pingPayloadSchema = z.object({ ping: z.literal(true), webhookId: z.string() });
 
 export const webhookEnvelopeSchema = z.object({
@@ -110,16 +148,17 @@ export const webhookEnvelopeSchema = z.object({
   id: z.string(),
   trigger: z.enum(WEBHOOK_TRIGGERS),
   createdAt: z.string().datetime(),
-  payload: z.union([bookingPayloadSchema, formSubmittedPayloadSchema, pingPayloadSchema]),
+  payload: z.union([bookingPayloadSchema, formSubmittedPayloadSchema, oooPayloadSchema, pingPayloadSchema]),
 });
 
 export type WebhookEnvelope = z.infer<typeof webhookEnvelopeSchema>;
 export type BookingPayload = z.infer<typeof bookingPayloadSchema>;
 export type FormSubmittedPayload = z.infer<typeof formSubmittedPayloadSchema>;
+export type OooPayload = z.infer<typeof oooPayloadSchema>;
 export type PingPayload = z.infer<typeof pingPayloadSchema>;
 
 /** Extra facts not in `BookingDetails` (looked up by the emitter). */
-export type BookingPayloadExtras = { rescheduledFromUid?: string };
+export type BookingPayloadExtras = { rescheduledFromUid?: string; previousOrganizer?: { id: string; name: string; email: string } };
 
 /** Builds the `payload` object for a booking trigger. Pure: no I/O, no secrets. */
 export function buildBookingPayload(details: BookingDetails, extras: BookingPayloadExtras = {}): BookingPayload {
@@ -147,12 +186,13 @@ export function buildBookingPayload(details: BookingDetails, extras: BookingPayl
     })),
     ...(extras.rescheduledFromUid ? { rescheduledFromUid: extras.rescheduledFromUid } : {}),
     ...(b.status === "cancelled" ? { cancellation: { by: b.cancelledBy ?? null, reason: b.cancellationReason ?? null } } : {}),
+    ...(extras.previousOrganizer ? { previousOrganizer: extras.previousOrganizer } : {}),
     ...(b.status === "rejected" && b.rejectionReason ? { rejectionReason: b.rejectionReason } : {}),
   };
   return bookingPayloadSchema.parse({ booking });
 }
 
-export function buildEnvelope(input: { id: string; trigger: WebhookTrigger; createdAt: Date; payload: BookingPayload | FormSubmittedPayload | PingPayload }): WebhookEnvelope {
+export function buildEnvelope(input: { id: string; trigger: WebhookTrigger; createdAt: Date; payload: BookingPayload | FormSubmittedPayload | OooPayload | PingPayload }): WebhookEnvelope {
   return webhookEnvelopeSchema.parse({
     version: WEBHOOK_PAYLOAD_VERSION,
     id: input.id,

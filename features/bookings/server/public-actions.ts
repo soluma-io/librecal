@@ -12,9 +12,13 @@ import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
 import { enqueue } from "@/lib/jobs/enqueue";
 import { sealEmail } from "@/lib/jobs/queues";
+import { tokenMatches } from "@/lib/ids";
 import { verifyCaptcha } from "@/lib/security/captcha";
 import { LocationChoiceError, resolveLocation } from "../location";
-import { cancelBookingSchema, type CreateBookingPayload, createBookingSchema, holdSchema } from "../schemas";
+import { cancelBookingSchema, type CreateBookingPayload, createBookingSchema, holdSchema, sendBookerCodeSchema } from "../schemas";
+import { emailAllowed } from "../email-domains";
+import { bookingPagePath } from "./booking-path";
+import { checkBookerCode, sendBookerCode } from "./verify-email";
 import { answersSchema, type Answers } from "../responses";
 import { bookingRedirectUrl } from "../redirect";
 import { isUsablePrivateLink } from "@/features/event-types/server/private-links";
@@ -46,6 +50,8 @@ const FAILURE_MESSAGES: Record<string, string> = {
   IN_PAST: "This meeting has already taken place.",
   LINK_INVALID: "This booking link is invalid, expired or has already been used.",
   NOT_ALLOWED: "The host doesn't allow changing this booking online anymore. Please contact them directly.",
+  BOOKER_LIMIT: "You already have the maximum number of upcoming bookings for this event. Reschedule your existing booking instead.",
+  EMAIL_DOMAIN: "Bookings from this email address are not accepted for this event.",
   INVALID_RECURRENCE: "That number of occurrences isn't available for this event.",
 };
 
@@ -103,6 +109,45 @@ function validateAnswers(questions: Parameters<typeof answersSchema>[0], raw: un
   return { ok: false, result: { ok: false, message: "Please check the form.", fieldErrors: errors } };
 }
 
+const CODE_ERROR = "That code is not right or has expired.";
+
+/** Sends the booker a six-digit code for an event type that verifies email addresses (EVT-022). */
+export async function sendBookerCodeAction(raw: unknown): Promise<PublicResult> {
+  if (await overLimit("bookerCodeIp", clientIp(await headers()))) return TOO_MANY;
+  const parsed = sendBookerCodeSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, message: "Enter a valid email.", fieldErrors: fieldErrors(parsed.error) };
+  const { email } = parsed.data;
+  const target = await resolve(parsed.data);
+  if (!target) return { ok: false, message: "This booking page is not available." };
+  const { eventType } = target;
+  if (!eventType.requiresBookerEmailVerification) return { ok: false, message: "This event doesn't ask for an email code." };
+  if (!emailAllowed(eventType.emailDomainRule, email)) return { ok: false, message: FAILURE_MESSAGES.EMAIL_DOMAIN };
+  if (await overLimit("bookerCode", email)) return TOO_MANY;
+  const { code } = await sendBookerCode(target.db, { eventTypeId: eventType.id, email, now: Date.now() });
+  const path = await bookingPagePath(target.db, eventType.id, target.host.id);
+  const env = getEnv();
+  await enqueue(
+    "emailSend",
+    sealEmail(cipherFromEnv(env), {
+      to: email,
+      template: "workflow",
+      props: {
+        subject: `Your booking code: ${code}`,
+        body: `Your booking code is ${code}. It is valid for 10 minutes. If you didn't ask for it, you can ignore this email.`,
+        bookingUrl: `${env.APP_URL}${path ?? ""}`,
+      },
+    }),
+  );
+  return { ok: true };
+}
+
+/** A reschedule is trusted when it carries the booking's valid manage token. */
+async function hasValidManageToken(db: ReturnType<typeof getDb>, ref: { uid: string; token: string } | undefined): Promise<boolean> {
+  if (!ref) return false;
+  const [row] = await db.select({ hash: booking.manageTokenHash }).from(booking).where(eq(booking.uid, ref.uid));
+  return Boolean(row) && tokenMatches(ref.token, row!.hash);
+}
+
 export async function createBookingAction(raw: CreateBookingPayload): Promise<CreateResult> {
   const parsed = createBookingSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: "Please check the form.", fieldErrors: fieldErrors(parsed.error) };
@@ -125,6 +170,19 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
   const teamHosts = target.target.hosts;
   const answers = validateAnswers(target.eventType.questions, input.responses);
   if (!answers.ok) return answers.result;
+  // EVT-009: a split name field asks for both parts and stores them next to the joined name.
+  let booker = input.booker;
+  if (target.eventType.splitName) {
+    const { firstName, lastName } = input.booker;
+    if (!firstName || !lastName) {
+      return {
+        ok: false,
+        message: "Please check the form.",
+        fieldErrors: { ...(!firstName && { "booker.firstName": "First name is required" }), ...(!lastName && { "booker.lastName": "Last name is required" }) },
+      };
+    }
+    booker = { ...input.booker, name: `${firstName} ${lastName}` };
+  }
   let location;
   try {
     location = resolveLocation(
@@ -140,6 +198,13 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
     }
     throw error;
   }
+  if (!emailAllowed(target.eventType.emailDomainRule, input.booker.email)) return { ok: false, message: FAILURE_MESSAGES.EMAIL_DOMAIN };
+  if (target.eventType.requiresBookerEmailVerification && !(await hasValidManageToken(target.db, input.reschedule))) {
+    const verified =
+      input.emailCode !== undefined &&
+      (await checkBookerCode(target.db, { eventTypeId: target.eventType.id, email: input.booker.email, code: input.emailCode, now: Date.now() }));
+    if (!verified) return { ok: false, message: "Please check the form.", fieldErrors: { emailCode: CODE_ERROR } };
+  }
   const cipher = cipherFromEnv(getEnv());
   try {
     const created = await createBooking(target.db, {
@@ -147,7 +212,7 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
       eventType: target.eventType,
       start: input.start,
       durationMin: input.duration,
-      booker: { ...input.booker, phone: location?.kind === "phone_attendee" ? input.phone : undefined },
+      booker: { ...booker, phone: location?.kind === "phone_attendee" ? input.phone : undefined },
       guests: input.guests.filter((g) => g !== input.booker.email),
       notes: input.notes,
       idempotencyKey: input.idempotencyKey,

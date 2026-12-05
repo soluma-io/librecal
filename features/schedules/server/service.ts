@@ -25,13 +25,9 @@ export async function listSchedules(db: Database, userId: string): Promise<Sched
     .orderBy(asc(schedule.createdAt));
 }
 
-/** Loads a schedule only if it belongs to `userId` (ownership check). */
-export async function getSchedule(db: DbOrTx, userId: string, id: string): Promise<ScheduleView | null> {
-  const [row] = await db
-    .select()
-    .from(schedule)
-    .where(and(eq(schedule.id, id), eq(schedule.userId, userId)));
-  if (!row) return null;
+/** Rules and date overrides of a schedule row, as the editor and the engine read them. */
+async function toView(db: DbOrTx, row: typeof schedule.$inferSelect): Promise<ScheduleView> {
+  const id = row.id;
   const [rules, overrides] = await Promise.all([
     db.select().from(scheduleRule).where(eq(scheduleRule.scheduleId, id)).orderBy(asc(scheduleRule.weekday), asc(scheduleRule.startTime)),
     db.select().from(dateOverride).where(eq(dateOverride.scheduleId, id)).orderBy(asc(dateOverride.date), asc(dateOverride.startTime)),
@@ -51,6 +47,24 @@ export async function getSchedule(db: DbOrTx, userId: string, id: string): Promi
   };
 }
 
+/** Loads a schedule only if it belongs to `userId` (ownership check). */
+export async function getSchedule(db: DbOrTx, userId: string, id: string): Promise<ScheduleView | null> {
+  const [row] = await db
+    .select()
+    .from(schedule)
+    .where(and(eq(schedule.id, id), eq(schedule.userId, userId)));
+  return row ? toView(db, row) : null;
+}
+
+/** Loads a schedule only if the team owns it (TEAM-016). */
+export async function getTeamScheduleView(db: DbOrTx, teamId: string, id: string): Promise<ScheduleView | null> {
+  const [row] = await db
+    .select()
+    .from(schedule)
+    .where(and(eq(schedule.id, id), eq(schedule.teamId, teamId)));
+  return row ? toView(db, row) : null;
+}
+
 export function toScheduleInput(view: Pick<ScheduleView, "timeZone" | "rules" | "overrides">): ScheduleInput {
   return {
     timeZone: view.timeZone,
@@ -61,7 +75,7 @@ export function toScheduleInput(view: Pick<ScheduleView, "timeZone" | "rules" | 
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
-async function writeRules(tx: Tx, scheduleId: string, input: ScheduleForm): Promise<void> {
+export async function writeRules(tx: Tx, scheduleId: string, input: ScheduleForm): Promise<void> {
   await tx.delete(scheduleRule).where(eq(scheduleRule.scheduleId, scheduleId));
   await tx.delete(dateOverride).where(eq(dateOverride.scheduleId, scheduleId));
   if (input.rules.length) {

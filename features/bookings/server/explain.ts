@@ -7,6 +7,7 @@ import type { ExclusionReason } from "@/lib/availability/types";
 import { type EventTypeView, type PublicHost, toEngineEvent } from "@/features/event-types/server/service";
 import { scheduleForEventType, toScheduleInput } from "@/features/schedules/server/service";
 import type { ExternalBusyFn } from "./core";
+import { limitScopesFor } from "./assign";
 import { loadHostInput } from "./host-data";
 
 /**
@@ -61,6 +62,7 @@ export async function explainDay(
       window,
       now: input.now,
       eventType: { id: input.eventType.id, limits: engineEvent.limits, seats: engineEvent.seats },
+      scopes: await limitScopesFor(db, input.host.id, input.eventType),
     }),
     input.externalBusy?.(window),
   ]);
