@@ -41,7 +41,7 @@ export function EditorBody({ nav, children }: { nav: ReactNode; children: ReactN
   return (
     <div className="-mt-4 grid gap-x-8 gap-y-4 wide:mt-0 wide:grid-cols-[220px_minmax(0,1fr)]">
       {nav}
-      <div className="flex min-w-0 max-w-[760px] flex-col gap-4">{children}</div>
+      <div className="flex min-w-0 max-w-[760px] flex-col gap-4 wide:pt-4">{children}</div>
     </div>
   );
 }
