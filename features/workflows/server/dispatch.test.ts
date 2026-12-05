@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { stableJobId } from "@/lib/jobs/job-id";
 import { workflowJobsFor } from "./dispatch";
 import type { WorkflowRow } from "./service";
 
@@ -34,6 +35,13 @@ describe("workflowJobsFor (NTF-005)", () => {
       ["w-before_start", "2026-10-04T09:00:00.000Z"],
       ["w-after_end", "2026-10-05T10:30:00.000Z"],
     ]);
+  });
+
+  it("starts every chain at position 0 and keeps the job ids queued before steps existed", () => {
+    const jobs = workflowJobsFor([wf("booking_created")], "created", booking, NOW);
+    expect(jobs[0].payload).toEqual({ workflowId: "w-booking_created", position: 0, bookingId: "b1", expectedStart: booking.startAt.getTime() });
+    // sha256-derived: this id must never change, or jobs queued before an upgrade would run twice.
+    expect(jobs[0].id).toBe(stableJobId(`workflow:w-booking_created:b1:booking_created:${booking.startAt.getTime()}`));
   });
 
   it("pending bookings get nothing until accepted; cancellations only their own step", () => {

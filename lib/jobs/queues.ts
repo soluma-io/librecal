@@ -179,11 +179,23 @@ export const webhookDeliverPayload = z.object({ deliveryId: z.string().min(1).ma
  * re-check that the booking is still active and still starts at `expectedStart`, so reschedules
  * and cancellations need no cleanup.
  */
-export const workflowRunPayload = z.object({
-  workflowId: z.string().min(1).max(64),
-  bookingId: z.string().min(1).max(64),
-  expectedStart: z.number().int(),
-});
+export const workflowRunPayload = z
+  .object({
+    workflowId: z.string().min(1).max(64),
+    /** The step to run; jobs queued before multi-step workflows carry none and start at the first. */
+    position: z.number().int().min(0).max(19).default(0),
+    /** From position 1 on: the step id the previous step saw, so an edited workflow stops the chain. */
+    stepId: z.string().min(1).max(64).optional(),
+    bookingId: z.string().min(1).max(64).optional(),
+    /** Form-triggered workflows run for a routing form response instead of a booking. */
+    responseId: z.string().min(1).max(64).optional(),
+    expectedStart: z.number().int().optional(),
+  })
+  .refine((v) => (v.bookingId === undefined) !== (v.responseId === undefined), { message: "exactly one of bookingId and responseId" })
+  .refine((v) => (v.expectedStart !== undefined) === (v.bookingId !== undefined), { message: "expectedStart goes with bookingId" });
+
+/** One SMS to send (NTF-009). The body is sealed like email props; the number is in clear for triage. */
+export const smsSendPayload = z.object({ to: z.string().regex(/^\+[1-9]\d{6,14}$/), sealedBody: z.string().min(1) });
 
 /** Fires at a booking's end: MEETING_ENDED webhooks (API-001). */
 export const bookingEndedPayload = z.object({ bookingId: z.string().min(1).max(64), expectedEnd: z.number().int() });
@@ -221,6 +233,12 @@ export const QUEUES = {
     deadLetter: "workflow.run.dead",
     schema: workflowRunPayload,
     options: { notify: true, retryLimit: 5, retryDelay: 30, retryBackoff: true, retryDelayMax: 1800, deleteAfterSeconds: 7 * 24 * 3600 },
+  },
+  smsSend: {
+    name: "sms.send",
+    deadLetter: "sms.send.dead",
+    schema: smsSendPayload,
+    options: { notify: true, retryLimit: 8, retryDelay: 1, retryBackoff: true, retryDelayMax: 600, deleteAfterSeconds: 3600 },
   },
   bookingEnded: {
     name: "booking.ended",

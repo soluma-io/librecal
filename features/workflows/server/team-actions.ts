@@ -5,7 +5,7 @@ import { getDb } from "@/db/client";
 import { TeamError } from "@/features/teams/server/access";
 import { type ActionState, parsePayload } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
-import { workflowFormSchema } from "../schemas";
+import { fromLegacyForm, workflowFormSchema } from "../schemas";
 import { createTeamWorkflow, deleteWorkflow, setWorkflowEnabled, updateWorkflow, WorkflowError, workflowScope } from "./service";
 
 /** Team workflows (NTF-007): admins and owners of the team manage them. */
@@ -24,8 +24,8 @@ export async function saveTeamWorkflowAction(teamId: string, workflowId: string 
   try {
     if (workflowId) {
       if (!(await inTeam(teamId, workflowId))) throw new WorkflowError("NOT_FOUND");
-      await updateWorkflow(getDb(), user.id, workflowId, parsed.data);
-    } else await createTeamWorkflow(getDb(), user.id, teamId, parsed.data);
+      await updateWorkflow(getDb(), user.id, workflowId, fromLegacyForm(parsed.data));
+    } else await createTeamWorkflow(getDb(), user.id, teamId, fromLegacyForm(parsed.data));
   } catch (error) {
     if (error instanceof WorkflowError || error instanceof TeamError) return { status: "error", message: "You can't change this workflow." };
     throw error;
