@@ -9,7 +9,7 @@ import { requireUser } from "@/lib/auth/session";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
 import { workflowInputSchema } from "../schemas";
-import { saveWorkflowSteps, WorkflowError, type WorkflowScope, workflowScope } from "./service";
+import { duplicateWorkflow, saveWorkflowSteps, WorkflowError, type WorkflowScope, workflowScope } from "./service";
 
 /**
  * Multi-step workflow save (NTF-011) for an event type, a team or a routing form. Ownership is
@@ -42,6 +42,24 @@ export async function saveWorkflowStepsAction(
     return { status: "success", message: "Workflow saved.", ...(secrets.length > 0 && { secrets }) };
   } catch (error) {
     if (error instanceof WorkflowError || error instanceof TeamError || error instanceof RoutingError) return { status: "error", message: "You can't change this workflow." };
+    throw error;
+  }
+}
+
+/** Duplicates a workflow into its own scope, disabled. New webhook secrets come back once. */
+export async function duplicateWorkflowAction(id: string): Promise<ActionState & { id?: string; secrets?: { position: number; secret: string }[] }> {
+  const user = await requireUser();
+  if (typeof id !== "string" || id.length === 0 || id.length > 64) return { status: "error", message: "You can't copy this workflow." };
+  try {
+    const db = getDb();
+    const scope = await workflowScope(db, id);
+    const copy = await duplicateWorkflow(db, user.id, id, cipherFromEnv(getEnv()));
+    if (scope?.eventTypeId) revalidatePath(`/event-types/${scope.eventTypeId}`);
+    if (scope?.teamId) revalidatePath(`/teams/${scope.teamId}`);
+    if (scope?.routingFormId) revalidatePath(`/routing-forms/${scope.routingFormId}`);
+    return { status: "success", message: "Workflow copied. It is off until you turn it on.", id: copy.id, ...(copy.secrets.length > 0 && { secrets: copy.secrets }) };
+  } catch (error) {
+    if (error instanceof WorkflowError || error instanceof TeamError || error instanceof RoutingError) return { status: "error", message: "You can't copy this workflow." };
     throw error;
   }
 }

@@ -255,6 +255,34 @@ export async function deleteWorkflow(db: Database, userId: string, id: string): 
   await db.delete(workflow).where(eq(workflow.id, id));
 }
 
+/**
+ * Copies a workflow the caller may manage into the same scope as "Copy of <name>", disabled, with
+ * copies of its steps. A webhook step gets a new secret (a secret is never copied), so a workflow
+ * with one needs the cipher.
+ */
+export async function duplicateWorkflow(db: Database, userId: string, id: string, cipher?: Cipher): Promise<{ id: string; secrets: NewSecret[] }> {
+  const source = await manageable(db, userId, id);
+  const rows = await db.select().from(workflowStep).where(eq(workflowStep.workflowId, id)).orderBy(asc(workflowStep.position));
+  // Without ids the copy's steps are all new rows, and webhook steps get fresh secrets.
+  const steps = rows.map((row) => ({ ...stepInput(row), id: undefined }) as WorkflowStepInput);
+  const scope = scopeOf(source)!;
+  const target = scope.kind === "event_type" ? { eventTypeId: scope.id } : scope.kind === "team" ? { teamId: scope.id } : { routingFormId: scope.id };
+  return db.transaction(async (tx) => {
+    const copyId = newId();
+    await tx.insert(workflow).values({
+      id: copyId,
+      ownerUserId: userId,
+      ...target,
+      name: `Copy of ${source.name}`.slice(0, 100),
+      trigger: source.trigger,
+      offsetMinutes: source.offsetMinutes,
+      enabled: false,
+      ...legacyMirror({ steps }),
+    });
+    return { id: copyId, secrets: await replaceSteps(tx, cipher, copyId, steps) };
+  });
+}
+
 /** NTF-007: team workflows apply to every event type of the team (and managed copies). */
 export async function listTeamWorkflows(db: Database, userId: string, teamId: string): Promise<WorkflowView[]> {
   await requireTeamRole(db, userId, teamId, "admin");

@@ -1,5 +1,6 @@
 import { answerList, manageUrl } from "@/features/bookings/server/notifications";
-import type { TemplateContext } from "../render";
+import type { BookingDetails } from "@/features/bookings/server/service";
+import { splitName, type TemplateContext } from "../render";
 import type { StepSubject } from "./types";
 
 /** The answers a filter step can test: booking answers or form answers, plus a few fixed facts. */
@@ -22,6 +23,22 @@ export function formEmail(subject: Extract<StepSubject, { kind: "form" }>): stri
   return "";
 }
 
+const asText = (v: unknown): string => (Array.isArray(v) ? v.join(", ") : typeof v === "boolean" ? (v ? "Yes" : "No") : String(v));
+
+/** Answers by question key, empty ones left out (they render as a dash). */
+export function answersByKey(details: BookingDetails, responses?: BookingDetails["booking"]["responses"] | null): Record<string, string> {
+  const values = responses ?? details.booking.responses;
+  const out: Record<string, string> = {};
+  for (const q of details.eventType.questions) if (values[q.key] !== undefined && values[q.key] !== "") out[q.key] = asText(values[q.key]);
+  return out;
+}
+
+/** The name parts a recipient's own view overrides along with `attendeeName`. */
+export const nameParts = (name: string): Pick<TemplateContext, "attendeeFirstName" | "attendeeLastName"> => {
+  const { first, last } = splitName(name);
+  return { attendeeFirstName: first, attendeeLastName: last };
+};
+
 export function templateContext(subject: StepSubject, appUrl: string): TemplateContext {
   if (subject.kind === "form") {
     const at = subject.response.createdAt.getTime();
@@ -30,6 +47,13 @@ export function templateContext(subject: StepSubject, appUrl: string): TemplateC
       hostName: "",
       attendeeName: "",
       attendeeEmail: formEmail(subject),
+      ...nameParts(""),
+      eventSlug: "",
+      answersByKey: Object.fromEntries(
+        subject.form.fields
+          .filter((f) => subject.response.answers[f.key] !== undefined && subject.response.answers[f.key] !== "")
+          .map((f) => [f.key, asText(subject.response.answers[f.key])]),
+      ),
       start: at,
       end: at,
       location: null,
@@ -51,6 +75,9 @@ export function templateContext(subject: StepSubject, appUrl: string): TemplateC
     hostName: details.host.name,
     attendeeName: booker?.name ?? "",
     attendeeEmail: booker?.email ?? "",
+    ...nameParts(booker?.name ?? ""),
+    eventSlug: details.eventType.slug,
+    answersByKey: answersByKey(details),
     start: details.booking.startAt.getTime(),
     end: details.booking.endAt.getTime(),
     location: details.booking.locationValue,

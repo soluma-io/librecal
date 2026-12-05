@@ -83,7 +83,7 @@ export const emailContent = z.discriminatedUnion("template", [
   z.object({
     /** Email workflow step (NTF-005): already rendered plain text. */
     template: z.literal("workflow"),
-    props: z.object({ subject: z.string().max(200), body: z.string().max(20_000), bookingUrl: url }),
+    props: z.object({ subject: z.string().max(200), body: z.string().max(20_000), bookingUrl: url, ics: calendarPart.optional() }),
   }),
   z.object({
     template: z.literal("integration-error"),
@@ -116,7 +116,9 @@ export const emailContent = z.discriminatedUnion("template", [
 
 export type EmailContent = z.infer<typeof emailContent>;
 /** `replyTo` (Soluma): the other party of a booking, so replies don't go to the no-reply sender. */
-export type EmailRequest = EmailContent & { to: string; replyTo?: string };
+export type EmailRequest = EmailContent & { to: string; replyTo?: string; fromName?: string };
+
+const fromName = z.string().max(60);
 
 /**
  * Stored job payload: the recipient in clear (for debugging and dead-letter triage) and the
@@ -127,6 +129,8 @@ export const emailJobPayload = z.object({
   to: z.string().email(),
   /** In clear like `to` (an address only); absent for account mail and for jobs queued before it existed. */
   replyTo: z.string().email().optional(),
+  /** Display name for the From header (workflow email steps); in clear like the addresses. */
+  fromName: fromName.optional(),
   // Derived from the content schema so a new template can't be forgotten here.
   template: z.enum(emailContent.options.map((o) => o.shape.template.value) as [EmailContent["template"], ...EmailContent["template"][]]),
   sealed: z.string().min(1),
@@ -135,14 +139,14 @@ export const emailJobPayload = z.object({
 export type EmailJobPayload = z.infer<typeof emailJobPayload>;
 
 export function sealEmail(cipher: Cipher, request: EmailRequest): EmailJobPayload {
-  const { to, replyTo, ...content } = request;
+  const { to, replyTo, fromName, ...content } = request;
   const parsed = emailContent.parse(content);
-  return emailJobPayload.parse({ to, ...(replyTo && { replyTo }), template: parsed.template, sealed: cipher.encrypt(JSON.stringify(parsed.props)) });
+  return emailJobPayload.parse({ to, ...(replyTo && { replyTo }), ...(fromName && { fromName }), template: parsed.template, sealed: cipher.encrypt(JSON.stringify(parsed.props)) });
 }
 
 export function openEmail(cipher: Cipher, payload: EmailJobPayload): EmailRequest {
   const props: unknown = JSON.parse(cipher.decrypt(payload.sealed));
-  return { to: payload.to, ...(payload.replyTo && { replyTo: payload.replyTo }), ...emailContent.parse({ template: payload.template, props }) };
+  return { to: payload.to, ...(payload.replyTo && { replyTo: payload.replyTo }), ...(payload.fromName && { fromName: payload.fromName }), ...emailContent.parse({ template: payload.template, props }) };
 }
 
 /**
