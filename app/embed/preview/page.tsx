@@ -6,7 +6,7 @@ import { parsePreviewParams } from "@/features/embed/options";
 export const metadata: Metadata = { title: "Embed preview", robots: { index: false, follow: false } };
 
 /**
- * The embed builder's live preview (features/embed/components/embed-dialog.tsx frames it): a
+ * The embed builder's live preview (features/embed/components/embed-sheet-view.tsx frames it): a
  * sample host page running /embed.js with the settings from the query. Every parameter is
  * validated against the builder's allow-lists (calLink shape, option values); anything else
  * falls back to defaults or shows an error. Only this app may frame it (lib/security/csp.ts);

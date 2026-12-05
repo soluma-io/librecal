@@ -1,8 +1,10 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Code2, Copy as DuplicateIcon, Ellipsis, Pencil, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Code2, Copy, CopyPlus, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useOptimistic, useRef, useState, useTransition } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useOptimistic, useState, useTransition } from "react";
+import { RowMenu } from "@/components/overflow-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,18 +15,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
-import { CopyButton } from "@/features/dashboard/components/copy-button";
-import { EmbedDialog } from "@/features/embed/components/embed-dialog";
-import type { EmbedTarget } from "@/features/embed/target";
 import {
   deleteEventTypeAction,
   duplicateEventTypeAction,
@@ -32,14 +24,12 @@ import {
   toggleEventTypeAction,
 } from "../server/actions";
 
-const iconButton = "size-11 rounded-md text-muted-foreground md:size-9";
-
 /** The row's on/off switch: flips at once, then the server action confirms it. */
 export function EventTypeSwitch({ id, title, enabled }: { id: string; title: string; enabled: boolean }) {
   const [optimistic, setOptimistic] = useOptimistic(enabled);
   const [pending, startTransition] = useTransition();
   return (
-    <span className="flex h-11 items-center md:h-9">
+    <span className="flex h-7 items-center">
       <Switch
         checked={optimistic}
         disabled={pending}
@@ -55,99 +45,99 @@ export function EventTypeSwitch({ id, title, enabled }: { id: string; title: str
   );
 }
 
-/** Copy link and the "…" menu: edit, embed, duplicate, reorder, delete (with confirmation). */
+/** The top bar ⋮'s "Copy page link": writes the booking page's address to the clipboard. */
+export function CopyPageLinkItem({ url }: { url: string }) {
+  return (
+    <DropdownMenuItem
+      onSelect={async () => {
+        try {
+          await navigator.clipboard.writeText(url);
+        } catch {
+          // Clipboard access denied (insecure context or permissions): nothing to confirm.
+        }
+      }}
+    >
+      <Copy aria-hidden />
+      Copy page link
+    </DropdownMenuItem>
+  );
+}
+
+/** The row's ⋮: copy link, edit, embed, duplicate, reorder, delete (with confirmation). */
 export function EventTypeRowMenu({
   id,
   title,
   url,
-  embed,
-  appUrl,
+  canEmbed,
   first,
   last,
 }: {
   id: string;
   title: string;
   url: string | null;
-  /** Null hides "Embed" (no username yet). */
-  embed: EmbedTarget | null;
-  appUrl: string;
+  /** False hides "Embed" (no username yet). */
+  canEmbed: boolean;
   first: boolean;
   last: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
-  const [embedding, setEmbedding] = useState(false);
-  const menuButton = useRef<HTMLButtonElement>(null);
   const [pending, startTransition] = useTransition();
+  const pathname = usePathname();
+  const search = useSearchParams();
   const run = (action: () => Promise<void>) => startTransition(action);
+  const embedParams = new URLSearchParams(search);
+  embedParams.set("embed", `eventType:${id}`);
+  embedParams.delete("embedTab");
 
   return (
-    <div className="flex items-center gap-0.5">
-      {url ? (
-        <CopyButton
-          value={url}
-          variant="ghost"
-          size="icon"
-          aria-label={`Copy link to ${title}`}
-          className={iconButton}
-        />
-      ) : (
-        <span aria-hidden className="size-11 md:size-9" />
-      )}
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <Button
-            ref={menuButton}
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={`More actions for ${title}`}
-            disabled={pending}
-            className={iconButton}
+    <>
+      <RowMenu label={title}>
+        {url && (
+          <DropdownMenuItem
+            onSelect={async () => {
+              try {
+                await navigator.clipboard.writeText(url);
+              } catch {
+                // Clipboard access denied (insecure context or permissions): nothing to confirm.
+              }
+            }}
           >
-            <Ellipsis aria-hidden />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-44">
-          <DropdownMenuItem asChild>
-            <Link href={`/event-types/${id}`}>
-              <Pencil aria-hidden />
-              Edit
-            </Link>
+            <Copy aria-hidden />
+            Copy link
           </DropdownMenuItem>
-          {embed && (
-            <DropdownMenuItem onSelect={() => setEmbedding(true)}>
+        )}
+        <DropdownMenuItem asChild>
+          <Link href={`/event-types/${id}`}>
+            <Pencil aria-hidden />
+            Edit
+          </Link>
+        </DropdownMenuItem>
+        {canEmbed && (
+          <DropdownMenuItem asChild>
+            <Link href={`${pathname}?${embedParams}`} scroll={false}>
               <Code2 aria-hidden />
               Embed
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem onSelect={() => run(() => duplicateEventTypeAction(id))}>
-            <DuplicateIcon aria-hidden />
-            Duplicate
+            </Link>
           </DropdownMenuItem>
-          <DropdownMenuItem disabled={first} onSelect={() => run(() => moveEventTypeAction(id, "up"))}>
-            <ArrowUp aria-hidden />
-            Move up
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled={last} onSelect={() => run(() => moveEventTypeAction(id, "down"))}>
-            <ArrowDown aria-hidden />
-            Move down
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
-            <Trash2 aria-hidden />
-            Delete
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {embed && (
-        <EmbedDialog
-          target={embed}
-          appUrl={appUrl}
-          open={embedding}
-          onOpenChange={setEmbedding}
-          returnFocusRef={menuButton}
-        />
-      )}
+        )}
+        <DropdownMenuItem disabled={pending} onSelect={() => run(() => duplicateEventTypeAction(id))}>
+          <CopyPlus aria-hidden />
+          Duplicate
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={first || pending} onSelect={() => run(() => moveEventTypeAction(id, "up"))}>
+          <ArrowUp aria-hidden />
+          Move up
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={last || pending} onSelect={() => run(() => moveEventTypeAction(id, "down"))}>
+          <ArrowDown aria-hidden />
+          Move down
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
+          <Trash2 aria-hidden />
+          Delete
+        </DropdownMenuItem>
+      </RowMenu>
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -165,6 +155,6 @@ export function EventTypeRowMenu({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </>
   );
 }

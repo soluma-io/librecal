@@ -1,0 +1,12 @@
+import { getEnv } from "@/lib/env";
+import type { EmbedTarget } from "../target";
+import { EmbedSheetView } from "./embed-sheet-view";
+
+/**
+ * The Embed sheet: tabs Inline, Floating button, Popup (and Email for one bookable event type)
+ * in its view row, the settings, a live preview and the code, with "Copy code" in its footer.
+ * Opened by `?embed=<target>` on the current page; `closeHref` is that page without it.
+ */
+export function EmbedSheet({ target, closeHref }: { target: EmbedTarget; closeHref: string }) {
+  return <EmbedSheetView target={target} closeHref={closeHref} appUrl={getEnv().APP_URL.replace(/\/$/, "")} />;
+}
