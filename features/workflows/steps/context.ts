@@ -34,7 +34,8 @@ export function answersByKey(details: BookingDetails, responses?: BookingDetails
 }
 
 /** The name parts a recipient's own view overrides along with `attendeeName`. */
-export const nameParts = (name: string): Pick<TemplateContext, "attendeeFirstName" | "attendeeLastName"> => {
+export const nameParts = (name: string, stored?: { firstName: string | null; lastName: string | null }): Pick<TemplateContext, "attendeeFirstName" | "attendeeLastName"> => {
+  if (stored?.firstName && stored.lastName) return { attendeeFirstName: stored.firstName, attendeeLastName: stored.lastName };
   const { first, last } = splitName(name);
   return { attendeeFirstName: first, attendeeLastName: last };
 };
@@ -75,7 +76,7 @@ export function templateContext(subject: StepSubject, appUrl: string): TemplateC
     hostName: details.host.name,
     attendeeName: booker?.name ?? "",
     attendeeEmail: booker?.email ?? "",
-    ...nameParts(booker?.name ?? ""),
+    ...nameParts(booker?.name ?? "", booker),
     eventSlug: details.eventType.slug,
     answersByKey: answersByKey(details),
     start: details.booking.startAt.getTime(),

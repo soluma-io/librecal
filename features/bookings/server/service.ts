@@ -218,6 +218,8 @@ export type BookingEventTypeInfo = {
   disableCancelling: boolean;
   disableRescheduling: boolean;
   cancelCutoffMinutes: number | null;
+  /** EVT-023: attendee emails and invitations do not carry the organizer's address. */
+  hideOrganizerEmail?: boolean;
   /** Question labels by key, to show answers (EVT-009). */
   questions: { key: string; label: string }[];
 };
@@ -256,6 +258,7 @@ async function details(db: Database, row: BookingRow): Promise<BookingDetails> {
         disableCancelling: eventType.disableCancelling,
         disableRescheduling: eventType.disableRescheduling,
         cancelCutoffMinutes: eventType.cancelCutoffMinutes,
+        hideOrganizerEmail: eventType.hideOrganizerEmail,
       })
       .from(eventType)
       .where(eq(eventType.id, row.eventTypeId)),

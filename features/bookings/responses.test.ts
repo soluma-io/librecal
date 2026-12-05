@@ -90,3 +90,26 @@ describe("conditional questions (EVT-021)", () => {
     expect(visibleQuestions(b, { vip: false }).map((x) => x.key)).toEqual(["vip"]);
   });
 });
+
+describe("address and multi-email answers (EVT-009)", () => {
+  it("multi_email lowercases and removes duplicates", () => {
+    const schema = answersSchema([q("cc", "multi_email")]);
+    expect(schema.parse({ cc: ["A@x.io", "a@x.io"] })).toEqual({ cc: ["a@x.io"] });
+  });
+
+  it("multi_email takes at most ten addresses", () => {
+    const schema = answersSchema([q("cc", "multi_email")]);
+    const eleven = Array.from({ length: 11 }, (_, i) => `p${i}@x.io`);
+    expect(schema.safeParse({ cc: eleven }).success).toBe(false);
+  });
+
+  it("a required address is not satisfied by an empty value", () => {
+    const schema = answersSchema([q("where", "address", { required: true })]);
+    for (const empty of ["", "  ", null]) expect(schema.safeParse({ where: empty }).success).toBe(false);
+    expect(schema.parse({ where: "1 Main St" })).toEqual({ where: "1 Main St" });
+  });
+
+  it("prefill splits a multi_email parameter on commas", () => {
+    expect(prefillAnswers([q("cc", "multi_email")], { cc: "a@x.io, b@x.io,," })).toEqual({ cc: ["a@x.io", "b@x.io"] });
+  });
+});

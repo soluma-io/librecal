@@ -71,7 +71,7 @@ function recipientsFor(config: EmailConfig, details: BookingDetails, links: Link
     return [{ to: config.address, ...host, ctx: { ...hostCtx, bookingUrl: "", cancelUrl: "", rescheduleUrl: "" }, ...replyToFor("host", config.address, details.host, booker) }];
   return details.attendees.map((a) => ({
     to: a.email,
-    ...replyToFor("attendee", a.email, details.host),
+    ...replyToFor("attendee", a.email, details.host, undefined, details.eventType.hideOrganizerEmail),
     locale: a.locale,
     timeZone: a.timeZone,
     hour12: prefers12Hour(a.locale),
@@ -80,7 +80,7 @@ function recipientsFor(config: EmailConfig, details: BookingDetails, links: Link
       // Only the booker holds the manage token; seats have their own tokens (not sealed).
       ...(!a.isGuest && !seated ? links.booker : {}),
       attendeeName: a.isGuest ? a.email : a.name,
-      ...nameParts(a.isGuest ? a.email : a.name),
+      ...nameParts(a.isGuest ? a.email : a.name, a.isGuest ? undefined : a),
       attendeeEmail: a.email,
       answers: a.isGuest ? [] : seated ? answerList(details, a.responses) : answerList(details),
       answersByKey: a.isGuest ? {} : seated ? answersByKey(details, a.responses) : answersByKey(details),
@@ -109,7 +109,7 @@ export const runEmailStep: StepRunner = async (step, subject, run, deps) => {
     const mine = { ...ctx, ...r.ctx };
     const ics =
       config.attachIcs && subject.kind === "booking" && subject.details.booking.status !== "cancelled"
-        ? { method: "REQUEST" as const, content: bookingIcs(subject.details, "REQUEST", deps.appUrl, (deps.now ?? Date.now)(), { viewer: r.viewer }) }
+        ? { method: "REQUEST" as const, content: bookingIcs(subject.details, "REQUEST", deps.appUrl, (deps.now ?? Date.now)(), { viewer: r.viewer, anonymous: Boolean(r.viewer && subject.details.eventType.hideOrganizerEmail) }) }
         : undefined;
     const email: EmailRequest = {
       to: r.to,

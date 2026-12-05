@@ -103,6 +103,7 @@ export function prefillAnswers(questions: readonly Question[], params: Record<st
     if (value === undefined || value === "") continue;
     if (q.type === "boolean") out[q.key] = value === "true" || value === "1" || value === "yes";
     else if (q.type === "multi_select" || q.type === "checkbox") out[q.key] = value.split(",").map((v) => v.trim()).filter((v) => q.options.includes(v));
+    else if (q.type === "multi_email") out[q.key] = value.split(",").map((v) => v.trim()).filter(Boolean).slice(0, 10);
     else if (q.type === "select" || q.type === "radio") {
       if (q.options.includes(value)) out[q.key] = value;
     } else out[q.key] = value.slice(0, 2000);

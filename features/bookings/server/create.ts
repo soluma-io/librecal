@@ -21,9 +21,10 @@ import {
 import { emailAllowed } from "../email-domains";
 import { stickyHosts } from "../sticky";
 import { type Assignment, assign, loadPlans, type Occurrence } from "./assign";
+import { attendeeMayReschedule } from "./decisions";
 import { refreshDisplay } from "./host-data";
 
-export type BookerInput = { name: string; email: string; timeZone: string; locale: string; phone?: string };
+export type BookerInput = { name: string; firstName?: string; lastName?: string; email: string; timeZone: string; locale: string; phone?: string };
 
 /** The location the booker chose, already resolved (e.g. a generated Jitsi room). */
 export type ChosenLocation = { kind: NonNullable<BookingRow["locationKind"]>; value: string | null };
@@ -97,8 +98,7 @@ async function loadReschedulable(tx: Tx, input: CreateBookingInput): Promise<Boo
     (ACTIVE as readonly string[]).includes(old.status) &&
     old.startAt.getTime() > input.now;
   if (!allowed) throw new BookingFailure("RESCHEDULE_NOT_ALLOWED");
-  const cutoff = et.cancelCutoffMinutes !== null && old.startAt.getTime() - input.now < et.cancelCutoffMinutes * MIN;
-  if (et.disableRescheduling || cutoff) throw new BookingFailure("NOT_ALLOWED");
+  if (!attendeeMayReschedule(et, old.startAt.getTime(), input.now)) throw new BookingFailure("NOT_ALLOWED");
   return old;
 }
 

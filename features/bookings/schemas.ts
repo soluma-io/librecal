@@ -46,6 +46,9 @@ export const sendBookerCodeSchema = eventRefSchema.extend({ email: z.string().tr
 
 export const bookerSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100),
+  /** Both are required when the event type splits the name field (EVT-009). */
+  firstName: z.string().trim().min(1, "First name is required").max(60).optional(),
+  lastName: z.string().trim().min(1, "Last name is required").max(60).optional(),
   email: z.string().trim().toLowerCase().email("Enter a valid email"),
   timeZone: z.string().refine(isValidTimeZone, "Unknown time zone"),
   // Invalid tags would make Intl throw later (emails); canonicalize or fall back to "en".
