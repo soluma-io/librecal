@@ -48,6 +48,16 @@ const SCREENS: Screen[] = [
   { name: "bookings", path: at("/bookings") },
   { name: "event-types", path: at("/event-types") },
   { name: "embed-sheet", path: at("/event-types?embed=profile") },
+  {
+    name: "embed-email",
+    path: async () => {
+      const [row] = await rows<{ id: string }>(
+        `SELECT e.id FROM event_type e JOIN "user" u ON u.id = e.owner_user_id WHERE u.email = $1 AND e.team_id IS NULL AND e.slug = 'demo'`,
+        [EMAIL],
+      );
+      return `/event-types?embed=eventType:${row?.id ?? ""}&embedTab=email`;
+    },
+  },
   { name: "event-type-editor", path: (p) => firstHref(p, "/event-types", 'main a[href^="/event-types/"]:not([href$="/new"])') },
   { name: "event-type-new", path: at("/event-types/new") },
   { name: "availability", path: at("/availability") },
@@ -70,7 +80,7 @@ const SCREENS: Screen[] = [
     },
   },
   { name: "webhook-deliveries", path: at("/settings/webhooks?tab=deliveries") },
-  { name: "settings", path: at("/settings/profile") },
+  { name: "settings", path: at("/settings/profile?section=region") },
   { name: "account-menu", path: at("/dashboard"), open: async (p) => { await p.getByRole("button", { name: /account menu/i }).first().click({ timeout: 5000 }).catch(() => undefined); } },
   { name: "admin", path: at("/admin") },
   { name: "admin-users", path: at("/admin/users") },
