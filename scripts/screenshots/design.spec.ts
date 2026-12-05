@@ -80,7 +80,7 @@ const SCREENS: Screen[] = [
     },
   },
   { name: "webhook-deliveries", path: at("/settings/webhooks?tab=deliveries") },
-  { name: "settings", path: at("/settings/profile?section=region") },
+  { name: "settings", path: at("/settings/profile") },
   { name: "account-menu", path: at("/dashboard"), open: async (p) => { await p.getByRole("button", { name: /account menu/i }).first().click({ timeout: 5000 }).catch(() => undefined); } },
   { name: "admin", path: at("/admin") },
   { name: "admin-users", path: at("/admin/users") },
