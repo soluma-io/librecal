@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { BookingLayout } from "@/features/embed/target";
 import { addDays, formatDate, type LocalDate, localDateOf, parseDate } from "@/lib/availability/tz";
 import { cn } from "@/lib/cn";
@@ -283,15 +282,7 @@ export function BookingWidget(props: BookingWidgetProps) {
         <div className="grid gap-0 @3xl/booker:grid-cols-[280px_minmax(0,1fr)]">
           {details}
           <div className="p-4 @lg/booker:p-6" aria-busy="true">
-            <span className="sr-only">Loading availability…</span>
-            <div className="flex max-w-md flex-col gap-3" aria-hidden>
-              <Skeleton className="h-6 w-40" />
-              <div className="grid grid-cols-7 gap-1">
-                {Array.from({ length: 35 }, (_, i) => (
-                  <Skeleton key={i} className="aspect-square max-h-12" />
-                ))}
-              </div>
-            </div>
+            <p className="text-sm text-muted-foreground">Loading availability…</p>
           </div>
         </div>
       </div>

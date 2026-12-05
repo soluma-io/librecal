@@ -3,7 +3,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Toggle } from "@/components/ui/toggle";
 import { formatDate, type LocalDate, wallToUtc } from "@/lib/availability/tz";
 import { cn } from "@/lib/cn";
@@ -87,11 +86,9 @@ export function EmailSlotPicker(props: EmailSlotPickerProps) {
           </AlertDescription>
         </Alert>
       ) : loading && daySlots.length === 0 ? (
-        <div className="flex flex-wrap gap-2" aria-busy="true" aria-label="Loading available times">
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-8 w-16" />
-          ))}
-        </div>
+        <p className="text-sm text-muted-foreground" aria-busy="true">
+          Loading available times…
+        </p>
       ) : daySlots.length === 0 ? (
         <p className="text-sm text-muted-foreground">No free times this week. Try the next week.</p>
       ) : (

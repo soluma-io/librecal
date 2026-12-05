@@ -45,6 +45,3 @@ export function BarLabel({ children }: { children: ReactNode }) {
 
 /** The main view's body: 16 px padding, edge to edge. Reading forms put max-w-[46rem] on the body under the bars. */
 export const PAGE_CLASS = "flex w-full min-w-0 flex-1 flex-col gap-4 px-4 pb-6";
-
-/** Kept so pages compile until each one drops it; deleted at release. */
-export const HEADER_BUTTON_CLASS = "";

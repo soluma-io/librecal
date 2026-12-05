@@ -1,7 +1,31 @@
 import { expect, type Page, test } from "@playwright/test";
-import { execSql, signUpVerified } from "./helpers";
+import { configureProfile, createEventType, execSql, signUpVerified } from "./helpers";
 
 const STRICT = process.env.RULES_STRICT === "1";
+
+// No skeleton placeholders anywhere: while a page loads, it draws in its final shape and leaves the
+// main view empty or shows one quiet line. An observer installed before the page's own HTML parses
+// records any skeleton (a pulsing block or a `data-slot=skeleton`) that is ever inserted, even for
+// one frame before hydration.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __skeletons: string[] };
+    w.__skeletons = [];
+    const SKELETON = "[data-slot=skeleton], .animate-pulse";
+    const scan = (node: Node) => {
+      if (!(node instanceof Element)) return;
+      for (const el of [node, ...node.querySelectorAll(SKELETON)]) {
+        if (el.matches(SKELETON)) w.__skeletons.push(el.outerHTML.slice(0, 80));
+      }
+    };
+    new MutationObserver((records) => records.forEach((r) => r.addedNodes.forEach(scan)))
+      .observe(document, { childList: true, subtree: true });
+  });
+});
+
+async function expectNoSkeleton(page: Page, href: string) {
+  expect(await page.evaluate(() => (window as unknown as { __skeletons: string[] }).__skeletons), `skeleton on ${href}`).toEqual([]);
+}
 
 async function places(page: Page) {
   // Open every parent so its children are listed too: visit each top-level item and collect links.
@@ -17,6 +41,8 @@ async function places(page: Page) {
 
 async function checkPage(page: Page, href: string) {
   await page.goto(href);
+  await page.waitForLoadState("networkidle");
+  await expectNoSkeleton(page, href);
   const bar = page.locator("[data-shell=top-bar]");
   const glyph = bar.locator("[data-icon]");
   if ((await glyph.count()) === 0) {
@@ -91,4 +117,17 @@ test("one bar on a phone (390) on every place", async ({ page }) => {
     await expect(page.locator("header:visible")).toHaveCount(1);
     expect((await page.locator("[data-shell=top-bar]").boundingBox())!.height).toBe(49); // 48 + border
   }
+});
+
+test("the public booking page loads without a skeleton", async ({ page }) => {
+  await signUpVerified(page, "Sam Skeleton", "rulesk");
+  const username = `sam${Date.now().toString(36)}`;
+  await configureProfile(page, username, "Europe/Istanbul");
+  await createEventType(page, "Intro call");
+  for (const href of [`/${username}`, `/${username}/intro-call`]) {
+    await page.goto(href);
+    await page.waitForLoadState("networkidle");
+    await expectNoSkeleton(page, href);
+  }
+  await expect(page.locator('section[aria-label="Choose a date"]')).toBeVisible();
 });

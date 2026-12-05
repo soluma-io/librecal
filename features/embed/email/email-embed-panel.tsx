@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Combobox, timeZoneOptions } from "@/components/ui/combobox";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays, formatDate, isValidTimeZone, type LocalDate, localDateOf } from "@/lib/availability/tz";
@@ -132,11 +131,9 @@ function EmailEmbedEditor({ target, booking, appUrl }: { target: EmbedTarget; bo
 
   if (!env || !timeZone || !weekStart) {
     return (
-      <div className="flex flex-col gap-3" aria-busy="true">
-        <Skeleton className="h-9 w-full" />
-        <Skeleton className="h-16 w-full" />
-        <Skeleton className="h-40 w-full" />
-      </div>
+      <p className="text-sm text-muted-foreground" aria-busy="true">
+        Loading…
+      </p>
     );
   }
 
