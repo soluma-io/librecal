@@ -28,8 +28,27 @@ export const user = pgTable("user", {
   timeFormat: smallint("time_format").notNull().default(24),
   role: userRole("role").notNull().default("user"),
   disabledAt: timestamp("disabled_at", { withTimezone: true }),
+  /** Better Auth two-factor plugin. */
+  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
   ...timestamps,
 });
+
+/** Better Auth two-factor plugin: TOTP secret and backup codes, sealed by the plugin. */
+export const twoFactor = pgTable(
+  "two_factor",
+  {
+    id: text("id").primaryKey(),
+    secret: text("secret").notNull(),
+    backupCodes: text("backup_codes").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    verified: boolean("verified").notNull().default(true),
+    failedVerificationCount: integer("failed_verification_count").notNull().default(0),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  },
+  (t) => [index("two_factor_user_id_idx").on(t.userId), index("two_factor_secret_idx").on(t.secret)],
+);
 
 export const session = pgTable(
   "session",
