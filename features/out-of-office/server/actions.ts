@@ -1,0 +1,65 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { getDb } from "@/db/client";
+import { type ActionState, fieldErrors } from "@/lib/actions";
+import { requireUser } from "@/lib/auth/session";
+import { oooFormSchema } from "../schemas";
+import { createOoo, deleteOoo, OooError, type OooErrorCode, updateOoo } from "./service";
+
+/** Out-of-office server actions (AVL-009). Authentication here; who may act for whom is checked in the service. */
+
+const MESSAGES: Record<OooErrorCode, ActionState> = {
+  NOT_FOUND: { status: "error", message: "This entry or person no longer exists." },
+  FORBIDDEN: { status: "error", message: "Only a team admin or owner can set this for someone else." },
+  OVERLAPS: { status: "error", message: "Please fix the highlighted fields.", fieldErrors: { startDate: "This overlaps another out-of-office entry" } },
+  BAD_FORWARD: { status: "error", message: "Please fix the highlighted fields.", fieldErrors: { forwardToUserId: "Pick a teammate from one of your teams" } },
+};
+
+const text = (formData: FormData, key: string): string => String(formData.get(key) ?? "").trim();
+const orNull = (value: string): string | null => (value === "" ? null : value);
+
+function readForm(formData: FormData) {
+  return oooFormSchema.safeParse({
+    startDate: text(formData, "startDate"),
+    endDate: text(formData, "endDate"),
+    reason: text(formData, "reason") || undefined,
+    notes: orNull(text(formData, "notes")),
+    forwardToUserId: orNull(text(formData, "forwardToUserId")),
+  });
+}
+
+async function run(fn: () => Promise<void>, success: string): Promise<ActionState> {
+  try {
+    await fn();
+  } catch (error) {
+    if (error instanceof OooError) return MESSAGES[error.code];
+    throw error;
+  }
+  revalidatePath("/availability/out-of-office");
+  return { status: "success", message: success };
+}
+
+export async function createOooAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const actor = await requireUser();
+  const parsed = readForm(formData);
+  if (!parsed.success) return { status: "error", message: "Please fix the highlighted fields.", fieldErrors: fieldErrors(parsed.error) };
+  const subjectId = text(formData, "subjectId") || actor.id;
+  return run(async () => void (await createOoo(getDb(), actor.id, subjectId, parsed.data)), "Out of office saved.");
+}
+
+export async function updateOooAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const actor = await requireUser();
+  const id = text(formData, "id");
+  if (!id) return MESSAGES.NOT_FOUND;
+  const parsed = readForm(formData);
+  if (!parsed.success) return { status: "error", message: "Please fix the highlighted fields.", fieldErrors: fieldErrors(parsed.error) };
+  return run(() => updateOoo(getDb(), actor.id, id, parsed.data), "Out of office updated.");
+}
+
+export async function deleteOooAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const actor = await requireUser();
+  const id = text(formData, "id");
+  if (!id) return MESSAGES.NOT_FOUND;
+  return run(() => deleteOoo(getDb(), actor.id, id), "Out of office removed.");
+}
