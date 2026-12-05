@@ -1,0 +1,143 @@
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { outOfOffice, user } from "@/db/schema";
+import { createBooking } from "@/features/bookings/server/service";
+import { reassignBooking } from "@/features/bookings/server/reassign";
+import { resolveBookingTarget } from "@/features/bookings/server/targets";
+import { createEventType } from "@/features/event-types/server/service";
+import { oooFormSchema } from "@/features/out-of-office/schemas";
+import { createOooAction, deleteOooAction, updateOooAction } from "@/features/out-of-office/server/actions";
+import { forwardFor } from "@/features/out-of-office/server/forward";
+import { createOoo } from "@/features/out-of-office/server/service";
+import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
+import { testDatabase } from "./helpers";
+import { booker, form, MON, NOW, world } from "./team-fixtures";
+
+const { db, close } = testDatabase();
+afterAll(close);
+
+// The actions read the session and the shared database handle; both are replaced here.
+const session = vi.hoisted(() => ({ userId: "cy" }));
+vi.mock("@/lib/auth/session", () => ({ requireUser: async () => ({ id: session.userId }) }));
+vi.mock("@/db/client", async (orig) => ({ ...(await orig<typeof import("@/db/client")>()), getDb: () => db }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+
+const ooo = (patch: Record<string, unknown> = {}) => oooFormSchema.parse({ startDate: "2026-10-05", endDate: "2026-10-05", ...patch });
+const fd = (fields: Record<string, string>) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(fields)) f.set(k, v);
+  return f;
+};
+const idle = { status: "idle" } as const;
+const during = MON("12:00");
+
+let teamId: string;
+beforeEach(async () => {
+  teamId = await world(db);
+  session.userId = "cy";
+});
+
+describe("forwardFor (AVL-009)", () => {
+  it("is null when there is no active entry", async () => {
+    expect(await forwardFor(db, "cy", "own", during)).toBeNull();
+    await createOoo(db, "cy", "cy", ooo({ startDate: "2026-10-06", endDate: "2026-10-06" }));
+    expect(await forwardFor(db, "cy", "own", during)).toBeNull();
+  });
+
+  it("gives the notice without a link when nobody is named", async () => {
+    await createOoo(db, "cy", "cy", ooo({ notes: "Back soon" }));
+    expect(await forwardFor(db, "cy", "own", during)).toEqual({ until: Date.parse("2026-10-06T00:00:00Z"), notes: "Back soon", to: null });
+  });
+
+  it("links to the same slug when the target has it, else to the profile", async () => {
+    await createOoo(db, "cy", "cy", ooo({ forwardToUserId: "dee" }));
+    expect((await forwardFor(db, "cy", "own", during))?.to).toEqual({ name: "Dee", href: "/dee" });
+    await createEventType(db, "dee", form({ slug: "own" }));
+    expect((await forwardFor(db, "cy", "own", during))?.to).toEqual({ name: "Dee", href: "/dee/own" });
+    expect((await forwardFor(db, "cy", null, during))?.to?.href).toBe("/dee");
+  });
+
+  it("ignores a hidden event type on the target", async () => {
+    await createOoo(db, "cy", "cy", ooo({ forwardToUserId: "dee" }));
+    await createEventType(db, "dee", form({ slug: "own", hidden: true }));
+    expect((await forwardFor(db, "cy", "own", during))?.to?.href).toBe("/dee");
+  });
+
+  it("drops the target when she is disabled", async () => {
+    await createOoo(db, "cy", "cy", ooo({ forwardToUserId: "dee" }));
+    await db.update(user).set({ disabledAt: new Date(NOW) }).where(eq(user.id, "dee"));
+    expect(await forwardFor(db, "cy", "own", during)).toMatchObject({ to: null });
+  });
+});
+
+describe("out-of-office actions", () => {
+  const entry = { startDate: "2026-10-05", endDate: "2026-10-06" };
+
+  it("create, update and delete round-trip for yourself", async () => {
+    expect(await createOooAction(idle, fd({ ...entry, reason: "vacation", notes: "", forwardToUserId: "dee" }))).toMatchObject({ status: "success" });
+    const [row] = await db.select().from(outOfOffice);
+    expect(row).toMatchObject({ userId: "cy", reason: "vacation", notes: null, forwardToUserId: "dee", createdById: null });
+    expect(await updateOooAction(idle, fd({ id: row.id, startDate: "2026-10-05", endDate: "2026-10-05", forwardToUserId: "" }))).toMatchObject({ status: "success" });
+    const [after] = await db.select().from(outOfOffice);
+    expect(after.forwardToUserId).toBeNull();
+    expect(after.endAt.getTime()).toBe(Date.parse("2026-10-06T00:00:00Z"));
+    expect(await deleteOooAction(idle, fd({ id: row.id }))).toMatchObject({ status: "success" });
+    expect(await db.select().from(outOfOffice)).toEqual([]);
+  });
+
+  it("maps invalid input and service codes to messages", async () => {
+    expect(await createOooAction(idle, fd({ startDate: "2026-10-06", endDate: "2026-10-05" }))).toMatchObject({ status: "error", fieldErrors: { endDate: expect.any(String) } });
+    expect(await createOooAction(idle, fd({ ...entry, forwardToUserId: "eve" }))).toMatchObject({ status: "error", fieldErrors: { forwardToUserId: expect.any(String) } });
+    await createOooAction(idle, fd(entry));
+    expect(await createOooAction(idle, fd(entry))).toMatchObject({ status: "error", fieldErrors: { startDate: expect.any(String) } });
+    expect(await deleteOooAction(idle, fd({ id: "missing" }))).toMatchObject({ status: "error" });
+  });
+
+  it("a member cannot act for another member, an admin can, a stranger sees nothing", async () => {
+    session.userId = "dee";
+    expect(await createOooAction(idle, fd({ ...entry, subjectId: "cy" }))).toMatchObject({ status: "error", message: expect.stringContaining("admin") });
+    session.userId = "eve";
+    expect(await createOooAction(idle, fd({ ...entry, subjectId: "cy" }))).toMatchObject({ status: "error", message: expect.stringContaining("no longer exists") });
+    expect(await db.select().from(outOfOffice)).toEqual([]);
+    session.userId = "bob";
+    expect(await createOooAction(idle, fd({ ...entry, subjectId: "cy" }))).toMatchObject({ status: "success" });
+    const [row] = await db.select().from(outOfOffice);
+    expect(row).toMatchObject({ userId: "cy", createdById: "bob" });
+    // Other people cannot change or delete it either.
+    session.userId = "dee";
+    expect(await deleteOooAction(idle, fd({ id: row.id }))).toMatchObject({ status: "error" });
+    expect(await updateOooAction(idle, fd({ id: row.id, ...entry }))).toMatchObject({ status: "error" });
+    session.userId = "eve";
+    expect(await deleteOooAction(idle, fd({ id: row.id }))).toMatchObject({ status: "error" });
+    expect(await db.select().from(outOfOffice)).toHaveLength(1);
+  });
+});
+
+describe("reassignment honours out of office", () => {
+  const hooks = { onReassigned: async () => {} };
+
+  async function bookedPool() {
+    const et = await createTeamEventType(db, "ada", teamId, "round_robin", form());
+    await setHosts(db, "ada", teamId, et, {
+      hosts: ["cy", "dee", "ada"].map((userId) => ({ userId, isFixed: false, weight: 100, priority: 2 })),
+      roundRobinWindowDays: 30,
+    });
+    const t = (await resolveBookingTarget(db, { team: "acme", slug: "intro" }))!;
+    const b = (await createBooking(db, { host: t.host, hosts: t.hosts, hostsLabel: t.displayName, eventType: t.eventType, start: MON("09:00"), durationMin: 30, booker: booker(1), guests: [], now: NOW })).booking;
+    const others = ["cy", "dee", "ada"].filter((id) => id !== b.organizerId);
+    return { b, away: others[0], free: others[1] };
+  }
+
+  it("never picks a host who is away", async () => {
+    const { b, away, free } = await bookedPool();
+    await createOoo(db, away, away, ooo());
+    const out = await reassignBooking(db, { actorId: "bob", bookingId: b.id, now: NOW }, hooks);
+    expect(out.toUserId).toBe(free);
+  });
+
+  it("naming an away host gives HOST_BUSY", async () => {
+    const { b, away } = await bookedPool();
+    await createOoo(db, away, away, ooo());
+    await expect(reassignBooking(db, { actorId: "bob", bookingId: b.id, toUserId: away, now: NOW }, hooks)).rejects.toMatchObject({ code: "HOST_BUSY" });
+  });
+});
