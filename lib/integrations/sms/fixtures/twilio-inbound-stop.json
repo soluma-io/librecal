@@ -1,0 +1,11 @@
+{
+ "authToken": "test-auth-token",
+ "url": "https://cal.example.test/api/sms/inbound/twilio",
+ "params": {
+  "From": "+14155550100",
+  "Body": "STOP",
+  "To": "+14155550199",
+  "MessageSid": "SMcccccccccccccccccccccccccccccccc"
+ },
+ "signature": "ZLK8edFtrRpAgCUnFXeGLnrkr34="
+}
