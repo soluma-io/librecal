@@ -51,7 +51,8 @@ test("sign up → verify email → dashboard → save settings → sign out → 
   await expect(page.getByRole("heading", { name: /welcome, erin/i })).toBeVisible();
 
   // Settings: save profile preferences.
-  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
   const username = `erin${Date.now()}`;
   await page.getByLabel("Username").fill(username);
   await pickOption(page, page.getByLabel("Time zone"), "Europe/Istanbul");
@@ -75,7 +76,8 @@ test("sign up → verify email → dashboard → save settings → sign out → 
   await expect(page.getByText("This username is reserved")).toBeVisible();
 
   // Sign out, then open a protected page: sign in returns there (safe `next` redirect).
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login/);
   await page.goto("/settings/profile");
   await expect(page).toHaveURL(/\/login\?next=/);
@@ -106,7 +108,8 @@ test("password reset (AUTH-001)", async ({ page }) => {
   await signUp(page, email);
   await page.goto(await waitForEmailLink(email, /verify/i));
   await expect(page).toHaveURL(/\/dashboard/);
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
 
   await page.goto("/forgot-password");
   await page.getByLabel("Email").fill(email);

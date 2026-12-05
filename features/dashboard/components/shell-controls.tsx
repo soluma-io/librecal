@@ -1,50 +1,125 @@
 "use client";
 
-import { LogOut, Menu, Moon, Sun } from "lucide-react";
+import { ChevronDown, Code, Copy, ExternalLink, LogOut, Settings } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTheme } from "@/components/theme-provider";
-import { type ReactNode, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { useEffect, useState } from "react";
+import { type ThemePreference, useTheme } from "@/components/theme-provider";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { authClient } from "@/lib/auth/client";
-import { cn } from "@/lib/cn";
 
-/** Ghost buttons on the sidebar hover with the sidebar's own active-item color. */
-const SIDEBAR_HOVER = "hover:bg-sidebar-accent aria-expanded:bg-sidebar-accent dark:hover:bg-sidebar-accent";
+export type AccountMenuProps = {
+  name: string;
+  email: string;
+  isAdmin: boolean;
+  /** The public page's username; without one the "Your booking page" group is left out. */
+  username: string | null;
+  /** The instance's public origin, for the page's link. */
+  appUrl: string;
+};
 
-export function SignOutButton() {
+/** The head's account menu: who you are, your booking page, settings, theme, sign out. */
+export function AccountMenu({ name, email, isAdmin, username, appUrl }: AccountMenuProps) {
   const router = useRouter();
+  const { theme, setTheme } = useTheme();
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const pageUrl = username ? `${appUrl.replace(/\/$/, "")}/${username}` : null;
   return (
-    <Button
-      variant="ghost"
-      size="icon-lg"
-      aria-label="Sign out"
-      className={cn("shrink-0 rounded-md text-muted-foreground hover:text-foreground", SIDEBAR_HOVER)}
-      onClick={async () => {
-        await authClient.signOut();
-        router.push("/login");
-        router.refresh();
-      }}
-    >
-      <LogOut className="size-[18px]" strokeWidth={1.8} aria-hidden />
-    </Button>
-  );
-}
-
-export function ThemeToggle() {
-  const { resolvedTheme, setTheme } = useTheme();
-  // The resolved theme is unknown during SSR, so the label must not depend on it (hydration).
-  return (
-    <Button
-      variant="ghost"
-      size="icon-lg"
-      aria-label="Toggle dark mode"
-      className={cn("rounded-md text-muted-foreground hover:text-foreground", SIDEBAR_HOVER)}
-      onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-    >
-      <Sun className="hidden size-[18px] dark:block" aria-hidden />
-      <Moon className="size-[18px] dark:hidden" aria-hidden />
-    </Button>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label="Account menu"
+        className="flex h-7 min-w-0 flex-1 items-center justify-end gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-sidebar-accent/60 aria-expanded:bg-sidebar-accent"
+      >
+        <span className="truncate">{email}</span>
+        <ChevronDown className="size-3.5 shrink-0" aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-64">
+        <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
+          <span className="truncate font-medium text-foreground">{name}</span>
+          <span className="truncate text-xs text-muted-foreground">
+            {email}, {isAdmin ? "Administrator" : "Member"}
+          </span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {username && pageUrl && (
+          <>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Your booking page</DropdownMenuLabel>
+              <DropdownMenuItem
+                onSelect={async () => {
+                  try {
+                    await navigator.clipboard.writeText(pageUrl);
+                    setCopied(true);
+                  } catch {
+                    // Clipboard access denied (insecure context or permissions): nothing to confirm.
+                  }
+                }}
+              >
+                <Copy aria-hidden />
+                <span className="truncate">Copy link: {pageUrl.replace(/^https?:\/\//, "")}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <a href={`/${username}`} target="_blank" rel="noopener">
+                  <ExternalLink aria-hidden />
+                  Preview page
+                </a>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/event-types?embed=profile">
+                  <Code aria-hidden />
+                  Embed
+                </Link>
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        <DropdownMenuItem asChild>
+          <Link href="/settings/profile">
+            <Settings aria-hidden />
+            Settings
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Theme</DropdownMenuLabel>
+          <DropdownMenuRadioGroup aria-label="Theme" value={theme} onValueChange={(value) => setTheme(value as ThemePreference)}>
+            <DropdownMenuRadioItem value="system">System</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="light">Light</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="dark">Dark</DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onSelect={async () => {
+            await authClient.signOut();
+            router.push("/login");
+            router.refresh();
+          }}
+        >
+          <LogOut aria-hidden />
+          Sign out
+        </DropdownMenuItem>
+        <span className="sr-only" aria-live="polite">
+          {copied ? "Link copied" : ""}
+        </span>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -53,25 +128,4 @@ export function ThemeSync({ theme }: { theme: "system" | "light" | "dark" }) {
   const { setTheme } = useTheme();
   useEffect(() => setTheme(theme), [theme, setTheme]);
   return null;
-}
-
-/** Phone-width navigation: the sidebar's content in a sheet, closed again once a link is followed. */
-export function MobileNav({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button variant="ghost" size="icon-lg" aria-label="Open menu" className={cn("size-11 rounded-md", SIDEBAR_HOVER)}>
-          <Menu className="size-5" aria-hidden />
-        </Button>
-      </SheetTrigger>
-      <SheetContent side="left" className="w-72 gap-0 bg-sidebar p-0 text-sidebar-foreground">
-        <SheetTitle className="sr-only">Menu</SheetTitle>
-        <SheetDescription className="sr-only">Main navigation</SheetDescription>
-        <div className="flex h-full flex-col" onClick={(e) => (e.target as HTMLElement).closest("a") && setOpen(false)}>
-          {children}
-        </div>
-      </SheetContent>
-    </Sheet>
-  );
 }
