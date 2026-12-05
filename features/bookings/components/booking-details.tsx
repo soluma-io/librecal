@@ -1,8 +1,7 @@
 "use client";
 
-import { Clock, MapPin, Repeat, Users } from "lucide-react";
+import { CircleCheck, Clock, MapPin, Repeat, Users } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { type FormatPrefs, formatDateLong, formatDuration, formatTime } from "@/lib/format";
 import { Markdown } from "@/lib/markdown";
@@ -38,46 +37,70 @@ export function BookingDetails(props: Props) {
       )}
     >
       <p className="text-sm text-muted-foreground">{props.hostName}</p>
-      <h1 className="text-lg font-semibold @lg/booker:text-xl">{props.title}</h1>
+      <h1 data-type-exception className="text-xl font-semibold">
+        {props.title}
+      </h1>
       {ready && form.reschedule && (
         <Alert>
           <AlertDescription>
-            Rescheduling your booking from {formatDateLong(form.reschedule.previousStart, prefs)}, {formatTime(form.reschedule.previousStart, prefs)}.
+            Rescheduling your booking from {formatDateLong(form.reschedule.previousStart, prefs)},{" "}
+            {formatTime(form.reschedule.previousStart, prefs)}.
           </AlertDescription>
         </Alert>
       )}
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Clock className="size-4" aria-hidden /> {formatDuration(duration, prefs.locale)}
-      </p>
-      {ready && form.recurring && (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Repeat className="size-4" aria-hidden /> Can repeat {form.recurring.frequency === "weekly" ? "weekly" : "monthly"}, up to {form.recurring.maxCount} times
-        </p>
-      )}
-      {ready && props.seated && (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Users className="size-4" aria-hidden /> Group event
-        </p>
-      )}
-      {ready &&
-        form.locations.map((loc) => (
-          <p key={loc.kind} className="flex items-center gap-2 text-sm text-muted-foreground">
-            <MapPin className="size-4" aria-hidden /> {loc.label}
-          </p>
-        ))}
-      {props.description && <Markdown source={props.description} className="text-sm" />}
+      {props.description && <Markdown source={props.description} className="text-sm text-muted-foreground" />}
       {ready && props.durations.length > 1 && (
         <fieldset>
-          <legend className="mb-1 text-sm font-medium">Duration</legend>
+          <legend className="mb-1.5 text-sm font-medium">Length</legend>
           <div className="flex flex-wrap gap-2">
             {props.durations.map((d) => (
-              <Button key={d} type="button" variant={d === duration ? "default" : "outline"} aria-pressed={d === duration} onClick={() => props.onDuration(d)}>
+              <button
+                key={d}
+                type="button"
+                aria-pressed={d === duration}
+                onClick={() => props.onDuration(d)}
+                className={cn(
+                  "h-7 rounded-md border px-2.5 text-sm font-medium",
+                  d === duration
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-background text-foreground hover:bg-accent",
+                )}
+              >
                 {formatDuration(d, prefs.locale)}
-              </Button>
+              </button>
             ))}
           </div>
         </fieldset>
       )}
+      {/* The meta lines run on one row on phones and stack beside the calendar. */}
+      <div className="flex flex-wrap gap-x-4 gap-y-1 @3xl/booker:flex-col @3xl/booker:gap-y-1.5">
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Clock className="size-4" aria-hidden /> {formatDuration(duration, prefs.locale)}
+        </p>
+        {ready && form.recurring && (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Repeat className="size-4" aria-hidden /> Can repeat{" "}
+            {form.recurring.frequency === "weekly" ? "weekly" : "monthly"}, up to {form.recurring.maxCount} times
+          </p>
+        )}
+        {ready && props.seated && (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Users className="size-4" aria-hidden /> Group event
+          </p>
+        )}
+        {ready &&
+          form.locations.map((loc) => (
+            <p key={loc.kind} className="flex items-center gap-2 text-sm text-muted-foreground">
+              <MapPin className="size-4" aria-hidden /> {loc.label}
+            </p>
+          ))}
+        {ready && form.requiresConfirmation && !form.reschedule && (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <CircleCheck className="size-4" aria-hidden /> {props.hostName} confirms each request
+          </p>
+        )}
+      </div>
+      <div className="mt-auto hidden h-[3px] rounded-full bg-accent-gradient @3xl/booker:block" aria-hidden />
     </aside>
   );
 }
