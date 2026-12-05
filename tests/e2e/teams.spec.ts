@@ -23,6 +23,7 @@ async function book(page: Page, path: string, name: string) {
 }
 
 test("round robin assigns each booking to the correct host (flow 7)", async ({ browser }) => {
+  test.setTimeout(120_000); // a long flow; a dev server compiles each page on first use
   const stamp = Date.now().toString(36);
   const memberContext = await browser.newContext();
   const member = await memberContext.newPage();
@@ -35,20 +36,24 @@ test("round robin assigns each booking to the correct host (flow 7)", async ({ b
 
   // Team (TEAM-001)
   await owner.goto("/teams");
+  await owner.getByRole("link", { name: "New team" }).click();
   await owner.getByLabel("Team name").fill(`Robin ${stamp}`);
-  await owner.getByRole("button", { name: "Create team" }).click();
+  await owner.getByRole("button", { name: /^Create team/ }).click();
   await expect(owner).toHaveURL(/\/teams\/[^/]+$/);
   const teamPath = new URL(owner.url()).pathname;
   const teamSlug = `robin-${stamp}`;
   await expectAccessible(owner);
 
   // Invitation (TEAM-002): the member accepts with their verified email.
+  await owner.goto(`${teamPath}?tab=members`);
+  await owner.getByRole("link", { name: "Invite" }).click();
   await owner.getByLabel("Email", { exact: true }).fill(memberEmail);
-  await owner.getByRole("button", { name: "Send invitation" }).click();
+  await owner.getByRole("button", { name: /^Send invite/ }).click();
   await expect(owner.getByText(`Invitation sent to ${memberEmail}.`)).toBeVisible();
   await waitForEmail(memberEmail, /invited you to Robin/);
-  await member.goto("/teams");
-  await member.getByRole("button", { name: `Accept invitation to Robin ${stamp}` }).click();
+  await member.goto("/teams?tab=invitations");
+  await member.getByRole("link", { name: new RegExp(`Robin ${stamp}`) }).first().click();
+  await member.getByRole("button", { name: /^Accept/ }).click();
   await expect(member).toHaveURL(new RegExp(`${teamPath}$`));
 
   // Round-robin event type with both hosts; the member has the higher priority (TEAM-006).
@@ -135,4 +140,83 @@ test("round robin assigns each booking to the correct host (flow 7)", async ({ b
   await expect(owner.getByText("All team members")).toBeVisible();
 
   await Promise.all([guestContext.close(), ownerContext.close(), memberContext.close()]);
+});
+
+test("team page: tabs, members menu, settings in the bar, invitations in a sheet", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const stamp = Date.now().toString(36);
+  const ownerPage = await (await browser.newContext()).newPage();
+  const acceptPage = await (await browser.newContext()).newPage();
+  const declinePage = await (await browser.newContext()).newPage();
+  await signUpVerified(ownerPage, "Tess Tabs", "tabsowner");
+  const acceptEmail = await signUpVerified(acceptPage, "Abel Accept", "tabsaccept");
+  const declineEmail = await signUpVerified(declinePage, "Dina Decline", "tabsdecline");
+
+  // New team: the sheet closes with Escape, and its footer creates the team.
+  await ownerPage.goto("/teams");
+  await ownerPage.getByRole("link", { name: "New team" }).click();
+  await expect(ownerPage.getByRole("complementary", { name: "New team" })).toBeVisible();
+  await ownerPage.keyboard.press("Escape");
+  await expect(ownerPage.getByRole("complementary", { name: "New team" })).toHaveCount(0);
+  await ownerPage.getByRole("link", { name: "New team" }).click();
+  await ownerPage.getByLabel("Team name").fill(`Tabs ${stamp}`);
+  await ownerPage.getByRole("button", { name: /^Create team/ }).click();
+  await expect(ownerPage).toHaveURL(/\/teams\/[^/?]+$/);
+  const teamPath = new URL(ownerPage.url()).pathname;
+  await expect(ownerPage.getByRole("heading", { level: 1 })).toHaveText(`Tabs ${stamp}`);
+  await expect(ownerPage.getByText("Your role: Owner")).toBeVisible();
+  await expect(ownerPage.getByText("No team event types yet.")).toBeVisible();
+
+  // Invite two people from the Members tab's sheet.
+  await ownerPage.getByRole("link", { name: "Members" }).click();
+  for (const email of [acceptEmail, declineEmail]) {
+    await ownerPage.getByRole("link", { name: "Invite" }).click();
+    await ownerPage.getByLabel("Email", { exact: true }).fill(email);
+    await ownerPage.getByRole("button", { name: /^Send invite/ }).click();
+    await expect(ownerPage.getByText(`Invitation sent to ${email}.`)).toBeVisible();
+    await ownerPage.keyboard.press("Escape");
+  }
+  await expect(ownerPage.getByText("Pending invitations")).toBeVisible();
+
+  // One person declines from the invitation's sheet (its ⋮), the other accepts.
+  await declinePage.goto("/teams?tab=invitations");
+  await declinePage.getByRole("link", { name: new RegExp(`Tabs ${stamp}`) }).first().click();
+  await expect(declinePage.getByRole("complementary", { name: "Invitation" })).toBeVisible();
+  await declinePage.getByRole("button", { name: "More actions for Invitation", exact: true }).click();
+  await declinePage.getByRole("menuitem", { name: "Decline" }).click();
+  await expect(declinePage.getByText("No invitations waiting.")).toBeVisible();
+  await acceptPage.goto("/teams?tab=invitations");
+  await acceptPage.getByRole("link", { name: new RegExp(`Tabs ${stamp}`) }).first().click();
+  await acceptPage.getByRole("button", { name: /^Accept/ }).click();
+  await expect(acceptPage).toHaveURL(new RegExp(`${teamPath}$`));
+
+  // A member sees no admin tabs; the owner makes them an admin from the row's ⋮.
+  await expect(acceptPage.getByRole("link", { name: /^Workflows/ })).toHaveCount(0);
+  await expect(acceptPage.getByText("Your role: Member")).toBeVisible();
+  await ownerPage.goto(`${teamPath}?tab=members`);
+  const row = ownerPage.getByRole("listitem").filter({ hasText: "Abel Accept" });
+  await row.getByRole("button", { name: "More actions for Abel Accept" }).click();
+  await ownerPage.getByRole("menuitem", { name: "Make admin" }).click();
+  await expect(row.getByText("Admin", { exact: true })).toBeVisible();
+  await expect(row.getByText(/\d+ this week/)).toBeVisible();
+  await expectAccessible(ownerPage);
+
+  // Settings: Save is in the top bar.
+  await ownerPage.getByRole("link", { name: /^Settings/ }).click();
+  await ownerPage.getByLabel("Team name").fill(`Tabs ${stamp} renamed`);
+  await ownerPage.getByRole("button", { name: "Save" }).click();
+  await expect(ownerPage.getByText("Team saved.")).toBeVisible();
+
+  // The last owner can't leave: the refusal shows on the page, not inside the closed menu.
+  await ownerPage.getByRole("button", { name: "More actions", exact: true }).click();
+  await ownerPage.getByRole("menuitem", { name: "Leave team" }).click();
+  await ownerPage.getByRole("alertdialog").getByRole("button", { name: "Leave team" }).click();
+  await expect(ownerPage.getByRole("alert").filter({ hasText: /at least one owner/ })).toBeVisible();
+
+  // Removing a member asks first.
+  await ownerPage.goto(`${teamPath}?tab=members`);
+  await row.getByRole("button", { name: "More actions for Abel Accept" }).click();
+  await ownerPage.getByRole("menuitem", { name: "Remove from team" }).click();
+  await ownerPage.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await expect(ownerPage.getByRole("listitem").filter({ hasText: "Abel Accept" })).toHaveCount(0);
 });

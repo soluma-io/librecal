@@ -1,39 +1,49 @@
 "use client";
 
-import { useState } from "react";
+import { Code2, Copy, LogOut, UserMinus, UserPlus } from "lucide-react";
+import Link from "next/link";
+import { type ReactNode, useState, useTransition } from "react";
 import { FormField } from "@/components/form-field";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { RowMenu, TopBarMenu } from "@/components/overflow-menu";
+import { ShellSheet } from "@/components/shell/shell-sheet";
+import { SheetAction } from "@/components/shell/sheet-shortcut";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { ActionState } from "@/lib/actions";
-import { initials, ROLE_LABELS } from "../overview";
+import { type ActionState, idle } from "@/lib/actions";
+import { cn } from "@/lib/cn";
 import { TEAM_ROLES, type TeamRole } from "../roles";
+import { type MemberRow, MEMBER_ROW, MembersTable } from "./members-table";
 import { PayloadForm } from "./payload-form";
+import { RolePill } from "./team-cards";
 
-type Member = { userId: string; name: string; email: string; role: TeamRole };
 type Invitation = { id: string; email: string; role: TeamRole; expires: string };
-
-type Actions = {
-  changeRole: (prev: ActionState, formData: FormData) => Promise<ActionState>;
-  remove: (prev: ActionState, formData: FormData) => Promise<ActionState>;
-  invite: (prev: ActionState, formData: FormData) => Promise<ActionState>;
-  cancelInvitation: (invitationId: string) => Promise<void>;
-};
-
+type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 type FutureBookings = "reassign" | "cancel";
 
-function RoleSelect({
-  id,
-  value,
-  onValueChange,
-  className,
-}: {
-  id: string;
-  value: TeamRole;
-  onValueChange: (role: TeamRole) => void;
-  className?: string;
-}) {
+const INVITE_FORM_ID = "invite-form";
+
+/** Calls a payload-form server action from a menu item; the error, if any, comes back as text. */
+async function submitPayload(action: Action, payload: unknown): Promise<string | null> {
+  const data = new FormData();
+  data.set("payload", JSON.stringify(payload));
+  const result = await action(idle, data);
+  return result.status === "error" ? (result.message ?? "That didn’t work. Try again.") : null;
+}
+
+function RoleSelect({ id, value, onValueChange, className }: { id: string; value: TeamRole; onValueChange: (role: TeamRole) => void; className?: string }) {
   return (
     <Select value={value} onValueChange={(v) => onValueChange(v as TeamRole)}>
       <SelectTrigger id={id} className={className}>
@@ -50,84 +60,10 @@ function RoleSelect({
   );
 }
 
-function MemberRow({
-  member,
-  canManage,
-  isSelf,
-  actions,
-}: {
-  member: Member;
-  canManage: boolean;
-  isSelf: boolean;
-  actions: Actions;
-}) {
-  const [role, setRole] = useState<TeamRole>(member.role);
-  const [futureBookings, setFutureBookings] = useState<FutureBookings>("reassign");
-  const id = member.userId;
-  return (
-    <li className="flex flex-col gap-3 px-4 py-3 text-sm">
-      <div className="flex items-center gap-2.5">
-        <span
-          aria-hidden
-          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold"
-        >
-          {initials(member.name)}
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <p className="truncate font-medium">
-            {member.name}
-            {isSelf && <span className="text-muted-foreground"> (you)</span>}
-          </p>
-          <p className="truncate text-xs text-muted-foreground">{member.email}</p>
-        </div>
-        <Badge variant={member.role === "member" ? "outline" : "muted"} className={member.role === "member" ? "text-muted-foreground" : undefined}>
-          {ROLE_LABELS[member.role]}
-        </Badge>
-      </div>
-      {canManage && (
-        <div className="flex flex-wrap items-end gap-4">
-          <PayloadForm
-            action={actions.changeRole}
-            payload={{ userId: id, role }}
-            submitLabel="Change role"
-            variant="outline"
-            className="flex flex-wrap items-end gap-2"
-          >
-            {() => (
-              <FormField label="Role" htmlFor={`role-${id}`} className="w-auto">
-                <RoleSelect id={`role-${id}`} value={role} onValueChange={setRole} className="w-32" />
-              </FormField>
-            )}
-          </PayloadForm>
-          <PayloadForm
-            action={actions.remove}
-            payload={{ userId: id, futureBookings }}
-            submitLabel={isSelf ? "Leave team" : "Remove"}
-            submitAriaLabel={isSelf ? "Leave team" : `Remove ${member.name}`}
-            variant="destructive"
-            className="flex flex-wrap items-end gap-2"
-          >
-            {() => (
-              <FormField label="Their future team bookings" htmlFor={`future-${id}`} className="w-auto">
-                <Select value={futureBookings} onValueChange={(v) => setFutureBookings(v as FutureBookings)}>
-                  <SelectTrigger id={`future-${id}`} className="w-56">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="reassign">Reassign to other hosts</SelectItem>
-                    <SelectItem value="cancel">Cancel them</SelectItem>
-                  </SelectContent>
-                </Select>
-              </FormField>
-            )}
-          </PayloadForm>
-        </div>
-      )}
-    </li>
-  );
-}
-
-/** Members, roles, invitations (TEAM-002/003). Buttons follow the role; the server re-checks. */
+/**
+ * The Members tab (TEAM-002/003): the table, each row's ⋮ (change role, remove or leave), pending
+ * invitations. An error from a menu action shows above the table, where the user is looking.
+ */
 export function MembersPanel({
   members,
   invitations,
@@ -135,83 +71,214 @@ export function MembersPanel({
   canManage,
   actions,
 }: {
-  members: Member[];
+  members: MemberRow[];
   invitations: Invitation[];
   selfId: string;
   canManage: boolean;
-  actions: Actions;
+  actions: { changeRole: Action; remove: Action; cancelInvitation: (invitationId: string) => Promise<void> };
 }) {
-  const [invite, setInvite] = useState<{ email: string; role: TeamRole }>({ email: "", role: "member" });
-  const self = members.find((m) => m.userId === selfId);
-  return (
-    <section className="flex flex-col gap-4">
-      <h2 className="text-base font-semibold">Members</h2>
-      <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
-        {members.map((m) => (
-          <MemberRow key={m.userId} member={m} canManage={canManage} isSelf={m.userId === selfId} actions={actions} />
+  const [error, setError] = useState<string | null>(null);
+  const [busy, startTransition] = useTransition();
+  const [removing, setRemoving] = useState<MemberRow | null>(null);
+  const [future, setFuture] = useState<FutureBookings>("reassign");
+  const isSelf = removing?.userId === selfId;
+
+  const run = (action: Action, payload: unknown) =>
+    startTransition(async () => {
+      setError(await submitPayload(action, payload));
+    });
+
+  const menu = (m: MemberRow): ReactNode => {
+    if (!canManage) return null;
+    const self = m.userId === selfId;
+    return (
+      <RowMenu label={m.name}>
+        {TEAM_ROLES.filter((r) => r !== m.role).map((r) => (
+          <DropdownMenuItem key={r} disabled={busy} onSelect={() => run(actions.changeRole, { userId: m.userId, role: r })}>
+            Make {r}
+          </DropdownMenuItem>
         ))}
-      </ul>
-      {!canManage && self && (
-        <PayloadForm
-          action={actions.remove}
-          payload={{ userId: selfId, futureBookings: "reassign" }}
-          submitLabel="Leave team"
-          variant="outline"
-        />
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          variant="destructive"
+          onSelect={() => {
+            setFuture("reassign");
+            setRemoving(m);
+          }}
+        >
+          {self ? <LogOut aria-hidden /> : <UserMinus aria-hidden />}
+          {self ? "Leave team" : "Remove from team"}
+        </DropdownMenuItem>
+      </RowMenu>
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
       )}
-      {canManage && (
-        <>
-          <h3 id="invite" className="scroll-mt-6 text-sm font-semibold">
-            Invite someone
-          </h3>
-          <PayloadForm
-            action={actions.invite}
-            payload={invite}
-            submitLabel="Send invitation"
-            className="flex flex-col gap-3"
-          >
-            {(errors) => (
-              <div className="grid gap-3 sm:grid-cols-[1fr_10rem]">
-                <FormField label="Email" htmlFor="invite-email" error={errors.email}>
-                  <Input
-                    id="invite-email"
-                    type="email"
-                    value={invite.email}
-                    onChange={(e) => setInvite((v) => ({ ...v, email: e.target.value }))}
-                  />
-                </FormField>
-                <FormField label="Role" htmlFor="invite-role">
-                  <RoleSelect
-                    id="invite-role"
-                    value={invite.role}
-                    onValueChange={(role) => setInvite((v) => ({ ...v, role }))}
-                    className="w-full"
-                  />
-                </FormField>
-              </div>
-            )}
-          </PayloadForm>
-          {invitations.length > 0 && (
-            <ul className="flex flex-col gap-2 text-sm">
-              {invitations.map((i) => (
-                <li
-                  key={i.id}
-                  className="flex items-center justify-between gap-2 rounded-md border border-dashed border-input px-3 py-2"
-                >
-                  <span>
-                    {i.email} · {i.role} · pending until {i.expires}
-                  </span>
-                  <form action={actions.cancelInvitation.bind(null, i.id)}>
-                    <Button variant="ghost" size="sm" aria-label={`Cancel invitation for ${i.email}`}>
-                      Cancel
-                    </Button>
-                  </form>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
+      <MembersTable members={members} selfId={selfId} menu={menu} />
+      {canManage && invitations.length > 0 && (
+        <section aria-label="Pending invitations" className="flex flex-col">
+          <h2 className="flex h-8 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            Pending invitations <span className="tabular-nums">{invitations.length}</span>
+          </h2>
+          <ul>
+            {invitations.map((i) => (
+              <li key={i.id} className={cn(MEMBER_ROW, "min-h-12 border-b border-border py-2")}>
+                <span aria-hidden />
+                <span className="min-w-0 truncate text-sm">
+                  {i.email}
+                  <span className="block text-xs text-muted-foreground">pending until {i.expires}</span>
+                </span>
+                <span>
+                  <RolePill role={i.role} />
+                </span>
+                <span className="col-start-4 row-start-1 medium:col-start-6">
+                  <RowMenu label={`invitation for ${i.email}`}>
+                    <DropdownMenuItem variant="destructive" disabled={busy} onSelect={() => startTransition(() => actions.cancelInvitation(i.id))}>
+                      Cancel invitation
+                    </DropdownMenuItem>
+                  </RowMenu>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
-    </section>
+      <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{isSelf ? "Leave this team?" : `Remove ${removing?.name ?? ""}?`}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {isSelf ? "Your" : "Their"} future team bookings are handed to other hosts or cancelled, as you choose.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <RadioGroup value={future} onValueChange={(v) => setFuture(v as FutureBookings)} aria-label="Future team bookings">
+            <div className="flex items-center gap-2">
+              <RadioGroupItem id="future-reassign" value="reassign" />
+              <Label htmlFor="future-reassign">Reassign to other hosts</Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <RadioGroupItem id="future-cancel" value="cancel" />
+              <Label htmlFor="future-cancel">Cancel them</Label>
+            </div>
+          </RadioGroup>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => removing && run(actions.remove, { userId: removing.userId, futureBookings: future })}
+            >
+              {isSelf ? "Leave team" : "Remove"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
+
+/** The invite sheet (TEAM-002): email and role in the body, "Send invite" in the footer (Mod+Enter). */
+export function InviteSheet({ action, closeHref }: { action: Action; closeHref: string }) {
+  const [invite, setInvite] = useState<{ email: string; role: TeamRole }>({ email: "", role: "member" });
+  return (
+    <ShellSheet icon={UserPlus} title="Invite" closeHref={closeHref} footer={{ action: <SheetAction form={INVITE_FORM_ID}>Send invite</SheetAction> }}>
+      <PayloadForm action={action} payload={invite} submitLabel="Send invite" formId={INVITE_FORM_ID} className="flex flex-col gap-4">
+        {(errors) => (
+          <>
+            <FormField label="Email" htmlFor="invite-email" error={errors.email}>
+              <Input id="invite-email" type="email" value={invite.email} onChange={(e) => setInvite((v) => ({ ...v, email: e.target.value }))} />
+            </FormField>
+            <FormField label="Role" htmlFor="invite-role">
+              <RoleSelect id="invite-role" value={invite.role} onValueChange={(role) => setInvite((v) => ({ ...v, role }))} className="w-full" />
+            </FormField>
+          </>
+        )}
+      </PayloadForm>
+    </ShellSheet>
+  );
+}
+
+/**
+ * The team page's top bar ⋮: Embed, Copy public link, Leave team (after a confirmation). A refusal
+ * (the last owner can't leave) shows beside the menu, since the menu has closed by then.
+ */
+export function TeamActionsMenu({
+  teamName,
+  publicUrl,
+  embedHref,
+  selfId,
+  leave,
+}: {
+  teamName: string;
+  publicUrl: string;
+  embedHref: string | null;
+  selfId: string;
+  leave: Action;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, startTransition] = useTransition();
+  return (
+    <>
+      {error && (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
+      <TopBarMenu>
+        {embedHref && (
+          <DropdownMenuItem asChild>
+            <Link href={embedHref} scroll={false}>
+              <Code2 aria-hidden />
+              Embed
+            </Link>
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem
+          onSelect={async () => {
+            try {
+              await navigator.clipboard.writeText(publicUrl);
+            } catch {
+              // Clipboard access denied (insecure context or permissions): nothing to confirm.
+            }
+          }}
+        >
+          <Copy aria-hidden />
+          Copy public link
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
+          <LogOut aria-hidden />
+          Leave team
+        </DropdownMenuItem>
+      </TopBarMenu>
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave {teamName}?</AlertDialogTitle>
+            <AlertDialogDescription>Your future team bookings are reassigned to the other hosts. You can be invited back.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={busy}
+              onClick={() =>
+                startTransition(async () => {
+                  setError(await submitPayload(leave, { userId: selfId, futureBookings: "reassign" }));
+                })
+              }
+            >
+              Leave team
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

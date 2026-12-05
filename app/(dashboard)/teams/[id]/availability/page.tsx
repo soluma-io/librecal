@@ -1,32 +1,31 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
-import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { PAGE_CLASS, PageHeader } from "@/components/page-header";
+import { PageHeader } from "@/components/page-header";
+import { ShellView } from "@/components/shell/shell-view";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { getDb } from "@/db/client";
 import { cachedExternalBusyFor } from "@/features/calendars/server/runtime";
+import { EmbedSheet } from "@/features/embed/components/embed-sheet";
+import { teamTarget } from "@/features/embed/targets";
 import { AvailabilityGrid } from "@/features/teams/components/availability-grid";
+import { TeamActionsMenu } from "@/features/teams/components/members-panel";
+import { TeamTitle, TeamViewRow } from "@/features/teams/components/team-cards";
+import { atLeast } from "@/features/teams/roles";
+import { removeMemberAction } from "@/features/teams/server/actions";
 import { teamAvailability } from "@/features/teams/server/availability";
 import { orNotFound } from "@/features/teams/server/load";
 import { getTeam } from "@/features/teams/server/service";
 import { requireUser } from "@/lib/auth/session";
-import {
-  addDays,
-  formatDate,
-  isValidTimeZone,
-  localDateOf,
-  parseDate,
-  wallToUtc,
-  weekdayOf,
-} from "@/lib/availability/tz";
+import { addDays, formatDate, isValidTimeZone, localDateOf, parseDate, wallToUtc, weekdayOf } from "@/lib/availability/tz";
 import { requestTime } from "@/lib/clock";
+import { getEnv } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Team availability" };
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-/** TEAM-010: members' working hours and busy blocks for a day or a week, in the viewer's zone. */
+/** TEAM-010: members' working hours and busy blocks for a day or a week, in the viewer's zone. The team page's Availability tab. */
 export default async function TeamAvailabilityPage({ params, searchParams }: PageProps<"/teams/[id]/availability">) {
   const { id } = await params;
   const query = await searchParams;
@@ -47,63 +46,66 @@ export default async function TeamAvailabilityPage({ params, searchParams }: Pag
   const first = view === "week" ? addDays(day, -((weekdayOf(day) + 6) % 7)) : day; // weeks start on Monday
   const days = view === "week" ? 7 : 1;
   const window = { start: wallToUtc(first, 0, timeZone), end: wallToUtc(addDays(first, days), 0, timeZone) };
-  const members = await teamAvailability(db, user.id, id, window, (userId) =>
-    cachedExternalBusyFor({ id: userId, timeZone }, ""),
-  );
+  const members = await teamAvailability(db, user.id, id, window, (userId) => cachedExternalBusyFor({ id: userId, timeZone }, ""));
   const link = (d: string, v: string) => `/teams/${id}/availability?view=${v}&date=${d}`;
+
+  const appUrl = getEnv().APP_URL.replace(/\/$/, "");
+  const base = `/teams/${id}/availability`;
+  const embed = teamTarget({ slug: team.slug, name: team.name });
+  const embedParams = new URLSearchParams({ view, date: formatDate(day) });
+  const embedOpen = one(query.embed) === `team:${id}` && embed;
+  const sheet = embedOpen ? <EmbedSheet target={embed} closeHref={`${base}?${embedParams}`} /> : null;
 
   const segment = (v: "day" | "week", label: string) => (
     <Link
       aria-current={view === v ? "page" : undefined}
       href={link(formatDate(day), v)}
-      className={
-        view === v
-          ? "flex h-11 items-center rounded-[6px] bg-card px-3.5 text-[13px] font-medium shadow-xs md:h-8"
-          : "flex h-11 items-center rounded-[6px] px-3.5 text-[13px] font-medium text-muted-foreground hover:text-foreground md:h-8"
-      }
+      className="flex h-7 items-center rounded-md px-2 text-sm text-muted-foreground hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground"
     >
       {label}
     </Link>
   );
 
   return (
-    <div className={PAGE_CLASS}>
-      <div className="flex flex-col gap-3">
-        <Link
-          href={`/teams/${id}`}
-          className="flex min-h-11 w-fit items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground md:min-h-0"
-        >
-          <ArrowLeft aria-hidden className="size-3.5" />
-          {team.name}
-        </Link>
-        <PageHeader
-          title="Team availability"
-          description={`Working hours and busy time for everyone in ${team.name}, in ${timeZone.replaceAll("_", " ")}.`}
-        />
-      </div>
-      <nav aria-label="Period" className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-2">
-          <Button asChild variant="outline" className="h-11 rounded-md bg-card px-3.5 text-[13px] md:h-9">
+    <ShellView sheet={sheet}>
+      <PageHeader
+        className="-mb-4"
+        icon="teams"
+        title={<TeamTitle name={team.name} logoUrl={team.logoUrl} />}
+        actions={
+          <TeamActionsMenu
+            teamName={team.name}
+            publicUrl={`${appUrl}/team/${team.slug}`}
+            embedHref={embed ? `${base}?${embedParams}&embed=team:${id}` : null}
+            selfId={user.id}
+            leave={removeMemberAction.bind(null, id)}
+          />
+        }
+      />
+      <TeamViewRow teamId={id} current="availability" admin={atLeast(team.role, "admin")} role={team.role}>
+        <nav aria-label="Period" className="ml-2 flex shrink-0 items-center gap-1 border-l border-border pl-3">
+          <Button asChild variant="outline" size="bar">
             <Link href={link(formatDate(addDays(first, -days)), view)}>
               <ChevronLeft aria-hidden />
               Previous
             </Link>
           </Button>
-          <Button asChild variant="outline" className="h-11 rounded-md bg-card px-3.5 text-[13px] md:h-9">
+          <Button asChild variant="outline" size="bar">
             <Link href={link(formatDate(addDays(first, days)), view)}>
               Next
               <ChevronRight aria-hidden />
             </Link>
           </Button>
-        </div>
-        <div className="flex gap-0.5 rounded-md bg-muted p-0.5">
-          {segment("day", "Day")}
-          {segment("week", "Week")}
-        </div>
-      </nav>
-      <Card className="gap-0 px-4 py-4 md:px-5 md:py-[18px]">
-        <AvailabilityGrid members={members} firstDay={first} days={days} timeZone={timeZone} />
-      </Card>
-    </div>
+          <span className="ml-2 flex items-center gap-0.5">
+            {segment("day", "Day")}
+            {segment("week", "Week")}
+          </span>
+        </nav>
+      </TeamViewRow>
+      <p className="text-xs text-muted-foreground">
+        Working hours and busy time for everyone in {team.name}, in {timeZone.replaceAll("_", " ")}.
+      </p>
+      <AvailabilityGrid members={members} firstDay={first} days={days} timeZone={timeZone} />
+    </ShellView>
   );
 }

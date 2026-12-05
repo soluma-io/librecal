@@ -1,78 +1,77 @@
-import { Plus } from "lucide-react";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { initials, plural, ROLE_LABELS } from "../overview";
-import type { MemberActivity } from "../server/overview";
-import { RolePill, SMALL_BUTTON_CLASS } from "./team-cards";
+import type { ReactNode } from "react";
+import { cn } from "@/lib/cn";
+import { initials } from "../overview";
+import type { TeamRole } from "../roles";
+import { RolePill } from "./team-cards";
 
-const todayText = (n: number) => (n === 0 ? "No meetings" : plural(n, "meeting"));
+export type MemberRow = {
+  userId: string;
+  name: string;
+  email: string;
+  role: TeamRole;
+  /** Accepted bookings today and this week; admins only (the figures are theirs to see). */
+  today?: number;
+  week?: number;
+};
+
+/** Avatar, member, role, today, this week, ⋮. On a phone the figures sit under the name. */
+export const MEMBER_ROW = "grid items-center gap-x-3 px-2 grid-cols-[28px_minmax(0,1fr)_auto_28px] medium:grid-cols-[28px_minmax(0,1fr)_120px_80px_80px_28px]";
 
 /**
- * One team's members with how busy they are (accepted bookings today and this week). On phones
- * the role and counts move under the name instead of into columns.
+ * The Members tab's table: one bare row per member (R2). Each row's ⋮ comes from `menu`, which the
+ * page's client side supplies (change role, remove, leave).
  */
-export function MembersTable({ teamId, teamName, members }: { teamId: string; teamName: string; members: MemberActivity[] }) {
+export function MembersTable({
+  members,
+  selfId,
+  menu,
+}: {
+  members: MemberRow[];
+  selfId: string;
+  menu: (member: MemberRow) => ReactNode;
+}) {
+  const showFigures = members.some((m) => m.today !== undefined);
   return (
-    <Card aria-labelledby="team-members-heading" role="region" className="gap-0 py-0">
-      <div className="flex items-center justify-between gap-3 px-4 py-4 md:px-5 md:py-[18px]">
-        <h2 id="team-members-heading" className="text-base font-semibold">
-          {teamName} members
-        </h2>
-        <Button asChild variant="outline" className={`${SMALL_BUTTON_CLASS} bg-card`}>
-          <Link href={`/teams/${teamId}#invite`} aria-label={`Invite people to ${teamName}`}>
-            <Plus aria-hidden className="size-3.5" />
-            Invite
-          </Link>
-        </Button>
+    <section aria-label="Members">
+      <div aria-hidden className={cn(MEMBER_ROW, "hidden h-8 border-b border-border text-xs font-medium text-muted-foreground medium:grid")}>
+        <span />
+        <span>Member</span>
+        <span>Role</span>
+        <span>{showFigures && "Today"}</span>
+        <span>{showFigures && "This week"}</span>
+        <span />
       </div>
-      <Table className="table-fixed">
-        <TableHeader className="bg-background">
-          <TableRow className="border-y border-border hover:bg-transparent">
-            <TableHead scope="col" className="h-9 px-4 text-xs font-medium text-muted-foreground md:px-5">
-              Member
-            </TableHead>
-            <TableHead scope="col" className="hidden h-9 w-[136px] text-xs font-medium text-muted-foreground md:table-cell">
-              Role
-            </TableHead>
-            <TableHead scope="col" className="hidden h-9 w-[216px] text-xs font-medium text-muted-foreground md:table-cell">
-              Today
-            </TableHead>
-            <TableHead scope="col" className="hidden h-9 w-[120px] pr-5 text-xs font-medium text-muted-foreground md:table-cell">
-              This week
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {members.map((m) => (
-            <TableRow key={m.userId} className="hover:bg-transparent">
-              <TableCell className="h-[60px] px-4 py-2.5 md:px-5">
-                <div className="flex items-center gap-2.5">
-                  <span
-                    aria-hidden
-                    className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold"
-                  >
-                    {initials(m.name)}
-                  </span>
-                  <div className="flex min-w-0 flex-col">
-                    <span className="truncate text-sm font-medium">{m.name}</span>
-                    <span className="truncate text-xs text-muted-foreground">{m.email}</span>
-                    <span className="text-xs text-muted-foreground md:hidden">
-                      {ROLE_LABELS[m.role]} · Today: {todayText(m.today)} · This week: {m.week}
-                    </span>
-                  </div>
-                </div>
-              </TableCell>
-              <TableCell className="hidden md:table-cell">
-                <RolePill role={m.role} />
-              </TableCell>
-              <TableCell className="hidden text-[13px] text-muted-foreground md:table-cell">{todayText(m.today)}</TableCell>
-              <TableCell className="hidden pr-5 text-sm font-semibold tabular-nums md:table-cell">{m.week}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </Card>
+      <ul>
+        {members.map((m) => (
+          <li key={m.userId} className={cn(MEMBER_ROW, "min-h-14 gap-y-1 border-b border-border py-2 medium:gap-y-0 medium:py-0")}>
+            <span aria-hidden className="flex size-7 items-center justify-center rounded-full bg-muted text-xs font-medium">
+              {initials(m.name)}
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate text-sm font-medium">
+                {m.name}
+                {m.userId === selfId && <span className="font-normal text-muted-foreground"> (you)</span>}
+              </span>
+              <span className="truncate text-xs text-muted-foreground">{m.email}</span>
+            </span>
+            <span>
+              <RolePill role={m.role} />
+            </span>
+            {m.today !== undefined && m.week !== undefined ? (
+              <span className="col-span-3 col-start-2 row-start-2 flex gap-x-3 text-xs text-muted-foreground tabular-nums medium:contents medium:text-sm medium:text-foreground">
+                <span>{m.today} today</span>
+                <span>{m.week} this week</span>
+              </span>
+            ) : (
+              <>
+                <span className="hidden medium:block" />
+                <span className="hidden medium:block" />
+              </>
+            )}
+            <span className="col-start-4 row-start-1 medium:col-start-auto medium:row-start-auto">{menu(m)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
