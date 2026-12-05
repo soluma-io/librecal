@@ -5,7 +5,7 @@ import type { EventTypeForm } from "@/features/event-types/schemas";
 import { columns, type EventTypeView, loadEventTypeViews, type PublicHost, writeEventTypeDetails } from "@/features/event-types/server/service";
 import { newId } from "@/lib/ids";
 import { lockedValues, templateForm } from "../managed";
-import type { HostForm, SchedulingType } from "../schemas";
+import type { HostForm, HostsInput, SchedulingType } from "../schemas";
 import { requireTeamRole, TeamError } from "./access";
 
 /**
@@ -141,7 +141,7 @@ export async function setHosts(
   actorId: string,
   teamId: string,
   id: string,
-  input: { hosts: HostForm[]; roundRobinWindowDays: number; assignAll?: boolean; rescheduleWithSameHost?: boolean },
+  input: Omit<HostsInput, "roundRobinWindowDays"> & { roundRobinWindowDays: number; now?: number },
 ): Promise<void> {
   const et = await getTeamEventType(db, actorId, teamId, id);
   if (et.schedulingType === "managed") throw new TeamError("FORBIDDEN", "managed");
@@ -153,11 +153,50 @@ export async function setHosts(
     // Collective: everyone attends, so every host is fixed.
     const hosts = chosen.map((h) => (collective ? { ...h, isFixed: true } : h));
     await assertMembers(tx, teamId, hosts.map((h) => h.userId));
+    const groups = input.groups ?? [];
+    if (hosts.some((h) => h.groupIndex != null && h.groupIndex >= groups.length)) throw new Error("groupIndex outside groups");
+    // Keep each host's addedAt across saves: only hosts new to this list are stamped with now.
+    const before = await tx.select({ userId: eventTypeHost.userId, addedAt: eventTypeHost.addedAt }).from(eventTypeHost).where(eq(eventTypeHost.eventTypeId, id));
+    const addedAt = new Map(before.map((r) => [r.userId, r.addedAt]));
+    const now = new Date(input.now ?? Date.now());
     await tx.delete(eventTypeHost).where(eq(eventTypeHost.eventTypeId, id));
-    if (hosts.length) await tx.insert(eventTypeHost).values(hosts.map((h, position) => ({ ...h, eventTypeId: id, position })));
+    // Groups: drop the removed ones, upsert the rest by position.
+    const existing = await tx.select({ id: eventTypeHostGroup.id }).from(eventTypeHostGroup).where(eq(eventTypeHostGroup.eventTypeId, id));
+    const known = new Set(existing.map((g) => g.id));
+    const groupIds = groups.map((g) => (g.id && known.has(g.id) ? g.id : newId()));
+    const kept = new Set(groupIds);
+    const removed = existing.map((g) => g.id).filter((gid) => !kept.has(gid));
+    if (removed.length) await tx.delete(eventTypeHostGroup).where(inArray(eventTypeHostGroup.id, removed));
+    for (const [position, g] of groups.entries()) {
+      const gid = groupIds[position];
+      if (known.has(gid)) await tx.update(eventTypeHostGroup).set({ name: g.name, position }).where(eq(eventTypeHostGroup.id, gid));
+      else await tx.insert(eventTypeHostGroup).values({ id: gid, eventTypeId: id, name: g.name, position });
+    }
+    if (hosts.length) {
+      await tx.insert(eventTypeHost).values(
+        hosts.map(({ groupIndex, ...h }, position) => ({
+          ...h,
+          eventTypeId: id,
+          position,
+          groupId: groupIndex == null ? null : groupIds[groupIndex],
+          addedAt: addedAt.get(h.userId) ?? now,
+        })),
+      );
+    }
     await tx
       .update(eventType)
-      .set({ roundRobinWindowDays: input.roundRobinWindowDays, assignAllTeamMembers: Boolean(input.assignAll), rescheduleWithSameHost: Boolean(input.rescheduleWithSameHost) })
+      .set({
+        roundRobinWindowDays: input.roundRobinWindowDays,
+        assignAllTeamMembers: Boolean(input.assignAll),
+        rescheduleWithSameHost: Boolean(input.rescheduleWithSameHost),
+        ...(input.ordering && { roundRobinOrdering: input.ordering }),
+        ...(input.weightsEnabled !== undefined && { roundRobinWeightsEnabled: input.weightsEnabled }),
+        ...(input.reset && { roundRobinReset: input.reset }),
+        ...(input.basis && { roundRobinBasis: input.basis }),
+        ...(input.includeNoShows !== undefined && { roundRobinIncludeNoShows: input.includeNoShows }),
+        ...(input.adjustNewHosts !== undefined && { roundRobinAdjustNewHosts: input.adjustNewHosts }),
+        ...(input.maxLead !== undefined && { roundRobinMaxLead: input.maxLead }),
+      })
       .where(eq(eventType.id, id));
   });
 }

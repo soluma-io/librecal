@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { booking, eventType, membership, routingForm, user, workflow } from "@/db/schema";
+import { booking, eventType, eventTypeHost, eventTypeHostGroup, membership, routingForm, user, workflow } from "@/db/schema";
 import { deleteAccount } from "@/features/account/server/service";
 import { createBooking } from "@/features/bookings/server/service";
 import { resolveBookingTarget } from "@/features/bookings/server/targets";
@@ -18,6 +18,7 @@ import {
   setManaged,
   setTeamEventTypeEnabled,
 } from "@/features/teams/server/event-types";
+import { hostsSchema } from "@/features/teams/schemas";
 import { removeMember } from "@/features/teams/server/removal";
 import {
   acceptInvitation,
@@ -300,5 +301,65 @@ describe("team availability view (TEAM-010)", () => {
     ]);
     expect(Object.keys(cy.busy[0])).toEqual(["start", "end"]);
     expect(view.map((m) => m.name).toSorted()).toEqual(["Ada", "Bob", "Cy", "Dee"]);
+  });
+});
+
+describe("round-robin groups and distribution options (TEAM-014, TEAM-015)", () => {
+  beforeEach(async () => {
+    await world(db);
+  });
+  const h = (userId: string, groupIndex: number | null = null) => ({ userId, isFixed: false, weight: 100, priority: 2, groupIndex });
+  const setup = async () => {
+    const teamId = (await listMyTeams(db, "ada"))[0].id;
+    const rr = await createTeamEventType(db, "ada", teamId, "round_robin", form());
+    return { teamId, rr };
+  };
+
+  it("an admin saves two groups and the hosts land in them; a member is forbidden", async () => {
+    const { teamId, rr } = await setup();
+    await setHosts(db, "ada", teamId, rr, { hosts: [h("cy", 0), h("dee", 1), h("bob")], groups: [{ name: "AE" }, { name: "SE" }], roundRobinWindowDays: 30 });
+    const groups = await db.select().from(eventTypeHostGroup).where(eq(eventTypeHostGroup.eventTypeId, rr));
+    expect(groups.toSorted((a, b) => a.position - b.position).map((g) => g.name)).toEqual(["AE", "SE"]);
+    const byUser = Object.fromEntries((await db.select().from(eventTypeHost).where(eq(eventTypeHost.eventTypeId, rr))).map((r) => [r.userId, r.groupId]));
+    const id = (n: string) => groups.find((g) => g.name === n)!.id;
+    expect(byUser).toEqual({ cy: id("AE"), dee: id("SE"), bob: null });
+    // Saving again with ids keeps the group; dropping one deletes it.
+    await setHosts(db, "ada", teamId, rr, { hosts: [h("cy", 0)], groups: [{ id: id("AE"), name: "Sales" }], roundRobinWindowDays: 30 });
+    const after = await db.select().from(eventTypeHostGroup).where(eq(eventTypeHostGroup.eventTypeId, rr));
+    expect(after.map((g) => [g.id, g.name])).toEqual([[id("AE"), "Sales"]]);
+    expect(await code(setHosts(db, "cy", teamId, rr, rrHosts(["cy"])))).toBe("FORBIDDEN");
+  });
+
+  it("rejects more than 10 groups and a host pointing at a missing group", () => {
+    const base = { hosts: [h("cy")], roundRobinWindowDays: 30 };
+    const groups = Array.from({ length: 11 }, (_, i) => ({ name: `g${i}` }));
+    expect(hostsSchema.safeParse({ ...base, groups }).success).toBe(false);
+    expect(hostsSchema.safeParse({ ...base, groups: groups.slice(0, 10) }).success).toBe(true);
+    expect(hostsSchema.safeParse({ hosts: [h("cy", 1)], groups: [{ name: "A" }], roundRobinWindowDays: 30 }).success).toBe(false);
+    expect(hostsSchema.safeParse({ hosts: [h("cy", 0)], groups: [], roundRobinWindowDays: 30 }).success).toBe(false);
+    expect(hostsSchema.safeParse({ ...base, maxLead: 0 }).success).toBe(false);
+    expect(hostsSchema.safeParse({ ...base, maxLead: 1001 }).success).toBe(false);
+  });
+
+  it("all the distribution options round-trip", async () => {
+    const { teamId, rr } = await setup();
+    const opts = { ordering: "priority_first", weightsEnabled: false, reset: "week", basis: "created", includeNoShows: false, adjustNewHosts: true, maxLead: 7 } as const;
+    await setHosts(db, "ada", teamId, rr, { ...rrHosts(["cy"]), ...opts });
+    const [row] = await db.select().from(eventType).where(eq(eventType.id, rr));
+    expect([row.roundRobinOrdering, row.roundRobinWeightsEnabled, row.roundRobinReset, row.roundRobinBasis, row.roundRobinIncludeNoShows, row.roundRobinAdjustNewHosts, row.roundRobinMaxLead]).toEqual([
+      "priority_first", false, "week", "created", false, true, 7,
+    ]);
+    await setHosts(db, "ada", teamId, rr, { ...rrHosts(["cy"]), ...hostsSchema.parse({ hosts: [] }), roundRobinWindowDays: 30 });
+    const [reset] = await db.select().from(eventType).where(eq(eventType.id, rr));
+    expect([reset.roundRobinOrdering, reset.roundRobinReset, reset.roundRobinMaxLead]).toEqual(["weighted_load", "rolling", null]);
+  });
+
+  it("saving the hosts again keeps every existing host's addedAt", async () => {
+    const { teamId, rr } = await setup();
+    await setHosts(db, "ada", teamId, rr, { ...rrHosts(["cy"]), now: 1_000_000 });
+    await setHosts(db, "ada", teamId, rr, { ...rrHosts(["cy", "dee"]), now: 2_000_000 });
+    const rows = await db.select().from(eventTypeHost).where(eq(eventTypeHost.eventTypeId, rr));
+    const at = Object.fromEntries(rows.map((r) => [r.userId, r.addedAt.getTime()]));
+    expect(at).toEqual({ cy: 1_000_000, dee: 2_000_000 });
   });
 });

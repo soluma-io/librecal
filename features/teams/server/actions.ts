@@ -215,7 +215,7 @@ export async function saveHostsAction(teamId: string, id: string, _prev: ActionS
   const user = await requireUser();
   const parsed = parsePayload(formData, hostsSchema);
   if (!parsed.ok) return parsed.state;
-  const state = await run(() => setHosts(getDb(), user.id, teamId, id, parsed.data), "Hosts saved.");
+  const state = await run(() => setHosts(getDb(), user.id, teamId, id, { ...parsed.data, now: Date.now() }), "Hosts saved.");
   invalidatePublicContext();
   revalidatePath(`${teamPath(teamId)}/event-types/${id}`);
   return state;
