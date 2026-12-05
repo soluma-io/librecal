@@ -20,6 +20,12 @@ async function setupHost(page: Page) {
   return { hostEmail, username };
 }
 
+/** Opens one of the editor's sections, as a user would from the section list. */
+async function openSection(page: Page, name: string) {
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name }).click();
+  await expect(page).toHaveURL(/section=/);
+}
+
 async function save(page: Page) {
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Event type saved.")).toBeVisible();
@@ -28,12 +34,15 @@ async function save(page: Page) {
 test("questions, prefill and confirmation through the signed email link", async ({ page, browser }) => {
   const { hostEmail, username } = await setupHost(page);
   // New event types come with the 24-hour reminder (NTF-006).
+  await openSection(page, "Workflows");
   await expect(page.getByText("24-hour reminder")).toBeVisible();
 
+  await openSection(page, "Booking questions");
   await page.getByRole("button", { name: "Add question" }).click();
   await page.getByLabel("Question", { exact: true }).fill("Company");
   await page.getByLabel("Identifier").fill("company");
   await page.getByLabel("Required").check();
+  await openSection(page, "Advanced");
   await page.getByLabel("Requires confirmation").check();
   await save(page);
   await expectAccessible(page);
@@ -74,6 +83,7 @@ test("questions, prefill and confirmation through the signed email link", async 
 
 test("seats: a second booker joins the same time and sees the seats left", async ({ page, browser }) => {
   const { username } = await setupHost(page);
+  await openSection(page, "Advanced");
   await page.getByLabel("Seats per time slot").fill("2");
   await save(page);
 

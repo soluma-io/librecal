@@ -77,7 +77,7 @@ export function HostsPanel({
       <PayloadForm action={action} payload={{ hosts, roundRobinWindowDays: rrWindow, assignAll }} submitLabel="Save hosts">
         {(errors) => (
           <>
-            <div className="flex items-start gap-3 rounded-md border border-border p-3">
+            <div className="flex items-start gap-3 rounded-lg border border-border bg-card p-3">
               <Switch id="assign-all" checked={assignAll} onCheckedChange={switchAssignAll} aria-describedby="assign-all-hint" />
               <div className="flex flex-col gap-0.5">
                 <Label htmlFor="assign-all">Assign all team members</Label>
@@ -94,7 +94,7 @@ export function HostsPanel({
                 return (
                   <li
                     key={m.userId}
-                    className="flex flex-wrap items-center gap-3 rounded-md border border-border p-2 text-sm"
+                    className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-2 text-sm"
                   >
                     <Field orientation="horizontal" className="w-auto min-w-40 flex-1">
                       <Checkbox
