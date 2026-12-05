@@ -149,8 +149,7 @@ function AccountRow({ row, reconnect, onConflict, onDestination }: { row: Row; r
             // One destination at a time: turning another on moves it, so the one that is on stays on.
             <Switch
               checked={cal.isDestination}
-              disabled={cal.isDestination}
-              onCheckedChange={() => onDestination(cal.id)}
+              onCheckedChange={(on) => on && onDestination(cal.id)}
               aria-label={`Add new bookings to ${cal.name}`}
             />
           ))}

@@ -94,7 +94,19 @@ function SignInForm({ tiles, hints }: { tiles: SignInTile[]; hints: { id: string
 /** `?sheet=connect`: choose how, fill that way's fields, Connect in the footer. */
 export function ConnectSheet({ how: initialHow, preset, signIn, hints }: { how: ConnectHow; preset: PresetKey; signIn: SignInTile[]; hints: { id: string; name: string; hint: string }[] }) {
   const { connected } = useConnect();
+  const router = useRouter();
   const [how, setHow] = useState<ConnectHow>(initialHow);
+  // The top bar's and rows' menus change ?how= while the sheet is open: follow the URL.
+  const [seenHow, setSeenHow] = useState<ConnectHow>(initialHow);
+  if (seenHow !== initialHow) {
+    setSeenHow(initialHow);
+    setHow(initialHow);
+  }
+  const pick = (next: ConnectHow) => {
+    setHow(next);
+    setSeenHow(next);
+    router.replace(`${CALENDARS_PATH}?sheet=connect&how=${next}`, { scroll: false });
+  };
   return (
     <ShellSheet
       icon={Calendar}
@@ -112,7 +124,7 @@ export function ConnectSheet({ how: initialHow, preset, signIn, hints }: { how: 
             variant="outline"
             spacing={0}
             value={how}
-            onValueChange={(next) => next && setHow(next as ConnectHow)}
+            onValueChange={(next) => next && pick(next as ConnectHow)}
             aria-labelledby="connect-how"
             className="w-full"
           >

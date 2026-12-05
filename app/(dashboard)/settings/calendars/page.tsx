@@ -100,7 +100,7 @@ export default async function CalendarsPage({ searchParams }: PageProps<"/settin
         )}
         {typeof params.error === "string" && (
           <Alert variant="destructive">
-            <AlertDescription>{ERRORS[params.error as string] ?? "Something went wrong."}</AlertDescription>
+            <AlertDescription>{ERRORS[params.error] ?? "Something went wrong."}</AlertDescription>
           </Alert>
         )}
         <ConnectStatus />

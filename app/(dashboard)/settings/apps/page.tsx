@@ -37,7 +37,7 @@ export default async function ConnectedAppsPage() {
             <span className="max-medium:hidden">Connected</span>
             <span className="max-medium:hidden">Last used</span>
             <span className="max-medium:hidden">Key</span>
-            <span className="max-medium:hidden">Can</span>
+            <span className="max-medium:hidden">What it may do</span>
             <span />
           </div>
           {apps.map((app) => (
@@ -47,6 +47,7 @@ export default async function ConnectedAppsPage() {
                 <span className="truncate text-xs text-muted-foreground medium:hidden">
                   Connected {when(app.createdAt)}. {app.lastUsedAt ? `Last used ${when(app.lastUsedAt)}.` : "Not used yet."}
                 </span>
+                <span className="text-xs text-muted-foreground medium:hidden">{app.scopes.map((scope) => SCOPE_LABELS[scope] ?? scope).join(", ")}</span>
               </span>
               <span className="text-xs text-muted-foreground max-medium:hidden">{when(app.createdAt)}</span>
               <span className="text-xs text-muted-foreground max-medium:hidden">{app.lastUsedAt ? when(app.lastUsedAt) : "Not used yet"}</span>

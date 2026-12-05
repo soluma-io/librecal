@@ -78,7 +78,7 @@ export function CaldavForm({ id, initialPreset = "icloud", onConnected }: { id: 
         </Select>
       </FormField>
       <p className="text-xs text-muted-foreground">{CALDAV_PRESETS[preset].help}</p>
-      <form id={id} action={action} className="flex flex-col gap-3">
+      <form id={id} action={action} onSubmit={(e) => pending && e.preventDefault()} className="flex flex-col gap-3">
         <FormField label="Server URL" htmlFor="caldav-url" error={errors.serverUrl}>
           <Input id="caldav-url" name="serverUrl" type="url" required value={serverUrl} onChange={(e) => setServerUrl(e.target.value)} />
         </FormField>
@@ -98,7 +98,7 @@ export function CaldavForm({ id, initialPreset = "icloud", onConnected }: { id: 
 export function IcsFeedForm({ id, onConnected }: { id: string; onConnected?: OnConnected }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(notifying(connectIcsAction, onConnected), idle);
   return (
-    <form id={id} action={action} className="flex flex-col gap-3">
+    <form id={id} action={action} onSubmit={(e) => pending && e.preventDefault()} className="flex flex-col gap-3">
       <FormField label="Calendar feed URL (.ics)" htmlFor="ics-url" error={state.fieldErrors?.url} hint="Read-only: its events block your availability, nothing is written back.">
         <Input id="ics-url" name="url" type="text" inputMode="url" placeholder="https://… or webcal://…" required />
       </FormField>
