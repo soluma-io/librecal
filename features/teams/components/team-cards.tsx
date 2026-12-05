@@ -8,6 +8,7 @@ import { ViewRow } from "@/components/shell/view-row";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
+import type { ActionState } from "@/lib/actions";
 import { cn } from "@/lib/cn";
 import { initials, plural, ROLE_LABELS } from "../overview";
 import { SCHEDULING_LABELS, type SchedulingType } from "../schemas";
@@ -117,7 +118,17 @@ export type TeamTypeRow = {
 
 const TYPE_ROW = "grid items-center gap-x-3 px-2 grid-cols-[minmax(0,1fr)_auto_28px] medium:grid-cols-[minmax(0,1fr)_130px_160px_60px_28px]";
 
-function TeamTypeSwitch({ teamId, row, toggle }: { teamId: string; row: TeamTypeRow; toggle: (teamId: string, id: string, enabled: boolean) => Promise<void> }) {
+function TeamTypeSwitch({
+  teamId,
+  row,
+  toggle,
+  onError,
+}: {
+  teamId: string;
+  row: TeamTypeRow;
+  toggle: (teamId: string, id: string, enabled: boolean) => Promise<ActionState>;
+  onError: (message: string | null) => void;
+}) {
   const [optimistic, setOptimistic] = useOptimistic(row.enabled);
   const [pending, startTransition] = useTransition();
   return (
@@ -129,7 +140,8 @@ function TeamTypeSwitch({ teamId, row, toggle }: { teamId: string; row: TeamType
         onCheckedChange={(checked) =>
           startTransition(async () => {
             setOptimistic(checked);
-            await toggle(teamId, row.id, checked);
+            const state = await toggle(teamId, row.id, checked);
+            onError(state.status === "error" ? state.message ?? "Couldn't change that." : null);
           })
         }
       />
@@ -152,16 +164,22 @@ export function TeamTypeRows({
   appUrl: string;
   rows: TeamTypeRow[];
   canManage: boolean;
-  toggle: (teamId: string, id: string, enabled: boolean) => Promise<void>;
+  toggle: (teamId: string, id: string, enabled: boolean) => Promise<ActionState>;
   /** The page address ending in the Embed parameter; the event type's id follows it. */
   embedBase: string;
 }) {
   const [copied, setCopied] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   if (rows.length === 0) {
     return <p className="py-8 text-center text-sm text-muted-foreground">No team event types yet.</p>;
   }
   return (
     <section aria-label="Team event types">
+      {error && (
+        <p role="alert" className="px-2 py-2 text-sm text-destructive">
+          {error}
+        </p>
+      )}
       <div aria-hidden className={cn(TYPE_ROW, "hidden h-8 border-b border-border text-xs font-medium text-muted-foreground medium:grid")}>
         <span>Name and link</span>
         <span>Kind</span>
@@ -199,7 +217,7 @@ export function TeamTypeRows({
               </div>
               <span className="col-start-2 row-start-1 flex h-7 items-center medium:col-start-auto medium:row-start-auto">
                 {canManage ? (
-                  <TeamTypeSwitch teamId={teamId} row={et} toggle={toggle} />
+                  <TeamTypeSwitch teamId={teamId} row={et} toggle={toggle} onError={setError} />
                 ) : (
                   !et.enabled && <Badge variant="chip">Off</Badge>
                 )}

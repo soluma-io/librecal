@@ -25,6 +25,8 @@ type Props = {
   children?: (errors: Partial<Record<string, string>>) => ReactNode;
   variant?: ComponentProps<typeof Button>["variant"];
   className?: string;
+  /** Extra classes for the submit button itself (e.g. an outline button in the destructive colour). */
+  buttonClassName?: string;
   /** Screen-reader name when the visible label is ambiguous (e.g. many "Remove" buttons). */
   submitAriaLabel?: string;
   /** Ask first (destructive actions): the submit button opens this dialog, which submits on confirm. */
@@ -41,6 +43,7 @@ export function PayloadForm({
   children,
   variant = "default",
   className,
+  buttonClassName,
   submitAriaLabel,
   confirm,
   formId,
@@ -62,7 +65,7 @@ export function PayloadForm({
         {formId ? null : confirm ? (
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button type="button" variant={variant} disabled={pending} aria-label={submitAriaLabel}>
+              <Button type="button" variant={variant} className={buttonClassName} disabled={pending} aria-label={submitAriaLabel}>
                 {pending && <Spinner />}
                 {pending ? "Saving…" : submitLabel}
               </Button>
@@ -81,7 +84,7 @@ export function PayloadForm({
             </AlertDialogContent>
           </AlertDialog>
         ) : (
-          <Button type="submit" variant={variant} disabled={pending} aria-label={submitAriaLabel}>
+          <Button type="submit" variant={variant} className={buttonClassName} disabled={pending} aria-label={submitAriaLabel}>
             {pending && <Spinner />}
             {pending ? "Saving…" : submitLabel}
           </Button>

@@ -196,11 +196,12 @@ export async function saveTeamEventTypeAction(teamId: string, id: string, _prev:
   return state;
 }
 
-export async function toggleTeamEventTypeAction(teamId: string, id: string, enabled: boolean): Promise<void> {
+export async function toggleTeamEventTypeAction(teamId: string, id: string, enabled: boolean): Promise<ActionState> {
   const user = await requireUser();
-  await run(() => setTeamEventTypeEnabled(getDb(), user.id, teamId, id, enabled));
+  const state = await run(() => setTeamEventTypeEnabled(getDb(), user.id, teamId, id, enabled));
   invalidatePublicContext();
   revalidatePath(teamPath(teamId));
+  return state;
 }
 
 export async function deleteTeamEventTypeAction(teamId: string, id: string, _prev: ActionState): Promise<ActionState> {

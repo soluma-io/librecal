@@ -86,7 +86,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
   ) : null;
 
   const typeRows = eventTypes.map((et) => {
-    const total = et.hosts.length + (et.otherHostCount ?? 0);
+    const total = et.hosts.length;
     const kind = et.schedulingType ?? "collective";
     return {
       id: et.id,
@@ -247,7 +247,8 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
                 action={deleteTeamAction.bind(null, id)}
                 payload={{}}
                 submitLabel="Delete team"
-                variant="destructive"
+                variant="outline"
+                buttonClassName="border-destructive/40 text-destructive hover:bg-destructive/10"
                 confirm={{
                   title: `Delete ${team.name}?`,
                   description: "The team, its event types and routing forms are removed. This can't be undone.",
