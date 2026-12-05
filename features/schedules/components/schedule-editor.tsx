@@ -112,6 +112,7 @@ export function ScheduleEditor(props: {
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               required
+              form="schedule-form"
               maxLength={100}
               aria-invalid={errors.name ? true : undefined}
               className="h-7 w-44 bg-background px-2 text-foreground"
