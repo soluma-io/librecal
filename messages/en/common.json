@@ -1,0 +1,40 @@
+{
+  "save": "Save",
+  "cancel": "Cancel",
+  "delete": "Delete",
+  "edit": "Edit",
+  "close": "Close",
+  "copy": "Copy",
+  "copied": "Copied",
+  "back": "Back",
+  "next": "Next",
+  "loading": "Loading…",
+  "search": "Search",
+  "moreActions": "More actions",
+  "moreActionsFor": "More actions for {name}",
+  "language": "Language",
+  "server": {
+    "formUnreadable": "The form could not be read. Please reload and try again.",
+    "fixFields": "Please fix the highlighted fields.",
+    "zod": {
+      "tooBigString": "Too big: expected string to have <={maximum} characters",
+      "tooBigStringExclusive": "Too big: expected string to have <{maximum} characters",
+      "tooBigArray": "Too big: expected array to have <={maximum} items",
+      "tooBigArrayExclusive": "Too big: expected array to have <{maximum} items",
+      "tooBigNumber": "Too big: expected number to be <={maximum}",
+      "tooBigNumberExclusive": "Too big: expected number to be <{maximum}",
+      "tooSmallString": "Too small: expected string to have >={minimum} characters",
+      "tooSmallStringExclusive": "Too small: expected string to have >{minimum} characters",
+      "tooSmallArray": "Too small: expected array to have >={minimum} items",
+      "tooSmallArrayExclusive": "Too small: expected array to have >{minimum} items",
+      "tooSmallNumber": "Too small: expected number to be >={minimum}",
+      "tooSmallNumberExclusive": "Too small: expected number to be >{minimum}",
+      "invalidEmail": "Invalid email address",
+      "invalidUrl": "Invalid URL",
+      "invalidOption": "Invalid option: expected one of {options}",
+      "invalidType": "Invalid input: expected {expected}, received {received}",
+      "invalidInput": "Invalid input",
+      "notMultipleOf": "Invalid number: must be a multiple of {divisor}"
+    }
+  }
+}

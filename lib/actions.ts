@@ -1,5 +1,8 @@
 import type { ZodError, ZodType } from "zod";
 
+// The messages below stay English on the wire (the REST API shares these schemas). They are cataloged in
+// `common.server` (messages/en/common.json) and translated on the client by `useServerText`.
+
 /** Standard result for form-backed server actions. */
 export type ActionState = {
   status: "idle" | "success" | "error";

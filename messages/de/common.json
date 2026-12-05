@@ -1,0 +1,40 @@
+{
+  "save": "Speichern",
+  "cancel": "Abbrechen",
+  "delete": "Löschen",
+  "edit": "Bearbeiten",
+  "close": "Schließen",
+  "copy": "Kopieren",
+  "copied": "Kopiert",
+  "back": "Zurück",
+  "next": "Weiter",
+  "loading": "Wird geladen …",
+  "search": "Suchen",
+  "moreActions": "Weitere Aktionen",
+  "moreActionsFor": "Weitere Aktionen für {name}",
+  "language": "Sprache",
+  "server": {
+    "formUnreadable": "Das Formular konnte nicht gelesen werden. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
+    "fixFields": "Bitte korrigieren Sie die markierten Felder.",
+    "zod": {
+      "tooBigString": "Zu lang: höchstens {maximum} Zeichen erlaubt",
+      "tooBigStringExclusive": "Zu lang: weniger als {maximum} Zeichen erlaubt",
+      "tooBigArray": "Zu viele Einträge: höchstens {maximum} erlaubt",
+      "tooBigArrayExclusive": "Zu viele Einträge: weniger als {maximum} erlaubt",
+      "tooBigNumber": "Zu groß: höchstens {maximum} erlaubt",
+      "tooBigNumberExclusive": "Zu groß: muss kleiner als {maximum} sein",
+      "tooSmallString": "Zu kurz: mindestens {minimum} Zeichen erforderlich",
+      "tooSmallStringExclusive": "Zu kurz: mehr als {minimum} Zeichen erforderlich",
+      "tooSmallArray": "Zu wenige Einträge: mindestens {minimum} erforderlich",
+      "tooSmallArrayExclusive": "Zu wenige Einträge: mehr als {minimum} erforderlich",
+      "tooSmallNumber": "Zu klein: mindestens {minimum} erforderlich",
+      "tooSmallNumberExclusive": "Zu klein: muss größer als {minimum} sein",
+      "invalidEmail": "Ungültige E-Mail-Adresse",
+      "invalidUrl": "Ungültige URL",
+      "invalidOption": "Ungültige Option: erwartet eine von {options}",
+      "invalidType": "Ungültige Eingabe: erwartet {expected}, erhalten {received}",
+      "invalidInput": "Ungültige Eingabe",
+      "notMultipleOf": "Ungültige Zahl: muss ein Vielfaches von {divisor} sein"
+    }
+  }
+}

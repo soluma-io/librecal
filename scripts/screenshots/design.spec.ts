@@ -101,13 +101,18 @@ const SCREENS: Screen[] = [
   { name: "login", guest: true, path: at("/login") },
 ];
 
+// DESIGN_LOCALE=de: the demo user's language is German and guests browse with a German browser.
+const GERMAN = process.env.DESIGN_LOCALE === "de";
+const BROWSER_LOCALE = GERMAN ? "de-DE" : "en-US";
+
 test("design screenshots", async ({ browser }) => {
   test.setTimeout(900_000);
   mkdirSync(OUT, { recursive: true });
   seed("--reset", EMAIL, USER);
-  const setup = await browser.newContext({ timezoneId: TZ, locale: "en-US" });
+  const setup = await browser.newContext({ timezoneId: TZ, locale: BROWSER_LOCALE });
   await signUp(await setup.newPage(), "Dana Ortiz", EMAIL);
   await execSql(`UPDATE "user" SET role = 'admin' WHERE email = $1`, [EMAIL]);
+  if (GERMAN) await execSql(`UPDATE "user" SET locale = 'de' WHERE email = $1`, [EMAIL]);
   seed(EMAIL, USER, TZ);
   execFileSync("npx", ["tsx", "--env-file=.env", "scripts/screenshots/design-seed.ts", EMAIL], { cwd: ROOT, stdio: "inherit" });
   const storageState = await setup.storageState();
@@ -120,7 +125,7 @@ test("design screenshots", async ({ browser }) => {
           deviceScaleFactor: 1,
           colorScheme,
           timezoneId: TZ,
-          locale: "en-US",
+          locale: BROWSER_LOCALE,
           storageState: screen.guest ? undefined : storageState,
         });
         const page = await context.newPage();
