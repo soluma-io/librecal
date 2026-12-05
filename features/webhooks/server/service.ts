@@ -2,6 +2,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db/client";
 import { eventType, webhook } from "@/db/schema";
+import { headerNamesIn, setDeliveryOptionsIn, type DeliveryOptionsInput } from "./options";
 import { personalOf } from "@/features/event-types/server/service";
 import type { Cipher } from "@/lib/crypto/encryption";
 import { newId } from "@/lib/ids";
@@ -91,3 +92,12 @@ export async function redeliver(deps: { db: Database; enqueue(deliveryId: string
   await resetDeliveryForRetry(deps.db, ownerId, deliveryId);
   await deps.enqueue(deliveryId);
 }
+
+/** API-014: custom headers and payload template of a personal webhook. */
+export const setWebhookOptions = (db: Database, cipher: Cipher, ownerId: string, id: string, input: DeliveryOptionsInput): Promise<void> =>
+  setDeliveryOptionsIn(db, cipher, scopeOf(ownerId), id, input);
+
+/** The names (never the values) of a personal webhook's custom headers. */
+export const webhookHeaderNames = (db: Database, cipher: Cipher, ownerId: string, id: string): Promise<string[]> => headerNamesIn(db, cipher, scopeOf(ownerId), id);
+
+export type { DeliveryOptionsInput };

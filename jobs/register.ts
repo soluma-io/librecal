@@ -11,6 +11,8 @@ import { enqueueWith } from "@/lib/jobs/enqueue";
 import { type EmailRequest, QUEUES, SCHEDULES, sealEmail } from "@/lib/jobs/queues";
 import type { EnqueueJob } from "./booking-effects";
 import { createBookingEndedHandler } from "./booking-ended";
+import { createBookingStartedHandler } from "./booking-started";
+import { createFormNoBookingHandler } from "./form-no-booking";
 import { createBookingProcessHandler } from "./booking-process";
 import { createEmailSendHandler } from "./email-send";
 import { createMaintenanceHandler } from "./maintenance";
@@ -51,6 +53,9 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
     { batchSize: 1 },
     createBookingEndedHandler({ db: deps.db, enqueueDelivery: (deliveryId) => enqueueJob("webhookDeliver", { deliveryId }, { id: deliveryId }) }),
   );
+  const enqueueDelivery = (deliveryId: string) => enqueueJob("webhookDeliver", { deliveryId }, { id: deliveryId });
+  await boss.work(QUEUES.bookingStarted.name, { batchSize: 1 }, createBookingStartedHandler({ db: deps.db, enqueueDelivery }));
+  await boss.work(QUEUES.formNoBooking.name, { batchSize: 1 }, createFormNoBookingHandler({ db: deps.db, enqueueDelivery, enqueueJob, now: Date.now }));
   await boss.work(
     QUEUES.webhookDeliver.name,
     { batchSize: 1, includeMetadata: true, localConcurrency: 4, ...polling },

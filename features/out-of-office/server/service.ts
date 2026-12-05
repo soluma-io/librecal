@@ -4,7 +4,10 @@ import type { Database, DbOrTx } from "@/db/client";
 import { membership, outOfOffice, type OutOfOfficeRow, user } from "@/db/schema";
 import { invalidateHostDisplayCache } from "@/features/bookings/server/host-data";
 import { atLeast } from "@/features/teams/server/access";
+import { emitOooCreated } from "@/features/webhooks/server/emit-ooo";
 import { newId } from "@/lib/ids";
+import { enqueue } from "@/lib/jobs/enqueue";
+import { errorSummary, logger } from "@/lib/logger";
 import { addDays, parseDate, wallToUtc } from "@/lib/availability/tz";
 import type { Interval } from "@/lib/availability/types";
 import type { OooForm } from "../schemas";
@@ -96,7 +99,13 @@ export async function listOoo(db: Database, actorId: string, subjectId: string, 
   return rows.map((r) => ({ ...r.entry, forwardToName: r.forwardToName, createdByName: r.createdByName }));
 }
 
-export async function createOoo(db: Database, actorId: string, subjectId: string, input: OooForm): Promise<string> {
+export type CreateOooDeps = { enqueueDelivery?: (deliveryId: string) => Promise<void> };
+
+const enqueueDeliveryJob = async (deliveryId: string): Promise<void> => {
+  await enqueue("webhookDeliver", { deliveryId });
+};
+
+export async function createOoo(db: Database, actorId: string, subjectId: string, input: OooForm, deps: CreateOooDeps = {}): Promise<string> {
   await requireManage(db, actorId, subjectId);
   const span = toInterval(input, await subjectZone(db, subjectId));
   await requireForwardTarget(db, subjectId, input.forwardToUserId);
@@ -115,6 +124,10 @@ export async function createOoo(db: Database, actorId: string, subjectId: string
     });
   });
   invalidateHostDisplayCache();
+  // API-014: OOO_CREATED webhooks. A failing subscriber setup must never fail the entry itself.
+  await emitOooCreated({ db, enqueue: deps.enqueueDelivery ?? enqueueDeliveryJob }, id).catch((error) =>
+    logger.error("webhook.ooo_created_failed", { oooId: id, ...errorSummary(error) }),
+  );
   return id;
 }
 

@@ -188,6 +188,12 @@ export const workflowRunPayload = z.object({
 /** Fires at a booking's end: MEETING_ENDED webhooks (API-001). */
 export const bookingEndedPayload = z.object({ bookingId: z.string().min(1).max(64), expectedEnd: z.number().int() });
 
+/** Fires at a booking's start: MEETING_STARTED webhooks (API-014). */
+export const bookingStartedPayload = z.object({ bookingId: z.string().min(1).max(64), expectedStart: z.number().int() });
+
+/** Fires after the grace period of a routing form submission that sent the visitor to an event type (API-014). */
+export const formNoBookingPayload = z.object({ responseId: z.string().min(1).max(64) });
+
 export const QUEUES = {
   emailSend: {
     name: "email.send",
@@ -220,6 +226,18 @@ export const QUEUES = {
     name: "booking.ended",
     deadLetter: "booking.ended.dead",
     schema: bookingEndedPayload,
+    options: { retryLimit: 5, retryDelay: 30, retryBackoff: true, deleteAfterSeconds: 7 * 24 * 3600 },
+  },
+  bookingStarted: {
+    name: "booking.started",
+    deadLetter: "booking.started.dead",
+    schema: bookingStartedPayload,
+    options: { retryLimit: 5, retryDelay: 30, retryBackoff: true, deleteAfterSeconds: 7 * 24 * 3600 },
+  },
+  formNoBooking: {
+    name: "form.no-booking",
+    deadLetter: "form.no-booking.dead",
+    schema: formNoBookingPayload,
     options: { retryLimit: 5, retryDelay: 30, retryBackoff: true, deleteAfterSeconds: 7 * 24 * 3600 },
   },
   maintenance: {

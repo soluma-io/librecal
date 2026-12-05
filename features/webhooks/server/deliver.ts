@@ -8,6 +8,9 @@ import type { FetchLike } from "@/lib/integrations/types";
 import { webhookDeliverPayload } from "@/lib/jobs/queues";
 import { logger } from "@/lib/logger";
 import { DELIVERY_HEADER, EVENT_HEADER, SIGNATURE_HEADER, signatureHeader, WEBHOOK_USER_AGENT } from "../signature";
+import { webhookEnvelopeSchema } from "../payload";
+import { renderPayloadTemplate } from "../template";
+import { openHeaders } from "./options";
 import { openSecret } from "./service";
 
 export const DELIVERY_TIMEOUT_MS = 10_000;
@@ -38,7 +41,7 @@ export class WebhookDeliveryError extends Error {
 
 type Attempt = { ok: true; status: number } | { ok: false; status: number | null; error: string; permanent: boolean };
 
-async function attempt(fetchFn: FetchLike, url: string, headers: Record<string, string>, body: string): Promise<Attempt> {
+async function attempt(fetchFn: FetchLike, url: string, headers: Headers, body: string): Promise<Attempt> {
   try {
     const response = await fetchFn(url, { method: "POST", headers, body });
     await response.body?.cancel().catch(() => undefined);
@@ -82,15 +85,20 @@ export function createWebhookDeliverHandler(deps: WebhookDeliverDeps) {
         continue;
       }
 
-      const body = JSON.stringify(delivery.payload);
+      // API-014: a template shapes real deliveries only; a PING always carries the plain envelope.
+      const body =
+        hook.payloadTemplate && delivery.trigger !== "PING"
+          ? renderPayloadTemplate(hook.payloadTemplate, webhookEnvelopeSchema.parse(delivery.payload))
+          : JSON.stringify(delivery.payload);
       const timestamp = Math.floor(now() / 1000);
-      const headers = {
-        "content-type": "application/json",
-        "user-agent": WEBHOOK_USER_AGENT,
-        [EVENT_HEADER]: delivery.trigger,
-        [DELIVERY_HEADER]: delivery.id,
-        [SIGNATURE_HEADER]: signatureHeader(openSecret(deps.cipher, hook.id, hook.encryptedSecret), timestamp, body),
-      };
+      // Custom headers first, then each fixed header `.set()` last: a fixed header always wins and
+      // two spellings of one name cannot both be sent. Values are never logged.
+      const headers = new Headers(openHeaders(deps.cipher, hook.id, hook.customHeadersSealed));
+      headers.set("content-type", "application/json");
+      headers.set("user-agent", WEBHOOK_USER_AGENT);
+      headers.set(EVENT_HEADER, delivery.trigger);
+      headers.set(DELIVERY_HEADER, delivery.id);
+      headers.set(SIGNATURE_HEADER, signatureHeader(openSecret(deps.cipher, hook.id, hook.encryptedSecret), timestamp, body));
       const started = now();
       const result = await attempt(fetchFn, hook.url, headers, body);
       const latencyMs = Math.max(0, Math.round(now() - started));
