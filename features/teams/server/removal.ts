@@ -24,7 +24,7 @@ import { lockMembers } from "./service";
 
 export type RemovalHooks = {
   onCancelled: (tx: Tx, row: BookingRow) => Promise<void>;
-  onReassigned: (tx: Tx, row: BookingRow) => Promise<void>;
+  onReassigned: (tx: Tx, row: BookingRow, fromUserId: string) => Promise<void>;
 };
 
 export type RemovalResult = { cancelled: number; reassigned: number };
@@ -59,7 +59,7 @@ async function dropHostPromote(tx: Tx, row: BookingRow, leaving: string, organiz
   return next;
 }
 
-async function reassignOne(tx: Tx, row: BookingRow, leaving: string, now: number, hooks: RemovalHooks): Promise<boolean> {
+async function reassignOne(tx: Tx, row: BookingRow, leaving: string, actorId: string, now: number, hooks: RemovalHooks): Promise<boolean> {
   const hosts = await tx.select().from(bookingHost).where(eq(bookingHost.bookingId, row.id));
   const others = hosts.filter((h) => h.userId !== leaving);
   if (row.organizerId !== leaving) {
@@ -71,11 +71,11 @@ async function reassignOne(tx: Tx, row: BookingRow, leaving: string, now: number
   const organizer = replacement?.userId ?? (others.length ? others[0].userId : null);
   if (!organizer) return false;
   const next = replacement
-    ? await swapOrganizer(tx, row, leaving, replacement.userId, `Reassigned after the previous host left the team. ${replacement.reason}`)
+    ? await swapOrganizer(tx, row, leaving, replacement.userId, `Reassigned after the previous host left the team. ${replacement.reason}`, { kind: "member_removed", actorId, reason: null })
     : await dropHostPromote(tx, row, leaving, organizer);
   // Pending requests just change hands: the new host finds them under "Unconfirmed" and the
   // attendee's request stands; confirmed meetings get emails and move calendars.
-  if (next.status === "accepted") await hooks.onReassigned(tx, next);
+  if (next.status === "accepted") await hooks.onReassigned(tx, next, leaving);
   return true;
 }
 
@@ -106,7 +106,7 @@ export async function removeMember(
     await lockHosts(tx, [input.userId, ...teamHosts.map((h) => h.userId)]);
     const result = { cancelled: 0, reassigned: 0 };
     for (const { booking: row } of await futureTeamBookings(tx, input.teamId, input.userId, input.now)) {
-      if (input.futureBookings === "reassign" && (await reassignOne(tx, row, input.userId, input.now, hooks))) result.reassigned += 1;
+      if (input.futureBookings === "reassign" && (await reassignOne(tx, row, input.userId, input.actorId, input.now, hooks))) result.reassigned += 1;
       else {
         await cancelOne(tx, row, input.now, hooks);
         result.cancelled += 1;
