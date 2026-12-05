@@ -1,7 +1,7 @@
 import { and, count, eq, gte, inArray } from "drizzle-orm";
 import type { Database, DbOrTx, Tx } from "@/db/client";
 import { booking, eventTypeHost, membership, user } from "@/db/schema";
-import { isSlotAvailable, selectRoundRobinHost } from "@/lib/availability";
+import { isSlotAvailable, selectRoundRobinHostLegacy } from "@/lib/availability";
 import type { HostInput, SameTypeBooking } from "@/lib/availability/types";
 import { hashToken } from "@/lib/ids";
 import { type PublicHost, toEngineEvent } from "@/features/event-types/server/service";
@@ -105,7 +105,7 @@ export async function assign(tx: Tx, input: CreateBookingInput, hosts: LoadedHos
   const candidates = pool.filter((h) => free.has(h.plan.host.id));
   if (!candidates.length) return { organizer: fixed[0].plan.host, hostIds: fixedIds, reason: null };
   const counts = await countRecentBookings(tx, et.id, candidates.map((c) => c.plan.host.id), input.now - et.roundRobinWindowDays * 24 * 60 * MIN);
-  const choice = selectRoundRobinHost(
+  const choice = selectRoundRobinHostLegacy(
     candidates.map((c) => ({ userId: c.plan.host.id, name: c.plan.host.name, weight: c.plan.weight, priority: c.plan.priority, recentBookings: counts.get(c.plan.host.id) ?? 0 })),
     et.roundRobinWindowDays,
   )!;

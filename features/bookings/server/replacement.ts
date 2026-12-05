@@ -4,7 +4,7 @@ import { booking, bookingHost, bookingReassignment, eventType, eventTypeHost, us
 import { type BookingRow, MIN } from "@/features/bookings/server/core";
 import { toEngineEvent } from "@/features/event-types/server/service";
 import { scheduleForEventType, toScheduleInput } from "@/features/schedules/server/service";
-import { isSlotAvailable, selectRoundRobinHost } from "@/lib/availability";
+import { isSlotAvailable, selectRoundRobinHostLegacy } from "@/lib/availability";
 import type { RoundRobinChoice } from "@/lib/availability/round-robin";
 import { newId } from "@/lib/ids";
 import { countRecentBookings } from "./assign";
@@ -33,7 +33,7 @@ export async function findReplacement(tx: Tx, row: BookingRow, opts: { exclude: 
   }
   if (!free.length) return null;
   const counts = await countRecentBookings(tx, et.id, free.map((f) => f.userId), now - et.roundRobinWindowDays * 24 * 60 * MIN);
-  return selectRoundRobinHost(
+  return selectRoundRobinHostLegacy(
     free.map((f) => ({ userId: f.userId, name: f.name, weight: f.weight, priority: f.priority, recentBookings: counts.get(f.userId) ?? 0 })),
     et.roundRobinWindowDays,
   );
