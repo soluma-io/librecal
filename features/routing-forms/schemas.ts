@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { attributeFilterSchema } from "@/features/attributes/schemas";
 import type { RoutingAction, RoutingAnswers, RoutingField, RoutingFieldType, RoutingOperator } from "@/db/schema/routing";
 
 /**
@@ -100,6 +101,14 @@ const ruleSchema = z.object({
   match: z.enum(["all", "any"]),
   conditions: z.array(conditionSchema).min(1, "Add at least one condition").max(MAX_CONDITIONS),
   action: actionSchema,
+  // RTE-007. No default: absent and null both mean "no host filter" and the output type matches `RoutingRule`.
+  hostFilter: z
+    .object({
+      filter: attributeFilterSchema,
+      fallback: attributeFilterSchema.nullable().default(null),
+      weightAttributeId: z.string().max(64).nullable().default(null),
+    })
+    .nullish(),
 });
 
 /** The editor payload (RTE-001…003). The owner (`teamId`) is only set when creating. */
@@ -122,6 +131,15 @@ export const routingFormSchema = z
     form.rules.forEach((rule, i) => {
       if (ruleIds.has(rule.id)) ctx.addIssue({ code: "custom", path: ["rules", i, "id"], message: "Duplicate rule" });
       ruleIds.add(rule.id);
+      if (rule.hostFilter != null) {
+        if (rule.action.kind !== "event_type") ctx.addIssue({ code: "custom", path: ["rules", i, "hostFilter"], message: "Host filters need an event type route" });
+        for (const [name, filter] of [["filter", rule.hostFilter.filter], ["fallback", rule.hostFilter.fallback]] as const) {
+          filter?.conditions.forEach((c, j) => {
+            if (c.value.kind === "field" && !keys.has(c.value.fieldKey))
+              ctx.addIssue({ code: "custom", path: ["rules", i, "hostFilter", name, "conditions", j, "value"], message: "Pick a field" });
+          });
+        }
+      }
       rule.conditions.forEach((c, j) => {
         if (!keys.has(c.field)) ctx.addIssue({ code: "custom", path: ["rules", i, "conditions", j, "field"], message: "Pick a field" });
       });

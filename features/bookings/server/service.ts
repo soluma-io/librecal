@@ -98,6 +98,8 @@ export async function getAvailableSlots(db: Database, input: SlotsRequest): Prom
 
 export type TeamSlotsRequest = Omit<SlotsRequest, "host" | "externalBusy" | "schedule"> & {
   hosts: HostPlan[];
+  /** RTE-007: the routed booker's virtual queue, so the load threshold counts as booking will. */
+  queueKey?: string | null;
   externalBusyFor?: (hostId: string) => ExternalBusyFn | undefined;
 };
 
@@ -116,7 +118,7 @@ export async function getTeamSlots(db: Database, input: TeamSlotsRequest): Promi
   let plans = input.hosts;
   const pool = plans.filter((p) => !p.fixed);
   if (input.eventType.roundRobinMaxLead !== null && pool.length) {
-    const stats = await roundRobinStats(db, input.eventType, pool.map((p) => p.host.id), input.now);
+    const stats = await roundRobinStats(db, input.eventType, pool.map((p) => p.host.id), input.now, { queueKey: input.queueKey });
     const allowed = hostsWithinMaxLead(pool, stats, input.eventType.roundRobinMaxLead);
     plans = plans.filter((p) => p.fixed || allowed.has(p.host.id));
   }

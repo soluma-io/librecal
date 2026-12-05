@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Database, DbOrTx, Tx } from "@/db/client";
-import { eventType, eventTypeHost, eventTypeHostGroup, membership, profileSettings, team, user } from "@/db/schema";
+import { eventType, eventTypeHost, eventTypeHostGroup, membership, profileSettings, routingFormResponse, team, user } from "@/db/schema";
 import { isSlotAvailable, selectRoundRobinHost, withinMaxLead } from "@/lib/availability";
 import type { HostInput, SameTypeBooking } from "@/lib/availability/types";
 import { hashToken } from "@/lib/ids";
@@ -154,7 +154,10 @@ export async function assign(tx: Tx, input: CreateBookingInput, hosts: LoadedHos
   if (!candidates.length) return { organizer: fixed[0].plan.host, hostIds: fixedIds, reason: null };
   // Counted under the lock, so two bookings cannot both slip a host past the threshold.
   const activePool = pool.filter((h) => active.has(h.plan.host.id));
-  const stats = await roundRobinStats(tx, et, activePool.map((h) => h.plan.host.id), input.now);
+  const [response] = input.routingFormResponseId
+    ? await tx.select({ queueKey: routingFormResponse.queueKey }).from(routingFormResponse).where(eq(routingFormResponse.id, input.routingFormResponseId))
+    : [];
+  const stats = await roundRobinStats(tx, et, activePool.map((h) => h.plan.host.id), input.now, { queueKey: response?.queueKey ?? null });
   if (et.roundRobinMaxLead !== null) {
     const allowed = hostsWithinMaxLead(activePool.map((h) => h.plan), stats, et.roundRobinMaxLead);
     candidates = candidates.filter((h) => allowed.has(h.plan.host.id));

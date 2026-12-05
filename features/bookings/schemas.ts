@@ -31,6 +31,8 @@ export const slotsQuerySchema = eventRefSchema
     hold: z.string().max(128).optional(),
     /** Single-use link token, for link-only event types (EVT-015). */
     link: z.string().max(128).optional(),
+    /** The routing-form response that led here; narrows a round-robin team's hosts (RTE-007). */
+    routing: z.string().max(64).optional(),
   })
   .refine((q) => q.end > q.start && q.end - q.start <= 45 * DAY, { message: "Window must be at most 45 days" });
 

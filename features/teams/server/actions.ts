@@ -223,22 +223,23 @@ export async function saveHostsAction(teamId: string, id: string, _prev: ActionS
   return state;
 }
 
-export async function saveManagedAction(teamId: string, id: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function saveManagedAction(teamId: string, id: string, _prev: ActionState, formData: FormData): Promise<ActionState & { matched?: number }> {
   const user = await requireUser();
   const parsed = parsePayload(formData, managedSchema);
   if (!parsed.ok) return parsed.state;
   let detached: string[] = [];
   let takenOver: TakenOver[] = [];
+  let matched = 0;
   const state = await run(async () => {
-    ({ detached, takenOver } = await setManaged(getDb(), user.id, teamId, id, { ...parsed.data, now: Date.now() }));
+    ({ detached, takenOver, matched } = await setManaged(getDb(), user.id, teamId, id, { ...parsed.data, now: Date.now() }));
   }, "Assignments saved.");
   if (state.status === "success") await emailTakeovers(takenOver);
   invalidatePublicContext();
   revalidatePath(`${teamPath(teamId)}/event-types/${id}`);
   if (state.status === "success" && detached.length) {
-    return { status: "success", message: `Saved. ${detached.length} member copy(ies) with upcoming bookings were kept as personal event types.` };
+    return { status: "success", message: `Saved. ${detached.length} member copy(ies) with upcoming bookings were kept as personal event types.`, matched };
   }
-  return state;
+  return state.status === "success" ? { ...state, matched } : state;
 }
 
 /** One email per member whose event type was renamed for a managed template; failures are logged, not fatal. */
