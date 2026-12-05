@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect } from "react";
 import { FormField } from "@/components/form-field";
+import { FieldRow } from "@/components/section-layout";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -50,31 +51,29 @@ function DeleteAccountForm({ email }: { email: string }) {
   );
 }
 
-/** Danger-zone row: explains the consequences and opens the confirmation dialog. */
+/** The account's deletion: what it does, and the button that opens the typed-email confirmation. */
 export function DeleteAccount({ email }: { email: string }) {
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-destructive-border bg-card p-3 medium:flex-row medium:items-center">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-sm font-medium">Delete account</span>
-        <span className="text-xs text-muted-foreground">Cancels upcoming bookings, notifies invitees and removes your booking page.</span>
+    <FieldRow label="Delete your account" hint="Cancels upcoming bookings, notifies invitees and removes your booking page. This can't be undone.">
+      <div className="medium:pt-0.5">
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button type="button" className={dangerButtonClass}>
+              Delete account…
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete your account?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This cancels your upcoming bookings (invitees are notified) and permanently deletes your account, schedules, event types
+                and bookings. This cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <DeleteAccountForm email={email} />
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
-      <AlertDialog>
-        <AlertDialogTrigger asChild>
-          <Button type="button" className={dangerButtonClass}>
-            Delete account…
-          </Button>
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete your account?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This cancels your upcoming bookings (invitees are notified) and permanently deletes your account, schedules, event types
-              and bookings. This cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <DeleteAccountForm email={email} />
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+    </FieldRow>
   );
 }

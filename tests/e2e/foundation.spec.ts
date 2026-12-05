@@ -54,10 +54,14 @@ test("sign up → verify email → dashboard → save settings → sign out → 
   await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("menuitem", { name: "Settings" }).click();
   const username = `erin${Date.now()}`;
+  // One section at a time: a change in each is saved together.
+  const sections = page.getByRole("navigation", { name: "Settings sections" });
   await page.getByLabel("Username").fill(username);
+  await sections.getByRole("link", { name: "Region and time" }).click();
   await pickOption(page, page.getByLabel("Time zone"), "Europe/Istanbul");
   await pickOption(page, page.getByLabel("Week starts on"), "Sunday");
   await page.getByRole("radio", { name: "12-hour" }).check();
+  await sections.getByRole("link", { name: "Appearance" }).click();
   await page.getByRole("radio", { name: "Dark", exact: true }).check();
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Settings saved." })).toBeVisible();
@@ -66,7 +70,7 @@ test("sign up → verify email → dashboard → save settings → sign out → 
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
   await expect(page.locator("html")).toHaveClass(/dark/);
 
-  await page.reload();
+  await page.goto("/settings/profile");
   await expect(page.getByLabel("Username")).toHaveValue(username);
   await expect(page.locator('input[name="timeZone"]')).toHaveValue("Europe/Istanbul");
 

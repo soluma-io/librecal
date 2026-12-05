@@ -132,6 +132,8 @@ export async function configureProfile(page: Page, username: string, timeZone: s
   await page.goto("/settings/profile");
   await waitForHydration(page);
   await page.getByLabel("Username").fill(username);
+  // Settings show one section at a time; the time zone is under "Region and time".
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "Region and time" }).click();
   await pickOption(page, page.getByLabel("Time zone"), timeZone.replaceAll("_", " "));
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Settings saved." })).toBeVisible();
