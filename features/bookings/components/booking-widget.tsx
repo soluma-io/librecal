@@ -8,7 +8,7 @@ import { addDays, formatDate, type LocalDate, localDateOf, parseDate } from "@/l
 import { cn } from "@/lib/cn";
 import { emitEmbed, watchDimensions } from "@/lib/embed/bridge";
 import { withLayoutParam } from "@/lib/embed/booking-link";
-import { formatWeekdayDate, prefers12Hour } from "@/lib/format";
+import { formatDuration, formatWeekdayDate, prefers12Hour } from "@/lib/format";
 import { holdSlotAction } from "../server/public-actions";
 import { BookerPreferences } from "./booker-preferences";
 import {
@@ -90,7 +90,11 @@ export function BookingWidget(props: BookingWidgetProps) {
   const [timeZone, setTimeZone] = useState("UTC");
   const [tzInput, setTzInput] = useState("UTC");
   const [hour12, setHour12] = useState(false);
-  const [duration, setDuration] = useState(props.initialDuration && props.durations.includes(props.initialDuration) ? props.initialDuration : props.durations[0]);
+  const [duration, setDuration] = useState(
+    props.initialDuration && props.durations.includes(props.initialDuration)
+      ? props.initialDuration
+      : props.durations[0],
+  );
   const [layout, setLayout] = useState<BookingLayout>(props.initialLayout ?? "month");
   const [month, setMonth] = useState<Month | null>(null);
   /** First day of the visible week (week layout). */
@@ -127,7 +131,8 @@ export function BookingWidget(props: BookingWidgetProps) {
     setNowMs(now);
     const today = localDateOf(now, tz);
     // A `slot=` link opens the slot's day in the booker's zone; it wins over `date=`.
-    const initial = props.initialSlot !== undefined ? localDateOf(props.initialSlot, tz) : parseInitialDate(props.initialDate);
+    const initial =
+      props.initialSlot !== undefined ? localDateOf(props.initialSlot, tz) : parseInitialDate(props.initialDate);
     const opening = initial ?? parseInitialDate(props.initialMonth && `${props.initialMonth}-01`);
     const target = opening && opening.year * 12 + opening.month >= today.year * 12 + today.month ? opening : today;
     setMonth(monthOf(target));
@@ -146,7 +151,10 @@ export function BookingWidget(props: BookingWidgetProps) {
   const prefs = useMemo(() => ({ locale, timeZone, hour12 }), [locale, timeZone, hour12]);
   const timeZones = useMemo(() => (ready ? Intl.supportedValuesOf("timeZone") : []), [ready]);
 
-  const range = useMemo(() => (shown === "week" ? week && weekRange(week) : month && monthRange(month)), [shown, week, month]);
+  const range = useMemo(
+    () => (shown === "week" ? week && weekRange(week) : month && monthRange(month)),
+    [shown, week, month],
+  );
   const requestKey = range ? `${rangeKey(range)}|${timeZone}|${duration}` : null;
 
   const load = useCallback(async () => {
@@ -204,7 +212,15 @@ export function BookingWidget(props: BookingWidgetProps) {
       setSlotNotice(null);
       emitEmbed("slotSelected", { start: slot.start, end: slot.end });
       try {
-        const held = await holdSlotAction({ username: form.username, ...(form.team && { team: form.team }), slug: form.slug, start: slot.start, duration, holdToken: holdToken.current, link: form.link });
+        const held = await holdSlotAction({
+          username: form.username,
+          ...(form.team && { team: form.team }),
+          slug: form.slug,
+          start: slot.start,
+          duration,
+          holdToken: holdToken.current,
+          link: form.link,
+        });
         if (!held.ok) {
           setSelectedSlot(null);
           setLoadError(held.message);
@@ -263,7 +279,8 @@ export function BookingWidget(props: BookingWidgetProps) {
   if (!ready || !month || !week || !range) {
     return (
       <div className="@container/booker">
-        <div className="grid gap-0 @3xl/booker:grid-cols-[260px_1fr]">
+        <div className="h-[3px] bg-accent-gradient @3xl/booker:hidden" aria-hidden />
+        <div className="grid gap-0 @3xl/booker:grid-cols-[280px_minmax(0,1fr)]">
           {details}
           <div className="p-4 @lg/booker:p-6" aria-busy="true">
             <span className="sr-only">Loading availability…</span>
@@ -318,84 +335,90 @@ export function BookingWidget(props: BookingWidgetProps) {
     // Layout follows the booker's own width (container queries), not the window's: in a popup or a
     // narrow host column the window can be wide while the booker is not.
     <div className="@container/booker">
-      <div className={cn("grid gap-0", !stacked && "@3xl/booker:grid-cols-[260px_1fr]")}>
+      <div className="h-[3px] bg-accent-gradient @3xl/booker:hidden" aria-hidden />
+      <div className={cn("grid gap-0", !stacked && "@3xl/booker:grid-cols-[280px_minmax(0,1fr)]")}>
         {details}
-        <div className="@container/panel min-w-0 p-4 @lg/booker:p-6">
+        <div className="@container/panel min-w-0">
           {selectedSlot ? (
-            <BookingForm
-              config={form}
-              slot={selectedSlot}
-              duration={duration}
-              prefs={prefs}
-              tokens={() => ({ hold: holdToken.current, idempotencyKey: idempotencyKey.current })}
-              onBack={() => setSelectedSlot(null)}
-              onTaken={() => {
-                setSelectedSlot(null);
-                void load();
-              }}
-            />
+            <div className="p-4 @lg/booker:p-6">
+              <BookingForm
+                config={form}
+                slot={selectedSlot}
+                duration={duration}
+                prefs={prefs}
+                tokens={() => ({ hold: holdToken.current, idempotencyKey: idempotencyKey.current })}
+                onBack={() => setSelectedSlot(null)}
+                onTaken={() => {
+                  setSelectedSlot(null);
+                  void load();
+                }}
+              />
+            </div>
           ) : (
             <>
-              {!narrow && (
-                <div className="mb-4 flex justify-end">
-                  <LayoutSwitcher value={layout} onChange={changeLayout} />
-                </div>
-              )}
-              {slotNotice !== null && (
-                <Alert className="mb-4">
-                  <AlertDescription>That time is no longer available — pick another time on {formatWeekdayDate(slotNotice, prefs)}.</AlertDescription>
-                </Alert>
-              )}
-              {shown === "week" ? (
-                <WeekCalendar
-                  week={week}
-                  firstWeek={startOfWeek(today, hostWeekStart)}
-                  prefs={prefs}
-                  byDate={byDate}
-                  selectedDate={selectedDate}
-                  busy={busy}
-                  loading={loading}
-                  loadError={loadError}
-                  seated={props.seated}
-                  preferences={preferences}
-                  onChangeWeek={(delta) => {
-                    setWeek(addDays(week, 7 * delta));
-                    setSlotNotice(null);
-                  }}
-                  onChooseSlot={(slot) => {
-                    emitEmbed("dateSelected", { date: formatDate(localDateOf(slot.start, timeZone)) });
-                    void chooseSlot(slot);
-                  }}
-                />
-              ) : (
-                <MonthCalendar
-                  month={month}
-                  today={today}
-                  weekStart={browserWeekStart(locale)}
-                  prefs={prefs}
-                  byDate={byDate}
-                  selectedDate={selectedDate}
-                  busy={busy}
-                  loading={loading}
-                  loadError={loadError}
-                  empty={slots.length === 0}
-                  seated={props.seated}
-                  stacked={shown === "column"}
-                  nowMs={nowMs}
-                  preferences={preferences}
-                  onChangeMonth={(delta) => {
-                    setMonth(shiftMonth(month, delta));
-                    setSelectedDate(null);
-                    setSlotNotice(null);
-                  }}
-                  onSelectDate={(key) => {
-                    setSelectedDate(key);
-                    setSlotNotice(null);
-                    emitEmbed("dateSelected", { date: key });
-                  }}
-                  onChooseSlot={(slot) => void chooseSlot(slot)}
-                />
-              )}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-3 @lg/booker:px-6 @xl/panel:flex-nowrap">
+                <h2 className="text-sm font-semibold">Pick a day and time</h2>
+                <span className="flex-1 text-sm text-muted-foreground">{props.durations.length > 1 && formatDuration(duration, prefs.locale)}</span>
+                {!narrow && <LayoutSwitcher value={layout} onChange={changeLayout} />}
+              </div>
+              <div className="p-4 @lg/booker:p-6">
+                {preferences}
+                {slotNotice !== null && (
+                  <Alert className="mb-4">
+                    <AlertDescription>
+                      That time is no longer available — pick another time on {formatWeekdayDate(slotNotice, prefs)}.
+                    </AlertDescription>
+                  </Alert>
+                )}
+                {shown === "week" ? (
+                  <WeekCalendar
+                    week={week}
+                    firstWeek={startOfWeek(today, hostWeekStart)}
+                    prefs={prefs}
+                    byDate={byDate}
+                    selectedDate={selectedDate}
+                    busy={busy}
+                    loading={loading}
+                    loadError={loadError}
+                    seated={props.seated}
+                    onChangeWeek={(delta) => {
+                      setWeek(addDays(week, 7 * delta));
+                      setSlotNotice(null);
+                    }}
+                    onChooseSlot={(slot) => {
+                      emitEmbed("dateSelected", { date: formatDate(localDateOf(slot.start, timeZone)) });
+                      void chooseSlot(slot);
+                    }}
+                  />
+                ) : (
+                  <MonthCalendar
+                    month={month}
+                    today={today}
+                    weekStart={browserWeekStart(locale)}
+                    prefs={prefs}
+                    byDate={byDate}
+                    selectedDate={selectedDate}
+                    busy={busy}
+                    loading={loading}
+                    loadError={loadError}
+                    empty={slots.length === 0}
+                    seated={props.seated}
+                    stacked={shown === "column"}
+                    nowMs={nowMs}
+                    onChangeMonth={(delta) => {
+                      setMonth(shiftMonth(month, delta));
+                      setSelectedDate(null);
+                      setSlotNotice(null);
+                    }}
+                    onSelectDate={(key) => {
+                      setSelectedDate(key);
+                      setSlotNotice(null);
+                      emitEmbed("dateSelected", { date: key });
+                    }}
+                    onChooseSlot={(slot) => void chooseSlot(slot)}
+                  />
+                )}
+              </div>
             </>
           )}
         </div>

@@ -10,7 +10,12 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Question } from "@/features/event-types/schemas";
 import type { Answer } from "../responses";
 
-type Props = { question: Question; value: Answer | undefined; error?: string; onChange: (value: Answer | undefined) => void };
+type Props = {
+  question: Question;
+  value: Answer | undefined;
+  error?: string;
+  onChange: (value: Answer | undefined) => void;
+};
 
 /** Radix SelectItem values must be non-empty; this stands for "no answer". */
 const NONE = "__none";
@@ -76,7 +81,9 @@ export function QuestionField({ question: q, value, error, onChange }: Props) {
             <Checkbox
               id={`${id}-${i}`}
               checked={list.includes(option)}
-              onCheckedChange={(checked) => onChange(checked === true ? [...list, option] : list.filter((o) => o !== option))}
+              onCheckedChange={(checked) =>
+                onChange(checked === true ? [...list, option] : list.filter((o) => o !== option))
+              }
             />
             <FieldLabel htmlFor={`${id}-${i}`} className="font-normal">
               {option}
@@ -95,7 +102,7 @@ export function QuestionField({ question: q, value, error, onChange }: Props) {
       {q.type === "long_text" ? (
         <Textarea
           id={id}
-          className="min-h-20"
+          className="min-h-20 rounded-lg"
           maxLength={5000}
           required={q.required}
           placeholder={q.placeholder ?? undefined}
@@ -106,7 +113,12 @@ export function QuestionField({ question: q, value, error, onChange }: Props) {
         />
       ) : q.type === "select" ? (
         <Select required={q.required} value={str} onValueChange={(v) => onChange(v === NONE ? undefined : v)}>
-          <SelectTrigger id={id} className="w-full" aria-invalid={error ? true : undefined} aria-describedby={describedBy}>
+          <SelectTrigger
+            id={id}
+            className="h-9 w-full rounded-lg"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={describedBy}
+          >
             <SelectValue placeholder={q.placeholder ?? "Choose…"} />
           </SelectTrigger>
           <SelectContent>
@@ -121,7 +133,18 @@ export function QuestionField({ question: q, value, error, onChange }: Props) {
       ) : (
         <Input
           id={id}
-          type={q.type === "number" ? "number" : q.type === "email" ? "email" : q.type === "phone" ? "tel" : q.type === "url" ? "url" : "text"}
+          className="h-9 rounded-lg"
+          type={
+            q.type === "number"
+              ? "number"
+              : q.type === "email"
+                ? "email"
+                : q.type === "phone"
+                  ? "tel"
+                  : q.type === "url"
+                    ? "url"
+                    : "text"
+          }
           required={q.required}
           placeholder={q.placeholder ?? undefined}
           maxLength={q.type === "short_text" ? 500 : undefined}

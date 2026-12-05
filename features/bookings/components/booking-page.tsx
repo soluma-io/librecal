@@ -1,4 +1,6 @@
 import { eq } from "drizzle-orm";
+import { ChevronLeft } from "lucide-react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { type Database, getDb } from "@/db/client";
@@ -49,10 +51,17 @@ export async function BookingPageView({ target, query }: { target: BookingTarget
     const active = manage && ["accepted", "pending"].includes(manage.booking.status);
     const movable = !eventType.disableRescheduling && !manage?.booking.recurringSeriesId;
     if (manage?.canManage && active && movable && manage.booking.eventTypeId === eventType.id && primary) {
-      rescheduleProps = { uid: reschedule, token, name: primary.name, email: primary.email, previousStart: manage.booking.startAt.getTime() };
+      rescheduleProps = {
+        uid: reschedule,
+        token,
+        name: primary.name,
+        email: primary.email,
+        previousStart: manage.booking.startAt.getTime(),
+      };
     }
   }
-  if (eventType.linkOnly && !rescheduleProps && !(await isUsablePrivateLink(db, eventType.id, link, requestTime()))) notFound();
+  if (eventType.linkOnly && !rescheduleProps && !(await isUsablePrivateLink(db, eventType.id, link, requestTime())))
+    notFound();
 
   const embed = parseEmbedOptions(query);
   const linkParams = parseBookingLinkParams(query);
@@ -63,48 +72,79 @@ export async function BookingPageView({ target, query }: { target: BookingTarget
   const brand = brandStyle(brandColor);
 
   return (
-    <main className={cn("mx-auto flex w-full flex-1 flex-col", embed ? "max-w-5xl bg-background p-0 text-foreground" : "max-w-5xl px-3 py-3 sm:px-4 sm:py-10", theme)} style={brand}>
-      {/* overflow-clip, not the card's overflow-hidden: it still rounds the corners but creates no
-          scroll container, so the form's sticky confirm button sticks to the screen on phones. */}
-      <Card className={cn("gap-0 overflow-clip py-0", embed ? "rounded-none border-0 shadow-none ring-0" : "shadow-sm")}>
-        <BookingWidget
-          title={eventType.title}
-          hostName={target.displayName}
-          description={eventType.description}
-          durations={durationsOf(eventType)}
-          seated={eventType.seatsPerSlot !== null}
-          lockTimeZone={eventType.lockTimeZone}
-          initialDuration={linkParams.duration}
-          initialDate={linkParams.date}
-          initialMonth={linkParams.month}
-          initialSlot={linkParams.slot}
-          initialLayout={linkParams.layout}
-          weekStart={weekStart}
-          hideDetails={embed?.hideDetails}
-          form={{
-            username: target.kind === "team" ? "" : target.basePath.slice(1),
-            ...(target.team && { team: target.team.slug }),
-            slug: eventType.slug,
-            ...(routing && /^[A-Za-z0-9_-]{1,64}$/.test(routing) && { routing }),
-            locations: eventType.locations.map((l) => ({ kind: l.kind, label: publicLocationLabel(l, getEnv().meetingServer?.name) })),
-            maxGuests: eventType.seatsPerSlot ? 0 : eventType.maxGuests,
-            questions: eventType.questions,
-            recurring: eventType.recurringFrequency && eventType.recurringMaxCount ? { frequency: eventType.recurringFrequency, maxCount: eventType.recurringMaxCount } : null,
-            requiresConfirmation: eventType.requiresConfirmation,
-            reschedule: rescheduleProps,
-            prefill: {
-              name: one(query.name)?.slice(0, 100),
-              email: one(query.email)?.slice(0, 254),
-              notes: one(query.notes)?.slice(0, 2000),
-              answers: prefillAnswers(eventType.questions, query),
-            },
-            utm: utmFrom(query),
-            link: eventType.linkOnly ? link : undefined,
-            embed: Boolean(embed),
-            captcha: getEnv().CAPTCHA === "altcha",
-          }}
-        />
-      </Card>
+    <main
+      className={cn(
+        "flex w-full flex-1 flex-col",
+        embed ? "bg-background text-foreground" : "bg-muted sm:px-4 sm:py-10",
+        theme,
+      )}
+      style={brand}
+    >
+      <div className={cn("mx-auto flex w-full flex-col gap-3", embed ? "max-w-5xl" : "max-w-[1000px]")}>
+        {/* Back to the host's page; a dynamic group (several hosts) has none. */}
+        {!embed && target.kind !== "group" && (
+          <Link
+            href={target.basePath}
+            className="hidden w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground sm:inline-flex"
+          >
+            <ChevronLeft className="size-4" aria-hidden /> {target.displayName}
+          </Link>
+        )}
+        {/* overflow-clip, not the card's overflow-hidden: it still rounds the corners but creates no
+            scroll container, so the form's sticky confirm button sticks to the screen on phones. */}
+        <Card
+          className={cn(
+            "gap-0 overflow-clip py-0 shadow-none ring-0",
+            embed
+              ? "rounded-none border-0"
+              : "max-sm:rounded-none max-sm:border-0 sm:rounded-xl sm:border sm:border-border",
+          )}
+        >
+          <BookingWidget
+            title={eventType.title}
+            hostName={target.displayName}
+            description={eventType.description}
+            durations={durationsOf(eventType)}
+            seated={eventType.seatsPerSlot !== null}
+            lockTimeZone={eventType.lockTimeZone}
+            initialDuration={linkParams.duration}
+            initialDate={linkParams.date}
+            initialMonth={linkParams.month}
+            initialSlot={linkParams.slot}
+            initialLayout={linkParams.layout}
+            weekStart={weekStart}
+            hideDetails={embed?.hideDetails}
+            form={{
+              username: target.kind === "team" ? "" : target.basePath.slice(1),
+              ...(target.team && { team: target.team.slug }),
+              slug: eventType.slug,
+              ...(routing && /^[A-Za-z0-9_-]{1,64}$/.test(routing) && { routing }),
+              locations: eventType.locations.map((l) => ({
+                kind: l.kind,
+                label: publicLocationLabel(l, getEnv().meetingServer?.name),
+              })),
+              maxGuests: eventType.seatsPerSlot ? 0 : eventType.maxGuests,
+              questions: eventType.questions,
+              recurring:
+                eventType.recurringFrequency && eventType.recurringMaxCount
+                  ? { frequency: eventType.recurringFrequency, maxCount: eventType.recurringMaxCount }
+                  : null,
+              requiresConfirmation: eventType.requiresConfirmation,
+              reschedule: rescheduleProps,
+              prefill: {
+                name: one(query.name)?.slice(0, 100),
+                email: one(query.email)?.slice(0, 254),
+                notes: one(query.notes)?.slice(0, 2000),
+                answers: prefillAnswers(eventType.questions, query),
+              },
+              utm: utmFrom(query),
+              link: eventType.linkOnly ? link : undefined,
+              embed: Boolean(embed),
+              captcha: getEnv().CAPTCHA === "altcha",
+            }}
+          />
+        </Card>
+      </div>
     </main>
   );
 }
