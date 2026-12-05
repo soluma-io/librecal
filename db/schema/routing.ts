@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, index, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import type { AttributeFilter } from "./attributes";
 import { user } from "./auth";
 import { team } from "./teams";
 
@@ -17,7 +18,15 @@ export type RoutingAction =
   | { kind: "event_type"; eventTypeId: string }
   | { kind: "external_url"; url: string }
   | { kind: "message"; message: string };
-export type RoutingRule = { id: string; match: "all" | "any"; conditions: RoutingCondition[]; action: RoutingAction };
+/** Which team members a routed booking may go to (ADR-0015). Old rules have none and route as before. */
+export type RouteHostFilter = { filter: AttributeFilter; fallback: AttributeFilter | null; weightAttributeId: string | null };
+export type RoutingRule = {
+  id: string;
+  match: "all" | "any";
+  conditions: RoutingCondition[];
+  action: RoutingAction;
+  hostFilter?: RouteHostFilter | null;
+};
 export type RoutingTraceStep = { ruleId: string; matched: boolean };
 export type RoutingAnswers = Record<string, string | string[] | number>;
 
@@ -59,10 +68,16 @@ export const routingFormResponse = pgTable(
     /** null = the fallback applied. */
     matchedRuleId: text("matched_rule_id"),
     action: jsonb("action").$type<RoutingAction>().notNull(),
+    /** The hosts the route's filter chose at submit time; null = no host filter applied. */
+    routedHosts: jsonb("routed_hosts").$type<{ userId: string; weight: number | null }[] | null>(),
+    usedHostFallback: boolean("used_host_fallback").notNull().default(false),
+    /** Virtual queue: route plus weighted value. */
+    queueKey: text("queue_key"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index("routing_form_response_form_idx").on(t.formId, t.createdAt),
+    index("routing_form_response_queue_idx").on(t.queueKey).where(sql`${t.queueKey} IS NOT NULL`),
     check("routing_form_response_answers_object", sql`jsonb_typeof(${t.answers}) = 'object'`),
   ],
 );

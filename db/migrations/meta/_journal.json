@@ -169,6 +169,13 @@
       "when": 1796463940260,
       "tag": "0023_team_admin_booking_form",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796477115323,
+      "tag": "0024_member_attributes",
+      "breakpoints": true
     }
   ]
 }
