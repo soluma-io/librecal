@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { Settings } from "lucide-react";
+import { type ReactNode, useActionState, useState } from "react";
 import { FormField } from "@/components/form-field";
-import { HEADER_BUTTON_CLASS, PageHeader } from "@/components/page-header";
+import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Combobox, timeZoneOptions } from "@/components/ui/combobox";
@@ -22,9 +23,17 @@ import { SettingsSection, settingsCardClass } from "./settings-section";
 const FORM_ID = "profile-settings";
 const WEEK_START_LABELS: Record<number, string> = { 0: "Sunday", 1: "Monday", 6: "Saturday" };
 const LOCALE_LABELS: Record<string, string> = { en: "English", tr: "Türkçe" };
-/** Design field height: 40px, 8px corners. */
-const FIELD_CLASS = "h-10 rounded-md";
-const fieldsCardClass = cn(settingsCardClass, "flex flex-col gap-5 p-4 md:px-6 md:py-5");
+const FIELD_CLASS = "h-8 rounded-md";
+const fieldsCardClass = cn(settingsCardClass, "flex flex-col gap-4 p-3");
+
+const SECTIONS = [
+  { id: "profile", label: "Profile" },
+  { id: "region", label: "Region and time" },
+  { id: "appearance", label: "Appearance" },
+  { id: "booking", label: "Booking" },
+  { id: "danger", label: "Delete account" },
+] as const;
+type SectionId = (typeof SECTIONS)[number]["id"];
 
 type SelectFieldProps = {
   id: string;
@@ -44,7 +53,7 @@ function SelectField({ id, label, error, defaultValue, options, invalid }: Selec
   return (
     <FormField label={label} htmlFor={id} error={error}>
       <Select key={defaultValue} name={id} defaultValue={defaultValue}>
-        <SelectTrigger id={id} className={cn("w-full data-[size=default]:h-10", FIELD_CLASS)} {...invalid}>
+        <SelectTrigger id={id} className={cn("w-full data-[size=default]:h-8", FIELD_CLASS)} {...invalid}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -65,10 +74,13 @@ type ProfileFormProps = {
   /** Public host shown before the username, e.g. "cal.example.com". */
   host: string;
   isAdmin: boolean;
+  /** The account deletion section's body; it holds its own forms, so it sits outside this one. */
+  children: ReactNode;
 };
 
 /** Page header (with the save button) and the Profile, Region, Appearance and Booking sections. */
-export function ProfileForm({ profile, timeZones, host, isAdmin }: ProfileFormProps) {
+export function ProfileForm({ profile, timeZones, host, isAdmin, children }: ProfileFormProps) {
+  const [section, setSection] = useState<SectionId>("profile");
   const [dirty, setDirty] = useState(false);
   const [timeZone, setTimeZone] = useState(profile.timeZone);
   const [timeFormat, setTimeFormat] = useState(String(profile.timeFormat));
@@ -85,39 +97,56 @@ export function ProfileForm({ profile, timeZones, host, isAdmin }: ProfileFormPr
   return (
     <>
       <PageHeader
-        title="Settings"
-        description="Your profile and how dates and times are shown to you and your invitees."
+        title={
+          <span className="flex items-center gap-2">
+            <Settings data-icon="settings" className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+            Settings
+          </span>
+        }
+        status={dirty && "Unsaved changes"}
         actions={
-          <>
-            {dirty && <span className="text-[13px] text-muted-foreground">Unsaved changes</span>}
-            <Button type="submit" form={FORM_ID} disabled={pending} className={HEADER_BUTTON_CLASS}>
-              {pending && <Spinner />}
-              {pending ? "Saving…" : "Save settings"}
-            </Button>
-          </>
+          <Button size="bar" type="submit" form={FORM_ID} disabled={pending}>
+            {pending && <Spinner />}
+            {pending ? "Saving…" : "Save settings"}
+          </Button>
         }
       />
-      {state.message && (
-        <Alert variant={state.status === "success" ? "success" : "destructive"}>
-          <AlertDescription>{state.message}</AlertDescription>
-        </Alert>
-      )}
-      <form id={FORM_ID} action={action} onChange={markDirty} className="flex flex-col gap-5 md:gap-7">
-        <SettingsSection id="profile" title="Profile" description="Shown on your booking page and in emails.">
+      <div className="grid items-start gap-4 medium:grid-cols-[200px_minmax(0,1fr)] medium:gap-8">
+        <nav aria-label="Settings sections" className="flex gap-1 overflow-x-auto medium:sticky medium:top-[calc(var(--shell-bar)+1rem)] medium:flex-col">
+          {SECTIONS.map((item) => (
+            <a
+              key={item.id}
+              href={`#${item.id}`}
+              aria-current={section === item.id ? "location" : undefined}
+              onClick={() => setSection(item.id)}
+              className="flex h-7 shrink-0 items-center rounded-md px-2 text-left text-sm whitespace-nowrap hover:bg-accent/60 aria-[current=location]:bg-accent aria-[current=location]:font-medium"
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
+        <div className="flex max-w-[720px] min-w-0 flex-col gap-4">
+          {state.message && (
+            <Alert variant={state.status === "success" ? "success" : "destructive"}>
+              <AlertDescription>{state.message}</AlertDescription>
+            </Alert>
+          )}
+      <form id={FORM_ID} action={action} onChange={markDirty} className="flex flex-col gap-4">
+        <SettingsSection stacked id="profile" title="Profile" description="Shown on your booking page and in emails.">
           <div className={fieldsCardClass}>
             <div className="flex items-center gap-4">
-              <span aria-hidden className="flex size-14 shrink-0 items-center justify-center rounded-full bg-muted text-lg font-semibold">
+              <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold">
                 {initials(profile.name)}
               </span>
               <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="truncate text-sm font-semibold">{profile.name}</span>
-                <span className="truncate text-[13px] text-muted-foreground">
+                <span className="truncate text-xs text-muted-foreground">
                   {profile.email}
                   {isAdmin && " · Instance administrator"}
                 </span>
               </div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 medium:grid-cols-2">
               <FormField label="Name" htmlFor="name" error={errors.name}>
                 <Input id="name" name="name" defaultValue={profile.name} required maxLength={100} className={FIELD_CLASS} {...invalid("name")} />
               </FormField>
@@ -142,8 +171,8 @@ export function ProfileForm({ profile, timeZones, host, isAdmin }: ProfileFormPr
           </div>
         </SettingsSection>
 
-        <SettingsSection id="region" title="Region and time" description="Your booking page opens in the invitee's own time zone; these are yours.">
-          <div className={cn(fieldsCardClass, "grid gap-4 sm:grid-cols-2")}>
+        <SettingsSection stacked id="region" title="Region and time" description="Your booking page opens in the invitee's own time zone; these are yours.">
+          <div className={cn(fieldsCardClass, "grid gap-4 medium:grid-cols-2")}>
             <FormField label="Time zone" htmlFor="timeZone" error={errors.timeZone}>
               <div className="relative">
                 <Combobox
@@ -191,20 +220,20 @@ export function ProfileForm({ profile, timeZones, host, isAdmin }: ProfileFormPr
           </div>
         </SettingsSection>
 
-        <SettingsSection id="appearance" title="Appearance" description="Only changes how the dashboard looks to you.">
+        <SettingsSection stacked id="appearance" title="Appearance" description="Only changes how the dashboard looks to you.">
           <div className={settingsCardClass}>
             <ThemeTiles defaultValue={profile.theme} onValueChange={markDirty} />
             {errors.theme && <FieldError className="px-6 pb-4">{errors.theme}</FieldError>}
           </div>
         </SettingsSection>
 
-        <SettingsSection id="booking" title="Booking" description="How others can book you.">
-          <div className={cn(settingsCardClass, "flex items-center gap-4 p-4 md:px-6 md:py-5")}>
+        <SettingsSection stacked id="booking" title="Booking" description="How others can book you.">
+          <div className={cn(settingsCardClass, "flex items-center gap-4 p-3")}>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <label htmlFor="allowDynamicGroup" className="text-sm font-medium">
                 Allow group bookings with you
               </label>
-              <span id="allowDynamicGroup-hint" className="text-[13px] text-muted-foreground">
+              <span id="allowDynamicGroup-hint" className="text-xs text-muted-foreground">
                 Teammates can be booked together with you, e.g. {host}/{profile.username ?? "you"}+teammate, on your default schedule.
               </span>
             </div>
@@ -219,6 +248,11 @@ export function ProfileForm({ profile, timeZones, host, isAdmin }: ProfileFormPr
           </div>
         </SettingsSection>
       </form>
+          <SettingsSection stacked id="danger" title="Delete account" description="This can't be undone." danger>
+            {children}
+          </SettingsSection>
+        </div>
+      </div>
     </>
   );
 }

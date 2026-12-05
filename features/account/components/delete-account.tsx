@@ -19,7 +19,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { type ActionState, idle } from "@/lib/actions";
 import { deleteAccountAction } from "../server/actions";
 
-const dangerButtonClass = "h-10 rounded-md bg-destructive-soft px-3.5 text-destructive hover:bg-destructive-soft/80";
+const dangerButtonClass = "h-8 rounded-md bg-destructive-soft px-3 text-destructive hover:bg-destructive-soft/80";
 
 /** The typed-email confirmation form (inside the dialog). */
 function DeleteAccountForm({ email }: { email: string }) {
@@ -32,7 +32,7 @@ function DeleteAccountForm({ email }: { email: string }) {
   return (
     <form action={action} className="flex flex-col gap-4">
       <FormField label={`Type ${email} to confirm`} htmlFor="confirm" error={state.fieldErrors?.confirm}>
-        <Input id="confirm" name="confirm" autoComplete="off" className="h-10 rounded-md" />
+        <Input id="confirm" name="confirm" autoComplete="off" className="h-8 rounded-md" />
       </FormField>
       {state.status === "error" && !state.fieldErrors && (
         <Alert variant="destructive">
@@ -40,7 +40,7 @@ function DeleteAccountForm({ email }: { email: string }) {
         </Alert>
       )}
       <AlertDialogFooter>
-        <AlertDialogCancel className="h-10 rounded-md">Cancel</AlertDialogCancel>
+        <AlertDialogCancel className="h-8 rounded-md">Cancel</AlertDialogCancel>
         <Button type="submit" disabled={pending} className={dangerButtonClass}>
           {pending && <Spinner />}
           {pending ? "Deleting…" : "Delete my account"}
@@ -53,10 +53,10 @@ function DeleteAccountForm({ email }: { email: string }) {
 /** Danger-zone row: explains the consequences and opens the confirmation dialog. */
 export function DeleteAccount({ email }: { email: string }) {
   return (
-    <div className="flex flex-col gap-4 rounded-[12px] border border-destructive-border bg-card p-4 sm:flex-row sm:items-center md:px-6 md:py-5">
+    <div className="flex flex-col gap-3 rounded-lg border border-destructive-border bg-card p-3 medium:flex-row medium:items-center">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-sm font-medium">Delete account</span>
-        <span className="text-[13px] text-muted-foreground">Cancels upcoming bookings, notifies invitees and removes your booking page.</span>
+        <span className="text-xs text-muted-foreground">Cancels upcoming bookings, notifies invitees and removes your booking page.</span>
       </div>
       <AlertDialog>
         <AlertDialogTrigger asChild>

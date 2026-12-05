@@ -2,7 +2,7 @@
 
 import { createContext, type ReactNode, useActionState, useContext, useState } from "react";
 import { FormField } from "@/components/form-field";
-import { HEADER_BUTTON_CLASS, PageHeader } from "@/components/page-header";
+import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import type { NavIcon } from "@/features/dashboard/nav";
 import { settingsCardClass } from "@/features/settings/components/settings-section";
 import { type ActionState, idle } from "@/lib/actions";
 import { cn } from "@/lib/cn";
@@ -20,8 +21,8 @@ type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 const ErrorsContext = createContext<Partial<Record<string, string>>>({});
 const DirtyContext = createContext<() => void>(() => {});
 
-export const FIELD_CLASS = "h-10 rounded-md";
-export const fieldsCardClass = cn(settingsCardClass, "flex flex-col gap-5 p-4 md:px-6 md:py-5");
+export const FIELD_CLASS = "h-8 rounded-md";
+export const fieldsCardClass = cn(settingsCardClass, "flex flex-col gap-4 p-3");
 
 function useField(name: string) {
   const error = useContext(ErrorsContext)[name];
@@ -31,20 +32,20 @@ function useField(name: string) {
 }
 
 /**
- * Page header with the save button, the result message and the form for one admin settings page.
+ * Top bar (the page's panel item, Save at its end), the result message and the form for one admin settings page.
  * Field errors reach the fields below through context; the form keeps what was typed when a
  * save fails (submitWithoutReset).
  */
 export function AdminForm({
   id,
+  icon,
   title,
-  description,
   action,
   children,
 }: {
   id: string;
+  icon: NavIcon;
   title: string;
-  description: string;
   action: Action;
   children: ReactNode;
 }) {
@@ -58,20 +59,18 @@ export function AdminForm({
   return (
     <>
       <PageHeader
+        icon={icon}
         title={title}
-        description={description}
+        status={dirty && "Unsaved changes"}
         actions={
-          <>
-            {dirty && <span className="text-[13px] text-muted-foreground">Unsaved changes</span>}
-            <Button type="submit" form={id} disabled={pending} className={HEADER_BUTTON_CLASS}>
-              {pending && <Spinner />}
-              {pending ? "Saving…" : "Save changes"}
-            </Button>
-          </>
+          <Button size="bar" type="submit" form={id} disabled={pending}>
+            {pending && <Spinner />}
+            {pending ? "Saving…" : "Save changes"}
+          </Button>
         }
       />
       {state.message && (
-        <Alert variant={state.status === "success" ? "success" : "destructive"}>
+        <Alert variant={state.status === "success" ? "success" : "destructive"} className="max-w-[46rem]">
           <AlertDescription>{state.message}</AlertDescription>
         </Alert>
       )}
@@ -80,7 +79,7 @@ export function AdminForm({
         action={dispatch}
         onSubmit={submitWithoutReset(dispatch)}
         onChange={() => setDirty(true)}
-        className="flex flex-col gap-5 md:gap-7"
+        className="flex max-w-[46rem] flex-col gap-4"
       >
         <ErrorsContext.Provider value={state.fieldErrors ?? {}}>
           <DirtyContext.Provider value={() => setDirty(true)}>{children}</DirtyContext.Provider>
@@ -139,7 +138,7 @@ export function SwitchField({
         <label htmlFor={name} className="text-sm font-medium">
           {label}
         </label>
-        <span id={`${name}-hint`} className="text-[13px] text-muted-foreground">
+        <span id={`${name}-hint`} className="text-xs text-muted-foreground">
           {hint}
         </span>
       </div>
@@ -187,7 +186,7 @@ export function SelectField({
           markDirty();
         }}
       >
-        <SelectTrigger id={name} className={cn("w-full data-[size=default]:h-10", FIELD_CLASS)} {...invalid}>
+        <SelectTrigger id={name} className={cn("w-full data-[size=default]:h-8", FIELD_CLASS)} {...invalid}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -237,7 +236,7 @@ export function ColorField({
           aria-label={`${label} picker`}
           value={valid ? value.toLowerCase() : placeholder}
           onChange={(e) => update(e.target.value)}
-          className="h-10 w-12 shrink-0 cursor-pointer rounded-md border border-input bg-background p-1"
+          className="h-8 w-10 shrink-0 cursor-pointer rounded-md border border-input bg-background p-1"
         />
         <Input
           id={name}
@@ -251,7 +250,7 @@ export function ColorField({
           {...invalid}
         />
         {value && (
-          <Button type="button" variant="ghost" className="h-10 shrink-0" onClick={() => update("")}>
+          <Button type="button" variant="ghost" className="h-8 shrink-0" onClick={() => update("")}>
             Reset
           </Button>
         )}

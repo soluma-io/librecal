@@ -20,7 +20,7 @@ type Props = {
 
 export function PlatformForm({ settings, envSignupMode, providers, timeZones }: Props) {
   return (
-    <AdminForm id="platform-settings" title="Platform" description="Who can join, what visitors read first, and defaults for new accounts." action={savePlatformAction}>
+    <AdminForm id="platform-settings" icon="platform" title="Platform" action={savePlatformAction}>
       <SettingsSection id="signup" title="Sign-ups" description="The first account always becomes the administrator, whatever the mode.">
         <div className={fieldsCardClass}>
           <SelectField
@@ -62,7 +62,7 @@ export function PlatformForm({ settings, envSignupMode, providers, timeZones }: 
       </SettingsSection>
 
       <SettingsSection id="defaults" title="New account defaults" description="Applied when an account is created; people can change them in their settings.">
-        <div className={cn(fieldsCardClass, "grid gap-4 sm:grid-cols-3")}>
+        <div className={cn(fieldsCardClass, "grid gap-4 medium:grid-cols-3")}>
           <FormField label="Time zone" htmlFor="defaultTimeZone">
             <Combobox
               id="defaultTimeZone"

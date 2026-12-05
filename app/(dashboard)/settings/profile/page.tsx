@@ -4,7 +4,6 @@ import { PAGE_CLASS } from "@/components/page-header";
 import { getDb } from "@/db/client";
 import { DeleteAccount } from "@/features/account/components/delete-account";
 import { ProfileForm } from "@/features/settings/components/profile-form";
-import { SettingsSection } from "@/features/settings/components/settings-section";
 import { listTimeZones } from "@/features/settings/schemas";
 import { getProfile } from "@/features/settings/server/service";
 import { requireUser } from "@/lib/auth/session";
@@ -20,10 +19,9 @@ export default async function ProfileSettingsPage() {
 
   return (
     <div className={PAGE_CLASS}>
-      <ProfileForm profile={profile} timeZones={listTimeZones()} host={host} isAdmin={user.role === "admin"} />
-      <SettingsSection id="danger" title="Danger zone" description="This can't be undone." danger>
+      <ProfileForm profile={profile} timeZones={listTimeZones()} host={host} isAdmin={user.role === "admin"}>
         <DeleteAccount email={profile.email} />
-      </SettingsSection>
+      </ProfileForm>
     </div>
   );
 }

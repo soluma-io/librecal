@@ -15,6 +15,7 @@ export default async function BrandingPage() {
   return (
     <>
       <BrandingForm settings={settings} sourceUrl={getEnv().SOURCE_URL} />
+      <div className="max-w-[46rem]">
       <AssetUploads
         slots={[
           { kind: "logo", label: "Logo", hint: "Replaces the icon and name in headers, fitted into 30px tall by 128px wide. Crop it tight: the page adds the space around it.", url: url("logo") },
@@ -23,6 +24,7 @@ export default async function BrandingPage() {
           { kind: "apple_icon", label: "Home screen icon", hint: "180×180 PNG for iOS home screens.", url: url("apple_icon") },
         ]}
       />
+      </div>
     </>
   );
 }

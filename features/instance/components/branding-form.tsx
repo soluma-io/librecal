@@ -13,7 +13,7 @@ type Props = { settings: Pick<ResolvedSettings, "appName" | "description" | "hid
 export function BrandingForm({ settings, sourceUrl }: Props) {
   const [hideSource, setHideSource] = useState(settings.hideSourceLink);
   return (
-    <AdminForm id="branding-settings" title="Branding" description="The name, logo and footer people see on every page." action={saveBrandingAction}>
+    <AdminForm id="branding-settings" icon="branding" title="Branding" action={saveBrandingAction}>
       <SettingsSection id="identity" title="Identity" description="Used in page titles, headers and emails.">
         <div className={fieldsCardClass}>
           <TextField name="appName" label="App name" defaultValue={settings.appName} maxLength={60} required />
