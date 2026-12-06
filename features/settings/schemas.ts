@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SUPPORTED_LOCALES } from "@/lib/i18n/config";
 
 // Route segments and words a username must never shadow (public pages live at /{username}).
 const RESERVED_USERNAMES = new Set([
@@ -11,7 +12,7 @@ const RESERVED_USERNAMES = new Set([
 
 const SUPPORTED_TIME_ZONES = new Set([...Intl.supportedValuesOf("timeZone"), "UTC"]);
 
-export const LOCALES = ["en", "tr"] as const;
+export const LOCALES = SUPPORTED_LOCALES;
 export const WEEK_STARTS = [0, 1, 6] as const; // Sunday, Monday, Saturday
 export const TIME_FORMATS = [12, 24] as const;
 export const THEMES = ["system", "light", "dark"] as const;
