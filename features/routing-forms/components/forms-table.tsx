@@ -28,7 +28,7 @@ function Sparkline({ values, label }: { values: readonly number[]; label: string
 
 type T = Awaited<ReturnType<typeof getTranslations<"routingForms">>>;
 
-function FormRow({ form, titles, trend, appUrl, t }: { form: FormListItem; titles: Titles; trend: readonly number[]; appUrl: string; t: T }) {
+function FormRow({ form, titles, trend, appUrl, t, say }: { form: FormListItem; titles: Titles; trend: readonly number[]; appUrl: string; t: T; say: Say }) {
   const total = trend.reduce((a, b) => a + b, 0);
   const path = `/forms/${form.id}`;
   const meta = [t("table.questions", { count: form.fields.length }), form.teamName].filter(Boolean).join(" · ");
@@ -44,7 +44,7 @@ function FormRow({ form, titles, trend, appUrl, t }: { form: FormListItem; title
       </div>
       <div className="flex min-w-0 flex-wrap gap-1.5">
         <span className="sr-only">{t("table.routesTo")}</span>
-        {routeLabels(form, titles, t as Say).map((label) => (
+        {routeLabels(form, titles, say).map((label) => (
           <span key={label} className="inline-flex h-[22px] max-w-full items-center truncate rounded-full bg-muted px-2 text-xs font-medium text-foreground">
             {label}
           </span>
@@ -79,7 +79,7 @@ export async function FormsTable({
   trend: Readonly<Record<string, number[]>>;
   appUrl: string;
 }) {
-  const t = await getTranslations("routingForms");
+  const [t, say] = await Promise.all([getTranslations("routingForms"), getTranslations("routingForms.text")]);
   return (
     <section aria-label={t("table.label")}>
       <div aria-hidden className={cn("hidden h-8 border-b border-border px-2 text-xs font-medium text-muted-foreground", COLS)}>
@@ -91,7 +91,7 @@ export async function FormsTable({
       </div>
       <ul>
         {forms.map((form) => (
-          <FormRow key={form.id} form={form} titles={titles} trend={trend[form.id] ?? []} appUrl={appUrl} t={t} />
+          <FormRow key={form.id} form={form} titles={titles} trend={trend[form.id] ?? []} appUrl={appUrl} t={t} say={say} />
         ))}
       </ul>
     </section>

@@ -14,6 +14,7 @@ import {
   trendWindow,
 } from "./overview";
 
+const en = sayIn("en");
 const titles = { et1: "Product demo", et2: "Intro call" };
 const fields: RoutingField[] = [
   { key: "company", label: "Company", type: "text", required: false, options: [] },
@@ -46,13 +47,13 @@ describe("actionLabel / routeLabels", () => {
   });
 
   it("lists distinct targets, rules first then the fallback", () => {
-    expect(routeLabels({ rules, fallback: { kind: "event_type", eventTypeId: "et2" } }, titles)).toEqual([
+    expect(routeLabels({ rules, fallback: { kind: "event_type", eventTypeId: "et2" } }, titles, en)).toEqual([
       "Product demo",
       "Message",
       "crm.example.com",
       "Intro call",
     ]);
-    expect(routeLabels({ rules: [], fallback: { kind: "message", message: "x" } }, titles)).toEqual(["Message"]);
+    expect(routeLabels({ rules: [], fallback: { kind: "message", message: "x" } }, titles, en)).toEqual(["Message"]);
   });
 
   it("collects referenced event type ids once", () => {
@@ -80,26 +81,26 @@ describe("trendBuckets / trendWindow", () => {
 
 describe("responseSummary", () => {
   it("uses identifying answers as who and the rest as label: value", () => {
-    expect(responseSummary(fields, { company: "Helio", name: "Jonas", size: "51+", tags: ["a", "b"] })).toEqual({
+    expect(responseSummary(fields, { company: "Helio", name: "Jonas", size: "51+", tags: ["a", "b"] }, en)).toEqual({
       who: "Helio · Jonas",
       answers: "Team size: 51+ · Tags: a, b",
     });
   });
 
   it("falls back to the first answer, or Anonymous", () => {
-    expect(responseSummary(fields, { size: "1-10", topic: "rollout" })).toEqual({ who: "1-10", answers: "Topic: rollout" });
-    expect(responseSummary(fields, {})).toEqual({ who: "Anonymous", answers: "" });
+    expect(responseSummary(fields, { size: "1-10", topic: "rollout" }, en)).toEqual({ who: "1-10", answers: "Topic: rollout" });
+    expect(responseSummary(fields, {}, en)).toEqual({ who: "Anonymous", answers: "" });
   });
 
   it("treats email fields as identifying", () => {
     const email: RoutingField = { key: "e", label: "Mail", type: "email", required: true, options: [] };
-    expect(responseSummary([email, fields[3]], { e: "a@b.co", topic: "x" }).who).toBe("a@b.co");
+    expect(responseSummary([email, fields[3]], { e: "a@b.co", topic: "x" }, en).who).toBe("a@b.co");
   });
 });
 
 describe("ruleSummaries", () => {
   it("describes each rule in plain language", () => {
-    const [r1, r2, r3] = ruleSummaries({ fields, rules }, titles);
+    const [r1, r2, r3] = ruleSummaries({ fields, rules }, titles, en);
     expect(r1).toEqual({ conditions: [{ field: "Team size", operator: "is", value: "51+" }], joiner: "and", target: "Product demo", kind: "event_type" });
     expect(r2.joiner).toBe("or");
     expect(r2.conditions).toEqual([
@@ -112,16 +113,16 @@ describe("ruleSummaries", () => {
   });
 
   it("describes the fallback", () => {
-    expect(fallbackTarget({ kind: "message", message: "Thanks" }, titles)).toBe("Thanks");
-    expect(fallbackTarget({ kind: "event_type", eventTypeId: "et2" }, titles)).toBe("Intro call");
+    expect(fallbackTarget({ kind: "message", message: "Thanks" }, titles, en)).toBe("Thanks");
+    expect(fallbackTarget({ kind: "event_type", eventTypeId: "et2" }, titles, en)).toBe("Intro call");
   });
 });
 
 describe("responseOutcome", () => {
   it("prefers the booking, then the routed target", () => {
-    expect(responseOutcome({ kind: "event_type", eventTypeId: "et2" }, titles, "Intro call")).toEqual({ label: "Booked · Intro call", kind: "booked" });
-    expect(responseOutcome({ kind: "event_type", eventTypeId: "et1" }, titles, null)).toEqual({ label: "→ Product demo", kind: "event" });
-    expect(responseOutcome({ kind: "message", message: "x" }, titles, null)).toEqual({ label: "→ Message", kind: "message" });
+    expect(responseOutcome({ kind: "event_type", eventTypeId: "et2" }, titles, "Intro call", en)).toEqual({ label: "Booked · Intro call", kind: "booked" });
+    expect(responseOutcome({ kind: "event_type", eventTypeId: "et1" }, titles, null, en)).toEqual({ label: "→ Product demo", kind: "event" });
+    expect(responseOutcome({ kind: "message", message: "x" }, titles, null, en)).toEqual({ label: "→ Message", kind: "message" });
   });
 });
 
@@ -130,10 +131,10 @@ describe("responseWhen", () => {
   const now = Date.parse("2026-09-30T10:00:00Z");
 
   it("says today and yesterday in the viewer's time zone, else a short date", () => {
-    expect(responseWhen(Date.parse("2026-09-30T08:05:00Z"), now, prefs)).toBe("Today 10:05");
-    expect(responseWhen(Date.parse("2026-09-29T21:30:00Z"), now, prefs)).toBe("Yesterday 23:30");
-    expect(responseWhen(Date.parse("2026-09-29T22:30:00Z"), now, prefs)).toBe("Today 0:30");
-    expect(responseWhen(Date.parse("2026-09-27T12:00:00Z"), now, prefs)).toBe("27 Sept");
+    expect(responseWhen(Date.parse("2026-09-30T08:05:00Z"), now, prefs, en)).toBe("Today 10:05");
+    expect(responseWhen(Date.parse("2026-09-29T21:30:00Z"), now, prefs, en)).toBe("Yesterday 23:30");
+    expect(responseWhen(Date.parse("2026-09-29T22:30:00Z"), now, prefs, en)).toBe("Today 0:30");
+    expect(responseWhen(Date.parse("2026-09-27T12:00:00Z"), now, prefs, en)).toBe("27 Sept");
   });
 });
 

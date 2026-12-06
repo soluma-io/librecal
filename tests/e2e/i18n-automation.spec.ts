@@ -31,6 +31,13 @@ test("a German host sees routing forms, webhooks and workflows in German", async
   await page.locator("[data-shell=sheet]").getByLabel("Endpoint URL").fill(URL_ONE);
   await page.locator("[data-shell=sheet]").getByRole("button", { name: /^Save/ }).click();
   await expect(page.locator("[data-shell=sheet]").getByLabel("Signing secret")).toContainText("whsec_", { timeout: 15_000 });
+  // A test ping puts one row in the delivery log, so the German log renders a row, not just its empty state.
+  await page.goto("/settings/webhooks");
+  await page.locator('[data-shell="main"]').getByRole("link", { name: /1\.1\.1\.1\/hooks\/librecal/ }).click();
+  await page.locator("[data-shell=sheet-foot]").getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Send test" }).click();
+  const pings = 'select count(*)::text from webhook_delivery d join webhook w on w.id = d.webhook_id join "user" u on u.id = w.owner_user_id where u.email = $1 and d.trigger = $2';
+  await expect.poll(() => queryValue<string>(pings, [email, "PING"]), { timeout: 15_000 }).toBe("1");
 
   await makeGerman(email);
   const fixtures = ["Anfragen", "Firma", "firma", "Wir melden uns.", "Erstgespräch", "erstgespraech", "Gerda Gastgeber", email, username, "localhost", "1.1.1.1/hooks/librecal", URL_ONE, "24-hour reminder", "whsec_"];
@@ -98,7 +105,7 @@ test("a German host sees routing forms, webhooks and workflows in German", async
 
   await page.goto("/settings/webhooks?tab=deliveries");
   await expect(page.locator('[data-shell="view-row"]').getByRole("link", { name: new RegExp(`^${de("automation", "webhooks.tabDeliveries")}`) })).toBeVisible();
-  await expect(main.getByText(de("automation", "webhooks.emptyDeliveries"))).toBeVisible();
+  await expect(main.getByText(de("automation", "webhooks.log.testEvent"), { exact: true })).toBeVisible();
   await expectNoEnglish(page, [...namespaces], fixtures);
 
   // The workflow panel and its sheet (an event type brings the 24-hour reminder).

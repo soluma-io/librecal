@@ -154,7 +154,7 @@ export function FieldsEditor({ fields, onChange, errors: rawErrors }: Props) {
             </SelectTrigger>
             <SelectContent>
               {FIELD_TYPES.map((type) => (
-              <SelectItem key={type} value={type}>
+                <SelectItem key={type} value={type}>
                   {serverText(FIELD_LABELS[type])}
                 </SelectItem>
               ))}
