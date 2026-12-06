@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useActionState, useEffect, useState } from "react";
 import { FormField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -13,6 +14,9 @@ import { Spinner } from "@/components/ui/spinner";
 import type { RoutingField } from "@/db/schema/routing";
 import { idle } from "@/lib/actions";
 import { emitEmbed, watchDimensions } from "@/lib/embed/bridge";
+import { LANG_PARAM } from "@/lib/i18n/config";
+import { withLangParam } from "@/lib/i18n/links";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import { safeRedirectPath } from "@/lib/security/redirect";
 import type { SubmitState } from "../server/actions";
 
@@ -46,25 +50,31 @@ function withEmbedParams(path: string): string {
 function navigate(url: string, embed: boolean): void {
   if (url.startsWith("/")) {
     const safe = safeRedirectPath(url, "/");
-    window.location.assign(embed ? withEmbedParams(safe) : safe);
+    // A forced language (?lang=) follows the booker to the booking page.
+    const lang = new URLSearchParams(window.location.search).get(LANG_PARAM);
+    window.location.assign(withLangParam(embed ? withEmbedParams(safe) : safe, lang));
   } else if (/^https:\/\//i.test(url)) {
     window.location.assign(url);
   }
 }
 
 export function RoutingMessage({ message }: { message: string }) {
+  const say = useServerText();
+  // The host's own message passes through unchanged; the built-in "not available" text is translated.
   return (
     <Alert variant="success">
-      <AlertDescription className="whitespace-pre-line text-current">{message}</AlertDescription>
+      <AlertDescription className="whitespace-pre-line text-current">{say(message)}</AlertDescription>
     </Alert>
   );
 }
 
 /** Public routing form (RTE-001, RTE-006): submits, then follows the resolved target. */
 export function PublicRoutingForm({ formId, name, description, fields, prefill, embed, submit }: Props) {
+  const t = useTranslations("manage.form");
+  const say = useServerText();
   const [answers, setAnswers] = useState<Answers>(prefill);
   const [state, action, pending] = useActionState(submit, idle as SubmitState);
-  const errors = state.fieldErrors ?? {};
+  const errors = Object.fromEntries(Object.entries(state.fieldErrors ?? {}).map(([key, text]) => [key, say(text)]));
   const set = (key: string, value: string | string[]) => setAnswers((a) => ({ ...a, [key]: value }));
   const target = state.status === "success" ? state.target : undefined;
 
@@ -80,7 +90,7 @@ export function PublicRoutingForm({ formId, name, description, fields, prefill, 
   }, [target, embed]);
 
   if (target?.kind === "message") return <RoutingMessage message={target.message} />;
-  if (target?.kind === "redirect") return <p role="status" className="text-sm text-muted-foreground">Redirecting…</p>;
+  if (target?.kind === "redirect") return <p role="status" className="text-sm text-muted-foreground">{t("redirecting")}</p>;
 
   return (
     <form action={action} className="flex flex-col gap-4" data-form-id={formId}>
@@ -89,7 +99,7 @@ export function PublicRoutingForm({ formId, name, description, fields, prefill, 
       {description && <p className="text-sm text-muted-foreground">{description}</p>}
       {state.status === "error" && state.message && !state.fieldErrors && (
         <Alert variant="destructive">
-          <AlertDescription>{state.message}</AlertDescription>
+          <AlertDescription>{say(state.message)}</AlertDescription>
         </Alert>
       )}
       {fields.map((f) => {
@@ -102,7 +112,7 @@ export function PublicRoutingForm({ formId, name, description, fields, prefill, 
             <FieldSet key={f.key} className="gap-1.5" aria-describedby={error ? `${id}-error` : undefined}>
               <FieldLegend variant="label" className="mb-1">
                 {f.label}
-                {f.required && <span aria-hidden> *</span>}
+                {f.required && <span aria-hidden> {t("requiredMark")}</span>}
               </FieldLegend>
               {f.type === "radio" ? (
                 <RadioGroup name={id} value={selected[0] ?? ""} required={f.required} onValueChange={(o) => set(f.key, o)}>
@@ -137,14 +147,14 @@ export function PublicRoutingForm({ formId, name, description, fields, prefill, 
         }
         const text = typeof value === "string" ? value : "";
         return (
-          <FormField key={f.key} label={f.required ? `${f.label} *` : f.label} htmlFor={id} error={error}>
+          <FormField key={f.key} label={f.required ? `${f.label} ${t("requiredMark")}` : f.label} htmlFor={id} error={error}>
             {f.type === "select" ? (
               <Select value={text} required={f.required} onValueChange={(v) => set(f.key, v === NONE ? "" : v)}>
                 <SelectTrigger id={id} className="w-full" aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}>
-                  <SelectValue placeholder="Choose…" />
+                  <SelectValue placeholder={t("choose")} />
                 </SelectTrigger>
                 <SelectContent>
-                  {!f.required && <SelectItem value={NONE}>Choose…</SelectItem>}
+                  {!f.required && <SelectItem value={NONE}>{t("choose")}</SelectItem>}
                   {f.options.map((o) => (
                     <SelectItem key={o} value={o}>
                       {o}
@@ -171,7 +181,7 @@ export function PublicRoutingForm({ formId, name, description, fields, prefill, 
       <div>
         <Button type="submit" disabled={pending}>
           {pending && <Spinner />}
-          {pending ? "Sending…" : "Continue"}
+          {pending ? t("sending") : t("continue")}
         </Button>
       </div>
     </form>

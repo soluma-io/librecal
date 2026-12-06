@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db/client";
 import { PublicRoutingForm, RoutingMessage } from "@/features/routing-forms/components/public-form";
@@ -12,7 +13,8 @@ import { parseEmbedOptions } from "@/lib/embed/protocol";
 export async function generateMetadata({ params }: PageProps<"/forms/[id]">): Promise<Metadata> {
   const { id } = await params;
   const form = await getPublicForm(getDb(), id);
-  return { title: form?.name ?? "Not found" };
+  const t = await getTranslations("manage.form");
+  return { title: form?.name ?? t("notFound") };
 }
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);

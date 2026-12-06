@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { FormField } from "@/components/form-field";
@@ -19,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { type ActionState, idle } from "@/lib/actions";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import { decideBookingAction, decideBySignatureAction } from "../server/decision-actions";
 
 type Signed = { uid: string; exp: string; sig: string };
@@ -29,13 +31,15 @@ type Signed = { uid: string; exp: string; sig: string };
  * optional reason for the invitee.
  */
 export function DecisionForm({ bookingId, signed, initial = "accept" }: { bookingId?: string; signed?: Signed; initial?: "accept" | "reject" }) {
+  const t = useTranslations("decision");
+  const say = useServerText();
   const [decision, setDecision] = useState<"accept" | "reject">(initial);
   const [state, action, pending] = useActionState<ActionState, FormData>(signed ? decideBySignatureAction : decideBookingAction, idle);
 
   if (state.status === "success")
     return (
       <Alert variant="success">
-        <AlertDescription>{state.message}</AlertDescription>
+        <AlertDescription>{say(state.message)}</AlertDescription>
       </Alert>
     );
 
@@ -52,13 +56,13 @@ export function DecisionForm({ bookingId, signed, initial = "accept" }: { bookin
       )}
       <input type="hidden" name="decision" value={decision} />
       {decision === "reject" && (
-        <FormField label="Reason (sent to the invitee, optional)" htmlFor={`reason-${bookingId ?? signed?.uid}`}>
+        <FormField label={t("reason")} htmlFor={`reason-${bookingId ?? signed?.uid}`}>
           <Input id={`reason-${bookingId ?? signed?.uid}`} name="reason" maxLength={500} />
         </FormField>
       )}
       {state.status === "error" && (
         <Alert variant="destructive">
-          <AlertDescription>{state.message}</AlertDescription>
+          <AlertDescription>{say(state.message)}</AlertDescription>
         </Alert>
       )}
       <div className="flex flex-wrap gap-2">
@@ -66,11 +70,11 @@ export function DecisionForm({ bookingId, signed, initial = "accept" }: { bookin
           <>
             <Button type="submit" disabled={pending}>
               {pending && <Spinner />}
-              Accept
+              {t("accept")}
             </Button>
             {!signed && (
               <Button type="button" variant="outline" onClick={() => setDecision("reject")}>
-                Reject…
+                {t("rejectMore")}
               </Button>
             )}
           </>
@@ -78,11 +82,11 @@ export function DecisionForm({ bookingId, signed, initial = "accept" }: { bookin
           <>
             <Button type="submit" variant="destructive" disabled={pending}>
               {pending && <Spinner />}
-              Reject booking
+              {t("rejectBooking")}
             </Button>
             {!signed && (
               <Button type="button" variant="ghost" onClick={() => setDecision("accept")}>
-                Back
+                {t("back")}
               </Button>
             )}
           </>
@@ -115,6 +119,8 @@ function useDecide(notice: "accepted" | "rejected") {
 
 /** The sheet footer's action for a pending booking: Accept, run by Mod+Enter. */
 export function AcceptAction({ bookingId }: { bookingId: string }) {
+  const t = useTranslations("decision");
+  const say = useServerText();
   const [state, action, pending] = useDecide("accepted");
   return (
     <form action={action}>
@@ -122,11 +128,11 @@ export function AcceptAction({ bookingId }: { bookingId: string }) {
       <input type="hidden" name="decision" value="accept" />
       <SheetAction>
         {pending && <Spinner />}
-        Accept
+        {t("accept")}
       </SheetAction>
       {state.status === "error" && (
         <p role="alert" className="fixed right-3 bottom-14 w-[calc(var(--shell-sheet)-1.5rem)] max-w-[calc(100%-1.5rem)] rounded-lg bg-attention-soft px-3 py-2 text-xs text-attention">
-          {state.message}
+          {say(state.message)}
         </p>
       )}
     </form>
@@ -135,32 +141,34 @@ export function AcceptAction({ bookingId }: { bookingId: string }) {
 
 /** Declining from the footer's ⋮: a dialog with an optional reason for the invitee. */
 export function DeclineDialog({ bookingId, name, open, onOpenChange }: { bookingId: string; name: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const t = useTranslations("decision");
+  const say = useServerText();
   const [state, action, pending] = useDecide("rejected");
   const inputId = `decline-reason-${bookingId}`;
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Decline this booking?</AlertDialogTitle>
-          <AlertDialogDescription>{name} hears back by email as soon as you decline.</AlertDialogDescription>
+          <AlertDialogTitle>{t("decline.title")}</AlertDialogTitle>
+          <AlertDialogDescription>{t("decline.body", { name })}</AlertDialogDescription>
         </AlertDialogHeader>
         <form action={action} className="flex flex-col gap-4">
           <input type="hidden" name="bookingId" value={bookingId} />
           <input type="hidden" name="decision" value="reject" />
           <div className="flex flex-col gap-2">
-            <Label htmlFor={inputId}>Reason (sent to the invitee, optional)</Label>
+            <Label htmlFor={inputId}>{t("reason")}</Label>
             <Input id={inputId} name="reason" maxLength={500} />
           </div>
           {state.status === "error" && (
             <Alert variant="destructive">
-              <AlertDescription>{state.message}</AlertDescription>
+              <AlertDescription>{say(state.message)}</AlertDescription>
             </Alert>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel>Back</AlertDialogCancel>
+            <AlertDialogCancel>{t("decline.back")}</AlertDialogCancel>
             <Button type="submit" variant="destructive" disabled={pending}>
               {pending && <Spinner />}
-              Decline booking
+              {t("decline.confirm")}
             </Button>
           </AlertDialogFooter>
         </form>

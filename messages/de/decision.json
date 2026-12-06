@@ -1,1 +1,40 @@
-{}
+{
+  "meta": { "title": "Buchungsanfrage bestätigen" },
+  "page": {
+    "acceptTitle": "Diese Buchung annehmen?",
+    "rejectTitle": "Diese Buchung ablehnen?",
+    "what": "Was",
+    "when": "Wann",
+    "invitee": "Teilnehmer",
+    "invalid": "Dieser Link ist ungültig oder abgelaufen. Öffnen Sie Ihre Buchungsübersicht, um Anfragen anzunehmen oder abzulehnen.",
+    "alreadyAccepted": "Diese Anfrage wurde bereits angenommen.",
+    "alreadyRejected": "Diese Anfrage wurde bereits abgelehnt.",
+    "alreadyCancelled": "Diese Anfrage wurde bereits abgesagt."
+  },
+  "reason": "Grund (wird dem Teilnehmer mitgeteilt, optional)",
+  "accept": "Annehmen",
+  "rejectMore": "Ablehnen…",
+  "rejectBooking": "Buchung ablehnen",
+  "back": "Zurück",
+  "decline": {
+    "title": "Diese Buchung ablehnen?",
+    "body": "{name} erfährt per E-Mail von Ihrer Ablehnung, sobald Sie sie bestätigen.",
+    "back": "Zurück",
+    "confirm": "Buchung ablehnen"
+  },
+  "server": {
+    "invalidRequest": "Ungültige Anfrage.",
+    "didntWork": "Das hat nicht geklappt.",
+    "saved": "Gespeichert.",
+    "acceptedNotified": "Buchung angenommen. Der Teilnehmer wurde benachrichtigt.",
+    "rejectedNotified": "Buchung abgelehnt. Der Teilnehmer wurde benachrichtigt.",
+    "linkInvalid": "Dieser Link ist ungültig.",
+    "linkExpired": "Dieser Link ist ungültig oder abgelaufen. Öffnen Sie stattdessen Ihre Buchungsübersicht.",
+    "acceptedShort": "Angenommen. Der Teilnehmer wurde benachrichtigt.",
+    "rejectedShort": "Abgelehnt. Der Teilnehmer wurde benachrichtigt.",
+    "notPending": "Diese Buchung wurde bereits angenommen, abgelehnt oder abgesagt.",
+    "notFound": "Diese Buchung existiert nicht mehr.",
+    "noShowEarly": "Nicht erschienen kann erst markiert werden, wenn der Termin begonnen hat.",
+    "inPast": "Die Zeit dieser Anfrage ist bereits verstrichen. Lehnen Sie sie ab oder bitten Sie den Teilnehmer, erneut zu buchen."
+  }
+}
