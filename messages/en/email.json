@@ -1,1 +1,117 @@
-{}
+{
+  "footer": {
+    "account": "Sent by {appName}. If you didn’t request this, you can ignore it.",
+    "booking": "Sent by {appName} on behalf of your host."
+  },
+  "label": {
+    "what": "What:",
+    "when": "When:",
+    "timeZone": "Time zone:",
+    "host": "Host:",
+    "invitee": "Invitee:",
+    "where": "Where:"
+  },
+  "common": {
+    "pasteLink": "Or paste this link into your browser: {url}",
+    "allDates": "All {count} dates:",
+    "notes": "Notes: {notes}"
+  },
+  "verb": {
+    "confirmed": "Confirmed",
+    "rescheduled": "Rescheduled",
+    "updated": "Updated",
+    "cancelled": "Cancelled",
+    "declined": "Declined"
+  },
+  "verifyEmail": {
+    "subject": "Verify your email address",
+    "preview": "Confirm your email to finish setting up {appName}",
+    "heading": "Welcome, {name}",
+    "intro": "Confirm your email address to finish setting up your account.",
+    "cta": "Verify email",
+    "note": "This link expires in 24 hours."
+  },
+  "resetPassword": {
+    "subject": "Reset your password",
+    "preview": "Reset your {appName} password",
+    "heading": "Hi {name}",
+    "intro": "We received a request to reset your password.",
+    "cta": "Reset password",
+    "note": "This link can be used once and expires in 60 minutes."
+  },
+  "magicLink": {
+    "subject": "Your sign in link",
+    "preview": "Sign in to {appName}",
+    "heading": "Sign in to {appName}",
+    "intro": "Use the button below to sign in.",
+    "cta": "Sign in",
+    "note": "This link can be used once and expires in 15 minutes."
+  },
+  "scheduled": {
+    "headingRescheduled": "Your meeting was rescheduled",
+    "headingReassigned": "Your meeting is now with {host}",
+    "headingAccepted": "Your booking was confirmed",
+    "headingRecurring": "Your recurring meeting is booked",
+    "heading": "Your meeting is booked",
+    "ctaAttendee": "Reschedule or cancel",
+    "ctaHost": "View in {appName}",
+    "calendarAttached": "The calendar invitation is attached."
+  },
+  "cancelled": {
+    "heading": "This meeting was cancelled",
+    "by": "Cancelled by {by}.",
+    "byWithReason": "Cancelled by {by}. Reason: {reason}",
+    "cta": "Pick a new time"
+  },
+  "requested": {
+    "subjectHost": "New booking request",
+    "subjectAttendee": "Booking requested",
+    "headingHost": "Someone wants to book you",
+    "headingAttendee": "Your request was sent",
+    "accept": "Accept",
+    "reject": "Reject",
+    "pending": "{host} needs to confirm this booking. You’ll get an email with the calendar invitation once they do.",
+    "ctaHost": "Open your bookings",
+    "ctaAttendee": "View or cancel the request"
+  },
+  "rejected": {
+    "heading": "Your booking request was declined",
+    "text": "{host} can’t make this time.",
+    "textWithReason": "{host} can’t make this time. Reason: {reason}",
+    "cta": "Pick another time"
+  },
+  "rescheduleRequested": {
+    "subject": "Please pick a new time: {title}",
+    "heading": "{host} asked you to pick a new time",
+    "intro": "{host} can’t make the time below and asked you to choose another one. Your meeting stays booked for this time until you pick a new one.",
+    "message": "Message from {host}: {message}",
+    "cta": "Pick a new time",
+    "help": "Can’t find a time that works?",
+    "helpLink": "View or cancel the booking"
+  },
+  "workflow": {
+    "cta": "View booking"
+  },
+  "integrationError": {
+    "subject": "Reconnect {provider} to keep your calendar in sync",
+    "subjectSignIn": "Sign in again to reconnect {provider}",
+    "preview": "{provider} stopped working",
+    "heading": "Hi {name}",
+    "intro": "{appName} can no longer access your {provider} account ({account}). Until you reconnect it, new bookings won’t appear in that calendar and its events won’t block your availability.",
+    "introSignIn": "{appName} can no longer access your {provider} account ({account}). Until you reconnect it, new bookings won’t appear in that calendar and its events won’t block your availability. Signing in to {appName} with {signInWith} again reconnects it.",
+    "cta": "Reconnect",
+    "note": "Bookings keep working in the meantime."
+  },
+  "teamInvitation": {
+    "subject": "{inviter} invited you to {team} on {appName}",
+    "preview": "Join {team}",
+    "heading": "Join {team}",
+    "introSignIn": "{inviter} invited you to join {team} as {role}. Sign in with {signInWith}, using this email address, to accept or decline. Signing in the first time creates your account.",
+    "introLink": "{inviter} invited you to join {team} as {role}. Sign in with this email address to accept or decline — new here? Use “Email me a sign-in link” on the sign-in page with this address to create your account.",
+    "roleMember": "a member",
+    "roleAdmin": "an admin",
+    "roleOwner": "an owner",
+    "cta": "View invitation",
+    "note": "The invitation expires in 14 days."
+  }
+}

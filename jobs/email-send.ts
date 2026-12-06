@@ -3,6 +3,9 @@ import type { EmailBranding } from "@/features/instance/email-branding";
 import type { Cipher } from "@/lib/crypto/encryption";
 import { renderEmail } from "@/lib/email/templates";
 import type { Mailer } from "@/lib/email/transport";
+import type { Locale } from "@/lib/i18n/config";
+import { recipientLocale } from "@/lib/i18n/recipient";
+import { matchLocale } from "@/lib/i18n/resolve";
 import { emailJobPayload, openEmail } from "@/lib/jobs/queues";
 import { errorSummary, logger } from "@/lib/logger";
 
@@ -23,6 +26,10 @@ export function createEmailSendHandler(deps: {
   cipher: Cipher;
   /** Current instance branding (ADM-011), read at send time so saved changes apply to queued mail. */
   branding?: () => Promise<EmailBranding>;
+  /** The stored language of the account behind an address; null when there is none (NTF-008). */
+  localeFor?: (email: string) => Promise<string | null>;
+  /** The instance's default language, for recipients without an account or a language of their own. */
+  defaultLocale?: () => Promise<Locale>;
 }) {
   return async (jobs: Job<unknown>[]): Promise<void> => {
     for (const job of jobs) {
@@ -35,7 +42,10 @@ export function createEmailSendHandler(deps: {
         throw error;
       }
       const { to, replyTo, fromName, ...content } = request;
-      const rendered = await renderEmail(content, await deps.branding?.());
+      // A booking email carries the booker's own locale in its props, which wins inside renderEmail.
+      const stored = deps.localeFor ? await recipientLocale(deps.localeFor, to) : null;
+      const locale = matchLocale(stored) ?? (await deps.defaultLocale?.());
+      const rendered = await renderEmail(content, await deps.branding?.(), { locale: locale ?? undefined });
       try {
         const calendar = rendered.calendar ?? (request.template === "workflow" ? request.props.ics : undefined);
         await deps.mailer.send({ from: fromName ? withDisplayName(deps.from, fromName) : deps.from, to, ...(replyTo && { replyTo }), ...rendered, ...(calendar && { calendar }) });
