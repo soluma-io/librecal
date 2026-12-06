@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { FormField } from "@/components/form-field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
@@ -22,8 +23,9 @@ const NONE = "__none";
 
 /** One booking question (EVT-009), rendered by type with an accessible label. */
 export function QuestionField({ question: q, value, error, onChange }: Props) {
+  const t = useTranslations("booking");
   const id = `q-${q.key}`;
-  const label = `${q.label}${q.required ? "" : " (optional)"}`;
+  const label = q.required ? q.label : t("question.optional", { label: q.label });
   const str = typeof value === "string" || typeof value === "number" ? String(value) : "";
   const list = Array.isArray(value) ? value : [];
 
@@ -119,10 +121,10 @@ export function QuestionField({ question: q, value, error, onChange }: Props) {
             aria-invalid={error ? true : undefined}
             aria-describedby={describedBy}
           >
-            <SelectValue placeholder={q.placeholder ?? "Choose…"} />
+            <SelectValue placeholder={q.placeholder ?? t("question.choose")} />
           </SelectTrigger>
           <SelectContent>
-            {!q.required && <SelectItem value={NONE}>{q.placeholder ?? "Choose…"}</SelectItem>}
+            {!q.required && <SelectItem value={NONE}>{q.placeholder ?? t("question.choose")}</SelectItem>}
             {q.options.map((o) => (
               <SelectItem key={o} value={o}>
                 {o}

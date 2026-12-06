@@ -1,6 +1,7 @@
 "use client";
 
 import { CircleCheck, Clock, MapPin, Repeat, Users } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/cn";
@@ -30,15 +31,16 @@ type Props = {
 /** The event details column of the booking page (BKG-002). */
 export function BookingDetails(props: Props) {
   const { form, prefs, duration, ready } = props;
+  const t = useTranslations("booking");
   const meta: { key: string; icon: typeof Clock; label: string }[] = [
     { key: "length", icon: Clock, label: formatDuration(duration, prefs.locale) },
     ...(ready && form.recurring
-      ? [{ key: "recurring", icon: Repeat, label: `Can repeat ${form.recurring.frequency === "weekly" ? "weekly" : "monthly"}, up to ${form.recurring.maxCount} times` }]
+      ? [{ key: "recurring", icon: Repeat, label: t(form.recurring.frequency === "weekly" ? "details.repeatsWeekly" : "details.repeatsMonthly", { count: form.recurring.maxCount }) }]
       : []),
-    ...(ready && props.seated ? [{ key: "seated", icon: Users, label: "Group event" }] : []),
+    ...(ready && props.seated ? [{ key: "seated", icon: Users, label: t("details.group") }] : []),
     ...(ready ? form.locations.map((loc) => ({ key: `at-${loc.kind}`, icon: MapPin, label: loc.label })) : []),
     ...(ready && form.requiresConfirmation && !form.reschedule
-      ? [{ key: "confirms", icon: CircleCheck, label: `${props.hostName} confirms each request` }]
+      ? [{ key: "confirms", icon: CircleCheck, label: t("details.confirms", { host: props.hostName }) }]
       : []),
   ];
   return (
@@ -57,15 +59,17 @@ export function BookingDetails(props: Props) {
       {ready && form.reschedule && (
         <Alert>
           <AlertDescription>
-            Rescheduling your booking from {formatDateLong(form.reschedule.previousStart, prefs)},{" "}
-            {formatTime(form.reschedule.previousStart, prefs)}.
+            {t("details.rescheduling", {
+              date: formatDateLong(form.reschedule.previousStart, prefs),
+              time: formatTime(form.reschedule.previousStart, prefs),
+            })}
           </AlertDescription>
         </Alert>
       )}
       {props.description && <Markdown source={props.description} className="text-sm text-muted-foreground" />}
       {ready && props.durations.length > 1 && (
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium">Length</legend>
+          <legend className="mb-1.5 text-sm font-medium">{t("details.length")}</legend>
           <div className="flex flex-wrap gap-2">
             {props.durations.map((d) => (
               <button

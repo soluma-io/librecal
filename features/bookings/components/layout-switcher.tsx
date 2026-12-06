@@ -1,26 +1,28 @@
 "use client";
 
 import { CalendarDays, CalendarRange, Rows3 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useSyncExternalStore } from "react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { BOOKING_LAYOUTS, type BookingLayout } from "@/features/embed/target";
 import { parseLayout } from "@/lib/embed/booking-link";
 
-const OPTIONS: Record<BookingLayout, { label: string; Icon: typeof CalendarDays }> = {
-  month: { label: "Month", Icon: CalendarDays },
-  week: { label: "Week", Icon: CalendarRange },
-  column: { label: "Column", Icon: Rows3 },
+const OPTIONS: Record<BookingLayout, { name: "layout.month" | "layout.week" | "layout.column"; Icon: typeof CalendarDays }> = {
+  month: { name: "layout.month", Icon: CalendarDays },
+  week: { name: "layout.week", Icon: CalendarRange },
+  column: { name: "layout.column", Icon: Rows3 },
 };
 
 /** Month / Week / Column switcher in the booking widget (hidden on phones, which get Column). */
 export function LayoutSwitcher({ value, onChange }: { value: BookingLayout; onChange: (layout: BookingLayout) => void }) {
+  const t = useTranslations("booking");
   return (
     <ToggleGroup
       type="single"
       variant="outline"
       size="sm"
       spacing={0}
-      aria-label="Layout"
+      aria-label={t("layout.label")}
       value={value}
       onValueChange={(v) => {
         const layout = parseLayout(v);
@@ -28,11 +30,11 @@ export function LayoutSwitcher({ value, onChange }: { value: BookingLayout; onCh
       }}
     >
       {BOOKING_LAYOUTS.map((layout) => {
-        const { label, Icon } = OPTIONS[layout];
+        const { name, Icon } = OPTIONS[layout];
         return (
           <ToggleGroupItem key={layout} value={layout} className="px-2.5">
             <Icon aria-hidden data-icon="inline-start" />
-            {label}
+            {t(name)}
           </ToggleGroupItem>
         );
       })}

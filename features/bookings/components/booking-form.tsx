@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronLeft, Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { FormField } from "@/components/form-field";
@@ -15,6 +16,8 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Question } from "@/features/event-types/schemas";
 import { emitEmbed, isEmbedded } from "@/lib/embed/bridge";
 import { type FormatPrefs, formatDateLong, formatTime } from "@/lib/format";
+import { withLangParam } from "@/lib/i18n/links";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import type { Answer, Answers } from "../responses";
 import { createBookingAction } from "../server/public-actions";
 import { solveCaptcha } from "./captcha";
@@ -38,6 +41,8 @@ export type BookingFormConfig = {
   utm: Record<string, string> | null;
   link?: string;
   embed: boolean;
+  /** `?lang=` of the page URL, kept on the confirmation link. */
+  lang?: string;
   /** The instance requires an ALTCHA proof-of-work (ADM-007). */
   captcha: boolean;
 };
@@ -56,11 +61,11 @@ type Props = {
 /** Booking fields are 36 px tall with 8 px corners. */
 const FIELD = "h-9 rounded-lg";
 
-const FREQUENCY_WORD = { weekly: "week", monthly: "month" } as const;
-
 /** The booker's details form: identity, guests, location, questions, series length (BKG-004). */
 export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onTaken }: Props) {
   const router = useRouter();
+  const t = useTranslations("booking");
+  const serverText = useServerText();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<{ message: string; fields?: Record<string, string> } | null>(null);
   const [locationIndex, setLocationIndex] = useState(0);
@@ -135,7 +140,7 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
         window.location.assign(result.data.redirect);
         return;
       }
-      router.push(result.data.redirect);
+      router.push(withLangParam(result.data.redirect, config.lang));
       return;
     }
     setSubmitting(false);
@@ -144,23 +149,23 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
     if (/taken/.test(result.message)) onTaken();
   };
 
-  const verb = config.reschedule
-    ? "Confirm new time"
-    : config.requiresConfirmation
-      ? "Request booking"
-      : "Confirm booking";
+  const verb = config.reschedule ? t("form.confirmNew") : config.requiresConfirmation ? t("form.request") : t("form.confirm");
 
   const halves = "col-span-2 @lg/panel:col-span-1";
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <div>
         <h2 className="text-sm font-semibold">
-          {formatDateLong(slot.start, prefs)}, {formatTime(slot.start, prefs)} – {formatTime(slot.end, prefs)}
+          {t("form.when", {
+            date: formatDateLong(slot.start, prefs),
+            start: formatTime(slot.start, prefs),
+            end: formatTime(slot.end, prefs),
+          })}
         </h2>
         <p className="text-sm text-muted-foreground">{prefs.timeZone.replaceAll("_", " ")}</p>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <FormField className={halves} label="Your name" htmlFor="name" error={error?.fields?.["booker.name"]}>
+        <FormField className={halves} label={t("form.name")} htmlFor="name" error={serverText(error?.fields?.["booker.name"])}>
           <Input
             className={FIELD}
             id="name"
@@ -171,7 +176,7 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
             defaultValue={config.reschedule?.name ?? config.prefill.name}
           />
         </FormField>
-        <FormField className={halves} label="Email" htmlFor="email" error={error?.fields?.["booker.email"]}>
+        <FormField className={halves} label={t("form.email")} htmlFor="email" error={serverText(error?.fields?.["booker.email"])}>
           <Input
             className={FIELD}
             id="email"
@@ -185,10 +190,10 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
         {config.maxGuests > 0 && !config.reschedule && (showGuests || error?.fields?.guests) && (
           <FormField
             className="col-span-2"
-            label="Guests (optional)"
+            label={t("form.guests")}
             htmlFor="guests"
-            hint={`Up to ${config.maxGuests} emails, separated by commas.`}
-            error={error?.fields?.guests}
+            hint={t("form.guestsHint", { count: config.maxGuests })}
+            error={serverText(error?.fields?.guests)}
           >
             <Input className={FIELD} id="guests" name="guests" autoFocus={showGuests} />
           </FormField>
@@ -196,7 +201,7 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
         {config.locations.length > 1 && (
           <FieldSet className="col-span-2 gap-1.5">
             <FieldLegend variant="label" className="mb-1">
-              Location
+              {t("form.location")}
             </FieldLegend>
             <RadioGroup
               name="location"
@@ -217,10 +222,10 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
         {chosenKind === "phone_attendee" && (
           <FormField
             className="col-span-2"
-            label="Your phone number"
+            label={t("form.phone")}
             htmlFor="phone"
-            hint="International format, e.g. +1 415 555 0100"
-            error={error?.fields?.phone}
+            hint={t("form.phoneHint")}
+            error={serverText(error?.fields?.phone)}
           >
             <Input className={FIELD} id="phone" name="phone" type="tel" autoComplete="tel" required />
           </FormField>
@@ -230,7 +235,7 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
             <QuestionField
               question={q}
               value={answers[q.key]}
-              error={error?.fields?.[`answers.${q.key}`]}
+              error={serverText(error?.fields?.[`answers.${q.key}`])}
               onChange={(v) => setAnswer(q.key, v)}
             />
           </div>
@@ -238,9 +243,9 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
         {config.recurring && !config.reschedule && (
           <FormField
             className="col-span-2"
-            label="Number of occurrences"
+            label={t("form.occurrences")}
             htmlFor="occurrences"
-            hint={`Repeats every ${FREQUENCY_WORD[config.recurring.frequency]} at the same time.`}
+            hint={t(config.recurring.frequency === "weekly" ? "form.repeatsWeekly" : "form.repeatsMonthly")}
           >
             <Select value={String(count)} onValueChange={(v) => setCount(Number(v))}>
               <SelectTrigger id="occurrences" className="h-9 w-full rounded-lg">
@@ -249,7 +254,7 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
               <SelectContent>
                 {Array.from({ length: config.recurring.maxCount }, (_, i) => i + 1).map((n) => (
                   <SelectItem key={n} value={String(n)}>
-                    {n === 1 ? "Just this once" : `${n} times`}
+                    {n === 1 ? t("form.once") : t("form.times", { count: n })}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -257,7 +262,7 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
           </FormField>
         )}
         {showNotes && (
-          <FormField className="col-span-2" label="Notes (optional)" htmlFor="notes">
+          <FormField className="col-span-2" label={t("form.notes")} htmlFor="notes">
             <Textarea
               id="notes"
               name="notes"
@@ -273,32 +278,32 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
         <div className="-ml-2.5 flex flex-wrap gap-1">
           {config.maxGuests > 0 && !config.reschedule && !showGuests && !error?.fields?.guests && (
             <Button type="button" variant="ghost" size="sm" onClick={() => setShowGuests(true)}>
-              <Plus className="size-4" aria-hidden /> Add guests
+              <Plus className="size-4" aria-hidden /> {t("form.addGuests")}
             </Button>
           )}
           {!showNotes && (
             <Button type="button" variant="ghost" size="sm" onClick={() => setShowNotes(true)}>
-              <Plus className="size-4" aria-hidden /> Add a note
+              <Plus className="size-4" aria-hidden /> {t("form.addNote")}
             </Button>
           )}
         </div>
       )}
       {config.requiresConfirmation && !config.reschedule && (
-        <p className="text-sm text-muted-foreground">The host confirms requests for this meeting. You get an email either way.</p>
+        <p className="text-sm text-muted-foreground">{t("form.confirmsNote")}</p>
       )}
       {error && (
         <Alert variant="destructive">
-          <AlertDescription>{error.message}</AlertDescription>
+          <AlertDescription>{serverText(error.message)}</AlertDescription>
         </Alert>
       )}
       {/* On phones the buttons stay at the bottom of the screen while the form scrolls. */}
       <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-border bg-card px-4 py-3 @lg/booker:-mx-6 @lg/booker:px-6 @xl/panel:static @xl/panel:mx-0 @xl/panel:border-0 @xl/panel:bg-transparent @xl/panel:p-0">
         <Button type="button" size="lg" variant="outline" onClick={onBack}>
-          <ChevronLeft className="size-4" aria-hidden /> Back
+          <ChevronLeft className="size-4" aria-hidden /> {t("form.back")}
         </Button>
         <Button type="submit" size="lg" disabled={submitting} className="flex-1 @xl/panel:flex-none">
           {submitting && <Spinner />}
-          {submitting ? "Sending…" : verb}
+          {submitting ? t("form.sending") : verb}
         </Button>
       </div>
     </form>

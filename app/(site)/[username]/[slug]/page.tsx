@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db/client";
 import { BookingPageView } from "@/features/bookings/components/booking-page";
@@ -12,7 +13,7 @@ async function load(params: PageProps<"/[username]/[slug]">["params"]) {
 export async function generateMetadata({ params }: PageProps<"/[username]/[slug]">): Promise<Metadata> {
   const target = await load(params);
   // Reschedule and private links carry tokens in the URL: no referrer.
-  return { title: target ? `${target.eventType.title} · ${target.displayName}` : "Not found", referrer: "no-referrer" };
+  return { title: target ? `${target.eventType.title} · ${target.displayName}` : (await getTranslations("booking.meta"))("notFound"), referrer: "no-referrer" };
 }
 
 /** Personal booking page, or a dynamic group's (`/ada+bob/intro`, TEAM-009). */

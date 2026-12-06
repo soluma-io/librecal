@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db/client";
 import { EventTypeList } from "@/features/bookings/components/event-type-list";
@@ -27,11 +28,19 @@ async function load(raw: string): Promise<Loaded | null> {
 
 export async function generateMetadata({ params }: PageProps<"/[username]">): Promise<Metadata> {
   const found = await load((await params).username);
-  return { title: found ? found.heading : "Not found" };
+  return { title: found ? found.heading : (await getTranslations("booking.meta"))("notFound") };
 }
 
-export default async function ProfilePage({ params }: PageProps<"/[username]">) {
+export default async function ProfilePage({ params, searchParams }: PageProps<"/[username]">) {
   const found = await load((await params).username);
   if (!found) notFound();
-  return <EventTypeList heading={found.heading} basePath={found.basePath} eventTypes={found.eventTypes} />;
+  const { lang } = await searchParams;
+  return (
+    <EventTypeList
+      heading={found.heading}
+      basePath={found.basePath}
+      eventTypes={found.eventTypes}
+      lang={typeof lang === "string" ? lang : undefined}
+    />
+  );
 }
