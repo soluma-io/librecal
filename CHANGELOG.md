@@ -8,6 +8,24 @@ image and restart"; migrations run automatically (see
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-06
+
+A release for Administration: fewer menu items, tabs inside them, and a page for each user.
+
+### Changed
+- Administration is now two items with tabs: **Branding** (Identity, Theme, Emails, Pages) and
+  **Users** (Users, Sign-ups). The home page text and the sign-in notice are under Branding >
+  Pages; the sign-ups mode, the Google and Microsoft buttons and new account defaults are under
+  Users > Sign-ups. The separate Overview, Theme, Emails and Platform pages are gone.
+- Each user has their own page, with their details, their two-factor state and last activity,
+  and the admin actions.
+- Old addresses redirect: `/admin/theme` and `/admin/emails` open the Branding tabs,
+  `/admin/platform` opens Users > Sign-ups, and `/admin` opens `/admin/users`.
+
+### For hosts: upgrading
+Pull `ghcr.io/soluma-io/librecal:0.9.1` and restart. This release has no migration and adds no
+environment variables.
+
 ## [0.9.0] - 2026-12-05
 
 The public API release: apps can now change things through `/api/v1`, not only read them, and the
