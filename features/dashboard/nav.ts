@@ -21,43 +21,51 @@ export type NavInput = {
 };
 type At = { pathname: string; search: URLSearchParams };
 
+/** The words of the panel: keys of `shell.nav`. The caller passes its translator, so this stays pure. */
+export type NavKey =
+  | "home" | "bookings" | "upcoming" | "unconfirmed" | "past" | "cancelled" | "eventTypes" | "availability" | "default"
+  | "troubleshooter" | "teams" | "invitations" | "routingForms" | "integrations" | "calendars" | "webhooks"
+  | "connectedApps" | "administration" | "users" | "branding" | "calendarNeedsAttention" | "countBookings"
+  | "countAwaitingConfirmation" | "countWaiting" | "countResponses";
+export type NavText = (key: NavKey) => string;
+
 const n = (count: number) => (count > 0 ? count : undefined);
 const withCount = (node: NavNode, count: number | undefined, countLabel: string): NavNode =>
   count === undefined ? node : { ...node, count, countLabel };
 
-export function buildNav(i: NavInput): NavSection[] {
-  const tab = (t: string, label: string, count?: number, countLabel = "bookings") =>
-    withCount({ href: `/bookings?tab=${t}`, label }, count, countLabel);
+export function buildNav(i: NavInput, t: NavText): NavSection[] {
+  const tab = (id: string, label: string, count?: number, countLabel = t("countBookings")) =>
+    withCount({ href: `/bookings?tab=${id}`, label }, count, countLabel);
   const sections: NavSection[] = [
     { items: [
-      { href: "/dashboard", label: "Home", icon: "home" },
-      { href: "/bookings", label: "Bookings", icon: "bookings", children: [
-        tab("upcoming", "Upcoming", n(i.counts.upcoming)),
-        tab("unconfirmed", "Unconfirmed", n(i.counts.unconfirmed), "awaiting confirmation"),
-        tab("past", "Past"), tab("cancelled", "Cancelled"),
+      { href: "/dashboard", label: t("home"), icon: "home" },
+      { href: "/bookings", label: t("bookings"), icon: "bookings", children: [
+        tab("upcoming", t("upcoming"), n(i.counts.upcoming)),
+        tab("unconfirmed", t("unconfirmed"), n(i.counts.unconfirmed), t("countAwaitingConfirmation")),
+        tab("past", t("past")), tab("cancelled", t("cancelled")),
       ] },
-      { href: "/event-types", label: "Event types", icon: "event-types" },
-      { href: "/availability", label: "Availability", icon: "availability", children: [
+      { href: "/event-types", label: t("eventTypes"), icon: "event-types" },
+      { href: "/availability", label: t("availability"), icon: "availability", children: [
         ...i.schedules.map((s): NavNode => ({ href: `/availability/${s.id}`, label: s.name,
-          ...(s.isDefault && { mark: "Default", alsoAt: ["/availability"] }) })),
-        { href: "/availability/troubleshoot", label: "Troubleshooter" },
+          ...(s.isDefault && { mark: t("default"), alsoAt: ["/availability"] }) })),
+        { href: "/availability/troubleshoot", label: t("troubleshooter") },
       ] },
-      { href: "/teams", label: "Teams", icon: "teams", children: [
+      { href: "/teams", label: t("teams"), icon: "teams", children: [
         ...i.teams.map((t): NavNode => ({ href: `/teams/${t.id}`, label: t.name })),
-        ...(i.invitations > 0 ? [withCount({ href: "/teams?tab=invitations", label: "Invitations" }, i.invitations, "waiting")] : []),
+        ...(i.invitations > 0 ? [withCount({ href: "/teams?tab=invitations", label: t("invitations") }, i.invitations, t("countWaiting"))] : []),
       ] },
-      { href: "/routing-forms", label: "Routing forms", icon: "routing-forms",
-        children: i.forms.map((f) => withCount({ href: `/routing-forms/${f.id}`, label: f.name }, f.responses, "responses")) },
+      { href: "/routing-forms", label: t("routingForms"), icon: "routing-forms",
+        children: i.forms.map((f) => withCount({ href: `/routing-forms/${f.id}`, label: f.name }, f.responses, t("countResponses"))) },
     ] },
-    { label: "Integrations", items: [
-      { href: "/settings/calendars", label: "Calendars", icon: "calendars", ...(i.brokenCalendars && { dot: "A calendar needs attention" }) },
-      { href: "/settings/webhooks", label: "Webhooks", icon: "webhooks" },
-      { href: "/settings/apps", label: "Connected apps", icon: "apps" },
+    { label: t("integrations"), items: [
+      { href: "/settings/calendars", label: t("calendars"), icon: "calendars", ...(i.brokenCalendars && { dot: t("calendarNeedsAttention") }) },
+      { href: "/settings/webhooks", label: t("webhooks"), icon: "webhooks" },
+      { href: "/settings/apps", label: t("connectedApps"), icon: "apps" },
     ] },
   ];
-  if (i.isAdmin) sections.push({ label: "Administration", items: [
-    { href: "/admin/users", label: "Users", icon: "users" },
-    { href: "/admin/branding", label: "Branding", icon: "branding" },
+  if (i.isAdmin) sections.push({ label: t("administration"), items: [
+    { href: "/admin/users", label: t("users"), icon: "users" },
+    { href: "/admin/branding", label: t("branding"), icon: "branding" },
   ] });
   return sections;
 }

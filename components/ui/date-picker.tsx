@@ -1,10 +1,11 @@
 "use client";
 
 import { format } from "date-fns";
+import { useTranslations } from "next-intl";
 import { CalendarIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
+import { Calendar, useCalendarLocale } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/cn";
 import { parseIsoDate, toIsoDate } from "@/lib/date-input";
@@ -44,13 +45,16 @@ export function DatePicker({
   onValueChange,
   min,
   max,
-  placeholder = "Pick a date",
+  placeholder: placeholderProp,
   disabled,
   clearable,
   weekStartsOn,
   className,
   ...aria
 }: DatePickerProps) {
+  const t = useTranslations("ui.datePicker");
+  const locale = useCalendarLocale();
+  const placeholder = placeholderProp ?? t("pick");
   const [open, setOpen] = useState(false);
   const [internal, setInternal] = useState(defaultValue ?? "");
   const current = value ?? internal;
@@ -77,7 +81,7 @@ export function DatePicker({
             {...aria}
           >
             <CalendarIcon aria-hidden />
-            {selected ? format(selected, "PPP") : placeholder}
+            {selected ? format(selected, "PPP", { locale }) : placeholder}
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">
@@ -86,6 +90,7 @@ export function DatePicker({
             selected={selected}
             defaultMonth={selected ?? minDate}
             weekStartsOn={weekStartsOn as WeekDay | undefined}
+            locale={locale}
             disabled={[...(minDate ? [{ before: minDate }] : []), ...(maxDate ? [{ after: maxDate }] : [])]}
             onSelect={(date) => {
               commit(date ? toIsoDate(date) : "");
@@ -101,7 +106,7 @@ export function DatePicker({
           variant="ghost"
           size="icon-xs"
           className="absolute right-1.5"
-          aria-label="Clear date"
+          aria-label={t("clear")}
           onClick={() => commit("")}
         >
           <XIcon aria-hidden />

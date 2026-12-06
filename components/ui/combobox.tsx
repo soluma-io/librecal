@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckIcon, ChevronsUpDownIcon } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -35,13 +36,17 @@ export function Combobox({
   value,
   defaultValue,
   onValueChange,
-  placeholder = "Select…",
-  searchPlaceholder = "Search…",
-  emptyText = "No results.",
+  placeholder: placeholderProp,
+  searchPlaceholder: searchPlaceholderProp,
+  emptyText: emptyTextProp,
   disabled,
   className,
   ...aria
 }: ComboboxProps) {
+  const t = useTranslations("ui.combobox");
+  const placeholder = placeholderProp ?? t("select");
+  const searchPlaceholder = searchPlaceholderProp ?? t("search");
+  const emptyText = emptyTextProp ?? t("noResults");
   const [open, setOpen] = useState(false);
   const [internal, setInternal] = useState(defaultValue ?? "");
   const current = value ?? internal;

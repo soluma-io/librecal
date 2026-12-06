@@ -1,5 +1,6 @@
 import { ChevronRight, Search } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
@@ -66,12 +67,13 @@ export type ConfigColumn = { label: string; className?: string };
 export function ConfigTable({ label, columns, grid, empty, children }: {
   label: string; columns: ConfigColumn[]; grid: string; empty?: string; children: ReactNode;
 }) {
+  const t = useTranslations("ui.configList");
   return (
     <div role="table" aria-label={label} className="flex min-w-0 flex-col">
       <div role="row" className={cn("grid h-8 items-center gap-3 border-b border-border px-2", grid)}>
         {columns.map((c, i) => (
           <span key={`${c.label}-${i}`} role="columnheader" className={cn("truncate text-xs text-muted-foreground", c.className)}>
-            {c.label || <span className="sr-only">Open</span>}
+            {c.label || <span className="sr-only">{t("open")}</span>}
           </span>
         ))}
       </div>
@@ -124,7 +126,7 @@ export function Initials({ name, image, size = "row" }: { name: string; image?: 
   const box = size === "row" ? "size-5 rounded-full text-[10px]" : "size-16 rounded-lg text-lg";
   if (image) {
     // eslint-disable-next-line @next/next/no-img-element -- a provider's avatar URL, any host
-    return <img src={image} alt="" className={cn("shrink-0 object-cover", box)} />;
+    return <img src={image} alt={""} className={cn("shrink-0 object-cover", box)} />;
   }
   return (
     <span aria-hidden data-type-exception className={cn("grid shrink-0 place-items-center bg-muted font-semibold text-foreground", box)}>

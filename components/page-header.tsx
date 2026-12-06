@@ -27,7 +27,7 @@ export function PageHeader({ title, icon, crumbs, status, actions, description, 
         <h1 className="min-w-0 shrink truncate text-sm font-medium">{title}</h1>
         {crumbs?.map((c) => (
           <span key={c.label} className="hidden min-w-0 truncate medium:inline">
-            <span className="text-muted-foreground">/ </span>{c.href ? <Link href={c.href}>{c.label}</Link> : c.label}
+            <span className="text-muted-foreground">{"/ "}</span>{c.href ? <Link href={c.href}>{c.label}</Link> : c.label}
           </span>
         ))}
         {status && <span className="ml-1 hidden truncate text-xs text-muted-foreground medium:inline">{status}</span>}

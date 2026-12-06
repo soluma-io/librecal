@@ -4,7 +4,9 @@ import {
   dayGroups,
   greeting,
   hoursSummary,
+  locationMessage,
   locationSummary,
+  minutesText,
   meetingJoinUrl,
   nextOverride,
   type OverviewBooking,
@@ -14,7 +16,7 @@ import {
   weekWindow,
   weekdayChips,
   workingDaysLabel,
-  stepsLeftText,
+  stepsLeft,
 } from "./overview";
 
 const TZ = "Europe/Istanbul"; // UTC+3, no DST
@@ -37,20 +39,26 @@ const booking = (start: string, minutes: number, extra: Partial<OverviewBooking>
 
 describe("greeting", () => {
   it("follows the local hour", () => {
-    expect(greeting(at("2026-09-29T03:00:00Z"), TZ)).toBe("Good morning");
-    expect(greeting(NOW, TZ)).toBe("Good afternoon");
-    expect(greeting(at("2026-09-29T16:00:00Z"), TZ)).toBe("Good evening");
-    expect(greeting(at("2026-09-29T23:00:00Z"), TZ)).toBe("Good evening");
+    expect(greeting(at("2026-09-29T03:00:00Z"), TZ)).toEqual({ key: "greeting.morning" });
+    expect(greeting(NOW, TZ)).toEqual({ key: "greeting.afternoon" });
+    expect(greeting(at("2026-09-29T16:00:00Z"), TZ)).toEqual({ key: "greeting.evening" });
+    expect(greeting(at("2026-09-29T23:00:00Z"), TZ)).toEqual({ key: "greeting.evening" });
   });
 });
 
 describe("relativeStart", () => {
   it("describes how soon a meeting starts", () => {
-    expect(relativeStart(NOW + 25 * 60_000, NOW)).toBe("In 25 min");
-    expect(relativeStart(NOW + 30_000, NOW)).toBe("In 1 min");
-    expect(relativeStart(NOW + 120 * 60_000, NOW)).toBe("In 2 h");
-    expect(relativeStart(NOW + 95 * 60_000, NOW)).toBe("In 1 h 35 min");
-    expect(relativeStart(NOW - 60_000, NOW)).toBe("Now");
+    const wait = (ms: number, locale?: string) => relativeStart(NOW + ms, NOW, locale).values?.duration;
+    expect(wait(25 * 60_000)).toBe("25 min");
+    expect(wait(30_000)).toBe("1 min");
+    expect(wait(120 * 60_000)).toBe("2 h");
+    expect(wait(95 * 60_000)).toBe("1 h 35 min");
+    expect(relativeStart(NOW + 25 * 60_000, NOW).key).toBe("startsIn");
+    expect(relativeStart(NOW - 60_000, NOW)).toEqual({ key: "startsNow" });
+  });
+
+  it("writes the wait with Intl in another language", () => {
+    expect(relativeStart(NOW + 95 * 60_000, NOW, "de").values?.duration).toMatch(/1\s*Std\.?\s*35\s*Min/);
   });
 });
 
@@ -60,6 +68,15 @@ describe("bookedMinutes", () => {
     expect(bookedMinutes(60)).toBe("1 h");
     expect(bookedMinutes(45)).toBe("45 min");
     expect(bookedMinutes(0)).toBe("0 min");
+    expect(bookedMinutes(135, "de")).toMatch(/2\s*Std\.?\s*15\s*Min/);
+  });
+});
+
+describe("minutesText", () => {
+  it("keeps the English short form and follows Intl elsewhere", () => {
+    expect(minutesText(30)).toBe("30 min");
+    expect(minutesText(90)).toBe("90 min");
+    expect(minutesText(90, "de")).toMatch(/90\s*Min/);
   });
 });
 
@@ -90,14 +107,14 @@ describe("dayGroups", () => {
 describe("todaySummary", () => {
   it("counts today's meetings and points at the next one", () => {
     const today = [booking("2026-09-29T08:00:00Z", 30), booking("2026-09-29T11:30:00Z", 30), booking("2026-09-29T13:00:00Z", 15)];
-    expect(todaySummary(today, NOW)).toBe("You have 3 meetings today. The next one starts in 25 minutes.");
+    expect(todaySummary(today, NOW)).toEqual({ key: "summary.next", values: { count: 3, wait: "25 minutes" } });
   });
 
   it("handles a meeting in progress, one meeting, and a free day", () => {
-    expect(todaySummary([booking("2026-09-29T11:00:00Z", 30)], NOW)).toBe("You have 1 meeting today. It is happening now.");
-    expect(todaySummary([booking("2026-09-29T13:05:00Z", 30)], NOW)).toBe("You have 1 meeting today. It starts in 2 hours.");
-    expect(todaySummary([booking("2026-09-29T06:00:00Z", 30)], NOW)).toBe("You have 1 meeting today. That's all for today.");
-    expect(todaySummary([], NOW)).toBe("No meetings today.");
+    expect(todaySummary([booking("2026-09-29T11:00:00Z", 30)], NOW)).toEqual({ key: "summary.live", values: { count: 1 } });
+    expect(todaySummary([booking("2026-09-29T13:05:00Z", 30)], NOW)).toEqual({ key: "summary.next", values: { count: 1, wait: "2 hours" } });
+    expect(todaySummary([booking("2026-09-29T06:00:00Z", 30)], NOW)).toEqual({ key: "summary.done", values: { count: 1 } });
+    expect(todaySummary([], NOW)).toEqual({ key: "summary.none" });
   });
 });
 
@@ -113,9 +130,9 @@ describe("weekWindow", () => {
 
 describe("weekDelta", () => {
   it("compares with last week", () => {
-    expect(weekDelta(12, 8)).toEqual({ text: "4 more than last week", tone: "up" });
-    expect(weekDelta(5, 6)).toEqual({ text: "1 fewer than last week", tone: "down" });
-    expect(weekDelta(3, 3)).toEqual({ text: "Same as last week", tone: "flat" });
+    expect(weekDelta(12, 8)).toEqual({ message: { key: "delta.more", values: { count: 4 } }, tone: "up" });
+    expect(weekDelta(5, 6)).toEqual({ message: { key: "delta.fewer", values: { count: 1 } }, tone: "down" });
+    expect(weekDelta(3, 3)).toEqual({ message: { key: "delta.same" }, tone: "flat" });
   });
 });
 
@@ -126,6 +143,19 @@ describe("locationSummary", () => {
     expect(locationSummary("in_person", "Kadıköy office")).toEqual({ icon: "pin", label: "In person · Kadıköy office" });
     expect(locationSummary("link", "https://example.com/room")).toEqual({ icon: "video", label: "Meeting link" });
     expect(locationSummary(null, null)).toEqual({ icon: "video", label: "No location" });
+  });
+});
+
+describe("locationMessage", () => {
+  it("names the message and its argument, and leaves brand names as they are", () => {
+    expect(locationMessage("jitsi", "https://meet.jit.si/x")).toEqual({ icon: "video", message: { label: "Jitsi Meet" } });
+    expect(locationMessage("phone_attendee", "+905550000000")).toEqual({ icon: "phone", message: { key: "location.phoneCallValue", values: { value: "+905550000000" } } });
+    expect(locationMessage("phone_host", null)).toEqual({ icon: "phone", message: { key: "location.phoneCall" } });
+    expect(locationMessage("in_person", "Kadıköy office")).toEqual({ icon: "pin", message: { key: "location.inPersonValue", values: { value: "Kadıköy office" } } });
+    expect(locationMessage("in_person", null).message).toEqual({ key: "location.inPerson" });
+    expect(locationMessage("link", "https://example.com/room").message).toEqual({ key: "location.meetingLink" });
+    expect(locationMessage("meeting_server", null).message).toEqual({ key: "location.videoCall" });
+    expect(locationMessage(null, null).message).toEqual({ key: "location.noLocation" });
   });
 });
 
@@ -156,6 +186,7 @@ describe("hoursSummary", () => {
     expect(hoursSummary([{ weekday: 1, start: "09:00", end: "17:00" }, { weekday: 2, start: "10:00", end: "17:00" }])).toBe("Hours vary by day");
     expect(hoursSummary([{ weekday: 1, start: "09:00", end: "12:00" }, { weekday: 1, start: "13:00", end: "17:00" }])).toBe("Hours vary by day");
     expect(hoursSummary([])).toBeNull();
+    expect(hoursSummary([{ weekday: 1, start: "09:00", end: "17:00" }, { weekday: 2, start: "10:00", end: "17:00" }], "Zeiten je nach Tag verschieden")).toBe("Zeiten je nach Tag verschieden");
   });
 });
 
@@ -182,13 +213,17 @@ describe("workingDaysLabel", () => {
     expect(workingDaysLabel(rules([1, 3, 5]), 1)).toBe("Mon, Wed, Fri");
     expect(workingDaysLabel(rules([2]), 1)).toBe("Tue");
     expect(workingDaysLabel([], 1)).toBe("No working days");
+    expect(workingDaysLabel([], 1, "de", "Keine Arbeitstage")).toBe("Keine Arbeitstage");
+  });
+  it("names the days in the page's language", () => {
+    expect(workingDaysLabel(rules([1, 2, 3, 4, 5]), 1, "de")).toBe("Mo – Fr");
+    expect(weekdayChips(rules([1]), 1, "de")[0]).toMatchObject({ letter: "M", name: "Montag", on: true });
   });
 });
 
-describe("stepsLeftText", () => {
-  it("counts the remaining setup steps in words", () => {
-    expect(stepsLeftText(1)).toBe("One more step and your booking page is ready to share.");
-    expect(stepsLeftText(2)).toBe("Two more steps and your booking page is ready to share.");
-    expect(stepsLeftText(4)).toBe("Four more steps and your booking page is ready to share.");
+describe("stepsLeft", () => {
+  it("passes the remaining setup steps as a count", () => {
+    expect(stepsLeft(1)).toEqual({ key: "stepsLeft", values: { count: 1 } });
+    expect(stepsLeft(4)).toEqual({ key: "stepsLeft", values: { count: 4 } });
   });
 });

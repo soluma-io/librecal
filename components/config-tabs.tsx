@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronDown, type LucideIcon } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type MouseEvent, useLayoutEffect, useRef, useState } from "react";
 import { InvalidMark } from "@/components/section-layout";
@@ -27,6 +28,7 @@ const MORE_WIDTH = 96;
  * do not fit fold into "+N More"; on a phone the row scrolls sideways instead. One tab: no row.
  */
 export function ConfigTabs<T extends string>({ label, tabs, current }: { label: string; tabs: readonly ConfigTab<T>[]; current: T }) {
+  const t = useTranslations("ui.configTabs");
   const pathname = usePathname();
   const params = useSearchParams();
   const rowRef = useRef<HTMLDivElement>(null);
@@ -96,7 +98,7 @@ export function ConfigTabs<T extends string>({ label, tabs, current }: { label: 
         {folded.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger className={TAB_CLASS}>
-              +{folded.length} More
+              {t("more", { count: folded.length })}
               <ChevronDown className="size-3.5" aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">

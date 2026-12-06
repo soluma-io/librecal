@@ -1,6 +1,7 @@
 "use client";
 
 import { RotateCcw } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
@@ -209,6 +210,7 @@ export function ColorSetting<V extends Values>({ form, name, label, placeholder,
   /** What a blank field shows; the placeholder colour is the default by default. */
   blank?: string;
 }) {
+  const t = useTranslations("ui.configFields");
   const error = form.errors[name];
   const value = String(form.values[name] ?? "");
   const valid = /^#[0-9a-f]{6}$/i.test(value);
@@ -217,7 +219,7 @@ export function ColorSetting<V extends Values>({ form, name, label, placeholder,
       <div className="flex items-center gap-2">
         <input
           type="color"
-          aria-label={`${label} picker`}
+          aria-label={t("colorPicker", { label })}
           value={valid ? value.toLowerCase() : /^#[0-9a-f]{6}$/i.test(placeholder) ? placeholder.toLowerCase() : "#000000"}
           onChange={(e) => form.set(name, e.target.value as V[typeof name], { debounce: true })}
           onBlur={() => form.flush(name)}
@@ -239,7 +241,7 @@ export function ColorSetting<V extends Values>({ form, name, label, placeholder,
         {value && (
           <Button type="button" variant="outline" className="h-8 shrink-0 max-medium:h-10" onClick={() => form.set(name, "" as V[typeof name])}>
             <RotateCcw aria-hidden />
-            Reset
+            {t("reset")}
           </Button>
         )}
       </div>
@@ -249,10 +251,11 @@ export function ColorSetting<V extends Values>({ form, name, label, placeholder,
 
 /** The last section of its tab: "Danger zone", what it does, and an outline button with its icon (behind a confirm). */
 export function DangerZone({ description, children }: { description: ReactNode; children: ReactNode }) {
+  const t = useTranslations("ui.configFields");
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 id="danger-zone" className="text-sm font-semibold">Danger zone</h2>
+        <h2 id="danger-zone" className="text-sm font-semibold">{t("dangerZone")}</h2>
         <p className="text-sm text-muted-foreground">{description}</p>
       </div>
       <div>{children}</div>

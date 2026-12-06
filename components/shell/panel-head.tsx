@@ -13,10 +13,10 @@ export function PanelHead({ account, settings }: { account: AccountMenuProps; se
         {logo ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- served from our own route, any size/format */}
-            <img src={assetUrl(settings, "logo")} alt="" className={logoDark ? `${imgClass} dark:hidden` : imgClass} />
+            <img src={assetUrl(settings, "logo")} alt={""} className={logoDark ? `${imgClass} dark:hidden` : imgClass} />
             {logoDark && (
               // eslint-disable-next-line @next/next/no-img-element -- see above
-              <img src={assetUrl(settings, "logo_dark")} alt="" className={`${imgClass} hidden dark:block`} />
+              <img src={assetUrl(settings, "logo_dark")} alt={""} className={`${imgClass} hidden dark:block`} />
             )}
           </>
         ) : (

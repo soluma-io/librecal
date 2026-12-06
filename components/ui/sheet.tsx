@@ -3,6 +3,7 @@
 import * as React from "react"
 import { cn } from "@/lib/cn"
 import { Dialog as SheetPrimitive } from "radix-ui"
+import { useTranslations } from "next-intl"
 
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
@@ -77,13 +78,19 @@ function SheetContent({
             >
               <XIcon
               />
-              <span className="sr-only">Close</span>
+              <span className="sr-only"><CloseText /></span>
             </Button>
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Content>
     </SheetPortal>
   )
+}
+
+/** The spoken name of the corner close button. */
+function CloseText() {
+  const t = useTranslations("ui.sheet")
+  return <>{t("close")}</>
 }
 
 function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {

@@ -2,6 +2,7 @@
 
 import { ChevronDown, Code, Copy, ExternalLink, LogOut, Settings } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { type ThemePreference, useTheme } from "@/components/theme-provider";
@@ -30,6 +31,7 @@ export type AccountMenuProps = {
 
 /** The head's account menu: who you are, your booking page, settings, theme, sign out. */
 export function AccountMenu({ name, email, isAdmin, username, appUrl }: AccountMenuProps) {
+  const t = useTranslations("shell.account");
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [copied, setCopied] = useState(false);
@@ -42,7 +44,7 @@ export function AccountMenu({ name, email, isAdmin, username, appUrl }: AccountM
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label="Account menu"
+        aria-label={t("menu")}
         className="flex h-7 min-w-0 flex-1 items-center justify-end gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-sidebar-accent/60 aria-expanded:bg-sidebar-accent"
       >
         <span className="truncate">{email}</span>
@@ -52,14 +54,14 @@ export function AccountMenu({ name, email, isAdmin, username, appUrl }: AccountM
         <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
           <span className="truncate font-medium text-foreground">{name}</span>
           <span className="truncate text-xs text-muted-foreground">
-            {email}, {isAdmin ? "Administrator" : "Member"}
+            {t("emailRole", { email, role: isAdmin ? "admin" : "member" })}
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {username && pageUrl && (
           <>
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Your booking page</DropdownMenuLabel>
+              <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">{t("bookingPage")}</DropdownMenuLabel>
               <DropdownMenuItem
                 onSelect={async () => {
                   try {
@@ -71,18 +73,18 @@ export function AccountMenu({ name, email, isAdmin, username, appUrl }: AccountM
                 }}
               >
                 <Copy aria-hidden />
-                <span className="truncate">Copy link: {pageUrl.replace(/^https?:\/\//, "")}</span>
+                <span className="truncate">{t("copyLink", { url: pageUrl.replace(/^https?:\/\//, "") })}</span>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <a href={`/${username}`} target="_blank" rel="noopener">
                   <ExternalLink aria-hidden />
-                  Preview page
+                  {t("previewPage")}
                 </a>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link href="/event-types?embed=profile">
                   <Code aria-hidden />
-                  Embed
+                  {t("embed")}
                 </Link>
               </DropdownMenuItem>
             </DropdownMenuGroup>
@@ -92,16 +94,16 @@ export function AccountMenu({ name, email, isAdmin, username, appUrl }: AccountM
         <DropdownMenuItem asChild>
           <Link href="/settings/profile">
             <Settings aria-hidden />
-            Settings
+            {t("settings")}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Theme</DropdownMenuLabel>
-          <DropdownMenuRadioGroup aria-label="Theme" value={theme} onValueChange={(value) => setTheme(value as ThemePreference)}>
-            <DropdownMenuRadioItem value="system">System</DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="light">Light</DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="dark">Dark</DropdownMenuRadioItem>
+          <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">{t("theme")}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup aria-label={t("theme")} value={theme} onValueChange={(value) => setTheme(value as ThemePreference)}>
+            <DropdownMenuRadioItem value="system">{t("themeSystem")}</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="light">{t("themeLight")}</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="dark">{t("themeDark")}</DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
@@ -113,10 +115,10 @@ export function AccountMenu({ name, email, isAdmin, username, appUrl }: AccountM
           }}
         >
           <LogOut aria-hidden />
-          Sign out
+          {t("signOut")}
         </DropdownMenuItem>
         <span className="sr-only" aria-live="polite">
-          {copied ? "Link copied" : ""}
+          {copied ? t("linkCopied") : ""}
         </span>
       </DropdownMenuContent>
     </DropdownMenu>
