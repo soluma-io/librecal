@@ -72,6 +72,8 @@ describe("responsePill", () => {
   it("speaks German", () => {
     expect(responsePill(failed(1), sayDe)).toMatchObject({ label: "500: Fehler", short: "500" });
     expect(timeAgo(at(4).getTime(), now, sayDe)).toBe("vor 4 Min.");
+    expect(timeAgo(at(24 * 60).getTime(), now, sayDe)).toBe("vor 1 Tag");
+    expect(timeAgo(at(3 * 24 * 60).getTime(), now, sayDe)).toBe("vor 3 Tagen");
   });
 });
 
@@ -84,7 +86,9 @@ describe("attemptText", () => {
     expect(attemptText(queued(0), 11, say)).toBe("Queued");
   });
   it("speaks German", () => {
-    expect(attemptText(failed(1), 11, sayDe)).toBe("11 von 11 · aufgegeben");
+    expect(attemptText(failed(1), 11, sayDe)).toBe("11/11 · aufgegeben");
+    expect(attemptText(retrying(1), 11, sayDe)).toBe("2/11 · läuft");
+    expect(attemptText({ status: "failed", attempts: 1, error: "blocked" }, 11, sayDe)).toBe("1 · Stopp");
   });
 });
 
