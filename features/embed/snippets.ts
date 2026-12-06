@@ -6,6 +6,8 @@
  * snippet stays short. Every value that lands in HTML is escaped for its context: text,
  * double-quoted attribute, JSON inside a single-quoted attribute, or JSON inside a <script>.
  */
+import { LANG_PARAM, type Locale } from "@/lib/i18n/config";
+import { matchLocale } from "@/lib/i18n/resolve";
 import { isValidCalLink } from "./cal-link";
 import { DEFAULT_BUTTON_TEXT, type EmbedMode, type EmbedOptions, sanitizeEmbedOptions } from "./options";
 import type { EmbedTarget } from "./target";
@@ -22,6 +24,8 @@ export type EmbedConfig = {
   hideDetails?: true;
   name?: string;
   email?: string;
+  /** Forces the booking page's language (from `?lang=` on the cal link). */
+  lang?: Locale;
 };
 
 /** Arguments of `OpenCalendar.floatingButton(...)`. */
@@ -74,19 +78,34 @@ export function normalizeAppUrl(appUrl: string): string {
   return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
 }
 
-function assertCalLink(calLink: string): void {
-  if (!isValidCalLink(calLink)) throw new Error(`invalid calLink: ${String(calLink).slice(0, 80)}`);
+/**
+ * A cal link may end in `?lang=de` to force the language of the embedded page. The loader takes the
+ * path alone, so the language travels as the `lang` config key; any other query is dropped.
+ */
+function splitCalLink(calLink: string): { path: string; lang?: Locale } {
+  const at = typeof calLink === "string" ? calLink.indexOf("?") : -1;
+  const path = at < 0 ? calLink : calLink.slice(0, at);
+  if (!isValidCalLink(path)) throw new Error(`invalid calLink: ${String(calLink).slice(0, 80)}`);
+  const lang = at < 0 ? null : matchLocale(new URLSearchParams(calLink.slice(at + 1)).get(LANG_PARAM));
+  return lang ? { path, lang } : { path };
 }
+
+const assertCalLink = (calLink: string): void => void splitCalLink(calLink);
 
 /** Routing forms ignore booking-only options (layout, details column, prefill). */
 const isBookingTarget = (target: Pick<EmbedTarget, "kind">) => target.kind !== "form";
 
 /** The loader config for these options, with defaults left out. */
-export function embedConfig(target: Pick<EmbedTarget, "kind">, input: Partial<EmbedOptions>): EmbedConfig {
+export function embedConfig(
+  target: Pick<EmbedTarget, "kind"> & { calLink?: string },
+  input: Partial<EmbedOptions>,
+): EmbedConfig {
   const o = sanitizeEmbedOptions(input);
   const config: EmbedConfig = {};
+  const lang = target.calLink ? splitCalLink(target.calLink).lang : undefined;
   if (o.theme !== "auto") config.theme = o.theme;
   if (o.brand) config.brand = o.brand;
+  if (lang) config.lang = lang;
   if (!isBookingTarget(target)) return config;
   if (o.layout !== "month") config.layout = o.layout;
   if (o.hideDetails) config.hideDetails = true;
@@ -101,7 +120,7 @@ export function floatingButtonArgs(
 ): FloatingButtonArgs {
   assertCalLink(target.calLink);
   const o = sanitizeEmbedOptions(input);
-  const args: FloatingButtonArgs = { calLink: target.calLink };
+  const args: FloatingButtonArgs = { calLink: splitCalLink(target.calLink).path };
   if (o.buttonText !== DEFAULT_BUTTON_TEXT) args.text = o.buttonText;
   if (o.buttonColor) args.color = o.buttonColor;
   if (o.buttonPosition === "bottom-left") args.position = "bottom-left";
@@ -122,11 +141,11 @@ export function bookingPageUrl(
   embed: boolean,
 ): string {
   assertCalLink(target.calLink);
-  const url = new URL(`${normalizeAppUrl(appUrl)}/${target.calLink}`);
+  const url = new URL(`${normalizeAppUrl(appUrl)}/${splitCalLink(target.calLink).path}`);
   const config = embedConfig(target, input);
   const keys: (keyof EmbedConfig)[] = embed
-    ? ["theme", "brand", "layout", "hideDetails", "name", "email"]
-    : ["layout", "name", "email"];
+    ? ["theme", "brand", "layout", "hideDetails", "name", "email", "lang"]
+    : ["layout", "name", "email", "lang"];
   for (const key of keys) {
     const value = config[key];
     if (value === undefined) continue;
@@ -147,7 +166,7 @@ function inlineSnippet({ appUrl, target, options }: SnippetInput): string {
   const o = sanitizeEmbedOptions(options);
   const style = `width:${o.width};height:${o.height}px;overflow:auto`;
   return [
-    `<div data-opencalendar-inline="${escapeHtml(target.calLink)}"${configAttribute(embedConfig(target, o))} style="${escapeHtml(style)}"></div>`,
+    `<div data-opencalendar-inline="${escapeHtml(splitCalLink(target.calLink).path)}"${configAttribute(embedConfig(target, o))} style="${escapeHtml(style)}"></div>`,
     loaderScript(appUrl, true),
   ].join("\n");
 }
@@ -155,7 +174,7 @@ function inlineSnippet({ appUrl, target, options }: SnippetInput): string {
 function popupSnippet({ appUrl, target, options }: SnippetInput): string {
   const o = sanitizeEmbedOptions(options);
   return [
-    `<button type="button" data-opencalendar-link="${escapeHtml(target.calLink)}"${configAttribute(embedConfig(target, o))}>${escapeHtml(o.buttonText)}</button>`,
+    `<button type="button" data-opencalendar-link="${escapeHtml(splitCalLink(target.calLink).path)}"${configAttribute(embedConfig(target, o))}>${escapeHtml(o.buttonText)}</button>`,
     loaderScript(appUrl, true),
   ].join("\n");
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
@@ -29,6 +30,7 @@ const dayLabel = (day: LocalDate, prefs: FormatPrefs) => formatShortDate(wallToU
 /** Week navigation, one button per day (with its free-slot count) and toggle chips for the day's slots. */
 export function EmailSlotPicker(props: EmailSlotPickerProps) {
   const { days, canGoBack, onWeek, activeDay, onActiveDay, slotsByDay, selected, limit, onToggle, week, prefs } = props;
+  const t = useTranslations("embed.picker");
   const first = days[0];
   const last = days[days.length - 1];
   const loading = week.status === "loading" || week.status === "idle";
@@ -42,17 +44,17 @@ export function EmailSlotPicker(props: EmailSlotPickerProps) {
           {first && last ? `${dayLabel(first, prefs)} – ${dayLabel(last, prefs)}` : ""}
         </span>
         <div className="flex gap-1">
-          <Button type="button" variant="outline" size="icon" className="rounded-md" aria-label="Previous week" disabled={!canGoBack} onClick={() => onWeek(-1)}>
+          <Button type="button" variant="outline" size="icon" className="rounded-md" aria-label={t("previousWeek")} disabled={!canGoBack} onClick={() => onWeek(-1)}>
             <ChevronLeft aria-hidden />
           </Button>
-          <Button type="button" variant="outline" size="icon" className="rounded-md" aria-label="Next week" onClick={() => onWeek(1)}>
+          <Button type="button" variant="outline" size="icon" className="rounded-md" aria-label={t("nextWeek")} onClick={() => onWeek(1)}>
             <ChevronRight aria-hidden />
           </Button>
         </div>
       </div>
 
       {/* Two rows of four in the sheet; one row of seven only where each day has room for its label. */}
-      <div className="grid grid-cols-4 gap-1.5 @2xl/email:grid-cols-7" role="group" aria-label="Days">
+      <div className="grid grid-cols-4 gap-1.5 @2xl/email:grid-cols-7" role="group" aria-label={t("days")}>
         {days.map((day) => {
           const key = formatDate(day);
           const count = slotsByDay.get(key)?.length ?? 0;
@@ -71,7 +73,7 @@ export function EmailSlotPicker(props: EmailSlotPickerProps) {
               )}
             >
               <span className="font-medium">{dayLabel(day, prefs)}</span>
-              <span className={active ? "text-primary-foreground" : "text-muted-foreground"}>{loading ? "…" : `${count} free`}</span>
+              <span className={active ? "text-primary-foreground" : "text-muted-foreground"}>{loading ? "…" : t("free", { count })}</span>
             </button>
           );
         })}
@@ -80,20 +82,20 @@ export function EmailSlotPicker(props: EmailSlotPickerProps) {
       {week.status === "error" ? (
         <Alert variant="destructive">
           <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-            {week.message}
+            {t("loadFailed")}
             <Button type="button" variant="outline" size="sm" className="rounded-md" onClick={week.retry}>
-              Try again
+              {t("tryAgain")}
             </Button>
           </AlertDescription>
         </Alert>
       ) : loading && daySlots.length === 0 ? (
         <p className="text-sm text-muted-foreground" aria-busy="true">
-          Loading available times…
+          {t("loadingTimes")}
         </p>
       ) : daySlots.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No free times this week. Try the next week.</p>
+        <p className="text-sm text-muted-foreground">{t("noFreeTimes")}</p>
       ) : (
-        <div className="grid grid-cols-3 gap-2 @xl/email:grid-cols-4" role="group" aria-label="Available times">
+        <div className="grid grid-cols-3 gap-2 @xl/email:grid-cols-4" role="group" aria-label={t("availableTimes")}>
           {daySlots.map((slot) => {
             const pressed = selected.includes(slot);
             return (

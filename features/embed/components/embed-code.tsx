@@ -1,16 +1,9 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CopyButton } from "@/features/dashboard/components/copy-button";
 import { SNIPPET_FORMATS, type SnippetFormat } from "../snippets";
-
-const FORMAT_LABELS: Record<SnippetFormat, string> = { html: "HTML", iframe: "iframe", link: "Link" };
-
-const FORMAT_HINTS: Record<SnippetFormat, string> = {
-  html: "Paste this where the booking page should appear. It loads the LibreCal script.",
-  iframe: "A plain iframe for sites that don't allow scripts. Its height doesn't follow the page.",
-  link: "A direct link for platforms that allow neither scripts nor iframes.",
-};
 
 /** The generated code, a format switch (HTML · iframe · Link) when `onFormat` is given, and "Copy code". */
 export function EmbedCode({
@@ -28,8 +21,9 @@ export function EmbedCode({
   /** False where the surrounding sheet carries "Copy code" in its footer. */
   showCopy?: boolean;
 }) {
+  const t = useTranslations("embed");
   return (
-    <section aria-label="Code" className="flex flex-col gap-2">
+    <section aria-label={t("code.label")} className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         {onFormat ? (
           <ToggleGroup
@@ -37,13 +31,13 @@ export function EmbedCode({
             variant="outline"
             size="sm"
             spacing={0}
-            aria-label="Code format"
+            aria-label={t("code.formatLabel")}
             value={format}
             onValueChange={(v) => v && onFormat(v as SnippetFormat)}
           >
             {SNIPPET_FORMATS.map((f) => (
               <ToggleGroupItem key={f} value={f} className="h-9 px-3 md:h-8">
-                {FORMAT_LABELS[f]}
+                {t(`code.format.${f}`)}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
@@ -53,15 +47,15 @@ export function EmbedCode({
         {showCopy && (
           <CopyButton
             value={code}
-            copiedMessage="Embed code copied to clipboard"
+            copiedMessage={t("sheet.codeCopied")}
             disabled={!code}
             className="h-10 rounded-md px-3.5 text-sm md:h-9"
           >
-            Copy code
+            {t("code.copy")}
           </CopyButton>
         )}
       </div>
-      {onFormat && <p className="text-xs text-muted-foreground">{FORMAT_HINTS[format]}</p>}
+      {onFormat && <p className="text-xs text-muted-foreground">{t(`code.hint.${format}`)}</p>}
       {error ? (
         <p role="alert" className="rounded-md border border-destructive/40 p-3 text-[13px] text-destructive">
           {error}
@@ -69,7 +63,7 @@ export function EmbedCode({
       ) : (
         <pre
           tabIndex={0}
-          aria-label="Embed code"
+          aria-label={t("code.embedCode")}
           className="max-h-52 overflow-auto rounded-md bg-muted p-3 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap text-foreground"
         >
           <code>{code}</code>

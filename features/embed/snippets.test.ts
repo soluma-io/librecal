@@ -206,6 +206,33 @@ describe("iframe and link", () => {
   });
 });
 
+describe("forcing the language with ?lang=", () => {
+  const german = { ...eventType, calLink: "ada/intro?lang=de" };
+
+  it("keeps lang=de in the inline and popup snippets and the floating button", () => {
+    const inline = snippet({ target: german });
+    expect(inline).toContain('data-opencalendar-inline="ada/intro"');
+    expect(inline).toContain(`data-opencalendar-config='{"lang":"de"}'`);
+    expect(snippet({ target: german, mode: "popup" })).toContain(`data-opencalendar-config='{"lang":"de"}'`);
+    expect(snippet({ target: german, mode: "floating" })).toContain('"lang": "de"');
+  });
+
+  it("keeps lang=de in the iframe src and the plain link", () => {
+    expect(snippet({ target: german, format: "iframe" })).toContain("/ada/intro?lang=de&amp;embed=1");
+    expect(snippet({ target: german, format: "link" })).toBe("https://cal.example.com/ada/intro?lang=de");
+  });
+
+  it("drops a language the instance does not support and any other query", () => {
+    const odd = { ...eventType, calLink: "ada/intro?lang=xx&x=1" };
+    expect(snippet({ target: odd, format: "link" })).toBe("https://cal.example.com/ada/intro");
+    expect(snippet({ target: odd })).not.toContain("lang");
+  });
+
+  it("leaves a link without lang unchanged", () => {
+    expect(snippet({})).not.toContain("lang");
+  });
+});
+
 describe("validation", () => {
   it("refuses a calLink the loader would reject", () => {
     expect(() => snippet({ target: { ...eventType, calLink: "https://evil.example" } })).toThrow(/calLink/);
