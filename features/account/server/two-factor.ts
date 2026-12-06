@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, like } from "drizzle-orm";
+import { and, eq, isNotNull, like, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { account, session, twoFactor, user, verification } from "@/db/schema";
 import { getInstanceSettings } from "@/features/instance/server/service";
@@ -70,4 +70,16 @@ export async function resetTwoFactor(db: Database, userId: string): Promise<void
     await tx.delete(verification).where(and(like(verification.identifier, "trust-device-%"), eq(verification.value, userId)));
     await tx.delete(session).where(eq(session.userId, userId));
   });
+}
+
+/**
+ * The operator's reset (`node cli.js reset-two-factor <email>`), for an administrator who lost
+ * their authenticator and codes when no other administrator can reset it for them. Same effect
+ * as resetTwoFactor. False when no account has that email.
+ */
+export async function resetTwoFactorByEmail(db: Database, email: string): Promise<boolean> {
+  const [row] = await db.select({ id: user.id }).from(user).where(eq(sql`lower(${user.email})`, email.trim().toLowerCase()));
+  if (!row) return false;
+  await resetTwoFactor(db, row.id);
+  return true;
 }

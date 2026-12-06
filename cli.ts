@@ -7,6 +7,7 @@ import { Pool } from "pg";
 import { createDatabase, type Database } from "@/db/client";
 import { runMigrations } from "@/db/migrate";
 import { user } from "@/db/schema";
+import { resetTwoFactorByEmail } from "@/features/account/server/two-factor";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { rotateKeys } from "@/lib/crypto/rotate";
 import { EnvValidationError, getEnv } from "@/lib/env";
@@ -62,13 +63,23 @@ const COMMANDS: Record<string, { help: string; run: () => Promise<void> }> = {
         process.stdout.write(`${email} is now an administrator.\n`);
       }),
   },
+  "reset-two-factor": {
+    help: "reset-two-factor <email>: turn two-factor sign-in off for an account that lost its app and backup codes (signs it out everywhere).",
+    run: () =>
+      withDb(async (db) => {
+        const email = process.argv[3]?.trim().toLowerCase();
+        if (!email) throw new Error("Usage: cli reset-two-factor <email>");
+        if (!(await resetTwoFactorByEmail(db, email))) throw new Error(`No account with the email ${email}.`);
+        process.stdout.write(`Two-factor sign-in is off for ${email}, and it is signed out everywhere. They can sign in with their password and set it up again.\n`);
+      }),
+  },
 };
 
 async function main() {
   const name = process.argv[2];
   const command = name ? COMMANDS[name] : undefined;
   if (!command) {
-    const list = Object.entries(COMMANDS).map(([n, c]) => `  ${n.padEnd(13)} ${c.help}`).join("\n");
+    const list = Object.entries(COMMANDS).map(([n, c]) => `  ${n.padEnd(18)} ${c.help}`).join("\n");
     process.stdout.write(`Usage: cli <command>\n\nCommands:\n${list}\n`);
     process.exit(name ? 1 : 0);
   }

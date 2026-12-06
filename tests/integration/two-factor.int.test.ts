@@ -10,6 +10,7 @@ import {
   mustSetUpTwoFactor,
   regenerateBackupCodes,
   resetTwoFactor,
+  resetTwoFactorByEmail,
   startTwoFactorSetup,
 } from "@/features/account/server/two-factor";
 import { invalidateInstanceSettings } from "@/features/instance/server/service";
@@ -195,6 +196,43 @@ describe("email sign-in link with two-factor on", () => {
     const verify = await auth.handler(post("/two-factor/verify-totp", { code: await a.totp() }, challenge, "203.0.113.41"));
     expect(verify.status).toBe(200);
     expect(cookiesOf(verify)).toContain("session_token");
+  });
+});
+
+describe("email check link with two-factor on", () => {
+  it("asks for the code instead of signing in after the email check", async () => {
+    const a = await enrolled("ada@example.com", "203.0.113.42");
+    await db.update(user).set({ emailVerified: false }).where(eq(user.id, a.userId));
+    const mailer = testAuth(db);
+    await mailer.auth.handler(authRequest("/send-verification-email", { email: "ada@example.com", callbackURL: "/dashboard" }, "203.0.113.43"));
+    const link = (mailer.sent.find((m) => m.to === "ada@example.com")?.props as { url: string }).url;
+    const res = await a.auth.handler(
+      new Request(`http://localhost:3000/api/auth/verify-email?token=${tokenFromUrl(link)}&callbackURL=%2Fdashboard`, { headers: { "x-forwarded-for": "203.0.113.43, 10.0.0.2" } }),
+    );
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/two-factor?next=%2Fdashboard");
+    const challenge = cookiesOf(res);
+    expect(challenge).not.toContain("session_token");
+    expect(challenge).toContain("two_factor");
+    expect((await db.select().from(user).where(eq(user.id, a.userId)))[0].emailVerified).toBe(true);
+    const verify = await a.auth.handler(post("/two-factor/verify-totp", { code: await a.totp() }, challenge, "203.0.113.43"));
+    expect(verify.status).toBe(200);
+  });
+});
+
+describe("the operator's reset (cli reset-two-factor)", () => {
+  it("resets two-factor for the account with that email, whatever its case, and signs it out", async () => {
+    const a = await enrolled("ada@example.com", "203.0.113.70");
+    expect(await resetTwoFactorByEmail(db, "  ADA@example.com ")).toBe(true);
+    const [row] = await db.select().from(user).where(eq(user.id, a.userId));
+    expect(row.twoFactorEnabled).toBe(false);
+    expect(await db.select().from(twoFactor).where(eq(twoFactor.userId, a.userId))).toHaveLength(0);
+    expect(await db.select().from(session).where(eq(session.userId, a.userId))).toHaveLength(0);
+    expect(cookiesOf(await signIn(a.auth, "ada@example.com", "203.0.113.71"))).toContain("session_token");
+  });
+
+  it("reports an email with no account", async () => {
+    expect(await resetTwoFactorByEmail(db, "nobody@example.com")).toBe(false);
   });
 });
 

@@ -88,7 +88,7 @@ Two-factor sign-in asks for a code from an authenticator app (such as 1Password,
 4. Enter the 6-digit code from the app and click **Turn on**.
 5. Copy or download the backup codes and click **I've saved them**. They are shown only once; each signs you in once if you lose your phone.
 
-On the same tab, **New backup codes** replaces the old ones, and **Turn off two-factor** asks for your password. If you have lost both your app and your codes, an administrator can reset two-factor for you from **Administration > Users**.
+On the same tab, **New backup codes** replaces the old ones, and **Turn off two-factor** asks for your password. If you have lost both your app and your codes, an administrator can reset two-factor for you from **Administration > Users**. An administrator can't reset their own: another administrator does, or, for the only one, whoever runs the server (`node cli.js reset-two-factor <email>`, see [Locked out of two-factor](../03-architecture/self-hosting.md#locked-out-of-two-factor)).
 
 When the instance requires two-factor, signing in takes you to the setup first; the rest of the app opens once it is on.
 

@@ -23,7 +23,7 @@ referenced here: [security.md](./security.md).
 - Built with `output: 'standalone'`; `public/` and `.next/static` copied into the standalone
   folder so `server.js` serves them (Next.js `output.md`).
 - Contains three entrypoints: `server.js` (web), `worker.js` (pg-boss worker bundle),
-  `cli.js` (`migrate`, `rotate-keys`, `create-admin`).
+  `cli.js` (`migrate`, `rotate-keys`, `create-admin`, `reset-two-factor`).
 - Default command: `node server.js`; migrations run on boot from `instrumentation.ts` (`MIGRATE_ON_START=true`), and `node cli.js migrate` is available for operators who disable that. `PORT` (default 3000) and
   `HOSTNAME=0.0.0.0` are honored by the standalone server.
 - Published to `ghcr.io/soluma-io/librecal:<version>` and `:latest`, multi-arch
@@ -271,6 +271,16 @@ Run LibreCal behind a reverse proxy (Caddy, nginx, Traefik, a load balancer) tha
 ## First run
 
 The first account created on an instance becomes its administrator, whatever `SIGNUP_MODE` is. Create your own account right after the first deploy (or deploy with the port closed until you have), then choose `SIGNUP_MODE`.
+
+## Locked out of two-factor
+
+An administrator resets a member's two-factor sign-in from **Administration > Users** (the account's **Security** tab). Nobody can reset their own there, so an instance's only administrator who has lost both their authenticator app and their backup codes is recovered from the host:
+
+```bash
+docker compose exec app node cli.js reset-two-factor admin@example.com
+```
+
+It turns two-factor off for that account, removes its secret, backup codes and remembered devices, and signs it out everywhere. The account then signs in with its password; where **Require two-factor** is on, it goes straight to setup again. The command needs the database (it reads `DATABASE_URL` like the app), so only someone with shell access to the server can run it; there is no web or email path around the second factor. It prints what it did to the terminal and leaves no record in the app, so note it in your own operations log.
 
 ## Migrations on start
 
