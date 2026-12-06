@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backupCodesText, manualKey, needsTwoFactorSetup } from "./two-factor-policy";
+import { backupCodesText, manualKey, needsTwoFactorSetup, twoFactorSetupHref } from "./two-factor-policy";
 
 describe("needsTwoFactorSetup", () => {
   it("is true only when the instance requires two-factor and the member has none", () => {
@@ -31,5 +31,18 @@ describe("backupCodesText", () => {
     expect(backupCodesText("LibreCal backup codes for ada@example.com", ["aaaaa-bbbbb", "ccccc-ddddd"])).toBe(
       "LibreCal backup codes for ada@example.com\n\naaaaa-bbbbb\nccccc-ddddd\n",
     );
+  });
+});
+
+describe("twoFactorSetupHref", () => {
+  it("keeps the page the member was opening, to go on to after setup", () => {
+    expect(twoFactorSetupHref("/bookings?status=upcoming")).toBe("/two-factor/setup?next=%2Fbookings%3Fstatus%3Dupcoming");
+  });
+
+  it("drops a missing, unsafe or two-factor path", () => {
+    expect(twoFactorSetupHref(null)).toBe("/two-factor/setup");
+    expect(twoFactorSetupHref("//evil.example")).toBe("/two-factor/setup");
+    expect(twoFactorSetupHref("/two-factor/setup?next=%2Fx")).toBe("/two-factor/setup");
+    expect(twoFactorSetupHref("/dashboard")).toBe("/two-factor/setup");
   });
 });

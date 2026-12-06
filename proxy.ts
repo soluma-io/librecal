@@ -1,5 +1,6 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
+import { REQUEST_PATH_HEADER } from "@/features/account/two-factor-policy";
 import { LANG_HEADER, LANG_PARAM } from "@/lib/i18n/config";
 import { matchLocale } from "@/lib/i18n/resolve";
 import { buildCsp, createNonce, frameAncestorsFor } from "@/lib/security/csp";
@@ -50,6 +51,8 @@ export function proxy(request: NextRequest) {
   // Lets the root layout drop page chrome (the source footer) inside the compact embed view.
   requestHeaders.set("x-opencal-embed", searchParams.get("embed") === "1" ? "1" : "0");
   requestHeaders.set("Content-Security-Policy", csp);
+  // The page being opened, so the two-factor requirement can send the member back to it after setup.
+  requestHeaders.set(REQUEST_PATH_HEADER, `${pathname}${search}`);
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);

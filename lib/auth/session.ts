@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { getDb } from "@/db/client";
 import { mustSetUpTwoFactor } from "@/features/account/server/two-factor";
+import { REQUEST_PATH_HEADER, twoFactorSetupHref } from "@/features/account/two-factor-policy";
 import { getEnv } from "@/lib/env";
 import { getAuth } from "./server";
 
@@ -24,11 +25,8 @@ export const getSession = cache(async (): Promise<SessionData | null> => {
   return getAuth().api.getSession({ headers: requestHeaders });
 });
 
-/** Where a member goes when the instance requires two-factor and they have none (app/(auth)/two-factor/setup). */
-export const TWO_FACTOR_SETUP_PATH = "/two-factor/setup";
-
 /** The instance requires two-factor and this member has not set it up. Deduplicated per request. */
-const setupPending = cache(async (user: SessionUser): Promise<boolean> => mustSetUpTwoFactor(getDb(), user, { oidcOnly: getEnv().OIDC_ONLY }));
+export const twoFactorSetupPending = cache(async (user: SessionUser): Promise<boolean> => mustSetUpTwoFactor(getDb(), user, { oidcOnly: getEnv().OIDC_ONLY }));
 
 /**
  * Signed in and not disabled, without the two-factor requirement: only for the two-factor setup
@@ -48,7 +46,7 @@ export async function requireSignedIn(): Promise<SessionUser> {
  */
 export async function requireUser(): Promise<SessionUser> {
   const user = await requireSignedIn();
-  if (await setupPending(user)) redirect(TWO_FACTOR_SETUP_PATH);
+  if (await twoFactorSetupPending(user)) redirect(twoFactorSetupHref((await headers()).get(REQUEST_PATH_HEADER)));
   return user;
 }
 
@@ -66,6 +64,6 @@ export async function requireAdmin(): Promise<SessionUser> {
 export async function requireAdminAction(): Promise<SessionUser | null> {
   const session = await getSession();
   if (!session || session.user.disabledAt || session.user.role !== "admin") return null;
-  if (await setupPending(session.user)) return null;
+  if (await twoFactorSetupPending(session.user)) return null;
   return session.user;
 }
