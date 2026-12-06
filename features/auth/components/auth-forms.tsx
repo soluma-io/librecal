@@ -45,7 +45,7 @@ const ERROR_KEYS = {
   EMAIL_NOT_VERIFIED: "emailNotVerified",
   PROVIDER_NOT_FOUND: "providerNotFound",
   INVALID_EMAIL_OR_PASSWORD: "invalidEmailOrPassword",
-  USER_ALREADY_EXISTS: "userAlreadyExists",
+  USER_ALREADY_EXISTS: "userExists",
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "userAlreadyExists",
   PASSWORD_TOO_SHORT: "passwordTooShort",
   PASSWORD_TOO_LONG: "passwordTooLong",
@@ -60,7 +60,9 @@ function useErrorMessage(): (error: AuthError) => string {
   const st = useServerText();
   return (error) => {
     if (!error) return t("generic");
-    const key = error.code && Object.hasOwn(ERROR_KEYS, error.code) ? ERROR_KEYS[error.code as keyof typeof ERROR_KEYS] : null;
+    // Better Auth words an unverified email other than a 403 differently; only the 403 got our sentence.
+    const mapped = error.code === "EMAIL_NOT_VERIFIED" && error.status !== 403 ? null : error.code;
+    const key = mapped && Object.hasOwn(ERROR_KEYS, mapped) ? ERROR_KEYS[mapped as keyof typeof ERROR_KEYS] : null;
     if (key) return t(key);
     if (error.status === 429) return error.message ? st(error.message) : t("tooManyRequests");
     return error.message ? st(error.message) : t("generic");
