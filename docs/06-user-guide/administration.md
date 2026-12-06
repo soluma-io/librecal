@@ -33,6 +33,12 @@ Two rules keep the instance manageable:
 - The last active administrator can't be demoted, disabled or deleted. Make someone else an
   administrator first.
 
+### Security
+
+**Require two-factor** (off by default) sends every member without two-factor sign-in to its setup when they next open the app; they can do nothing else until it is on. The tab counts the active accounts that haven't set it up. On an instance that signs in only through single sign-on, the provider handles the second factor and this switch has no effect.
+
+On an account's page, the **Security** tab shows whether two-factor is on. **Reset two-factor** turns it off for someone who lost their authenticator app and backup codes, and signs them out everywhere; they set it up again at their next sign-in.
+
 ## Branding
 
 - **App name** replaces "LibreCal" in page titles, headers and emails.
