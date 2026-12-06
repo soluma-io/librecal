@@ -51,6 +51,7 @@ In April 2026 Cal.com went closed source. Its public successor, Cal.diy, is labe
 - [Local setup](./04-development/setup.md)
 - [Conventions](./04-development/conventions.md)
 - [Testing strategy](./04-development/testing.md)
+- [Live check](./04-development/live-check.md): a scheduled smoke run against a running instance
 - [Implementation steps](./04-development/implementation-steps.md): the ordered task checklist we work from
 
 ### 05 · Roadmap
