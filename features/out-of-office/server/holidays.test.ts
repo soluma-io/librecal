@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOLIDAY_COUNTRIES, holidayDates, holidayIntervals } from "./holidays";
+import { HOLIDAY_COUNTRIES, holidayCountries, holidayDates, holidayIntervals } from "./holidays";
 
 describe("holidayDates", () => {
   it("lists Christmas Day for Germany", () => {
@@ -21,6 +21,19 @@ describe("holidayDates", () => {
 
   it("offers a country list that the data source knows", () => {
     expect(HOLIDAY_COUNTRIES.find((c) => c.code === "DE")?.name).toBe("Germany");
+    expect(holidayCountries("en").find((c) => c.code === "DE")?.name).toBe("Germany");
+  });
+
+  it("names the holidays in the given language, English by default", () => {
+    expect(holidayDates("DE", 2026, 2026)).toContainEqual({ date: "2026-12-25", name: "Christmas Day" });
+    expect(holidayDates("DE", 2026, 2026, "de")).toContainEqual({ date: "2026-12-25", name: "1. Weihnachtstag" });
+  });
+
+  it("names and sorts the countries in the given language", () => {
+    const countries = holidayCountries("de");
+    expect(countries).toContainEqual({ code: "DE", name: "Deutschland" });
+    const names = countries.map((c) => c.name);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "de")));
   });
 });
 

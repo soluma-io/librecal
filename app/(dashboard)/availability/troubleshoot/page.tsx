@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { TopBarMenu } from "@/components/overflow-menu";
@@ -9,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { TroubleshootControls } from "@/features/schedules/components/troubleshoot-controls";
 import { getDb } from "@/db/client";
-import { explainDay, REASON_LABELS } from "@/features/bookings/server/explain";
+import { explainDay } from "@/features/bookings/server/explain";
 import { externalBusyFor } from "@/features/calendars/server/runtime";
 import { listEventTypes } from "@/features/event-types/server/service";
 import { troubleshootableTeamEventTypes } from "@/features/teams/server/troubleshoot";
@@ -20,8 +21,27 @@ import { requireUser } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
 import { requestTime } from "@/lib/clock";
 import { formatTime } from "@/lib/format";
+import type { ExclusionReason } from "@/lib/availability/types";
 
-export const metadata: Metadata = { title: "Availability troubleshooter" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("availability.page");
+  return { title: t("troubleshooterTitle") };
+}
+
+/** The message under `availability.troubleshoot.reasons` for each reason a time is not offered. */
+const REASON_KEYS = {
+  min_notice: "minNotice",
+  beyond_horizon: "beyondHorizon",
+  outside_working_hours: "outsideWorkingHours",
+  date_override: "dateOverride",
+  ooo: "ooo",
+  booking_conflict: "bookingConflict",
+  external_calendar_busy: "externalCalendarBusy",
+  buffer: "buffer",
+  slot_held: "slotHeld",
+  limit_reached: "limitReached",
+  seats_full: "seatsFull",
+} as const satisfies Record<ExclusionReason, string>;
 
 function validDate(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -41,6 +61,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
  */
 export default async function TroubleshootPage({ searchParams }: PageProps<"/availability/troubleshoot">) {
   const user = await requireUser();
+  const t = await getTranslations("availability.troubleshoot");
   const params = await searchParams;
   const db = getDb();
   const [eventTypes, teamTypes] = await Promise.all([listEventTypes(db, user.id), troubleshootableTeamEventTypes(db, user.id)]);
@@ -81,25 +102,25 @@ export default async function TroubleshootPage({ searchParams }: PageProps<"/ava
     <ShellView>
       <PageHeader
         icon="availability"
-        title="Troubleshooter"
+        title={t("title")}
         actions={
           <>
             <Button size="bar" variant="outline" asChild>
               <Link href="/availability?sheet=new">
                 <Plus aria-hidden />
-                <BarLabel>New schedule</BarLabel>
+                <BarLabel>{t("newSchedule")}</BarLabel>
               </Link>
             </Button>
             <TopBarMenu>
               <DropdownMenuItem asChild>
-                <Link href="/availability">Open your default schedule</Link>
+                <Link href="/availability">{t("openDefault")}</Link>
               </DropdownMenuItem>
             </TopBarMenu>
           </>
         }
       />
       {!eventType ? (
-        <p className="py-8 text-center text-muted-foreground">Create an event type first.</p>
+        <p className="py-8 text-center text-muted-foreground">{t("createFirst")}</p>
       ) : (
         <>
           <ViewRow>
@@ -112,9 +133,14 @@ export default async function TroubleshootPage({ searchParams }: PageProps<"/ava
               weekStart={user.weekStart ?? 1}
             />
           </ViewRow>
-          <section aria-label="Times of the day">
+          <section aria-label={t("timesLabel")}>
             <h2 className="flex h-8 items-center text-xs font-medium text-muted-foreground">
-              {date} · {prefs.timeZone.replaceAll("_", " ")} · {eventType.durationMinutes} min{isTeam ? ` · ${host.name}` : ""}
+              {t(isTeam ? "summaryHost" : "summary", {
+                date,
+                zone: prefs.timeZone.replaceAll("_", " "),
+                minutes: eventType.durationMinutes,
+                host: host.name,
+              })}
             </h2>
             <table className="w-full table-fixed border-collapse text-sm">
               <colgroup>
@@ -124,24 +150,24 @@ export default async function TroubleshootPage({ searchParams }: PageProps<"/ava
               </colgroup>
               <thead>
                 <tr className="h-8 border-b border-border text-left text-xs font-medium text-muted-foreground">
-                  <th scope="col" className="px-2 font-medium">Time</th>
-                  <th scope="col" className="px-2 font-medium">Status</th>
-                  <th scope="col" className="px-2 font-medium">Because of</th>
+                  <th scope="col" className="px-2 font-medium">{t("colTime")}</th>
+                  <th scope="col" className="px-2 font-medium">{t("colStatus")}</th>
+                  <th scope="col" className="px-2 font-medium">{t("colReason")}</th>
                 </tr>
               </thead>
               <tbody>
                 {result?.slots.map((s) => {
                   const offered = s.status === "available";
-                  const reason = s.status === "available" ? undefined : REASON_LABELS[s.status];
+                  const reason = s.status === "available" ? undefined : t(`reasons.${REASON_KEYS[s.status]}`);
                   return (
                     <tr key={s.start} className="h-8 border-b border-border">
                       <td className="px-2 tabular-nums">
                         {formatTime(s.start, prefs)} – {formatTime(s.end, prefs)}
                       </td>
                       <td className={cn("px-2", !offered && "text-muted-foreground")}>
-                        {offered ? "Offered" : "Not offered"}
+                        {offered ? t("offered") : t("notOffered")}
                         {offered && s.seatsRemaining !== undefined && (
-                          <span className="text-muted-foreground"> ({s.seatsRemaining} seats left)</span>
+                          <span className="text-muted-foreground"> {t("seatsLeft", { count: s.seatsRemaining })}</span>
                         )}
                       </td>
                       <td className="px-2 text-muted-foreground">

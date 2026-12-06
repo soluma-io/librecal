@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
 import { TopBarMenu } from "@/components/overflow-menu";
@@ -22,10 +23,11 @@ import { Combobox, timeZoneOptions } from "@/components/ui/combobox";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { type ActionState, idle } from "@/lib/actions";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import { submitWithoutReset } from "@/lib/submit-without-reset";
 import { Plus } from "lucide-react";
 import type { ScheduleForm } from "../schemas";
-import { eventTypeCountLabel, type Range } from "../week";
+import type { Range } from "../week";
 import { DateOverrides } from "./date-overrides";
 import { WeekGlance } from "./week-glance";
 import { WeeklyHours } from "./weekly-hours";
@@ -47,6 +49,8 @@ export function ScheduleEditor(props: {
   setDefault: () => Promise<void>;
   remove: () => Promise<void>;
 }) {
+  const t = useTranslations("availability.editor");
+  const st = useServerText();
   const [form, setForm] = useState<ScheduleForm>(props.initial);
   const [saved, setSaved] = useState<ScheduleForm>(props.initial);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -69,35 +73,35 @@ export function ScheduleEditor(props: {
               a.date.localeCompare(b.date),
             ),
     }));
-  const usage = `Used by ${eventTypeCountLabel(props.eventTypeCount)}`;
+  const usage = t("usedBy", { count: props.eventTypeCount });
 
   return (
     <>
       <PageHeader
         icon="availability"
         title={saved.name}
-        status={props.isDefault && <Badge variant="chip">Default</Badge>}
+        status={props.isDefault && <Badge variant="chip">{t("default")}</Badge>}
         actions={
           <>
             <Button size="bar" type="submit" form="schedule-form" disabled={pending}>
-              Save
+              {t("save")}
             </Button>
             <Button size="bar" variant="outline" asChild>
               <Link href="/availability?sheet=new">
                 <Plus aria-hidden />
-                <BarLabel>New schedule</BarLabel>
+                <BarLabel>{t("newSchedule")}</BarLabel>
               </Link>
             </Button>
             <TopBarMenu>
               <DropdownMenuItem disabled={props.isDefault || busy} onSelect={() => startTransition(() => props.setDefault())}>
-                Set as default
+                {t("setDefault")}
               </DropdownMenuItem>
               <DropdownMenuItem disabled={!dirty || pending} onSelect={() => setForm(saved)}>
-                Discard changes
+                {t("discard")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" disabled={props.isDefault} onSelect={() => setConfirmDelete(true)}>
-                Delete
+                {t("delete")}
               </DropdownMenuItem>
             </TopBarMenu>
           </>
@@ -106,7 +110,7 @@ export function ScheduleEditor(props: {
       <ViewRow end={usage}>
         <div className="flex shrink-0 items-center gap-4 text-xs text-muted-foreground">
           <label htmlFor="name" className="flex items-center gap-1.5">
-            Name:
+            {t("name")}
             <Input
               id="name"
               value={form.name}
@@ -119,13 +123,13 @@ export function ScheduleEditor(props: {
             />
           </label>
           <span className="flex items-center gap-1.5">
-            <label htmlFor="timeZone">Time zone:</label>
+            <label htmlFor="timeZone">{t("timeZone")}</label>
             <Combobox
               id="timeZone"
               options={timeZoneOptions(props.timeZones, form.timeZone)}
               value={form.timeZone}
               onValueChange={(timeZone) => setForm({ ...form, timeZone })}
-              searchPlaceholder="Search time zones…"
+              searchPlaceholder={t("searchTimeZones")}
               aria-invalid={errors.timeZone ? true : undefined}
               className="h-7 w-56 bg-background text-foreground"
             />
@@ -143,17 +147,17 @@ export function ScheduleEditor(props: {
         <div className="flex min-w-0 flex-col gap-4">
           {state.status === "success" && !dirty && (
             <p role="status" className="text-xs text-muted-foreground">
-              {state.message}
+              {st(state.message)}
             </p>
           )}
           {state.status === "error" && state.message && (
             <Alert variant="destructive">
               <AlertDescription>
-                {state.message}
+                {st(state.message)}
                 {Object.keys(errors).length > 0 && (
                   <ul className="mt-1 list-disc pl-5">
                     {Object.entries(errors).map(([key, message]) => (
-                      <li key={key}>{message}</li>
+                      <li key={key}>{st(message)}</li>
                     ))}
                   </ul>
                 )}
@@ -162,7 +166,7 @@ export function ScheduleEditor(props: {
           )}
           <section aria-labelledby="weekly-hours">
             <h2 id="weekly-hours" className="flex h-8 items-center text-xs font-medium text-muted-foreground">
-              Weekly hours
+              {t("weeklyHours")}
             </h2>
             <WeeklyHours
               rules={form.rules}
@@ -171,9 +175,7 @@ export function ScheduleEditor(props: {
             />
           </section>
           <DateOverrides overrides={form.overrides} weekStart={props.weekStart} onOverrideChange={setOverride} />
-          <p className="text-xs text-muted-foreground">
-            Changes apply to times offered from now on; existing bookings stay as they are.
-          </p>
+          <p className="text-xs text-muted-foreground">{t("footnote")}</p>
         </div>
         <WeekGlance rules={form.rules} weekStart={props.weekStart} />
       </form>
@@ -181,15 +183,13 @@ export function ScheduleEditor(props: {
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete “{saved.name}”?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Event types that use this schedule switch to your default schedule.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t("deleteTitle", { name: saved.name })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("deleteBody")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={() => startTransition(() => props.remove())}>
-              Delete schedule
+              {t("deleteConfirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

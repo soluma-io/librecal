@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { RowMenu } from "@/components/overflow-menu";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/cn";
-import { copyDay as copyDayRules, dayOrder, nextRange, type Range, type Rule, WEEKDAY_NAMES } from "../week";
+import { copyDay as copyDayRules, dayOrder, nextRange, type Range, type Rule, weekdayName } from "../week";
 import { RangeRow } from "./range-row";
 
 /** "Copy Monday's hours to": pick the days that get Monday's hours. */
@@ -27,8 +28,10 @@ function CopyDayDialog({
   onOpenChange: (open: boolean) => void;
   onCopy: (targets: number[]) => void;
 }) {
+  const t = useTranslations("availability.weekly");
+  const locale = useLocale();
   const [targets, setTargets] = useState<number[]>([]);
-  const name = WEEKDAY_NAMES[weekday];
+  const name = weekdayName(weekday, locale);
   const others = dayOrder(weekStart).filter((d) => d !== weekday);
   const toggle = (day: number, on: boolean) => setTargets((t) => (on ? [...t, day] : t.filter((d) => d !== day)));
 
@@ -42,8 +45,8 @@ function CopyDayDialog({
     >
       <DialogContent className="max-w-xs">
         <DialogHeader>
-          <DialogTitle>Copy {name}’s hours to</DialogTitle>
-          <DialogDescription className="sr-only">Pick the days that get the same hours as {name}.</DialogDescription>
+          <DialogTitle>{t("copyTitle", { day: name })}</DialogTitle>
+          <DialogDescription className="sr-only">{t("copyDescription", { day: name })}</DialogDescription>
         </DialogHeader>
         <ul className="flex flex-col gap-1">
           {others.map((day) => (
@@ -54,14 +57,14 @@ function CopyDayDialog({
                 onCheckedChange={(v) => toggle(day, v === true)}
               />
               <Label htmlFor={`copy-${weekday}-${day}`} className="flex-1 font-normal">
-                {WEEKDAY_NAMES[day]}
+                {weekdayName(day, locale)}
               </Label>
             </li>
           ))}
         </ul>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => setTargets(others)}>
-            Select all
+            {t("selectAll")}
           </Button>
           <Button
             type="button"
@@ -71,7 +74,7 @@ function CopyDayDialog({
               onOpenChange(false);
             }}
           >
-            Apply
+            {t("apply")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -91,16 +94,17 @@ function RangeChip({
   onChange: (r: Range) => void;
   onRemove: () => void;
 }) {
+  const t = useTranslations("availability.weekly");
   return (
     <Popover>
       <PopoverTrigger asChild>
         <Button
           type="button"
           variant="outline"
-          aria-label={`${range.start} to ${range.end}, ${label}`}
+          aria-label={t("rangeButton", { start: range.start, end: range.end, label })}
           className="h-7 rounded-md bg-background px-2 font-normal tabular-nums"
         >
-          {range.start} to {range.end}
+          {t("rangeText", { start: range.start, end: range.end })}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto p-2">
@@ -118,7 +122,8 @@ function DayRow(props: {
   onCopy: (targets: number[]) => void;
 }) {
   const { weekday, ranges, onChange } = props;
-  const name = WEEKDAY_NAMES[weekday];
+  const t = useTranslations("availability.weekly");
+  const name = weekdayName(weekday, useLocale());
   const on = ranges.length > 0;
   const next = nextRange(ranges);
   const [copying, setCopying] = useState(false);
@@ -127,7 +132,7 @@ function DayRow(props: {
     <div className="grid min-h-11 grid-cols-[44px_110px_minmax(0,1fr)_28px] items-center border-b border-border py-1.5">
       <Switch
         checked={on}
-        aria-label={`${name} available`}
+        aria-label={t("available", { day: name })}
         onCheckedChange={(v) => onChange(v ? [{ start: "09:00", end: "17:00" }] : [])}
       />
       <span className={cn("text-sm font-medium", !on && "text-muted-foreground")}>{name}</span>
@@ -137,19 +142,19 @@ function DayRow(props: {
             <RangeChip
               key={i}
               range={range}
-              label={`${name} range ${i + 1}`}
+              label={t("rangeName", { day: name, number: i + 1 })}
               onChange={(r) => onChange(ranges.map((x, j) => (j === i ? r : x)))}
               onRemove={() => onChange(ranges.filter((_, j) => j !== i))}
             />
           ))
         ) : (
-          <span className="text-sm text-muted-foreground">Unavailable</span>
+          <span className="text-sm text-muted-foreground">{t("unavailable")}</span>
         )}
       </div>
       <RowMenu label={name}>
-        <DropdownMenuItem onSelect={() => setCopying(true)}>Copy to other days</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setCopying(true)}>{t("copyToOther")}</DropdownMenuItem>
         <DropdownMenuItem disabled={!next} onSelect={() => next && onChange([...ranges, next])}>
-          Add a range
+          {t("addRange")}
         </DropdownMenuItem>
       </RowMenu>
       <CopyDayDialog
