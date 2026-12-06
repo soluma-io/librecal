@@ -8,16 +8,23 @@ Connect your calendars to block your availability and automatically add bookings
 - **Automatic booking sync** — New bookings are added to your destination calendar as events.
 - **Video link generation** — With Google Meet or Microsoft Teams as an event type's location, the meeting link is created on your destination calendar.
 
-All of this is on the **Calendars** page in the menu.
+All of this is on the **Calendars** page: click **Calendars** in the sidebar, under **Integrations**.
+
+## Connect a calendar
+
+Click **Connect calendar** in the top bar. A sheet opens; under **How**, choose **CalDAV**,
+**Sign in** (Google, Microsoft or Zoom) or **.ics feed**, fill in what it asks and click
+**Connect**. The ⋮ menu of the top bar has **Connect with CalDAV** and **Add a calendar feed** as
+shortcuts.
+
+The **Sign in** choices only list providers your administrator has set up.
 
 ## Connect Google Calendar
 
-1. Click **Calendars**.
-2. Under **Connect an account**, click **Connect Google Calendar**.
+1. Click **Connect calendar**, then **Sign in**.
+2. Pick **Google Calendar** and click **Connect**.
 3. Sign in to your Google account and grant permissions.
 4. You're redirected back to LibreCal and see "Connected." Your Google calendars now appear.
-
-The **Connect** buttons only appear for providers your administrator has set up.
 
 ### Use Google Calendar features
 
@@ -27,8 +34,8 @@ The **Connect** buttons only appear for providers your administrator has set up.
 
 ## Connect Microsoft 365 / Outlook
 
-1. Click **Calendars**.
-2. Under **Connect an account**, click **Connect Microsoft 365 / Outlook**.
+1. Click **Connect calendar**, then **Sign in**.
+2. Pick **Microsoft 365 / Outlook** and click **Connect**.
 3. Sign in to your Microsoft account and grant permissions.
 4. You're redirected back. Your Microsoft calendars now appear.
 
@@ -40,15 +47,14 @@ The **Connect** buttons only appear for providers your administrator has set up.
 
 ## Connect Zoom
 
-Under **Connect an account**, click **Connect Zoom** and sign in. Zoom has no calendars; it's used to create a Zoom link for every booking of event types with Zoom as a location.
+Click **Connect calendar**, then **Sign in**, pick **Zoom**, click **Connect** and sign in. Zoom has no calendars; it's used to create a Zoom link for every booking of event types with Zoom as a location.
 
 ## Connect CalDAV (iCloud, Fastmail, Nextcloud)
 
-1. Click **Calendars**.
-2. Go to **CalDAV (iCloud, Fastmail, Nextcloud…)**.
-3. Choose a **Provider**: iCloud, Fastmail, Nextcloud, or Other CalDAV server. The **Server URL** is filled in for you (for Nextcloud and other servers, enter your own).
-4. Enter your **Username** and **Password**. Use an app-specific password where your provider offers one.
-5. Click **Connect CalDAV**.
+1. Click **Connect calendar**; **CalDAV** is chosen.
+2. Choose a **Provider**: iCloud, Fastmail, Nextcloud, or Other CalDAV server. The **Server URL** is filled in for you (for Nextcloud and other servers, enter your own).
+3. Enter your **Username** and **Password**. Use an app-specific password where your provider offers one.
+4. Click **Connect**.
 
 Your CalDAV calendars now appear. All of them are checked for conflicts by default.
 
@@ -58,11 +64,11 @@ Your CalDAV calendars now appear. All of them are checked for conflicts by defau
 
 If your administrator set it up, signing in with your organization's single sign-on also connects
 the calendars you have there. You don't connect anything yourself: after you sign in, the
-connection appears under **Calendars** as "{provider} calendar", marked "connected when you sign
-in", with all its calendars checked for conflicts. Each later sign-in keeps it working.
+connection appears under **Calendars**, marked "connected when you sign in", with all its
+calendars checked for conflicts. Each later sign-in keeps it working.
 
-- To stop using it, click **Disconnect**. Signing in again won't bring it back.
-- To use it again, click **Turn on** under **Calendars**. You sign in once more and it connects.
+- To stop using it, choose **Disconnect** in its ⋮ menu. Signing in again won't bring it back.
+- To use it again, click **Turn on** on the **Calendars** page. You sign in once more and it connects.
 - If you had already connected the same calendars with a password, you see them twice. Keep one
   and disconnect the other. Events already written for upcoming bookings through the connection
   you remove stay in your calendar but are no longer moved or deleted when those bookings change.
@@ -71,29 +77,24 @@ in", with all its calendars checked for conflicts. Each later sign-in keeps it w
 
 Read events from a read-only calendar feed (e.g., a public holiday calendar or a team events feed).
 
-1. Click **Calendars**.
-2. Go to **Calendar feed**.
-3. Enter the **Calendar feed URL (.ics)** (`https://…` or `webcal://…`).
-4. Click **Add feed**.
+1. Click **Connect calendar**, then **.ics feed** (or **Add a calendar feed** in the ⋮ menu).
+2. Enter the **Calendar feed URL (.ics)** (`https://…` or `webcal://…`).
+3. Click **Connect**.
 
 Events from the feed block your availability like other calendar events. Nothing is written back to the feed.
 
 ## Manage connected calendars
 
-Each connected account shows:
+The top of the page sums up how many calendars are **Checked for conflicts**, where **New bookings
+go to**, and your **Connections**. Below, each calendar has its own row, with its color, its name
+and its account, and two switches:
 
-- **Provider** — e.g., Google Calendar, Microsoft 365 / Outlook, CalDAV, or ICS feed (read-only).
-- **Account** — The email or account name.
-- **Calendars** — The calendars in that account, each with its color.
+- **Check for conflicts** — When it's on, this calendar's events block your availability.
+- **Add bookings here** — Makes this calendar your destination calendar (where bookings are added). You have one destination calendar in total: turning another one on moves it.
 
-### Per-calendar options
-
-For each calendar:
-
-- **Check conflicts** — Click to make this calendar block your availability. When it's on, the button reads **✓ Checks conflicts**; click it again to turn it off.
-- **Use for new bookings** — Make this calendar your destination calendar (where bookings are added). You have one destination calendar in total.
-
-The **read-only** badge marks calendars that can't receive bookings (such as ICS feeds). The **destination** badge marks the calendar that receives new bookings.
+Calendars that can't receive bookings (such as ICS feeds) show a dash instead of the second
+switch; a calendar in a writable account that is itself read-only is marked **Read-only**. Each
+account's first row has a ⋮ menu with **Disconnect**.
 
 ### Per event type
 
@@ -104,12 +105,14 @@ When you have connected calendars, the event type editor has a **Calendars** sec
 
 ## Reconnect a broken calendar
 
-If a connection stops working (e.g., password changed, access revoked), the account shows "This connection stopped working", and a banner at the top of the dashboard says "A calendar connection needs attention."
+If a connection stops working (e.g., password changed, access revoked), **Calendars** in the
+sidebar gets a dot, the account's row says **Needs attention**, and a banner at the top of the
+**Calendars** page names the connection and what went wrong.
 
-To fix it:
+To fix it, open the account's ⋮ menu:
 
 1. For **Google, Microsoft, or Zoom**, click **Reconnect** and sign in again.
-2. For **CalDAV** and ICS feeds, click **Disconnect** and connect again with updated details.
+2. For **CalDAV** and ICS feeds, click **Reconnect**: the connect sheet opens with the provider chosen; enter the updated details.
 3. For calendars from your sign-in provider, click **Sign in again** (or just sign in again next time).
 
 Until you reconnect, bookings still work, but LibreCal can't check this calendar for conflicts or add bookings to it.
@@ -120,7 +123,7 @@ New bookings are added to your destination calendar as events. When you connect 
 
 1. Click **Calendars**.
 2. Find the calendar you want to use.
-3. Click **Use for new bookings**.
+3. Turn on its **Add bookings here** switch.
 
 You have one destination calendar. To send a specific event type's bookings elsewhere, use **Add new bookings to** in that event type.
 
@@ -141,11 +144,11 @@ When a booking is confirmed:
 
 **For team event types:** The event is written to the organizer's destination calendar only. Collective co-hosts are attendees of that event and get the calendar invitation by email; nothing is written to their own calendars.
 
-If sync fails, the booking's card in **Bookings** says "Calendar sync failed for this booking".
+If sync fails, the booking is marked **Calendar sync failed** in **Bookings**.
 
 ## Disconnect a calendar
 
 1. Click **Calendars**.
-2. Find the account and click **Disconnect**.
+2. Open the account's ⋮ menu, click **Disconnect** and confirm.
 
 The account and its calendars are removed. If it held your destination calendar, another connected writable calendar becomes the destination, if you have one. Event types that sent bookings to one of its calendars go back to your default destination calendar.

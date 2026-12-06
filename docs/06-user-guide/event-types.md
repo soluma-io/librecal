@@ -4,38 +4,45 @@ Event types are bookable meeting templates. You can have multiple event types wi
 
 ## Create an event type
 
-1. Click **Event types** → **New event type**.
+1. Click **Event types** in the sidebar, then **New event type** in the top bar.
 2. Enter a **Title** (e.g., "30-min intro call"). The **URL** is filled in from the title; you can change it.
 3. Set the **Default duration (minutes)** (5–720).
 4. Optionally add a **Description**. It supports Markdown (bold, italic, code, links, lists and headings).
 5. Optionally add a location under **Locations** (see [Add a location](#add-a-location)).
-6. Click **Create event type**.
+6. Click **Create event type** in the top bar.
 
 New event types are turned on. People can book them once your email is verified and you have a username.
 
 New event types start with these defaults: 2 hours minimum notice, bookable up to 60 calendar days ahead, up to 5 additional guests, and a "24-hour reminder" workflow.
 
-## Edit event type basics
+## Edit an event type
 
-Click an event type in the list to open its editor. You can change:
+Click an event type in the list to open its editor. Its settings are grouped in sections, listed
+beside the form (or as tabs above it on a narrow screen): **Basics**, **Duration**, **Limits**,
+**Locations**, **Booking questions**, **Advanced**, **Policies**, **Calendars**, **Workflows** and
+**Single-use links**. A section with a refused value is marked.
 
-- **Title** and **URL** — the URL is the path of the booking page (e.g., `/{username}/intro`).
-- **Description** — shown on your booking page.
-- **Default duration (minutes)** — how long the meeting lasts.
-- **Availability schedule** — which working hours apply. **Default schedule** uses your default schedule.
-- **Locations** — where the meeting takes place.
+- **Basics**: the **Title** and **URL** (the path of the booking page, e.g. `/{username}/intro`),
+  the **Description** shown on your booking page, and whether it is shown on your page.
+- **Limits** also holds the **Availability schedule**: which working hours apply. **Default
+  schedule** uses your default schedule.
 
-Click **Save changes** after any change. **Open booking page ↗** opens the public page.
+After a change, the top bar says **Unsaved changes**. Click **Save** in the top bar to save every
+section at once. The ⋮ menu of the top bar has **Preview page**, **Embed**, **Copy link**,
+**Duplicate** and **Delete**.
 
 ## Manage your event types
 
-From **Event types**, you can:
+On **Event types**, each event type has a switch: turn it off and the event type disappears from
+your booking page and can't be booked, with its settings kept; turn it on to make it bookable
+again. Its ⋮ menu has:
 
-- **Turn off** — The event type disappears from your booking page and can't be booked; its settings are kept.
-- **Turn on** — Makes it bookable again.
+- **Copy link** — Copies the booking page's address.
+- **Edit** — Opens the editor.
+- **Embed** — Code to put it on your website (see [Embedding](./embedding-and-integrations.md)).
 - **Duplicate** — Copies it to a new event type.
-- **↑** and **↓** — Change the order on your booking page.
-- **Delete** — Removes it. This isn't possible while it has upcoming bookings; turn it off instead, or cancel those bookings first.
+- **Move up** and **Move down** — Change the order on your booking page.
+- **Delete** — Removes it after asking. This isn't possible while it has upcoming bookings; turn it off instead, or cancel those bookings first.
 
 ## Durations
 
@@ -44,7 +51,7 @@ From **Event types**, you can:
 Some meetings might be 30 minutes or 1 hour, and you want the booker to choose.
 
 1. In the editor, under **Duration**, tick durations under **Also let bookers choose** (15, 20, 30, 45, 60, 90 or 120 minutes).
-2. Click **Save changes**.
+2. Click **Save**.
 
 The booking page shows a **Duration** choice with all options.
 
@@ -54,7 +61,7 @@ By default, start times are spaced by the meeting duration. For example, with a 
 
 To change it:
 1. In the editor, under **Duration**, set **Start times every (minutes)** (5–720). Leave it empty to use the meeting duration.
-2. Click **Save changes**.
+2. Click **Save**.
 
 ## Buffers and timing
 
@@ -63,7 +70,7 @@ To change it:
 A buffer is time before or after a booking that is blocked on your calendar but isn't part of the meeting.
 
 1. In the editor, under **Limits**, set **Buffer before (minutes)** and/or **Buffer after (minutes)** (0–240).
-2. Click **Save changes**.
+2. Click **Save**.
 
 Example: a 30-minute meeting with a 10-minute after-buffer blocks 40 minutes of your time.
 
@@ -72,7 +79,7 @@ Example: a 30-minute meeting with a 10-minute after-buffer blocks 40 minutes of 
 Prevent bookings that are too close to the start time.
 
 1. Under **Limits**, set **Minimum notice** as a number of minutes, hours or days (up to 365 days).
-2. Click **Save changes**.
+2. Click **Save**.
 
 Example: with 4 hours' notice, a booker at 09:00 can't book a time before 13:00.
 
@@ -86,7 +93,7 @@ Control how far in the future bookings can be made.
    - **Within a date range** — set **From** and **To** dates.
    - **Indefinitely** — no limit.
 2. For the first two, enter the number of **Days** (1–730).
-3. Click **Save changes**.
+3. Click **Save**.
 
 ## Add a location
 
@@ -98,15 +105,16 @@ Each event type can have several locations; with more than one, the invitee choo
 - **Phone call (invitee calls you)** — Enter your phone number in international format (e.g., +90 555 123 4567).
 - **Phone call (you call the invitee)** — Invitees enter their phone number when booking.
 - **Custom meeting link** — Enter an http(s) link.
+- **Video call** — Only when your administrator has set up the instance's own meeting server; it may have another name there. A room is created for every booking.
 - **Jitsi Meet** — A unique Jitsi room is created for every booking.
 - **Google Meet** — Requires Google Calendar connected and set as the destination calendar; a link is created per booking.
 - **Microsoft Teams** — Requires Microsoft 365 connected and set as the destination calendar; a link is created per booking.
 - **Zoom** — Requires a connected Zoom account; a link is created per booking.
 
 To add a location:
-1. In the editor, under **Locations**, choose a type in **Add a location** and click **Add**.
+1. In the editor, under **Locations**, choose a type in **Add a location** and click **Add**. A location's remove button takes it off again.
 2. Enter the address, phone number or link if the type needs one.
-3. Click **Save changes**.
+3. Click **Save**.
 
 Meeting links appear on the booking's confirmation page and in the confirmation email.
 
@@ -122,9 +130,9 @@ Ask custom questions on the booking form to gather information (e.g., "What's yo
 3. Check the **Identifier** (e.g., `company`). It is used for URL prefill and webhooks.
 4. For option-based types, enter the **Options (one per line)** (up to 30).
 5. Tick **Required** if needed, or **Hidden (prefill only)** for a question that is only filled from the URL (hidden questions can't be required).
-6. Click **Save changes**.
+6. Click **Save**.
 
-You can add up to 30 questions. Answers are shown with the booking in **Bookings** and in the host's emails. You can prefill answers with URL parameters named after the identifier (e.g., `?company=acme`), and the booker's details with `name`, `email` and `notes`.
+Use the arrows next to a question to reorder it, and its remove button to delete it. You can add up to 30 questions. Answers are shown with the booking in **Bookings** and in the host's emails. You can prefill answers with URL parameters named after the identifier (e.g., `?company=acme`), and the booker's details with `name`, `email` and `notes`.
 
 ### Reserved identifiers
 
@@ -134,11 +142,11 @@ You can't use these question identifiers: `name`, `email`, `notes`, `guests`, `p
 
 Limit how many bookings or booked minutes an event type accepts per day, week, month, or year.
 
-1. In the editor, under **Advanced**, set:
+1. In the editor, under **Limits**, set:
    - **Limit booking frequency** — max bookings per period (e.g., 2 per day).
    - **Limit total booked time** — max booked minutes per period (e.g., 480 per week).
 2. Leave a field empty for no limit.
-3. Click **Save changes**.
+3. Click **Save**.
 
 Example: to allow at most 40 hours a week, set **Minutes per week** to 2400.
 
@@ -148,7 +156,7 @@ Seats let several people book the same time slot (group events, workshops). The 
 
 1. In the editor, under **Advanced**, set **Seats per time slot** (e.g., 4). Leave it empty for 1:1 meetings.
 2. Optionally tick **Attendees can see each other**.
-3. Click **Save changes**.
+3. Click **Save**.
 
 **Limitations:**
 - Seats can't be combined with recurring bookings or requiring confirmation.
@@ -161,7 +169,7 @@ Let bookers reserve a series of meetings in one go (weekly or monthly).
 
 1. In the editor, under **Advanced**, set **Recurring bookings** to **Invitees can book weekly repeats** or **Invitees can book monthly repeats**.
 2. Set **Maximum occurrences** (2–52).
-3. Click **Save changes**.
+3. Click **Save**.
 
 The booking form shows a **Number of occurrences** choice, from **Just this once** up to the maximum. The series starts at the time the booker picked.
 
@@ -173,68 +181,69 @@ New bookings stay pending until you accept them. Pending bookings keep their tim
 
 1. In the editor, under **Advanced**, tick **Requires confirmation**.
 2. Optionally set **Only when the booking starts within (hours)**. Bookings that start later than that are confirmed right away. Leave it empty to always require confirmation.
-3. Click **Save changes**.
+3. Click **Save**.
 
 You get an email with accept and reject links, and pending requests appear in **Bookings** → **Unconfirmed**. Click **Accept**, or **Reject…** and then **Reject booking**.
 
 ## Policies
 
-These settings are under **Advanced**.
+These settings are in the **Policies** section.
 
 ### Cancellation and rescheduling
 
-1. Under **Booking policies**, set any of:
+1. Under **Policies**, set any of:
    - **Invitees can't cancel online** — hides self-service cancelling. This also turns off online rescheduling.
    - **Invitees can't reschedule online** — hides self-service rescheduling.
    - **No self-service changes within (hours of the start)** — invitees can't cancel or reschedule online within this many hours of the start.
-2. Click **Save changes**.
+2. Click **Save**.
 
 ### Redirect after booking
 
 Send bookers to your own page after they book (e.g., a thank-you page).
 
-1. Under **Advanced**, set **After booking, redirect to** to an https:// address.
+1. Under **Policies**, set **After booking, redirect to** to an https:// address.
 2. Optionally tick **Add booking details to the redirect URL** to add uid, title, start, end, status, type, name and email as query parameters.
-3. Click **Save changes**.
+3. Click **Save**.
 
 ### Lock time zone
 
 Show times in a fixed time zone, instead of the booker's own time zone.
 
-1. Under **Booking policies**, set **Always show times in** to a time zone (e.g., `Europe/Istanbul`). Leave it empty to use the invitee's time zone.
-2. Click **Save changes**.
+1. Under **Policies**, set **Always show times in** to a time zone (e.g., `Europe/Istanbul`), or keep **The invitee's time zone**.
+2. Click **Save**.
 
 ### Custom event name
 
 Change the booking's title, used in calendars and emails.
 
-1. Under **Booking policies**, set **Event name in calendars**.
+1. Under **Policies**, set **Event name in calendars**.
 2. Use variables: `{event}` (event type title), `{host}` (host name), `{attendee}` (booker name), `{location}`. When empty, the name is `{event} between {host} and {attendee}`.
 3. Example: `{attendee}'s {event} with {host}`.
-4. Click **Save changes**.
+4. Click **Save**.
 
 ## Single-use links
 
 Create links that can each book this event type once.
 
-1. Save the event type, then scroll to **Single-use links** in its editor.
-2. Optionally set **Expires on (optional)**.
-3. Click **Create link**.
+1. Save the event type, then open the **Single-use links** section of its editor.
+2. Click **New link**. A sheet opens.
+3. Optionally set **Expires on (optional)**.
+4. Click **Create**.
 
-Links are listed with their status (**Unused**, **Used** or **Expired**); click **Copy** to copy an unused link or **Delete** to remove it. To require such a link, tick **Only bookable with a single-use link** under **Advanced** and save. Single-use links are for personal event types only.
+Links are listed with their status (**Unused**, **Used** or **Expired**); in a link's ⋮ menu, **Copy link** copies an unused link and **Delete** removes it. To require such a link, tick **Only bookable with a single-use link** under **Advanced** and save. Single-use links are for personal event types only.
 
 ## Workflows and reminders
 
 Automatically send emails when bookings change or before/after meetings (e.g., a reminder 24 hours before the meeting).
 
-1. In the editor, scroll to **Workflows**.
-2. Click **Add workflow**.
+1. In the editor, open the **Workflows** section.
+2. Click **New workflow**. A sheet opens.
 3. Enter a **Name** and choose **When**: **When a booking is confirmed**, **When a booking is cancelled**, **When a booking is rescheduled**, **Before the event starts** or **After the event ends**. For the last two, set **Minutes before** or **Minutes after**.
 4. Choose **Send to**: **Me (the host)**, **Attendees**, or **A fixed email address**.
 5. Enter the **Subject** and **Message**. You can use variables such as `{event_name}`, `{host_name}`, `{attendee_name}`, `{date}`, `{time}`, `{timezone}`, `{location}`, `{booking_url}`, `{cancel_url}` and `{reschedule_url}`; the full list is shown under the message.
 6. Click **Save workflow**.
 
-Each workflow can be switched **On** or off, edited or deleted. Every new event type starts with a "24-hour reminder" workflow sent to attendees. Times in the emails are shown in each recipient's time zone.
+Each workflow in the list has a switch to turn it on or off, and a ⋮ menu with **Edit** and **Delete**. Every new event type starts with a "24-hour reminder" workflow sent to attendees. Times in the emails are shown in each recipient's time zone.
 
 **Note:** Workflows are email-only (no SMS). If you change a workflow, already-scheduled reminders aren't moved; they re-check the booking but keep their original send time.
 
@@ -242,7 +251,7 @@ Each workflow can be switched **On** or off, edited or deleted. Every new event 
 
 Hide an event type from your booking page but still allow bookings via its direct link.
 
-1. In the editor, tick **Hide from my profile page (still bookable by direct link)**.
-2. Click **Save changes**.
+1. In the editor, under **Basics** → **On my page**, tick **Hide from my profile page (still bookable by direct link)**.
+2. Click **Save**.
 
 The event type won't appear on `/{username}` but is still bookable at `/{username}/{slug}`. Use single-use links for more control.

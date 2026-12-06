@@ -27,41 +27,53 @@ On the sign-in page, enter your **Email** and **Password** and click **Sign in**
 
 ## Publish your booking page
 
-To let people book you, you need a verified email address, a username and at least one event type that is turned on. The **Home** page shows a **Getting started** checklist with these steps.
+To let people book you, you need a verified email address, a username and at least one event type that is turned on. The **Home** page shows a **Get set up** checklist with these steps (and setting your time zone and connecting a calendar), each with a link to where it is done.
+
+### Your settings
+
+Open the account menu (your email address at the top of the sidebar) and click **Settings**. The page
+has five tabs: **Profile**, **Region & time**, **Appearance**, **Booking** and **Danger zone**.
+
+There is no Save button: each setting is saved as soon as you change it, and the page says
+**Saved.** If a value is refused (a username that is taken, for example), it stays in its field
+with the reason under it, the tab is marked, and your other changes are still saved.
 
 ### Set your username
 
-1. Click **Settings**.
-2. Enter a **Username** (3–32 characters: lowercase letters, numbers and hyphens, not starting or ending with a hyphen). For example, `alice` gives you a booking page at `/alice`. Some names, such as `admin` or `settings`, are reserved.
-3. Set your **Time zone**.
-4. Click **Save settings**.
+1. Open **Settings**, tab **Profile**.
+2. Under **Booking page address**, enter a **Username** (3–32 characters: lowercase letters, numbers and hyphens, not starting or ending with a hyphen). For example, `alice` gives you a booking page at `/alice`. Some names, such as `admin` or `settings`, are reserved.
+3. On the **Region & time** tab, set your **Time zone**.
 
-Your public page is now at `/{username}`. The **Event types** page shows the link under **Your booking page**.
+Your public page is now at `/{username}`. The account menu shows it under **Your booking page**,
+with a button to copy the link.
 
-You can also set your **Name**, which is shown on your booking page and in emails.
+On **Profile** you can also set your **Name**, which is shown on your booking page and in emails.
+Your **Email** is shown there too; it is the address you sign in with.
 
 ### Time zone and display preferences
 
-In **Settings**, you can also adjust:
-- **Time zone** — your local time. Used for your dashboard, for new schedules and in your emails.
+On the **Region & time** tab:
+- **Time zone** — your local time. Your availability and bookings are shown in it, and it is used for new schedules and in your emails.
 - **Language** — English or Türkçe. Used to format dates and times.
 - **Week starts on** — Sunday, Monday, or Saturday.
-- **Time format** — 24-hour (14:30) or 12-hour (2:30 PM).
-- **Theme** — System, Light, or Dark.
+- **Time format** — 12-hour (2:30 PM) or 24-hour (14:30).
+
+On the **Appearance** tab, **Theme** is System, Light or Dark. It only changes how the dashboard
+looks to you; the account menu has the same choice.
 
 People who book you see times in their own time zone, unless the event type always shows times in a fixed zone (see [Event types → Always show times in](./event-types.md#lock-time-zone)).
 
-### Allow group links with teammates
+### Allow group bookings with teammates
 
-To let people book you together with members of your teams (e.g., `/you+colleague`), check **Allow group links with teammates** in **Settings** and click **Save settings**. Everyone in the link must share a team and have this turned on. See [Teams → Dynamic group links](./teams.md#dynamic-group-links) for details.
+To let people book you together with members of your teams (e.g., `/you+colleague`), open **Settings**, tab **Booking**, and turn on **Allow group bookings with you**. Everyone in the link must share a team and have this turned on. See [Teams → Dynamic group links](./teams.md#dynamic-group-links) for details.
 
 ## Create your first event type
 
-1. Click **Event types** → **New event type**.
+1. Click **Event types** in the sidebar, then **New event type** in the top bar.
 2. Enter a **Title** (e.g., "30-minute intro call"). The **URL** is filled in from the title.
 3. Set the **Default duration (minutes)** (5–720, default 30).
-4. Optionally add a location under **Add a location**: in person, a phone call, a custom meeting link, Jitsi Meet, Google Meet, Microsoft Teams or Zoom.
-5. Click **Create event type**.
+4. Optionally add a location under **Add a location**: in person, a phone call, a custom meeting link, Jitsi Meet, Google Meet, Microsoft Teams or Zoom (or your instance's own video calls, if it has them).
+5. Click **Create event type** in the top bar.
 
 Once your email is verified and you have a username, the event type is bookable at `/{username}/{slug}`.
 
@@ -80,8 +92,8 @@ There is no password change screen yet. Sign out, click **Forgot your password?*
 
 ### Delete your account
 
-1. Click **Settings**.
-2. Scroll to **Delete account** at the bottom.
+1. Open **Settings**, tab **Danger zone**.
+2. Click **Delete account**; a dialog asks **Delete your account?**
 3. Type your email address to confirm and click **Delete my account**.
 
 Deleting your account cancels your upcoming bookings (invitees are notified) and permanently deletes your account, schedules, event types and bookings. This cannot be undone.

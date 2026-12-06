@@ -4,22 +4,27 @@ Work with colleagues on shared event types, workflows, webhooks and routing form
 
 ## Create a team
 
-1. Click **Teams** in the menu.
-2. Go to **Create a team**.
-3. Enter a **Team name** (e.g., "Sales team").
-4. Check the **Team URL** (e.g., `sales`); it's filled in from the name. It creates a public team page at `/team/sales`.
-5. Click **Create team**.
+1. Click **Teams** in the sidebar, then **New team** in the top bar. A sheet opens.
+2. Enter a **Team name** (e.g., "Sales team").
+3. Check the **Team URL** (e.g., `sales`); it's filled in from the name. It creates a public team page at `/team/sales`.
+4. Click **Create team**.
 
-You're now the team's **owner**. After creating the team, you can add a **Logo URL** (https:// only) and a **Brand color** (hex code like #2563eb) under **Settings** on the team page. The logo is shown on the public team page, and the brand color is used on the team's booking pages.
+You're now the team's **owner**. After creating the team, you can add a **Logo URL** (https:// only) and a **Brand color** (hex code like #2563eb) on the team page's **Settings** tab (each is saved as you change it). The logo is shown on the public team page, and the brand color is used on the team's booking pages.
+
+## The team page
+
+Click your team in the sidebar, under **Teams**. The team page has tabs: **Event types**,
+**Members** and **Availability** for everyone, and **Workflows**, **Webhooks** and **Settings** for
+admins and owners. The ⋮ menu of the top bar has **Embed**, **Copy public link** and **Leave team**.
 
 ## Invite team members
 
-1. Click **Teams** → your team name.
-2. Under **Members**, go to **Invite someone**.
+1. Open your team, tab **Members**.
+2. Click **Invite** in the top bar. A sheet opens.
 3. Enter the member's **Email** and choose a **Role** (owner, admin or member).
-4. Click **Send invitation**.
+4. Click **Send invite**.
 
-They receive an email with a link. They sign in (or create an account) with the invited email address and click **Accept** or **Decline** under **Invitations** on their **Teams** page. Invitations expire after 14 days. Pending invitations are listed on the team page, where you can **Cancel** them.
+They receive an email with a link. They sign in (or create an account) with the invited email address; the invitation is listed under **Teams** → **Invitations** in their sidebar. Opening it shows who invited them and as what, with **Accept**, or **Decline** in the ⋮ menu. Invitations expire after 14 days. Pending invitations are listed on the **Members** tab, where **Cancel invitation** in an invitation's ⋮ menu withdraws it.
 
 ## Roles and permissions
 
@@ -48,7 +53,7 @@ Members work with managed event types through their own personal copies (see [Ma
 
 ## Event type scheduling types
 
-Admins create team event types from the team page with **New collective**, **New round robin** or **New managed**. Each kind changes how availability is calculated.
+Admins create team event types from the team page: click **New team event type** in the top bar and choose **Collective**, **Round robin** or **Managed**. Each kind changes how availability is calculated.
 
 ### Collective
 
@@ -57,8 +62,8 @@ All hosts attend each booking. A time is offered only when all of them are free.
 **Use case:** Team calls where all members must attend.
 
 **How it works:**
-1. On the team page, click **New collective** and set up the event type.
-2. Under **Hosts**, tick the members who attend, or turn on **Assign all team members**, and click **Save hosts**.
+1. On the team page, choose **New team event type** → **Collective** and set up the event type.
+2. After creating it, open its **Hosts** section, tick the members who attend, or turn on **Assign all team members**, and click **Save hosts**.
 3. A time is available only when every host is free.
 
 A new team event type has no hosts, so its booking page shows no times until you add some. The event type page and the team page warn about this (**No hosts · no times offered**).
@@ -72,8 +77,8 @@ Each booking goes to one free host from the pool. Bookers see a time if any pool
 **Use case:** Support queue, sales demos (rotate fairly).
 
 **How it works:**
-1. On the team page, click **New round robin**.
-2. Under **Hosts**, tick the members in the pool (or turn on **Assign all team members** to include everyone, now and later). For each, set a **Weight** (their share of bookings) and a **Priority** (lowest, low, medium, high, highest).
+1. On the team page, choose **New team event type** → **Round robin** and create it.
+2. In its **Hosts** section, tick the members in the pool (or turn on **Assign all team members** to include everyone, now and later). For each, set a **Weight** (their share of bookings) and a **Priority** (lowest, low, medium, high, highest).
 3. Set **Balance over the last (days)** (default 30): bookings in this period count when balancing.
 4. Optionally tick **Fixed** for hosts who attend every booking in addition to the rotating host.
 5. Click **Save hosts**.
@@ -91,8 +96,8 @@ A template that is copied to each assigned member. Admins decide which fields me
 **Use case:** Standardized event types across the team.
 
 **How it works:**
-1. On the team page, click **New managed** and set up the template.
-2. Under **Assignment and locked fields**, tick the **Assigned members**.
+1. On the team page, choose **New team event type** → **Managed** and set up the template.
+2. After creating it, open its **Assignment** section and, under **Assignment and locked fields**, tick the **Assigned members**.
 3. Under **Locked fields**, tick what always follows the template: Title, description and event name; Durations; Locations; Booking questions; Buffers, notice and booking window; Limits and guests; Requires confirmation; Cancellation and redirect policies.
 4. Click **Save assignments**.
 5. Each assigned member gets their own copy among their personal event types, at their own URL with the template's slug. Members can change the unlocked settings; changes to locked settings are ignored.
@@ -107,9 +112,8 @@ Let people book several colleagues together without a team event type. For examp
 
 Everyone in the link must be in a shared team and have opted in:
 
-1. Each person goes to **Settings**.
-2. Ticks **Allow group links with teammates**.
-3. Clicks **Save settings**.
+1. Each person opens **Settings**, tab **Booking**.
+2. Turns on **Allow group bookings with you** (saved at once).
 
 Now visitors can open `/alice+bob` to see the first person's event types and book them with everyone, each on their default schedule. A group link can have up to 5 people. Event types with seats, recurring bookings or single-use links can't be booked as a group.
 
@@ -117,9 +121,9 @@ Now visitors can open `/alice+bob` to see the first person's event types and boo
 
 See at a glance when team members are available.
 
-1. Click **Teams** → **Availability** next to your team (or **Team availability** on the team page).
+1. Open your team, tab **Availability**.
 2. View each member's working hours (from their default schedule) and busy blocks (from bookings and connected calendars), in your time zone.
-3. Switch between **Day** and **Week**, and use **← Previous** and **Next →**.
+3. Switch between **Day** and **Week**, and use **Previous** and **Next**.
 
 This view shows busy time only, not meeting details.
 
@@ -127,9 +131,9 @@ This view shows busy time only, not meeting details.
 
 Send automated emails for every event type of your team (e.g., a reminder 24 hours before the meeting). Team workflows are managed by admins and owners.
 
-1. Click **Teams** → your team name.
-2. Go to **Workflows**.
-3. Click **Add workflow**.
+1. Open your team, tab **Workflows**.
+2. Click **New workflow** in the top bar. A sheet opens.
+3. Enter a **Name**.
 4. Choose **When**, **Send to**, and for timed workflows the minutes before or after.
 5. Enter the **Subject** and **Message** (template variables are listed under the message).
 6. Click **Save workflow**.
@@ -138,13 +142,14 @@ Every new team starts with a "24-hour reminder" workflow sent to attendees. See 
 
 ## Remove a team member
 
-1. Click **Teams** → your team name.
-2. Under **Members**, find the member and choose **Their future team bookings**:
+1. Open your team, tab **Members**.
+2. In the member's ⋮ menu, click **Remove from team**. (The same menu has **Make owner**, **Make admin** or **Make member** to change their role.)
+3. Choose what happens to their future team bookings:
    - **Reassign to other hosts** — A round-robin booking goes to another pool host who is free at that time; a collective booking continues without them. If nobody is free, the booking is cancelled.
    - **Cancel them** — Their future team bookings are cancelled and the attendees are emailed.
-3. Click **Remove**.
+4. Confirm.
 
-Members can leave a team themselves with **Leave team**.
+Members can leave a team themselves with **Leave team** in the ⋮ menu of the team page's top bar; their future team bookings are reassigned to the other hosts.
 
 ## Public team page
 
@@ -157,13 +162,13 @@ It works just like a personal profile, but for the team. Managed event types are
 ## Team settings
 
 From the team page, admins and owners can:
-- Edit the **Team name**, **Team URL**, **Logo URL** and **Brand color** under **Settings**, then click **Save team**.
+- Edit the **Name**, **Team URL**, **Logo** and **Brand color** on the **Settings** tab. Like your own settings, each one is saved as soon as you change it.
 - Manage **Members** (invite, remove, change roles).
-- Create team event types and turn them on or off.
-- Manage team **Workflows** and **Webhooks**.
-- Open the **Public page ↗**.
+- Create team event types and turn them on or off on the **Event types** tab.
+- Manage team **Workflows** and **Webhooks** on their tabs.
+- Copy the public page's address with **Copy public link** in the ⋮ menu.
 
-Owners can also delete the team under **Delete team**. This deletes the team, its event types and routing forms, and isn't possible while there are upcoming bookings.
+Owners can also delete the team with **Delete team** at the bottom of the **Settings** tab, after confirming. This deletes the team, its event types and routing forms, and isn't possible while there are upcoming bookings.
 
 Team routing forms are created from **Routing forms** by choosing the team as **Owner** (see [Routing forms](./routing-forms.md)).
 

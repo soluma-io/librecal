@@ -4,41 +4,41 @@ Ask qualifying questions and automatically route visitors to the right event typ
 
 ## Create a routing form
 
-1. Click **Routing forms** in the menu.
-2. Click **New form**.
+1. Click **Routing forms** in the sidebar.
+2. Click **New form** in the top bar.
 3. Enter a **Name** (e.g., "Inquiry form").
 4. Choose the **Owner**: **Me**, or a team you're an admin or owner of. A team form is managed by the team's admins.
 5. Add questions, rules and a fallback (see below).
-6. Click **Save routing form**.
+6. Click **Create form** in the top bar.
 
-The form is live at `/forms/{id}` while **Accepting responses** is ticked.
+The form is live at `/forms/{id}` while **Accepting responses** is ticked in the ⋮ menu of the form's top bar.
 
 ## Add questions
 
 Questions are the fields visitors fill in.
 
-1. Open the form.
-2. Choose a type in **Add a question** and click **Add question**: Text, Email, Phone, Number, Dropdown, Multiple choice (checkboxes), or Single choice (radio buttons).
-3. Enter the **Question** (shown to visitors).
-4. Check the **Identifier** (lowercase letters, digits and underscores). It's used in rules, prefill and URL parameters.
+1. Open the form, tab **Questions**.
+2. Choose a type and click **Add question**: Text, Email, Phone, Number, Dropdown, Multiple choice (checkboxes), or Single choice (radio buttons).
+3. Enter the question (shown to visitors).
+4. Check its identifier (lowercase letters, digits and underscores). It's used in rules, prefill and URL parameters.
 5. For choice types, enter the **Options (one per line)**.
-6. Tick **Required** if visitors must answer it.
-7. Click **Save routing form**.
+6. Click **Optional** to make it **Required** if visitors must answer it (click again to undo).
+7. Click **Save** in the top bar.
 
-A form can have up to 50 questions.
+A question's ⋮ menu has **Move up**, **Move down** and **Remove question**. A form can have up to 50 questions.
 
 ## Add routing rules
 
 Rules check the answers and send the visitor to an event type, an external URL, or a message.
 
-1. Open the form.
-2. Go to **Routing rules** and click **Add rule**.
+1. Open the form, tab **Rules**.
+2. Click **Add rule**.
 3. Under **When**, choose **All of these match (AND)** or **Any of these matches (OR)**.
 4. Add conditions: pick a **Question**, a **Condition** and a **Value**. Click **Add condition** for more. Example: "Company size is Enterprise AND Budget is greater than 50000".
 5. Under **Then route to**, choose **An event type**, **An external URL** (https:// only) or **A custom message**.
-6. Click **Save routing form**.
+6. Click **Save** in the top bar.
 
-Rules are checked from top to bottom; the first one that matches decides where the visitor goes. Use the arrows to reorder rules. If no rule matches, the **Fallback** is used.
+Rules are checked from top to bottom; the first one that matches decides where the visitor goes. Use **Move up** and **Move down** in a rule's ⋮ menu to reorder rules. If no rule matches, the **Fallback** is used.
 
 ### Conditions
 
@@ -51,14 +51,13 @@ Rules are checked from top to bottom; the first one that matches decides where t
 
 Every form has a fallback: where visitors go when no rule matches. New forms show the message "Thanks! We will get back to you soon."
 
-1. Open the form.
-2. Go to **Fallback**.
-3. Under **Route to**, choose an event type, an external URL or a custom message.
-4. Click **Save routing form**.
+1. Open the form, tab **Rules**. The fallback is listed after the rules.
+2. Under **Route to**, choose an event type, an external URL or a custom message.
+3. Click **Save** in the top bar.
 
 ## Use a routing form
 
-The form's page in your dashboard shows its **Public link**, **Embed** code and **Headless routing** URL.
+The form's **Share** tab shows its **Public link**, **Embed** code and **Headless routing URL**.
 
 ### Public link
 
@@ -66,7 +65,7 @@ Share the form link: `/forms/{id}`. Visitors fill it in, rules are evaluated, an
 
 ### Embed in a website
 
-Use the embed script (see [Embedding and integrations](./embedding-and-integrations.md)) to place the form on your website. Copy the snippet from **Embed** on the form's page.
+Use the embed script (see [Embedding and integrations](./embedding-and-integrations.md)) to place the form on your website. Copy the snippet from **Embed** on the form's **Share** tab.
 
 ### Headless URL
 
@@ -86,7 +85,7 @@ The booking is linked to the form response.
 
 ## View responses
 
-1. Click **Routing forms** → **Responses** next to your form (or open the form and click **Responses**).
+1. Open the form (the sidebar lists your forms under **Routing forms**, with their response counts) and click its **Responses** tab.
 
 You'll see a table with:
 - The **Time** of each submission (UTC).
@@ -96,16 +95,16 @@ You'll see a table with:
 
 ### CSV export
 
-Click **Download CSV** to download all responses. The file has the submission time, one column per question identifier, the matched rule, the evaluation trace and the target.
+Click **Download CSV** in the ⋮ menu of the form's top bar to download all responses. The file has the submission time, one column per question identifier, the matched rule, the evaluation trace and the target.
 
 ## Manage routing forms
 
 From the form's page:
 
-- **Edit** — Change the name, description, questions, rules, or fallback, then click **Save routing form**.
-- **Accepting responses** — Untick to turn the form off; its link and headless URL stop working. Tick it again to turn it back on.
-- **Responses** — View submissions and download them as CSV.
-- **Delete routing form** — Deletes the form and all of its responses.
+- **Edit** — Change the name, description, questions, rules, or fallback, then click **Save** in the top bar.
+- **Accepting responses** (⋮ menu) — Untick to turn the form off; its link and headless URL stop working. Tick it again to turn it back on.
+- **Responses** tab — View submissions; **Download CSV** (⋮ menu) downloads them.
+- **Delete form** (⋮ menu) — Deletes the form and all of its responses.
 
 ## Limitations
 

@@ -10,7 +10,7 @@ The embed works with your profile, an event type, a team page or team event type
 
 ### Get the code from the embed builder
 
-The easiest way: open **Event types**, choose **Embed** in an event type's **…** menu (or **Embed** on your booking page strip, a team page, a team event type or a routing form's **Share** card).
+The easiest way: open **Event types** and choose **Embed** in an event type's ⋮ menu. For your whole booking page, choose **Embed** in the account menu (your email address at the top of the sidebar). Team pages and team event types have **Embed** in their ⋮ menu, and a routing form has it on its **Share** tab.
 
 The builder has a tab per embed type — **Inline**, **Floating button**, **Popup** and, for a single event type, **Email**. Pick the theme, brand color, layout (month, week or column), whether to hide the event details and optional prefill values; the live preview shows the real embed on a sample page. Then **Copy code** and paste it into your site. For sites that don't allow scripts, switch the inline code to **iframe** or a plain **Link**.
 
@@ -62,8 +62,8 @@ Receive HTTP notifications when bookings happen or routing forms are submitted. 
 
 ### Create a webhook
 
-1. Click **Webhooks** in the menu.
-2. Under **Add a webhook**, enter the **Endpoint URL** where you want to receive notifications. It must be a public https:// address (unless your administrator allows private addresses).
+1. Click **Webhooks** in the sidebar (under **Integrations**), then **New webhook** in the top bar. A sheet opens.
+2. Enter the **Endpoint URL** where you want to receive notifications. It must be a public https:// address (unless your administrator allows private addresses).
 3. Under **Event types**, keep **All my event types** or choose one event type.
 4. Choose the **Triggers**:
    - Booking created
@@ -74,19 +74,17 @@ Receive HTTP notifications when bookings happen or routing forms are submitted. 
    - No-show updated
    - Meeting ended
    - Routing form submitted
-5. Click **Create webhook**.
-6. Copy the **Signing secret (shown once)** with **Copy secret**. You need it to verify requests.
+5. Click **Save**.
+6. The sheet now shows the **Signing secret (shown once)**. Copy it with **Copy secret**; you need it to verify requests.
 
-These webhooks cover your personal event types and routing forms. For team event types and team routing forms, team admins add webhooks on the team page under **Webhooks** → **Add a team webhook**.
+These webhooks cover your personal event types and routing forms. For team event types and team routing forms, team admins add webhooks on the team page under **Webhooks** → **New webhook**.
 
 ### Manage a webhook
 
-For each webhook you can:
-- **Pause** or **Resume** it.
-- Change its triggers and click **Save triggers**.
-- Click **Send test ping** to send a test request.
-- Click **Roll secret** to create a new signing secret. The old secret stops working immediately.
-- **Delete** it.
+The list shows each webhook with its triggers, its last delivery and an **Active** switch: turn it
+off to pause deliveries, on to resume. Click a webhook to open its sheet, where you can:
+- Change the endpoint, event types or triggers and click **Save**.
+- In the ⋮ menu of the sheet's footer: **Send test** sends a test request; **Roll secret…** creates a new signing secret (the old one stops working immediately); **Delete…** removes the webhook.
 
 ### Webhook payloads
 
@@ -105,7 +103,7 @@ See the [webhook reference](../03-architecture/api-and-webhooks.md#webhooks) for
 
 A delivery succeeds when your endpoint answers with a 2xx status within 10 seconds. Redirects are not followed. If it fails, LibreCal retries automatically up to 10 times, with growing delays (starting at about a minute, and at most 6 hours apart). Deliveries to blocked addresses fail at once without retries.
 
-Each webhook shows its **Recent deliveries** with time, trigger, status, response code, latency and number of attempts. Click **Retry** to send a failed delivery again.
+Each webhook's sheet shows its **Recent deliveries**, and the **Deliveries** tab of the Webhooks page lists them for all your webhooks, with time, trigger, status, response code, latency and number of attempts. For a delivery that finally failed, **Retry** in its ⋮ menu sends it again.
 
 ### Troubleshooting webhooks
 
@@ -121,14 +119,15 @@ new time, mark a no-show.
 You connect one from the app itself: it opens a page here that names the app and lists what it
 will be able to do. Check that you just asked for it, then click **Allow**. You don't copy any key.
 
-**Settings → Connected apps** lists the apps you connected, what each may do and when it was last
-used. **Disconnect** stops an app at once.
+**Connected apps** in the sidebar (under **Integrations**) lists the apps you connected, when, what
+each may do and when it was last used. **Disconnect** stops an app at once; it can ask again later.
 
 ## API access
 
-A first part of the REST API is available to connected apps (see the
-[API reference](../03-architecture/api-and-webhooks.md#what-ships-now)). The rest is planned (see
-the [roadmap](../05-roadmap/roadmap.md#m5--platform)). Webhooks and embeds work as before.
+Connected apps use the REST API at `/api/v1`: they can read and change bookings, event types,
+schedules, teams and webhooks, within what you allowed when you connected them. The API describes
+itself in an OpenAPI document at `/api/v1/openapi.json` (see the
+[API reference](../03-architecture/api-and-webhooks.md#openapi)). Webhooks and embeds work as before.
 
 ## Third-party integrations
 

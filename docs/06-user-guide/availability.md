@@ -10,20 +10,17 @@ When you first open **Availability** (or create an event type), LibreCal creates
 
 ### Add a new schedule
 
-1. Click **Availability** → **New schedule**. A schedule named "New schedule" (Monday to Friday, 09:00–17:00, in your profile time zone) is created and opened.
-2. Change the **Name** (e.g., "Summer office hours").
-3. Set the **Time zone**.
-4. Under **Weekly hours**, tick a day to make it available and set its start and end times. Click **Add hours** to add another time range to the same day.
-5. Click **Save schedule**.
+1. Click **Availability**, then **New schedule** in the top bar. Give it a **Name** (e.g., "Summer office hours") and a **Time zone**, and click **Create**. It starts with Monday to Friday, 09:00–17:00, and opens.
+2. Under the weekly hours, turn a day on to make it available and set its start and end times. Add another time range to the same day, or copy a day's hours to other days with **Copy to other days**.
+3. Click **Save** in the top bar. Everything on the page is saved at once; **Discard changes** in the ⋮ menu goes back to what was saved.
 
 The new schedule can now be picked under **Availability schedule** when you edit an event type. If you don't pick one, the event type uses your **default** schedule.
 
 ### Edit an existing schedule
 
-1. Click **Availability**.
-2. Click the schedule's name or **Edit**.
-3. Change the name, time zone, or weekly hours.
-4. Click **Save schedule**.
+1. Click **Availability** and open the schedule (the sidebar lists your schedules under **Availability**).
+2. Change the **Name** or **Time zone** in the row under the top bar, or the weekly hours.
+3. Click **Save**.
 
 Event types using this schedule use the new hours right away.
 
@@ -33,13 +30,13 @@ Your default schedule is marked **Default** in the list. To make another schedul
 
 1. Click **Availability**.
 2. Open a schedule that isn't the default.
-3. Click **Make default**.
+3. In the ⋮ menu of the top bar, click **Set as default**.
 
 All event types without an explicit schedule use the default.
 
 ### Delete a schedule
 
-Open a schedule that isn't the default and click **Delete**. Event types that used it fall back to your default schedule. The default schedule can't be deleted.
+Open a schedule that isn't the default and click **Delete** in the ⋮ menu of the top bar. Event types that used it fall back to your default schedule. The default schedule can't be deleted.
 
 ## Add a date override
 
@@ -47,14 +44,14 @@ Change your hours for specific dates (holidays, time off, events), or mark a dat
 
 1. Click **Availability** and open the schedule.
 2. Under **Date overrides**, pick a date in **Add an override for** and click **Add override**. The date starts with 09:00–17:00.
-3. Tick **Unavailable all day** to block the entire day, or change the time ranges.
-4. Click **Save schedule**.
+3. Tick **Unavailable all day** to block the entire day, or change the time ranges (**Add hours** adds another one).
+4. Click **Save**.
 
 The override replaces the normal weekly hours for that day. You can add up to 400 overrides per schedule, with up to 10 time ranges each.
 
 ### Remove a date override
 
-Click **Remove** next to the override, then click **Save schedule**.
+Open the override's menu and click **Delete** (**Edit** changes its hours), then click **Save**.
 
 ## How availability is calculated
 
@@ -77,10 +74,10 @@ If a month has no available times, the booking page says "No times available thi
 
 ## Troubleshoot your availability
 
-If no times are showing for an event type, use the troubleshooter to see why. There is no menu entry for it; open `/availability/troubleshoot` on your LibreCal instance.
+If no times are showing for an event type, use the troubleshooter to see why: click **Availability** → **Troubleshooter** in the sidebar.
 
-1. Select an **Event type** and a **Date**. Team admins can also pick their teams' event types and a **Host**.
-2. Click **Show**.
+1. Pick an **Event type** and a **Date** in the row under the top bar. Team admins can also pick their teams' event types and a **Host**.
+2. The table updates as soon as you change one.
 
 The table lists every possible start time on that day, its **Status**, and what it's **Because of** (for example the schedule, or the booking that blocks it).
 
