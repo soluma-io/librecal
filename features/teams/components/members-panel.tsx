@@ -2,6 +2,7 @@
 
 import { Code2, Copy, LogOut, UserMinus, UserPlus } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { type ReactNode, useState, useTransition } from "react";
 import { FormField } from "@/components/form-field";
 import { RowMenu, TopBarMenu } from "@/components/overflow-menu";
@@ -24,6 +25,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { type ActionState, idle } from "@/lib/actions";
 import { cn } from "@/lib/cn";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import { TEAM_ROLES, type TeamRole } from "../roles";
 import { type MemberRow, MEMBER_ROW, MembersTable } from "./members-table";
 import { PayloadForm } from "./payload-form";
@@ -36,14 +38,15 @@ type FutureBookings = "reassign" | "cancel";
 const INVITE_FORM_ID = "invite-form";
 
 /** Calls a payload-form server action from a menu item; the error, if any, comes back as text. */
-async function submitPayload(action: Action, payload: unknown): Promise<string | null> {
+async function submitPayload(action: Action, payload: unknown, text: { fallback: string; server: (message: string) => string }): Promise<string | null> {
   const data = new FormData();
   data.set("payload", JSON.stringify(payload));
   const result = await action(idle, data);
-  return result.status === "error" ? (result.message ?? "That didn’t work. Try again.") : null;
+  return result.status === "error" ? text.server(result.message ?? text.fallback) : null;
 }
 
 function RoleSelect({ id, value, onValueChange, className }: { id: string; value: TeamRole; onValueChange: (role: TeamRole) => void; className?: string }) {
+  const t = useTranslations("teams.roleNames");
   return (
     <Select value={value} onValueChange={(v) => onValueChange(v as TeamRole)}>
       <SelectTrigger id={id} className={className}>
@@ -52,7 +55,7 @@ function RoleSelect({ id, value, onValueChange, className }: { id: string; value
       <SelectContent>
         {TEAM_ROLES.map((r) => (
           <SelectItem key={r} value={r}>
-            {r}
+            {t(r)}
           </SelectItem>
         ))}
       </SelectContent>
@@ -77,6 +80,9 @@ export function MembersPanel({
   canManage: boolean;
   actions: { changeRole: Action; remove: Action; cancelInvitation: (invitationId: string) => Promise<void> };
 }) {
+  const t = useTranslations("teams.members");
+  const st = useServerText();
+  const text = { fallback: t("failed"), server: st };
   const [error, setError] = useState<string | null>(null);
   const [busy, startTransition] = useTransition();
   const [removing, setRemoving] = useState<MemberRow | null>(null);
@@ -85,7 +91,7 @@ export function MembersPanel({
 
   const run = (action: Action, payload: unknown) =>
     startTransition(async () => {
-      setError(await submitPayload(action, payload));
+      setError(await submitPayload(action, payload, text));
     });
 
   const menu = (m: MemberRow): ReactNode => {
@@ -95,7 +101,7 @@ export function MembersPanel({
       <RowMenu label={m.name}>
         {TEAM_ROLES.filter((r) => r !== m.role).map((r) => (
           <DropdownMenuItem key={r} disabled={busy} onSelect={() => run(actions.changeRole, { userId: m.userId, role: r })}>
-            Make {r}
+            {t("makeRole", { role: r })}
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
@@ -107,7 +113,7 @@ export function MembersPanel({
           }}
         >
           {self ? <LogOut aria-hidden /> : <UserMinus aria-hidden />}
-          {self ? "Leave team" : "Remove from team"}
+          {self ? t("leaveTeam") : t("removeFromTeam")}
         </DropdownMenuItem>
       </RowMenu>
     );
@@ -122,9 +128,9 @@ export function MembersPanel({
       )}
       <MembersTable members={members} selfId={selfId} menu={menu} />
       {canManage && invitations.length > 0 && (
-        <section aria-label="Pending invitations" className="flex flex-col">
+        <section aria-label={t("pendingInvitations")} className="flex flex-col">
           <h2 className="flex h-8 items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            Pending invitations <span className="tabular-nums">{invitations.length}</span>
+            {t("pendingInvitations")} <span className="tabular-nums">{invitations.length}</span>
           </h2>
           <ul>
             {invitations.map((i) => (
@@ -132,15 +138,15 @@ export function MembersPanel({
                 <span aria-hidden />
                 <span className="min-w-0 truncate text-sm">
                   {i.email}
-                  <span className="block text-xs text-muted-foreground">pending until {i.expires}</span>
+                  <span className="block text-xs text-muted-foreground">{t("pendingUntil", { date: i.expires })}</span>
                 </span>
                 <span>
                   <RolePill role={i.role} />
                 </span>
                 <span className="col-start-4 row-start-1 medium:col-start-6">
-                  <RowMenu label={`invitation for ${i.email}`}>
+                  <RowMenu label={t("invitationFor", { email: i.email })}>
                     <DropdownMenuItem variant="destructive" disabled={busy} onSelect={() => startTransition(() => actions.cancelInvitation(i.id))}>
-                      Cancel invitation
+                      {t("cancelInvitation")}
                     </DropdownMenuItem>
                   </RowMenu>
                 </span>
@@ -152,28 +158,28 @@ export function MembersPanel({
       <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{isSelf ? "Leave this team?" : `Remove ${removing?.name ?? ""}?`}</AlertDialogTitle>
+            <AlertDialogTitle>{isSelf ? t("leaveTitle") : t("removeTitle", { name: removing?.name ?? "" })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {isSelf ? "Your" : "Their"} future team bookings are handed to other hosts or cancelled, as you choose.
+              {isSelf ? t("removeBodySelf") : t("removeBodyOther")}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <RadioGroup value={future} onValueChange={(v) => setFuture(v as FutureBookings)} aria-label="Future team bookings">
+          <RadioGroup value={future} onValueChange={(v) => setFuture(v as FutureBookings)} aria-label={t("futureBookings")}>
             <div className="flex items-center gap-2">
               <RadioGroupItem id="future-reassign" value="reassign" />
-              <Label htmlFor="future-reassign">Reassign to other hosts</Label>
+              <Label htmlFor="future-reassign">{t("reassign")}</Label>
             </div>
             <div className="flex items-center gap-2">
               <RadioGroupItem id="future-cancel" value="cancel" />
-              <Label htmlFor="future-cancel">Cancel them</Label>
+              <Label htmlFor="future-cancel">{t("cancelThem")}</Label>
             </div>
           </RadioGroup>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => removing && run(actions.remove, { userId: removing.userId, futureBookings: future })}
             >
-              {isSelf ? "Leave team" : "Remove"}
+              {isSelf ? t("leaveTeam") : t("remove")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -184,16 +190,17 @@ export function MembersPanel({
 
 /** The invite sheet (TEAM-002): email and role in the body, "Send invite" in the footer (Mod+Enter). */
 export function InviteSheet({ action, closeHref }: { action: Action; closeHref: string }) {
+  const t = useTranslations("teams.invite");
   const [invite, setInvite] = useState<{ email: string; role: TeamRole }>({ email: "", role: "member" });
   return (
-    <ShellSheet icon={UserPlus} title="Invite" closeHref={closeHref} footer={{ action: <SheetAction form={INVITE_FORM_ID}>Send invite</SheetAction> }}>
-      <PayloadForm action={action} payload={invite} submitLabel="Send invite" formId={INVITE_FORM_ID} className="flex flex-col gap-4">
+    <ShellSheet icon={UserPlus} title={t("title")} closeHref={closeHref} footer={{ action: <SheetAction form={INVITE_FORM_ID}>{t("send")}</SheetAction> }}>
+      <PayloadForm action={action} payload={invite} submitLabel={t("send")} formId={INVITE_FORM_ID} className="flex flex-col gap-4">
         {(errors) => (
           <>
-            <FormField label="Email" htmlFor="invite-email" error={errors.email}>
+            <FormField label={t("email")} htmlFor="invite-email" error={errors.email}>
               <Input id="invite-email" type="email" value={invite.email} onChange={(e) => setInvite((v) => ({ ...v, email: e.target.value }))} />
             </FormField>
-            <FormField label="Role" htmlFor="invite-role">
+            <FormField label={t("role")} htmlFor="invite-role">
               <RoleSelect id="invite-role" value={invite.role} onValueChange={(role) => setInvite((v) => ({ ...v, role }))} className="w-full" />
             </FormField>
           </>
@@ -220,6 +227,10 @@ export function TeamActionsMenu({
   selfId: string;
   leave: Action;
 }) {
+  const t = useTranslations("teams.menu");
+  const st = useServerText();
+  const tm = useTranslations("teams.members");
+  const text = { fallback: tm("failed"), server: st };
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, startTransition] = useTransition();
@@ -235,7 +246,7 @@ export function TeamActionsMenu({
           <DropdownMenuItem asChild>
             <Link href={embedHref} scroll={false}>
               <Code2 aria-hidden />
-              Embed
+              {t("embed")}
             </Link>
           </DropdownMenuItem>
         )}
@@ -249,32 +260,32 @@ export function TeamActionsMenu({
           }}
         >
           <Copy aria-hidden />
-          Copy public link
+          {t("copyPublicLink")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
           <LogOut aria-hidden />
-          Leave team
+          {t("leaveTeam")}
         </DropdownMenuItem>
       </TopBarMenu>
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Leave {teamName}?</AlertDialogTitle>
-            <AlertDialogDescription>Your future team bookings are reassigned to the other hosts. You can be invited back.</AlertDialogDescription>
+            <AlertDialogTitle>{t("leaveTitle", { teamName })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("leaveBody")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={busy}
               onClick={() =>
                 startTransition(async () => {
-                  setError(await submitPayload(leave, { userId: selfId, futureBookings: "reassign" }));
+                  setError(await submitPayload(leave, { userId: selfId, futureBookings: "reassign" }, text));
                 })
               }
             >
-              Leave team
+              {t("leaveTeam")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

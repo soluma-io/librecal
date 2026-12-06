@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/page-header";
 import { ShellView } from "@/components/shell/shell-view";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,10 @@ import { addDays, formatDate, isValidTimeZone, localDateOf, parseDate, wallToUtc
 import { requestTime } from "@/lib/clock";
 import { getEnv } from "@/lib/env";
 
-export const metadata: Metadata = { title: "Team availability" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("teams.meta");
+  return { title: t("availability") };
+}
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
@@ -29,6 +33,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 export default async function TeamAvailabilityPage({ params, searchParams }: PageProps<"/teams/[id]/availability">) {
   const { id } = await params;
   const query = await searchParams;
+  const t = await getTranslations("teams.availability");
   const user = await requireUser();
   const db = getDb();
   const team = await orNotFound(getTeam(db, user.id, id));
@@ -83,27 +88,27 @@ export default async function TeamAvailabilityPage({ params, searchParams }: Pag
         }
       />
       <TeamViewRow teamId={id} current="availability" admin={atLeast(team.role, "admin")} role={team.role}>
-        <nav aria-label="Period" className="ml-2 flex shrink-0 items-center gap-1 border-l border-border pl-3">
+        <nav aria-label={t("period")} className="ml-2 flex shrink-0 items-center gap-1 border-l border-border pl-3">
           <Button asChild variant="outline" size="bar">
             <Link href={link(formatDate(addDays(first, -days)), view)}>
               <ChevronLeft aria-hidden />
-              Previous
+              {t("previous")}
             </Link>
           </Button>
           <Button asChild variant="outline" size="bar">
             <Link href={link(formatDate(addDays(first, days)), view)}>
-              Next
+              {t("next")}
               <ChevronRight aria-hidden />
             </Link>
           </Button>
           <span className="ml-2 flex items-center gap-0.5">
-            {segment("day", "Day")}
-            {segment("week", "Week")}
+            {segment("day", t("day"))}
+            {segment("week", t("week"))}
           </span>
         </nav>
       </TeamViewRow>
       <p className="text-xs text-muted-foreground">
-        Working hours and busy time for everyone in {team.name}, in {timeZone.replaceAll("_", " ")}.
+        {t("intro", { team: team.name, zone: timeZone.replaceAll("_", " ") })}
       </p>
       <AvailabilityGrid members={members} firstDay={first} days={days} timeZone={timeZone} />
     </ShellView>

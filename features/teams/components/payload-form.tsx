@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { type ComponentProps, type ReactNode, useActionState, useRef } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -16,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { type ActionState, idle } from "@/lib/actions";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import { submitWithoutReset } from "@/lib/submit-without-reset";
 
 type Props = {
@@ -51,9 +53,11 @@ export function PayloadForm({
   formId,
   icon,
 }: Props) {
+  const t = useTranslations("teams.payload");
+  const st = useServerText();
   const [state, formAction, pending] = useActionState(action, idle);
   const formRef = useRef<HTMLFormElement>(null);
-  const errors = state.fieldErrors ?? {};
+  const errors = Object.fromEntries(Object.entries(state.fieldErrors ?? {}).map(([key, message]) => [key, st(message)]));
   return (
     <form
       id={formId}
@@ -70,7 +74,7 @@ export function PayloadForm({
             <AlertDialogTrigger asChild>
               <Button type="button" variant={variant} className={buttonClassName} disabled={pending} aria-label={submitAriaLabel}>
                 {pending ? <Spinner /> : icon}
-                {pending ? "Saving…" : submitLabel}
+                {pending ? t("saving") : submitLabel}
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
@@ -79,7 +83,7 @@ export function PayloadForm({
                 <AlertDialogDescription>{confirm.description}</AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
                 <AlertDialogAction variant="destructive" onClick={() => formRef.current?.requestSubmit()}>
                   {confirm.action}
                 </AlertDialogAction>
@@ -89,12 +93,12 @@ export function PayloadForm({
         ) : (
           <Button type="submit" variant={variant} className={buttonClassName} disabled={pending} aria-label={submitAriaLabel}>
             {pending ? <Spinner /> : icon}
-            {pending ? "Saving…" : submitLabel}
+            {pending ? t("saving") : submitLabel}
           </Button>
         )}
         {state.message && (
           <Alert variant={state.status === "error" ? "destructive" : "success"} className="w-auto">
-            <AlertDescription>{state.message}</AlertDescription>
+            <AlertDescription>{st(state.message)}</AlertDescription>
           </Alert>
         )}
       </div>

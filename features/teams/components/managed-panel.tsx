@@ -1,13 +1,16 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import type { ActionState } from "@/lib/actions";
-import { LOCKABLE_LABELS, type LockableField } from "../schemas";
+import type { LockableField } from "../schemas";
 import { PayloadForm } from "./payload-form";
 
 type Member = { userId: string; name: string };
+
+const LOCK_ORDER = ["title", "durations", "locations", "questions", "timing", "limits", "confirmation", "policies"] as const satisfies readonly LockableField[];
 
 /** Managed event type (TEAM-008): who gets a copy, and which fields they can't change. */
 export function ManagedPanel({
@@ -21,6 +24,7 @@ export function ManagedPanel({
   lockedFields: LockableField[];
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
 }) {
+  const t = useTranslations("teams");
   const [assigned, setAssigned] = useState(new Set(assignees));
   const [locked, setLocked] = useState(new Set(lockedFields));
   const flip = <T,>(set: Set<T>, value: T, on: boolean) => {
@@ -31,20 +35,17 @@ export function ManagedPanel({
   };
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-medium">Assignment and locked fields</h2>
-      <p className="text-sm text-muted-foreground">
-        Each assigned member gets their own copy at their own URL. Locked fields always follow this template; members
-        can change the rest.
-      </p>
+      <h2 className="font-medium">{t("managed.title")}</h2>
+      <p className="text-sm text-muted-foreground">{t("managed.intro")}</p>
       <PayloadForm
         action={action}
         payload={{ assignees: [...assigned], lockedFields: [...locked] }}
-        submitLabel="Save assignments"
+        submitLabel={t("managed.save")}
       >
         {() => (
           <div className="grid gap-4 sm:grid-cols-2">
             <FieldSet className="gap-2">
-              <FieldLegend variant="label">Assigned members</FieldLegend>
+              <FieldLegend variant="label">{t("managed.assigned")}</FieldLegend>
               {members.map((m) => (
                 <Field key={m.userId} orientation="horizontal">
                   <Checkbox
@@ -59,8 +60,8 @@ export function ManagedPanel({
               ))}
             </FieldSet>
             <FieldSet className="gap-2">
-              <FieldLegend variant="label">Locked fields</FieldLegend>
-              {(Object.keys(LOCKABLE_LABELS) as LockableField[]).map((f) => (
+              <FieldLegend variant="label">{t("managed.locked")}</FieldLegend>
+              {LOCK_ORDER.map((f) => (
                 <Field key={f} orientation="horizontal">
                   <Checkbox
                     id={`lock-${f}`}
@@ -68,7 +69,7 @@ export function ManagedPanel({
                     onCheckedChange={(v) => setLocked((s) => flip(s, f, v === true))}
                   />
                   <FieldLabel htmlFor={`lock-${f}`} className="font-normal">
-                    {LOCKABLE_LABELS[f]}
+                    {t(`lockable.${f}`)}
                   </FieldLabel>
                 </Field>
               ))}

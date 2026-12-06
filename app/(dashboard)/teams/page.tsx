@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { BarLabel, PageHeader } from "@/components/page-header";
 import { ShellView } from "@/components/shell/shell-view";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,10 @@ import { requireUser } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
 import { getEnv } from "@/lib/env";
 
-export const metadata: Metadata = { title: "Teams" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("teams.index");
+  return { title: t("title") };
+}
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
@@ -28,6 +32,7 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
  */
 export default async function TeamsPage({ searchParams }: PageProps<"/teams">) {
   const query = await searchParams;
+  const t = await getTranslations("teams.index");
   const user = await requireUser();
   const db = getDb();
   const now = requestTime();
@@ -45,19 +50,19 @@ export default async function TeamsPage({ searchParams }: PageProps<"/teams">) {
     <ShellView sheet={first(query.sheet) === "new" ? <NewTeamSheet action={createTeamAction} appUrl={appUrl} closeHref={base} /> : null}>
       <PageHeader
         icon="teams"
-        title={onlyInvitations ? "Invitations" : "Teams"}
+        title={onlyInvitations ? t("invitations") : t("title")}
         actions={
           <Button size="bar" asChild>
             <Link href={`${base}${onlyInvitations ? "&" : "?"}sheet=new`} scroll={false}>
               <Plus aria-hidden />
-              <BarLabel>New team</BarLabel>
+              <BarLabel>{t("newTeam")}</BarLabel>
             </Link>
           </Button>
         }
       />
       {!onlyInvitations && (
         teams.length === 0 ? (
-          <p className="text-sm text-muted-foreground">You’re not in a team yet.</p>
+          <p className="text-sm text-muted-foreground">{t("empty")}</p>
         ) : (
           <TeamRows teams={teams} appUrl={appUrl} />
         )
@@ -73,7 +78,7 @@ export default async function TeamsPage({ searchParams }: PageProps<"/teams">) {
         base={base}
         openId={first(query.invite)}
       />
-      {onlyInvitations && invitations.length === 0 && <p className="text-sm text-muted-foreground">No invitations waiting.</p>}
+      {onlyInvitations && invitations.length === 0 && <p className="text-sm text-muted-foreground">{t("noInvitations")}</p>}
     </ShellView>
   );
 }

@@ -1,3 +1,4 @@
+import { useLocale, useTranslations } from "next-intl";
 import { addDays, formatDate, type LocalDate, wallToUtc } from "@/lib/availability/tz";
 import type { Interval } from "@/lib/availability/types";
 import type { MemberAvailability } from "../server/availability";
@@ -17,8 +18,8 @@ function segments(intervals: Interval[], dayStart: number, dayEnd: number) {
     .map((i) => ({ left: ((i.start - dayStart) / length) * 100, width: ((i.end - i.start) / length) * 100 }));
 }
 
-function timeLabel(ms: number, timeZone: string) {
-  return new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(ms);
+function timeLabel(ms: number, timeZone: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(ms);
 }
 
 export function AvailabilityGrid({
@@ -32,25 +33,27 @@ export function AvailabilityGrid({
   days: number;
   timeZone: string;
 }) {
+  const t = useTranslations("teams.availability");
+  const locale = useLocale();
   const dayList = Array.from({ length: days }, (_, i) => addDays(firstDay, i));
   const columns = { gridTemplateColumns: `160px repeat(${days}, minmax(0, 1fr))` };
   return (
     <div className="flex flex-col gap-2 overflow-x-auto">
       <div className="flex items-center gap-4 text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5">
-          <span className="inline-block size-3 rounded-sm bg-success/30" aria-hidden /> Working hours
+          <span className="inline-block size-3 rounded-sm bg-success/30" aria-hidden /> {t("workingHours")}
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block size-3 rounded-sm bg-foreground/70" aria-hidden /> Busy
+          <span className="inline-block size-3 rounded-sm bg-foreground/70" aria-hidden /> {t("busy")}
         </span>
       </div>
-      <div role="table" aria-label="Team availability" className="min-w-[40rem]">
+      <div role="table" aria-label={t("aria")} className="min-w-[40rem]">
         <div role="row" className="grid items-end gap-x-2 border-b border-border px-2 pb-1 text-xs font-medium text-muted-foreground" style={columns}>
-          <span role="columnheader">Member</span>
+          <span role="columnheader">{t("member")}</span>
           {dayList.map((d) => (
             <span key={formatDate(d)} role="columnheader" className="flex min-w-0 flex-col">
               <span className="truncate">
-                {new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(
+                {new Intl.DateTimeFormat(locale, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(
                   Date.UTC(d.year, d.month - 1, d.day),
                 )}
               </span>
@@ -66,18 +69,18 @@ export function AvailabilityGrid({
           <div key={m.userId} role="row" className="grid min-h-10 items-center gap-x-2 border-b border-border px-2" style={columns}>
             <span role="rowheader" className="min-w-0 truncate text-sm">
               {m.name}
-              {!m.timeZone && <span className="block text-xs text-muted-foreground">No schedule</span>}
+              {!m.timeZone && <span className="block text-xs text-muted-foreground">{t("noSchedule")}</span>}
             </span>
             {dayList.map((d) => {
               const dayStart = wallToUtc(d, 0, timeZone);
               const dayEnd = wallToUtc(addDays(d, 1), 0, timeZone);
               const busy = m.busy.filter((b) => b.end > dayStart && b.start < dayEnd);
               const label = busy.length
-                ? `Busy ${busy.map((b) => `${timeLabel(Math.max(b.start, dayStart), timeZone)}–${timeLabel(Math.min(b.end, dayEnd), timeZone)}`).join(", ")}`
-                : "No busy time";
+                ? t("busyRanges", { ranges: busy.map((b) => `${timeLabel(Math.max(b.start, dayStart), timeZone, locale)}–${timeLabel(Math.min(b.end, dayEnd), timeZone, locale)}`).join(", ") })
+                : t("noBusy");
               return (
                 <span key={formatDate(d)} role="cell">
-                  <span className="relative block h-5 rounded-sm bg-muted" role="img" aria-label={`${m.name}, ${formatDate(d)}: ${label}`}>
+                  <span className="relative block h-5 rounded-sm bg-muted" role="img" aria-label={t("cell", { name: m.name, date: formatDate(d), label })}>
                     {segments(m.working, dayStart, dayEnd).map((s, i) => (
                       <span key={`w${i}`} className="absolute inset-y-0 bg-success/30" style={{ left: `${s.left}%`, width: `${s.width}%` }} />
                     ))}

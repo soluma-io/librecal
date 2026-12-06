@@ -1,6 +1,7 @@
 "use client";
 
 import { Users } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { ShellSheet } from "@/components/shell/shell-sheet";
 import { SheetAction } from "@/components/shell/sheet-shortcut";
 import type { ActionState } from "@/lib/actions";
@@ -18,11 +19,12 @@ export function NewTeamSheet({
   appUrl: string;
   closeHref: string;
 }) {
+  const t = useTranslations("teams.newTeam");
   return (
-    <ShellSheet icon={Users} title="New team" closeHref={closeHref} footer={{ action: <SheetAction form={FORM_ID}>Create team</SheetAction> }}>
+    <ShellSheet icon={Users} title={t("title")} closeHref={closeHref} footer={{ action: <SheetAction form={FORM_ID}>{t("create")}</SheetAction> }}>
       <div className="flex flex-col gap-4">
-        <p className="text-xs text-muted-foreground">Invite people by email, then share event types that book whoever is free.</p>
-        <TeamForm action={action} appUrl={appUrl} submitLabel="Create team" stacked formId={FORM_ID} />
+        <p className="text-xs text-muted-foreground">{t("intro")}</p>
+        <TeamForm action={action} appUrl={appUrl} submitLabel={t("create")} stacked formId={FORM_ID} />
       </div>
     </ShellSheet>
   );

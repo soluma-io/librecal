@@ -2,6 +2,7 @@ import { ChevronDown, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { CONFIG_COLUMN_CLASS } from "@/components/config-page";
 import { BarLabel, PageHeader } from "@/components/page-header";
 import { ShellView } from "@/components/shell/shell-view";
@@ -14,9 +15,9 @@ import { durationsOf } from "@/features/event-types/server/service";
 import { InviteSheet, MembersPanel, TeamActionsMenu } from "@/features/teams/components/members-panel";
 import { TeamTitle, TeamTypeRows, type TeamTab, TeamViewRow } from "@/features/teams/components/team-cards";
 import { TeamSettings } from "@/features/teams/components/team-settings";
-import { todayWindow } from "@/features/teams/overview";
+import { hostsSummary, todayWindow } from "@/features/teams/overview";
 import { atLeast } from "@/features/teams/roles";
-import { SCHEDULING_LABELS, SCHEDULING_TYPES } from "@/features/teams/schemas";
+import { SCHEDULING_TYPES } from "@/features/teams/schemas";
 import {
   cancelInvitationAction,
   changeRoleAction,
@@ -40,7 +41,10 @@ import { requestTime } from "@/lib/clock";
 import { cn } from "@/lib/cn";
 import { getEnv } from "@/lib/env";
 
-export const metadata: Metadata = { title: "Team" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("teams.meta");
+  return { title: t("team") };
+}
 
 const TABS = ["types", "members", "availability", "workflows", "webhooks", "settings"] as const satisfies readonly TeamTab[];
 const ADMIN_TABS: readonly TeamTab[] = ["workflows", "webhooks", "settings"];
@@ -55,11 +59,12 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 export default async function TeamPage({ params, searchParams }: PageProps<"/teams/[id]">) {
   const { id } = await params;
   const query = await searchParams;
+  const t = await getTranslations("teams");
   const user = await requireUser();
   const db = getDb();
   const team = await orNotFound(getTeam(db, user.id, id));
   const admin = atLeast(team.role, "admin");
-  const requested = TABS.find((t) => t === first(query.tab)) ?? "types";
+  const requested = TABS.find((tabName) => tabName === first(query.tab)) ?? "types";
   if (requested === "availability") redirect(`/teams/${id}/availability`);
   const tab: TeamTab = ADMIN_TABS.includes(requested) && !admin ? "types" : requested;
 
@@ -88,15 +93,14 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
   const typeRows = eventTypes.map((et) => {
     const total = et.hosts.length;
     const kind = et.schedulingType ?? "collective";
+    const hosts = hostsSummary({ assignAll: et.assignAllTeamMembers, hosts: et.hosts, roundRobin: kind === "round_robin" });
     return {
       id: et.id,
       title: et.title,
       slug: et.slug,
       enabled: et.enabled,
       schedulingType: kind,
-      hostsLine: et.assignAllTeamMembers
-        ? "All team members"
-        : `${total} host${total === 1 ? "" : "s"}${kind === "round_robin" && et.hosts.some((h) => h.weight !== 100) ? ", weighted" : ""}`,
+      hostsLine: hosts.key === "types.hostsAll" ? t(hosts.key) : t(hosts.key, hosts.values),
       noHosts: kind !== "managed" && total === 0 && !et.assignAllTeamMembers,
       embeddable: embeds.get(et.id) != null,
     };
@@ -131,14 +135,14 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
         <DropdownMenuTrigger asChild>
           <Button size="bar">
             <Plus aria-hidden />
-            <BarLabel>New team event type</BarLabel>
+            <BarLabel>{t("types.newEventType")}</BarLabel>
             <ChevronDown aria-hidden className="max-medium:hidden" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-48">
-          {SCHEDULING_TYPES.map((t) => (
-            <DropdownMenuItem key={t} asChild>
-              <Link href={`${base}/event-types/new?type=${t}`}>{SCHEDULING_LABELS[t].split(" —")[0]}</Link>
+          {SCHEDULING_TYPES.map((kind) => (
+            <DropdownMenuItem key={kind} asChild>
+              <Link href={`${base}/event-types/new?type=${kind}`}>{t(`kinds.${kind}`)}</Link>
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
@@ -147,21 +151,21 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
       <Button size="bar" asChild>
         <Link href={withParam("sheet", "invite")} scroll={false}>
           <Plus aria-hidden />
-          <BarLabel>Invite</BarLabel>
+          <BarLabel>{t("tabs.invite")}</BarLabel>
         </Link>
       </Button>
     ) : tab === "workflows" ? (
       <Button size="bar" asChild>
         <Link href={withParam("workflow", "new")} scroll={false}>
           <Plus aria-hidden />
-          <BarLabel>New workflow</BarLabel>
+          <BarLabel>{t("tabs.newWorkflow")}</BarLabel>
         </Link>
       </Button>
     ) : tab === "webhooks" ? (
       <Button size="bar" asChild>
         <Link href={withParam("webhook", "new")} scroll={false}>
           <Plus aria-hidden />
-          <BarLabel>New webhook</BarLabel>
+          <BarLabel>{t("tabs.newWebhook")}</BarLabel>
         </Link>
       </Button>
     ) : null;
