@@ -1,5 +1,6 @@
 import type { InstanceTheme } from "@/db/schema";
 import type { SignupMode } from "@/lib/auth/policy";
+import type { Locale } from "@/lib/i18n/config";
 
 export const ASSET_KINDS = ["logo", "logo_dark", "favicon", "apple_icon"] as const;
 export type AssetKind = (typeof ASSET_KINDS)[number];
@@ -31,6 +32,8 @@ export type ResolvedSettings = {
   defaultTimeZone: string | null;
   defaultWeekStart: number | null;
   defaultTimeFormat: number | null;
+  /** null: the DEFAULT_LOCALE environment variable, then English, decides. */
+  defaultLocale: Locale | null;
   assets: Partial<Record<AssetKind, AssetRef>>;
 };
 
@@ -55,6 +58,7 @@ export const DEFAULT_SETTINGS: ResolvedSettings = {
   defaultTimeZone: null,
   defaultWeekStart: null,
   defaultTimeFormat: null,
+  defaultLocale: null,
   assets: {},
 };
 

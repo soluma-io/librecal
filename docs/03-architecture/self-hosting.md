@@ -139,6 +139,7 @@ with a readable error listing missing/invalid values.
 | `MEETING_SERVER_URL` | no | `http://meet:3000/call/api` | Own meeting server's rooms API (e.g. LiveKit Meet with a rooms API): one room per booking; see [integrations](./integrations.md#own-meeting-server-int-016). Off unless the secret is set too |
 | `MEETING_SERVER_SECRET` | no | 32+ random characters | Sent as `Authorization: Bearer` to the meeting server |
 | `MEETING_SERVER_NAME` | no | `Video call` | The location's name in the event type form, booking pages and emails |
+| `DEFAULT_LOCALE` | no | `en` | Default UI and email language (`en`, `de`) for visitors whose browser asks for none LibreCal has, and for new accounts. An admin can override it under Administration → Users → Sign-ups |
 | `SIGNUP_MODE` | no | `open` | `open`, `invite_only` (new people join only when a team invites their address; they create the account with an email sign-in link, not a password), `disabled`. Doesn't apply to people from the OIDC provider |
 | `CAPTCHA` | no | `off` | `altcha` adds an invisible, self-hosted proof-of-work check (ALTCHA) to public booking; no third-party service (ADM-007) |
 | `WEBHOOK_ALLOW_PRIVATE` | no | `false` | Allow webhook targets on private, loopback or link-local addresses and plain `http` (e.g. a LAN n8n) |
@@ -161,7 +162,7 @@ with a readable error listing missing/invalid values.
 | `PORT` / `HOSTNAME` | no | `3000` / `0.0.0.0` | Standalone server bind |
 
 Not yet available (later milestones): Stripe payments (`STRIPE_*`, M5), third-party CAPTCHA
-providers such as Turnstile/hCaptcha, and a default UI language (i18n, M5).
+providers such as Turnstile/hCaptcha.
 
 Browser code that needs a config value (e.g. `APP_URL` for the embed snippet) receives it as a
 prop from a Server Component or from `GET /api/config`, never from `process.env.NEXT_PUBLIC_*`.

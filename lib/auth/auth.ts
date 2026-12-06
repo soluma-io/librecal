@@ -13,6 +13,7 @@ import * as schema from "@/db/schema";
 import type { Env, OidcProvider } from "@/lib/env";
 import type { EmailRequest } from "@/lib/jobs/queues";
 import { errorSummary, logger } from "@/lib/logger";
+import { defaultLocale, negotiateLocale } from "@/lib/i18n/resolve";
 import { promoteIfNoAdmin } from "./admin";
 import { clearFailedLogins, hitAccountLimit, releaseLatestAttempt, reserveSignInAttempt } from "./lockout";
 import { isOidcCallback, isOidcIdTokenSignIn, OIDC_PROVIDER_ID, oidcProfileToUser, refusedWhenOidcOnly } from "./oidc";
@@ -23,7 +24,7 @@ export type SendEmail = (request: EmailRequest) => Promise<void>;
 
 export type AuthDeps = {
   db: Database;
-  env: Pick<Env, "APP_URL" | "AUTH_SECRET" | "SIGNUP_MODE" | "TRUSTED_PROXIES" | "oauth" | "oidc" | "OIDC_ONLY">;
+  env: Pick<Env, "APP_URL" | "AUTH_SECRET" | "SIGNUP_MODE" | "TRUSTED_PROXIES" | "oauth" | "oidc" | "OIDC_ONLY"> & Partial<Pick<Env, "DEFAULT_LOCALE">>;
   sendEmail: SendEmail;
   /**
    * INT-017, with OIDC_CALDAV_URL set: receives each successful OIDC sign-in's tokens, after the
@@ -85,10 +86,18 @@ function oidcProviderConfig(oidc: OidcProvider): GenericOAuthConfig {
   };
 }
 
+const acceptLanguageOf = (context: { headers?: Headers; request?: Request } | null | undefined): string | null =>
+  context?.request?.headers.get("accept-language") ?? context?.headers?.get("accept-language") ?? null;
+
 /** Instance-wide defaults for new accounts (ADM-009); users change them in their settings. */
-async function newUserDefaults(db: Database): Promise<{ timeZone?: string; weekStart?: number; timeFormat?: number }> {
+async function newUserDefaults(
+  db: Database,
+  acceptLanguage: string | null,
+  envLocale: string | undefined,
+): Promise<{ timeZone?: string; weekStart?: number; timeFormat?: number; locale: string }> {
   const settings = await loadInstanceSettings(db);
   return {
+    locale: negotiateLocale(acceptLanguage) ?? defaultLocale(settings.defaultLocale, envLocale),
     ...(settings.defaultTimeZone && { timeZone: settings.defaultTimeZone }),
     ...(settings.defaultWeekStart !== null && { weekStart: settings.defaultWeekStart }),
     ...(settings.defaultTimeFormat !== null && { timeFormat: settings.defaultTimeFormat }),
@@ -210,7 +219,7 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
               singleSignOn: env.oidc !== null && isOidcCallback(context),
             });
             if (!decision.allowed) throw signupRejected(decision.reason);
-            return { data: { ...user, ...(await newUserDefaults(db)), role: "user" } };
+            return { data: { ...user, ...(await newUserDefaults(db, acceptLanguageOf(context), env.DEFAULT_LOCALE)), role: "user" } };
           },
           // First-run bootstrap happens after commit, under a lock: exactly one admin (AUTH-005).
           after: async (user) => {

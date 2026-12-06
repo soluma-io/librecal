@@ -138,7 +138,7 @@ export default async function UsersAdminPage({ searchParams }: PageProps<"/admin
   return (
     <UsersPage
       list={list}
-      signups={{ settings, envSignupMode: env.SIGNUP_MODE, providers: enabledSocialProviders(env), timeZones: listTimeZones(), signupsThisMonth }}
+      signups={{ settings, envSignupMode: env.SIGNUP_MODE, providers: enabledSocialProviders(env), timeZones: listTimeZones(), serverDefaultLocale: env.DEFAULT_LOCALE ?? "en", signupsThisMonth }}
     />
   );
 }

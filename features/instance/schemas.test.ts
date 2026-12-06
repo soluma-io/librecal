@@ -99,6 +99,13 @@ describe("platformSchema", () => {
     ).toMatchObject({ signupMode: null, defaultTimeZone: "Europe/Istanbul", defaultWeekStart: 1, defaultTimeFormat: null, oauthGoogleHidden: true, oauthMicrosoftHidden: false });
   });
 
+  it("maps the default language: 'default' to null, a supported code kept, others rejected", () => {
+    expect(platformSchema.parse({ signupMode: "open", defaultLocale: "default" }).defaultLocale).toBeNull();
+    expect(platformSchema.parse({ signupMode: "open" }).defaultLocale).toBeNull();
+    expect(platformSchema.parse({ signupMode: "open", defaultLocale: "de" }).defaultLocale).toBe("de");
+    expect(platformSchema.safeParse({ signupMode: "open", defaultLocale: "tr" }).success).toBe(false);
+  });
+
   it("rejects unknown time zones and week starts", () => {
     expect(platformSchema.safeParse({ signupMode: "open", defaultTimeZone: "Mars/Base" }).success).toBe(false);
     expect(platformSchema.safeParse({ signupMode: "open", defaultWeekStart: "3" }).success).toBe(false);
@@ -111,7 +118,7 @@ describe("homePageSchema and signupsSchema", () => {
     expect(home).toEqual({ landingHeadline: "Book us", landingBody: null, loginMessage: null });
     const signups = signupsSchema.parse({ signupMode: "invite_only", landingHeadline: "ignored", defaultWeekStart: "0" });
     expect(Object.keys(signups).sort()).toEqual(
-      ["defaultTimeFormat", "defaultTimeZone", "defaultWeekStart", "oauthGoogleHidden", "oauthMicrosoftHidden", "signupMode"],
+      ["defaultLocale", "defaultTimeFormat", "defaultTimeZone", "defaultWeekStart", "oauthGoogleHidden", "oauthMicrosoftHidden", "signupMode"],
     );
     expect(signups).toMatchObject({ signupMode: "invite_only", defaultWeekStart: 0, oauthGoogleHidden: false });
   });

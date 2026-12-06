@@ -1,1 +1,7 @@
-{}
+{
+  "platform": {
+    "defaultLanguage": "Sprache",
+    "defaultLanguageHint": "Gilt für Besucher, deren Browser eine Sprache anfordert, die LibreCal nicht anbietet, und für neue Konten.",
+    "serverDefault": "Serverstandard ({language})"
+  }
+}
