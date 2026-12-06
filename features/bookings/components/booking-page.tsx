@@ -18,6 +18,7 @@ import { requestTime } from "@/lib/clock";
 import { parseBookingLinkParams } from "@/lib/embed/booking-link";
 import { parseEmbedOptions } from "@/lib/embed/protocol";
 import { getEnv } from "@/lib/env";
+import { withLangParam } from "@/lib/i18n/links";
 
 type Query = Record<string, string | string[] | undefined>;
 
@@ -43,6 +44,7 @@ export async function BookingPageView({ target, query }: { target: BookingTarget
   const reschedule = one(query.reschedule);
   const token = one(query.token);
   const link = one(query.link);
+  const lang = one(query.lang);
 
   let rescheduleProps;
   if (reschedule && token) {
@@ -85,7 +87,7 @@ export async function BookingPageView({ target, query }: { target: BookingTarget
         {/* Back to the host's page; a dynamic group (several hosts) has none. */}
         {!embed && target.kind !== "group" && (
           <Link
-            href={target.basePath}
+            href={withLangParam(target.basePath, lang)}
             className="hidden w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground sm:inline-flex"
           >
             <ChevronLeft className="size-4" aria-hidden /> {target.displayName}
@@ -141,6 +143,7 @@ export async function BookingPageView({ target, query }: { target: BookingTarget
               utm: utmFrom(query),
               link: eventType.linkOnly ? link : undefined,
               embed: Boolean(embed),
+              lang,
               captcha: getEnv().CAPTCHA === "altcha",
             }}
           />

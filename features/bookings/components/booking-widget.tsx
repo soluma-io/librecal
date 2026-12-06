@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { BookingLayout } from "@/features/embed/target";
@@ -8,6 +9,9 @@ import { cn } from "@/lib/cn";
 import { emitEmbed, watchDimensions } from "@/lib/embed/bridge";
 import { withLayoutParam } from "@/lib/embed/booking-link";
 import { formatDuration, formatWeekdayDate, prefers12Hour } from "@/lib/format";
+import type { Locale } from "@/lib/i18n/config";
+import { bookerLocaleTag } from "@/lib/i18n/resolve";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import { holdSlotAction } from "../server/public-actions";
 import { BookerPreferences, ZoneSummary } from "./booker-preferences";
 import {
@@ -83,9 +87,15 @@ function parseInitialDate(value: string | undefined): LocalDate | null {
 
 export function BookingWidget(props: BookingWidgetProps) {
   const { form } = props;
+  const t = useTranslations("booking");
+  const serverText = useServerText();
+  const pageLocale = useLocale() as Locale;
   const [ready, setReady] = useState(false);
   const [nowMs, setNowMs] = useState(0);
-  const [locale, setLocale] = useState("en-US");
+  // The page language, with the browser region when it speaks it: what the booking stores and every date shows.
+  const [locale, setLocale] = useState<string>(pageLocale);
+  // The browser tag drives the clock convention and the first day of the week.
+  const [browserLang, setBrowserLang] = useState("en-US");
   const [timeZone, setTimeZone] = useState("UTC");
   const [tzInput, setTzInput] = useState("UTC");
   const [hour12, setHour12] = useState(false);
@@ -124,7 +134,8 @@ export function BookingWidget(props: BookingWidgetProps) {
     holdToken.current = `${crypto.randomUUID()}${crypto.randomUUID()}`;
     idempotencyKey.current = crypto.randomUUID();
     /* eslint-disable react-hooks/set-state-in-effect -- one-time sync from browser APIs */
-    setLocale(lang);
+    setLocale(bookerLocaleTag(pageLocale, lang));
+    setBrowserLang(lang);
     setTimeZone(tz);
     setTzInput(tz);
     setHour12(prefers12Hour(lang));
@@ -147,7 +158,7 @@ export function BookingWidget(props: BookingWidgetProps) {
     /* eslint-enable react-hooks/set-state-in-effect */
     emitEmbed("ready", {});
     return watchDimensions();
-  }, [props.lockTimeZone, props.initialDate, props.initialMonth, props.initialSlot, hostWeekStart]);
+  }, [props.lockTimeZone, props.initialDate, props.initialMonth, props.initialSlot, hostWeekStart, pageLocale]);
 
   const prefs = useMemo(() => ({ locale, timeZone, hour12 }), [locale, timeZone, hour12]);
   const timeZones = useMemo(() => (ready ? Intl.supportedValuesOf("timeZone") : []), [ready]);
@@ -195,11 +206,11 @@ export function BookingWidget(props: BookingWidgetProps) {
       setSlots(data.slots);
       setLoadedKey(key);
     } catch {
-      if (seq === requestSeq.current) setLoadError("Couldn't load available times. Please try again.");
+      if (seq === requestSeq.current) setLoadError(t("calendar.loadError"));
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
-  }, [range, timeZone, duration, form.username, form.team, form.slug, form.link, form.reschedule]);
+  }, [range, timeZone, duration, form.username, form.team, form.slug, form.link, form.reschedule, t]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetching is the effect's purpose
@@ -224,14 +235,14 @@ export function BookingWidget(props: BookingWidgetProps) {
         });
         if (!held.ok) {
           setSelectedSlot(null);
-          setLoadError(held.message);
+          setLoadError(serverText(held.message));
           void load();
         }
       } catch {
         // Holding is best-effort; booking re-validates the slot anyway.
       }
     },
-    [timeZone, duration, form.username, form.team, form.slug, form.link, load],
+    [timeZone, duration, form.username, form.team, form.slug, form.link, load, serverText],
   );
 
   // `slot=` preselection: once the slot's range has loaded, open the form or explain it's gone.
@@ -296,7 +307,7 @@ export function BookingWidget(props: BookingWidgetProps) {
         <div className="grid gap-0 @3xl/booker:grid-cols-[280px_minmax(0,1fr)]">
           {details}
           <div className="p-4 @lg/booker:p-6" aria-busy="true">
-            <p className="text-sm text-muted-foreground">Loading availability…</p>
+            <p className="text-sm text-muted-foreground">{t("calendar.loadingAvailability")}</p>
           </div>
         </div>
       </div>
@@ -365,7 +376,7 @@ export function BookingWidget(props: BookingWidgetProps) {
             <>
               {/* A phone's day strip follows the details directly: they already name the length. */}
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-3 @max-2xl/booker:hidden @lg/booker:px-6 @xl/panel:flex-nowrap">
-                <h2 className="text-sm font-semibold">Pick a day and time</h2>
+                <h2 className="text-sm font-semibold">{t("calendar.pickDayTime")}</h2>
                 <span className="flex-1 text-sm text-muted-foreground">{props.durations.length > 1 && formatDuration(duration, prefs.locale)}</span>
                 {!narrow && <LayoutSwitcher value={layout} onChange={changeLayout} />}
               </div>
@@ -375,7 +386,7 @@ export function BookingWidget(props: BookingWidgetProps) {
                 {slotNotice !== null && (
                   <Alert className="mb-4 @max-2xl/booker:mx-4 @max-2xl/booker:mt-3 @max-2xl/booker:mb-0">
                     <AlertDescription>
-                      That time is no longer available — pick another time on {formatWeekdayDate(slotNotice, prefs)}.
+                      {t("calendar.slotGone", { date: formatWeekdayDate(slotNotice, prefs) })}
                     </AlertDescription>
                   </Alert>
                 )}
@@ -403,7 +414,7 @@ export function BookingWidget(props: BookingWidgetProps) {
                   <MonthCalendar
                     month={month}
                     today={today}
-                    weekStart={browserWeekStart(locale)}
+                    weekStart={browserWeekStart(browserLang)}
                     prefs={prefs}
                     byDate={byDate}
                     selectedDate={selectedDate}

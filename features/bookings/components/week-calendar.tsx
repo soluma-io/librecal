@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,8 @@ const noon = (d: LocalDate) => wallToUtc(d, 12 * 60, "UTC");
  */
 export function WeekCalendar(props: Props) {
   const { prefs, byDate, week } = props;
+  const t = useTranslations("booking");
+  const common = useTranslations("common");
   const utc = { ...prefs, timeZone: "UTC" };
   const days = weekDays(week);
   const rangeLabel = new Intl.DateTimeFormat(prefs.locale, {
@@ -47,7 +50,7 @@ export function WeekCalendar(props: Props) {
   const empty = days.every((d) => !byDate.get(formatDate(d))?.length);
 
   return (
-    <section aria-label="Choose a date and time" aria-busy={props.busy} data-layout="week">
+    <section aria-label={t("calendar.chooseDateTime")} aria-busy={props.busy} data-layout="week">
       <div className="mb-4 flex items-center justify-between">
         <h2 className="font-semibold" aria-live="polite">
           {rangeLabel}
@@ -57,7 +60,7 @@ export function WeekCalendar(props: Props) {
             type="button"
             variant="ghost"
             size="icon-bar"
-            aria-label="Previous week"
+            aria-label={t("calendar.previousWeek")}
             disabled={!canGoBack}
             onClick={() => props.onChangeWeek(-1)}
           >
@@ -67,7 +70,7 @@ export function WeekCalendar(props: Props) {
             type="button"
             variant="ghost"
             size="icon-bar"
-            aria-label="Next week"
+            aria-label={t("calendar.nextWeek")}
             onClick={() => props.onChangeWeek(1)}
           >
             <ChevronRight className="size-4" aria-hidden />
@@ -75,7 +78,7 @@ export function WeekCalendar(props: Props) {
         </div>
       </div>
       <div className="overflow-x-auto">
-        <div className="grid min-w-[560px] grid-cols-7 gap-2" role="group" aria-label="Week">
+        <div className="grid min-w-[560px] grid-cols-7 gap-2" role="group" aria-label={t("calendar.week")}>
           {days.map((d) => {
             const key = formatDate(d);
             const slots = byDate.get(key) ?? [];
@@ -115,7 +118,7 @@ export function WeekCalendar(props: Props) {
                 ) : (
                   <p className="text-center text-sm text-muted-foreground">
                     <span aria-hidden>—</span>
-                    <span className="sr-only">No times available</span>
+                    <span className="sr-only">{t("calendar.noTimes")}</span>
                   </p>
                 )}
               </div>
@@ -125,7 +128,7 @@ export function WeekCalendar(props: Props) {
       </div>
       {props.loading && (
         <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
-          <Spinner /> Loading…
+          <Spinner /> {common("loading")}
         </p>
       )}
       {props.loadError && (
@@ -134,7 +137,7 @@ export function WeekCalendar(props: Props) {
         </Alert>
       )}
       {!props.loading && !props.loadError && empty && (
-        <p className="mt-3 text-sm text-muted-foreground">No times available this week. Try the next week.</p>
+        <p className="mt-3 text-sm text-muted-foreground">{t("calendar.emptyWeek")}</p>
       )}
     </section>
   );
