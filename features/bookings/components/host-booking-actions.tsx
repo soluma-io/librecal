@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useActionState, useState } from "react";
 import { TopBarMenu } from "@/components/overflow-menu";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -18,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { type ActionState, idle } from "@/lib/actions";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import { hostCancelAction, requestRescheduleAction } from "../server/host-actions";
 import { DeclineDialog } from "./decision-form";
 import { NoShowItems, type NoShowPerson } from "./no-show-controls";
@@ -41,11 +43,13 @@ function RescheduleDialog({
   onOpenChange: (open: boolean) => void;
   onSent: (message: string) => void;
 }) {
+  const t = useTranslations("bookings.rescheduleDialog");
+  const st = useServerText();
   const [state, action, pending] = useActionState<ActionState, FormData>(async (prev, formData) => {
     const result = await requestRescheduleAction(prev, formData);
     if (result.status === "success") {
       onOpenChange(false);
-      onSent(result.message ?? "");
+      onSent(st(result.message) ?? "");
     }
     return result;
   }, idle);
@@ -54,29 +58,27 @@ function RescheduleDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Email {invitee.name} to pick a new time?</AlertDialogTitle>
+          <AlertDialogTitle>{t("title", { name: invitee.name })}</AlertDialogTitle>
           <AlertDialogDescription>
-            {invitee.name} ({invitee.email}) will get an email asking them to choose a new date and time for this meeting, with a
-            link to do it. The meeting is not cancelled: it stays booked for its current time until they pick a new one, then it
-            moves and everyone gets the updated invitation.
+            {t("body", { name: invitee.name, email: invitee.email })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <form action={action} className="flex flex-col gap-4">
           <input type="hidden" name="bookingId" value={bookingId} />
           <div className="flex flex-col gap-2">
-            <Label htmlFor={inputId}>Message to {invitee.name} (optional, included in the email)</Label>
-            <Input id={inputId} name="reason" maxLength={500} placeholder="e.g. Something came up on my side, sorry!" />
+            <Label htmlFor={inputId}>{t("messageLabel", { name: invitee.name })}</Label>
+            <Input id={inputId} name="reason" maxLength={500} placeholder={t("placeholder")} />
           </div>
           {state.status === "error" && (
             <Alert variant="destructive">
-              <AlertDescription>{state.message}</AlertDescription>
+              <AlertDescription>{st(state.message)}</AlertDescription>
             </Alert>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel>Don&rsquo;t send</AlertDialogCancel>
+            <AlertDialogCancel>{t("dontSend")}</AlertDialogCancel>
             <Button type="submit" disabled={pending}>
               {pending && <Spinner />}
-              {pending ? "Sending…" : "Send email"}
+              {pending ? t("sending") : t("send")}
             </Button>
           </AlertDialogFooter>
         </form>
@@ -87,31 +89,33 @@ function RescheduleDialog({
 
 /** Cancelling an upcoming booking, with a reason that goes to the invitee (BKG-010). */
 function CancelDialog({ bookingId, invitee, open, onOpenChange }: { bookingId: string; invitee: Invitee; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const t = useTranslations("bookings.cancelDialog");
+  const st = useServerText();
   const [state, action, pending] = useActionState<ActionState, FormData>(hostCancelAction, idle);
   const inputId = `reason-${bookingId}`;
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Cancel this booking?</AlertDialogTitle>
-          <AlertDialogDescription>{invitee.name} is notified by email.</AlertDialogDescription>
+          <AlertDialogTitle>{t("title")}</AlertDialogTitle>
+          <AlertDialogDescription>{t("body", { name: invitee.name })}</AlertDialogDescription>
         </AlertDialogHeader>
         <form action={action} className="flex flex-col gap-4">
           <input type="hidden" name="bookingId" value={bookingId} />
           <div className="flex flex-col gap-2">
-            <Label htmlFor={inputId}>Reason for cancelling (sent to {invitee.name})</Label>
+            <Label htmlFor={inputId}>{t("reasonLabel", { name: invitee.name })}</Label>
             <Input id={inputId} name="reason" maxLength={500} />
           </div>
           {state.status === "error" && (
             <Alert variant="destructive">
-              <AlertDescription>{state.message}</AlertDescription>
+              <AlertDescription>{st(state.message)}</AlertDescription>
             </Alert>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel>Back</AlertDialogCancel>
+            <AlertDialogCancel>{t("back")}</AlertDialogCancel>
             <Button type="submit" variant="destructive" disabled={pending}>
               {pending && <Spinner />}
-              Cancel booking
+              {t("submit")}
             </Button>
           </AlertDialogFooter>
         </form>
@@ -141,16 +145,17 @@ export function BookingMenu({
   noShow?: { host: { noShow: boolean }; attendees: NoShowPerson[] };
   onSent: (message: string) => void;
 }) {
+  const t = useTranslations("bookings.menu");
   const [dialog, setDialog] = useState<"decline" | "reschedule" | "cancel" | null>(null);
   const close = (next: boolean) => !next && setDialog(null);
   return (
     <>
       <TopBarMenu>
-        {decline && <DropdownMenuItem onSelect={() => setDialog("decline")}>Decline</DropdownMenuItem>}
-        {reschedule && <DropdownMenuItem onSelect={() => setDialog("reschedule")}>Reschedule</DropdownMenuItem>}
+        {decline && <DropdownMenuItem onSelect={() => setDialog("decline")}>{t("decline")}</DropdownMenuItem>}
+        {reschedule && <DropdownMenuItem onSelect={() => setDialog("reschedule")}>{t("reschedule")}</DropdownMenuItem>}
         {cancel && (
           <DropdownMenuItem variant="destructive" onSelect={() => setDialog("cancel")}>
-            Cancel booking
+            {t("cancel")}
           </DropdownMenuItem>
         )}
         {noShow && <NoShowItems bookingId={bookingId} host={noShow.host} attendees={noShow.attendees} />}

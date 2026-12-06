@@ -1,1 +1,157 @@
-{}
+{
+  "tabs": {
+    "upcoming": "Upcoming",
+    "unconfirmed": "Unconfirmed",
+    "past": "Past",
+    "cancelled": "Cancelled"
+  },
+  "page": {
+    "troubleshooter": "Troubleshooter",
+    "timesIn": "Times in {zone}",
+    "today": "Today, {date}",
+    "tomorrow": "Tomorrow, {date}",
+    "yesterday": "Yesterday, {date}",
+    "notices": {
+      "cancelled": "Booking cancelled. The invitee has been notified.",
+      "accepted": "Booking accepted. The invitee has been notified.",
+      "rejected": "Booking rejected. The invitee has been notified."
+    },
+    "empty": {
+      "upcoming": "No upcoming bookings.",
+      "unconfirmed": "No unconfirmed bookings.",
+      "past": "No past bookings.",
+      "cancelled": "No cancelled bookings."
+    }
+  },
+  "filters": {
+    "eventType": "Event type",
+    "team": "Team",
+    "date": "Date",
+    "all": "All",
+    "allEventTypes": "All event types",
+    "personalOnly": "Personal only",
+    "personalAndTeam": "Personal and team",
+    "any": "Any",
+    "reset": "Reset",
+    "apply": "Apply",
+    "clear": "Clear",
+    "singleDay": "{date}",
+    "range": "{start} – {end}",
+    "from": "From {date}",
+    "until": "Until {date}"
+  },
+  "row": {
+    "timeRange": "{start} to {end}",
+    "withInvitee": "{title} with {name}",
+    "invitee": "Invitee",
+    "needsConfirmation": "Needs confirmation",
+    "neverConfirmed": "Never confirmed",
+    "newTimeRequested": "New time requested",
+    "recurring": "Recurring",
+    "guests": "{count, plural, one {+# guest} other {+# guests}}",
+    "syncFailed": "Calendar sync failed"
+  },
+  "location": {
+    "videoCall": "Video call",
+    "phoneCall": "Phone call",
+    "phoneCallValue": "Phone call · {value}",
+    "inPerson": "In person",
+    "inPersonValue": "In person · {value}",
+    "meetingLink": "Meeting link",
+    "noLocation": "No location"
+  },
+  "details": {
+    "when": "When",
+    "whenValue": "{date}, {start} to {end} ({minutes} min)",
+    "eventType": "Event type",
+    "attendee": "Attendee",
+    "attendees": "Attendees",
+    "guests": "Guests",
+    "where": "Where",
+    "source": "Source",
+    "status": "Status",
+    "answers": "Answers",
+    "notes": "Notes",
+    "yes": "Yes",
+    "no": "No",
+    "syncFailed": "Calendar sync failed for this booking. <link>Check your calendars</link>.",
+    "statuses": {
+      "pending": "Needs confirmation",
+      "accepted": "Confirmed",
+      "awaiting_payment": "Awaiting payment",
+      "cancelled": "Cancelled",
+      "rejected": "Rejected"
+    },
+    "ended": {
+      "rejected": "Rejected",
+      "rescheduled": "Rescheduled",
+      "cancelledBy": "{by, select, attendee {Cancelled by attendee} host {Cancelled by host} other {Cancelled by system}}"
+    },
+    "sources": {
+      "web": "Booking page",
+      "embed": "Embed",
+      "api": "API",
+      "reschedule": "Rescheduled booking"
+    }
+  },
+  "sheet": {
+    "joinCall": "Join the call"
+  },
+  "menu": {
+    "decline": "Decline",
+    "reschedule": "Reschedule",
+    "cancel": "Cancel booking"
+  },
+  "rescheduleDialog": {
+    "title": "Email {name} to pick a new time?",
+    "body": "{name} ({email}) will get an email asking them to choose a new date and time for this meeting, with a link to do it. The meeting is not cancelled: it stays booked for its current time until they pick a new one, then it moves and everyone gets the updated invitation.",
+    "messageLabel": "Message to {name} (optional, included in the email)",
+    "placeholder": "e.g. Something came up on my side, sorry!",
+    "dontSend": "Don’t send",
+    "sending": "Sending…",
+    "send": "Send email"
+  },
+  "cancelDialog": {
+    "title": "Cancel this booking?",
+    "body": "{name} is notified by email.",
+    "reasonLabel": "Reason for cancelling (sent to {name})",
+    "back": "Back",
+    "submit": "Cancel booking"
+  },
+  "noShow": {
+    "mark": "Mark no-show",
+    "host": "You (host)",
+    "person": "No-show: {label}",
+    "failed": "That didn't work."
+  },
+  "server": {
+    "invalidRequest": "Invalid request.",
+    "cannotCancel": "This booking can't be cancelled anymore.",
+    "cannotReschedule": "This booking can't be rescheduled anymore.",
+    "inviteeCannotMove": "The invitee can't move this booking online (recurring, seated, or rescheduling is turned off). Contact them directly or cancel it.",
+    "noInvitee": "This booking has no invitee to email.",
+    "emailFailed": "The email couldn't be sent. Please try again.",
+    "rescheduleEmailed": "We emailed {name} a link to pick a new time. The meeting stays booked until they do.",
+    "didntWork": "That didn't work.",
+    "acceptedNotified": "Booking accepted. The invitee has been notified.",
+    "rejectedNotified": "Booking rejected. The invitee has been notified.",
+    "linkInvalid": "This link is invalid.",
+    "linkExpired": "This link is invalid or has expired. Open your bookings dashboard instead.",
+    "acceptedShort": "Accepted. The invitee has been notified.",
+    "rejectedShort": "Rejected. The invitee has been notified.",
+    "saved": "Saved.",
+    "unknownTimeZone": "Unknown time zone",
+    "checkForm": "Please check the form.",
+    "phoneRequired": "A phone number is required for this location.",
+    "unknownLocation": "Unknown location.",
+    "cannotChange": "This booking can't be changed that way.",
+    "locationUpdated": "The location was updated.",
+    "guestEmails": "Enter between 1 and 10 valid email addresses.",
+    "tooManyBookings": "Too many bookings list this guest. Try again later.",
+    "addedGuests": "Added {count} guests.",
+    "addedGuest": "Added {count} guest.",
+    "added": "Added {count} {noun}.",
+    "everyoneOnBooking": "Everyone is already on this booking.",
+    "newHost": "The booking has a new host."
+  }
+}
