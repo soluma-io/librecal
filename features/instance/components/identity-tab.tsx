@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { SwitchList, SwitchSetting, TextSetting } from "@/components/config-fields";
 import { ConfigSection } from "@/components/config-page";
@@ -29,35 +30,37 @@ export type IdentityForm = Autosave<ReturnType<typeof useIdentitySettings>["valu
 
 /** Who this instance is: its name and description, its logos and icons, and the footer's credits. */
 export function IdentityTab({ form, sourceUrl, images }: { form: IdentityForm; sourceUrl: string; images: ReactNode }) {
+  const t = useTranslations("admin.identity");
   return (
     <>
-      <ConfigSection id="name-heading" title="Name and description" description="Shown in the browser tab, on the home page and in emails.">
-        <TextSetting form={form} name="appName" label="App name" maxLength={60} required />
+      <ConfigSection id="name-heading" title={t("nameTitle")} description={t("nameDescription")}>
+        <TextSetting form={form} name="appName" label={t("appName")} maxLength={60} required />
         <TextSetting
           form={form}
           name="description"
-          label="Description"
-          hint="For search engines and link previews. Leave blank for the default."
+          label={t("description")}
+          hint={t("descriptionHint")}
           maxLength={200}
         />
       </ConfigSection>
       {images}
-      <ConfigSection id="credits-heading" title="Credits" description="What the footer of booking, sign-in and dashboard pages says.">
+      <ConfigSection id="credits-heading" title={t("creditsTitle")} description={t("creditsDescription")}>
         <SwitchList>
-          <SwitchSetting form={form} name="hidePoweredBy" title="Hide “Powered by LibreCal”" description="Removes the attribution text from the footer." />
+          <SwitchSetting form={form} name="hidePoweredBy" title={t("hidePoweredByTitle")} description={t("hidePoweredByDescription")} />
           <SwitchSetting
             form={form}
             name="hideSourceLink"
-            title="Hide the source code link"
-            description="The footer links to an About page instead, which always offers the source code."
+            title={t("hideSourceTitle")}
+            description={t("hideSourceDescription")}
           />
         </SwitchList>
         {form.values.hideSourceLink && (
           <Alert>
             <AlertDescription>
-              If this server runs a modified version of LibreCal, the AGPL-3.0 (section 13) requires you to offer
-              its source code to everyone who uses it. The link stays on <Link href="/about" className="underline">/about</Link>;
-              make sure SOURCE_URL points to your fork (currently {sourceUrl}).
+              {t.rich("licenseNotice", {
+                sourceUrl,
+                about: (chunks) => <Link href="/about" className="underline">{chunks}</Link>,
+              })}
             </AlertDescription>
           </Alert>
         )}

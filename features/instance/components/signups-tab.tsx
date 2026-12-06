@@ -1,17 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { ComboboxSetting, ConfigForm, SelectSetting, SwitchList, SwitchSetting } from "@/components/config-fields";
 import { ConfigSection } from "@/components/config-page";
 import { timeZoneOptions } from "@/components/ui/combobox";
 import type { SignupMode } from "@/lib/auth/policy";
+import { weekdayName } from "@/features/settings/display";
 import { LOCALE_LABELS, type Locale, SUPPORTED_LOCALES } from "@/lib/i18n/config";
 import type { ResolvedSettings } from "../defaults";
 import { saveSignupsAction } from "../server/actions";
 import { useAdminSettings } from "./admin-form";
-
-const MODE_LABELS: Record<SignupMode, string> = { open: "Open to everyone", invite_only: "Invite only", disabled: "Closed" };
 
 export type SignupsTabProps = {
   settings: ResolvedSettings;
@@ -48,42 +47,47 @@ export function SignupsTab({ form, settings, envSignupMode, providers, timeZones
   form: ReturnType<typeof useSignupsSettings>;
 }) {
   const t = useTranslations("admin.platform");
+  const s = useTranslations("admin.signups");
+  const locale = useLocale();
+  const modeLabels: Record<SignupMode, string> = { open: s("modes.open"), invite_only: s("modes.inviteOnly"), disabled: s("modes.disabled") };
+  const modeInline: Record<SignupMode, string> = { open: s("modesInline.open"), invite_only: s("modesInline.inviteOnly"), disabled: s("modesInline.disabled") };
+  const withDefault = (value: string) => s("withDefault", { value });
   return (
     <>
       <ConfigForm form={form}>
         <ConfigSection
           id="signup-heading"
-          title="Who can create an account"
-          description={`Sign-ups this month: ${signupsThisMonth}. The server's default is ${MODE_LABELS[envSignupMode].toLowerCase()}; the first account always becomes the administrator.`}
+          title={s("title")}
+          description={s("description", { count: signupsThisMonth, mode: modeInline[envSignupMode] })}
         >
           <SelectSetting
             form={form}
             name="signupMode"
-            label="Who can create an account"
-            options={{ env: `Server default (${MODE_LABELS[envSignupMode]})`, ...MODE_LABELS }}
-            hint="Invite only: people a team invited can join with a sign-in link or OAuth."
+            label={s("label")}
+            options={{ env: s("serverDefaultMode", { mode: modeLabels[envSignupMode] }), ...modeLabels }}
+            hint={s("hint")}
           />
         </ConfigSection>
         {providers.length > 0 && (
-          <ConfigSection id="oauth-heading" title="Sign-in options" description="Which buttons the sign-in page shows. Hiding one does not turn it off: remove the provider's credentials from the server for that.">
+          <ConfigSection id="oauth-heading" title={s("oauthTitle")} description={s("oauthDescription")}>
             <SwitchList>
-              {providers.includes("google") && <SwitchSetting form={form} name="oauthGoogleHidden" title="Hide “Continue with Google”" />}
-              {providers.includes("microsoft") && <SwitchSetting form={form} name="oauthMicrosoftHidden" title="Hide “Continue with Microsoft”" />}
+              {providers.includes("google") && <SwitchSetting form={form} name="oauthGoogleHidden" title={s("hideGoogle")} />}
+              {providers.includes("microsoft") && <SwitchSetting form={form} name="oauthMicrosoftHidden" title={s("hideMicrosoft")} />}
             </SwitchList>
           </ConfigSection>
         )}
-        <ConfigSection id="defaults-heading" title="New account defaults" description="What a new account starts with. People can change their own later.">
+        <ConfigSection id="defaults-heading" title={s("defaultsTitle")} description={s("defaultsDescription")}>
           <div className="grid gap-3 medium:grid-cols-2">
             <ComboboxSetting
               form={form}
               name="defaultTimeZone"
-              label="Time zone"
-              options={[{ value: "default", label: "UTC (default)" }, ...timeZoneOptions(timeZones, settings.defaultTimeZone)]}
-              searchPlaceholder="Search time zones…"
-              emptyText="No time zone found."
+              label={s("timeZone")}
+              options={[{ value: "default", label: withDefault("UTC") }, ...timeZoneOptions(timeZones, settings.defaultTimeZone)]}
+              searchPlaceholder={s("timeZoneSearch")}
+              emptyText={s("timeZoneEmpty")}
             />
-            <SelectSetting form={form} name="defaultWeekStart" label="Week starts on" options={[["default", "Monday (default)"], ["0", "Sunday"], ["1", "Monday"], ["6", "Saturday"]]} />
-            <SelectSetting form={form} name="defaultTimeFormat" label="Time format" options={[["default", "24-hour (default)"], ["12", "12-hour"], ["24", "24-hour"]]} />
+            <SelectSetting form={form} name="defaultWeekStart" label={s("weekStart")} options={[["default", withDefault(weekdayName(1, locale))], ["0", weekdayName(0, locale)], ["1", weekdayName(1, locale)], ["6", weekdayName(6, locale)]]} />
+            <SelectSetting form={form} name="defaultTimeFormat" label={s("timeFormat")} options={[["default", withDefault(s("hour24"))], ["12", s("hour12")], ["24", s("hour24")]]} />
             <SelectSetting
               form={form}
               name="defaultLocale"
@@ -95,7 +99,9 @@ export function SignupsTab({ form, settings, envSignupMode, providers, timeZones
         </ConfigSection>
       </ConfigForm>
       <p className="text-sm text-muted-foreground">
-        The home page text and the sign-in notice are on <Link href="/admin/branding?tab=pages" className="underline hover:text-foreground">Branding, Pages</Link>.
+        {s.rich("brandingNote", {
+          link: (chunks) => <Link href="/admin/branding?tab=pages" className="underline hover:text-foreground">{chunks}</Link>,
+        })}
       </p>
     </>
   );

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getLocale, getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { UserPage } from "@/features/admin-users/components/user-page";
@@ -6,11 +7,9 @@ import { getAdminUser } from "@/features/admin-users/server/service";
 import { requireAdmin } from "@/lib/auth/session";
 
 export async function generateMetadata({ params }: PageProps<"/admin/users/[id]">): Promise<Metadata> {
-  const user = await getAdminUser(getDb(), (await params).id);
-  return { title: user?.name ?? "User" };
+  const [user, t] = await Promise.all([getAdminUser(getDb(), (await params).id), getTranslations("admin.meta")]);
+  return { title: user?.name ?? t("user") };
 }
-
-const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
 /** One account (rule 14). A deleted or unknown account goes back to the list. */
 export default async function UserAdminPage({ params }: PageProps<"/admin/users/[id]">) {
@@ -18,6 +17,7 @@ export default async function UserAdminPage({ params }: PageProps<"/admin/users/
   const { id } = await params;
   const user = await getAdminUser(getDb(), id);
   if (!user) redirect("/admin/users");
+  const date = new Intl.DateTimeFormat(await getLocale(), { dateStyle: "medium", timeZone: "UTC" });
   return (
     <UserPage
       self={user.id === admin.id}

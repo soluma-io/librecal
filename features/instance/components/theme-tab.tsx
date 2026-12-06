@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormatter, useTranslations } from "next-intl";
 import { ColorSetting, SelectSetting } from "@/components/config-fields";
 import { ConfigSection } from "@/components/config-page";
 import type { InstanceTheme, NeutralBase } from "@/db/schema";
@@ -15,10 +16,6 @@ import { useAdminSettings } from "./admin-form";
 /** tokens.css's highlight, shown as the placeholder and used by the preview when the field is blank. */
 const DEFAULT_HIGHLIGHT = "#ff6a45";
 
-const NEUTRAL_OPTIONS = { default: "Slate (default)", gray: "Gray", zinc: "Zinc", neutral: "Neutral", stone: "Stone" };
-const RADIUS_OPTIONS = { default: "Default", "0rem": "Square", "0.375rem": "Small", "0.625rem": "Medium", "1rem": "Large" };
-const THEME_OPTIONS = { system: "Follow the device", light: "Light", dark: "Dark" };
-
 type ColorKey = "Primary" | "Highlight" | "Background" | "Surface" | "Sidebar";
 type Colors = Record<`${Scheme}${ColorKey}`, string>;
 
@@ -33,15 +30,19 @@ function formTheme(neutral: string, colors: Colors): InstanceTheme {
 }
 
 function Status({ label, ratio, needed, scheme, tokens }: { label: string; ratio: number; needed: number; scheme: Scheme; tokens: Neutrals }) {
+  const t = useTranslations("admin.theme");
+  const format = useFormatter();
   const ok = ratio >= needed;
+  const shown = format.number(Number(ratio.toFixed(1)), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return (
     <span className={cn(!ok && "font-medium")} style={{ color: ok ? tokens.mutedForeground : ACCENT_TEXT[scheme].destructive }}>
-      {label} {ratio.toFixed(1)}:1 {ok ? "✓" : `(needs ${needed}:1)`}
+      {ok ? t("contrastOk", { label, ratio: shown }) : t("contrastLow", { label, ratio: shown, needed: format.number(needed) })}
     </span>
   );
 }
 
 function Preview({ scheme, tokens, primary, highlight, radius }: { scheme: Scheme; tokens: Neutrals; primary: string; highlight: string; radius: string }) {
+  const t = useTranslations("admin.theme");
   const p = HEX_COLOR.test(primary) ? primary : tokens.primary;
   const h = HEX_COLOR.test(highlight) ? highlight : DEFAULT_HIGHLIGHT;
   const link = textShade(HEX_COLOR.test(highlight) ? highlight : ACCENT_TEXT[scheme].highlightText, tokens.background, tokens.card);
@@ -53,39 +54,39 @@ function Preview({ scheme, tokens, primary, highlight, radius }: { scheme: Schem
     <div
       className="flex overflow-hidden rounded-md border"
       style={{ backgroundColor: tokens.background, borderColor: tokens.border, color: tokens.foreground }}
-      aria-label={`${scheme === "dark" ? "Dark" : "Light"} preview`}
+      aria-label={scheme === "dark" ? t("previewDark") : t("previewLight")}
     >
       <div className="flex w-24 shrink-0 flex-col gap-1 border-r p-2 text-xs" style={{ backgroundColor: tokens.sidebar, borderColor: tokens.sidebarBorder }}>
         <span className="rounded-md px-2 py-1.5 font-medium" style={{ backgroundColor: tokens.sidebarAccent }}>
-          Home
+          {t("previewHome")}
         </span>
         <span className="px-2 py-1.5" style={{ color: tokens.mutedForeground }}>
-          Bookings
+          {t("previewBookings")}
         </span>
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">
         <span className="text-xs font-medium tracking-wide uppercase" style={{ color: tokens.mutedForeground }}>
-          {scheme}
+          {scheme === "dark" ? t("schemes.dark") : t("schemes.light")}
         </span>
         <div className="flex flex-col items-start gap-3 border p-3" style={{ ...rounded, backgroundColor: tokens.card, borderColor: tokens.border }}>
           <div className="flex flex-wrap items-center gap-3">
             <span className="px-3.5 py-2 text-sm font-medium" style={{ ...rounded, backgroundColor: p, color: readableForeground(p) }}>
-              Book a time
+              {t("previewBook")}
             </span>
             <span className="rounded-full px-2 py-0.5 text-xs font-semibold" style={{ backgroundColor: h, color: readableForeground(h) }}>
-              3
+              {3}
             </span>
             <span className="text-sm underline" style={{ color: link }}>
-              A link
+              {t("previewLink")}
             </span>
           </div>
           <span className="rounded-md px-2 py-1 text-xs" style={{ backgroundColor: tokens.muted, color: tokens.mutedForeground }}>
-            Muted text
+            {t("previewMuted")}
           </span>
         </div>
         <span className="flex flex-col gap-0.5 text-xs">
-          <Status label="Button contrast" ratio={buttonRatio} needed={UI_CONTRAST} scheme={scheme} tokens={tokens} />
-          <Status label="Muted text" ratio={textRatio} needed={TEXT_CONTRAST} scheme={scheme} tokens={tokens} />
+          <Status label={t("buttonContrast")} ratio={buttonRatio} needed={UI_CONTRAST} scheme={scheme} tokens={tokens} />
+          <Status label={t("mutedContrast")} ratio={textRatio} needed={TEXT_CONTRAST} scheme={scheme} tokens={tokens} />
         </span>
       </div>
     </div>
@@ -120,6 +121,17 @@ export function useThemeSettings(settings: Pick<ResolvedSettings, "theme" | "rad
 
 /** Colors, surfaces and corners, with a light and a dark preview. */
 export function ThemeTab({ form }: { form: ThemeSettingsForm }) {
+  const t = useTranslations("admin.theme");
+  const neutralOptions = { default: t("neutral.default"), gray: t("neutral.gray"), zinc: t("neutral.zinc"), neutral: t("neutral.neutral"), stone: t("neutral.stone") };
+  const radiusOptions = { default: t("radius.default"), "0rem": t("radius.square"), "0.375rem": t("radius.small"), "0.625rem": t("radius.medium"), "1rem": t("radius.large") };
+  const modeOptions = { system: t("mode.system"), light: t("mode.light"), dark: t("mode.dark") };
+  const colorNames: Record<ColorKey, string> = {
+    Primary: t("colors.primary"),
+    Highlight: t("colors.highlight"),
+    Background: t("colors.background"),
+    Surface: t("colors.surface"),
+    Sidebar: t("colors.sidebar"),
+  };
   const colors = form.values;
   const current = formTheme(form.values.neutral, colors);
   const tokens = { light: neutralTokens(current, "light"), dark: neutralTokens(current, "dark") };
@@ -128,19 +140,19 @@ export function ThemeTab({ form }: { form: ThemeSettingsForm }) {
   // A blank field's placeholder is what applies: the base's color, a surface that follows the
   // background, or a sidebar that follows the surface. Light mode on the left, dark on the right.
   const field = (scheme: Scheme, key: ColorKey, placeholder: string) => (
-    <ColorSetting form={form} name={`${scheme}${key}`} label={`${key} (${scheme})`} placeholder={placeholder} />
+    <ColorSetting form={form} name={`${scheme}${key}`} label={t("fieldLabel", { color: colorNames[key], scheme })} placeholder={placeholder} />
   );
 
   return (
     <>
-      <ConfigSection id="neutral-heading" title="Neutral base" description="The gray family for text, borders and muted areas (shadcn/ui's base colors).">
-        <SelectSetting form={form} name="neutral" label="Neutral base" options={NEUTRAL_OPTIONS} />
+      <ConfigSection id="neutral-heading" title={t("neutralTitle")} description={t("neutralDescription")}>
+        <SelectSetting form={form} name="neutral" label={t("neutralLabel")} options={neutralOptions} />
       </ConfigSection>
 
       <ConfigSection
         id="surfaces-heading"
-        title="Surfaces"
-        description="Background colors the page; surface colors cards, menus and dialogs; sidebar colors the dashboard's side panel and its phone menu (blank: the surface color). Borders, muted areas and secondary text follow from them, tinted by the neutral base."
+        title={t("surfacesTitle")}
+        description={t("surfacesDescription")}
       >
         <div className="grid gap-4 medium:grid-cols-2">
           {field("light", "Background", tokens.light.background)}
@@ -152,7 +164,7 @@ export function ThemeTab({ form }: { form: ThemeSettingsForm }) {
         </div>
       </ConfigSection>
 
-      <ConfigSection id="colors-heading" title="Colors" description="Primary colors buttons and focus rings; highlight colors badges, links and progress. Team and embed brand colors still win on their booking pages.">
+      <ConfigSection id="colors-heading" title={t("colorsTitle")} description={t("colorsDescription")}>
         <div className="grid gap-4 medium:grid-cols-2">
           {field("light", "Primary", tokens.light.primary)}
           {field("dark", "Primary", tokens.dark.primary)}
@@ -165,12 +177,12 @@ export function ThemeTab({ form }: { form: ThemeSettingsForm }) {
         </div>
       </ConfigSection>
 
-      <ConfigSection id="radius-heading" title="Corner radius" description="How round buttons, fields and cards are.">
-        <SelectSetting form={form} name="radius" label="Corner radius" options={RADIUS_OPTIONS} />
+      <ConfigSection id="radius-heading" title={t("radiusTitle")} description={t("radiusDescription")}>
+        <SelectSetting form={form} name="radius" label={t("radiusLabel")} options={radiusOptions} />
       </ConfigSection>
 
-      <ConfigSection id="mode-heading" title="Default color mode" description="For visitors who haven't picked one. Signed-in users' own choice wins.">
-        <SelectSetting form={form} name="defaultTheme" label="Default color mode" options={THEME_OPTIONS} />
+      <ConfigSection id="mode-heading" title={t("modeTitle")} description={t("modeDescription")}>
+        <SelectSetting form={form} name="defaultTheme" label={t("modeLabel")} options={modeOptions} />
       </ConfigSection>
     </>
   );

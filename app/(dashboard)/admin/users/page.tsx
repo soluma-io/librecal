@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { ConfigChips, ConfigCell, ConfigSearch, ConfigTable, ConfigTableRow, Initials } from "@/components/config-list";
 import { ConfigSection } from "@/components/config-page";
@@ -13,7 +14,9 @@ import { listTimeZones } from "@/features/settings/schemas";
 import { requireAdmin } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 
-export const metadata: Metadata = { title: "Users" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("admin.meta"))("users") };
+}
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
@@ -33,9 +36,12 @@ function parseFilter(params: Record<string, string | string[] | undefined>): Use
 const GRID = "grid-cols-[minmax(0,1fr)_72px_16px] medium:grid-cols-[minmax(0,2fr)_100px_90px_100px_100px_16px]";
 const WIDE = "max-medium:hidden";
 
-const sameYear = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
-const otherYear = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
-const day = (d: Date, now: Date) => (d.getUTCFullYear() === now.getUTCFullYear() ? sameYear : otherYear).format(d);
+/** A date in the page's language: month and day within this year, the whole date otherwise. */
+function dayFormatter(locale: string, now: Date) {
+  const sameYear = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", timeZone: "UTC" });
+  const otherYear = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
+  return (d: Date) => (d.getUTCFullYear() === now.getUTCFullYear() ? sameYear : otherYear).format(d);
+}
 
 /**
  * Administration / Users (rules 14 and 15). Tab Users: search, Filter (role, status) and chips
@@ -48,6 +54,8 @@ export default async function UsersAdminPage({ searchParams }: PageProps<"/admin
   const db = getDb();
   const env = getEnv();
   const now = new Date();
+  const [t, locale] = await Promise.all([getTranslations("admin.users"), getLocale()]);
+  const day = dayFormatter(locale, now);
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const [{ rows, total }, counts, settings, signupsThisMonth] = await Promise.all([
     listUsers(db, filter),
@@ -71,63 +79,63 @@ export default async function UsersAdminPage({ searchParams }: PageProps<"/admin
   const query: UserFilter = { query: filter.query };
 
   const list = (
-    <ConfigSection id="accounts-heading" title="Accounts" description="Everyone who can sign in here. A row opens the account's page.">
-      <ConfigSearch label="Search accounts" placeholder="Search a name, email or username…" defaultValue={filter.query} hidden={{ role: filter.role, status: filter.status }}>
+    <ConfigSection id="accounts-heading" title={t("accountsTitle")} description={t("accountsDescription")}>
+      <ConfigSearch label={t("searchLabel")} placeholder={t("searchPlaceholder")} defaultValue={filter.query} hidden={{ role: filter.role, status: filter.status }}>
         <UserFilters role={filter.role} status={filter.status} />
       </ConfigSearch>
       <ConfigChips
-        label="Quick filters"
+        label={t("quickFilters")}
         chips={[
-          { label: "All", count: counts.total, href: href(query), current: !filter.role && !filter.status },
-          { label: "Administrators", count: counts.admins, href: href({ ...query, role: "admin", status: "active" }), current: filter.role === "admin" && filter.status === "active" },
-          { label: "Disabled", count: counts.disabled, href: href({ ...query, status: "disabled" }), current: !filter.role && filter.status === "disabled" },
+          { label: t("chips.all"), count: counts.total, href: href(query), current: !filter.role && !filter.status },
+          { label: t("chips.administrators"), count: counts.admins, href: href({ ...query, role: "admin", status: "active" }), current: filter.role === "admin" && filter.status === "active" },
+          { label: t("chips.disabled"), count: counts.disabled, href: href({ ...query, status: "disabled" }), current: !filter.role && filter.status === "disabled" },
         ]}
       />
       <ConfigTable
-        label="Accounts"
+        label={t("tableLabel")}
         grid={GRID}
-        columns={[{ label: "Account" }, { label: "Role", className: WIDE }, { label: "Status" }, { label: "Joined", className: WIDE }, { label: "Last active", className: WIDE }, { label: "" }]}
-        empty={rows.length ? undefined : filtered ? "No accounts match your search." : "No accounts yet."}
+        columns={[{ label: t("columns.account") }, { label: t("columns.role"), className: WIDE }, { label: t("columns.status") }, { label: t("columns.joined"), className: WIDE }, { label: t("columns.lastActive"), className: WIDE }, { label: "" }]}
+        empty={rows.length ? undefined : filtered ? t("emptyFiltered") : t("empty")}
       >
         {rows.map((row) => {
           const self = row.id === admin.id;
-          const status = row.disabledAt ? "Disabled" : row.emailVerified ? "Active" : "Unverified";
+          const status = row.disabledAt ? t("status.disabled") : row.emailVerified ? t("status.active") : t("status.unverified");
           return (
             <ConfigTableRow
               key={row.id}
               grid={GRID}
               href={self ? undefined : `/admin/users/${row.id}`}
-              label={`Open ${row.name}`}
+              label={t("open", { name: row.name })}
               data-testid={`user-row-${row.email}`}
             >
               <span role="cell" className="flex min-w-0 items-center gap-2">
                 <Initials name={row.name} />
-                <span className="min-w-0 truncate" title={`${row.name} ${row.email}`}>
+                <span className="min-w-0 truncate" title={[row.name, row.email].join(" ")}>
                   {row.name}
-                  {self && <span className="text-muted-foreground"> (you)</span>} <span className="text-muted-foreground">{row.email}</span>
+                  {self && <span className="text-muted-foreground"> {t("you")}</span>} <span className="text-muted-foreground">{row.email}</span>
                 </span>
               </span>
-              <ConfigCell className={WIDE}>{row.role === "admin" ? "Administrator" : "Member"}</ConfigCell>
+              <ConfigCell className={WIDE}>{t("roleName", { role: row.role })}</ConfigCell>
               <ConfigCell className={row.disabledAt ? "text-destructive" : "text-muted-foreground"}>{status}</ConfigCell>
-              <ConfigCell className={`${WIDE} tabular-nums text-muted-foreground`}>{day(row.createdAt, now)}</ConfigCell>
-              <ConfigCell className={`${WIDE} tabular-nums text-muted-foreground`}>{row.lastSeenAt ? day(row.lastSeenAt, now) : "Never"}</ConfigCell>
+              <ConfigCell className={`${WIDE} tabular-nums text-muted-foreground`}>{day(row.createdAt)}</ConfigCell>
+              <ConfigCell className={`${WIDE} tabular-nums text-muted-foreground`}>{row.lastSeenAt ? day(row.lastSeenAt) : t("never")}</ConfigCell>
             </ConfigTableRow>
           );
         })}
       </ConfigTable>
       {total > 0 && (
-        <nav aria-label="Pages" className="flex items-center justify-end gap-2 text-sm text-muted-foreground">
+        <nav aria-label={t("paginationLabel")} className="flex items-center justify-end gap-2 text-sm text-muted-foreground">
           <span>
-            {from} to {Math.min(page * USERS_PAGE_SIZE, total)} of {total}
+            {t("range", { from, to: Math.min(page * USERS_PAGE_SIZE, total), total })}
           </span>
           {page > 1 && (
             <Button asChild variant="outline" size="bar">
-              <Link href={href({ ...filter, page: page - 1 })}>Previous</Link>
+              <Link href={href({ ...filter, page: page - 1 })}>{t("previous")}</Link>
             </Button>
           )}
           {page < pages && (
             <Button asChild variant="outline" size="bar">
-              <Link href={href({ ...filter, page: page + 1 })}>Next</Link>
+              <Link href={href({ ...filter, page: page + 1 })}>{t("next")}</Link>
             </Button>
           )}
         </nav>
