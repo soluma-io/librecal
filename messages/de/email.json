@@ -1,1 +1,117 @@
-{}
+{
+  "footer": {
+    "account": "Gesendet von {appName}. Wenn Sie dies nicht angefordert haben, können Sie die Nachricht ignorieren.",
+    "booking": "Gesendet von {appName} im Auftrag Ihres Gastgebers."
+  },
+  "label": {
+    "what": "Was:",
+    "when": "Wann:",
+    "timeZone": "Zeitzone:",
+    "host": "Gastgeber:",
+    "invitee": "Teilnehmer:",
+    "where": "Wo:"
+  },
+  "common": {
+    "pasteLink": "Oder fügen Sie diesen Link in Ihren Browser ein: {url}",
+    "allDates": "Alle {count} Termine:",
+    "notes": "Notizen: {notes}"
+  },
+  "verb": {
+    "confirmed": "Bestätigt",
+    "rescheduled": "Verschoben",
+    "updated": "Aktualisiert",
+    "cancelled": "Abgesagt",
+    "declined": "Abgelehnt"
+  },
+  "verifyEmail": {
+    "subject": "E-Mail-Adresse bestätigen",
+    "preview": "Bestätigen Sie Ihre E-Mail-Adresse, um die Einrichtung von {appName} abzuschließen",
+    "heading": "Willkommen, {name}",
+    "intro": "Bestätigen Sie Ihre E-Mail-Adresse, um die Einrichtung Ihres Kontos abzuschließen.",
+    "cta": "E-Mail bestätigen",
+    "note": "Dieser Link ist 24 Stunden gültig."
+  },
+  "resetPassword": {
+    "subject": "Passwort zurücksetzen",
+    "preview": "Setzen Sie Ihr Passwort für {appName} zurück",
+    "heading": "Hallo {name}",
+    "intro": "Wir haben eine Anfrage erhalten, Ihr Passwort zurückzusetzen.",
+    "cta": "Passwort zurücksetzen",
+    "note": "Dieser Link kann einmal verwendet werden und ist 60 Minuten gültig."
+  },
+  "magicLink": {
+    "subject": "Ihr Anmeldelink",
+    "preview": "Bei {appName} anmelden",
+    "heading": "Bei {appName} anmelden",
+    "intro": "Verwenden Sie die Schaltfläche unten, um sich anzumelden.",
+    "cta": "Anmelden",
+    "note": "Dieser Link kann einmal verwendet werden und ist 15 Minuten gültig."
+  },
+  "scheduled": {
+    "headingRescheduled": "Ihr Termin wurde verschoben",
+    "headingReassigned": "Ihr Termin findet jetzt mit {host} statt",
+    "headingAccepted": "Ihre Buchung wurde bestätigt",
+    "headingRecurring": "Ihr wiederkehrender Termin ist gebucht",
+    "heading": "Ihr Termin ist gebucht",
+    "ctaAttendee": "Verschieben oder absagen",
+    "ctaHost": "In {appName} ansehen",
+    "calendarAttached": "Die Kalendereinladung ist angehängt."
+  },
+  "cancelled": {
+    "heading": "Dieser Termin wurde abgesagt",
+    "by": "Abgesagt von {by}.",
+    "byWithReason": "Abgesagt von {by}. Grund: {reason}",
+    "cta": "Neuen Termin wählen"
+  },
+  "requested": {
+    "subjectHost": "Neue Buchungsanfrage",
+    "subjectAttendee": "Buchung angefragt",
+    "headingHost": "Jemand möchte einen Termin bei Ihnen buchen",
+    "headingAttendee": "Ihre Anfrage wurde gesendet",
+    "accept": "Annehmen",
+    "reject": "Ablehnen",
+    "pending": "{host} muss diese Buchung noch bestätigen. Sobald das geschehen ist, erhalten Sie eine E-Mail mit der Kalendereinladung.",
+    "ctaHost": "Ihre Buchungen öffnen",
+    "ctaAttendee": "Anfrage ansehen oder zurückziehen"
+  },
+  "rejected": {
+    "heading": "Ihre Buchungsanfrage wurde abgelehnt",
+    "text": "{host} kann zu diesem Zeitpunkt nicht.",
+    "textWithReason": "{host} kann zu diesem Zeitpunkt nicht. Grund: {reason}",
+    "cta": "Anderen Termin wählen"
+  },
+  "rescheduleRequested": {
+    "subject": "Bitte wählen Sie einen neuen Termin: {title}",
+    "heading": "{host} bittet Sie, einen neuen Termin zu wählen",
+    "intro": "{host} kann zu dem unten genannten Zeitpunkt nicht und bittet Sie, einen anderen zu wählen. Ihr Termin bleibt zu diesem Zeitpunkt gebucht, bis Sie einen neuen wählen.",
+    "message": "Nachricht von {host}: {message}",
+    "cta": "Neuen Termin wählen",
+    "help": "Kein passender Termin dabei?",
+    "helpLink": "Buchung ansehen oder absagen"
+  },
+  "workflow": {
+    "cta": "Buchung ansehen"
+  },
+  "integrationError": {
+    "subject": "{provider} erneut verbinden, damit Ihr Kalender synchron bleibt",
+    "subjectSignIn": "Erneut anmelden, um {provider} wieder zu verbinden",
+    "preview": "{provider} funktioniert nicht mehr",
+    "heading": "Hallo {name}",
+    "intro": "{appName} kann nicht mehr auf Ihr {provider}-Konto ({account}) zugreifen. Bis Sie es erneut verbinden, erscheinen neue Buchungen nicht in diesem Kalender, und seine Einträge blockieren Ihre Verfügbarkeit nicht.",
+    "introSignIn": "{appName} kann nicht mehr auf Ihr {provider}-Konto ({account}) zugreifen. Bis Sie es erneut verbinden, erscheinen neue Buchungen nicht in diesem Kalender, und seine Einträge blockieren Ihre Verfügbarkeit nicht. Wenn Sie sich erneut mit {signInWith} bei {appName} anmelden, wird es wieder verbunden.",
+    "cta": "Erneut verbinden",
+    "note": "Buchungen funktionieren in der Zwischenzeit weiter."
+  },
+  "teamInvitation": {
+    "subject": "{inviter} hat Sie zu {team} auf {appName} eingeladen",
+    "preview": "{team} beitreten",
+    "heading": "{team} beitreten",
+    "introSignIn": "{inviter} hat Sie eingeladen, {team} als {role} beizutreten. Melden Sie sich mit {signInWith} und dieser E-Mail-Adresse an, um die Einladung anzunehmen oder abzulehnen. Mit der ersten Anmeldung wird Ihr Konto erstellt.",
+    "introLink": "{inviter} hat Sie eingeladen, {team} als {role} beizutreten. Melden Sie sich mit dieser E-Mail-Adresse an, um die Einladung anzunehmen oder abzulehnen. Neu hier? Verwenden Sie auf der Anmeldeseite mit dieser Adresse „Anmeldelink per E-Mail senden“, um Ihr Konto zu erstellen.",
+    "roleMember": "Mitglied",
+    "roleAdmin": "Administrator",
+    "roleOwner": "Inhaber",
+    "cta": "Einladung ansehen",
+    "note": "Die Einladung läuft nach 14 Tagen ab."
+  }
+}

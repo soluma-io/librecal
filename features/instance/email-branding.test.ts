@@ -9,7 +9,7 @@ describe("emailBranding", () => {
       logoUrl: null,
       buttonColor: "#111827",
       buttonTextColor: "#ffffff",
-      bookingFooter: "Sent by LibreCal on behalf of your host.",
+      customFooter: null,
     });
   });
 
@@ -22,8 +22,7 @@ describe("emailBranding", () => {
       appName: "Acme Meet",
       logoUrl: `https://cal.acme.test/api/branding/logo?v=${"f".repeat(16)}`,
       buttonTextColor: "#0f172a",
-      accountFooter: "Acme Inc., 1 Main St",
-      bookingFooter: "Acme Inc., 1 Main St",
+      customFooter: "Acme Inc., 1 Main St",
     });
   });
 
@@ -34,5 +33,8 @@ describe("emailBranding", () => {
 
   it("names the app in the default footers", () => {
     expect(emailFooter({ appName: "Acme", emailFooterText: null }, "account")).toMatch(/^Sent by Acme\./);
+    expect(emailFooter({ appName: "Acme", emailFooterText: null }, "booking")).toBe("Sent by Acme on behalf of your host.");
+    expect(emailFooter({ appName: "Acme", emailFooterText: null }, "booking", "de")).toBe("Gesendet von Acme im Auftrag Ihres Gastgebers.");
+    expect(emailFooter({ appName: "Acme", emailFooterText: "Own" }, "booking", "de")).toBe("Own");
   });
 });

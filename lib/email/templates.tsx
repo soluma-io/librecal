@@ -3,6 +3,9 @@ import type { CSSProperties, ReactElement } from "react";
 import { DEFAULT_EMAIL_BRANDING, type EmailBranding } from "@/features/instance/email-branding";
 import type { CalendarPart } from "@/lib/email/transport";
 import { formatDateTimeRange, timeZoneLabel } from "@/lib/format";
+import type { Locale } from "@/lib/i18n/config";
+import { matchLocale } from "@/lib/i18n/resolve";
+import { translator } from "@/lib/i18n/translator";
 import type { EmailContent } from "@/lib/jobs/queues";
 
 /**
@@ -23,6 +26,8 @@ function headersFor(input: EmailTemplateInput): Record<string, string> | undefin
   return typeof uid === "string" && UID_RE.test(uid) ? { [BOOKING_HEADER]: uid } : undefined;
 }
 
+type T = ReturnType<typeof translator>;
+
 const styles = {
   body: { backgroundColor: "#f6f7f9", fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif" },
   container: { backgroundColor: "#ffffff", borderRadius: 8, margin: "32px auto", maxWidth: 480, padding: 32 },
@@ -41,9 +46,9 @@ const buttonStyle = (b: EmailBranding): CSSProperties => ({
   padding: "10px 18px",
 });
 
-function Layout(props: { branding: EmailBranding; preview: string; heading: string; footer?: string; children: React.ReactNode }) {
+function Layout(props: { branding: EmailBranding; locale: Locale; preview: string; heading: string; footer: string; children: React.ReactNode }) {
   return (
-    <Html lang="en">
+    <Html lang={props.locale}>
       <Head />
       <Preview>{props.preview}</Preview>
       <Body style={styles.body}>
@@ -52,33 +57,33 @@ function Layout(props: { branding: EmailBranding; preview: string; heading: stri
           <Heading style={styles.heading}>{props.heading}</Heading>
           {props.children}
           <Hr />
-          <Text style={styles.muted}>{props.footer ?? props.branding.accountFooter}</Text>
+          <Text style={styles.muted}>{props.footer}</Text>
         </Container>
       </Body>
     </Html>
   );
 }
 
-function ActionEmail(props: { branding: EmailBranding; preview: string; heading: string; intro: string; cta: string; url: string; note: string }) {
+function ActionEmail(props: { branding: EmailBranding; t: T; locale: Locale; footer: string; preview: string; heading: string; intro: string; cta: string; url: string; note: string }) {
   return (
-    <Layout branding={props.branding} preview={props.preview} heading={props.heading}>
+    <Layout branding={props.branding} locale={props.locale} preview={props.preview} heading={props.heading} footer={props.footer}>
       <Text style={styles.text}>{props.intro}</Text>
       <Button href={props.url} style={buttonStyle(props.branding)}>
         {props.cta}
       </Button>
       <Text style={styles.muted}>{props.note}</Text>
-      <Text style={styles.muted}>Or paste this link into your browser: {props.url}</Text>
+      <Text style={styles.muted}>{props.t("common.pasteLink", { url: props.url })}</Text>
     </Layout>
   );
 }
 
 type BookingProps = Extract<EmailContent, { template: "booking-scheduled" | "booking-cancelled" | "booking-requested" | "booking-rejected" }>["props"];
 
-function Occurrences({ props }: { props: { occurrences?: { start: number; end: number }[]; timeZone: string; locale: string; hour12: boolean } }) {
+function Occurrences({ props, t }: { t: T; props: { occurrences?: { start: number; end: number }[]; timeZone: string; locale: string; hour12: boolean } }) {
   if (!props.occurrences?.length) return <></>;
   return (
     <Text style={styles.text}>
-      <strong>All {props.occurrences.length} dates:</strong>
+      <strong>{t("common.allDates", { count: props.occurrences.length })}</strong>
       {props.occurrences.map((o) => (
         <span key={o.start}>
           <br />• {formatDateTimeRange(o.start, o.end, props)}
@@ -105,23 +110,23 @@ function Answers({ answers }: { answers?: { label: string; value: string }[] }) 
 /** The booking facts every booking email lists. */
 type BookingSummary = Pick<BookingProps, "audience" | "title" | "start" | "end" | "timeZone" | "locale" | "hour12" | "hostName" | "attendeeName" | "attendeeEmail" | "location">;
 
-function BookingDetails({ props }: { props: BookingSummary }) {
+function BookingDetails({ props, t }: { t: T; props: BookingSummary }) {
   const when = formatDateTimeRange(props.start, props.end, props);
   const other = props.audience === "attendee" ? props.hostName : `${props.attendeeName} (${props.attendeeEmail})`;
   return (
     <>
       <Text style={styles.text}>
-        <strong>What:</strong> {props.title}
+        <strong>{t("label.what")}</strong> {props.title}
         <br />
-        <strong>When:</strong> {when}
+        <strong>{t("label.when")}</strong> {when}
         <br />
-        <strong>Time zone:</strong> {timeZoneLabel(props.timeZone, props.start, props.locale)}
+        <strong>{t("label.timeZone")}</strong> {timeZoneLabel(props.timeZone, props.start, props.locale)}
         <br />
-        <strong>{props.audience === "attendee" ? "Host" : "Invitee"}:</strong> {other}
+        <strong>{props.audience === "attendee" ? t("label.host") : t("label.invitee")}</strong> {other}
         {props.location ? (
           <>
             <br />
-            <strong>Where:</strong> {props.location}
+            <strong>{t("label.where")}</strong> {props.location}
           </>
         ) : null}
       </Text>
@@ -129,78 +134,87 @@ function BookingDetails({ props }: { props: BookingSummary }) {
   );
 }
 
-function build(input: EmailTemplateInput, b: EmailBranding): { subject: string; element: ReactElement; calendar?: CalendarPart } {
+function build(input: EmailTemplateInput, b: EmailBranding, locale: Locale): { subject: string; element: ReactElement; calendar?: CalendarPart } {
   const button = buttonStyle(b);
-  const BOOKING_FOOTER = b.bookingFooter;
+  const t = translator(locale, "email");
+  const ACCOUNT_FOOTER = b.customFooter ?? t("footer.account", { appName: b.appName });
+  const BOOKING_FOOTER = b.customFooter ?? t("footer.booking", { appName: b.appName });
+  const action = { branding: b, t, locale, footer: ACCOUNT_FOOTER };
   switch (input.template) {
     case "verify-email":
       return {
-        subject: "Verify your email address",
+        subject: t("verifyEmail.subject"),
         element: (
           <ActionEmail
-            branding={b}
-            preview={`Confirm your email to finish setting up ${b.appName}`}
-            heading={`Welcome, ${input.props.name}`}
-            intro="Confirm your email address to finish setting up your account."
-            cta="Verify email"
+            {...action}
+            preview={t("verifyEmail.preview", { appName: b.appName })}
+            heading={t("verifyEmail.heading", { name: input.props.name })}
+            intro={t("verifyEmail.intro")}
+            cta={t("verifyEmail.cta")}
             url={input.props.url}
-            note="This link expires in 24 hours."
+            note={t("verifyEmail.note")}
           />
         ),
       };
     case "reset-password":
       return {
-        subject: "Reset your password",
+        subject: t("resetPassword.subject"),
         element: (
           <ActionEmail
-            branding={b}
-            preview={`Reset your ${b.appName} password`}
-            heading={`Hi ${input.props.name}`}
-            intro="We received a request to reset your password."
-            cta="Reset password"
+            {...action}
+            preview={t("resetPassword.preview", { appName: b.appName })}
+            heading={t("resetPassword.heading", { name: input.props.name })}
+            intro={t("resetPassword.intro")}
+            cta={t("resetPassword.cta")}
             url={input.props.url}
-            note="This link can be used once and expires in 60 minutes."
+            note={t("resetPassword.note")}
           />
         ),
       };
     case "booking-scheduled": {
       const p = input.props;
-      const verb = p.rescheduled ? "Rescheduled" : p.reassigned ? "Updated" : "Confirmed";
+      const verb = p.rescheduled ? t("verb.rescheduled") : p.reassigned ? t("verb.updated") : t("verb.confirmed");
       const subject = `${verb}: ${p.title} — ${formatDateTimeRange(p.start, p.end, p)}`;
-      const heading = p.rescheduled ? "Your meeting was rescheduled" : p.reassigned ? `Your meeting is now with ${p.hostName}` : p.accepted ? "Your booking was confirmed" : p.occurrences?.length ? "Your recurring meeting is booked" : "Your meeting is booked";
+      const heading = p.rescheduled
+        ? t("scheduled.headingRescheduled")
+        : p.reassigned
+          ? t("scheduled.headingReassigned", { host: p.hostName })
+          : p.accepted
+            ? t("scheduled.headingAccepted")
+            : p.occurrences?.length
+              ? t("scheduled.headingRecurring")
+              : t("scheduled.heading");
       return {
         subject,
         calendar: p.ics,
         element: (
-          <Layout branding={b} preview={subject} heading={heading} footer={BOOKING_FOOTER}>
-            <BookingDetails props={p} />
-            <Occurrences props={p} />
+          <Layout branding={b} locale={locale} preview={subject} heading={heading} footer={BOOKING_FOOTER}>
+            <BookingDetails t={t} props={p} />
+            <Occurrences t={t} props={p} />
             <Answers answers={p.answers} />
-            {p.notes ? <Text style={styles.text}>Notes: {p.notes}</Text> : <></>}
+            {p.notes ? <Text style={styles.text}>{t("common.notes", { notes: p.notes })}</Text> : <></>}
             <Button href={p.manageUrl} style={button}>
-              {p.audience === "attendee" ? "Reschedule or cancel" : `View in ${b.appName}`}
+              {p.audience === "attendee" ? t("scheduled.ctaAttendee") : t("scheduled.ctaHost", { appName: b.appName })}
             </Button>
-            {p.ics ? <Text style={styles.muted}>The calendar invitation is attached.</Text> : <></>}
+            {p.ics ? <Text style={styles.muted}>{t("scheduled.calendarAttached")}</Text> : <></>}
           </Layout>
         ),
       };
     }
     case "booking-cancelled": {
       const p = input.props;
-      const subject = `Cancelled: ${p.title} — ${formatDateTimeRange(p.start, p.end, p)}`;
+      const subject = `${t("verb.cancelled")}: ${p.title} — ${formatDateTimeRange(p.start, p.end, p)}`;
       const by = p.cancelledBy === "host" ? p.hostName : p.cancelledBy === "attendee" ? p.attendeeName : b.appName;
       return {
         subject,
         calendar: p.ics,
         element: (
-          <Layout branding={b} preview={subject} heading="This meeting was cancelled" footer={BOOKING_FOOTER}>
-            <BookingDetails props={p} />
-            <Text style={styles.text}>
-              Cancelled by {by}.{p.reason ? ` Reason: ${p.reason}` : ""}
-            </Text>
+          <Layout branding={b} locale={locale} preview={subject} heading={t("cancelled.heading")} footer={BOOKING_FOOTER}>
+            <BookingDetails t={t} props={p} />
+            <Text style={styles.text}>{p.reason ? t("cancelled.byWithReason", { by, reason: p.reason }) : t("cancelled.by", { by })}</Text>
             {p.rebookUrl ? (
               <Button href={p.rebookUrl} style={button}>
-                Pick a new time
+                {t("cancelled.cta")}
               </Button>
             ) : (
               <></>
@@ -212,29 +226,29 @@ function build(input: EmailTemplateInput, b: EmailBranding): { subject: string; 
     case "booking-requested": {
       const p = input.props;
       const host = p.audience === "host";
-      const subject = `${host ? "New booking request" : "Booking requested"}: ${p.title} — ${formatDateTimeRange(p.start, p.end, p)}`;
+      const subject = `${host ? t("requested.subjectHost") : t("requested.subjectAttendee")}: ${p.title} — ${formatDateTimeRange(p.start, p.end, p)}`;
       return {
         subject,
         element: (
-          <Layout branding={b} preview={subject} heading={host ? "Someone wants to book you" : "Your request was sent"} footer={BOOKING_FOOTER}>
-            <BookingDetails props={p} />
-            <Occurrences props={p} />
+          <Layout branding={b} locale={locale} preview={subject} heading={host ? t("requested.headingHost") : t("requested.headingAttendee")} footer={BOOKING_FOOTER}>
+            <BookingDetails t={t} props={p} />
+            <Occurrences t={t} props={p} />
             <Answers answers={p.answers} />
-            {p.notes ? <Text style={styles.text}>Notes: {p.notes}</Text> : <></>}
+            {p.notes ? <Text style={styles.text}>{t("common.notes", { notes: p.notes })}</Text> : <></>}
             {host && p.acceptUrl && p.rejectUrl ? (
               <Text style={styles.text}>
                 <Button href={p.acceptUrl} style={button}>
-                  Accept
+                  {t("requested.accept")}
                 </Button>{" "}
                 <Button href={p.rejectUrl} style={{ ...button, backgroundColor: "#b91c1c", color: "#ffffff" }}>
-                  Reject
+                  {t("requested.reject")}
                 </Button>
               </Text>
             ) : (
-              <Text style={styles.text}>{p.hostName} needs to confirm this booking. You’ll get an email with the calendar invitation once they do.</Text>
+              <Text style={styles.text}>{t("requested.pending", { host: p.hostName })}</Text>
             )}
             <Button href={p.manageUrl} style={button}>
-              {host ? "Open your bookings" : "View or cancel the request"}
+              {host ? t("requested.ctaHost") : t("requested.ctaAttendee")}
             </Button>
           </Layout>
         ),
@@ -242,18 +256,16 @@ function build(input: EmailTemplateInput, b: EmailBranding): { subject: string; 
     }
     case "booking-rejected": {
       const p = input.props;
-      const subject = `Declined: ${p.title} — ${formatDateTimeRange(p.start, p.end, p)}`;
+      const subject = `${t("verb.declined")}: ${p.title} — ${formatDateTimeRange(p.start, p.end, p)}`;
       return {
         subject,
         element: (
-          <Layout branding={b} preview={subject} heading="Your booking request was declined" footer={BOOKING_FOOTER}>
-            <BookingDetails props={p} />
-            <Text style={styles.text}>
-              {p.hostName} can’t make this time.{p.reason ? ` Reason: ${p.reason}` : ""}
-            </Text>
+          <Layout branding={b} locale={locale} preview={subject} heading={t("rejected.heading")} footer={BOOKING_FOOTER}>
+            <BookingDetails t={t} props={p} />
+            <Text style={styles.text}>{p.reason ? t("rejected.textWithReason", { host: p.hostName, reason: p.reason }) : t("rejected.text", { host: p.hostName })}</Text>
             {p.rebookUrl ? (
               <Button href={p.rebookUrl} style={button}>
-                Pick another time
+                {t("rejected.cta")}
               </Button>
             ) : (
               <></>
@@ -264,21 +276,19 @@ function build(input: EmailTemplateInput, b: EmailBranding): { subject: string; 
     }
     case "reschedule-requested": {
       const p = input.props;
-      const subject = `Please pick a new time: ${p.title}`;
+      const subject = t("rescheduleRequested.subject", { title: p.title });
       return {
         subject,
         element: (
-          <Layout branding={b} preview={subject} heading={`${p.hostName} asked you to pick a new time`} footer={BOOKING_FOOTER}>
-            <Text style={styles.text}>
-              {p.hostName} can’t make the time below and asked you to choose another one. Your meeting stays booked for this time until you pick a new one.
-            </Text>
-            {p.message ? <Text style={styles.text}>Message from {p.hostName}: {p.message}</Text> : <></>}
-            <BookingDetails props={p} />
+          <Layout branding={b} locale={locale} preview={subject} heading={t("rescheduleRequested.heading", { host: p.hostName })} footer={BOOKING_FOOTER}>
+            <Text style={styles.text}>{t("rescheduleRequested.intro", { host: p.hostName })}</Text>
+            {p.message ? <Text style={styles.text}>{t("rescheduleRequested.message", { host: p.hostName, message: p.message })}</Text> : <></>}
+            <BookingDetails t={t} props={p} />
             <Button href={p.rescheduleUrl} style={button}>
-              Pick a new time
+              {t("rescheduleRequested.cta")}
             </Button>
             <Text style={styles.muted}>
-              Can’t find a time that works? <a href={p.manageUrl}>View or cancel the booking</a>.
+              {t("rescheduleRequested.help")} <a href={p.manageUrl}>{t("rescheduleRequested.helpLink")}</a>.
             </Text>
           </Layout>
         ),
@@ -289,77 +299,79 @@ function build(input: EmailTemplateInput, b: EmailBranding): { subject: string; 
       return {
         subject: p.subject,
         element: (
-          <Layout branding={b} preview={p.subject} heading={p.subject} footer={BOOKING_FOOTER}>
+          <Layout branding={b} locale={locale} preview={p.subject} heading={p.subject} footer={BOOKING_FOOTER}>
             {p.body.split(/\n{2,}/).map((para, i) => (
               <Text key={i} style={{ ...styles.text, whiteSpace: "pre-line" }}>
                 {para}
               </Text>
             ))}
             <Button href={p.bookingUrl} style={button}>
-              View booking
+              {t("workflow.cta")}
             </Button>
           </Layout>
         ),
       };
     }
-    case "integration-error":
+    case "integration-error": {
+      const { provider, account, signInWith } = input.props;
       return {
-        subject: input.props.signInWith
-          ? `Sign in again to reconnect ${input.props.provider}`
-          : `Reconnect ${input.props.provider} to keep your calendar in sync`,
+        subject: signInWith ? t("integrationError.subjectSignIn", { provider }) : t("integrationError.subject", { provider }),
         element: (
           <ActionEmail
-            branding={b}
-            preview={`${input.props.provider} stopped working`}
-            heading={`Hi ${input.props.name}`}
-            intro={`${b.appName} can no longer access your ${input.props.provider} account (${input.props.account}). Until you reconnect it, new bookings won’t appear in that calendar and its events won’t block your availability.${
-              input.props.signInWith ? ` Signing in to ${b.appName} with ${input.props.signInWith} again reconnects it.` : ""
-            }`}
-            cta="Reconnect"
+            {...action}
+            preview={t("integrationError.preview", { provider })}
+            heading={t("integrationError.heading", { name: input.props.name })}
+            intro={signInWith ? t("integrationError.introSignIn", { appName: b.appName, provider, account, signInWith }) : t("integrationError.intro", { appName: b.appName, provider, account })}
+            cta={t("integrationError.cta")}
             url={input.props.url}
-            note="Bookings keep working in the meantime."
+            note={t("integrationError.note")}
           />
         ),
       };
-    case "team-invitation":
+    }
+    case "team-invitation": {
+      const { inviterName: inviter, teamName: team, signInWith } = input.props;
+      const role = { member: t("teamInvitation.roleMember"), admin: t("teamInvitation.roleAdmin"), owner: t("teamInvitation.roleOwner") }[input.props.role];
       return {
-        subject: `${input.props.inviterName} invited you to ${input.props.teamName} on ${b.appName}`,
+        subject: t("teamInvitation.subject", { inviter, team, appName: b.appName }),
         element: (
           <ActionEmail
-            branding={b}
-            preview={`Join ${input.props.teamName}`}
-            heading={`Join ${input.props.teamName}`}
-            intro={`${input.props.inviterName} invited you to join ${input.props.teamName} as ${input.props.role === "member" ? "a member" : `an ${input.props.role}`}. ${
-              input.props.signInWith
-                ? `Sign in with ${input.props.signInWith}, using this email address, to accept or decline. Signing in the first time creates your account.`
-                : "Sign in with this email address to accept or decline — new here? Use “Email me a sign-in link” on the sign-in page with this address to create your account."
-            }`}
-            cta="View invitation"
+            {...action}
+            preview={t("teamInvitation.preview", { team })}
+            heading={t("teamInvitation.heading", { team })}
+            intro={signInWith ? t("teamInvitation.introSignIn", { inviter, team, role, signInWith }) : t("teamInvitation.introLink", { inviter, team, role })}
+            cta={t("teamInvitation.cta")}
             url={input.props.url}
-            note="The invitation expires in 14 days."
+            note={t("teamInvitation.note")}
           />
         ),
       };
+    }
     case "magic-link":
       return {
-        subject: "Your sign in link",
+        subject: t("magicLink.subject"),
         element: (
           <ActionEmail
-            branding={b}
-            preview={`Sign in to ${b.appName}`}
-            heading={`Sign in to ${b.appName}`}
-            intro="Use the button below to sign in."
-            cta="Sign in"
+            {...action}
+            preview={t("magicLink.preview", { appName: b.appName })}
+            heading={t("magicLink.heading", { appName: b.appName })}
+            intro={t("magicLink.intro")}
+            cta={t("magicLink.cta")}
             url={input.props.url}
-            note="This link can be used once and expires in 15 minutes."
+            note={t("magicLink.note")}
           />
         ),
       };
   }
 }
 
-export async function renderEmail(input: EmailTemplateInput, branding: EmailBranding = DEFAULT_EMAIL_BRANDING): Promise<RenderedEmail> {
-  const { subject, element, calendar } = build(input, branding);
+/** The message language: the booking's own locale tag wins (the booker's choice), then the caller's, then English. */
+function messageLocale(input: EmailTemplateInput, fallback: Locale | undefined): Locale {
+  return matchLocale((input.props as { locale?: string }).locale) ?? matchLocale(fallback) ?? "en";
+}
+
+export async function renderEmail(input: EmailTemplateInput, branding: EmailBranding = DEFAULT_EMAIL_BRANDING, options: { locale?: Locale } = {}): Promise<RenderedEmail> {
+  const { subject, element, calendar } = build(input, branding, messageLocale(input, options.locale));
   const [html, text] = await Promise.all([render(element), render(element, { plainText: true })]);
   const headers = headersFor(input);
   return { subject, html, text, ...(calendar && { calendar }), ...(headers && { headers }) };

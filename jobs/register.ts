@@ -1,8 +1,11 @@
+import { eq } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import type { Database } from "@/db/client";
+import { user } from "@/db/schema";
 import { createIntegrationDeps } from "@/features/calendars/server/deps";
 import { emailBranding } from "@/features/instance/email-branding";
 import { getInstanceSettings } from "@/features/instance/server/service";
+import { defaultLocale } from "@/lib/i18n/resolve";
 import { createWebhookDeliverHandler } from "@/features/webhooks/server/deliver";
 import type { Cipher } from "@/lib/crypto/encryption";
 import type { Mailer } from "@/lib/email/transport";
@@ -43,6 +46,14 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
     createEmailSendHandler({
       ...deps,
       branding: async () => emailBranding(await getInstanceSettings(deps.db), deps.env.APP_URL),
+      localeFor: (email) =>
+        deps.db
+          .select({ locale: user.locale })
+          .from(user)
+          .where(eq(user.email, email))
+          .limit(1)
+          .then((rows) => rows[0]?.locale ?? null),
+      defaultLocale: async () => defaultLocale((await getInstanceSettings(deps.db)).defaultLocale, deps.env.DEFAULT_LOCALE),
     }),
   );
   await boss.work(

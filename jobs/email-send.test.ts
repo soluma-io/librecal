@@ -108,6 +108,46 @@ describe("createEmailSendHandler", () => {
     expect(sent[0].html).toContain("Sign in to Acme Meet");
   });
 
+  describe("language (NTF-008)", () => {
+    const reset = () => sealEmail(cipher, { to: "a@b.test", template: "reset-password", props: { name: "Ada", url: "https://x.test/r" } });
+    const run = async (deps: { localeFor?: () => Promise<string | null>; defaultLocale?: () => Promise<"en" | "de"> }, sealed = reset()) => {
+      const sent: OutgoingEmail[] = [];
+      const mailer: Mailer = { send: async (m) => void sent.push(m) };
+      await createEmailSendHandler({ mailer, from: "x@x.test", cipher, ...deps })([job(sealed)]);
+      return sent[0];
+    };
+
+    it("renders in the recipient's stored language", async () => {
+      expect((await run({ localeFor: async () => "de" })).subject).toBe("Passwort zurücksetzen");
+    });
+
+    it("falls back to the instance default when the recipient has no account", async () => {
+      expect((await run({ localeFor: async () => null, defaultLocale: async () => "de" })).subject).toBe("Passwort zurücksetzen");
+      expect((await run({ localeFor: async () => null, defaultLocale: async () => "en" })).subject).toBe("Reset your password");
+    });
+
+    it("keeps a booking's own locale over the recipient's", async () => {
+      const sealed = sealEmail(cipher, {
+        to: "a@b.test",
+        template: "booking-requested",
+        props: {
+          audience: "attendee",
+          title: "Intro",
+          start: Date.parse("2030-01-07T10:00:00Z"),
+          end: Date.parse("2030-01-07T10:30:00Z"),
+          timeZone: "UTC",
+          locale: "en-US",
+          hour12: false,
+          hostName: "Ada",
+          attendeeName: "Grace",
+          attendeeEmail: "grace@example.com",
+          manageUrl: "https://x.test/booking/u1",
+        },
+      });
+      expect((await run({ localeFor: async () => "de" }, sealed)).subject).toMatch(/^Booking requested: Intro/);
+    });
+  });
+
   it("rethrows transport failures so pg-boss retries the job", async () => {
     const mailer: Mailer = { send: vi.fn().mockRejectedValue(new Error("SMTP down")) };
     const handler = createEmailSendHandler({ mailer, from: "x@x.test", cipher });

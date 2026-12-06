@@ -117,14 +117,54 @@ describe("renderEmail", () => {
     expect(odd.headers).toBeUndefined();
   });
 
+  describe("language (NTF-008)", () => {
+    const booking = {
+      audience: "attendee" as const,
+      title: "Beratung",
+      start: Date.parse("2030-01-07T10:00:00Z"),
+      end: Date.parse("2030-01-07T10:30:00Z"),
+      timeZone: "Europe/Berlin",
+      hour12: false,
+      hostName: "Max",
+      attendeeName: "Erika",
+      attendeeEmail: "erika@example.com",
+      manageUrl: "https://x.test/booking/u1",
+      rescheduled: false,
+    };
+
+    it("renders a booking in the booker's locale, dates included", async () => {
+      const de = await renderEmail({ template: "booking-scheduled", props: { ...booking, locale: "de-DE" } });
+      expect(de.subject).toMatch(/^Bestätigt: Beratung — /);
+      expect(de.subject).toMatch(/Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag/);
+      expect(de.text).toContain("Zeitzone:");
+      expect(de.html).toContain('lang="de"');
+      const en = await renderEmail({ template: "booking-scheduled", props: { ...booking, locale: "en-US" } });
+      expect(en.subject).toMatch(/^Confirmed: Beratung — /);
+      expect(en.html).toContain('lang="en"');
+    });
+
+    it("uses options.locale when the props carry none, and English for an unknown one", async () => {
+      const props = { name: "Ada", url: "https://x.test/r" };
+      expect((await renderEmail({ template: "reset-password", props }, undefined, { locale: "de" })).subject).toBe("Passwort zurücksetzen");
+      expect((await renderEmail({ template: "reset-password", props })).subject).toBe("Reset your password");
+      expect((await renderEmail({ template: "reset-password", props }, undefined, { locale: "fr" as never })).subject).toBe("Reset your password");
+    });
+
+    it("translates the default footer but keeps the admin's own", async () => {
+      const props = { url: "https://x.test/m" };
+      expect((await renderEmail({ template: "magic-link", props }, undefined, { locale: "de" })).text).toContain("Gesendet von LibreCal.");
+      const own = await renderEmail({ template: "magic-link", props }, { ...DEFAULT_EMAIL_BRANDING, customFooter: "Acme Inc." }, { locale: "de" });
+      expect(own.text).toContain("Acme Inc.");
+    });
+  });
+
   describe("instance branding (ADM-011)", () => {
     const acme = {
       ...DEFAULT_EMAIL_BRANDING,
       appName: "Acme Meet",
       logoUrl: "https://cal.acme.test/api/branding/logo?v=abc",
       buttonColor: "#1d4ed8",
-      accountFooter: "Acme Inc., 1 Main St",
-      bookingFooter: "Acme bookings",
+      customFooter: "Acme Inc., 1 Main St",
     };
 
     it("names the instance instead of LibreCal and uses its footer, logo and button color", async () => {

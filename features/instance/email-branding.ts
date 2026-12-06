@@ -1,4 +1,6 @@
 import { assetUrl, DEFAULT_SETTINGS, type ResolvedSettings } from "./defaults";
+import type { Locale } from "@/lib/i18n/config";
+import { translator } from "@/lib/i18n/translator";
 import { readableForeground } from "./theme/contrast";
 
 /** What transactional emails need from the instance branding (ADM-011). */
@@ -8,17 +10,15 @@ export type EmailBranding = {
   logoUrl: string | null;
   buttonColor: string;
   buttonTextColor: string;
-  accountFooter: string;
-  bookingFooter: string;
+  /** The admin's own footer text, or null for the translated default footers. */
+  customFooter: string | null;
 };
 
 type BrandingSource = Pick<ResolvedSettings, "appName" | "emailFooterText" | "emailButtonColor" | "assets">;
 
-export function emailFooter(settings: Pick<ResolvedSettings, "appName" | "emailFooterText">, kind: "account" | "booking"): string {
-  if (settings.emailFooterText) return settings.emailFooterText;
-  return kind === "booking"
-    ? `Sent by ${settings.appName} on behalf of your host.`
-    : `Sent by ${settings.appName}. If you didn’t request this, you can ignore it.`;
+/** The footer an email carries: the admin's own text, else the translated default (the Emails tab shows it as a placeholder). */
+export function emailFooter(settings: Pick<ResolvedSettings, "appName" | "emailFooterText">, kind: "account" | "booking", locale: Locale = "en"): string {
+  return settings.emailFooterText || translator(locale, "email")(kind === "booking" ? "footer.booking" : "footer.account", { appName: settings.appName });
 }
 
 export function emailBranding(settings: BrandingSource, appUrl: string): EmailBranding {
@@ -29,8 +29,7 @@ export function emailBranding(settings: BrandingSource, appUrl: string): EmailBr
     logoUrl: raster ? new URL(assetUrl(settings, "logo"), appUrl).toString() : null,
     buttonColor: settings.emailButtonColor,
     buttonTextColor: readableForeground(settings.emailButtonColor),
-    accountFooter: emailFooter(settings, "account"),
-    bookingFooter: emailFooter(settings, "booking"),
+    customFooter: settings.emailFooterText || null,
   };
 }
 
