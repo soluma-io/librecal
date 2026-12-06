@@ -87,7 +87,11 @@ test("webhooks: a hook is made in the sheet, opens from its row, and its deliver
   await expect(table.getByRole("row")).toHaveCount(2);
   await table.getByRole("button", { name: /More actions for/ }).click();
   await page.getByRole("menuitem", { name: "Retry" }).click();
-  await expect.poll(() => queryValue<string>(`SELECT status FROM webhook_delivery WHERE id = 'd-e2e-bad'`, []), { timeout: 15_000 }).not.toBe("failed");
+  // Retry clears the seeded error; the new attempt may fail again (the URL is unreachable) before
+  // a poll sees "pending", so compare against the seeded state rather than the status alone.
+  await expect
+    .poll(() => queryValue<string>(`SELECT status || ':' || coalesce(error, '') FROM webhook_delivery WHERE id = 'd-e2e-bad'`, []), { timeout: 15_000 })
+    .not.toBe("failed:HTTP 500");
 
   // Delete from the sheet's menu.
   await page.goto(`/settings/webhooks?webhook=${hookId}`);
