@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { FieldDescription, FieldError } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
@@ -26,10 +27,11 @@ export const SECTION_LINK_CLASS =
 
 /** The dot and the spoken word that mark a section holding a field with an error. */
 export function InvalidMark() {
+  const t = useTranslations("ui.sectionLayout");
   return (
     <>
       <span aria-hidden className="size-1.5 rounded-full bg-destructive" />
-      <span className="sr-only">(has errors)</span>
+      <span className="sr-only">{t("hasErrors")}</span>
     </>
   );
 }

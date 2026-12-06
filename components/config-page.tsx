@@ -1,5 +1,6 @@
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { Fragment, type ReactNode } from "react";
 import { MenuButton } from "@/components/shell/menu-button";
 import { cn } from "@/lib/cn";
@@ -18,6 +19,7 @@ export type Crumb = { label: string; href?: string };
  * to its parent, when the parent is a page.
  */
 export function ConfigTopBar({ crumbs, title, actions }: { crumbs: Crumb[]; title: string; actions?: ReactNode }) {
+  const t = useTranslations("ui.configPage");
   const parent = crumbs.length > 1 ? crumbs[crumbs.length - 2] : undefined;
   return (
     <header data-shell="top-bar" data-config-page className="sticky top-0 z-20 border-b border-border bg-background">
@@ -30,16 +32,16 @@ export function ConfigTopBar({ crumbs, title, actions }: { crumbs: Crumb[]; titl
           {parent?.href && (
             <Link
               href={parent.href}
-              aria-label={`Back to ${parent.label}`}
+              aria-label={t("backTo", { name: parent.label })}
               className="-ml-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent/60 medium:hidden pointer-coarse:size-11"
             >
               <ChevronLeft className="size-5" strokeWidth={1.75} aria-hidden />
             </Link>
           )}
-          <nav aria-label="Path" className="hidden min-w-0 items-center gap-1.5 text-sm text-muted-foreground medium:flex">
+          <nav aria-label={t("path")} className="hidden min-w-0 items-center gap-1.5 text-sm text-muted-foreground medium:flex">
             {crumbs.map((c, i) => (
               <Fragment key={`${c.label}-${i}`}>
-                {i > 0 && <span aria-hidden>/</span>}
+                {i > 0 && <span aria-hidden>{"/"}</span>}
                 {i === crumbs.length - 1 ? (
                   <span aria-current="page" className="truncate text-foreground">{c.label}</span>
                 ) : c.href ? (

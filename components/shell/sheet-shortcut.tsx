@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
@@ -16,6 +17,7 @@ const isApple = () => /Mac|iPhone|iPad/.test(navigator.platform);
 export function SheetAction({ form, type = "submit", onClick, children }: {
   form?: string; type?: "submit" | "button"; onClick?: () => void; children: ReactNode;
 }) {
+  const t = useTranslations("shell.chrome");
   const ref = useRef<HTMLButtonElement>(null);
   const apple = useSyncExternalStore(noop, isApple, () => false);
   useEffect(() => {
@@ -35,7 +37,7 @@ export function SheetAction({ form, type = "submit", onClick, children }: {
   return (
     <Button ref={ref} type={type} form={form} onClick={onClick} data-sheet-action="" aria-keyshortcuts="Meta+Enter Control+Enter">
       {children}
-      <Kbd aria-hidden>{apple ? "⌘↵" : "Ctrl ↵"}</Kbd>
+      <Kbd aria-hidden>{apple ? "⌘↵" : t("shortcutCtrlEnter")}</Kbd>
     </Button>
   );
 }

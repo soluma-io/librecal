@@ -1,10 +1,12 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { setTimeZoneAction } from "@/features/settings/server/actions";
+import { useServerText } from "@/lib/i18n/server-text-client";
 
 /** The browser's zone, or null when it reports none or UTC (then the user picks one in Settings). */
 function detectTimeZone(): string | null {
@@ -21,6 +23,8 @@ function detectTimeZone(): string | null {
  * hydration, so the first render matches the server's (no zone named yet).
  */
 export function TimeZoneStep() {
+  const t = useTranslations("shell.home");
+  const serverText = useServerText();
   const [detected, setDetected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -32,8 +36,8 @@ export function TimeZoneStep() {
   return (
     <>
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="font-medium">Set your time zone</span>
-        <span className="text-xs text-muted-foreground">Invitees see your hours in their own time.{label ? ` We detected ${label}.` : ""}</span>
+        <span className="font-medium">{t("setup.step.timeZone")}</span>
+        <span className="text-xs text-muted-foreground">{label ? t("timeZone.hintDetected", { zone: label }) : t("timeZone.hint")}</span>
         {error && (
           <span role="alert" className="text-xs text-destructive">
             {error}
@@ -49,16 +53,16 @@ export function TimeZoneStep() {
           onClick={() =>
             startTransition(async () => {
               const result = await setTimeZoneAction(detected);
-              setError(result.status === "error" ? (result.message ?? "That didn't work.") : null);
+              setError(result.status === "error" ? serverText(result.message ?? t("timeZone.failed")) : null);
             })
           }
         >
           {pending && <Spinner />}
-          Use {label}
+          {t("timeZone.use", { zone: label ?? "" })}
         </Button>
       ) : (
         <Button asChild variant="outline" className="shrink-0">
-          <Link href="/settings/profile">Set time zone</Link>
+          <Link href="/settings/profile">{t("timeZone.set")}</Link>
         </Button>
       )}
     </>

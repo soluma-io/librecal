@@ -4,8 +4,21 @@
  */
 import { addDays, compareDates, type LocalDate, localDateOf, localParts, parseDate, wallToUtc, weekdayOf } from "@/lib/availability/tz";
 import { LOCATION_LABELS, type LocationKind } from "@/features/event-types/schemas";
+import { formatDuration } from "@/lib/format";
 
 const MINUTE = 60_000;
+
+/** A message of `shell.home` with its arguments: pure code names the words, the page translates them. */
+export type HomeMessage = {
+  key:
+    | "greeting.morning" | "greeting.afternoon" | "greeting.evening"
+    | "summary.none" | "summary.live" | "summary.done" | "summary.next"
+    | "startsIn" | "startsNow" | "delta.more" | "delta.fewer" | "delta.same" | "stepsLeft"
+    | "hoursVary" | "noWorkingDays"
+    | "location.videoCall" | "location.phoneCall" | "location.phoneCallValue" | "location.inPerson"
+    | "location.inPersonValue" | "location.meetingLink" | "location.noLocation";
+  values?: Record<string, string | number>;
+};
 
 export type OverviewBooking = {
   id: string;
@@ -21,28 +34,34 @@ export type OverviewBooking = {
   locationValue: string | null;
 };
 
-export function greeting(now: number, timeZone: string): string {
+export function greeting(now: number, timeZone: string): HomeMessage {
   const { hour } = localParts(now, timeZone);
-  if (hour >= 5 && hour < 12) return "Good morning";
-  if (hour >= 12 && hour < 18) return "Good afternoon";
-  return "Good evening";
+  if (hour >= 5 && hour < 12) return { key: "greeting.morning" };
+  if (hour >= 12 && hour < 18) return { key: "greeting.afternoon" };
+  return { key: "greeting.evening" };
 }
 
-function hoursAndMinutes(minutes: number, hourUnit: string): string {
+/** "1 h 35 min" in English (the app's own short form); every other language goes through Intl. */
+function hoursAndMinutes(minutes: number, locale: string): string {
+  if (locale !== "en") return formatDuration(minutes, locale);
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  if (h && m) return `${h} ${hourUnit} ${m} min`;
-  return h ? `${h} ${hourUnit}` : `${m} min`;
+  if (h && m) return `${h} h ${m} min`;
+  return h ? `${h} h` : `${m} min`;
 }
 
 /** "In 25 min", "In 1 h 35 min", or "Now" once it has started. */
-export function relativeStart(startAt: number, now: number): string {
-  if (startAt <= now) return "Now";
-  return `In ${hoursAndMinutes(Math.max(1, Math.round((startAt - now) / MINUTE)), "h")}`;
+export function relativeStart(startAt: number, now: number, locale = "en"): HomeMessage {
+  if (startAt <= now) return { key: "startsNow" };
+  return { key: "startsIn", values: { duration: hoursAndMinutes(Math.max(1, Math.round((startAt - now) / MINUTE)), locale) } };
 }
 
+/** A length in minutes only, short: "90 min" (Intl, so "90 Min." in German). */
+export const minutesText = (minutes: number, locale = "en"): string =>
+  new Intl.NumberFormat(locale, { style: "unit", unit: "minute", unitDisplay: "short" }).format(minutes);
+
 /** Total booked time: "2 h 15 min". */
-export const bookedMinutes = (minutes: number): string => hoursAndMinutes(minutes, "h");
+export const bookedMinutes = (minutes: number, locale = "en"): string => hoursAndMinutes(minutes, locale);
 
 export type DayGroup = { day: "today" | "tomorrow"; date: LocalDate; bookings: OverviewBooking[] };
 
@@ -61,19 +80,21 @@ export function dayGroups(bookings: readonly OverviewBooking[], now: number, tim
     .filter((group) => group.bookings.length > 0);
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+/** A wait in words ("25 minutes", "2 hours"), from Intl. */
+const waitText = (minutes: number, locale: string): string =>
+  minutes < 60
+    ? new Intl.NumberFormat(locale, { style: "unit", unit: "minute", unitDisplay: "long" }).format(minutes)
+    : new Intl.NumberFormat(locale, { style: "unit", unit: "hour", unitDisplay: "long" }).format(Math.round(minutes / 60));
 
 /** The sentence under the greeting, e.g. "You have 3 meetings today. The next one starts in 25 minutes." */
-export function todaySummary(today: readonly OverviewBooking[], now: number): string {
-  if (today.length === 0) return "No meetings today.";
-  const intro = `You have ${plural(today.length, "meeting")} today.`;
-  const pronoun = today.length === 1 ? "It" : "The next one";
-  if (today.some((b) => b.startAt <= now && b.endAt > now)) return `${intro} ${today.length === 1 ? "It is" : "One is"} happening now.`;
+export function todaySummary(today: readonly OverviewBooking[], now: number, locale = "en"): HomeMessage {
+  const count = today.length;
+  if (count === 0) return { key: "summary.none" };
+  if (today.some((b) => b.startAt <= now && b.endAt > now)) return { key: "summary.live", values: { count } };
   const next = today.find((b) => b.startAt > now);
-  if (!next) return `${intro} That's all for today.`;
+  if (!next) return { key: "summary.done", values: { count } };
   const minutes = Math.max(1, Math.round((next.startAt - now) / MINUTE));
-  const wait = minutes < 60 ? plural(minutes, "minute") : plural(Math.round(minutes / 60), "hour");
-  return `${intro} ${pronoun} starts in ${wait}.`;
+  return { key: "summary.next", values: { count, wait: waitText(minutes, locale) } };
 }
 
 /** This week (from the host's first weekday, local midnight) and where last week started. */
@@ -87,15 +108,36 @@ export function weekWindow(now: number, timeZone: string, weekStart: number): { 
   };
 }
 
-export function weekDelta(thisWeek: number, lastWeek: number): { text: string; tone: "up" | "down" | "flat" } {
+export function weekDelta(thisWeek: number, lastWeek: number): { message: HomeMessage; tone: "up" | "down" | "flat" } {
   const diff = thisWeek - lastWeek;
-  if (diff > 0) return { text: `${diff} more than last week`, tone: "up" };
-  if (diff < 0) return { text: `${-diff} fewer than last week`, tone: "down" };
-  return { text: "Same as last week", tone: "flat" };
+  if (diff > 0) return { message: { key: "delta.more", values: { count: diff } }, tone: "up" };
+  if (diff < 0) return { message: { key: "delta.fewer", values: { count: -diff } }, tone: "down" };
+  return { message: { key: "delta.same" }, tone: "flat" };
 }
 
 export type LocationIcon = "video" | "phone" | "pin";
 
+/** The same summary as `locationSummary`, as a message for the page's translator (`label` is set for brand names). */
+export function locationMessage(kind: OverviewBooking["locationKind"], value: string | null): { icon: LocationIcon; message: HomeMessage | { label: string } } {
+  switch (kind) {
+    case "phone":
+    case "phone_host":
+    case "phone_attendee":
+      return { icon: "phone", message: value ? { key: "location.phoneCallValue", values: { value } } : { key: "location.phoneCall" } };
+    case "in_person":
+      return { icon: "pin", message: value ? { key: "location.inPersonValue", values: { value } } : { key: "location.inPerson" } };
+    case "link":
+      return { icon: "video", message: { key: "location.meetingLink" } };
+    case null:
+      return { icon: "video", message: { key: "location.noLocation" } };
+    case "meeting_server":
+      return { icon: "video", message: { key: "location.videoCall" } };
+    default:
+      return { icon: "video", message: { label: LOCATION_LABELS[kind] } };
+  }
+}
+
+/** ceiling: English only; the dashboard uses `locationMessage`. The bookings list still calls this until its task moves to the message form. */
 export function locationSummary(kind: OverviewBooking["locationKind"], value: string | null): { icon: LocationIcon; label: string } {
   switch (kind) {
     case "phone":
@@ -126,22 +168,24 @@ export function meetingJoinUrl(value: string | null): string | null {
 
 type Rule = { weekday: number; start: string; end: string };
 
-const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** A weekday's name from Intl (0 is Sunday; 2024-01-07 was one). */
+const weekdayName = (weekday: number, locale: string, width: "long" | "short"): string =>
+  new Intl.DateTimeFormat(locale, { weekday: width, timeZone: "UTC" }).format(Date.UTC(2024, 0, 7 + weekday));
 
-export function weekdayChips(rules: readonly Rule[], weekStart: number): { weekday: number; letter: string; name: string; on: boolean }[] {
+export function weekdayChips(rules: readonly Rule[], weekStart: number, locale = "en"): { weekday: number; letter: string; name: string; on: boolean }[] {
   return Array.from({ length: 7 }, (_, i) => {
     const weekday = (weekStart + i) % 7;
-    const name = WEEKDAY_NAMES[weekday];
+    const name = weekdayName(weekday, locale, "long");
     return { weekday, letter: name[0], name, on: rules.some((r) => r.weekday === weekday) };
   });
 }
 
 /** "09:00 – 17:00" when every working day has that one range. */
-export function hoursSummary(rules: readonly Rule[]): string | null {
+export function hoursSummary(rules: readonly Rule[], varies = "Hours vary by day"): string | null {
   if (rules.length === 0) return null;
   const days = new Set(rules.map((r) => r.weekday));
   const ranges = new Set(rules.map((r) => `${r.start} – ${r.end}`));
-  return days.size === rules.length && ranges.size === 1 ? [...ranges][0] : "Hours vary by day";
+  return days.size === rules.length && ranges.size === 1 ? [...ranges][0] : varies;
 }
 
 export function nextOverride(
@@ -156,10 +200,10 @@ export function nextOverride(
 }
 
 /** "Mon – Fri" for a run of working days (in week order), else "Mon, Wed, Fri". */
-export function workingDaysLabel(rules: readonly Rule[], weekStart: number): string {
-  const on = weekdayChips(rules, weekStart).filter((d) => d.on);
-  if (on.length === 0) return "No working days";
-  const short = (d: { name: string }) => d.name.slice(0, 3);
+export function workingDaysLabel(rules: readonly Rule[], weekStart: number, locale = "en", none = "No working days"): string {
+  const on = weekdayChips(rules, weekStart, locale).filter((d) => d.on);
+  if (on.length === 0) return none;
+  const short = (d: { weekday: number }) => weekdayName(d.weekday, locale, "short");
   const first = on[0];
   const last = on[on.length - 1];
   const position = (weekday: number) => (weekday - weekStart + 7) % 7;
@@ -167,8 +211,6 @@ export function workingDaysLabel(rules: readonly Rule[], weekStart: number): str
   return isRun ? `${short(first)} – ${short(last)}` : on.map(short).join(", ");
 }
 
-const NUMBER_WORDS = ["Zero", "One", "Two", "Three", "Four", "Five"];
-
-export function stepsLeftText(left: number): string {
-  return `${NUMBER_WORDS[left] ?? left} more step${left === 1 ? "" : "s"} and your booking page is ready to share.`;
+export function stepsLeft(left: number): HomeMessage {
+  return { key: "stepsLeft", values: { count: left } };
 }

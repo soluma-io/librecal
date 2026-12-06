@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { type ComponentProps, type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 
@@ -18,10 +19,11 @@ export function CopyButton({
   value,
   children,
   iconClassName = "size-4",
-  copiedMessage = "Copied to clipboard",
+  copiedMessage,
   "aria-label": ariaLabel,
   ...props
 }: CopyButtonProps) {
+  const t = useTranslations();
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -34,7 +36,7 @@ export function CopyButton({
   return (
     <Button
       type="button"
-      aria-label={ariaLabel && copied ? "Copied" : ariaLabel}
+      aria-label={ariaLabel && copied ? t("common.copied") : ariaLabel}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(value);
@@ -46,9 +48,9 @@ export function CopyButton({
       {...props}
     >
       <Icon className={iconClassName} aria-hidden />
-      {children && (copied ? "Copied" : children)}
+      {children && (copied ? t("common.copied") : children)}
       <span className="sr-only" aria-live="polite">
-        {copied ? copiedMessage : ""}
+        {copied ? (copiedMessage ?? t("ui.copyButton.copiedToClipboard")) : ""}
       </span>
     </Button>
   );

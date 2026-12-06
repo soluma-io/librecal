@@ -3,6 +3,7 @@ import { getDb } from "@/db/client";
 import { footerParts } from "@/features/instance/footer";
 import { getInstanceSettings } from "@/features/instance/server/service";
 import { getEnv } from "@/lib/env";
+import { getTranslations } from "next-intl/server";
 
 /**
  * AGPL-3.0 §13: everyone using the service over the network is offered the source code. The link
@@ -11,19 +12,20 @@ import { getEnv } from "@/lib/env";
  * carries it.
  */
 export async function SourceFooter() {
-  const parts = footerParts(await getInstanceSettings(getDb()));
+  const [settings, t] = await Promise.all([getInstanceSettings(getDb()), getTranslations("ui.sourceFooter")]);
+  const parts = footerParts(settings);
   if (!parts) return null;
   const linkClass = "underline underline-offset-4";
   return (
     <footer className="px-4 py-3 text-center text-xs text-muted-foreground">
-      {parts.poweredBy && <>Powered by LibreCal · </>}
+      {parts.poweredBy && <>{t("poweredBy")}{" · "}</>}
       {parts.source === "link" ? (
         <a href={getEnv().SOURCE_URL} className={linkClass} rel="noopener">
-          Source code (AGPL-3.0)
+          {t("sourceCode")}
         </a>
       ) : (
         <Link href="/about" className={linkClass}>
-          About
+          {t("about")}
         </Link>
       )}
     </footer>

@@ -3,6 +3,7 @@
 import * as React from "react"
 import { cn } from "@/lib/cn"
 import { Dialog as DialogPrimitive } from "radix-ui"
+import { useTranslations } from "next-intl"
 
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
@@ -76,13 +77,19 @@ function DialogContent({
             >
               <XIcon
               />
-              <span className="sr-only">Close</span>
+              <span className="sr-only"><CloseText /></span>
             </Button>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>
     </DialogPortal>
   )
+}
+
+/** The spoken name of the corner close button and the footer one. */
+function CloseText() {
+  const t = useTranslations("ui.dialog")
+  return <>{t("close")}</>
 }
 
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
@@ -115,7 +122,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">Close</Button>
+          <Button variant="outline"><CloseText /></Button>
         </DialogPrimitive.Close>
       )}
     </div>

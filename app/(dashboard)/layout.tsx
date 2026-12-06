@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { Panel } from "@/components/shell/panel";
 import { PanelDrawer } from "@/components/shell/panel-drawer";
@@ -23,7 +24,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const user = await requireUser();
   const db = getDb();
   const now = requestTime();
-  const [profile, brokenCalendars, counts, teams, schedules, invitations, forms, settings] = await Promise.all([
+  const [profile, brokenCalendars, counts, teams, schedules, invitations, forms, settings, navText] = await Promise.all([
     getProfile(db, user.id),
     hasInvalidCredentials(db, user.id),
     countHostBookings(db, user.id, { now }),
@@ -32,18 +33,22 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     listMyInvitations(db, { id: user.id, email: user.email, emailVerified: user.emailVerified }, now),
     listForms(db, user.id),
     getInstanceSettings(db),
+    getTranslations("shell.nav"),
   ]);
   const isAdmin = user.role === "admin";
-  const sections = buildNav({
-    counts,
-    schedules,
-    teams,
-    invitations: invitations.length,
-    // The forms list carries no response counts; a zero shows none (the panel does not run a query per form).
-    forms: forms.map((f) => ({ id: f.id, name: f.name, responses: 0 })),
-    isAdmin,
-    brokenCalendars,
-  });
+  const sections = buildNav(
+    {
+      counts,
+      schedules,
+      teams,
+      invitations: invitations.length,
+      // The forms list carries no response counts; a zero shows none (the panel does not run a query per form).
+      forms: forms.map((f) => ({ id: f.id, name: f.name, responses: 0 })),
+      isAdmin,
+      brokenCalendars,
+    },
+    navText,
+  );
   const panelProps = {
     sections,
     settings,

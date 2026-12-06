@@ -1,1 +1,14 @@
-{}
+{
+  "dialog": { "close": "Schließen" },
+  "sheet": { "close": "Schließen" },
+  "datePicker": { "pick": "Datum wählen", "clear": "Datum löschen" },
+  "combobox": { "select": "Auswählen …", "search": "Suchen …", "noResults": "Keine Ergebnisse." },
+  "timePicker": { "placeholder": "--:--" },
+  "configPage": { "backTo": "Zurück zu {name}", "path": "Pfad" },
+  "configList": { "open": "Öffnen" },
+  "configTabs": { "more": "+{count} weitere" },
+  "configFields": { "colorPicker": "{label}: Farbwähler", "reset": "Zurücksetzen", "dangerZone": "Gefahrenbereich" },
+  "sectionLayout": { "hasErrors": "(enthält Fehler)" },
+  "sourceFooter": { "poweredBy": "Bereitgestellt von LibreCal", "sourceCode": "Quellcode (AGPL-3.0)", "about": "Über" },
+  "copyButton": { "copiedToClipboard": "In die Zwischenablage kopiert" }
+}

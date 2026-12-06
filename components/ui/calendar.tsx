@@ -1,6 +1,8 @@
 "use client"
 
 import * as React from "react"
+import { de } from "date-fns/locale/de"
+import { useLocale } from "next-intl"
 import { cn } from "@/lib/cn"
 import {
   DayPicker,
@@ -12,13 +14,18 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button"
 import { ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon } from "lucide-react"
 
+/** The date-fns locale for the page's language; English is the library's default (undefined). */
+export function useCalendarLocale(): typeof de | undefined {
+  return useLocale() === "de" ? de : undefined
+}
+
 function Calendar({
   className,
   classNames,
   showOutsideDays = true,
   captionLayout = "label",
   buttonVariant = "ghost",
-  locale,
+  locale: localeProp,
   formatters,
   components,
   ...props
@@ -26,6 +33,8 @@ function Calendar({
   buttonVariant?: React.ComponentProps<typeof Button>["variant"]
 }) {
   const defaultClassNames = getDefaultClassNames()
+  const pageLocale = useCalendarLocale()
+  const locale = localeProp ?? pageLocale
 
   return (
     <DayPicker
