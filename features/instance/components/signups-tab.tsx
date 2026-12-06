@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { ComboboxSetting, ConfigForm, SelectSetting, SwitchList, SwitchSetting } from "@/components/config-fields";
 import { ConfigSection } from "@/components/config-page";
 import { timeZoneOptions } from "@/components/ui/combobox";
 import type { SignupMode } from "@/lib/auth/policy";
+import { LOCALE_LABELS, type Locale, SUPPORTED_LOCALES } from "@/lib/i18n/config";
 import type { ResolvedSettings } from "../defaults";
 import { saveSignupsAction } from "../server/actions";
 import { useAdminSettings } from "./admin-form";
@@ -16,6 +18,8 @@ export type SignupsTabProps = {
   envSignupMode: SignupMode;
   providers: ("google" | "microsoft")[];
   timeZones: string[];
+  /** The language an unset choice falls back to (DEFAULT_LOCALE, else English), computed on the server. */
+  serverDefaultLocale: Locale;
   /** Accounts made since the first of this month (the Overview's Sign-ups tile, once). */
   signupsThisMonth: number;
 };
@@ -29,6 +33,7 @@ export function useSignupsSettings(settings: ResolvedSettings) {
       defaultTimeZone: settings.defaultTimeZone ?? "default",
       defaultWeekStart: String(settings.defaultWeekStart ?? "default"),
       defaultTimeFormat: String(settings.defaultTimeFormat ?? "default"),
+      defaultLocale: settings.defaultLocale ?? "default",
     },
     saveSignupsAction,
   );
@@ -39,9 +44,10 @@ export function useSignupsSettings(settings: ResolvedSettings) {
  * with. Saved on change; the home page text and sign-in notice (once beside these, on Platform)
  * are on Branding's Pages tab.
  */
-export function SignupsTab({ form, settings, envSignupMode, providers, timeZones, signupsThisMonth }: SignupsTabProps & {
+export function SignupsTab({ form, settings, envSignupMode, providers, timeZones, serverDefaultLocale, signupsThisMonth }: SignupsTabProps & {
   form: ReturnType<typeof useSignupsSettings>;
 }) {
+  const t = useTranslations("admin.platform");
   return (
     <>
       <ConfigForm form={form}>
@@ -67,7 +73,7 @@ export function SignupsTab({ form, settings, envSignupMode, providers, timeZones
           </ConfigSection>
         )}
         <ConfigSection id="defaults-heading" title="New account defaults" description="What a new account starts with. People can change their own later.">
-          <div className="grid gap-3 medium:grid-cols-3">
+          <div className="grid gap-3 medium:grid-cols-2">
             <ComboboxSetting
               form={form}
               name="defaultTimeZone"
@@ -78,6 +84,13 @@ export function SignupsTab({ form, settings, envSignupMode, providers, timeZones
             />
             <SelectSetting form={form} name="defaultWeekStart" label="Week starts on" options={[["default", "Monday (default)"], ["0", "Sunday"], ["1", "Monday"], ["6", "Saturday"]]} />
             <SelectSetting form={form} name="defaultTimeFormat" label="Time format" options={[["default", "24-hour (default)"], ["12", "12-hour"], ["24", "24-hour"]]} />
+            <SelectSetting
+              form={form}
+              name="defaultLocale"
+              label={t("defaultLanguage")}
+              hint={t("defaultLanguageHint")}
+              options={[["default", t("serverDefault", { language: LOCALE_LABELS[serverDefaultLocale] })], ...SUPPORTED_LOCALES.map((l): [string, string] => [l, LOCALE_LABELS[l]])]}
+            />
           </div>
         </ConfigSection>
       </ConfigForm>

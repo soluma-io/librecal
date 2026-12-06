@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SUPPORTED_LOCALES } from "@/lib/i18n/config";
 import { EmbedOriginsError, parseEmbedAllowedOrigins } from "@/lib/security/csp";
 
 /**
@@ -157,6 +158,8 @@ const baseSchema = z.object({
   /** Enables GET /api/metrics when set; requests must send "Authorization: Bearer <token>". */
   METRICS_TOKEN: z.preprocess(emptyToUndefined, z.string().min(16).optional()),
 
+  /** The UI and email language when a visitor asks for none we have; an admin setting overrides it. */
+  DEFAULT_LOCALE: z.preprocess(emptyToUndefined, z.enum(SUPPORTED_LOCALES).optional()),
   SIGNUP_MODE: z.preprocess(
     emptyToUndefined,
     z.enum(["open", "invite_only", "disabled"]).default("open"),

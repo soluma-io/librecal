@@ -28,6 +28,14 @@ describe("instance settings (ADM-011)", () => {
     expect(await loadInstanceSettings(db)).toEqual(DEFAULT_SETTINGS);
   });
 
+  it("stores the default language, and a fresh instance has none", async () => {
+    expect((await loadInstanceSettings(db)).defaultLocale).toBeNull();
+    await updateInstanceSettings(db, { defaultLocale: "de" }, "admin");
+    expect((await loadInstanceSettings(db)).defaultLocale).toBe("de");
+    await updateInstanceSettings(db, { defaultLocale: null }, "admin");
+    expect((await loadInstanceSettings(db)).defaultLocale).toBeNull();
+  });
+
   it("upserts the single row and merges partial saves", async () => {
     await updateInstanceSettings(db, { appName: "Acme Meet", hidePoweredBy: true }, "admin");
     await updateInstanceSettings(db, { theme: { light: { primary: "#1d4ed8" } }, radius: "1rem" }, "admin");

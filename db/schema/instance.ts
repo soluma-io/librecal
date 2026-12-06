@@ -48,6 +48,7 @@ export const instanceSettings = pgTable(
     defaultTimeZone: text("default_time_zone"),
     defaultWeekStart: smallint("default_week_start"),
     defaultTimeFormat: smallint("default_time_format"),
+    defaultLocale: text("default_locale"),
     requireTwoFactor: boolean("require_two_factor").notNull().default(false),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),

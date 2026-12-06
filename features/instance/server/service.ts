@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { instanceAsset, instanceSettings } from "@/db/schema";
 import type { SignupMode } from "@/lib/auth/policy";
+import { matchLocale } from "@/lib/i18n/resolve";
 import { TtlCache } from "@/lib/ttl-cache";
 import type { ImageMime } from "../assets";
 import { type AssetKind, DEFAULT_SETTINGS, type Radius, type ResolvedSettings, type ThemeChoice } from "../defaults";
@@ -36,6 +37,7 @@ export async function loadInstanceSettings(db: Database): Promise<ResolvedSettin
     defaultTimeZone: row?.defaultTimeZone ?? d.defaultTimeZone,
     defaultWeekStart: row?.defaultWeekStart ?? d.defaultWeekStart,
     defaultTimeFormat: row?.defaultTimeFormat ?? d.defaultTimeFormat,
+    defaultLocale: matchLocale(row?.defaultLocale) ?? d.defaultLocale,
     assets: Object.fromEntries(assets.map((a) => [a.kind, { sha256: a.sha256, mimeType: a.mimeType }])),
   };
 }

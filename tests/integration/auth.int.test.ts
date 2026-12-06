@@ -11,8 +11,14 @@ beforeEach(() => resetDatabase(db));
 
 const PASSWORD = "correct horse battery";
 
-async function signUp(auth: ReturnType<typeof testAuth>["auth"], email: string, ip?: string) {
-  return auth.handler(authRequest("/sign-up/email", { email, password: PASSWORD, name: "Test User" }, ip));
+async function signUp(auth: ReturnType<typeof testAuth>["auth"], email: string, ip?: string, acceptLanguage?: string) {
+  const request = authRequest("/sign-up/email", { email, password: PASSWORD, name: "Test User" }, ip);
+  if (acceptLanguage) request.headers.set("accept-language", acceptLanguage);
+  return auth.handler(request);
+}
+
+async function localeOf(email: string) {
+  return (await db.select({ locale: user.locale }).from(user).where(eq(user.email, email)))[0]?.locale;
 }
 
 async function signIn(auth: ReturnType<typeof testAuth>["auth"], email: string, password = PASSWORD, ip?: string) {
@@ -32,6 +38,22 @@ describe("sign-up (AUTH-001, AUTH-005)", () => {
         { email: "second@example.com", role: "user" },
       ]),
     );
+  });
+
+  it("starts a new account in the browser's language, then the instance default, then English", async () => {
+    const { auth } = testAuth(db);
+    expect((await signUp(auth, "admin@example.com")).status).toBe(200);
+    expect(await localeOf("admin@example.com")).toBe("en");
+    const adminId = (await db.select().from(user))[0].id;
+
+    expect((await signUp(auth, "de@example.com", "203.0.113.21", "de-DE,de;q=0.9")).status).toBe(200);
+    expect(await localeOf("de@example.com")).toBe("de");
+
+    await updateInstanceSettings(db, { defaultLocale: "de" }, adminId);
+    expect((await signUp(auth, "fr@example.com", "203.0.113.22", "fr")).status).toBe(200);
+    expect(await localeOf("fr@example.com")).toBe("de");
+    expect((await signUp(auth, "en@example.com", "203.0.113.23", "en-GB")).status).toBe(200);
+    expect(await localeOf("en@example.com")).toBe("en");
   });
 
   it("sends a verification email on sign-up", async () => {

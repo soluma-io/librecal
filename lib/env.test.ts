@@ -211,6 +211,13 @@ describe("parseEnv", () => {
     });
   });
 
+  it("parses DEFAULT_LOCALE to a supported language, or leaves it undefined", () => {
+    expect(parseEnv({ ...base, DEFAULT_LOCALE: "de" }).DEFAULT_LOCALE).toBe("de");
+    expect(parseEnv(base).DEFAULT_LOCALE).toBeUndefined();
+    expect(parseEnv({ ...base, DEFAULT_LOCALE: "" }).DEFAULT_LOCALE).toBeUndefined();
+    expect(() => parseEnv({ ...base, DEFAULT_LOCALE: "xx" })).toThrow(/DEFAULT_LOCALE[\s\S]*en/);
+  });
+
   it("rejects an unknown signup mode", () => {
     expect(() => parseEnv({ ...base, SIGNUP_MODE: "sometimes" })).toThrow(/SIGNUP_MODE/);
   });

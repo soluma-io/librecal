@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { InstanceTheme, NeutralBase, ThemePalette } from "@/db/schema";
 import { TIME_FORMATS, WEEK_STARTS } from "@/features/settings/schemas";
+import { isLocale, type Locale } from "@/lib/i18n/config";
 import { RADII } from "./defaults";
 import { contrastRatio, HEX_COLOR, TEXT_CONTRAST, UI_CONTRAST } from "./theme/contrast";
 import { NEUTRAL_BASES, neutralTokens, type Scheme, SCHEMES, unreadableSurfaces } from "./theme/neutrals";
@@ -158,6 +159,12 @@ export const platformSchema = z.object({
     .refine((v) => v === null || SUPPORTED_TIME_ZONES.has(v), "Unknown time zone"),
   defaultWeekStart: optionalChoice(WEEK_STARTS),
   defaultTimeFormat: optionalChoice(TIME_FORMATS),
+  defaultLocale: z
+    .string()
+    .optional()
+    .transform((v) => (v && v !== "default" ? v : null))
+    .refine((v) => v === null || isLocale(v), "Unsupported language")
+    .transform((v) => v as Locale | null),
 });
 export type PlatformInput = z.infer<typeof platformSchema>;
 
@@ -172,4 +179,5 @@ export const signupsSchema = platformSchema.pick({
   defaultTimeZone: true,
   defaultWeekStart: true,
   defaultTimeFormat: true,
+  defaultLocale: true,
 });
