@@ -183,6 +183,13 @@
       "when": 1796491739570,
       "tag": "0025_api_writes",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796522357423,
+      "tag": "0026_worker_heartbeat",
+      "breakpoints": true
     }
   ]
 }

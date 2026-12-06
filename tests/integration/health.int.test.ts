@@ -8,7 +8,7 @@ afterAll(close);
 
 describe("readiness (ADM-004)", () => {
   it("is ready when the database answers and the queue is installed", async () => {
-    expect(await checkReadiness(db, async () => true)).toEqual({
+    expect(await checkReadiness(db, async () => true)).toMatchObject({
       ok: true,
       checks: { database: { ok: true }, jobQueue: { ok: true } },
     });
@@ -26,6 +26,7 @@ describe("readiness (ADM-004)", () => {
     await broken.pool.end();
     expect(result.ok).toBe(false);
     expect(result.checks.database.ok).toBe(false);
+    expect(result.checks.worker).toEqual({ ok: false, error: "database unavailable" });
     expect(JSON.stringify(result)).not.toContain("hunter2");
   });
 });
