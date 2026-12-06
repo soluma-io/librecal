@@ -1,3 +1,4 @@
+import { createServer } from "node:http";
 import { expect, test } from "@playwright/test";
 import { configureProfile, expectSaved, pickOption, signUpVerified } from "./helpers";
 import { de, expectNoEnglish } from "./i18n";
@@ -69,6 +70,22 @@ test("an English host picks Deutsch in Settings and finds settings, calendars, a
   await page.goto("/settings/calendars?sheet=connect&how=signin");
   await expect(page.getByText(de("settings", "connect.noProviders"))).toBeVisible();
   await expectNoEnglish(page, [...namespaces], fixtures);
+
+  // A completed connect: the success banner on the calendars page is German too.
+  const feedServer = createServer((_req, res) => {
+    res.writeHead(200, { "content-type": "text/calendar" });
+    res.end("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//e2e//EN\r\nEND:VCALENDAR");
+  });
+  await new Promise<void>((resolve) => feedServer.listen(5298, resolve));
+  try {
+    await page.goto("/settings/calendars?sheet=connect&how=feed");
+    await page.getByLabel(de("settings", "connect.feedLabel")).fill(`http://${process.env.E2E_HOST_FROM_APP ?? "localhost"}:5298/feed.ics`);
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(page.getByText(de("settings", "server.feedAdded"))).toBeVisible({ timeout: 30_000 });
+    await expectNoEnglish(page, [...namespaces], [...fixtures, "5298", "feed.ics", "read-only feed"]);
+  } finally {
+    await new Promise<void>((resolve) => feedServer.close(() => resolve()));
+  }
 
   // Connected apps, empty.
   await page.goto("/settings/apps");

@@ -8,6 +8,7 @@ import { SheetAction } from "@/components/shell/sheet-shortcut";
 import { ShellSheet } from "@/components/shell/shell-sheet";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CaldavForm, IcsFeedForm, type PresetKey } from "./connect-forms";
 import { CALENDARS_PATH } from "./display";
@@ -49,10 +50,11 @@ export function ConnectProvider({ children }: { children: ReactNode }) {
 /** Success message of the last connect ("Calendar connected.", "Feed added."). */
 export function ConnectStatus() {
   const { message } = useConnect();
+  const serverText = useServerText();
   if (!message) return null;
   return (
     <Alert variant="success">
-      <AlertDescription>{message}</AlertDescription>
+      <AlertDescription>{serverText(message)}</AlertDescription>
     </Alert>
   );
 }

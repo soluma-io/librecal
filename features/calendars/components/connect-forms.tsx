@@ -19,12 +19,13 @@ type OnConnected = (message: string) => void;
 
 /** Wraps a connect action so `onConnected` runs, inside the same transition, once it succeeds. */
 function notifying(
+  done: string,
   run: (prev: ActionState, formData: FormData) => Promise<ActionState>,
   onConnected?: OnConnected,
 ): (prev: ActionState, formData: FormData) => Promise<ActionState> {
   return async (prev, formData) => {
     const result = await run(prev, formData);
-    if (result.status === "success") onConnected?.(result.message ?? "Connected.");
+    if (result.status === "success") onConnected?.(result.message ?? done);
     return result;
   };
 }
@@ -54,7 +55,7 @@ export function CaldavForm({ id, initialPreset = "icloud", onConnected }: { id: 
   const t = useTranslations("settings.connect");
   const ta = useTranslations("settings.accounts");
   const serverText = useServerText();
-  const [state, action, pending] = useActionState<ActionState, FormData>(notifying(connectCaldavAction, onConnected), idle);
+  const [state, action, pending] = useActionState<ActionState, FormData>(notifying(t("done"), connectCaldavAction, onConnected), idle);
   const [preset, setPreset] = useState<PresetKey>(initialPreset);
   const [serverUrl, setServerUrl] = useState<string>(CALDAV_PRESETS[initialPreset].serverUrl);
   const errors = Object.fromEntries(Object.entries(state.fieldErrors ?? {}).map(([field, text]) => [field, serverText(text)]));
@@ -110,7 +111,7 @@ export function CaldavForm({ id, initialPreset = "icloud", onConnected }: { id: 
 export function IcsFeedForm({ id, onConnected }: { id: string; onConnected?: OnConnected }) {
   const t = useTranslations("settings.connect");
   const serverText = useServerText();
-  const [state, action, pending] = useActionState<ActionState, FormData>(notifying(connectIcsAction, onConnected), idle);
+  const [state, action, pending] = useActionState<ActionState, FormData>(notifying(t("done"), connectIcsAction, onConnected), idle);
   return (
     <form id={id} action={action} onSubmit={(e) => pending && e.preventDefault()} className="flex flex-col gap-3">
       <FormField label={t("feedLabel")} htmlFor="ics-url" error={serverText(state.fieldErrors?.url)} hint={t("feedHint")}>

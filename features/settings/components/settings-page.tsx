@@ -151,7 +151,7 @@ export function SettingsPage({ profile, timeZones, host, children }: {
                   form={form}
                   name="allowDynamicGroup"
                   title={t("groupSwitch")}
-                  description={t("groupHint", { address: `${host}/${form.values.username || t("usernameExample")}+teammate` })}
+                  description={t("groupHint", { host, username: form.values.username || t("usernameExample") })}
                 />
               </SwitchList>
             </ConfigSection>

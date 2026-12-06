@@ -52,7 +52,7 @@
     "groupTitle": "Group bookings",
     "groupDescription": "Whether others can add you to a booking with several hosts.",
     "groupSwitch": "Allow group bookings with you",
-    "groupHint": "Teammates can be booked together with you, e.g. {address}, on your default schedule.",
+    "groupHint": "Teammates can be booked together with you, e.g. {host}/{username}+teammate, on your default schedule.",
     "usernameExample": "you"
   },
   "calendars": {
