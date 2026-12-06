@@ -2,7 +2,7 @@
 
 How LibreCal is packaged and run by operators: one image, one command, runtime configuration.
 
-Last updated: 2026-11-29
+Last updated: 2026-12-06
 
 Decision background: [ADR-0003](../adr/0003-self-host-first-single-app.md). Security controls
 referenced here: [security.md](./security.md).
@@ -26,8 +26,10 @@ referenced here: [security.md](./security.md).
   `cli.js` (`migrate`, `rotate-keys`, `create-admin`).
 - Default command: `node server.js`; migrations run on boot from `instrumentation.ts` (`MIGRATE_ON_START=true`), and `node cli.js migrate` is available for operators who disable that. `PORT` (default 3000) and
   `HOSTNAME=0.0.0.0` are honored by the standalone server.
-- Published to `ghcr.io/soluma-io/librecal:<version>` and `:latest`, multi-arch
-  (amd64, arm64).
+- Published to `ghcr.io/soluma-io/librecal` as `:<version>` (`0.9.2`), `:<major>.<minor>`
+  (`0.9`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
+  tag `0.9`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
+  version (`0.9.2`) if you want to choose every upgrade yourself; you need one for a rollback.
 
 ## Quick start (one command)
 
@@ -38,7 +40,7 @@ git clone https://github.com/soluma-io/librecal.git && cd librecal
 cp .env.example .env
 # edit .env: APP_URL=https://cal.example.com, AUTH_SECRET and ENCRYPTION_KEY (openssl rand -base64 32),
 #   POSTGRES_PASSWORD (openssl rand -hex 24 — it goes into a URL), and your SMTP settings
-OPENCALENDAR_IMAGE=ghcr.io/soluma-io/librecal:0.1 docker compose up -d --no-build
+OPENCALENDAR_IMAGE=ghcr.io/soluma-io/librecal:0.9 docker compose up -d --no-build
 ```
 
 Without `OPENCALENDAR_IMAGE` the stack builds the image from the checkout instead (`docker compose
@@ -67,7 +69,7 @@ services:
       retries: 10
 
   app:
-    image: ghcr.io/soluma-io/librecal:0.1
+    image: ghcr.io/soluma-io/librecal:0.9
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -83,7 +85,7 @@ services:
       retries: 5
 
   worker:
-    image: ghcr.io/soluma-io/librecal:0.1
+    image: ghcr.io/soluma-io/librecal:0.9
     restart: unless-stopped
     command: ["node", "worker.js"]
     depends_on:
@@ -91,6 +93,12 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgres://opencalendar:${POSTGRES_PASSWORD}@postgres:5432/opencalendar
+    healthcheck:                             # the worker's own heartbeat, not the web port
+      test: ["CMD", "node", "worker.js", "--health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
 
   mailpit:                                   # optional: dev/demo only
     image: axllent/mailpit:latest
@@ -157,7 +165,7 @@ with a readable error listing missing/invalid values.
 | `SMS_INBOUND_SECRET` | with `http` | 32+ random characters | Bearer secret the gateway sends when it POSTs replies (STOP) to `/api/sms/inbound/http` |
 | `SMS_PER_NUMBER_DAILY` / `SMS_DAILY_LIMIT` | no | `5` / `500` | Most SMS per number per day, and in total per day |
 | `DATABASE_POOL_MAX` | no | `20` | Postgres connections per app process; keep replicas × this + worker below `max_connections` |
-| `SOURCE_URL` | no | `https://github.com/soluma-io/librecal` | Target of the "Source code" link in every page footer (AGPL-3.0 §13). **Point it at your fork if you modify LibreCal.** |
+| `SOURCE_URL` | no | `https://github.com/soluma-io/librecal` | Target of the "Source code" link in every page footer (AGPL-3.0 §13). **Point it at your fork if you modify LibreCal** ([below](#modified-builds-agpl)). |
 | `PORT` / `HOSTNAME` | no | `3000` / `0.0.0.0` | Standalone server bind |
 
 Not yet available (later milestones): Stripe payments (`STRIPE_*`, M5), third-party CAPTCHA
@@ -263,6 +271,41 @@ stored calendar credentials cannot be decrypted. Coolify's proxy is on a private
 so the default `TRUSTED_PROXIES` already covers it. Sign up right after the first deploy: the first
 account becomes the administrator.
 
+## Modified builds (AGPL)
+
+LibreCal is AGPL-3.0. If you run a modified build, people who use it over the network are owed
+the source of what you run: publish your changes (a public fork is enough) and set `SOURCE_URL` to
+it, so the "Source code" link in every page footer points at your code, not at this repository.
+An unmodified image needs nothing: the default already points here.
+
+## Email deliverability
+
+Booking confirmations, reminders and sign-in links only help if they reach the inbox. Before going
+live, set up the domain in `SMTP_FROM`:
+
+1. **Sending domain aligned with SMTP.** Use an address on a domain you control, e.g.
+   `SMTP_FROM=Example Calendar <no-reply@cal.example.com>`, and send through an SMTP server that
+   is allowed to send for that domain (your mail provider or a transactional service). Do not
+   send as a Gmail or Outlook address from another server: receivers reject it.
+2. **SPF.** A TXT record on the sending domain that lists the SMTP server, e.g.
+   `v=spf1 include:<your provider's SPF domain> -all`. Your provider documents the exact value.
+3. **DKIM.** Turn on signing at the provider for the sending domain and publish the key it gives
+   you as a TXT (or CNAME) record, e.g. at `<selector>._domainkey.cal.example.com`.
+4. **DMARC.** A TXT record at `_dmarc.cal.example.com`, starting with
+   `v=DMARC1; p=none; rua=mailto:dmarc@example.com` to collect reports, then `p=quarantine` or
+   `p=reject` once the reports show your mail passes. DMARC passes only when SPF or DKIM passes
+   **for the same domain as the From address**, which is why step 1 matters.
+5. **Reply-To.** Mail goes out from the `SMTP_FROM` address, which nobody needs to read. Booking
+   emails carry a `Reply-To` with the other party (the host on an invitee's email, the invitee on
+   a host's), so a reply reaches a person; when an event type hides the organizer's email,
+   invitees get no Reply-To. Account emails (sign-in links, password resets) have none, so give
+   `SMTP_FROM` an address that bounces or auto-answers politely rather than one that silently
+   drops replies.
+
+Check the result by sending a booking to a Gmail or Outlook address and reading the headers:
+`spf=pass`, `dkim=pass` and `dmarc=pass` should all appear. A reverse DNS (PTR) record for the
+sending IP matters only if you run the SMTP server yourself.
+
 ## Reverse proxy and client IPs
 
 Run LibreCal behind a reverse proxy (Caddy, nginx, Traefik, a load balancer) that **appends** the client address to `X-Forwarded-For`. Per-IP rate limits use the right-most hop that is not in `TRUSTED_PROXIES`, so values a client puts in the header itself are ignored. If the app port is exposed directly to the internet, clients can choose their apparent IP; per-account lockout still applies, but per-IP limits become weak. Set `TRUSTED_PROXIES` to your proxy's address range if it is not on a private network.
@@ -285,9 +328,29 @@ The first account created on an instance becomes its administrator, whatever `SI
 
 1. Read the release notes (breaking changes are rare and flagged; see versioning in
    [api-and-webhooks.md](./api-and-webhooks.md#versioning-policy)).
-2. Back up the database (below).
-3. `docker compose pull && docker compose up -d`. The app migrates, then the worker starts.
-4. Downgrades are not supported after a migration; restore the backup instead.
+2. Note the version you run now (`curl -s https://cal.example.com/api/health/live` shows it).
+   You need it to roll back.
+3. Back up the database (below), right before the upgrade. Keep that dump until you are sure you
+   stay on the new version.
+4. `docker compose pull && docker compose up -d`. The app migrates, then the worker starts.
+
+## Rollback
+
+**Downgrades without a restore are not supported.** Migrations only run forward, and an older
+version is not guaranteed to work on a database a newer version has migrated. Rolling back means
+going back to the database as it was before the upgrade, so anything written since (new bookings,
+accounts, settings) is lost; export or note it first if you need it.
+
+1. Stop the app and the worker, so nothing writes while you restore:
+   `docker compose stop app worker`.
+2. Restore the dump taken right before the upgrade (Postgres keeps running):
+   `docker compose exec -T postgres pg_restore -U opencalendar -d opencalendar --clean --if-exists < backup-before-upgrade.dump`.
+3. Set the image back to the version you ran before, as a full version: for example
+   `OPENCALENDAR_IMAGE=ghcr.io/soluma-io/librecal:0.9.1` in `.env`, or `image:` in your compose
+   file. A minor tag such as `0.9` would pull the newer patch again.
+4. Start the previous version: `docker compose up -d app worker`. The migrations in the dump match
+   that version, so it starts without migrating.
+5. Check `GET /api/health/live` shows the old version and `GET /api/health/worker` answers 200.
 
 Supported path: any release to any later release within the same major version; across majors,
 upgrade to the last minor of the previous major first.
@@ -348,16 +411,32 @@ shared cache handler is required.
 
 ## Health checks
 
-Implemented in M0 (ADM-004):
+ADM-004 and NFR-010:
 
-- `GET /api/health/live`: liveness, no dependencies. `200 { status: "ok" }`.
-- `GET /api/health/ready` (alias `GET /api/health`): readiness. `SELECT 1` against Postgres and a check that the pg-boss schema is installed. `200 { status: "ok", checks: { database, jobQueue } }` or `503` with the failing check. Error details are reduced to the error class name so connection strings never leak.
-- The image's Docker `HEALTHCHECK` uses `/api/health/live`; `docker-compose.yml` gates the worker on the app's `/api/health/ready`.
+- `GET /api/health/live`: liveness, no dependencies. `200 { status: "ok", version }`.
+- `GET /api/health/ready` (alias `GET /api/health`): readiness. `SELECT 1` against Postgres and a
+  check that the pg-boss schema is installed. `200 { status: "ok", checks: { database, jobQueue,
+  worker } }` or `503` with the failing check. Error details are reduced to the error class name
+  so connection strings never leak. `checks.worker` is reported but **never fails readiness**:
+  `docker-compose.yml` starts the worker only once the app is ready, so a worker that has not
+  started yet must not hold the app back.
+- **Worker heartbeat.** Every worker process (and the web process with `WORKER_MODE=inline`)
+  writes a row to `worker_heartbeat` when it starts and every 30 s, keyed by its host name (the
+  container id under Docker). A worker whose last beat is older than 2 minutes is `stale`; none at
+  all is `missing`. Rows of workers silent for a day are removed.
+- `GET /api/health/worker`: `200 { status: "ok", worker: { state: "ok", lastBeatAt, workers } }`
+  while at least one worker beat in the last 2 minutes, else `503` with `state` `stale` or
+  `missing`. **Point your uptime monitor here as well as at `/api/health`**: if the worker dies,
+  emails, reminders and webhooks stop while the web pages keep working.
+- `node worker.js --health`: the worker container's healthcheck (`docker-compose.yml`). Exits 0
+  when this container's worker beat in the last 2 minutes, 1 otherwise, and prints the result.
+- The image's Docker `HEALTHCHECK` uses `/api/health/live` (the web process); the compose file
+  replaces it with `node worker.js --health` for the worker. `docker compose ps` then shows an
+  unhealthy worker; Docker does not restart unhealthy containers by itself, so alert on it.
+- Optional Prometheus metrics at `/api/metrics` protected by `METRICS_TOKEN`.
+- A scripted end-to-end check of a running instance (sign in, book, cancel): see
+  [live check](../04-development/live-check.md).
 
-Planned (M2 observability, NFR-010):
+Planned:
 
 - `migrations`: last applied migration matches the bundled journal.
-- `worker`: heartbeat row every 30 s; older than 2 min reports `stale` without failing readiness.
-- `node worker.js --health` for the worker container.
-- Optional Prometheus metrics at `/api/metrics` protected by `METRICS_TOKEN` (queue depth,
-  failed jobs, booking rate, provider error rate).
