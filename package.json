@@ -30,7 +30,7 @@
     "@better-auth/core": "^1.7.6",
     "@react-email/components": "^1.0.12",
     "@react-email/render": "^2.1.0",
-    "altcha-lib": "2.5.0",
+    "altcha-lib": "2.10.0",
     "better-auth": "^1.7.6",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
