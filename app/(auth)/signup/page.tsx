@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,10 +9,13 @@ import { SignupForm } from "@/features/auth/components/auth-forms";
 import { effectiveSignupMode, isSignupOpen, singleSignOn, visibleSocialProviders } from "@/features/auth/server/queries";
 import { getSession } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
+import { withLangParam } from "@/lib/i18n/links";
 
-export const metadata: Metadata = { title: "Sign up" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("auth.metadata"))("signup") };
+}
 
-export default async function SignupPage() {
+export default async function SignupPage({ searchParams }: PageProps<"/signup">) {
   if (await getSession()) redirect("/dashboard");
   const env = getEnv();
   const db = getDb();
@@ -21,21 +25,20 @@ export default async function SignupPage() {
   if (!(await isSignupOpen(db, env))) {
     if (sso) return <SignupForm providers={[]} sso={sso} emailSignIn={false} />;
     const mode = await effectiveSignupMode(db, env);
+    const [t, { lang }] = await Promise.all([getTranslations("auth.signup"), searchParams]);
     return (
       <Card>
         <CardHeader>
           <CardTitle>
-            <h1 data-type-exception className="text-xl font-semibold">Sign-ups are closed</h1>
+            <h1 data-type-exception className="text-xl font-semibold">{t("closedTitle")}</h1>
           </CardTitle>
           <CardDescription>
-            {mode === "invite_only"
-              ? "This instance is invite-only. Ask an administrator for an invitation."
-              : "New accounts can't be created on this instance."}
+            {mode === "invite_only" ? t("closedInviteOnly") : t("closedNoAccounts")}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Button asChild variant="link" className="px-0">
-            <Link href="/login">Go to sign in</Link>
+            <Link href={withLangParam("/login", typeof lang === "string" ? lang : null)}>{t("toSignIn")}</Link>
           </Button>
         </CardContent>
       </Card>
