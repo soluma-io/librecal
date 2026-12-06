@@ -154,8 +154,11 @@ export function openEmail(cipher: Cipher, payload: EmailJobPayload): EmailReques
  * booking transaction so a committed booking always gets its side effects (outbox semantics).
  * The manage token (created bookings only) is sealed, never stored in clear.
  */
-/** `reassigned`: a team booking got a new host when a member left the team (TEAM-002). */
-export const BOOKING_EVENTS = ["created", "rescheduled", "cancelled", "requested", "accepted", "rejected", "reassigned"] as const;
+/**
+ * `reassigned`: a team booking got a new host when a member left the team (TEAM-002).
+ * `updated`: the location or the guest list changed, time and uid kept (BKG-016).
+ */
+export const BOOKING_EVENTS = ["created", "rescheduled", "cancelled", "requested", "accepted", "rejected", "reassigned", "updated"] as const;
 export type BookingEvent = (typeof BOOKING_EVENTS)[number];
 
 export const bookingProcessPayload = z.object({
@@ -172,6 +175,12 @@ export const bookingProcessPayload = z.object({
   seriesId: z.string().max(64).optional(),
   /** `reassigned`: the host who handed the booking over; told by email (TEAM-011). */
   previousOrganizerId: z.string().max(64).optional(),
+  /** `updated`: what changed (BKG-016). */
+  change: z.enum(["location", "guests"]).optional(),
+  /** `updated` (guests): the attendee rows just added; they get the normal confirmation. */
+  addedAttendeeIds: z.array(z.string().max(64)).max(10).optional(),
+  /** `updated` (location): the location before the change; by the time the job runs the row holds the new one. */
+  previousLocation: z.object({ kind: z.string().max(40), value: z.string().max(500).nullable() }).nullable().optional(),
 });
 export type BookingProcessPayload = z.infer<typeof bookingProcessPayload>;
 

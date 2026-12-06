@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { ShellView } from "@/components/shell/shell-view";
 import { getDb } from "@/db/client";
-import { EditorBody, editorSections } from "@/features/event-types/components/editor-sections";
+import { SectionLayout } from "@/components/section-layout";
+import { editorSections } from "@/features/event-types/components/editor-sections";
 import {
   EditorProvider,
   EventTypeFormView,
@@ -41,7 +42,7 @@ export default async function NewTeamEventTypePage({ params, searchParams }: Pag
           status={<UnsavedStatus />}
           actions={<SaveButton isNew />}
         />
-        <EditorBody nav={<SectionNav sections={sections} current={null} basePath={`/teams/${id}/event-types/new`} counts={{}} />}>
+        <SectionLayout nav={<SectionNav sections={sections} current={null} basePath={`/teams/${id}/event-types/new`} counts={{}} />}>
           <p className="text-sm text-muted-foreground">{SCHEDULING_LABELS[kind]}. You choose the hosts after saving.</p>
           <EventTypeFormView
             meetingServerName={getEnv().meetingServer?.name ?? null}
@@ -56,7 +57,7 @@ export default async function NewTeamEventTypePage({ params, searchParams }: Pag
             team
             section={null}
           />
-        </EditorBody>
+        </SectionLayout>
       </ShellView>
     </EditorProvider>
   );

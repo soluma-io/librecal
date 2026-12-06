@@ -29,7 +29,8 @@ type Props = {
   stacked: boolean;
   nowMs: number;
   onChangeMonth: (delta: number) => void;
-  onSelectDate: (key: string) => void;
+  /** `picked` is false when the day strip opens on its first bookable day by itself. */
+  onSelectDate: (key: string, picked: boolean) => void;
   onChooseSlot: (slot: Slot) => void;
 };
 
@@ -77,10 +78,23 @@ export function MonthCalendar(props: Props) {
     if (target) strip.scrollTo({ left: target.offsetLeft - strip.offsetLeft - 16 });
   }, [props.busy, month, selectedDate]);
 
+  // The calendar shows a day's times, never an empty prompt: with no day chosen it opens on the
+  // first bookable one of the month.
+  const { onSelectDate } = props;
+  useEffect(() => {
+    if (props.busy || selectedDate) return;
+    const first = monthDays(month).map(formatDate).find((key) => (byDate.get(key)?.length ?? 0) > 0);
+    if (first) onSelectDate(first, false);
+  }, [props.busy, month, selectedDate, byDate, onSelectDate]);
+
   return (
     // Side by side once the panel (not the window) is wide enough; see BookingWidget.
-    <div className={cn("grid gap-4 @xl/panel:gap-6", !props.stacked && "@xl/panel:grid-cols-[minmax(0,1fr)_220px]")}>
-      <section aria-label="Choose a date" aria-busy={props.busy} className="min-w-0">
+    <div className={cn("grid gap-4 @max-2xl/booker:gap-3 @xl/panel:gap-6", !props.stacked && "@xl/panel:grid-cols-[minmax(0,1fr)_220px]")}>
+      <section
+        aria-label="Choose a date"
+        aria-busy={props.busy}
+        className="min-w-0 @max-2xl/booker:border-b @max-2xl/booker:border-border @max-2xl/booker:px-4 @max-2xl/booker:py-3"
+      >
         <div className="mb-2 flex items-center @xl/panel:mb-4">
           <h2 className="flex-1 font-semibold" aria-live="polite">
             {monthLabel}
@@ -140,7 +154,7 @@ export function MonthCalendar(props: Props) {
                 aria-label={`${label}${available ? "" : ", no times available"}`}
                 onClick={() => {
                   revealPending.current = true;
-                  props.onSelectDate(key);
+                  props.onSelectDate(key, true);
                 }}
                 // No transition: axe must never sample a day mid-fade from the dimmed loading state.
                 // Below the booker's 2xl width the same buttons form a scrolling strip of 52 x 60 cards.
@@ -175,10 +189,11 @@ export function MonthCalendar(props: Props) {
           <p className="mt-3 text-sm text-muted-foreground">No times available this month. Try the next month.</p>
         )}
       </section>
-      <section ref={timesRef} aria-label="Choose a time" className="scroll-mt-4">
+      <section ref={timesRef} aria-label="Choose a time" className="scroll-mt-4 @max-2xl/booker:px-4 @max-2xl/booker:pb-4">
         {selectedDate ? (
           <>
-            <h2 className="mb-3 text-sm font-semibold">
+            {/* In the strip the chosen day is the dark card above, so its name is only spoken. */}
+            <h2 className="mb-3 text-sm font-semibold @max-2xl/booker:sr-only">
               {formatDateLong(byDate.get(selectedDate)?.[0]?.start ?? props.nowMs, prefs)}
             </h2>
             {/* Below the calendar: a compact grid, no scroll box inside the scrolling page.
@@ -202,9 +217,7 @@ export function MonthCalendar(props: Props) {
               ))}
             </ul>
           </>
-        ) : (
-          <p className="text-sm text-muted-foreground">Select a date to see available times.</p>
-        )}
+        ) : null /* No prompt: the first bookable day is chosen once times load, and a month without any says so above. */}
       </section>
     </div>
   );

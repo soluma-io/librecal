@@ -122,7 +122,7 @@ export function ScheduleEditor(props: {
             <label htmlFor="timeZone">Time zone:</label>
             <Combobox
               id="timeZone"
-              options={timeZoneOptions(props.timeZones)}
+              options={timeZoneOptions(props.timeZones, form.timeZone)}
               value={form.timeZone}
               onValueChange={(timeZone) => setForm({ ...form, timeZone })}
               searchPlaceholder="Search time zones…"

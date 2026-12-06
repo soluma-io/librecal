@@ -7,7 +7,7 @@ import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EVENT_NAME_VARIABLES, type EventTypeFormInput } from "../schemas";
-import { Row } from "./editor-sections";
+import { FieldRow } from "@/components/section-layout";
 
 type Props = {
   form: EventTypeFormInput;
@@ -78,7 +78,7 @@ function LimitsFields({
   onChange: (v: Limits) => void;
 }) {
   return (
-    <Row label={legend}>
+    <FieldRow label={legend}>
       <div role="group" aria-label={legend} className="grid gap-3 sm:grid-cols-4">
         {PERIODS.map(([period, label]) => (
           <FormField key={period} label={`${unit} ${label}`} htmlFor={`${idPrefix}-${period}`}>
@@ -95,7 +95,7 @@ function LimitsFields({
           </FormField>
         ))}
       </div>
-    </Row>
+    </FieldRow>
   );
 }
 
@@ -125,7 +125,7 @@ export function BookingLimits({ form, set }: Pick<Props, "form" | "set">) {
 export function AdvancedSettings({ form, set, errors, team }: Pick<Props, "form" | "set" | "errors"> & { team?: boolean }) {
   return (
     <>
-      <Row label="Confirmation">
+      <FieldRow label="Confirmation">
         <Check
           id="requiresConfirmation"
           label="Requires confirmation"
@@ -154,11 +154,11 @@ export function AdvancedSettings({ form, set, errors, team }: Pick<Props, "form"
             />
           </FormField>
         )}
-      </Row>
+      </FieldRow>
 
       {!team && (
         <>
-          <Row
+          <FieldRow
             label="Seats per time slot"
             htmlFor="seatsPerSlot"
             hint="For group events: several people book the same time. Leave empty for 1:1."
@@ -181,9 +181,9 @@ export function AdvancedSettings({ form, set, errors, team }: Pick<Props, "form"
                 onChange={(v) => set({ seatsShowAttendees: v })}
               />
             ) : null}
-          </Row>
+          </FieldRow>
 
-          <Row label="Recurring bookings" htmlFor="recurringFrequency" error={errors.recurringFrequency}>
+          <FieldRow label="Recurring bookings" htmlFor="recurringFrequency" error={errors.recurringFrequency}>
             <Select
               value={form.recurringFrequency ?? OFF}
               onValueChange={(value) => {
@@ -213,9 +213,9 @@ export function AdvancedSettings({ form, set, errors, team }: Pick<Props, "form"
                 />
               </FormField>
             )}
-          </Row>
+          </FieldRow>
 
-          <Row label="Booking links">
+          <FieldRow label="Booking links">
             <Check
               id="linkOnly"
               label="Only bookable with a single-use link"
@@ -223,7 +223,7 @@ export function AdvancedSettings({ form, set, errors, team }: Pick<Props, "form"
               checked={Boolean(form.linkOnly)}
               onChange={(v) => set({ linkOnly: v })}
             />
-          </Row>
+          </FieldRow>
         </>
       )}
     </>
@@ -234,7 +234,7 @@ export function AdvancedSettings({ form, set, errors, team }: Pick<Props, "form"
 export function PolicySettings({ form, set, errors, timeZones }: Props) {
   return (
     <>
-      <Row label="Cancelling and rescheduling">
+      <FieldRow label="Cancelling and rescheduling">
         <Check
           id="disableCancelling"
           label="Invitees can't cancel online"
@@ -247,8 +247,8 @@ export function PolicySettings({ form, set, errors, timeZones }: Props) {
           checked={Boolean(form.disableRescheduling)}
           onChange={(v) => set({ disableRescheduling: v })}
         />
-      </Row>
-      <Row label="No self-service changes within (hours of the start)" htmlFor="cancelCutoff" error={errors.cancelCutoffMinutes}>
+      </FieldRow>
+      <FieldRow label="No self-service changes within (hours of the start)" htmlFor="cancelCutoff" error={errors.cancelCutoffMinutes}>
         <Input
           id="cancelCutoff"
           type="number"
@@ -259,8 +259,8 @@ export function PolicySettings({ form, set, errors, timeZones }: Props) {
             set({ cancelCutoffMinutes: e.target.value === "" ? null : Math.round(Number(e.target.value) * 60) })
           }
         />
-      </Row>
-      <Row
+      </FieldRow>
+      <FieldRow
         label="Always show times in"
         htmlFor="lockTimeZone"
         hint="Leave empty to use the invitee's time zone."
@@ -268,14 +268,14 @@ export function PolicySettings({ form, set, errors, timeZones }: Props) {
       >
         <Combobox
           id="lockTimeZone"
-          options={[{ value: "", label: "The invitee's time zone" }, ...timeZoneOptions(timeZones)]}
+          options={[{ value: "", label: "The invitee's time zone" }, ...timeZoneOptions(timeZones, form.lockTimeZone)]}
           value={form.lockTimeZone ?? ""}
           onValueChange={(value) => set({ lockTimeZone: value || null })}
           searchPlaceholder="Search time zones…"
           aria-invalid={errors.lockTimeZone ? true : undefined}
         />
-      </Row>
-      <Row
+      </FieldRow>
+      <FieldRow
         label="Event name in calendars"
         htmlFor="eventNameTemplate"
         hint={`Variables: ${EVENT_NAME_VARIABLES.join(" ")}. Leave empty for "{event} between {host} and {attendee}".`}
@@ -287,8 +287,8 @@ export function PolicySettings({ form, set, errors, timeZones }: Props) {
           value={form.eventNameTemplate ?? ""}
           onChange={(e) => set({ eventNameTemplate: e.target.value || null })}
         />
-      </Row>
-      <Row
+      </FieldRow>
+      <FieldRow
         label="After booking, redirect to"
         htmlFor="redirectUrl"
         hint="An https:// page of yours instead of the confirmation page."
@@ -309,7 +309,7 @@ export function PolicySettings({ form, set, errors, timeZones }: Props) {
             onChange={(v) => set({ redirectForwardParams: v })}
           />
         )}
-      </Row>
+      </FieldRow>
     </>
   );
 }

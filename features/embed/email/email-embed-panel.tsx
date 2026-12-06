@@ -163,127 +163,130 @@ function EmailEmbedEditor({ target, booking, appUrl }: { target: EmbedTarget; bo
   const text = email && "text" in email ? email.text : "";
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div className="flex min-w-0 flex-col gap-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          {booking.durations.length > 1 && (
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="email-embed-duration">Duration</Label>
-              <Select value={String(duration)} onValueChange={changeDuration}>
-                <SelectTrigger id="email-embed-duration" className="w-full rounded-md">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {booking.durations.map((d) => (
-                    <SelectItem key={d} value={String(d)}>
-                      {formatDuration(d, env.locale)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+    // Laid out by its own width, not the window's: in the 400 px sheet it is one column even on a wide screen.
+    <div className="@container/email">
+      <div className="grid gap-6 @3xl/email:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="grid grid-cols-2 gap-4">
+            {booking.durations.length > 1 && (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="email-embed-duration">Duration</Label>
+                <Select value={String(duration)} onValueChange={changeDuration}>
+                  <SelectTrigger id="email-embed-duration" className="w-full rounded-md">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {booking.durations.map((d) => (
+                      <SelectItem key={d} value={String(d)}>
+                        {formatDuration(d, env.locale)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            <div className="col-span-2 row-start-2 flex min-w-0 flex-col gap-1.5">
+              <Label htmlFor="email-embed-tz">Time zone</Label>
+              <Combobox
+                id="email-embed-tz"
+                options={timeZoneOptions(timeZones.length ? timeZones : [timeZone])}
+                value={timeZone}
+                onValueChange={changeTimeZone}
+                searchPlaceholder="Search time zones…"
+                className="w-full rounded-md"
+              />
             </div>
-          )}
+            <div className="flex flex-col gap-1.5">
+              <span id="email-embed-clock" className="text-sm leading-none font-medium">
+                Clock
+              </span>
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                aria-labelledby="email-embed-clock"
+                value={hour12 ? "12" : "24"}
+                onValueChange={(v) => v && setHour12(v === "12")}
+              >
+                <ToggleGroupItem value="12">12h</ToggleGroupItem>
+                <ToggleGroupItem value="24">24h</ToggleGroupItem>
+              </ToggleGroup>
+            </div>
+          </div>
+
+          <EmailSlotPicker
+            days={days}
+            canGoBack={formatDate(weekStart) > today}
+            onWeek={changeWeek}
+            activeDay={shownDay}
+            onActiveDay={setActiveDay}
+            slotsByDay={slotsByDay}
+            selected={selected}
+            limit={MAX_EMAIL_SLOTS}
+            onToggle={(slot) => setSelected((prev) => toggleSlot(prev, slot, MAX_EMAIL_SLOTS))}
+            week={week}
+            prefs={prefs}
+          />
+
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm text-muted-foreground" aria-live="polite" data-testid="email-embed-count">
+              {selected.length} of {MAX_EMAIL_SLOTS} times selected
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="rounded-md"
+              disabled={selected.length === 0}
+              onClick={() => setSelected([])}
+            >
+              Clear
+            </Button>
+          </div>
+
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="email-embed-tz">Time zone</Label>
-            <Combobox
-              id="email-embed-tz"
-              options={timeZoneOptions(timeZones.length ? timeZones : [timeZone])}
-              value={timeZone}
-              onValueChange={changeTimeZone}
-              searchPlaceholder="Search time zones…"
+            <Label htmlFor="email-embed-note">Message (optional)</Label>
+            <Textarea
+              id="email-embed-note"
+              value={note}
+              maxLength={NOTE_MAX}
+              onChange={(e) => setNote(e.target.value.slice(0, NOTE_MAX))}
+              placeholder="Here are a few times that work for me."
               className="rounded-md"
             />
           </div>
-          <div className="flex flex-col gap-1.5">
-            <span id="email-embed-clock" className="text-sm font-medium">
-              Clock
-            </span>
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              aria-labelledby="email-embed-clock"
-              value={hour12 ? "12" : "24"}
-              onValueChange={(v) => v && setHour12(v === "12")}
-            >
-              <ToggleGroupItem value="12">12h</ToggleGroupItem>
-              <ToggleGroupItem value="24">24h</ToggleGroupItem>
-            </ToggleGroup>
-          </div>
         </div>
 
-        <EmailSlotPicker
-          days={days}
-          canGoBack={formatDate(weekStart) > today}
-          onWeek={changeWeek}
-          activeDay={shownDay}
-          onActiveDay={setActiveDay}
-          slotsByDay={slotsByDay}
-          selected={selected}
-          limit={MAX_EMAIL_SLOTS}
-          onToggle={(slot) => setSelected((prev) => toggleSlot(prev, slot, MAX_EMAIL_SLOTS))}
-          week={week}
-          prefs={prefs}
-        />
-
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-sm text-muted-foreground" aria-live="polite" data-testid="email-embed-count">
-            {selected.length} of {MAX_EMAIL_SLOTS} times selected
+        <div className="flex min-w-0 flex-col gap-3">
+          <span id="email-embed-preview-label" className="text-sm font-medium">
+            Preview
           </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="rounded-md"
-            disabled={selected.length === 0}
-            onClick={() => setSelected([])}
-          >
-            Clear
-          </Button>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="email-embed-note">Message (optional)</Label>
-          <Textarea
-            id="email-embed-note"
-            value={note}
-            maxLength={NOTE_MAX}
-            onChange={(e) => setNote(e.target.value.slice(0, NOTE_MAX))}
-            placeholder="Here are a few times that work for me."
-            className="rounded-md"
-          />
-        </div>
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-3">
-        <span id="email-embed-preview-label" className="text-sm font-medium">
-          Preview
-        </span>
-        {email && "error" in email ? (
-          <Alert variant="destructive">
-            <AlertDescription>This event type can&apos;t be embedded in an email ({email.error}).</AlertDescription>
-          </Alert>
-        ) : (
-          <iframe
-            title="Email preview"
-            sandbox=""
-            srcDoc={emailPreviewDocument(html)}
-            className="h-96 w-full rounded-md border border-border bg-white"
-          />
-        )}
-        <EmailCopyActions html={html} text={text} disabled={!html || selected.length === 0} />
-        {/* Manual fallback when the browser refuses clipboard access (and a way to inspect the source). */}
-        {html && selected.length > 0 && (
-          <details className="rounded-md border border-border text-sm">
-            <summary className="cursor-pointer px-3 py-2 font-medium">Show HTML</summary>
-            <Textarea
-              readOnly
-              aria-label="Email HTML"
-              value={html}
-              onFocus={(e) => e.currentTarget.select()}
-              className="min-h-40 rounded-none border-0 border-t border-border font-mono text-xs"
+          {email && "error" in email ? (
+            <Alert variant="destructive">
+              <AlertDescription>This event type can&apos;t be embedded in an email ({email.error}).</AlertDescription>
+            </Alert>
+          ) : (
+            <iframe
+              title="Email preview"
+              sandbox=""
+              srcDoc={emailPreviewDocument(html)}
+              className="h-96 w-full rounded-md border border-border bg-white"
             />
-          </details>
-        )}
+          )}
+          <EmailCopyActions html={html} text={text} disabled={!html || selected.length === 0} />
+          {/* Manual fallback when the browser refuses clipboard access (and a way to inspect the source). */}
+          {html && selected.length > 0 && (
+            <details className="rounded-md border border-border text-sm">
+              <summary className="cursor-pointer px-3 py-2 font-medium">Show HTML</summary>
+              <Textarea
+                readOnly
+                aria-label="Email HTML"
+                value={html}
+                onFocus={(e) => e.currentTarget.select()}
+                className="min-h-40 rounded-none border-0 border-t border-border font-mono text-xs"
+              />
+            </details>
+          )}
+        </div>
       </div>
     </div>
   );

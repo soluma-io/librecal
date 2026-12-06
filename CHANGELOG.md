@@ -8,6 +8,102 @@ image and restart"; migrations run automatically (see
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-06
+
+A release for Administration: fewer menu items, tabs inside them, and a page for each user.
+
+### Changed
+- Administration is now two items with tabs: **Branding** (Identity, Theme, Emails, Pages) and
+  **Users** (Users, Sign-ups). The home page text and the sign-in notice are under Branding >
+  Pages; the sign-ups mode, the Google and Microsoft buttons and new account defaults are under
+  Users > Sign-ups. The separate Overview, Theme, Emails and Platform pages are gone.
+- Each user has their own page, with their details, their two-factor state and last activity,
+  and the admin actions.
+- Old addresses redirect: `/admin/theme` and `/admin/emails` open the Branding tabs,
+  `/admin/platform` opens Users > Sign-ups, and `/admin` opens `/admin/users`.
+
+### For hosts: upgrading
+Pull `ghcr.io/soluma-io/librecal:0.9.1` and restart. This release has no migration and adds no
+environment variables.
+
+## [0.9.0] - 2026-12-05
+
+The public API release: apps can now change things through `/api/v1`, not only read them, and the
+API describes itself in an OpenAPI document. It also ships the backend of bulk booking actions,
+booking location and guest edits, and booking outside your availability as a host. All of it is
+backend-complete and tested; the screens for the booking features follow in a later release.
+
+### Added
+- **Public API writes**: create and reschedule bookings, find open times and reserve a slot,
+  create, change and delete event types (with questions, locations and hosts) and team event
+  types, schedules, out-of-office entries and booking limits, teams, memberships and invitations,
+  and webhooks (with deliveries, ping and redelivery); read routing forms with their responses,
+  and workflows. `POST /api/v1/bookings` needs a key and applies the same per-email limits as the
+  booking page.
+- **Idempotency keys**: `POST /api/v1/bookings` requires an `Idempotency-Key` header and
+  `POST /api/v1/bookings/{uid}/reschedule` accepts one. A retry with the same key and body within
+  24 hours returns the first answer with `Idempotent-Replayed: true`; the same key with another
+  body is refused with `idempotency_conflict`.
+- **OpenAPI document**: the whole API as an OpenAPI 3.1 document at `GET /api/v1/openapi.json`
+  (no key needed), and in the repository at `docs/api/openapi.json`.
+- **Change the location or add guests on a booking**: keeps the booking's time; attendees get an
+  updated invitation, new guests get their confirmation, and a `LOCATION_UPDATED` webhook can be
+  subscribed to. Through the API at `PATCH /api/v1/bookings/{uid}/location` and
+  `POST /api/v1/bookings/{uid}/guests`.
+- **Bulk booking actions**: cancel, request a reschedule or mark no-shows on up to 100 bookings at
+  once, each reported on its own, so one failure does not undo the others. The screen follows in a
+  later release.
+- **Hosts book any time**: a host can book a time outside their own availability (working hours,
+  overrides, out of office, minimum notice, horizon and limits); other bookings and calendar
+  conflicts still block. Through the API with `anyTime: true` on `POST /api/v1/bookings`; the
+  host booking form follows in a later release.
+
+### API
+- Eleven new scopes: `teams:members:read`, `teams:write`, `bookings:create`, `event_types:write`,
+  `schedules:read`, `schedules:write`, `slots:read`, `webhooks:read`, `webhooks:write`,
+  `routing_forms:read` and `workflows:read`.
+- No existing scope gained any power, and existing keys keep exactly the scopes they had. A
+  connect request without a scope list still means the seven scopes from before 0.9.0. Apps that
+  need the new powers must ask for the new scopes.
+
+### For hosts: upgrading
+Pull `ghcr.io/soluma-io/librecal:0.9.0` and restart. Migration 0025 (API idempotency keys: a table
+holding each keyed answer for 24 hours) runs automatically on start; nothing has to be run by
+hand. This release adds no environment variables.
+
+## [0.2.1] - 2026-12-05
+
+A release for configuration pages, the booking page on phones and the Embed sheet, plus the
+backend of the next feature release (v0.8.0, member attributes and attribute routing). That
+backend is complete and tested; its screens follow in a later release.
+
+### Changed
+- Configuration pages take one layout: the path on the left of the top bar, a centred title,
+  centred icon tabs, one centred column, and saving as you change with errors at the field. That
+  covers Settings (Profile, Region & time, Appearance, Booking, Danger zone), Administration
+  Branding, Theme, Emails and Platform, and the team Settings tab.
+- The booking page on phones leads with the day strip and opens on the first bookable day.
+- The Email tab in the Embed sheet fits without overlap.
+
+### Fixed
+- A saved time zone stored under an older name (for example `Asia/Calcutta`) showed as empty; it
+  now shows as set.
+
+### Added
+Backend complete, through the REST API, booking links or webhooks; the screens follow in a later
+release:
+- **Member attributes**: attributes on team members with CSV import and export.
+- **Attribute routing**: routing form rules that pick hosts by attribute, with fallback hosts,
+  weights and queues.
+- **Managed event types filtered by attributes**: assign a managed event type only to the members
+  whose attributes match.
+- **Routing insights and preview**: figures on how routing form submissions were routed, and a
+  preview of where a given answer set would route.
+
+### For hosts: upgrading
+Pull `ghcr.io/soluma-io/librecal:0.2.1` and restart. Migration 0024 (member attributes) runs
+automatically on start; nothing has to be run by hand.
+
 ## [0.2.0] - 2026-12-05
 
 The redesign release. LibreCal 0.2.0 keeps everything OpenCalendar 1.3.1 and LibreCal 0.1.1 do,

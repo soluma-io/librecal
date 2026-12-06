@@ -30,7 +30,19 @@ const WEBHOOK_FOR: Partial<Record<BookingEvent, WebhookTrigger>> = {
 
 const CONFIRMED: ReadonlySet<BookingEvent> = new Set(["created", "accepted", "rescheduled"]);
 
-export async function scheduleEffects(deps: EffectsDeps, event: BookingEvent, rows: readonly BookingRow[]): Promise<void> {
+/** `updated` is decided per change: a new location is announced, added guests are not (Cal.com has no guests trigger). */
+function webhookFor(event: BookingEvent, change?: "location" | "guests"): WebhookTrigger | undefined {
+  if (event === "updated") return change === "location" ? "LOCATION_UPDATED" : undefined;
+  return WEBHOOK_FOR[event];
+}
+
+export async function scheduleEffects(
+  deps: EffectsDeps,
+  event: BookingEvent,
+  rows: readonly BookingRow[],
+  change?: "location" | "guests",
+  previousLocation?: { kind: string; value: string | null } | null,
+): Promise<void> {
   const workflows = rows.length ? await activeWorkflows(deps.db, rows[0].eventTypeId) : [];
   for (const row of rows) {
     for (const job of workflowJobsFor(workflows, event, row, deps.now())) {
@@ -44,11 +56,11 @@ export async function scheduleEffects(deps: EffectsDeps, event: BookingEvent, ro
       const start = row.startAt.getTime();
       await deps.enqueueJob("bookingStarted", { bookingId: row.id, expectedStart: start }, { id: stableJobId(`started:${row.id}:${start}`), startAfter: row.startAt });
     }
-    const trigger = WEBHOOK_FOR[event];
+    const trigger = webhookFor(event, change);
     if (trigger) {
       await emitWebhooks(
         { db: deps.db, enqueue: (deliveryId) => deps.enqueueJob("webhookDeliver", { deliveryId }, { id: deliveryId }) },
-        { trigger, bookingId: row.id, eventKey: `${row.id}:${event}:${row.sequence}` },
+        { trigger, bookingId: row.id, eventKey: `${row.id}:${event}:${row.sequence}`, ...(event === "updated" && { extra: { previousLocation: previousLocation ?? null } }) },
       );
     }
   }

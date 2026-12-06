@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, isNotNull, isNull, max, or, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, isNotNull, isNull, max, or, type SQL } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
 import { session, user } from "@/db/schema";
 import { ADMIN_ROLE_LOCK } from "@/lib/auth/admin";
@@ -66,6 +66,37 @@ export async function listUsers(db: Database, filter: UserFilter): Promise<{ row
     db.select({ total: count() }).from(user).where(condition),
   ]);
   return { rows, total };
+}
+
+/** One account's page (ADM-009): what the list shows, plus its picture and two-factor state. */
+export type AdminUserDetail = AdminUserRow & { image: string | null; twoFactorEnabled: boolean };
+
+export async function getAdminUser(db: Database, id: string): Promise<AdminUserDetail | null> {
+  const [[row], [seen]] = await Promise.all([
+    db
+      .select({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        username: user.username,
+        role: user.role,
+        emailVerified: user.emailVerified,
+        disabledAt: user.disabledAt,
+        createdAt: user.createdAt,
+        image: user.image,
+        twoFactorEnabled: user.twoFactorEnabled,
+      })
+      .from(user)
+      .where(eq(user.id, id)),
+    db.select({ lastSeenAt: max(session.updatedAt) }).from(session).where(eq(session.userId, id)),
+  ]);
+  return row ? { ...row, lastSeenAt: seen?.lastSeenAt ?? null } : null;
+}
+
+/** Accounts made since `from`: the sign-ups count on Users > Sign-ups. */
+export async function signupsSince(db: Database, from: Date): Promise<number> {
+  const [{ total }] = await db.select({ total: count() }).from(user).where(gte(user.createdAt, from));
+  return total;
 }
 
 export async function userCounts(db: Database): Promise<{ total: number; admins: number; disabled: number }> {

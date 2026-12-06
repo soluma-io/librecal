@@ -8,7 +8,7 @@ import { requireAdminAction } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
 import { checkAsset } from "../assets";
 import { ASSET_KINDS, type AssetKind } from "../defaults";
-import { brandingSchema, emailSchema, platformSchema, themeSchema } from "../schemas";
+import { brandingSchema, emailSchema, homePageSchema, signupsSchema, themeSchema } from "../schemas";
 import { deleteAsset, putAsset, type SettingsPatch, updateInstanceSettings } from "./service";
 
 const FORBIDDEN: ActionState = { status: "error", message: "Only instance administrators can change these settings." };
@@ -39,8 +39,14 @@ export async function saveEmailAction(_prev: ActionState, formData: FormData): P
   return saveSection(emailSchema, formData, "email");
 }
 
-export async function savePlatformAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  return saveSection(platformSchema, formData, "platform");
+/** The home page text and the sign-in notice (Branding, General tab). */
+export async function saveHomePageAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return saveSection(homePageSchema, formData, "home_page");
+}
+
+/** Sign-ups, sign-in buttons and new account defaults (Users, Sign-ups tab). */
+export async function saveSignupsAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return saveSection(signupsSchema, formData, "signups");
 }
 
 function assetKind(value: FormDataEntryValue | null): AssetKind | null {

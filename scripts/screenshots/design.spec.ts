@@ -43,11 +43,27 @@ const bookingUid = async (status: "pending" | "accepted") => {
   if (!row) throw new Error(`No ${status} booking for ${EMAIL}`);
   return row;
 };
+/** Someone other than the demo user, for a user's page with its admin actions. */
+const otherUser = async () => {
+  const [row] = await rows<{ id: string }>(`SELECT id FROM "user" WHERE email <> $1 ORDER BY created_at LIMIT 1`, [EMAIL]);
+  if (!row) throw new Error("No other account to show");
+  return row.id;
+};
 const SCREENS: Screen[] = [
   { name: "home", path: at("/dashboard") },
   { name: "bookings", path: at("/bookings") },
   { name: "event-types", path: at("/event-types") },
   { name: "embed-sheet", path: at("/event-types?embed=profile") },
+  {
+    name: "embed-email",
+    path: async () => {
+      const [row] = await rows<{ id: string }>(
+        `SELECT e.id FROM event_type e JOIN "user" u ON u.id = e.owner_user_id WHERE u.email = $1 AND e.team_id IS NULL AND e.slug = 'demo'`,
+        [EMAIL],
+      );
+      return `/event-types?embed=eventType:${row?.id ?? ""}&embedTab=email`;
+    },
+  },
   { name: "event-type-editor", path: (p) => firstHref(p, "/event-types", 'main a[href^="/event-types/"]:not([href$="/new"])') },
   { name: "event-type-new", path: at("/event-types/new") },
   { name: "availability", path: at("/availability") },
@@ -72,8 +88,22 @@ const SCREENS: Screen[] = [
   { name: "webhook-deliveries", path: at("/settings/webhooks?tab=deliveries") },
   { name: "settings", path: at("/settings/profile") },
   { name: "account-menu", path: at("/dashboard"), open: async (p) => { await p.getByRole("button", { name: /account menu/i }).first().click({ timeout: 5000 }).catch(() => undefined); } },
-  { name: "admin", path: at("/admin") },
-  { name: "admin-users", path: at("/admin/users") },
+  // Configuration pages (rule 13), compared with designs/config-page.
+  { name: "config-settings", path: at("/settings/profile") },
+  { name: "config-settings-region", path: at("/settings/profile?tab=region") },
+  { name: "config-settings-appearance", path: at("/settings/profile?tab=appearance") },
+  { name: "config-settings-booking", path: at("/settings/profile?tab=booking") },
+  { name: "config-settings-danger", path: at("/settings/profile?tab=danger") },
+  // Administration (rules 14 and 15): Users and Branding with their tabs, and one user's page.
+  { name: "config-admin-users", path: at("/admin/users") },
+  { name: "config-admin-users-signups", path: at("/admin/users?tab=signups") },
+  { name: "config-admin-user", path: async () => `/admin/users/${await otherUser()}` },
+  { name: "config-admin-user-security", path: async () => `/admin/users/${await otherUser()}?tab=security` },
+  { name: "config-admin-branding", path: at("/admin/branding") },
+  { name: "config-admin-branding-theme", path: at("/admin/branding?tab=theme") },
+  { name: "config-admin-branding-emails", path: at("/admin/branding?tab=emails") },
+  { name: "config-admin-branding-pages", path: at("/admin/branding?tab=pages") },
+  { name: "config-team-settings", path: async (p) => `${await firstHref(p, "/teams", 'main a[href^="/teams/"]')}?tab=settings` },
   { name: "booking", guest: true, path: at(`/${USER}/demo`) },
   {
     name: "booking-form",

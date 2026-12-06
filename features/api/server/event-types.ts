@@ -1,12 +1,28 @@
 import { and, asc, eq, isNotNull } from "drizzle-orm";
+import { z } from "zod";
 import type { Database } from "@/db/client";
 import { eventType, eventTypeHost, team } from "@/db/schema";
-import { LOCATION_LABELS, type LocationKind } from "@/features/event-types/schemas";
+import { eventTypeToForm } from "@/features/event-types/form-input";
+import { DEFAULT_EVENT_TYPE, eventTypeFormSchema, LOCATION_LABELS, type LocationKind } from "@/features/event-types/schemas";
 import { createPrivateLink } from "@/features/event-types/server/private-links";
-import { durationsOf, getEventType, listEventTypes } from "@/features/event-types/server/service";
+import {
+  createEventType,
+  deleteEventType,
+  durationsOf,
+  EventTypeError,
+  type EventTypeView,
+  getEventType,
+  listEventTypes,
+  setEventTypeEnabled,
+  updateEventType,
+} from "@/features/event-types/server/service";
+import { type ApiErrorCode, fail, issues, ok } from "@/lib/api/respond";
 import type { Cipher } from "@/lib/crypto/encryption";
 
 /** Event types with their booking links, as the REST API shows them (API-009). */
+
+/** The body of `POST /api/v1/event-types/{id}/one-time-links`; the route and the OpenAPI fragment share it. */
+export const oneTimeLinkInput = z.object({ expiresInDays: z.number().int().min(1).max(365).optional() }).strict();
 
 type Ctx = { appUrl: string; meetingServerName: string | null; username: string | null };
 
@@ -64,4 +80,105 @@ export async function makeOneTimeLink(db: Database, cipher: Cipher, userId: stri
   if (!et || et.teamId) return null;
   const token = await createPrivateLink(db, cipher, userId, eventTypeId, expiresAt);
   return { url: `${ctx.appUrl}/${ctx.username}/${et.slug}?link=${encodeURIComponent(token)}`, expiresAt: expiresAt?.toISOString() ?? null };
+}
+
+// ---------------------------------------------------------------------------- writes (API-009)
+
+/** A service answer the route turns into the envelope: data, or an error code with its message. */
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; code: ApiErrorCode; message: string; details?: { path: string; issue: string }[] };
+
+export const good = <T>(data: T): ApiResult<T> => ({ ok: true, data });
+export const bad = (code: ApiErrorCode, message: string, details?: { path: string; issue: string }[]): ApiResult<never> => ({ ok: false, code, message, details });
+
+/** The answer as a response; `status` is the success status. */
+export function respond<T>(request: Request, result: ApiResult<T>, status = 200): Response {
+  return result.ok ? ok(request, result.data, { status }) : fail(request, result.code, result.message, { details: result.details });
+}
+
+export const invalid = (error: z.ZodError) => bad("validation_failed", "Invalid body.", issues(error));
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Splits `enabled` (a switch, not a form field) from the form fields of a body. */
+export function splitBody(body: unknown): ApiResult<{ form: Record<string, unknown>; enabled: boolean | undefined }> {
+  if (!isRecord(body)) return bad("validation_failed", "Send a JSON object.");
+  const { enabled, ...form } = body;
+  if (enabled !== undefined && typeof enabled !== "boolean") return bad("validation_failed", "Invalid body.", [{ path: "enabled", issue: "Expected true or false" }]);
+  return good({ form, enabled });
+}
+
+/** What a PATCH starts from: the stored form, and the one field `eventTypeToForm` leaves out. */
+export const currentForm = (et: EventTypeView) => ({ ...eventTypeToForm(et), maxActiveBookingsPerBooker: et.maxActiveBookingsPerBooker });
+
+/** The create body over the editor's defaults, so a client names only what differs. */
+export const createForm = (form: Record<string, unknown>) => eventTypeFormSchema.safeParse({ ...DEFAULT_EVENT_TYPE, ...form });
+
+type ViewCtx = Pick<Ctx, "appUrl" | "username">;
+
+/** The editor's form values plus what the list does not show: every option of the event type. */
+export function eventTypeView(et: EventTypeView, ctx: ViewCtx) {
+  return {
+    id: et.id,
+    enabled: et.enabled,
+    parentId: et.parentId,
+    lockedFields: et.lockedFields,
+    ...currentForm(et),
+    url: ctx.username && !et.teamId && !et.linkOnly ? `${ctx.appUrl}/${ctx.username}/${et.slug}` : null,
+  };
+}
+
+function eventTypeFailure(error: unknown): ApiResult<never> {
+  if (!(error instanceof EventTypeError)) throw error;
+  if (error.code === "NOT_FOUND") return bad("not_found", "No such event type of yours.");
+  if (error.code === "SLUG_TAKEN") return bad("conflict", "You already have an event type with that slug.");
+  if (error.code === "HAS_UPCOMING_BOOKINGS") return bad("conflict", "This event type has upcoming bookings. Cancel them or turn it off instead.");
+  return bad("validation_failed", "Invalid body.", [{ path: "scheduleId", issue: "No such schedule of yours" }]);
+}
+
+export async function getApiEventType(db: Database, userId: string, id: string, ctx: ViewCtx) {
+  if (!id || id.length > 64) return null;
+  const et = await getEventType(db, userId, id);
+  return et ? eventTypeView(et, ctx) : null;
+}
+
+export async function createApiEventType(db: Database, userId: string, body: unknown, ctx: ViewCtx) {
+  const split = splitBody(body);
+  if (!split.ok) return split;
+  const parsed = createForm(split.data.form);
+  if (!parsed.success) return invalid(parsed.error);
+  try {
+    const id = await createEventType(db, userId, parsed.data, { defaultReminder: true });
+    if (split.data.enabled === false) await setEventTypeEnabled(db, userId, id, false);
+    return good((await getApiEventType(db, userId, id, ctx))!);
+  } catch (error) {
+    return eventTypeFailure(error);
+  }
+}
+
+/** Only the keys sent change; the questions, locations and every other option stay as stored. */
+export async function patchApiEventType(db: Database, userId: string, id: string, body: unknown, ctx: ViewCtx) {
+  const split = splitBody(body);
+  if (!split.ok) return split;
+  const current = id && id.length <= 64 ? await getEventType(db, userId, id) : null;
+  if (!current) return bad("not_found", "No such event type of yours.");
+  const parsed = eventTypeFormSchema.safeParse({ ...currentForm(current), ...split.data.form });
+  if (!parsed.success) return invalid(parsed.error);
+  try {
+    await updateEventType(db, userId, id, parsed.data);
+    if (split.data.enabled !== undefined) await setEventTypeEnabled(db, userId, id, split.data.enabled);
+    return good((await getApiEventType(db, userId, id, ctx))!);
+  } catch (error) {
+    return eventTypeFailure(error);
+  }
+}
+
+/** Ownership first, so another person's event type is `not_found` whether or not it has bookings. */
+export async function deleteApiEventType(db: Database, userId: string, id: string, now: number) {
+  if (!id || id.length > 64 || !(await getEventType(db, userId, id))) return bad("not_found", "No such event type of yours.");
+  try {
+    await deleteEventType(db, userId, id, now);
+    return good(null);
+  } catch (error) {
+    return eventTypeFailure(error);
+  }
 }

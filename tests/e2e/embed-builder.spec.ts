@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { configureProfile, createEventType, expectAccessible, guardBrowserErrors, signUpVerified } from "./helpers";
+import { configureProfile, createEventType, execSql, expectAccessible, guardBrowserErrors, signUpVerified } from "./helpers";
 import { uniqueEmail } from "./mailpit";
 
 guardBrowserErrors();
@@ -122,6 +122,48 @@ test("email embed: picked times link straight to the booking form (EMB-008)", as
   await expect(second.page.getByRole("status").filter({ hasText: "That time is no longer available" })).toBeVisible({ timeout: 20_000 });
   await expect(second.page.getByLabel("Your name")).toHaveCount(0);
   await second.context.close();
+});
+
+test("email embed fits the 400 px sheet on a wide screen: no day overlaps, no field is cut off", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { username } = await setupHost(page, "emw");
+  // Three lengths, so the Duration field shows beside the clock.
+  await execSql(
+    `INSERT INTO event_type_duration_option (event_type_id, duration_minutes)
+     SELECT e.id, d FROM event_type e JOIN "user" u ON u.id = e.owner_user_id, unnest(ARRAY[45, 60]) AS d
+     WHERE u.username = $1 AND e.slug = 'intro-call'`,
+    [username],
+  );
+  const sheet = await openEmbedSheet(page);
+  await sheet.getByRole("link", { name: "Email" }).click();
+  const days = sheet.getByRole("group", { name: "Days" }).locator("button[data-day]");
+  await expect(days).toHaveCount(7);
+  await expect(sheet.getByLabel("Duration")).toBeVisible();
+
+  // Every control lies inside the sheet's body and shows its whole text.
+  const layout = await sheet.evaluate((el) => {
+    const body = el.querySelector("[data-shell=sheet-head]")!.nextElementSibling!.getBoundingClientRect();
+    const box = (node: Element) => {
+      const r = node.getBoundingClientRect();
+      // Clipped: the control or any text inside it is wider than its box (cut off or truncated).
+      const clipped = [node, ...node.querySelectorAll("*")].some((n) => n instanceof HTMLElement && n.scrollWidth > n.clientWidth + 1);
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, clipped };
+    };
+    const days = [...el.querySelectorAll('[role=group][aria-label=Days] button')].map(box);
+    const fields = ["#email-embed-duration", "#email-embed-tz", '[aria-labelledby="email-embed-clock"]'].map((s) => box(el.querySelector(s)!));
+    return { body: { left: body.left, right: body.right }, days, fields };
+  });
+  const inside = (b: { left: number; right: number }) => b.left >= layout.body.left && b.right <= layout.body.right + 0.5;
+  for (const b of [...layout.days, ...layout.fields]) {
+    expect(inside(b)).toBe(true);
+    expect(b.clipped).toBe(false);
+  }
+  const overlaps = (a: (typeof layout.days)[number], b: (typeof layout.days)[number]) =>
+    a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+  for (const [i, a] of layout.days.entries()) for (const b of layout.days.slice(i + 1)) expect(overlaps(a, b)).toBe(false);
+  // The week lies in two rows in the sheet.
+  expect(new Set(layout.days.map((d) => Math.round(d.top))).size).toBe(2);
+  await expectAccessible(page);
 });
 
 test("week layout: book from the week view; the booker can switch layouts (EMB-009)", async ({ page, browser }) => {

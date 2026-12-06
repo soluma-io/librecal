@@ -1,0 +1,29 @@
+import { getDb } from "@/db/client";
+import { respond } from "@/features/api/server/event-types";
+import { fail, withCaller } from "@/features/api/server/route-kit";
+import { deleteApiTeam, getApiTeam, patchApiTeam } from "@/features/api/server/teams";
+import { readJson } from "@/lib/api/respond";
+
+export const dynamic = "force-dynamic";
+
+/** GET /api/v1/teams/{id} (teams:members:read): any member. */
+export async function GET(request: Request, ctx: RouteContext<"/api/v1/teams/[id]">) {
+  const { id } = await ctx.params;
+  return withCaller(request, "teams:members:read", async (caller) => respond(request, await getApiTeam(getDb(), caller.user.id, id)));
+}
+
+/** PATCH /api/v1/teams/{id} (teams:write): admins; only the keys sent change. */
+export async function PATCH(request: Request, ctx: RouteContext<"/api/v1/teams/[id]">) {
+  const { id } = await ctx.params;
+  return withCaller(request, "teams:write", async (caller) => {
+    const body = await readJson(request);
+    if (body === undefined) return fail(request, "validation_failed", "Send a JSON body.");
+    return respond(request, await patchApiTeam(getDb(), caller.user.id, id, body));
+  });
+}
+
+/** DELETE /api/v1/teams/{id} (teams:write): owners; refused while team event types have upcoming bookings. */
+export async function DELETE(request: Request, ctx: RouteContext<"/api/v1/teams/[id]">) {
+  const { id } = await ctx.params;
+  return withCaller(request, "teams:write", async (caller) => respond(request, await deleteApiTeam(getDb(), caller.user.id, id, Date.now())));
+}

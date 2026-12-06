@@ -23,43 +23,6 @@ export function ZoneClock({ timeZone, hour12, className }: { timeZone: string; h
   return <span className={className}>{zoneClock(timeZone, now, hour12)}</span>;
 }
 
-const segmentClass =
-  "flex h-[34px] min-h-[34px] items-center justify-center gap-1.5 rounded-md text-xs font-medium text-foreground outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=checked]:bg-card data-[state=checked]:shadow-xs max-md:h-11";
-
-type TimeFormatProps = {
-  defaultValue: string;
-  onValueChange: (value: string) => void;
-  invalid?: boolean;
-};
-
-/** 12/24-hour segmented control (a radio group submitting `timeFormat`). */
-export function TimeFormatField({ defaultValue, onValueChange, invalid }: TimeFormatProps) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span id="timeFormat-label" className="text-xs font-medium">
-        Time format
-      </span>
-      <RadioGroupPrimitive.Root
-        // Keyed on the saved value: see SelectField in profile-form.tsx.
-        key={defaultValue}
-        name="timeFormat"
-        defaultValue={defaultValue}
-        onValueChange={onValueChange}
-        aria-labelledby="timeFormat-label"
-        aria-invalid={invalid || undefined}
-        className="grid grid-cols-2 gap-1 rounded-md bg-muted p-[3px]"
-      >
-        <RadioGroupPrimitive.Item value="12" className={segmentClass}>
-          12-hour <span className="text-muted-foreground">2:30 PM</span>
-        </RadioGroupPrimitive.Item>
-        <RadioGroupPrimitive.Item value="24" className={segmentClass}>
-          24-hour <span className="text-muted-foreground">14:30</span>
-        </RadioGroupPrimitive.Item>
-      </RadioGroupPrimitive.Root>
-    </div>
-  );
-}
-
 // Theme previews show the light and dark surfaces whatever the current theme is: the `light` and
 // `dark` classes switch the tokens inside them, the instance theme included.
 const bar = "h-1.5 rounded-[3px]";
@@ -98,22 +61,23 @@ const THEME_TILES = [
   { value: "dark", label: "Dark", preview: <PlainPreview dark /> },
 ] as const;
 
-/** System / Light / Dark tiles with mini previews (a radio group submitting `theme`). */
-export function ThemeTiles({ defaultValue, onValueChange }: { defaultValue: string; onValueChange: () => void }) {
+/** System / Light / Dark tiles with mini previews (a radio group). */
+export function ThemeTiles({ value, onValueChange, labelledBy, invalid }: {
+  value: string; onValueChange: (value: string) => void; labelledBy: string; invalid?: boolean;
+}) {
   return (
     <RadioGroupPrimitive.Root
-      key={defaultValue}
-      name="theme"
-      defaultValue={defaultValue}
+      value={value}
       onValueChange={onValueChange}
-      aria-label="Theme"
-      className="grid grid-cols-3 gap-2 px-3 py-3 sm:gap-4"
+      aria-labelledby={labelledBy}
+      aria-invalid={invalid || undefined}
+      className="grid grid-cols-3 gap-3"
     >
       {THEME_TILES.map((tile) => (
         <RadioGroupPrimitive.Item
           key={tile.value}
           value={tile.value}
-          className="flex min-w-0 flex-col gap-2.5 rounded-lg border-2 border-transparent p-1.5 text-left text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=checked]:border-highlight sm:p-2.5"
+          className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border p-1.5 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=checked]:border-foreground data-[state=checked]:font-semibold sm:p-2.5"
         >
           {tile.preview}
           <span className="px-0.5">{tile.label}</span>

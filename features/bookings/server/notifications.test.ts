@@ -330,3 +330,60 @@ describe("hide the organizer's email (EVT-023)", () => {
     expect(ics).toContain("mailto:ada@x.test");
   });
 });
+
+describe("updated bookings (BKG-016)", () => {
+  const icsOf = (e: ReturnType<typeof buildBookingEmails>[number]) => (e.props as { ics?: { method: string; content: string } }).ics;
+  const unfold = (s: string) => s.replace(/\r\n[ \t]/g, "");
+  const changed = () => details({ sequence: 1, locationKind: "in_person", locationValue: "Main St 1" });
+
+  it("a location change gives the attendees and the host an update with a REQUEST at the new sequence and location", () => {
+    const emails = buildBookingEmails({ kind: "updated", details: changed(), change: "location", addedAttendeeIds: [], hostCalendarSynced: false }, APP, NOW);
+    expect(emails.map((e) => e.to)).toEqual(["grace@x.test", "guest@x.test", "ada@x.test"]);
+    for (const e of emails) {
+      expect(emailContent.safeParse(e).success).toBe(true);
+      expect(e.template).toBe("workflow");
+      expect((e.props as { subject: string }).subject).toBe("Updated: Intro between Ada and Grace");
+      expect(icsOf(e)?.method).toBe("REQUEST");
+      expect(icsOf(e)?.content).toContain("SEQUENCE:1");
+      expect(unfold(icsOf(e)!.content)).toContain("LOCATION:Main St 1");
+      expect((e.props as { body: string }).body).toContain("Main St 1");
+    }
+    expect((emails[0].props as { bookingUrl: string }).bookingUrl).toBe(`${APP}/booking/UID123`);
+    expect((emails[2].props as { bookingUrl: string }).bookingUrl).toBe(`${APP}/bookings`);
+  });
+
+  it("a guests change sends the added guest the normal confirmation and everyone else an update", () => {
+    const d = details({ sequence: 1 });
+    const added = { ...d.attendees[1], id: "a3", name: "new@x.test", email: "new@x.test" };
+    d.attendees = [...d.attendees, added];
+    const emails = buildBookingEmails({ kind: "updated", details: d, change: "guests", addedAttendeeIds: ["a3"], hostCalendarSynced: false }, APP, NOW);
+    expect(Object.fromEntries(emails.map((e) => [e.to, e.template]))).toEqual({
+      "grace@x.test": "workflow",
+      "guest@x.test": "workflow",
+      "new@x.test": "booking-scheduled",
+      "ada@x.test": "workflow",
+    });
+    const confirmation = emails.find((e) => e.to === "new@x.test")!;
+    expect(confirmation.props).toMatchObject({ rescheduled: false, manageUrl: `${APP}/booking/UID123` });
+    expect(icsOf(confirmation)?.content).toContain("SEQUENCE:1");
+    for (const e of emails) expect(emailContent.safeParse(e).success).toBe(true);
+  });
+
+  it("the organizer's own calendar already holds the change, so the host's update carries no invitation", () => {
+    const emails = buildBookingEmails({ kind: "updated", details: changed(), change: "location", addedAttendeeIds: [], hostCalendarSynced: true }, APP, NOW);
+    expect(icsOf(emails[2])).toBeUndefined();
+    expect(icsOf(emails[0])?.method).toBe("REQUEST");
+  });
+
+  it("with the organizer email hidden, the update obeys the same rule as the confirmation", () => {
+    const d = changed();
+    d.eventType = { ...d.eventType, hideOrganizerEmail: true };
+    const emails = buildBookingEmails({ kind: "updated", details: d, change: "location", addedAttendeeIds: [], hostCalendarSynced: false }, APP, NOW);
+    const byTo = Object.fromEntries(emails.map((e) => [e.to, e]));
+    expect(byTo["grace@x.test"].replyTo).toBeUndefined();
+    expect(byTo["ada@x.test"].replyTo).toBe("grace@x.test");
+    expect(unfold(icsOf(byTo["grace@x.test"])!.content)).toContain("ORGANIZER;CN=Ada:mailto:no-reply@cal.example.com");
+    expect(unfold(icsOf(byTo["grace@x.test"])!.content)).not.toContain("ada@x.test");
+    expect(unfold(icsOf(byTo["ada@x.test"])!.content)).toContain("mailto:ada@x.test");
+  });
+});

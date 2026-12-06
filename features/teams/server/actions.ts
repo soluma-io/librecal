@@ -18,6 +18,7 @@ import { logger } from "@/lib/logger";
 import { hostsSchema, inviteSchema, managedSchema, removeMemberSchema, roleChangeSchema, SCHEDULING_TYPES, type SchedulingType, teamFormSchema } from "../schemas";
 import { TeamError } from "./access";
 import { createTeamEventType, type TakenOver, deleteTeamEventType, setHosts, setManaged, setTeamEventTypeEnabled, updateTeamEventType } from "./event-types";
+import { invitationEmail } from "./invitation-email";
 import { removeMember } from "./removal";
 import { acceptInvitation, cancelInvitation, changeRole, createTeam, declineInvitation, deleteTeam, inviteMember, updateTeam } from "./service";
 
@@ -98,19 +99,7 @@ export async function inviteMemberAction(teamId: string, _prev: ActionState, for
   const state = await run(async () => {
     const invite = await inviteMember(getDb(), user.id, teamId, parsed.data, Date.now());
     const env = getEnv();
-    const email = sealEmail(cipherFromEnv(env), {
-      to: parsed.data.email,
-      template: "team-invitation",
-      props: {
-        teamName: invite.teamName,
-        inviterName: invite.inviterName,
-        role: parsed.data.role,
-        url: `${env.APP_URL}/teams`,
-        // OIDC_ONLY: invited people join through the identity provider, not an email link.
-        ...(env.OIDC_ONLY && env.oidc && { signInWith: env.oidc.name }),
-      },
-    });
-    await enqueue("emailSend", email);
+    await enqueue("emailSend", sealEmail(cipherFromEnv(env), invitationEmail(env, invite, parsed.data.email, parsed.data.role)));
   }, `Invitation sent to ${parsed.data.email}.`);
   revalidatePath(teamPath(teamId));
   return state;

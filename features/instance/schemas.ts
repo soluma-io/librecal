@@ -160,3 +160,16 @@ export const platformSchema = z.object({
   defaultTimeFormat: optionalChoice(TIME_FORMATS),
 });
 export type PlatformInput = z.infer<typeof platformSchema>;
+
+/** Branding's General tab: the home page text and the sign-in notice, saved without the sign-up fields. */
+export const homePageSchema = platformSchema.pick({ landingHeadline: true, landingBody: true, loginMessage: true });
+
+/** Users' Sign-ups tab: who may make an account, how they sign in, and new account defaults. */
+export const signupsSchema = platformSchema.pick({
+  signupMode: true,
+  oauthGoogleHidden: true,
+  oauthMicrosoftHidden: true,
+  defaultTimeZone: true,
+  defaultWeekStart: true,
+  defaultTimeFormat: true,
+});

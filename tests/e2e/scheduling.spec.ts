@@ -267,8 +267,8 @@ test("schedules: date override removes a day from the booking page (AVL-002)", a
 
 test("account deletion removes the public page (ADM-006)", async ({ page }) => {
   const { hostEmail, username } = await setupHost(page);
-  await page.goto("/settings/profile");
-  await page.getByRole("button", { name: "Delete account…" }).click();
+  await page.goto("/settings/profile?tab=danger");
+  await page.getByRole("button", { name: "Delete account" }).click();
   await page.getByLabel(`Type ${hostEmail} to confirm`).fill(hostEmail);
   await page.getByRole("button", { name: "Delete my account" }).click();
   await expect(page).toHaveURL(/\/\?deleted=1$/);

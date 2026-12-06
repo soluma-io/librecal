@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { configureProfile, expectAccessible, firstSlotButton, guardBrowserErrors, pickFirstAvailableDay, pickOption, signUpVerified } from "./helpers";
+import { configureProfile, expectAccessible, expectSaved, firstSlotButton, guardBrowserErrors, pickFirstAvailableDay, pickOption, signUpVerified, waitForHydration } from "./helpers";
 import { uniqueEmail, waitForEmail } from "./mailpit";
 
 /**
@@ -142,7 +142,7 @@ test("round robin assigns each booking to the correct host (flow 7)", async ({ b
   await Promise.all([guestContext.close(), ownerContext.close(), memberContext.close()]);
 });
 
-test("team page: tabs, members menu, settings in the bar, invitations in a sheet", async ({ browser }) => {
+test("team page: tabs, members menu, invitations in a sheet, settings saved as they change", async ({ browser }) => {
   test.setTimeout(120_000);
   const stamp = Date.now().toString(36);
   const ownerPage = await (await browser.newContext()).newPage();
@@ -201,11 +201,31 @@ test("team page: tabs, members menu, settings in the bar, invitations in a sheet
   await expect(row.getByText(/\d+ this week/)).toBeVisible();
   await expectAccessible(ownerPage);
 
-  // Settings: Save is in the top bar.
+  // Settings (rule 13): one centred column, no Save button; each field saves by itself.
   await ownerPage.getByRole("link", { name: /^Settings/ }).click();
+  await expect(ownerPage).toHaveURL(/\?tab=settings$/);
+  await waitForHydration(ownerPage);
+  await expect(ownerPage.getByRole("button", { name: /^Save/ })).toHaveCount(0);
+  await expectAccessible(ownerPage);
+  // A refused value stays in its field with the reason under it, and holds back nothing else.
+  const color = ownerPage.getByLabel("Brand color", { exact: true });
+  await color.fill("blue");
+  await expect(ownerPage.getByText("Use a hex color like #2563eb")).toBeVisible();
+  await expect(color).toHaveAttribute("aria-invalid", "true");
   await ownerPage.getByLabel("Team name").fill(`Tabs ${stamp} renamed`);
-  await ownerPage.getByRole("button", { name: "Save" }).click();
-  await expect(ownerPage.getByText("Team saved.")).toBeVisible();
+  await expect(ownerPage.locator("main form > [role=status]")).toHaveText("Not saved.");
+  await color.fill("#2563eb");
+  await expectSaved(ownerPage);
+  await ownerPage.reload();
+  await expect(ownerPage.getByRole("heading", { level: 1 })).toHaveText(`Tabs ${stamp} renamed`);
+  await expect(ownerPage.getByLabel("Brand color", { exact: true })).toHaveValue("#2563eb");
+  // Delete team is the Danger zone, behind a confirm.
+  await expect(ownerPage.getByRole("heading", { name: "Danger zone" })).toBeVisible();
+  await ownerPage.getByRole("button", { name: "Delete team" }).click();
+  await expect(ownerPage.getByRole("alertdialog")).toBeVisible();
+  await ownerPage.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(ownerPage.getByRole("alertdialog")).toHaveCount(0);
+  await expect(ownerPage).toHaveURL(/\?tab=settings$/);
 
   // The last owner can't leave: the refusal shows on the page, not inside the closed menu.
   await ownerPage.getByRole("button", { name: "More actions", exact: true }).click();

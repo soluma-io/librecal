@@ -5,7 +5,7 @@ import { findBookingById } from "@/features/bookings/server/service";
 import { requireTeamRole } from "@/features/teams/server/access";
 import { newId } from "@/lib/ids";
 import { logger } from "@/lib/logger";
-import { buildBookingPayload, buildEnvelope, type BookingPayload, type FormSubmittedPayload, type OooPayload, type WebhookTrigger } from "../payload";
+import { bookingPayloadSchema, buildBookingPayload, buildEnvelope, type BookingPayload, type FormSubmittedPayload, type OooPayload, type WebhookTrigger } from "../payload";
 import { stableId } from "./delivery-ids";
 import { WebhookError } from "./errors";
 import { findIn } from "./scoped";
@@ -25,6 +25,8 @@ export type EmitInput = {
    * are derived from it, so a retried producer job does not create duplicate deliveries.
    */
   eventKey?: string;
+  /** Extra fields merged into the booking payload after it is built (e.g. `previousLocation`). */
+  extra?: Record<string, unknown>;
 };
 
 async function previousUid(db: Database, id: string | null): Promise<string | undefined> {
@@ -97,7 +99,8 @@ export async function emitWebhooks(deps: EmitDeps, input: EmitInput): Promise<nu
   const subscriptions = await bookingSubscriptions(deps.db, details.booking.organizerId, details.booking.eventTypeId, input.trigger);
   if (subscriptions.length === 0) return 0;
 
-  const payload = buildBookingPayload(details, { rescheduledFromUid: await previousUid(deps.db, details.booking.rescheduledFromId) });
+  const built = buildBookingPayload(details, { rescheduledFromUid: await previousUid(deps.db, details.booking.rescheduledFromId) });
+  const payload = input.extra ? bookingPayloadSchema.parse({ booking: { ...built.booking, ...input.extra } }) : built;
   const rows = await queueDeliveries(deps, subscriptions, input.trigger, payload, input.eventKey);
   logger.info("webhook.emitted", { bookingId: input.bookingId, trigger: input.trigger, count: rows.length });
   return rows.length;

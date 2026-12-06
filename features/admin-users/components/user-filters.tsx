@@ -1,27 +1,58 @@
 "use client";
 
-import { useRef } from "react";
-import { Input } from "@/components/ui/input";
+import { ListFilter } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
-const SELECT_CLASS = "h-7 shrink-0 rounded-md border border-input bg-background px-2 text-sm";
+const ROLES = [["", "Any role"], ["admin", "Administrators"], ["user", "Members"]] as const;
+const STATUSES = [["", "Any status"], ["active", "Active"], ["disabled", "Disabled"]] as const;
 
-/** The users view row: search, role and status. A GET form; changing a select submits it. */
-export function UserFilters({ query, role, status }: { query?: string; role?: string; status?: string }) {
-  const form = useRef<HTMLFormElement>(null);
-  const submit = () => form.current?.requestSubmit();
+/** The Filter beside the users' search: role and status. Picking one goes to the first page. */
+export function UserFilters({ role, status }: { role?: string; status?: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const pick = (key: "role" | "status") => (value: string) => {
+    const next = new URLSearchParams(params);
+    next.delete("page");
+    if (value) next.set(key, value);
+    else next.delete(key);
+    const query = next.toString();
+    router.push(query ? `${pathname}?${query}` : pathname);
+  };
+  const active = Number(Boolean(role)) + Number(Boolean(status));
   return (
-    <form ref={form} role="search" className="flex items-center gap-2">
-      <Input name="q" defaultValue={query ?? ""} placeholder="Search name, email or username" aria-label="Search users" className="h-7 w-64 shrink-0 rounded-md" />
-      <select name="role" defaultValue={role ?? ""} aria-label="Role" onChange={submit} className={SELECT_CLASS}>
-        <option value="">Role: all</option>
-        <option value="admin">Administrators</option>
-        <option value="user">Members</option>
-      </select>
-      <select name="status" defaultValue={status ?? ""} aria-label="Status" onChange={submit} className={SELECT_CLASS}>
-        <option value="">Status: any</option>
-        <option value="active">Active</option>
-        <option value="disabled">Disabled</option>
-      </select>
-    </form>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="outline" className="h-8 shrink-0 font-normal max-medium:h-10">
+          <ListFilter aria-hidden />
+          Filter{active > 0 && <span className="tabular-nums text-muted-foreground">{active}</span>}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuLabel>Role</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={role ?? ""} onValueChange={pick("role")}>
+          {ROLES.map(([value, label]) => (
+            <DropdownMenuRadioItem key={label} value={value}>{label}</DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Status</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={status ?? ""} onValueChange={pick("status")}>
+          {STATUSES.map(([value, label]) => (
+            <DropdownMenuRadioItem key={label} value={value}>{label}</DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

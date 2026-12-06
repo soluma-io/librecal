@@ -1,0 +1,93 @@
+import { and, eq, gte, inArray, lt } from "drizzle-orm";
+import type { Database } from "@/db/client";
+import { booking, routingFormResponse } from "@/db/schema";
+import { decodeCursor, encodeCursor } from "@/features/api/server/bookings";
+import { type ApiResult, bad, good } from "@/features/api/server/event-types";
+import { newestFirst, olderThan, type Page } from "@/features/api/server/webhooks";
+import { getManagedForm, listForms, RoutingError, type RoutingFormRow } from "@/features/routing-forms/server/service";
+
+/** Routing forms and their responses through the API (API-009), for the people who manage them. */
+
+const NO_FORM = "No such routing form.";
+
+function failure(error: unknown): ApiResult<never> {
+  if (error instanceof RoutingError && error.code === "NOT_FOUND") return bad("not_found", NO_FORM);
+  throw error;
+}
+
+const summary = (form: RoutingFormRow, teamName: string | null) => ({
+  id: form.id,
+  name: form.name,
+  description: form.description,
+  teamId: form.teamId,
+  teamName,
+  disabled: form.disabled,
+  createdAt: form.createdAt.toISOString(),
+});
+
+/** The forms the caller manages: their own and those of teams they administer, newest first. */
+export async function listApiForms(db: Database, userId: string) {
+  return good((await listForms(db, userId)).map((form) => summary(form, form.teamName)));
+}
+
+/** Fields, rules (with their host filters) and the fallback. */
+export async function getApiForm(db: Database, userId: string, formId: string) {
+  if (!formId || formId.length > 64) return bad("not_found", NO_FORM);
+  try {
+    const form = await getManagedForm(db, userId, formId);
+    return good({ ...summary(form, null), fields: form.fields, rules: form.rules, fallback: form.fallback });
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export type ResponsesQuery = Page & { from?: Date; to?: Date };
+
+/** Newest first, cursor-paginated on `(created_at, id)`; `from` is inclusive and `to` exclusive. */
+export async function listApiResponses(db: Database, userId: string, formId: string, query: ResponsesQuery) {
+  const after = query.cursor ? decodeCursor(query.cursor) : null;
+  if (query.cursor && !after) return bad("validation_failed", "Invalid cursor.");
+  if (!formId || formId.length > 64) return bad("not_found", NO_FORM);
+  try {
+    await getManagedForm(db, userId, formId);
+    const rows = await db
+      .select()
+      .from(routingFormResponse)
+      .where(
+        and(
+          eq(routingFormResponse.formId, formId),
+          query.from ? gte(routingFormResponse.createdAt, query.from) : undefined,
+          query.to ? lt(routingFormResponse.createdAt, query.to) : undefined,
+          after ? olderThan(routingFormResponse.createdAt, routingFormResponse.id, after) : undefined,
+        ),
+      )
+      .orderBy(...newestFirst(routingFormResponse.createdAt, routingFormResponse.id))
+      .limit(query.limit + 1);
+    const page = rows.slice(0, query.limit);
+    const booked =
+      page.length === 0
+        ? []
+        : await db
+            .select({ responseId: booking.routingFormResponseId, uid: booking.uid })
+            .from(booking)
+            .where(inArray(booking.routingFormResponseId, page.map((r) => r.id)));
+    const uidOf = new Map(booked.map((b) => [b.responseId, b.uid]));
+    const last = page.at(-1);
+    return good({
+      responses: page.map((r) => ({
+        id: r.id,
+        createdAt: r.createdAt.toISOString(),
+        answers: r.answers,
+        trace: r.trace,
+        action: r.action,
+        matchedRuleId: r.matchedRuleId,
+        routedHosts: r.routedHosts,
+        usedHostFallback: r.usedHostFallback,
+        bookingUid: uidOf.get(r.id) ?? null,
+      })),
+      nextCursor: rows.length > query.limit && last ? encodeCursor(last.createdAt, last.id) : null,
+    });
+  } catch (error) {
+    return failure(error);
+  }
+}

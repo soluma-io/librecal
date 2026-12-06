@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { profileSettingsSchema } from "./schemas";
+import { profileSettingsPatchSchema, profileSettingsSchema } from "./schemas";
 
 const valid = {
   name: "Ada Lovelace",
@@ -52,5 +52,25 @@ describe("profileSettingsSchema (ADM-005)", () => {
     for (const patch of [{ locale: "fr" }, { weekStart: "3" }, { timeFormat: "13" }, { theme: "neon" }]) {
       expect(profileSettingsSchema.safeParse({ ...valid, ...patch }).success).toBe(false);
     }
+  });
+});
+
+describe("profileSettingsPatchSchema (one setting saved on change)", () => {
+  it("takes any one field and leaves the others out", () => {
+    expect(profileSettingsPatchSchema.parse({ theme: "dark" })).toEqual({ theme: "dark" });
+    expect(profileSettingsPatchSchema.parse({ weekStart: "0" })).toEqual({ weekStart: 0 });
+    expect(profileSettingsPatchSchema.parse({ allowDynamicGroup: true })).toEqual({ allowDynamicGroup: true });
+    expect(profileSettingsPatchSchema.parse({ allowDynamicGroup: false })).toEqual({ allowDynamicGroup: false });
+  });
+
+  it("validates the field it is given", () => {
+    const result = profileSettingsPatchSchema.safeParse({ username: "dashboard" });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]).toMatchObject({ path: ["username"], message: "This username is reserved" });
+  });
+
+  it("refuses unknown fields and an empty patch", () => {
+    expect(profileSettingsPatchSchema.safeParse({ email: "x@example.com" }).success).toBe(false);
+    expect(profileSettingsPatchSchema.safeParse({}).success).toBe(false);
   });
 });

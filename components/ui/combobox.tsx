@@ -95,5 +95,12 @@ export function Combobox({
 }
 
 /** Time zone options labelled the way the app always showed them ("America/New York"). */
-export const timeZoneOptions = (timeZones: readonly string[]): ComboboxOption[] =>
-  timeZones.map((tz) => ({ value: tz, label: tz.replaceAll("_", " ") }));
+/**
+ * Time-zone options. `current` is the saved value: when it is an old alias the runtime no longer
+ * lists (Asia/Calcutta for Asia/Kolkata), it is added so the field shows it instead of nothing.
+ */
+export const timeZoneOptions = (timeZones: readonly string[], current?: string | null): ComboboxOption[] =>
+  (current && !timeZones.includes(current) ? [current, ...timeZones] : timeZones).map((tz) => ({
+    value: tz,
+    label: tz.replaceAll("_", " "),
+  }));

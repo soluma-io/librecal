@@ -18,6 +18,17 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: "/favicon.ico", destination: "/api/branding/favicon" }];
   },
+  // Administration's old pages (rule 15): Theme and Emails are tabs of Branding; Platform's sign-up
+  // settings are Users' Sign-ups tab (its home page text and sign-in notice are Branding's Pages tab);
+  // the Overview's counts are on Users' filters.
+  async redirects() {
+    return [
+      { source: "/admin", destination: "/admin/users", permanent: false },
+      { source: "/admin/theme", destination: "/admin/branding?tab=theme", permanent: false },
+      { source: "/admin/emails", destination: "/admin/branding?tab=emails", permanent: false },
+      { source: "/admin/platform", destination: "/admin/users?tab=signups", permanent: false },
+    ];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

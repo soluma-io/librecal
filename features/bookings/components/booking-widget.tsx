@@ -9,7 +9,7 @@ import { emitEmbed, watchDimensions } from "@/lib/embed/bridge";
 import { withLayoutParam } from "@/lib/embed/booking-link";
 import { formatDuration, formatWeekdayDate, prefers12Hour } from "@/lib/format";
 import { holdSlotAction } from "../server/public-actions";
-import { BookerPreferences } from "./booker-preferences";
+import { BookerPreferences, ZoneSummary } from "./booker-preferences";
 import {
   anchorDay,
   effectiveLayout,
@@ -104,6 +104,8 @@ export function BookingWidget(props: BookingWidgetProps) {
   /** Which range/zone/duration the current `slots` belong to; drives aria-busy. */
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  /** The time zone and clock controls, open in a narrow booker. */
+  const [prefsOpen, setPrefsOpen] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
   /** A `slot=` start that is no longer free: shown as a notice on its day. */
   const [slotNotice, setSlotNotice] = useState<number | null>(null);
@@ -253,6 +255,17 @@ export function BookingWidget(props: BookingWidgetProps) {
   }, [slots, timeZone]);
 
   const stacked = ready && shown === "column";
+  // In a narrow booker the zone and clock sit in the details' header, so the day strip comes right
+  // after it; with the details hidden (an embed option) they sit above the calendar instead.
+  const zoneSummary = (className: string) => (
+    <ZoneSummary
+      zone={props.lockTimeZone ?? tzInput}
+      hour12={hour12}
+      open={prefsOpen}
+      onToggle={() => setPrefsOpen((open) => !open)}
+      className={className}
+    />
+  );
   const details = (
     <BookingDetails
       title={props.title}
@@ -266,6 +279,7 @@ export function BookingWidget(props: BookingWidgetProps) {
       form={form}
       prefs={prefs}
       ready={ready}
+      zone={ready && !props.hideDetails ? zoneSummary("") : null}
       onDuration={(d) => {
         setDuration(d);
         setSelectedSlot(null);
@@ -313,6 +327,8 @@ export function BookingWidget(props: BookingWidgetProps) {
       tzInput={tzInput}
       timeZones={timeZones}
       hour12={hour12}
+      open={prefsOpen}
+      summary={props.hideDetails ? zoneSummary("min-h-11 w-full @xl/panel:hidden") : null}
       onTzInput={setTzInput}
       onTimeZone={(tz) => {
         setTimeZone(tz);
@@ -347,15 +363,17 @@ export function BookingWidget(props: BookingWidgetProps) {
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-3 @lg/booker:px-6 @xl/panel:flex-nowrap">
+              {/* A phone's day strip follows the details directly: they already name the length. */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-3 @max-2xl/booker:hidden @lg/booker:px-6 @xl/panel:flex-nowrap">
                 <h2 className="text-sm font-semibold">Pick a day and time</h2>
                 <span className="flex-1 text-sm text-muted-foreground">{props.durations.length > 1 && formatDuration(duration, prefs.locale)}</span>
                 {!narrow && <LayoutSwitcher value={layout} onChange={changeLayout} />}
               </div>
-              <div className="p-4 @lg/booker:p-6">
+              {/* Below the booker's 2xl width the month is a day strip whose sections run edge to edge. */}
+              <div className={cn("p-4 @lg/booker:p-6", shown !== "week" && "@max-2xl/booker:p-0")}>
                 {preferences}
                 {slotNotice !== null && (
-                  <Alert className="mb-4">
+                  <Alert className="mb-4 @max-2xl/booker:mx-4 @max-2xl/booker:mt-3 @max-2xl/booker:mb-0">
                     <AlertDescription>
                       That time is no longer available — pick another time on {formatWeekdayDate(slotNotice, prefs)}.
                     </AlertDescription>
@@ -401,10 +419,11 @@ export function BookingWidget(props: BookingWidgetProps) {
                       setSelectedDate(null);
                       setSlotNotice(null);
                     }}
-                    onSelectDate={(key) => {
+                    onSelectDate={(key, picked) => {
                       setSelectedDate(key);
                       setSlotNotice(null);
-                      emitEmbed("dateSelected", { date: key });
+                      // The day strip opens on its first bookable day by itself; only the booker's own pick is announced.
+                      if (picked) emitEmbed("dateSelected", { date: key });
                     }}
                     onChooseSlot={(slot) => void chooseSlot(slot)}
                   />
