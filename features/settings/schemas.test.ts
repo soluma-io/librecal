@@ -5,7 +5,7 @@ const valid = {
   name: "Ada Lovelace",
   username: "ada",
   timeZone: "Europe/Istanbul",
-  locale: "tr",
+  locale: "de",
   weekStart: "1",
   timeFormat: "24",
   theme: "dark",
@@ -19,6 +19,11 @@ describe("profileSettingsSchema (ADM-005)", () => {
       timeFormat: 24,
       allowDynamicGroup: false,
     });
+  });
+
+  it("takes the languages the app is translated into and nothing else", () => {
+    expect(profileSettingsSchema.safeParse({ ...valid, locale: "de" }).success).toBe(true);
+    expect(profileSettingsSchema.safeParse({ ...valid, locale: "tr" }).success).toBe(false);
   });
 
   it("reads the group-link opt-in checkbox (TEAM-009)", () => {

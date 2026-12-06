@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useTransition } from "react";
 import {
   AlertDialog,
@@ -14,22 +15,23 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { disconnectAction } from "../server/actions";
 
-/** The confirmation behind a row's "Disconnect"; `note` adds to the explanation. */
-export function DisconnectDialog({ credentialId, name, note, open, onOpenChange }: {
-  credentialId: string; name: string; note?: string; open: boolean; onOpenChange: (open: boolean) => void;
+/** The confirmation behind a row's "Disconnect"; calendars from the sign-in provider add that signing in will not connect them again. */
+export function DisconnectDialog({ credentialId, name, viaSignIn, open, onOpenChange }: {
+  credentialId: string; name: string; viaSignIn?: boolean; open: boolean; onOpenChange: (open: boolean) => void;
 }) {
+  const t = useTranslations("settings.disconnect");
   const [pending, startTransition] = useTransition();
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Disconnect {name}?</AlertDialogTitle>
+          <AlertDialogTitle>{t("title", { name })}</AlertDialogTitle>
           <AlertDialogDescription>
-            Its calendars stop blocking your slots and new bookings are no longer added to them.{note && ` ${note}`}
+            {viaSignIn ? t("bodySignIn") : t("body")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
           <Button
             type="button"
             disabled={pending}
@@ -37,7 +39,7 @@ export function DisconnectDialog({ credentialId, name, note, open, onOpenChange 
             onClick={() => startTransition(() => disconnectAction(credentialId))}
           >
             {pending && <Spinner />}
-            Disconnect
+            {t("confirm")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

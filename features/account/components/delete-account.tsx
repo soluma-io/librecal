@@ -1,6 +1,7 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useActionState, useEffect } from "react";
 import { DANGER_BUTTON_CLASS } from "@/components/config-fields";
 import { FormField } from "@/components/form-field";
@@ -19,12 +20,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { type ActionState, idle } from "@/lib/actions";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import { deleteAccountAction } from "../server/actions";
 
 const dangerButtonClass = "h-8 rounded-md bg-destructive-soft px-3 text-destructive hover:bg-destructive-soft/80";
 
 /** The typed-email confirmation form (inside the dialog). */
 function DeleteAccountForm({ email }: { email: string }) {
+  const t = useTranslations("settings.account");
+  const serverText = useServerText();
   const [state, action, pending] = useActionState<ActionState, FormData>(deleteAccountAction, idle);
   useEffect(() => {
     // Deliberately a full page load: nothing of the deleted account may survive in client state.
@@ -33,19 +37,19 @@ function DeleteAccountForm({ email }: { email: string }) {
   }, [state.status]);
   return (
     <form action={action} className="flex flex-col gap-4">
-      <FormField label={`Type ${email} to confirm`} htmlFor="confirm" error={state.fieldErrors?.confirm}>
+      <FormField label={t("confirmLabel", { email })} htmlFor="confirm" error={serverText(state.fieldErrors?.confirm)}>
         <Input id="confirm" name="confirm" autoComplete="off" className="h-8 rounded-md" />
       </FormField>
       {state.status === "error" && !state.fieldErrors && (
         <Alert variant="destructive">
-          <AlertDescription>{state.message}</AlertDescription>
+          <AlertDescription>{serverText(state.message)}</AlertDescription>
         </Alert>
       )}
       <AlertDialogFooter>
-        <AlertDialogCancel className="h-8 rounded-md">Cancel</AlertDialogCancel>
+        <AlertDialogCancel className="h-8 rounded-md">{t("cancel")}</AlertDialogCancel>
         <Button type="submit" disabled={pending} className={dangerButtonClass}>
           {pending && <Spinner />}
-          {pending ? "Deleting…" : "Delete my account"}
+          {pending ? t("deleting") : t("confirm")}
         </Button>
       </AlertDialogFooter>
     </form>
@@ -54,20 +58,20 @@ function DeleteAccountForm({ email }: { email: string }) {
 
 /** The Danger zone's button: an outline button with its icon, opening the typed-email confirmation. */
 export function DeleteAccount({ email }: { email: string }) {
+  const t = useTranslations("settings.account");
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
         <Button type="button" variant="outline" className={DANGER_BUTTON_CLASS}>
           <Trash2 aria-hidden />
-          Delete account
+          {t("trigger")}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete your account?</AlertDialogTitle>
+          <AlertDialogTitle>{t("title")}</AlertDialogTitle>
           <AlertDialogDescription>
-            This cancels your upcoming bookings (invitees are notified) and permanently deletes your account, schedules, event types
-            and bookings. This cannot be undone.
+            {t("body")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <DeleteAccountForm email={email} />

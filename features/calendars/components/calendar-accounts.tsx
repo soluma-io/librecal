@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useOptimistic, useState, useTransition } from "react";
 import Link from "next/link";
 import { RowMenu } from "@/components/overflow-menu";
@@ -62,11 +63,9 @@ function reconnectFor(conn: ConnectionView, oauthProviders: string[]): Reconnect
   return { kind: "sheet", href: `${CALENDARS_PATH}?sheet=connect&how=${how}&preset=${preset}` };
 }
 
-/** Removing calendars from the sign-in provider sticks (INT-017). */
-const SIGN_IN_REMOVAL_NOTE = "Signing in won't connect it again; you can turn it back on on this page.";
-
 /** The row's ⋮: Reconnect (or Sign in again) when the connection is broken, and Disconnect. */
 function ConnectionMenu({ conn, reconnect }: { conn: ConnectionView; reconnect: Reconnect }) {
+  const t = useTranslations("settings.accounts");
   const [confirming, setConfirming] = useState(false);
   const signIn = useSignInAgain();
   const title = accountDisplay(conn).title;
@@ -75,31 +74,31 @@ function ConnectionMenu({ conn, reconnect }: { conn: ConnectionView; reconnect: 
       <RowMenu label={title}>
         {conn.invalid && reconnect.kind === "oauth" && (
           <DropdownMenuItem asChild>
-            <a href={`/api/integrations/${conn.provider}/connect`}>Reconnect</a>
+            <a href={`/api/integrations/${conn.provider}/connect`}>{t("reconnect")}</a>
           </DropdownMenuItem>
         )}
         {conn.invalid && reconnect.kind === "sheet" && (
           <DropdownMenuItem asChild>
             <Link href={reconnect.href} scroll={false}>
-              Reconnect
+              {t("reconnect")}
             </Link>
           </DropdownMenuItem>
         )}
-        {conn.invalid && reconnect.kind === "sign-in" && <DropdownMenuItem onSelect={signIn.run}>Sign in again</DropdownMenuItem>}
+        {conn.invalid && reconnect.kind === "sign-in" && <DropdownMenuItem onSelect={signIn.run}>{t("signInAgain")}</DropdownMenuItem>}
         <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
-          Disconnect
+          {t("disconnect")}
         </DropdownMenuItem>
       </RowMenu>
       <DisconnectDialog
         credentialId={conn.id}
         name={title}
-        note={conn.viaSignIn ? SIGN_IN_REMOVAL_NOTE : undefined}
+        viaSignIn={conn.viaSignIn}
         open={confirming}
         onOpenChange={setConfirming}
       />
       {signIn.failed && (
         <span role="alert" className="sr-only">
-          Couldn&apos;t start the sign-in. Try again.
+          {t("signInFailed")}
         </span>
       )}
     </>
@@ -117,8 +116,10 @@ function rowsOf(connections: ConnectionView[]): Row[] {
 }
 
 function AccountRow({ row, reconnect, onConflict, onDestination }: { row: Row; reconnect: Reconnect } & Handlers) {
+  const t = useTranslations("settings.accounts");
   const { conn, cal } = row;
   const display = accountDisplay(conn);
+  const subtitle = display.via === "signIn" ? t("viaSignIn", { label: display.subtitle }) : display.via === "caldav" ? t("viaCaldav", { label: display.subtitle }) : display.subtitle;
   const isFeed = conn.provider === "ics_feed";
   return (
     <div className={cn(GRID, "min-h-12 border-b border-border py-1.5 text-sm")}>
@@ -127,22 +128,22 @@ function AccountRow({ row, reconnect, onConflict, onDestination }: { row: Row; r
         <span className="flex min-w-0 flex-col">
           <span className={cn("flex min-w-0 items-center gap-2", cal?.readOnly && "text-muted-foreground")}>
             <span className="truncate">{cal?.name ?? display.title}</span>
-            {cal?.readOnly && !isFeed && <Badge variant="chip">Read-only</Badge>}
+            {cal?.readOnly && !isFeed && <Badge variant="chip">{t("readOnly")}</Badge>}
           </span>
           <span className={cn("truncate text-xs", conn.invalid ? "text-attention" : "text-muted-foreground")}>
-            {conn.invalid ? "Needs attention" : display.subtitle}
+            {conn.invalid ? t("needsAttention") : subtitle}
           </span>
         </span>
       </span>
       <span>
         {cal && (
-          <Switch checked={cal.checkConflicts} onCheckedChange={(enabled) => onConflict(cal, enabled)} aria-label={`Check ${cal.name} for conflicts`} />
+          <Switch checked={cal.checkConflicts} onCheckedChange={(enabled) => onConflict(cal, enabled)} aria-label={t("checkConflicts", { name: cal.name })} />
         )}
       </span>
       <span>
         {cal &&
           (cal.readOnly ? (
-            <span className="text-xs text-muted-foreground" aria-label="Read-only: bookings can't be added">
+            <span className="text-xs text-muted-foreground" aria-label={t("readOnlyNoBookings")}>
               —
             </span>
           ) : (
@@ -150,11 +151,11 @@ function AccountRow({ row, reconnect, onConflict, onDestination }: { row: Row; r
             <Switch
               checked={cal.isDestination}
               onCheckedChange={(on) => on && onDestination(cal.id)}
-              aria-label={`Add new bookings to ${cal.name}`}
+              aria-label={t("addBookingsTo", { name: cal.name })}
             />
           ))}
       </span>
-      <span className="truncate text-xs text-muted-foreground max-medium:hidden">{isFeed ? "Calendar feed" : display.title}</span>
+      <span className="truncate text-xs text-muted-foreground max-medium:hidden">{isFeed ? t("calendarFeed") : display.title}</span>
       <span>{row.first && <ConnectionMenu conn={conn} reconnect={reconnect} />}</span>
     </div>
   );
@@ -165,6 +166,7 @@ function AccountRow({ row, reconnect, onConflict, onDestination }: { row: Row; r
  * update optimistically and call the existing server actions.
  */
 export function CalendarAccounts({ connections, oauthProviders }: { connections: ConnectionView[]; oauthProviders: string[] }) {
+  const t = useTranslations("settings.accounts");
   const [optimistic, addChange] = useOptimistic(connections, applyChange);
   const [, startTransition] = useTransition();
 
@@ -186,19 +188,19 @@ export function CalendarAccounts({ connections, oauthProviders }: { connections:
   return (
     <section aria-labelledby="accounts-title" className="flex flex-col">
       <h2 id="accounts-title" className="flex h-8 items-center gap-2 text-xs font-medium text-muted-foreground">
-        Connections <span className="tabular-nums">{optimistic.length}</span>
+        {t("connections")} <span className="tabular-nums">{optimistic.length}</span>
       </h2>
       <div className={cn(GRID, "h-8 border-y border-border text-xs font-medium text-muted-foreground")}>
-        <span>Calendar</span>
+        <span>{t("columns.calendar")}</span>
         <span>
-          <span className="medium:hidden">Conflicts</span>
-          <span className="max-medium:hidden">Check for conflicts</span>
+          <span className="medium:hidden">{t("columns.conflictsShort")}</span>
+          <span className="max-medium:hidden">{t("columns.conflictsLong")}</span>
         </span>
         <span>
-          <span className="medium:hidden">Bookings</span>
-          <span className="max-medium:hidden">Add bookings here</span>
+          <span className="medium:hidden">{t("columns.bookingsShort")}</span>
+          <span className="max-medium:hidden">{t("columns.bookingsLong")}</span>
         </span>
-        <span className="max-medium:hidden">Provider</span>
+        <span className="max-medium:hidden">{t("columns.provider")}</span>
         <span />
       </div>
       {rowsOf(ordered).map((row) => (

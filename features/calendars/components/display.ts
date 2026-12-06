@@ -12,7 +12,10 @@ export type CalendarsSummary = {
 
 export type AccountDisplay = {
   title: string;
+  /** The account's address or label (the part that is data, not words). */
   subtitle: string;
+  /** What follows the subtitle: how the connection was made, said in words by the component. */
+  via: "signIn" | "caldav" | null;
   /** Two-letter mark for the logo square. */
   mark: string;
 };
@@ -32,18 +35,18 @@ const stripHash = (label: string) => label.replace(/ · [0-9a-f]{8}$/, "");
 export function accountDisplay(conn: Pick<ConnectionView, "provider" | "providerName" | "viaSignIn" | "label" | "calendars">): AccountDisplay {
   const label = stripHash(conn.label);
   // Calendars from the sign-in provider (INT-017): say where the connection comes from.
-  if (conn.viaSignIn) return { title: conn.providerName, subtitle: `${label} · connected when you sign in`, mark: conn.providerName.slice(0, 2) };
+  if (conn.viaSignIn) return { title: conn.providerName, subtitle: label, via: "signIn", mark: conn.providerName.slice(0, 2) };
   if (conn.provider === "caldav") {
     const at = label.lastIndexOf("@");
     const user = at > 0 ? label.slice(0, at) : label;
     const host = at > 0 ? label.slice(at + 1) : "";
     const known = KNOWN_CALDAV_HOSTS.find((h) => h.match.test(host));
-    return { title: known?.title ?? (host || "CalDAV"), subtitle: `${user} · CalDAV`, mark: known?.mark ?? "Dv" };
+    return { title: known?.title ?? (host || "CalDAV"), subtitle: user, via: "caldav", mark: known?.mark ?? "Dv" };
   }
   if (conn.provider === "ics_feed") {
-    return { title: conn.calendars[0]?.name ?? label, subtitle: label, mark: "" };
+    return { title: conn.calendars[0]?.name ?? label, subtitle: label, via: null, mark: "" };
   }
-  return { title: conn.providerName, subtitle: label, mark: PROVIDER_MARKS[conn.provider] ?? conn.providerName.slice(0, 2) };
+  return { title: conn.providerName, subtitle: label, via: null, mark: PROVIDER_MARKS[conn.provider] ?? conn.providerName.slice(0, 2) };
 }
 
 export function calendarsSummary(connections: readonly ConnectionView[]): CalendarsSummary {
@@ -58,12 +61,10 @@ export function calendarsSummary(connections: readonly ConnectionView[]): Calend
   return { checked, destination, connections: connections.length, needsAttention: connections.filter((c) => c.invalid).length };
 }
 
-export const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
-
-/** How a connection was made, for the "<name> (<kind>) needs attention" line. */
-export function connectionKind(conn: Pick<ConnectionView, "provider" | "viaSignIn">): string {
-  if (conn.viaSignIn) return "single sign-on";
-  if (conn.provider === "caldav") return "CalDAV";
+/** How a connection was made, for the "<name> (<kind>) needs attention" line: a key of `settings.calendars.kinds`. */
+export function connectionKind(conn: Pick<ConnectionView, "provider" | "viaSignIn">): "signIn" | "caldav" | "feed" | "account" {
+  if (conn.viaSignIn) return "signIn";
+  if (conn.provider === "caldav") return "caldav";
   if (conn.provider === "ics_feed") return "feed";
   return "account";
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ConnectionView } from "../server/connections";
-import { accountDisplay, calendarsSummary, connectionKind, plural } from "./display";
+import { accountDisplay, calendarsSummary, connectionKind } from "./display";
 
 type Cal = ConnectionView["calendars"][number];
 const cal = (over: Partial<Cal> = {}): Cal => ({
@@ -26,28 +26,29 @@ const conn = (over: Partial<ConnectionView> = {}): ConnectionView => ({
 
 describe("accountDisplay", () => {
   it("names well-known CalDAV hosts and drops the label hash", () => {
-    expect(accountDisplay(conn())).toEqual({ title: "iCloud", subtitle: "erin · CalDAV", mark: "iC" });
+    expect(accountDisplay(conn())).toEqual({ title: "iCloud", subtitle: "erin", via: "caldav", mark: "iC" });
     expect(accountDisplay(conn({ label: "me@cloud.nextcloud.example.org · 0f0f0f0f" })).title).toBe("Nextcloud");
   });
 
   it("says that calendars from the sign-in provider come from signing in (INT-017)", () => {
     const fromSignIn = conn({ provider: "oidc_caldav", providerName: "Acme ID calendar", viaSignIn: true, label: "erin@acme.test" });
-    expect(accountDisplay(fromSignIn)).toEqual({ title: "Acme ID calendar", subtitle: "erin@acme.test · connected when you sign in", mark: "Ac" });
+    expect(accountDisplay(fromSignIn)).toEqual({ title: "Acme ID calendar", subtitle: "erin@acme.test", via: "signIn", mark: "Ac" });
   });
 
   it("falls back to the host for other CalDAV servers", () => {
-    expect(accountDisplay(conn({ label: "host@localhost:5232 · 00000000" }))).toEqual({ title: "localhost:5232", subtitle: "host · CalDAV", mark: "Dv" });
+    expect(accountDisplay(conn({ label: "host@localhost:5232 · 00000000" }))).toEqual({ title: "localhost:5232", subtitle: "host", via: "caldav", mark: "Dv" });
   });
 
   it("titles a feed with its calendar name and keeps the host as subtitle", () => {
     const feed = conn({ provider: "ics_feed", providerName: "ICS feed (read-only)", label: "example.org · abcdef12", calendars: [cal({ name: "example.org (read-only feed)" })] });
-    expect(accountDisplay(feed)).toEqual({ title: "example.org (read-only feed)", subtitle: "example.org", mark: "" });
+    expect(accountDisplay(feed)).toEqual({ title: "example.org (read-only feed)", subtitle: "example.org", via: null, mark: "" });
   });
 
   it("uses the provider name for OAuth accounts", () => {
     expect(accountDisplay(conn({ provider: "google", providerName: "Google Calendar", label: "erin@gmail.com" }))).toEqual({
       title: "Google Calendar",
       subtitle: "erin@gmail.com",
+      via: null,
       mark: "G",
     });
   });
@@ -67,18 +68,11 @@ describe("calendarsSummary", () => {
   });
 });
 
-describe("plural", () => {
-  it("adds an s except for one", () => {
-    expect(plural(1, "calendar")).toBe("1 calendar");
-    expect(plural(3, "calendar")).toBe("3 calendars");
-  });
-});
-
 describe("connectionKind", () => {
   it("names how a connection is made, for the attention banner", () => {
-    expect(connectionKind(conn())).toBe("CalDAV");
+    expect(connectionKind(conn())).toBe("caldav");
     expect(connectionKind(conn({ provider: "ics_feed" }))).toBe("feed");
-    expect(connectionKind(conn({ viaSignIn: true }))).toBe("single sign-on");
+    expect(connectionKind(conn({ viaSignIn: true }))).toBe("signIn");
     expect(connectionKind(conn({ provider: "google" }))).toBe("account");
   });
 });

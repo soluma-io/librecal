@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
@@ -8,10 +9,12 @@ import { zoneClock } from "../display";
 const MINUTE_MS = 60_000;
 
 /**
- * "GMT+3 · 21:30 now" for the chosen zone. Rendered only after mount (the server and the
+ * "GMT+3 · 21:30 now" for the chosen zone, in the page's language. Rendered only after mount (the server and the
  * browser would disagree on the current minute) and refreshed every minute.
  */
 export function ZoneClock({ timeZone, hour12, className }: { timeZone: string; hour12: boolean; className?: string }) {
+  const t = useTranslations("settings.profile");
+  const locale = useLocale();
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
     const tick = () => setNow(new Date());
@@ -20,7 +23,8 @@ export function ZoneClock({ timeZone, hour12, className }: { timeZone: string; h
     return () => window.clearInterval(timer);
   }, []);
   if (!now) return null;
-  return <span className={className}>{zoneClock(timeZone, now, hour12)}</span>;
+  const clock = zoneClock(timeZone, now, hour12, locale);
+  return <span className={className}>{clock ? t("zoneNow", clock) : ""}</span>;
 }
 
 // Theme previews show the light and dark surfaces whatever the current theme is: the `light` and
@@ -56,15 +60,17 @@ function PlainPreview({ dark }: { dark?: boolean }) {
 }
 
 const THEME_TILES = [
-  { value: "system", label: "System", preview: <SystemPreview /> },
-  { value: "light", label: "Light", preview: <PlainPreview /> },
-  { value: "dark", label: "Dark", preview: <PlainPreview dark /> },
+  { value: "system", preview: <SystemPreview /> },
+  { value: "light", preview: <PlainPreview /> },
+  { value: "dark", preview: <PlainPreview dark /> },
 ] as const;
 
 /** System / Light / Dark tiles with mini previews (a radio group). */
 export function ThemeTiles({ value, onValueChange, labelledBy, invalid }: {
   value: string; onValueChange: (value: string) => void; labelledBy: string; invalid?: boolean;
 }) {
+  const t = useTranslations("settings.profile.theme");
+  const labels = { system: t("system"), light: t("light"), dark: t("dark") };
   return (
     <RadioGroupPrimitive.Root
       value={value}
@@ -80,7 +86,7 @@ export function ThemeTiles({ value, onValueChange, labelledBy, invalid }: {
           className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border p-1.5 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=checked]:border-foreground data-[state=checked]:font-semibold sm:p-2.5"
         >
           {tile.preview}
-          <span className="px-0.5">{tile.label}</span>
+          <span className="px-0.5">{labels[tile.value]}</span>
         </RadioGroupPrimitive.Item>
       ))}
     </RadioGroupPrimitive.Root>
