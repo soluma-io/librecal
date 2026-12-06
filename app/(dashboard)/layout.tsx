@@ -54,7 +54,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const panelProps = {
     sections,
     settings,
-    account: { name: user.name, email: user.email, isAdmin, username: profile?.username ?? null, appUrl: getEnv().APP_URL, helpUrl: userGuideUrl(pkg.version) },
+    account: { name: user.name, email: user.email, isAdmin, username: profile?.username ?? null, appUrl: getEnv().APP_URL, helpUrl: userGuideUrl(pkg.version, getEnv().SOURCE_URL) },
   };
 
   return (
