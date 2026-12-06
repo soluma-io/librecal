@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { FormField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -36,6 +37,8 @@ export function HostsPanel({
   roundRobin: boolean;
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
 }) {
+  const t = useTranslations("teams.hosts");
+  const tp = useTranslations("teams.priorities");
   const [picked, setHosts] = useState<HostForm[]>(initial);
   const [assignAll, setAssignAll] = useState(initialAssignAll);
   const [rrWindow, setRrWindow] = useState(windowDays);
@@ -61,30 +64,24 @@ export function HostsPanel({
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-medium">Hosts</h2>
+      <h2 className="font-medium">{t("title")}</h2>
       <p className="text-sm text-muted-foreground">
-        {roundRobin
-          ? "Each booking goes to one free host, balanced by weight over recent bookings; priority breaks ties. Fixed hosts attend every booking."
-          : "Every host attends; a time is offered only when all of them are free."}
+        {roundRobin ? t("introRoundRobin") : t("introCollective")}
       </p>
       {hosts.length === 0 && (
         <Alert variant="destructive">
-          <AlertDescription>
-            No hosts yet, so the booking page shows no times. Pick hosts below, or assign all team members, and save.
-          </AlertDescription>
+          <AlertDescription>{t("none")}</AlertDescription>
         </Alert>
       )}
-      <PayloadForm action={action} payload={{ hosts, roundRobinWindowDays: rrWindow, assignAll }} submitLabel="Save hosts">
+      <PayloadForm action={action} payload={{ hosts, roundRobinWindowDays: rrWindow, assignAll }} submitLabel={t("save")}>
         {(errors) => (
           <>
             <div className="flex items-start gap-3 rounded-lg border border-border bg-card p-3">
               <Switch id="assign-all" checked={assignAll} onCheckedChange={switchAssignAll} aria-describedby="assign-all-hint" />
               <div className="flex flex-col gap-0.5">
-                <Label htmlFor="assign-all">Assign all team members</Label>
+                <Label htmlFor="assign-all">{t("assignAll")}</Label>
                 <span id="assign-all-hint" className="text-[13px] text-muted-foreground">
-                  {roundRobin
-                    ? "Everyone in the team is in the pool, including people who join later."
-                    : "Everyone in the team hosts, including people who join later. A time is offered only when all of them are free, so it gets harder to find one as the team grows."}
+                  {roundRobin ? t("assignAllHintRoundRobin") : t("assignAllHintCollective")}
                 </span>
               </div>
             </div>
@@ -116,34 +113,34 @@ export function HostsPanel({
                             onCheckedChange={(v) => patch(m.userId, { isFixed: v === true })}
                           />
                           <FieldLabel htmlFor={`host-fixed-${m.userId}`} className="font-normal">
-                            Fixed
+                            {t("fixed")}
                           </FieldLabel>
                         </Field>
                         <Label className="font-normal">
-                          Weight
+                          {t("weight")}
                           <Input
                             type="number"
                             min={1}
                             max={1000}
                             className="w-20"
                             value={host.weight}
-                            aria-label={`Weight for ${m.name}`}
+                            aria-label={t("weightFor", { name: m.name })}
                             onChange={(e) => patch(m.userId, { weight: Number(e.target.value) || 1 })}
                           />
                         </Label>
                         <div className="flex items-center gap-2">
-                          <span>Priority</span>
+                          <span>{t("priority")}</span>
                           <Select
                             value={String(host.priority)}
                             onValueChange={(v) => patch(m.userId, { priority: Number(v) })}
                           >
-                            <SelectTrigger className="w-28" aria-label={`Priority for ${m.name}`}>
+                            <SelectTrigger className="w-28" aria-label={t("priorityFor", { name: m.name })}>
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              {PRIORITY_LABELS.map((label, value) => (
-                                <SelectItem key={label} value={String(value)}>
-                                  {label}
+                              {PRIORITY_LABELS.map((priority, value) => (
+                                <SelectItem key={priority} value={String(value)}>
+                                  {tp(priority)}
                                 </SelectItem>
                               ))}
                             </SelectContent>
@@ -157,7 +154,7 @@ export function HostsPanel({
             </ul>
             {errors.hosts && <p className="text-xs text-destructive">{errors.hosts}</p>}
             {roundRobin && (
-              <FormField label="Balance over the last (days)" htmlFor="rr-window" error={errors.roundRobinWindowDays}>
+              <FormField label={t("window")} htmlFor="rr-window" error={errors.roundRobinWindowDays}>
                 <Input
                   id="rr-window"
                   type="number"

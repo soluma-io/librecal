@@ -23,7 +23,21 @@ export function avatarStack(names: string[], max = 4): { shown: string[]; extra:
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-export const ROLE_LABELS: Record<TeamRole, string> = { owner: "Owner", admin: "Admin", member: "Member" };
+/** Message keys (namespace `teams`) of a role: its label in a chip, and its lower-case name in a menu. */
+export const ROLE_KEYS = {
+  owner: { label: "roles.owner", name: "roleNames.owner" },
+  admin: { label: "roles.admin", name: "roleNames.admin" },
+  member: { label: "roles.member", name: "roleNames.member" },
+} as const satisfies Record<TeamRole, { label: string; name: string }>;
+
+/** The "Hosts" cell of a team event type, as a message key and its values. */
+export function hostsSummary(input: { assignAll: boolean; hosts: { weight: number }[]; roundRobin: boolean }):
+  | { key: "types.hostsAll"; values?: undefined }
+  | { key: "types.hostCount" | "types.hostCountWeighted"; values: { count: number } } {
+  if (input.assignAll) return { key: "types.hostsAll" };
+  const weighted = input.roundRobin && input.hosts.some((h) => h.weight !== 100);
+  return { key: weighted ? "types.hostCountWeighted" : "types.hostCount", values: { count: input.hosts.length } };
+}
 
 /** The viewer's calendar day as UTC milliseconds [start, end). */
 export function todayWindow(now: number, timeZone: string): { start: number; end: number } {

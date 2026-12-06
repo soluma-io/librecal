@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { initials } from "../overview";
@@ -30,15 +31,16 @@ export function MembersTable({
   selfId: string;
   menu: (member: MemberRow) => ReactNode;
 }) {
+  const t = useTranslations("teams.members");
   const showFigures = members.some((m) => m.today !== undefined);
   return (
-    <section aria-label="Members">
+    <section aria-label={t("aria")}>
       <div aria-hidden className={cn(MEMBER_ROW, "hidden h-8 border-b border-border text-xs font-medium text-muted-foreground medium:grid")}>
         <span />
-        <span>Member</span>
-        <span>Role</span>
-        <span>{showFigures && "Today"}</span>
-        <span>{showFigures && "This week"}</span>
+        <span>{t("member")}</span>
+        <span>{t("role")}</span>
+        <span>{showFigures && t("today")}</span>
+        <span>{showFigures && t("thisWeek")}</span>
         <span />
       </div>
       <ul>
@@ -50,7 +52,7 @@ export function MembersTable({
             <span className="flex min-w-0 flex-col">
               <span className="truncate text-sm font-medium">
                 {m.name}
-                {m.userId === selfId && <span className="font-normal text-muted-foreground"> (you)</span>}
+                {m.userId === selfId && <span className="font-normal text-muted-foreground"> {t("you")}</span>}
               </span>
               <span className="truncate text-xs text-muted-foreground">{m.email}</span>
             </span>
@@ -59,8 +61,8 @@ export function MembersTable({
             </span>
             {m.today !== undefined && m.week !== undefined ? (
               <span className="col-span-3 col-start-2 row-start-2 flex gap-x-3 text-xs text-muted-foreground tabular-nums medium:contents medium:text-sm medium:text-foreground">
-                <span>{m.today} today</span>
-                <span>{m.week} this week</span>
+                <span>{t("todayCount", { count: m.today })}</span>
+                <span>{t("weekCount", { count: m.week })}</span>
               </span>
             ) : (
               <>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/page-header";
 import { ShellView } from "@/components/shell/shell-view";
 import { getDb } from "@/db/client";
@@ -18,7 +19,7 @@ import { eventTypeToForm } from "@/features/event-types/form-input";
 import { durationsOf } from "@/features/event-types/server/service";
 import { HostsPanel } from "@/features/teams/components/hosts-panel";
 import { ManagedPanel } from "@/features/teams/components/managed-panel";
-import { LOCKABLE_FIELDS, type LockableField, SCHEDULING_LABELS } from "@/features/teams/schemas";
+import { LOCKABLE_FIELDS, type LockableField } from "@/features/teams/schemas";
 import {
   deleteTeamEventTypeAction,
   saveHostsAction,
@@ -31,7 +32,10 @@ import { getTeam, listMembers } from "@/features/teams/server/service";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 
-export const metadata: Metadata = { title: "Edit team event type" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("teams.meta");
+  return { title: t("editEventType") };
+}
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
@@ -39,6 +43,8 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 export default async function TeamEventTypePage({ params, searchParams }: PageProps<"/teams/[id]/event-types/[eventTypeId]">) {
   const { id, eventTypeId } = await params;
   const query = await searchParams;
+  const t = await getTranslations("teams");
+  const ts = await getTranslations("eventTypes.sections");
   const user = await requireUser();
   const db = getDb();
   const team = await orNotFound(getTeam(db, user.id, id));
@@ -55,7 +61,7 @@ export default async function TeamEventTypePage({ params, searchParams }: PagePr
   });
 
   // A team event type opens on its hosts (or assignments): that is what it needs first.
-  const sections = editorSections({ team: true, isNew: false, managed });
+  const sections = editorSections({ team: true, isNew: false, managed }, (key) => ts(key));
   const landing = sections[1]!.key;
   const section = resolveSection(first(query.section), sections, landing);
   const basePath = `/teams/${id}/event-types/${eventTypeId}`;
@@ -73,7 +79,7 @@ export default async function TeamEventTypePage({ params, searchParams }: PagePr
         <PageHeader
           className="-mb-4"
           icon="teams"
-          title="Teams"
+          title={t("index.title")}
           crumbs={[{ label: team.name, href: `/teams/${id}` }, { label: et.title }]}
           status={<UnsavedStatus />}
           actions={
@@ -91,7 +97,7 @@ export default async function TeamEventTypePage({ params, searchParams }: PagePr
         />
         <SectionLayout nav={<SectionNav sections={sections} current={section} basePath={basePath} counts={{}} />}>
           <h2 className="sr-only">{et.title}</h2>
-          <p className="text-sm text-muted-foreground">{SCHEDULING_LABELS[et.schedulingType!]}</p>
+          <p className="text-sm text-muted-foreground">{t(`scheduling.${et.schedulingType ?? "collective"}`)}</p>
           <EventTypeFormView
             meetingServerName={getEnv().meetingServer?.name ?? null}
             initial={eventTypeToForm(et)}
