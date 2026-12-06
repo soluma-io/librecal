@@ -89,16 +89,16 @@ test("a German administrator finds Users, Sign-ups, an account's page and Brandi
   const tabs = page.getByRole("navigation", { name: de("admin", "branding.title") });
   await tabs.getByRole("link", { name: de("admin", "branding.tabs.theme") }).click();
   await expect(page.getByText(de("admin", "theme.surfacesDescription"))).toBeVisible();
-  await expect(page.getByLabel("Primär (hell)", { exact: true })).toBeVisible();
+  await expect(page.getByLabel(`${de("admin", "theme.colors.primary")} (hell)`, { exact: true })).toBeVisible();
   await expect(page.getByLabel("Hintergrund (dunkel)", { exact: true })).toBeVisible();
   await expect(page.getByLabel(de("admin", "theme.previewLight"))).toBeVisible();
   await expect(page.getByLabel(de("admin", "theme.previewDark"))).toBeVisible();
   await expect(page.getByText(/^Kontrast der Schaltfläche: \d+,\d:1/).first()).toBeVisible();
   await expectNoEnglish(page, [...NAMESPACES], fixtures);
   // The wrong-contrast refusal comes back in German too.
-  await page.getByLabel("Primär (hell)", { exact: true }).fill("#fafafa");
+  await page.getByLabel(`${de("admin", "theme.colors.primary")} (hell)`, { exact: true }).fill("#fafafa");
   await expect(page.getByText(/^Zu nah (an|am) /).first()).toBeVisible({ timeout: 30_000 });
-  await page.getByLabel("Primär (hell)", { exact: true }).fill("");
+  await page.getByLabel(`${de("admin", "theme.colors.primary")} (hell)`, { exact: true }).fill("");
   await expect(page.getByText(/^Zu nah (an|am) /)).toHaveCount(0, { timeout: 30_000 });
 
   await tabs.getByRole("link", { name: de("admin", "branding.tabs.emails") }).click();

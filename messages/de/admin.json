@@ -76,10 +76,10 @@
     "surfacesTitle": "Flächen",
     "surfacesDescription": "Hintergrund färbt die Seite; Fläche färbt Karten, Menüs und Dialoge; Seitenleiste färbt das Seitenpanel des Dashboards und sein Menü auf dem Smartphone (leer: die Farbe der Fläche). Rahmen, gedämpfte Bereiche und Nebentext ergeben sich daraus, getönt von der neutralen Basis.",
     "colorsTitle": "Farben",
-    "colorsDescription": "Primär färbt Schaltflächen und Fokusrahmen; Akzent färbt Abzeichen, Links und Fortschritt. Die Markenfarben von Teams und Einbettungen haben auf ihren Buchungsseiten weiterhin Vorrang.",
+    "colorsDescription": "Primärfarbe färbt Schaltflächen und Fokusrahmen; Hervorhebung färbt Abzeichen, Links und Fortschritt. Die Markenfarben von Teams und Einbettungen haben auf ihren Buchungsseiten weiterhin Vorrang.",
     "colors": {
-      "primary": "Primär",
-      "highlight": "Akzent",
+      "primary": "Primärfarbe",
+      "highlight": "Hervorhebung",
       "background": "Hintergrund",
       "surface": "Fläche",
       "sidebar": "Seitenleiste"
@@ -109,7 +109,7 @@
     },
     "previewLight": "Vorschau hell",
     "previewDark": "Vorschau dunkel",
-    "previewHome": "Start",
+    "previewHome": "Übersicht",
     "previewBookings": "Buchungen",
     "previewBook": "Termin buchen",
     "previewLink": "Ein Link",
