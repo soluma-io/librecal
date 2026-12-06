@@ -16,7 +16,7 @@ import { enqueue } from "@/lib/jobs/enqueue";
 import { sealEmail } from "@/lib/jobs/queues";
 import { tokenMatches } from "@/lib/ids";
 import { verifyCaptcha } from "@/lib/security/captcha";
-import type { Locale } from "@/lib/i18n/config";
+import { FALLBACK_LOCALE, type Locale } from "@/lib/i18n/config";
 import { translator } from "@/lib/i18n/translator";
 import { LocationChoiceError, resolveLocation } from "../location";
 import { cancelBookingSchema, type CreateBookingPayload, createBookingSchema, holdSchema, sendBookerCodeSchema } from "../schemas";
@@ -108,6 +108,15 @@ function validateAnswers(questions: Parameters<typeof answersSchema>[0], raw: un
 const CODE_ERROR = "That code is not right or has expired.";
 
 /** Sends the booker a six-digit code for an event type that verifies email addresses (EVT-022). */
+/** The request locale; outside a request (jobs, scripts) there is none, so the default applies. */
+async function requestLocale(): Promise<Locale> {
+  try {
+    return (await getLocale()) as Locale;
+  } catch {
+    return FALLBACK_LOCALE;
+  }
+}
+
 export async function sendBookerCodeAction(raw: unknown): Promise<PublicResult> {
   if (await overLimit("bookerCodeIp", clientIp(await headers()))) return TOO_MANY;
   const parsed = sendBookerCodeSchema.safeParse(raw);
@@ -122,7 +131,7 @@ export async function sendBookerCodeAction(raw: unknown): Promise<PublicResult> 
   const { code } = await sendBookerCode(target.db, { eventTypeId: eventType.id, email, now: Date.now() });
   const path = await bookingPagePath(target.db, eventType.id, target.host.id);
   const env = getEnv();
-  const t = translator((await getLocale()) as Locale, "email");
+  const t = translator(await requestLocale(), "email");
   await enqueue(
     "emailSend",
     sealEmail(cipherFromEnv(env), {

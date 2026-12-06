@@ -275,6 +275,8 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
             ics: { method: "CANCEL" as const, content: bookingIcs(event.details, "CANCEL", appUrl, now) },
             cancelledBy: "system" as const,
             handedOverTo: event.details.host.name,
+            // English fallback for readers that predate handedOverTo; the template prefers handedOverTo.
+            reason: `Handed over to ${event.details.host.name}.`,
           },
         };
       case "cancelled":
