@@ -1,6 +1,7 @@
 "use server";
 
 import { eq, sql } from "drizzle-orm";
+import { getLocale } from "next-intl/server";
 import { headers } from "next/headers";
 import { fromDrizzle } from "pg-boss";
 import { getDb, type Tx } from "@/db/client";
@@ -15,6 +16,8 @@ import { enqueue } from "@/lib/jobs/enqueue";
 import { sealEmail } from "@/lib/jobs/queues";
 import { tokenMatches } from "@/lib/ids";
 import { verifyCaptcha } from "@/lib/security/captcha";
+import type { Locale } from "@/lib/i18n/config";
+import { translator } from "@/lib/i18n/translator";
 import { LocationChoiceError, resolveLocation } from "../location";
 import { cancelBookingSchema, type CreateBookingPayload, createBookingSchema, holdSchema, sendBookerCodeSchema } from "../schemas";
 import { emailAllowed } from "../email-domains";
@@ -119,14 +122,15 @@ export async function sendBookerCodeAction(raw: unknown): Promise<PublicResult> 
   const { code } = await sendBookerCode(target.db, { eventTypeId: eventType.id, email, now: Date.now() });
   const path = await bookingPagePath(target.db, eventType.id, target.host.id);
   const env = getEnv();
+  const t = translator((await getLocale()) as Locale, "email");
   await enqueue(
     "emailSend",
     sealEmail(cipherFromEnv(env), {
       to: email,
       template: "workflow",
       props: {
-        subject: `Your booking code: ${code}`,
-        body: `Your booking code is ${code}. It is valid for 10 minutes. If you didn't ask for it, you can ignore this email.`,
+        subject: t("bookerCode.subject", { code }),
+        body: t("bookerCode.body", { code }),
         bookingUrl: `${env.APP_URL}${path ?? ""}`,
       },
     }),

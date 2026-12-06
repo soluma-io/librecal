@@ -211,7 +211,7 @@ function build(input: EmailTemplateInput, b: EmailBranding, locale: Locale): { s
         element: (
           <Layout branding={b} locale={locale} preview={subject} heading={t("cancelled.heading")} footer={BOOKING_FOOTER}>
             <BookingDetails t={t} props={p} />
-            <Text style={styles.text}>{p.reason ? t("cancelled.byWithReason", { by, reason: p.reason }) : t("cancelled.by", { by })}</Text>
+            <Text style={styles.text}>{p.handedOverTo ? t("reassigned.handedOverTo", { name: p.handedOverTo }) : p.reason ? t("cancelled.byWithReason", { by, reason: p.reason }) : t("cancelled.by", { by })}</Text>
             {p.rebookUrl ? (
               <Button href={p.rebookUrl} style={button}>
                 {t("cancelled.cta")}

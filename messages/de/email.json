@@ -63,6 +63,13 @@
     "byWithReason": "Abgesagt von {by}. Grund: {reason}",
     "cta": "Neuen Termin wählen"
   },
+  "reassigned": {
+    "handedOverTo": "Übergeben an {name}."
+  },
+  "bookerCode": {
+    "subject": "Ihr Buchungscode: {code}",
+    "body": "Ihr Buchungscode lautet {code}. Er ist 10 Minuten gültig. Wenn Sie ihn nicht angefordert haben, können Sie diese E-Mail ignorieren."
+  },
   "requested": {
     "subjectHost": "Neue Buchungsanfrage",
     "subjectAttendee": "Buchung angefragt",

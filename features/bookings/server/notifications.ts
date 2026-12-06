@@ -274,7 +274,7 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
             ...view,
             ics: { method: "CANCEL" as const, content: bookingIcs(event.details, "CANCEL", appUrl, now) },
             cancelledBy: "system" as const,
-            reason: `Handed over to ${event.details.host.name}.`,
+            handedOverTo: event.details.host.name,
           },
         };
       case "cancelled":

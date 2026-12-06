@@ -63,6 +63,13 @@
     "byWithReason": "Cancelled by {by}. Reason: {reason}",
     "cta": "Pick a new time"
   },
+  "reassigned": {
+    "handedOverTo": "Handed over to {name}."
+  },
+  "bookerCode": {
+    "subject": "Your booking code: {code}",
+    "body": "Your booking code is {code}. It is valid for 10 minutes. If you didn't ask for it, you can ignore this email."
+  },
   "requested": {
     "subjectHost": "New booking request",
     "subjectAttendee": "Booking requested",

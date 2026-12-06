@@ -296,7 +296,7 @@ describe("reassigned_away (TEAM-011)", () => {
     expect(emailContent.safeParse(emails[0]).success).toBe(true);
     expect(emails[0].template).toBe("booking-cancelled");
     const props = emails[0].template === "booking-cancelled" ? emails[0].props : null;
-    expect(props).toMatchObject({ audience: "host", cancelledBy: "system", reason: "Handed over to Ada.", timeZone: "Europe/Berlin", hour12: false });
+    expect(props).toMatchObject({ audience: "host", cancelledBy: "system", handedOverTo: "Ada", timeZone: "Europe/Berlin", hour12: false });
     expect(props!.ics!.method).toBe("CANCEL");
     expect(props!.ics!.content).toContain("UID:ICAL1@cal.example.com");
     expect(props!.ics!.content).toContain("METHOD:CANCEL");

@@ -108,6 +108,8 @@ export const emailContent = z.discriminatedUnion("template", [
       ics: calendarPart.optional(),
       cancelledBy: z.enum(["attendee", "host", "system"]),
       reason: z.string().max(1000).optional(),
+      /** A handed-over booking: the new host's name; the template words it in the recipient's language. Older jobs carry `reason` instead. */
+      handedOverTo: z.string().max(200).optional(),
       /** Set when the host asks the attendee to pick a new time. */
       rebookUrl: url.optional(),
     }),
