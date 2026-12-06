@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db/client";
 import { BookingPageView } from "@/features/bookings/components/booking-page";
@@ -11,7 +12,7 @@ async function load(params: PageProps<"/team/[team]/[slug]">["params"]) {
 
 export async function generateMetadata({ params }: PageProps<"/team/[team]/[slug]">): Promise<Metadata> {
   const target = await load(params);
-  return { title: target ? `${target.eventType.title} · ${target.displayName}` : "Not found", referrer: "no-referrer" };
+  return { title: target ? `${target.eventType.title} · ${target.displayName}` : (await getTranslations("booking.meta"))("notFound"), referrer: "no-referrer" };
 }
 
 /** A team's collective or round-robin booking page (TEAM-001/004/005). */

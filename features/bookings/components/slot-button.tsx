@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { type FormatPrefs, formatTime } from "@/lib/format";
@@ -16,7 +17,8 @@ type Props = {
 
 /** One bookable time, named by its start time (E2E and screen readers rely on the name). */
 export function SlotButton({ slot, prefs, seated, compact, className, onChoose }: Props) {
-  const seats = seated && slot.seats !== undefined ? `${slot.seats} ${slot.seats === 1 ? "seat" : "seats"} left` : null;
+  const t = useTranslations("booking");
+  const seats = seated && slot.seats !== undefined ? t("slot.seatsLeft", { count: slot.seats }) : null;
   return (
     <Button
       type="button"

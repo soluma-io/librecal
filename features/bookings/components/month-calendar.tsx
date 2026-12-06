@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,8 @@ type Props = {
  */
 export function MonthCalendar(props: Props) {
   const { month, prefs, byDate, selectedDate, today } = props;
+  const t = useTranslations("booking");
+  const common = useTranslations("common");
   const locale = prefs.locale;
   const days = monthDays(month);
   const leading = (weekdayOf(days[0]) - props.weekStart + 7) % 7;
@@ -91,7 +94,7 @@ export function MonthCalendar(props: Props) {
     // Side by side once the panel (not the window) is wide enough; see BookingWidget.
     <div className={cn("grid gap-4 @max-2xl/booker:gap-3 @xl/panel:gap-6", !props.stacked && "@xl/panel:grid-cols-[minmax(0,1fr)_220px]")}>
       <section
-        aria-label="Choose a date"
+        aria-label={t("calendar.chooseDate")}
         aria-busy={props.busy}
         className="min-w-0 @max-2xl/booker:border-b @max-2xl/booker:border-border @max-2xl/booker:px-4 @max-2xl/booker:py-3"
       >
@@ -104,7 +107,7 @@ export function MonthCalendar(props: Props) {
               type="button"
               variant="ghost"
               size="icon-bar"
-              aria-label="Previous month"
+              aria-label={t("calendar.previousMonth")}
               disabled={!canGoBack}
               onClick={() => props.onChangeMonth(-1)}
             >
@@ -114,7 +117,7 @@ export function MonthCalendar(props: Props) {
               type="button"
               variant="ghost"
               size="icon-bar"
-              aria-label="Next month"
+              aria-label={t("calendar.nextMonth")}
               onClick={() => props.onChangeMonth(1)}
             >
               <ChevronRight className="size-4" aria-hidden />
@@ -133,7 +136,7 @@ export function MonthCalendar(props: Props) {
           ref={stripRef}
           className="mt-1.5 grid grid-cols-7 content-start gap-1.5 @2xl/booker:min-h-[294px] @max-2xl/booker:mt-0 @max-2xl/booker:flex @max-2xl/booker:snap-x @max-2xl/booker:gap-2 @max-2xl/booker:overflow-x-auto @max-2xl/booker:pb-1"
           role="group"
-          aria-label="Days"
+          aria-label={t("calendar.days")}
         >
           {Array.from({ length: leading }, (_, i) => (
             <div key={`pad-${i}`} className="@max-2xl/booker:hidden" />
@@ -151,7 +154,7 @@ export function MonthCalendar(props: Props) {
                 variant={selected ? "default" : "ghost"}
                 disabled={!available}
                 aria-pressed={selected}
-                aria-label={`${label}${available ? "" : ", no times available"}`}
+                aria-label={available ? t("calendar.day", { date: label }) : t("calendar.dayEmpty", { date: label })}
                 onClick={() => {
                   revealPending.current = true;
                   props.onSelectDate(key, true);
@@ -177,7 +180,7 @@ export function MonthCalendar(props: Props) {
         </div>
         {props.loading && (
           <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
-            <Spinner /> Loading…
+            <Spinner /> {common("loading")}
           </p>
         )}
         {props.loadError && (
@@ -186,10 +189,10 @@ export function MonthCalendar(props: Props) {
           </Alert>
         )}
         {!props.loading && !props.loadError && props.empty && (
-          <p className="mt-3 text-sm text-muted-foreground">No times available this month. Try the next month.</p>
+          <p className="mt-3 text-sm text-muted-foreground">{t("calendar.emptyMonth")}</p>
         )}
       </section>
-      <section ref={timesRef} aria-label="Choose a time" className="scroll-mt-4 @max-2xl/booker:px-4 @max-2xl/booker:pb-4">
+      <section ref={timesRef} aria-label={t("calendar.chooseTime")} className="scroll-mt-4 @max-2xl/booker:px-4 @max-2xl/booker:pb-4">
         {selectedDate ? (
           <>
             {/* In the strip the chosen day is the dark card above, so its name is only spoken. */}

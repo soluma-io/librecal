@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { getInstanceSettings } from "@/features/instance/server/service";
 import { getEnv } from "@/lib/env";
 
-export const metadata: Metadata = { title: "About" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("booking.meta"))("about") };
+}
 
 /**
  * Always-available source offer (AGPL-3.0 §13, ADR-0001), whatever the footer settings are.
  */
 export default async function AboutPage() {
-  const settings = await getInstanceSettings(getDb());
+  const [settings, t] = await Promise.all([getInstanceSettings(getDb()), getTranslations("booking")]);
   const sourceUrl = getEnv().SOURCE_URL;
   return (
     <main className="flex flex-1 flex-col items-center justify-center bg-muted px-4 py-12">
@@ -17,12 +20,15 @@ export default async function AboutPage() {
       <h1 data-type-exception className="text-xl font-semibold">{settings.appName}</h1>
       <p className="text-muted-foreground">{settings.description}</p>
       <p>
-        {settings.appName} runs on LibreCal, free software based on OpenCalendar and licensed under the GNU Affero
-        General Public License v3.0. You can get the source code of the software running this service at{" "}
-        <a href={sourceUrl} className="text-foreground underline underline-offset-4" rel="noopener">
-          {sourceUrl}
-        </a>
-        .
+        {t.rich("about.source", {
+          appName: settings.appName,
+          url: sourceUrl,
+          link: (chunks) => (
+            <a href={sourceUrl} className="text-foreground underline underline-offset-4" rel="noopener">
+              {chunks}
+            </a>
+          ),
+        })}
       </p>
       </div>
     </main>

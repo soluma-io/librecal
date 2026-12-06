@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronDown, Globe } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +17,7 @@ export function ZoneSummary({ zone, hour12, open, onToggle, className }: {
   onToggle: () => void;
   className?: string;
 }) {
+  const t = useTranslations("booking");
   return (
     <button
       type="button"
@@ -26,7 +28,7 @@ export function ZoneSummary({ zone, hour12, open, onToggle, className }: {
     >
       <Globe className="size-4 shrink-0" aria-hidden />
       <span className="min-w-0 truncate">
-        {zone.replaceAll("_", " ")} · {hour12 ? "12h" : "24h"}
+        {zone.replaceAll("_", " ")} · {hour12 ? t("prefs.h12") : t("prefs.h24")}
       </span>
       <ChevronDown className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")} aria-hidden />
     </button>
@@ -57,6 +59,7 @@ type Props = {
  */
 export function BookerPreferences(props: Props) {
   const { hour12, open, summary } = props;
+  const t = useTranslations("booking");
   return (
     <div
       className={cn(
@@ -76,7 +79,7 @@ export function BookerPreferences(props: Props) {
       >
         {props.lockTimeZone ? (
           <p className="flex items-center gap-1 text-sm">
-            <Globe className="size-4" aria-hidden /> Times in {props.lockTimeZone.replaceAll("_", " ")}
+            <Globe className="size-4" aria-hidden /> {t("prefs.timesIn", { zone: props.lockTimeZone.replaceAll("_", " ") })}
           </p>
         ) : (
           <div
@@ -88,7 +91,7 @@ export function BookerPreferences(props: Props) {
             )}
           >
             <Label htmlFor="tz" className="gap-1">
-              <Globe className="size-4" aria-hidden /> Time zone
+              <Globe className="size-4" aria-hidden /> {t("prefs.timeZone")}
             </Label>
             <Input
               id="tz"
@@ -108,7 +111,7 @@ export function BookerPreferences(props: Props) {
             </datalist>
           </div>
         )}
-        <div role="group" aria-label="Clock format" className="flex">
+        <div role="group" aria-label={t("prefs.clockFormat")} className="flex">
           <Button
             type="button"
             size="sm"
@@ -117,7 +120,7 @@ export function BookerPreferences(props: Props) {
             className="rounded-r-none"
             onClick={() => props.onHour12(true)}
           >
-            12h
+            {t("prefs.h12")}
           </Button>
           <Button
             type="button"
@@ -127,7 +130,7 @@ export function BookerPreferences(props: Props) {
             className="rounded-l-none"
             onClick={() => props.onHour12(false)}
           >
-            24h
+            {t("prefs.h24")}
           </Button>
         </div>
       </div>
