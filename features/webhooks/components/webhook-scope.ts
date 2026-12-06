@@ -1,3 +1,4 @@
+import type { Say } from "../overview";
 import {
   createWebhookAction,
   deleteWebhookAction,
@@ -46,7 +47,7 @@ export function scopeActions(scope: WebhookScopeView) {
 }
 
 /** What a hook covers, as the list and the sheet word it. */
-export function scopeLabel(scope: WebhookScopeView, hook: { eventTypeTitle: string | null }): string {
-  if (scope.kind === "team") return "All team event types";
-  return hook.eventTypeTitle ?? "All my event types";
+export function scopeLabel(scope: WebhookScopeView, hook: { eventTypeTitle: string | null }, say: Say): string {
+  if (scope.kind === "team") return say("scopeTeam");
+  return hook.eventTypeTitle ?? say("scopeMine");
 }

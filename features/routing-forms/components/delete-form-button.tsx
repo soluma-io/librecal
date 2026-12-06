@@ -1,6 +1,7 @@
 "use client";
 
 import { Copy, Download, Inbox, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { RowMenu, TopBarMenu } from "@/components/overflow-menu";
@@ -15,23 +16,25 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import { deleteRoutingFormAction } from "../server/actions";
 import { AcceptingMenuItem } from "./accepting-switch";
 
 /** Deletes a routing form and its responses after a confirmation (the action redirects to the list). */
 function DeleteFormDialog({ formId, name, open, onOpenChange }: { formId: string; name: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const t = useTranslations("routingForms.menu");
   const [pending, startTransition] = useTransition();
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete “{name}”?</AlertDialogTitle>
-          <AlertDialogDescription>The form and all of its responses are deleted. Its public link stops working.</AlertDialogDescription>
+          <AlertDialogTitle>{t("deleteTitle", { name })}</AlertDialogTitle>
+          <AlertDialogDescription>{t("deleteBody")}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
           <AlertDialogAction variant="destructive" disabled={pending} onClick={() => startTransition(() => deleteRoutingFormAction(formId))}>
-            Delete form
+            {t("deleteForm")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -43,27 +46,29 @@ const csvHref = (formId: string) => `/api/routing-forms/${formId}/responses`;
 
 /** The form page's top bar ⋮: Download CSV, Accepting responses, Delete form. */
 export function FormActionsMenu({ formId, name, accepting }: { formId: string; name: string; accepting: boolean }) {
+  const t = useTranslations("routingForms.menu");
+  const serverText = useServerText();
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
     <>
       {error && (
         <p role="alert" className="text-xs text-destructive">
-          {error}
+          {serverText(error)}
         </p>
       )}
       <TopBarMenu>
         <DropdownMenuItem asChild>
           <a href={csvHref(formId)} download>
             <Download aria-hidden />
-            Download CSV
+            {t("downloadCsv")}
           </a>
         </DropdownMenuItem>
         <AcceptingMenuItem formId={formId} accepting={accepting} onError={setError} />
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
           <Trash2 aria-hidden />
-          Delete form
+          {t("deleteForm")}
         </DropdownMenuItem>
       </TopBarMenu>
       <DeleteFormDialog formId={formId} name={name} open={confirming} onOpenChange={setConfirming} />
@@ -73,6 +78,7 @@ export function FormActionsMenu({ formId, name, accepting }: { formId: string; n
 
 /** A list row's ⋮: responses, copy link, Download CSV, Delete form. */
 export function FormRowMenu({ formId, name, url }: { formId: string; name: string; url: string }) {
+  const t = useTranslations("routingForms.menu");
   const [confirming, setConfirming] = useState(false);
   return (
     <>
@@ -80,7 +86,7 @@ export function FormRowMenu({ formId, name, url }: { formId: string; name: strin
         <DropdownMenuItem asChild>
           <Link href={`/routing-forms/${formId}?tab=responses`}>
             <Inbox aria-hidden />
-            Responses
+            {t("responses")}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem
@@ -93,18 +99,18 @@ export function FormRowMenu({ formId, name, url }: { formId: string; name: strin
           }}
         >
           <Copy aria-hidden />
-          Copy link
+          {t("copyLink")}
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <a href={csvHref(formId)} download>
             <Download aria-hidden />
-            Download CSV
+            {t("downloadCsv")}
           </a>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
           <Trash2 aria-hidden />
-          Delete form
+          {t("deleteForm")}
         </DropdownMenuItem>
       </RowMenu>
       <DeleteFormDialog formId={formId} name={name} open={confirming} onOpenChange={setConfirming} />

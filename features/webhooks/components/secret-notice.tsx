@@ -1,10 +1,12 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
 /** Shows a freshly generated signing secret once, with a copy button. */
 export function SecretNotice({ secret }: { secret: string }) {
+  const t = useTranslations("automation.webhooks.secret");
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -16,12 +18,12 @@ export function SecretNotice({ secret }: { secret: string }) {
   };
   return (
     <div className="flex flex-col gap-2 rounded-md border border-border bg-accent p-3">
-      <p className="text-sm font-medium">Signing secret (shown once)</p>
-      <code className="break-all rounded bg-card px-2 py-1 text-xs" aria-label="Signing secret">
+      <p className="text-sm font-medium">{t("heading")}</p>
+      <code className="break-all rounded bg-card px-2 py-1 text-xs" aria-label={t("label")}>
         {secret}
       </code>
       <Button type="button" variant="outline" size="sm" className="self-start" onClick={copy}>
-        {copied ? "Copied" : "Copy secret"}
+        {copied ? t("copied") : t("copy")}
       </Button>
     </div>
   );

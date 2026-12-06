@@ -1,8 +1,10 @@
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { type DeliveryFacts, webhookHealth } from "../overview";
 import type { WebhookSummary } from "../server/scoped";
-import { lastText, triggerNames } from "./list-text";
+import { lastText, triggerList } from "./list-text";
+import { triggerNames } from "./trigger-text";
 import { ActiveSwitch } from "./webhook-controls";
 import { scopeActions, scopeLabel, type WebhookScopeView } from "./webhook-scope";
 
@@ -14,7 +16,7 @@ const GRID = "grid grid-cols-[minmax(0,1fr)_40px] items-center gap-x-3 px-2 medi
  * delivery and the Active switch. A row opens the hook's sheet by its link; the switch is the only
  * control on it.
  */
-export function WebhookList({
+export async function WebhookList({
   hooks,
   latestByWebhook,
   now,
@@ -32,9 +34,12 @@ export function WebhookList({
   emptyText: string;
 }) {
   if (hooks.length === 0) return <p className="text-sm text-muted-foreground">{emptyText}</p>;
+  const t = await getTranslations("automation.webhooks");
+  const say = await getTranslations("automation.webhooks.text");
+  const short = triggerNames(t, "triggerShort");
   const actions = scopeActions(scope);
   return (
-    <ul aria-label="Webhooks" className="flex flex-col">
+    <ul aria-label={t("list.label")} className="flex flex-col">
       {hooks.map((hook) => {
         const latest = latestByWebhook[hook.id] ?? [];
         const failing = webhookHealth(hook.active, latest) === "failing";
@@ -47,12 +52,12 @@ export function WebhookList({
               className="flex min-w-0 flex-col after:absolute after:inset-0"
             >
               <span className="truncate font-medium">{hook.url.replace(/^https?:\/\//, "")}</span>
-              <span className="truncate text-xs text-muted-foreground">{scopeLabel(scope, hook)}</span>
+              <span className="truncate text-xs text-muted-foreground">{scopeLabel(scope, hook, say)}</span>
             </Link>
-            <span className="truncate text-muted-foreground max-medium:hidden" title={triggerNames(hook.triggers)}>
-              {triggerNames(hook.triggers)}
+            <span className="truncate text-muted-foreground max-medium:hidden" title={triggerList(hook.triggers, short)}>
+              {triggerList(hook.triggers, short)}
             </span>
-            <span className={cn("truncate tabular-nums max-medium:hidden", failing ? "text-attention" : "text-muted-foreground")}>{lastText(latest, now)}</span>
+            <span className={cn("truncate tabular-nums max-medium:hidden", failing ? "text-attention" : "text-muted-foreground")}>{lastText(latest, now, say)}</span>
             <span className="relative z-10 flex justify-end">
               <ActiveSwitch url={hook.url} active={hook.active} action={actions.setActive(hook.id)} />
             </span>

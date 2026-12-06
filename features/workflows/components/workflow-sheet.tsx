@@ -1,6 +1,7 @@
 "use client";
 
 import { Workflow as WorkflowIcon } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useActionState, useState, useTransition } from "react";
 import { FormField } from "@/components/form-field";
@@ -18,6 +19,7 @@ import {
   toggleWorkflowAction,
 } from "@/features/event-types/server/extras-actions";
 import { type ActionState, idle } from "@/lib/actions";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import { submitWithoutReset } from "@/lib/submit-without-reset";
 import {
   DEFAULT_REMINDER,
@@ -47,6 +49,8 @@ const FORM_ID = "workflow-form";
 function WorkflowFields({ scope, initial, id, onDone }: {
   scope: WorkflowScope; initial: WorkflowFormInput; id: string | null; onDone: () => void;
 }) {
+  const t = useTranslations("automation.workflows.sheet");
+  const serverText = useServerText();
   const [form, setForm] = useState(initial);
   const [state, action] = useActionState<ActionState, FormData>(async (prev, data) => {
     const result = await workflowActions(scope).save(scope.id, id, prev, data);
@@ -54,13 +58,13 @@ function WorkflowFields({ scope, initial, id, onDone }: {
     return result;
   }, idle);
   const set = (patch: Partial<WorkflowFormInput>) => setForm((f) => ({ ...f, ...patch }));
-  const errors = state.fieldErrors ?? {};
+  const errors = Object.fromEntries(Object.entries(state.fieldErrors ?? {}).map(([key, message]) => [key, serverText(message)]));
   const prefix = id ?? "new";
 
   return (
     <form id={FORM_ID} action={action} onSubmit={submitWithoutReset(action)} className="flex flex-col gap-3">
       <input type="hidden" name="payload" value={JSON.stringify(form)} />
-      <FormField label="Name" htmlFor={`wf-name-${prefix}`} error={errors.name}>
+      <FormField label={t("name")} htmlFor={`wf-name-${prefix}`} error={errors.name}>
         <Input
           id={`wf-name-${prefix}`}
           value={form.name}
@@ -68,15 +72,15 @@ function WorkflowFields({ scope, initial, id, onDone }: {
           onChange={(e) => set({ name: e.target.value })}
         />
       </FormField>
-      <FormField label="When" htmlFor={`wf-trigger-${prefix}`}>
+      <FormField label={t("when")} htmlFor={`wf-trigger-${prefix}`}>
         <Select value={form.trigger} onValueChange={(v) => set({ trigger: v as WorkflowFormInput["trigger"] })}>
           <SelectTrigger id={`wf-trigger-${prefix}`} className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {WORKFLOW_TRIGGERS.map((t) => (
-              <SelectItem key={t} value={t}>
-                {TRIGGER_LABELS[t]}
+            {WORKFLOW_TRIGGERS.map((trigger) => (
+              <SelectItem key={trigger} value={trigger}>
+                {serverText(TRIGGER_LABELS[trigger])}
               </SelectItem>
             ))}
           </SelectContent>
@@ -84,7 +88,7 @@ function WorkflowFields({ scope, initial, id, onDone }: {
       </FormField>
       {isTimed(form.trigger) && (
         <FormField
-          label={form.trigger === "before_start" ? "Minutes before" : "Minutes after"}
+          label={form.trigger === "before_start" ? t("minutesBefore") : t("minutesAfter")}
           htmlFor={`wf-offset-${prefix}`}
           error={errors.offsetMinutes}
         >
@@ -98,7 +102,7 @@ function WorkflowFields({ scope, initial, id, onDone }: {
           />
         </FormField>
       )}
-      <FormField label="Send to" htmlFor={`wf-recipient-${prefix}`}>
+      <FormField label={t("sendTo")} htmlFor={`wf-recipient-${prefix}`}>
         <Select value={form.recipient} onValueChange={(v) => set({ recipient: v as WorkflowFormInput["recipient"] })}>
           <SelectTrigger id={`wf-recipient-${prefix}`} className="w-full">
             <SelectValue />
@@ -106,14 +110,14 @@ function WorkflowFields({ scope, initial, id, onDone }: {
           <SelectContent>
             {WORKFLOW_RECIPIENTS.map((r) => (
               <SelectItem key={r} value={r}>
-                {RECIPIENT_LABELS[r]}
+                {serverText(RECIPIENT_LABELS[r])}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </FormField>
       {form.recipient === "address" && (
-        <FormField label="Email address" htmlFor={`wf-address-${prefix}`} error={errors.address}>
+        <FormField label={t("address")} htmlFor={`wf-address-${prefix}`} error={errors.address}>
           <Input
             id={`wf-address-${prefix}`}
             type="email"
@@ -122,7 +126,7 @@ function WorkflowFields({ scope, initial, id, onDone }: {
           />
         </FormField>
       )}
-      <FormField label="Subject" htmlFor={`wf-subject-${prefix}`} error={errors.subject}>
+      <FormField label={t("subject")} htmlFor={`wf-subject-${prefix}`} error={errors.subject}>
         <Input
           id={`wf-subject-${prefix}`}
           value={form.subject}
@@ -131,9 +135,9 @@ function WorkflowFields({ scope, initial, id, onDone }: {
         />
       </FormField>
       <FormField
-        label="Message"
+        label={t("message")}
         htmlFor={`wf-body-${prefix}`}
-        hint={`Variables: ${TEMPLATE_VARIABLES.join(" ")}`}
+        hint={t("variables", { variables: TEMPLATE_VARIABLES.join(" ") })}
         error={errors.body}
       >
         <Textarea
@@ -146,7 +150,7 @@ function WorkflowFields({ scope, initial, id, onDone }: {
       </FormField>
       {state.status === "error" && (
         <Alert variant="destructive">
-          <AlertDescription>{state.message}</AlertDescription>
+          <AlertDescription>{serverText(state.message)}</AlertDescription>
         </Alert>
       )}
     </form>
@@ -160,17 +164,19 @@ function WorkflowFields({ scope, initial, id, onDone }: {
 export function WorkflowSheet({ scope, workflow, closeHref }: {
   scope: WorkflowScope; workflow: WorkflowItem | null; closeHref: string;
 }) {
+  const t = useTranslations("automation.workflows.sheet");
+  const serverText = useServerText();
   const router = useRouter();
   const [deleting, startDelete] = useTransition();
   const close = () => router.replace(closeHref, { scroll: false });
   return (
     <ShellSheet
       icon={WorkflowIcon}
-      title={workflow?.name ?? "New workflow"}
+      title={workflow?.name ?? t("newTitle")}
       closeHref={closeHref}
       footer={{
         menu: workflow && (
-          <TopBarMenu label="More actions for this workflow">
+          <TopBarMenu label={t("moreActions")}>
             <DropdownMenuItem
               variant="destructive"
               disabled={deleting}
@@ -181,18 +187,18 @@ export function WorkflowSheet({ scope, workflow, closeHref }: {
                 })
               }
             >
-              Delete
+              {t("delete")}
             </DropdownMenuItem>
           </TopBarMenu>
         ),
-        action: <SheetAction form={FORM_ID}>Save workflow</SheetAction>,
+        action: <SheetAction form={FORM_ID}>{t("save")}</SheetAction>,
       }}
     >
       <WorkflowFields
         key={workflow?.id ?? "new"}
         scope={scope}
         id={workflow?.id ?? null}
-        initial={workflow ?? { ...DEFAULT_REMINDER, name: "New workflow" }}
+        initial={workflow ?? { ...DEFAULT_REMINDER, name: t("newTitle"), subject: serverText(DEFAULT_REMINDER.subject), body: serverText(DEFAULT_REMINDER.body) }}
         onDone={close}
       />
     </ShellSheet>

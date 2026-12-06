@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useActionState, useMemo, useState } from "react";
 import { FormField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -7,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { RoutingAction } from "@/db/schema/routing";
 import { type ActionState, idle } from "@/lib/actions";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import { submitWithoutReset } from "@/lib/submit-without-reset";
 import type { RoutingFormInput } from "../schemas";
 import type { EventTypeOption } from "../server/service";
@@ -45,13 +47,15 @@ const resetEventTypes = (action: RoutingAction): RoutingAction =>
 
 /** Routing form builder (RTE-001…003): questions, ordered rules and the mandatory fallback. */
 export function RoutingFormBuilder({ initial, owners, ownerKey: initialOwner, eventTypesByOwner, action, view }: Props) {
+  const t = useTranslations("routingForms.builder");
+  const serverText = useServerText();
   const [form, setForm] = useState(initial);
   const [ownerKey, setOwnerKey] = useState(initialOwner);
   const [state, formAction, pending] = useActionState(action, idle);
   const eventTypes = useMemo(() => eventTypesByOwner[ownerKey] ?? [], [eventTypesByOwner, ownerKey]);
   // Server errors come back nested under `form.` on create.
   const errors = Object.fromEntries(
-    Object.entries(state.fieldErrors ?? {}).map(([k, v]) => [k.replace(/^form\./, ""), v]),
+    Object.entries(state.fieldErrors ?? {}).map(([k, v]) => [k.replace(/^form\./, ""), serverText(v)]),
   );
   const set = (patch: Partial<RoutingFormInput>) => setForm((f) => ({ ...f, ...patch }));
   // Accepting responses is changed from the top bar's ⋮ and saved at once; the page passes its current value.
@@ -69,22 +73,22 @@ export function RoutingFormBuilder({ initial, owners, ownerKey: initialOwner, ev
       <input type="hidden" name="payload" value={JSON.stringify(payload)} />
       {state.status === "error" && state.message && (
         <Alert variant="destructive">
-          <AlertDescription>{state.message}</AlertDescription>
+          <AlertDescription>{serverText(state.message)}</AlertDescription>
         </Alert>
       )}
       {state.status === "success" && state.message && (
         <Alert variant="success">
-          <AlertDescription>{state.message}</AlertDescription>
+          <AlertDescription>{serverText(state.message)}</AlertDescription>
         </Alert>
       )}
 
       {view !== "rules" && (
-        <section className="grid gap-3 medium:grid-cols-2" aria-label="Form">
-          <FormField label="Name" htmlFor="rf-name" error={errors.name}>
+        <section className="grid gap-3 medium:grid-cols-2" aria-label={t("form")}>
+          <FormField label={t("name")} htmlFor="rf-name" error={errors.name}>
             <Input id="rf-name" value={form.name} required maxLength={100} onChange={(e) => set({ name: e.target.value })} />
           </FormField>
           {owners && (
-            <FormField label="Owner" htmlFor="rf-owner" hint="A team form is managed by the team's admins.">
+            <FormField label={t("owner")} htmlFor="rf-owner" hint={t("ownerHint")}>
               <Select
                 value={ownerKey}
                 onValueChange={(v) => {
@@ -109,7 +113,7 @@ export function RoutingFormBuilder({ initial, owners, ownerKey: initialOwner, ev
               </Select>
             </FormField>
           )}
-          <FormField label="Description (optional)" htmlFor="rf-description" error={errors.description} className="medium:col-span-2">
+          <FormField label={t("description")} htmlFor="rf-description" error={errors.description} className="medium:col-span-2">
             <Input
               id="rf-description"
               value={form.description ?? ""}
