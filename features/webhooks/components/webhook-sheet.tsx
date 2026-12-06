@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { getEnv } from "@/lib/env";
 import type { WebhookSummary } from "../server/scoped";
 import { WebhookSheetFrame } from "./webhook-controls";
@@ -8,7 +9,8 @@ import { scopeActions, scopeLabel, type WebhookScopeView } from "./webhook-scope
  * one to make a new hook. "Save" is its footer action; Send test, Roll secret and Delete are in
  * the footer's ⋮. Its open state is in the URL, so the page decides when to render it.
  */
-export function WebhookSheet({ hook, scope, closeHref }: { hook: WebhookSummary | null; scope: WebhookScopeView; closeHref: string }) {
+export async function WebhookSheet({ hook, scope, closeHref }: { hook: WebhookSummary | null; scope: WebhookScopeView; closeHref: string }) {
+  const say = await getTranslations("automation.webhooks.text");
   const actions = scopeActions(scope);
   const allowPrivate = getEnv().WEBHOOK_ALLOW_PRIVATE;
   if (!hook) {
@@ -24,7 +26,7 @@ export function WebhookSheet({ hook, scope, closeHref }: { hook: WebhookSummary 
   }
   return (
     <WebhookSheetFrame
-      hook={{ id: hook.id, url: hook.url, triggers: hook.triggers, scope: scopeLabel(scope, hook) }}
+      hook={{ id: hook.id, url: hook.url, triggers: hook.triggers, scope: scopeLabel(scope, hook, say) }}
       allowPrivate={allowPrivate}
       closeHref={closeHref}
       save={actions.updateTriggers(hook.id)}

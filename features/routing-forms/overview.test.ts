@@ -7,6 +7,7 @@ import {
   responseOutcome,
   responseSummary,
   responseWhen,
+  sayIn,
   routeLabels,
   ruleSummaries,
   trendBuckets,
@@ -133,5 +134,21 @@ describe("responseWhen", () => {
     expect(responseWhen(Date.parse("2026-09-29T21:30:00Z"), now, prefs)).toBe("Yesterday 23:30");
     expect(responseWhen(Date.parse("2026-09-29T22:30:00Z"), now, prefs)).toBe("Today 0:30");
     expect(responseWhen(Date.parse("2026-09-27T12:00:00Z"), now, prefs)).toBe("27 Sept");
+  });
+});
+
+describe("in German", () => {
+  const de = sayIn("de");
+  it("words the targets, the outcome and the response time", () => {
+    expect(actionLabel({ kind: "event_type", eventTypeId: "nope" }, titles, de)).toBe("Gelöschte Terminart");
+    expect(actionLabel({ kind: "message", message: "hi" }, titles, de)).toBe("Nachricht");
+    expect(routeLabels({ rules: [], fallback: { kind: "message", message: "x" } }, titles, de)).toEqual(["Nachricht"]);
+    expect(responseSummary(fields, {}, de).who).toBe("Anonym");
+    expect(responseOutcome({ kind: "message", message: "x" }, titles, "Erstgespräch", de).label).toBe("Gebucht · Erstgespräch");
+    expect(responseOutcome({ kind: "event_type", eventTypeId: "et1" }, titles, null, de).label).toBe("Weiter an Product demo");
+    const prefs = { locale: "de-DE", timeZone: "Europe/Berlin", hour12: false };
+    const now = Date.parse("2026-09-30T12:00:00Z");
+    expect(responseWhen(Date.parse("2026-09-30T08:05:00Z"), now, prefs, de)).toBe("Heute 10:05");
+    expect(responseWhen(Date.parse("2026-09-29T08:05:00Z"), now, prefs, de)).toBe("Gestern 10:05");
   });
 });

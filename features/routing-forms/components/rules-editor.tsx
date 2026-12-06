@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { FormField } from "@/components/form-field";
 import { RowMenu } from "@/components/overflow-menu";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { RoutingAction, RoutingCondition, RoutingField, RoutingOperator, RoutingRule } from "@/db/schema/routing";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import { MAX_CONDITIONS, MAX_RULES, OPERATOR_LABELS, operatorsFor } from "../schemas";
 import type { EventTypeOption } from "../server/service";
 import { ActionPicker } from "./action-picker";
@@ -41,11 +43,12 @@ function ValueInput({
   onChange: (value: string[]) => void;
   error?: string;
 }) {
+  const t = useTranslations("routingForms.rules");
   const { operator, value } = condition;
   if (operator === "between") {
     return (
       <div className="grid grid-cols-2 gap-2">
-        <FormField label="From" htmlFor={`${id}-lo`} error={error}>
+        <FormField label={t("from")} htmlFor={`${id}-lo`} error={error}>
           <Input
             id={`${id}-lo`}
             type="number"
@@ -54,7 +57,7 @@ function ValueInput({
             onChange={(e) => onChange([e.target.value, value[1] ?? ""])}
           />
         </FormField>
-        <FormField label="To" htmlFor={`${id}-hi`}>
+        <FormField label={t("to")} htmlFor={`${id}-hi`}>
           <Input
             id={`${id}-hi`}
             type="number"
@@ -68,7 +71,7 @@ function ValueInput({
   }
   if (operator === "in") {
     return (
-      <FormField label="Values (one per line)" htmlFor={id} error={error}>
+      <FormField label={t("values")} htmlFor={id} error={error}>
         <Textarea
           id={id}
           className="min-h-20"
@@ -87,13 +90,13 @@ function ValueInput({
   }
   if ((operator === "equals" || operator === "not_equals") && field && field.options.length > 0) {
     return (
-      <FormField label="Value" htmlFor={id} error={error}>
+      <FormField label={t("value")} htmlFor={id} error={error}>
         <Select value={value[0] || NONE} onValueChange={(v) => onChange([fromSelect(v)])}>
           <SelectTrigger id={id} className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={NONE}>Choose…</SelectItem>
+            <SelectItem value={NONE}>{t("choose")}</SelectItem>
             {field.options
               .filter((o) => o.trim() !== "")
               .map((o) => (
@@ -108,7 +111,7 @@ function ValueInput({
   }
   const numeric = operator === "gt" || operator === "lt" || field?.type === "number";
   return (
-    <FormField label="Value" htmlFor={id} error={error}>
+    <FormField label={t("value")} htmlFor={id} error={error}>
       <Input
         id={id}
         type={numeric ? "number" : "text"}
@@ -138,6 +141,8 @@ function ConditionRow({
   errors: Errors;
   errorPath: string;
 }) {
+  const t = useTranslations("routingForms.rules");
+  const serverText = useServerText();
   const field = fields.find((f) => f.key === condition.field);
   const operators = field ? operatorsFor(field.type) : [];
   const pickField = (key: string) => {
@@ -150,13 +155,13 @@ function ConditionRow({
   };
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-2 rounded-md border border-border p-2">
-      <FormField label="Question" htmlFor={`${id}-field`} error={errors[`${errorPath}.field`]}>
+      <FormField label={t("question")} htmlFor={`${id}-field`} error={serverText(errors[`${errorPath}.field`])}>
         <Select value={condition.field || NONE} onValueChange={(v) => pickField(fromSelect(v))}>
           <SelectTrigger id={`${id}-field`} className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={NONE}>Choose…</SelectItem>
+            <SelectItem value={NONE}>{t("choose")}</SelectItem>
             {fields
               .filter((f) => f.key !== "")
               .map((f) => (
@@ -167,7 +172,7 @@ function ConditionRow({
           </SelectContent>
         </Select>
       </FormField>
-      <FormField label="Condition" htmlFor={`${id}-op`}>
+      <FormField label={t("condition")} htmlFor={`${id}-op`}>
         <Select
           value={condition.operator}
           onValueChange={(v) => onChange({ ...condition, operator: v as RoutingOperator, value: [] })}
@@ -178,7 +183,7 @@ function ConditionRow({
           <SelectContent>
             {(operators.length > 0 ? operators : [condition.operator]).map((op) => (
               <SelectItem key={op} value={op}>
-                {OPERATOR_LABELS[op]}
+                {serverText(OPERATOR_LABELS[op])}
               </SelectItem>
             ))}
           </SelectContent>
@@ -189,7 +194,7 @@ function ConditionRow({
         variant="ghost"
         size="icon-bar"
         className="mt-6"
-        aria-label="Remove condition"
+        aria-label={t("removeCondition")}
         onClick={onRemove}
       >
         <Trash2 aria-hidden />
@@ -200,7 +205,7 @@ function ConditionRow({
           condition={condition}
           field={field}
           onChange={(value) => onChange({ ...condition, value })}
-          error={errors[`${errorPath}.value`]}
+          error={serverText(errors[`${errorPath}.value`])}
         />
       </div>
     </div>
@@ -212,6 +217,8 @@ const ROW = "grid items-start gap-x-3 gap-y-2 border-b border-border py-2 medium
 
 /** Ordered routing rules with AND/OR conditions (RTE-002). The first matching rule wins; the fallback is last. */
 export function RulesEditor({ rules, fallback, fields, eventTypes, onChange, onFallbackChange, errors }: Props) {
+  const t = useTranslations("routingForms.rules");
+  const serverText = useServerText();
   const update = (i: number, patch: Partial<RoutingRule>) =>
     onChange(rules.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const move = (i: number, delta: number) => {
@@ -235,24 +242,24 @@ export function RulesEditor({ rules, fallback, fields, eventTypes, onChange, onF
   return (
     <section className="flex flex-col" aria-labelledby="rules-heading">
       <h2 id="rules-heading" className="flex h-8 items-center text-xs font-medium text-muted-foreground">
-        Rules
+        {t("heading")}
       </h2>
       <ol className="flex flex-col">
         {rules.map((rule, i) => (
           <li key={rule.id} className={ROW}>
-            <h3 className="flex h-8 items-center text-sm font-medium">Rule {i + 1}</h3>
+            <h3 className="flex h-8 items-center text-sm font-medium">{t("rule", { n: i + 1 })}</h3>
             <div className="flex min-w-0 flex-col gap-2">
               {errors[`rules.${i}.conditions`] && (
-                <p className="text-sm text-destructive">{errors[`rules.${i}.conditions`]}</p>
+                <p className="text-sm text-destructive">{serverText(errors[`rules.${i}.conditions`])}</p>
               )}
-              <FormField label="When" htmlFor={`rule-${i}-match`}>
+              <FormField label={t("when")} htmlFor={`rule-${i}-match`}>
                 <Select value={rule.match} onValueChange={(v) => update(i, { match: v as RoutingRule["match"] })}>
                   <SelectTrigger id={`rule-${i}-match`} className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All of these match (AND)</SelectItem>
-                    <SelectItem value="any">Any of these matches (OR)</SelectItem>
+                    <SelectItem value="all">{t("matchAll")}</SelectItem>
+                    <SelectItem value="any">{t("matchAny")}</SelectItem>
                   </SelectContent>
                 </Select>
               </FormField>
@@ -280,45 +287,45 @@ export function RulesEditor({ rules, fallback, fields, eventTypes, onChange, onF
                   }
                 >
                   <Plus aria-hidden />
-                  Add condition
+                  {t("addCondition")}
                 </Button>
               )}
             </div>
             <ActionPicker
               idPrefix={`rule-${i}-action`}
-              label="Then route to"
+              label={t("thenRoute")}
               action={rule.action}
               eventTypes={eventTypes}
               errors={errors}
               errorPath={`rules.${i}.action`}
               onChange={(action) => update(i, { action })}
             />
-            <RowMenu label={`rule ${i + 1}`}>
+            <RowMenu label={t("rowLabel", { n: i + 1 })}>
               <DropdownMenuItem disabled={i === 0} onSelect={() => move(i, -1)}>
                 <ArrowUp aria-hidden />
-                Move up
+                {t("moveUp")}
               </DropdownMenuItem>
               <DropdownMenuItem disabled={i === rules.length - 1} onSelect={() => move(i, 1)}>
                 <ArrowDown aria-hidden />
-                Move down
+                {t("moveDown")}
               </DropdownMenuItem>
               <DropdownMenuItem variant="destructive" onSelect={() => onChange(rules.filter((_, j) => j !== i))}>
                 <Trash2 aria-hidden />
-                Remove rule
+                {t("remove")}
               </DropdownMenuItem>
             </RowMenu>
           </li>
         ))}
         <li aria-labelledby="fallback-heading" className={ROW}>
           <h3 id="fallback-heading" className="flex h-8 items-center text-sm font-medium">
-            Fallback
+            {t("fallback")}
           </h3>
           <p className="flex min-h-8 items-center text-sm text-muted-foreground">
-            {rules.length > 0 ? "No rule matched" : "Everyone"}
+            {rules.length > 0 ? t("noMatch") : t("everyone")}
           </p>
           <ActionPicker
             idPrefix="fallback"
-            label="Route to"
+            label={t("routeTo")}
             action={fallback}
             eventTypes={eventTypes}
             errors={errors}
@@ -332,10 +339,10 @@ export function RulesEditor({ rules, fallback, fields, eventTypes, onChange, onF
         {rules.length < MAX_RULES && (
           <Button type="button" variant="outline" onClick={addRule}>
             <Plus aria-hidden />
-            Add rule
+            {t("add")}
           </Button>
         )}
-        <p className="text-xs text-muted-foreground">Rules run top to bottom; the fallback is last.</p>
+        <p className="text-xs text-muted-foreground">{t("hint")}</p>
       </div>
     </section>
   );

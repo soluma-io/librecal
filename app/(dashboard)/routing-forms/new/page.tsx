@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { BarLabel, PageHeader, PAGE_CLASS } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db/client";
@@ -8,13 +9,17 @@ import { createRoutingFormAction } from "@/features/routing-forms/server/actions
 import { listEventTypeOptions, listManageableTeams } from "@/features/routing-forms/server/service";
 import { requireUser } from "@/lib/auth/session";
 
-export const metadata: Metadata = { title: "New routing form" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("routingForms.newPage");
+  return { title: t("title") };
+}
 
 export default async function NewRoutingFormPage() {
+  const [t, index] = await Promise.all([getTranslations("routingForms.newPage"), getTranslations("routingForms.index")]);
   const user = await requireUser();
   const db = getDb();
   const teams = await listManageableTeams(db, user.id);
-  const owners = [{ key: "personal", label: "Me" }, ...teams.map((t) => ({ key: t.id, label: t.name }))];
+  const owners = [{ key: "personal", label: t("ownerMe") }, ...teams.map((t) => ({ key: t.id, label: t.name }))];
   const lists = await Promise.all(
     owners.map((o) => listEventTypeOptions(db, { userId: user.id, teamId: o.key === "personal" ? null : o.key })),
   );
@@ -24,11 +29,11 @@ export default async function NewRoutingFormPage() {
     <div className={PAGE_CLASS}>
       <PageHeader
         icon="routing-forms"
-        title="Routing forms"
-        crumbs={[{ label: "New form" }]}
+        title={index("title")}
+        crumbs={[{ label: t("crumb") }]}
         actions={
           <Button type="submit" form={ROUTING_FORM_ID} size="bar">
-            <BarLabel>Create form</BarLabel>
+            <BarLabel>{t("create")}</BarLabel>
           </Button>
         }
       />

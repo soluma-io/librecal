@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { FormField } from "@/components/form-field";
 import { RowMenu } from "@/components/overflow-menu";
@@ -11,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { RoutingField, RoutingFieldType } from "@/db/schema/routing";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import { FIELD_HAS_OPTIONS, FIELD_LABELS, FIELD_TYPES, MAX_FIELDS } from "../schemas";
 
 type Props = {
@@ -37,7 +39,10 @@ const keyFrom = (label: string, taken: Set<string>): string => {
 const ROW = "grid items-start gap-x-3 gap-y-2 py-2 medium:grid-cols-[minmax(0,1fr)_160px_120px_28px]";
 
 /** Routing-form questions. The identifier is also the URL parameter for prefill and headless routing. */
-export function FieldsEditor({ fields, onChange, errors }: Props) {
+export function FieldsEditor({ fields, onChange, errors: rawErrors }: Props) {
+  const t = useTranslations("routingForms.fields");
+  const serverText = useServerText();
+  const errors = Object.fromEntries(Object.entries(rawErrors).map(([key, message]) => [key, serverText(message)]));
   const [newType, setNewType] = useState<RoutingFieldType>("text");
   const update = (i: number, patch: Partial<RoutingField>) =>
     onChange(fields.map((f, j) => (j === i ? { ...f, ...patch } : f)));
@@ -52,7 +57,7 @@ export function FieldsEditor({ fields, onChange, errors }: Props) {
   return (
     <section className="flex flex-col" aria-labelledby="fields-heading">
       <h2 id="fields-heading" className="flex h-8 items-center text-xs font-medium text-muted-foreground">
-        Questions
+        {t("heading")}
       </h2>
       {errors.fields && (
         <Alert variant="destructive">
@@ -68,18 +73,18 @@ export function FieldsEditor({ fields, onChange, errors }: Props) {
                 <div className="flex min-w-0 flex-col gap-1">
                   <Input
                     id={`f-label-${i}`}
-                    aria-label={`Question ${i + 1}`}
+                    aria-label={t("question", { n: i + 1 })}
                     aria-invalid={errors[`fields.${i}.label`] ? true : undefined}
-                    placeholder="Question"
+                    placeholder={t("placeholder")}
                     value={f.label}
                     maxLength={200}
                     onChange={(e) => update(i, { label: e.target.value })}
                   />
                   <Input
                     id={`f-key-${i}`}
-                    aria-label={`Identifier of question ${i + 1}`}
+                    aria-label={t("identifier", { n: i + 1 })}
                     aria-invalid={errors[`fields.${i}.key`] ? true : undefined}
-                    placeholder="identifier"
+                    placeholder={t("identifierPlaceholder")}
                     className="font-mono text-muted-foreground"
                     value={f.key}
                     maxLength={40}
@@ -91,36 +96,36 @@ export function FieldsEditor({ fields, onChange, errors }: Props) {
                     </p>
                   )}
                 </div>
-                <span className="flex h-8 items-center text-sm text-muted-foreground">{FIELD_LABELS[f.type]}</span>
+                <span className="flex h-8 items-center text-sm text-muted-foreground">{serverText(FIELD_LABELS[f.type])}</span>
                 <Button
                   type="button"
                   variant="ghost"
                   size="bar"
                   aria-pressed={f.required}
-                  aria-label={`Question ${i + 1} is required`}
+                  aria-label={t("requiredLabel", { n: i + 1 })}
                   className="mt-0.5 justify-start self-start"
                   onClick={() => update(i, { required: !f.required })}
                 >
-                  {f.required ? "Required" : "Optional"}
+                  {f.required ? t("required") : t("optional")}
                 </Button>
-                <RowMenu label={f.label || `question ${i + 1}`}>
+                <RowMenu label={f.label || t("rowFallback", { n: i + 1 })}>
                   <DropdownMenuItem disabled={i === 0} onSelect={() => move(i, -1)}>
                     <ArrowUp aria-hidden />
-                    Move up
+                    {t("moveUp")}
                   </DropdownMenuItem>
                   <DropdownMenuItem disabled={i === fields.length - 1} onSelect={() => move(i, 1)}>
                     <ArrowDown aria-hidden />
-                    Move down
+                    {t("moveDown")}
                   </DropdownMenuItem>
                   <DropdownMenuItem variant="destructive" onSelect={() => onChange(fields.filter((_, j) => j !== i))}>
                     <Trash2 aria-hidden />
-                    Remove question
+                    {t("remove")}
                   </DropdownMenuItem>
                 </RowMenu>
               </div>
               {FIELD_HAS_OPTIONS.has(f.type) && (
                 <div className="pb-3">
-                  <FormField label="Options (one per line)" htmlFor={`f-options-${i}`} error={errors[`fields.${i}.options`]}>
+                  <FormField label={t("options")} htmlFor={`f-options-${i}`} error={errors[`fields.${i}.options`]}>
                     <Textarea
                       id={`f-options-${i}`}
                       className="min-h-20"
@@ -144,13 +149,13 @@ export function FieldsEditor({ fields, onChange, errors }: Props) {
       {fields.length < MAX_FIELDS && (
         <div className="flex flex-wrap items-center gap-2 py-2">
           <Select value={newType} onValueChange={(v) => setNewType(v as RoutingFieldType)}>
-            <SelectTrigger id="newFieldType" aria-label="Type of the new question" className="w-64">
+            <SelectTrigger id="newFieldType" aria-label={t("newType")} className="w-64">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {FIELD_TYPES.map((t) => (
-                <SelectItem key={t} value={t}>
-                  {FIELD_LABELS[t]}
+              {FIELD_TYPES.map((type) => (
+              <SelectItem key={type} value={type}>
+                  {serverText(FIELD_LABELS[type])}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -172,7 +177,7 @@ export function FieldsEditor({ fields, onChange, errors }: Props) {
             }
           >
             <Plus aria-hidden />
-            Add question
+            {t("add")}
           </Button>
         </div>
       )}

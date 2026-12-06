@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import type { Metadata } from "next";
+import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { TopBarMenu } from "@/components/overflow-menu";
 import { BarLabel, PageHeader } from "@/components/page-header";
@@ -21,7 +22,10 @@ import { requestTime } from "@/lib/clock";
 import { getEnv } from "@/lib/env";
 import { cn } from "@/lib/cn";
 
-export const metadata: Metadata = { title: "Webhooks" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("automation.webhooks");
+  return { title: t("title") };
+}
 
 const PATH = "/settings/webhooks";
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -31,9 +35,10 @@ export default async function WebhooksPage({ searchParams }: PageProps<"/setting
   const env = getEnv();
   const db = getDb();
   const params = await searchParams;
+  const [t, say, locale] = await Promise.all([getTranslations("automation.webhooks"), getTranslations("automation.webhooks.text"), getLocale()]);
   const now = requestTime();
   const [overview, eventTypes, profile] = await Promise.all([personalWebhookOverview(db, user.id, now), listOwnerEventTypes(db, user.id), getProfile(db, user.id)]);
-  const prefs = { locale: profile?.locale ?? "en", timeZone: profile?.timeZone ?? "UTC", hour12: profile?.timeFormat === 12 };
+  const prefs = { locale, timeZone: profile?.timeZone ?? "UTC", hour12: profile?.timeFormat === 12 };
   const scope: WebhookScopeView = { kind: "user", eventTypes };
 
   const deliveries = one(params.tab) === "deliveries";
@@ -42,25 +47,25 @@ export default async function WebhooksPage({ searchParams }: PageProps<"/setting
   const open = webhookParam === "new" ? "new" : overview.webhooks.find((h) => h.id === webhookParam);
   const closeHref = deliveries ? `${PATH}?tab=deliveries${show === "failed" ? "&show=failed" : ""}` : PATH;
   const percent = deliveredPercent(overview.week);
-  const rows = deliveryRows(overview, now, prefs, show);
+  const rows = deliveryRows(overview, now, prefs, show, say);
 
   return (
     <ShellView sheet={open && <WebhookSheet key={open === "new" ? "new" : open.id} hook={open === "new" ? null : open} scope={scope} closeHref={closeHref} />}>
       <PageHeader
         icon="webhooks"
-        title="Webhooks"
+        title={t("title")}
         actions={
           <>
             <Button size="bar" asChild>
               <Link href={`${PATH}?webhook=new`} scroll={false}>
                 <Plus aria-hidden />
-                <BarLabel>New webhook</BarLabel>
+                <BarLabel>{t("newWebhook")}</BarLabel>
               </Link>
             </Button>
             <TopBarMenu>
               <DropdownMenuItem asChild>
                 <a href={`${env.SOURCE_URL}/blob/main/docs/03-architecture/api-and-webhooks.md#webhooks`} target="_blank" rel="noreferrer">
-                  Payload and signature docs
+                  {t("docs")}
                 </a>
               </DropdownMenuItem>
             </TopBarMenu>
@@ -71,9 +76,9 @@ export default async function WebhooksPage({ searchParams }: PageProps<"/setting
         end={
           deliveries && (
             <>
-              {percent !== null && <span className="text-muted-foreground">{percent}% delivered · 7 days</span>}
+              {percent !== null && <span className="text-muted-foreground">{t("delivered", { percent })}</span>}
               <span className="inline-flex h-7 items-center gap-1 rounded-md border border-border px-1.5">
-                Show:
+                {t("show")}
                 {(["all", "failed"] as const).map((value) => (
                   <Link
                     key={value}
@@ -82,7 +87,7 @@ export default async function WebhooksPage({ searchParams }: PageProps<"/setting
                     aria-current={show === value ? "true" : undefined}
                     className={cn("rounded-sm px-1 hover:text-foreground", show === value && "bg-accent font-medium text-foreground")}
                   >
-                    {value}
+                    {value === "all" ? t("showAll") : t("showFailed")}
                   </Link>
                 ))}
               </span>
@@ -91,15 +96,15 @@ export default async function WebhooksPage({ searchParams }: PageProps<"/setting
         }
       >
         <ViewTabs
-          label="Webhooks views"
+          label={t("viewsLabel")}
           tabs={[
-            { label: "Webhooks", href: PATH, count: overview.webhooks.length, current: !deliveries },
-            { label: "Deliveries", href: `${PATH}?tab=deliveries`, count: overview.recent.length, current: deliveries },
+            { label: t("tabWebhooks"), href: PATH, count: overview.webhooks.length, current: !deliveries },
+            { label: t("tabDeliveries"), href: `${PATH}?tab=deliveries`, count: overview.recent.length, current: deliveries },
           ]}
         />
       </ViewRow>
       {deliveries ? (
-        <DeliveryLog rows={rows} redeliver={scopeActions(scope).redeliver} emptyText={show === "failed" ? "No failed deliveries." : "No deliveries yet."} />
+        <DeliveryLog rows={rows} redeliver={scopeActions(scope).redeliver} emptyText={show === "failed" ? t("emptyFailed") : t("emptyDeliveries")} />
       ) : (
         <WebhookList
           hooks={overview.webhooks}
@@ -108,7 +113,7 @@ export default async function WebhooksPage({ searchParams }: PageProps<"/setting
           scope={scope}
           hrefFor={(id) => `${PATH}?webhook=${id}`}
           currentId={open && open !== "new" ? open.id : undefined}
-          emptyText="No webhooks yet. Use New webhook to send a signed JSON payload to your URL when bookings change or routing forms are submitted."
+          emptyText={t("emptyPersonal")}
         />
       )}
     </ShellView>

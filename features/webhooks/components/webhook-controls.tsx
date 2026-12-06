@@ -1,6 +1,7 @@
 "use client";
 
 import { EllipsisVertical, Webhook } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useActionState, useOptimistic, useState, useTransition } from "react";
 import { ShellSheet } from "@/components/shell/shell-sheet";
@@ -20,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import type { WebhookActionState } from "../server/actions";
 import { WebhookFields, type WebhookFieldsProps } from "./create-webhook-form";
 import { SecretNotice } from "./secret-notice";
@@ -27,10 +29,11 @@ import { SecretNotice } from "./secret-notice";
 const initial: WebhookActionState = { status: "idle" };
 
 function Message({ state }: { state: WebhookActionState }) {
+  const serverText = useServerText();
   if (!state.message) return null;
   return (
     <Alert variant={state.status === "success" ? "success" : "destructive"}>
-      <AlertDescription>{state.message}</AlertDescription>
+      <AlertDescription>{serverText(state.message)}</AlertDescription>
     </Alert>
   );
 }
@@ -41,13 +44,14 @@ export type BoundFormAction = (prev: WebhookActionState, formData: FormData) => 
 
 /** The list row's switch: pauses or resumes deliveries at once. */
 export function ActiveSwitch({ url, active, action }: { url: string; active: boolean; action: (active: boolean) => Promise<void> }) {
+  const t = useTranslations("automation.webhooks.list");
   const [optimistic, setOptimistic] = useOptimistic(active);
   const [pending, startTransition] = useTransition();
   return (
     <Switch
       checked={optimistic}
       disabled={pending}
-      aria-label={`Send to ${url}`}
+      aria-label={t("sendTo", { url })}
       onCheckedChange={(next) =>
         startTransition(async () => {
           setOptimistic(next);
@@ -60,10 +64,11 @@ export function ActiveSwitch({ url, active, action }: { url: string; active: boo
 
 /** A delivery row's ⋮ item: puts a finally failed delivery back in the queue (API-003). */
 export function RetryItem({ deliveryId, retryable, redeliver }: { deliveryId: string; retryable: boolean; redeliver: (deliveryId: string) => Promise<void> }) {
+  const t = useTranslations("automation.webhooks.log");
   const [, startTransition] = useTransition();
   return (
     <DropdownMenuItem disabled={!retryable} onSelect={() => startTransition(() => redeliver(deliveryId))}>
-      Retry
+      {t("retry")}
     </DropdownMenuItem>
   );
 }
@@ -88,6 +93,7 @@ type Confirm = "roll" | "delete" | null;
  * secret and a rolled one are shown once, in the body.
  */
 export function WebhookSheetFrame({ hook, eventTypes, allowPrivate, closeHref, save, roll, ping, remove }: WebhookSheetFrameProps) {
+  const t = useTranslations("automation.webhooks.sheet");
   const router = useRouter();
   const [state, saveAction, saving] = useActionState<WebhookActionState, FormData>(save, initial);
   const [rollState, rollAction, rolling] = useActionState<WebhookActionState>(roll ?? (async () => initial), initial);
@@ -103,32 +109,32 @@ export function WebhookSheetFrame({ hook, eventTypes, allowPrivate, closeHref, s
       {/* Non-modal: the menu hands focus over to the dialog it opens. */}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="icon-bar" aria-label="More actions">
+          <Button variant="outline" size="icon-bar" aria-label={t("moreActions")}>
             {busy ? <Spinner /> : <EllipsisVertical aria-hidden />}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-44">
           <DropdownMenuItem disabled={!ping} onSelect={() => startRun(() => pingAction())}>
-            Send test
+            {t("sendTest")}
           </DropdownMenuItem>
           <DropdownMenuItem disabled={!roll} onSelect={() => setConfirm("roll")}>
-            Roll secret…
+            {t("rollItem")}
           </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" disabled={!remove} onSelect={() => setConfirm("delete")}>
-            Delete…
+            {t("deleteItem")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <AlertDialog open={confirm === "roll"} onOpenChange={(open) => !open && setConfirm(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Create a new signing secret?</AlertDialogTitle>
-            <AlertDialogDescription>The current secret stops working immediately.</AlertDialogDescription>
+            <AlertDialogTitle>{t("rollTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("rollBody")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={() => startRun(() => rollAction())}>
-              Roll secret
+              {t("roll")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -136,11 +142,11 @@ export function WebhookSheetFrame({ hook, eventTypes, allowPrivate, closeHref, s
       <AlertDialog open={confirm === "delete"} onOpenChange={(open) => !open && setConfirm(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this webhook?</AlertDialogTitle>
-            <AlertDialogDescription className="break-all">{hook.url} stops receiving events and its delivery log is deleted.</AlertDialogDescription>
+            <AlertDialogTitle>{t("deleteTitle")}</AlertDialogTitle>
+            <AlertDialogDescription className="break-all">{t("deleteBody", { url: hook.url })}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() =>
@@ -150,7 +156,7 @@ export function WebhookSheetFrame({ hook, eventTypes, allowPrivate, closeHref, s
                 })
               }
             >
-              Delete
+              {t("delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -161,16 +167,16 @@ export function WebhookSheetFrame({ hook, eventTypes, allowPrivate, closeHref, s
   return (
     <ShellSheet
       icon={Webhook}
-      title={hook?.url ?? "New webhook"}
+      title={hook?.url ?? t("newTitle")}
       closeHref={closeHref}
       footer={{
         menu,
         action: created ? (
           <SheetAction type="button" onClick={() => router.replace(closeHref, { scroll: false })}>
-            Done
+            {t("done")}
           </SheetAction>
         ) : (
-          <SheetAction form="webhook-form">Save</SheetAction>
+          <SheetAction form="webhook-form">{t("save")}</SheetAction>
         ),
       }}
     >

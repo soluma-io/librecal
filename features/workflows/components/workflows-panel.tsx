@@ -2,22 +2,26 @@
 
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 import { RowMenu } from "@/components/overflow-menu";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
-import { isTimed, RECIPIENT_LABELS, TRIGGER_LABELS } from "../schemas";
+import { isTimed } from "../schemas";
 import { type WorkflowItem, type WorkflowScope, workflowActions, WorkflowSheet } from "./workflow-sheet";
 
 export type { WorkflowItem, WorkflowScope };
 
-function describe(w: WorkflowItem): string {
-  const when = isTimed(w.trigger)
-    ? `${w.offsetMinutes >= 60 && w.offsetMinutes % 60 === 0 ? `${w.offsetMinutes / 60} h` : `${w.offsetMinutes} min`} ${w.trigger === "before_start" ? "before the start" : "after the end"}`
-    : TRIGGER_LABELS[w.trigger].toLowerCase();
-  return `Email ${RECIPIENT_LABELS[w.recipient].toLowerCase()} ${when}`;
+type SummaryT = ReturnType<typeof useTranslations<"automation.workflows.summary">>;
+
+/** "Email attendees 1 d before the start": the line under a workflow's name. */
+function describe(w: WorkflowItem, t: SummaryT): string {
+  const hours = w.offsetMinutes >= 60 && w.offsetMinutes % 60 === 0;
+  const offset = hours ? t("hours", { hours: w.offsetMinutes / 60 }) : t("minutes", { minutes: w.offsetMinutes });
+  const when = isTimed(w.trigger) ? t(w.trigger === "before_start" ? "before" : "after", { offset }) : t(`when.${w.trigger}`);
+  return t("line", { recipient: t(`recipient.${w.recipient}`), when });
 }
 
 /**
@@ -25,6 +29,8 @@ function describe(w: WorkflowItem): string {
  * the workflow's sheet (`?workflow=<id>`, `?workflow=new`). The on/off state is a switch at the row's end.
  */
 export function WorkflowsPanel({ scope, workflows }: { scope: WorkflowScope; workflows: WorkflowItem[] }) {
+  const t = useTranslations("automation.workflows.panel");
+  const summary = useTranslations("automation.workflows.summary");
   const [busy, startTransition] = useTransition();
   const pathname = usePathname();
   const search = useSearchParams();
@@ -43,31 +49,28 @@ export function WorkflowsPanel({ scope, workflows }: { scope: WorkflowScope; wor
   return (
     <section aria-labelledby="workflows-title" className="flex flex-col gap-2">
       <h2 id="workflows-title" className="text-sm font-semibold">
-        Workflows
+        {t("title")}
       </h2>
-      <p className="text-sm text-muted-foreground">
-        Automatic emails for {scope.kind === "team" ? "every event type of this team" : "this event type"}, such as
-        reminders. Times are shown in each recipient’s time zone.
-      </p>
+      <p className="text-sm text-muted-foreground">{scope.kind === "team" ? t("introTeam") : t("introEventType")}</p>
       {workflows.length > 0 && (
         <ul className="flex flex-col">
           {workflows.map((w) => (
             <li key={w.id} className="flex min-h-14 items-center gap-3 border-b border-border px-2">
               <Link href={hrefFor(w.id)} scroll={false} className="flex min-w-0 flex-1 flex-col py-2 hover:underline">
                 <span className="truncate text-sm font-medium">{w.name}</span>
-                <span className="truncate text-xs text-muted-foreground">{describe(w)}</span>
+                <span className="truncate text-xs text-muted-foreground">{describe(w, summary)}</span>
               </Link>
               <Switch
                 checked={w.enabled}
                 disabled={busy}
-                aria-label={`${w.name} is on`}
+                aria-label={t("switchLabel", { name: w.name })}
                 onCheckedChange={(on) => startTransition(() => actions.toggle(scope.id, w.id, on))}
               />
               <RowMenu label={w.name}>
                 <DropdownMenuItem asChild>
                   <Link href={hrefFor(w.id)} scroll={false}>
                     <Pencil aria-hidden />
-                    Edit
+                    {t("edit")}
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem
@@ -76,7 +79,7 @@ export function WorkflowsPanel({ scope, workflows }: { scope: WorkflowScope; wor
                   onSelect={() => startTransition(() => actions.remove(scope.id, w.id))}
                 >
                   <Trash2 aria-hidden />
-                  Delete
+                  {t("delete")}
                 </DropdownMenuItem>
               </RowMenu>
             </li>
@@ -87,7 +90,7 @@ export function WorkflowsPanel({ scope, workflows }: { scope: WorkflowScope; wor
       <Button asChild variant="outline" className="self-start">
         <Link href={hrefFor("new")} scroll={false}>
           <Plus aria-hidden />
-          New workflow
+          {t("newWorkflow")}
         </Link>
       </Button>
       {(open === "new" || current) && <WorkflowSheet scope={scope} workflow={current} closeHref={closeHref} />}

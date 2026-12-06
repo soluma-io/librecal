@@ -1,3 +1,4 @@
+import { getLocale, getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { getProfile } from "@/features/settings/server/service";
 import { requestTime } from "@/lib/clock";
@@ -30,15 +31,16 @@ export async function TeamWebhooksPanel({
   const db = getDb();
   const now = requestTime();
   const [overview, profile] = await Promise.all([teamWebhookOverview(db, userId, teamId, now), getProfile(db, userId)]);
-  const prefs = { locale: profile?.locale ?? "en", timeZone: profile?.timeZone ?? "UTC", hour12: profile?.timeFormat === 12 };
+  const [t, say, locale] = await Promise.all([getTranslations("automation.webhooks"), getTranslations("automation.webhooks.text"), getLocale()]);
+  const prefs = { locale, timeZone: profile?.timeZone ?? "UTC", hour12: profile?.timeFormat === 12 };
   const scope: WebhookScopeView = { kind: "team", teamId };
   const open = webhook === "new" ? "new" : overview.webhooks.find((h) => h.id === webhook);
   const join = basePath.includes("?") ? "&" : "?";
   return (
     <>
-      <section aria-label="Webhooks" className="flex flex-col gap-1">
+      <section aria-label={t("list.label")} className="flex flex-col gap-1">
         <h2 className="flex h-8 items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          Webhooks <span className="tabular-nums">{overview.webhooks.length}</span>
+          {t("title")} <span className="tabular-nums">{overview.webhooks.length}</span>
         </h2>
         <WebhookList
           hooks={overview.webhooks}
@@ -47,12 +49,12 @@ export async function TeamWebhooksPanel({
           scope={scope}
           hrefFor={(id) => `${basePath}${join}webhook=${id}`}
           currentId={open && open !== "new" ? open.id : undefined}
-          emptyText="No team webhooks yet. Signed JSON POSTs for bookings of this team's event types and its routing form submissions."
+          emptyText={t("team.empty")}
         />
       </section>
-      <section aria-label="Recent deliveries" className="flex flex-col gap-1">
-        <h2 className="flex h-8 items-center gap-1.5 text-xs font-medium text-muted-foreground">Recent deliveries</h2>
-        <DeliveryLog rows={deliveryRows(overview, now, prefs, "all")} redeliver={scopeActions(scope).redeliver} emptyText="No deliveries yet." />
+      <section aria-label={t("team.recent")} className="flex flex-col gap-1">
+        <h2 className="flex h-8 items-center gap-1.5 text-xs font-medium text-muted-foreground">{t("team.recent")}</h2>
+        <DeliveryLog rows={deliveryRows(overview, now, prefs, "all", say)} redeliver={scopeActions(scope).redeliver} emptyText={t("emptyDeliveries")} />
       </section>
       {open && <WebhookSheet key={open === "new" ? "new" : open.id} hook={open === "new" ? null : open} scope={scope} closeHref={basePath} />}
     </>

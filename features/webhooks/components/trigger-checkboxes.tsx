@@ -1,15 +1,21 @@
+import { useTranslations } from "next-intl";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
-import { SUBSCRIBABLE_TRIGGERS, TRIGGER_LABELS } from "../payload";
+import { useServerText } from "@/lib/i18n/server-text-client";
+import { SUBSCRIBABLE_TRIGGERS } from "../payload";
+import { triggerNames } from "./trigger-text";
 
 export type TriggerCheckboxesProps = { idPrefix: string; selected: readonly string[]; error?: string };
 
 /** Accessible group of trigger checkboxes; submits every checked value as `triggers`. */
 export function TriggerCheckboxes({ idPrefix, selected, error }: TriggerCheckboxesProps) {
+  const t = useTranslations("automation.webhooks");
+  const serverText = useServerText();
+  const labels = triggerNames(t, "triggers");
   const errorId = `${idPrefix}-triggers-error`;
   return (
     <FieldSet className="gap-1.5" aria-describedby={error ? errorId : undefined}>
-      <FieldLegend variant="label">Triggers</FieldLegend>
+      <FieldLegend variant="label">{t("sheet.triggers")}</FieldLegend>
       <div className="grid gap-1.5 sm:grid-cols-2">
         {SUBSCRIBABLE_TRIGGERS.map((trigger) => {
           const id = `${idPrefix}-${trigger}`;
@@ -20,7 +26,7 @@ export function TriggerCheckboxes({ idPrefix, selected, error }: TriggerCheckbox
             <Field key={`${trigger}-${checked}`} orientation="horizontal">
               <Checkbox id={id} name="triggers" value={trigger} defaultChecked={checked} />
               <FieldLabel htmlFor={id} className="font-normal">
-                {TRIGGER_LABELS[trigger]}
+                {labels[trigger]}
               </FieldLabel>
             </Field>
           );
@@ -28,7 +34,7 @@ export function TriggerCheckboxes({ idPrefix, selected, error }: TriggerCheckbox
       </div>
       {error && (
         <FieldError id={errorId} className="text-xs">
-          {error}
+          {serverText(error)}
         </FieldError>
       )}
     </FieldSet>

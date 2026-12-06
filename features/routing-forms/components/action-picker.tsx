@@ -1,10 +1,12 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { FormField } from "@/components/form-field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { RoutingAction } from "@/db/schema/routing";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import type { EventTypeOption } from "../server/service";
 
 type Props = {
@@ -18,11 +20,11 @@ type Props = {
   errorPath: string;
 };
 
-const KIND_LABELS: Record<RoutingAction["kind"], string> = {
-  event_type: "An event type",
-  external_url: "An external URL",
-  message: "A custom message",
-};
+const KIND_KEYS = {
+  event_type: "eventTypeKind",
+  external_url: "externalUrlKind",
+  message: "messageKind",
+} as const satisfies Record<RoutingAction["kind"], string>;
 
 /** Radix Select items can't have an empty value; this stands in for "nothing chosen yet". */
 const NONE = "__none";
@@ -36,7 +38,9 @@ const defaultFor = (kind: RoutingAction["kind"], eventTypes: EventTypeOption[]):
 
 /** Where a rule (or the fallback) sends the visitor (RTE-002/003). */
 export function ActionPicker({ idPrefix, label, action, eventTypes, onChange, errors, errorPath }: Props) {
-  const eventError = errors[`${errorPath}.eventTypeId`];
+  const t = useTranslations("routingForms.action");
+  const serverText = useServerText();
+  const eventError = serverText(errors[`${errorPath}.eventTypeId`]);
   return (
     <div className="grid gap-2">
       <FormField label={label} htmlFor={`${idPrefix}-kind`}>
@@ -45,16 +49,16 @@ export function ActionPicker({ idPrefix, label, action, eventTypes, onChange, er
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {(Object.keys(KIND_LABELS) as RoutingAction["kind"][]).map((k) => (
+            {(Object.keys(KIND_KEYS) as RoutingAction["kind"][]).map((k) => (
               <SelectItem key={k} value={k}>
-                {KIND_LABELS[k]}
+                {t(KIND_KEYS[k])}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </FormField>
       {action.kind === "event_type" && (
-        <FormField label="Event type" htmlFor={`${idPrefix}-event`} error={eventError}>
+        <FormField label={t("eventType")} htmlFor={`${idPrefix}-event`} error={eventError}>
           <Select
             value={action.eventTypeId || NONE}
             onValueChange={(v) => onChange({ kind: "event_type", eventTypeId: v === NONE ? "" : v })}
@@ -63,10 +67,10 @@ export function ActionPicker({ idPrefix, label, action, eventTypes, onChange, er
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={NONE}>Choose…</SelectItem>
+              <SelectItem value={NONE}>{t("choose")}</SelectItem>
               {eventTypes.map((et) => (
                 <SelectItem key={et.id} value={et.id}>
-                  {et.title} (/{et.slug})
+                  {et.title}{" (/"}{et.slug}{")"}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -74,7 +78,7 @@ export function ActionPicker({ idPrefix, label, action, eventTypes, onChange, er
         </FormField>
       )}
       {action.kind === "external_url" && (
-        <FormField label="URL" htmlFor={`${idPrefix}-url`} error={errors[`${errorPath}.url`]}>
+        <FormField label={t("url")} htmlFor={`${idPrefix}-url`} error={serverText(errors[`${errorPath}.url`])}>
           <Input
             id={`${idPrefix}-url`}
             type="url"
@@ -86,9 +90,9 @@ export function ActionPicker({ idPrefix, label, action, eventTypes, onChange, er
       )}
       {action.kind === "message" && (
         <FormField
-          label="Message"
+          label={t("message")}
           htmlFor={`${idPrefix}-message`}
-          error={errors[`${errorPath}.message`]}
+          error={serverText(errors[`${errorPath}.message`])}
         >
           <Textarea
             id={`${idPrefix}-message`}
