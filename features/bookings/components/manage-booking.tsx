@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import { FormField } from "@/components/form-field";
@@ -10,21 +11,28 @@ import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import { formatDateTimeRange, prefers12Hour } from "@/lib/format";
+import { useServerText } from "@/lib/i18n/server-text-client";
+import { matchLocale } from "@/lib/i18n/resolve";
 import { cancelBookingAction } from "../server/public-actions";
 
 /** Booking time shown in the viewer's own zone and clock (BKG-007). */
 export function LocalTime({ start, end }: { start: number; end: number }) {
   const [label, setLabel] = useState<string | null>(null);
+  const pageLocale = useLocale();
   useEffect(() => {
-    const locale = navigator.language || "en-US";
+    // The browser's own tag (en-GB, de-AT) keeps its regional clock when it is the page's language; ?lang= wins otherwise.
+    const browser = navigator.language || "en-US";
+    const locale = matchLocale(browser) === pageLocale ? browser : pageLocale;
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only formatting
     setLabel(`${formatDateTimeRange(start, end, { locale, timeZone, hour12: prefers12Hour(locale) })} (${timeZone.replaceAll("_", " ")})`);
-  }, [start, end]);
+  }, [start, end, pageLocale]);
   return <span suppressHydrationWarning>{label ?? new Date(start).toISOString().replace("T", " ").slice(0, 16) + " UTC"}</span>;
 }
 
-export function CancelBookingForm({ uid, token, label = "Cancel booking", series = false }: { uid: string; token: string; label?: string; series?: boolean }) {
+export function CancelBookingForm({ uid, token, label, series = false }: { uid: string; token: string; label: string; series?: boolean }) {
+  const t = useTranslations("manage.cancelForm");
+  const say = useServerText();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<"booking" | "series">("booking");
@@ -46,7 +54,7 @@ export function CancelBookingForm({ uid, token, label = "Cancel booking", series
     const result = await cancelBookingAction({ uid, token, reason, scope });
     setPending(false);
     if (!result.ok) {
-      setError(result.message);
+      setError(say(result.message));
       return;
     }
     router.refresh();
@@ -57,25 +65,25 @@ export function CancelBookingForm({ uid, token, label = "Cancel booking", series
       {series && (
         <FieldSet className="gap-1.5">
           <FieldLegend variant="label" className="mb-1">
-            What do you want to cancel?
+            {t("scope")}
           </FieldLegend>
           <RadioGroup name="scope" value={scope} onValueChange={(v) => setScope(v === "series" ? "series" : "booking")}>
             <Field orientation="horizontal">
               <RadioGroupItem id="scope-booking" value="booking" />
               <FieldLabel htmlFor="scope-booking" className="font-normal">
-                Only this occurrence
+                {t("onlyThis")}
               </FieldLabel>
             </Field>
             <Field orientation="horizontal">
               <RadioGroupItem id="scope-series" value="series" />
               <FieldLabel htmlFor="scope-series" className="font-normal">
-                This and all remaining occurrences
+                {t("allRemaining")}
               </FieldLabel>
             </Field>
           </RadioGroup>
         </FieldSet>
       )}
-      <FormField label="Reason for cancelling (optional)" htmlFor="reason">
+      <FormField label={t("reason")} htmlFor="reason">
         <Input id="reason" name="reason" maxLength={500} />
       </FormField>
       {error && (
@@ -86,10 +94,10 @@ export function CancelBookingForm({ uid, token, label = "Cancel booking", series
       <div className="flex gap-2">
         <Button type="submit" variant="destructive" disabled={pending}>
           {pending && <Spinner />}
-          {pending ? "Cancelling…" : "Confirm cancellation"}
+          {pending ? t("cancelling") : t("confirm")}
         </Button>
         <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-          Keep booking
+          {t("keep")}
         </Button>
       </div>
     </form>

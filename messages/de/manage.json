@@ -1,1 +1,73 @@
-{}
+{
+  "meta": { "title": "Ihre Buchung" },
+  "badge": { "cancelled": "Abgesagt", "pending": "Wartet auf Bestätigung durch {host}", "confirmed": "Bestätigt" },
+  "heading": {
+    "rejected": "Diese Buchungsanfrage wurde abgelehnt",
+    "rescheduled": "Diese Buchung wurde verschoben",
+    "cancelled": "Diese Buchung wurde abgesagt",
+    "pending": "Wartet auf die Bestätigung des Gastgebers",
+    "scheduled": "Ihr Termin ist gebucht",
+    "confirmed": "Ihre Buchung"
+  },
+  "notes": {
+    "invitationOnWay": "Eine Kalendereinladung ist unterwegs an Ihre E-Mail-Adresse.",
+    "pending": "{host} muss diese Anfrage annehmen. Sobald das geschehen ist, erhalten Sie eine E-Mail mit der Kalendereinladung.",
+    "series": "Teil einer wiederkehrenden Buchung: {count, plural, one {# anstehender Termin} other {# anstehende Termine}}."
+  },
+  "facts": { "what": "Was", "when": "Wann", "host": "Gastgeber", "hosts": "Gastgeber", "invitees": "Teilnehmer", "where": "Wo", "reason": "Grund" },
+  "title": { "withHost": "{event} mit {host}" },
+  "location": {
+    "videoName": { "meetingLink": "Meeting-Link", "videoCall": "Videoanruf" },
+    "videoLink": "{name}, Link: <link>{url}</link>",
+    "videoLater": "{name} (der Link steht in Ihrer Bestätigungs-E-Mail)",
+    "inPerson": "{place} · <link>Karte öffnen</link>",
+    "call": "Anrufen: <link>{phone}</link>",
+    "hostCalls": "Der Gastgeber ruft Sie unter {phone} an"
+  },
+  "calendar": { "title": "Zum Kalender hinzufügen", "google": "Google", "outlook": "Outlook", "apple": "Apple / ICS-Datei" },
+  "actions": {
+    "reschedule": "Verschieben",
+    "cancelSeat": "Meinen Platz absagen",
+    "withdraw": "Anfrage zurückziehen",
+    "cancel": "Buchung absagen",
+    "locked": "Diese Buchung kann online nicht mehr geändert werden. Bitte wenden Sie sich direkt an {host}.",
+    "newTime": "Sie brauchen einen neuen Termin?",
+    "bookAgain": "Erneut buchen"
+  },
+  "cancelForm": {
+    "scope": "Was möchten Sie absagen?",
+    "onlyThis": "Nur diesen Termin",
+    "allRemaining": "Diesen und alle weiteren Termine",
+    "reason": "Grund der Absage (optional)",
+    "cancelling": "Wird abgesagt…",
+    "confirm": "Absage bestätigen",
+    "keep": "Buchung behalten"
+  },
+  "form": {
+    "notFound": "Nicht gefunden",
+    "redirecting": "Weiterleitung…",
+    "requiredMark": "*",
+    "choose": "Auswählen…",
+    "sending": "Wird gesendet…",
+    "continue": "Weiter"
+  },
+  "server": {
+    "tooManyRequests": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
+    "tooManyRequestsMinute": "Zu viele Anfragen. Bitte warten Sie eine Minute und versuchen Sie es erneut.",
+    "invalidRequest": "Ungültige Anfrage.",
+    "cancellationFailed": "Die Absage ist fehlgeschlagen.",
+    "notFound": "Wir konnten diese Buchung nicht finden.",
+    "alreadyCancelled": "Diese Buchung wurde bereits abgesagt.",
+    "inPast": "Dieser Termin hat bereits stattgefunden.",
+    "linkInvalid": "Dieser Buchungslink ist ungültig, abgelaufen oder wurde bereits verwendet.",
+    "notAllowed": "Der Gastgeber erlaubt es nicht mehr, diese Buchung online zu ändern. Bitte wenden Sie sich direkt an ihn.",
+    "formGone": "Dieses Routing-Formular existiert nicht mehr.",
+    "retry": "Das hat nicht geklappt. Bitte versuchen Sie es erneut.",
+    "unavailable": "Diese Buchungsseite ist derzeit nicht verfügbar. Bitte wenden Sie sich an den Organisator.",
+    "required": "Dieses Feld ist erforderlich",
+    "validEmail": "Geben Sie eine gültige E-Mail-Adresse ein",
+    "validPhone": "Geben Sie eine gültige Telefonnummer ein",
+    "number": "Geben Sie eine Zahl ein",
+    "pickOption": "Wählen Sie eine der Optionen"
+  }
+}

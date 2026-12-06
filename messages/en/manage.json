@@ -1,1 +1,73 @@
-{}
+{
+  "meta": { "title": "Your booking" },
+  "badge": { "cancelled": "Cancelled", "pending": "Waiting for {host} to confirm", "confirmed": "Confirmed" },
+  "heading": {
+    "rejected": "This booking request was declined",
+    "rescheduled": "This booking was rescheduled",
+    "cancelled": "This booking is cancelled",
+    "pending": "Waiting for the host to confirm",
+    "scheduled": "You are scheduled",
+    "confirmed": "Your booking"
+  },
+  "notes": {
+    "invitationOnWay": "A calendar invitation is on its way to your email.",
+    "pending": "{host} needs to accept this request. You’ll get an email with the calendar invitation once they do.",
+    "series": "Part of a recurring booking: {count} upcoming occurrences."
+  },
+  "facts": { "what": "What", "when": "When", "host": "Host", "hosts": "Hosts", "invitees": "Invitees", "where": "Where", "reason": "Reason" },
+  "title": { "withHost": "{event} with {host}" },
+  "location": {
+    "videoName": { "meetingLink": "Meeting link", "videoCall": "Video call" },
+    "videoLink": "{name}: <link>{url}</link>",
+    "videoLater": "{name} (the link will be in your confirmation email)",
+    "inPerson": "{place} · <link>Open map</link>",
+    "call": "Call <link>{phone}</link>",
+    "hostCalls": "The host will call you at {phone}"
+  },
+  "calendar": { "title": "Add to calendar", "google": "Google", "outlook": "Outlook", "apple": "Apple / .ics" },
+  "actions": {
+    "reschedule": "Reschedule",
+    "cancelSeat": "Cancel my seat",
+    "withdraw": "Withdraw request",
+    "cancel": "Cancel booking",
+    "locked": "This booking can’t be changed online anymore. Please contact {host} directly.",
+    "newTime": "Need a new time?",
+    "bookAgain": "Book again"
+  },
+  "cancelForm": {
+    "scope": "What do you want to cancel?",
+    "onlyThis": "Only this occurrence",
+    "allRemaining": "This and all remaining occurrences",
+    "reason": "Reason for cancelling (optional)",
+    "cancelling": "Cancelling…",
+    "confirm": "Confirm cancellation",
+    "keep": "Keep booking"
+  },
+  "form": {
+    "notFound": "Not found",
+    "redirecting": "Redirecting…",
+    "requiredMark": "*",
+    "choose": "Choose…",
+    "sending": "Sending…",
+    "continue": "Continue"
+  },
+  "server": {
+    "tooManyRequests": "Too many requests. Please wait a moment and try again.",
+    "tooManyRequestsMinute": "Too many requests. Please wait a minute and try again.",
+    "invalidRequest": "Invalid request.",
+    "cancellationFailed": "Cancellation failed.",
+    "notFound": "We couldn't find this booking.",
+    "alreadyCancelled": "This booking is already cancelled.",
+    "inPast": "This meeting has already taken place.",
+    "linkInvalid": "This booking link is invalid, expired or has already been used.",
+    "notAllowed": "The host doesn't allow changing this booking online anymore. Please contact them directly.",
+    "formGone": "This routing form no longer exists.",
+    "retry": "That didn't work. Please try again.",
+    "unavailable": "This booking page is not available right now. Please contact the organizer.",
+    "required": "This field is required",
+    "validEmail": "Enter a valid email",
+    "validPhone": "Enter a valid phone number",
+    "number": "Enter a number",
+    "pickOption": "Pick one of the options"
+  }
+}

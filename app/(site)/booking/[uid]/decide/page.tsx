@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getDb } from "@/db/client";
@@ -10,7 +11,10 @@ import { getEnv } from "@/lib/env";
 import { verifyAction } from "@/lib/security/signed-links";
 
 // The URL carries a signature: never send it as a referrer, never index it.
-export const metadata: Metadata = { title: "Confirm booking request", robots: { index: false }, referrer: "no-referrer" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("decision.meta");
+  return { title: t("title"), robots: { index: false }, referrer: "no-referrer" };
+}
 
 /**
  * Landing page of the one-click links in the host's request email (BKG-012). Opening it changes
@@ -19,6 +23,7 @@ export const metadata: Metadata = { title: "Confirm booking request", robots: { 
  */
 export default async function DecidePage({ params, searchParams }: PageProps<"/booking/[uid]/decide">) {
   const { uid } = await params;
+  const t = await getTranslations("decision.page");
   const query = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const action = one(query.action) === "reject" ? "reject" : "accept";
@@ -33,7 +38,7 @@ export default async function DecidePage({ params, searchParams }: PageProps<"/b
       <main className="flex flex-1 flex-col items-center bg-muted medium:px-4 medium:py-12">
         <div className="w-full max-w-[560px] rounded-xl border border-border bg-card p-6 max-medium:flex-1 max-medium:rounded-none max-medium:border-x-0">
           <Alert variant="destructive">
-            <AlertDescription>This link is invalid or has expired. Open your bookings dashboard to accept or reject requests.</AlertDescription>
+            <AlertDescription>{t("invalid")}</AlertDescription>
           </Alert>
         </div>
       </main>
@@ -46,16 +51,16 @@ export default async function DecidePage({ params, searchParams }: PageProps<"/b
     <main className="flex flex-1 flex-col items-center bg-muted medium:px-4 medium:py-12">
       <div className="flex w-full max-w-[560px] flex-col gap-4 rounded-xl border border-border bg-card p-6 max-medium:flex-1 max-medium:rounded-none max-medium:border-x-0">
         <h1 data-type-exception className="text-xl font-semibold">
-          {action === "reject" ? "Reject this booking?" : "Accept this booking?"}
+          {action === "reject" ? t("rejectTitle") : t("acceptTitle")}
         </h1>
         <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-x-4 gap-y-2 border-y border-border py-4">
-          <dt className="text-muted-foreground">What</dt>
+          <dt className="text-muted-foreground">{t("what")}</dt>
           <dd className="font-medium">{b.title}</dd>
-          <dt className="text-muted-foreground">When</dt>
+          <dt className="text-muted-foreground">{t("when")}</dt>
           <dd>
             <LocalTime start={b.startAt.getTime()} end={b.endAt.getTime()} />
           </dd>
-          <dt className="text-muted-foreground">Invitee</dt>
+          <dt className="text-muted-foreground">{t("invitee")}</dt>
           <dd>
             {booker?.name} ({booker?.email})
           </dd>
@@ -64,7 +69,7 @@ export default async function DecidePage({ params, searchParams }: PageProps<"/b
           <DecisionForm signed={{ uid, exp, sig }} initial={action} />
         ) : (
           <Alert>
-            <AlertDescription>This request was already {b.status === "accepted" ? "accepted" : b.status === "rejected" ? "rejected" : "cancelled"}.</AlertDescription>
+            <AlertDescription>{b.status === "accepted" ? t("alreadyAccepted") : b.status === "rejected" ? t("alreadyRejected") : t("alreadyCancelled")}</AlertDescription>
           </Alert>
         )}
       </div>
