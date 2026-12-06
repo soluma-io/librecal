@@ -1,6 +1,7 @@
 "use client";
 
 import { Info, Lock, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { ConfigActions, ConfigFieldRow, ConfigForm, DANGER_BUTTON_CLASS, ReadOnlySetting, SelectSetting } from "@/components/config-fields";
@@ -26,10 +27,11 @@ import { Spinner } from "@/components/ui/spinner";
 import { type ActionState, idle } from "@/lib/actions";
 import { fromActionState } from "@/lib/autosave";
 import { cn } from "@/lib/cn";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import { useAutosave } from "@/lib/use-autosave";
 import { deleteUserAction, setUserDisabledAction, setUserRoleAction } from "../server/actions";
 
-/** What the page shows of one account; dates are already written out by the server. */
+/** What the page shows of one account; dates are already written out by the server, in the page's language. */
 export type UserPageData = {
   id: string; name: string; email: string; username: string | null; image: string | null;
   role: "user" | "admin"; disabled: boolean; emailVerified: boolean; twoFactorEnabled: boolean;
@@ -37,10 +39,6 @@ export type UserPageData = {
 };
 
 type UserTab = "infos" | "security";
-const TABS: ConfigTab<UserTab>[] = [
-  { id: "infos", label: "Infos", icon: Info },
-  { id: "security", label: "Security", icon: Lock },
-];
 /** 28 high; on a phone each takes the row, 44 high (the board's UserPhone). */
 const ACTION_BUTTON = "h-7 font-normal max-medium:h-11 max-medium:w-full";
 
@@ -52,6 +50,8 @@ function fields(values: Record<string, string>) {
 
 /** Delete, last and red: the account's email typed to confirm, then back to the list. */
 function DeleteAccount({ user }: { user: UserPageData }) {
+  const t = useTranslations("admin.user");
+  const serverText = useServerText();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [state, dispatch, pending] = useActionState<ActionState, FormData>(deleteUserAction, idle);
@@ -63,32 +63,31 @@ function DeleteAccount({ user }: { user: UserPageData }) {
       <AlertDialogTrigger asChild>
         <Button type="button" variant="outline" className={cn(DANGER_BUTTON_CLASS, ACTION_BUTTON)}>
           <Trash2 aria-hidden />
-          Delete account
+          {t("deleteButton")}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete {user.name}&rsquo;s account?</AlertDialogTitle>
+          <AlertDialogTitle>{t("deleteTitle", { name: user.name })}</AlertDialogTitle>
           <AlertDialogDescription>
-            Their upcoming bookings are cancelled (invitees are notified), and their account, schedules, event types and bookings are
-            deleted permanently. This cannot be undone.
+            {t("deleteDescription")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <form action={dispatch} className="flex flex-col gap-4">
           <input type="hidden" name="userId" value={user.id} />
-          <FormField label={`Type ${user.email} to confirm`} htmlFor="confirm-delete" error={state.fieldErrors?.confirm}>
+          <FormField label={t("deleteConfirm", { email: user.email })} htmlFor="confirm-delete" error={serverText(state.fieldErrors?.confirm)}>
             <Input id="confirm-delete" name="confirm" autoComplete="off" className="h-8 rounded-md" />
           </FormField>
           {state.status === "error" && !state.fieldErrors && (
             <Alert variant="destructive">
-              <AlertDescription>{state.message}</AlertDescription>
+              <AlertDescription>{serverText(state.message)}</AlertDescription>
             </Alert>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel className="h-8 rounded-md">Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="h-8 rounded-md">{t("cancel")}</AlertDialogCancel>
             <Button type="submit" disabled={pending} className="h-8 rounded-md bg-destructive-soft px-3 text-destructive hover:bg-destructive-soft/80">
               {pending && <Spinner />}
-              {pending ? "Deleting…" : "Delete account"}
+              {pending ? t("deleting") : t("deleteButton")}
             </Button>
           </AlertDialogFooter>
         </form>
@@ -99,38 +98,38 @@ function DeleteAccount({ user }: { user: UserPageData }) {
 
 /** Disable (asks first: it signs them out) or Enable, then Delete. A refusal shows under the buttons. */
 function AdminActions({ user }: { user: UserPageData }) {
+  const t = useTranslations("admin.user");
+  const serverText = useServerText();
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
   const setDisabled = (disabled: boolean) =>
     startTransition(async () => {
       const result = await setUserDisabledAction(idle, fields({ userId: user.id, disabled: String(disabled) }));
-      setError(result.status === "error" ? result.message : undefined);
+      setError(result.status === "error" ? serverText(result.message) : undefined);
     });
   return (
     <ConfigActions error={error}>
       {user.disabled ? (
         <Button type="button" variant="outline" className={ACTION_BUTTON} disabled={pending} onClick={() => setDisabled(false)}>
           {pending && <Spinner />}
-          Enable account
+          {t("enable")}
         </Button>
       ) : (
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button type="button" variant="outline" className={ACTION_BUTTON} disabled={pending}>
               {pending && <Spinner />}
-              Disable account
+              {t("disable")}
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Disable {user.name}&rsquo;s account?</AlertDialogTitle>
-              <AlertDialogDescription>
-                They are signed out everywhere and can&rsquo;t sign in or be booked until the account is enabled again.
-              </AlertDialogDescription>
+              <AlertDialogTitle>{t("disableTitle", { name: user.name })}</AlertDialogTitle>
+              <AlertDialogDescription>{t("disableDescription")}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel className="h-8 rounded-md">Cancel</AlertDialogCancel>
-              <AlertDialogAction className="h-8 rounded-md" onClick={() => setDisabled(true)}>Disable account</AlertDialogAction>
+              <AlertDialogCancel className="h-8 rounded-md">{t("cancel")}</AlertDialogCancel>
+              <AlertDialogAction className="h-8 rounded-md" onClick={() => setDisabled(true)}>{t("disable")}</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
@@ -148,44 +147,50 @@ function AdminActions({ user }: { user: UserPageData }) {
  * administrator changes those, so nobody locks themselves out.
  */
 export function UserPage({ user, self }: { user: UserPageData; self: boolean }) {
-  const tab = useConfigTab(TABS);
+  const t = useTranslations("admin");
+  const tabs: ConfigTab<UserTab>[] = [
+    { id: "infos", label: t("user.tabs.infos"), icon: Info },
+    { id: "security", label: t("user.tabs.security"), icon: Lock },
+  ];
+  const tab = useConfigTab(tabs);
+  const roleName = (role: "user" | "admin") => t("users.roleName", { role });
   const form = useAutosave({ role: user.role as string }, async (values) =>
     fromActionState(await setUserRoleAction(idle, fields({ userId: user.id, role: values.role }))),
   );
-  const status = user.disabled ? "disabled" : user.emailVerified ? "active" : "not verified yet";
+  const status = user.disabled ? t("user.statusDisabled") : user.emailVerified ? t("user.statusActive") : t("user.statusUnverified");
   return (
     <ConfigPage
-      crumbs={[{ label: "Administration" }, { label: "Users", href: "/admin/users" }, { label: user.name }]}
+      crumbs={[{ label: t("crumbs.administration") }, { label: t("users.title"), href: "/admin/users" }, { label: user.name }]}
       title={user.name}
-      tabs={<ConfigTabs label={user.name} tabs={TABS} current={tab} />}
+      tabs={<ConfigTabs label={user.name} tabs={tabs} current={tab} />}
     >
       {tab === "infos" ? (
         <>
           <ConfigForm form={form}>
-            <ConfigSection id="picture-heading" title="Picture" description={user.image ? "From the provider they sign in with." : "Their initials; a picture comes from the provider they sign in with."}>
+            <ConfigSection id="picture-heading" title={t("user.pictureTitle")} description={user.image ? t("user.pictureProvider") : t("user.pictureInitials")}>
               <Initials name={user.name} image={user.image} size="picture" />
             </ConfigSection>
-            <ConfigSection id="name-heading" title="Name" description="As it shows on booking pages and in emails. They change it in their own settings.">
+            <ConfigSection id="name-heading" title={t("user.nameTitle")} description={t("user.nameDescription")}>
               <ConfigFieldRow>
-                <ReadOnlySetting id="name" label="Name" value={user.name} />
-                <ReadOnlySetting id="username" label="Username" value={user.username ?? "Not set yet"} />
+                <ReadOnlySetting id="name" label={t("user.nameLabel")} value={user.name} />
+                <ReadOnlySetting id="username" label={t("user.usernameLabel")} value={user.username ?? t("user.notSet")} />
               </ConfigFieldRow>
             </ConfigSection>
-            <ConfigSection id="email-heading" title="Email" description={`The email this account signs in with; ${user.emailVerified ? "verified" : "not verified yet"}.`}>
-              <ReadOnlySetting id="email" label="Email" value={user.email} hideLabel />
+            <ConfigSection id="email-heading" title={t("user.emailTitle")} description={user.emailVerified ? t("user.emailVerified") : t("user.emailUnverified")}>
+              <ReadOnlySetting id="email" label={t("user.emailLabel")} value={user.email} hideLabel />
             </ConfigSection>
-            <ConfigSection id="role-heading" title="Role" description="An administrator can open Administration.">
+            <ConfigSection id="role-heading" title={t("user.roleTitle")} description={t("user.roleDescription")}>
               {self ? (
-                <ReadOnlySetting id="role" label="Role" value="Administrator" hint="Your own role: another administrator can change it." />
+                <ReadOnlySetting id="role" label={t("user.roleLabel")} value={roleName("admin")} hint={t("user.roleHintSelf")} />
               ) : (
-                <SelectSetting form={form} name="role" label="Role" options={[["user", "Member"], ["admin", "Administrator"]]} />
+                <SelectSetting form={form} name="role" label={t("user.roleLabel")} options={[["user", roleName("user")], ["admin", roleName("admin")]]} />
               )}
             </ConfigSection>
           </ConfigForm>
           <ConfigSection
             id="admin-heading"
-            title="Admin actions"
-            description={self ? "This is your account: another administrator can disable or delete it." : `This account is ${status}. Stop it signing in, or delete it with its event types and future bookings.`}
+            title={t("user.actionsTitle")}
+            description={self ? t("user.actionsSelf") : t("user.actionsOther", { status })}
           >
             {!self && <AdminActions user={user} />}
           </ConfigSection>
@@ -194,10 +199,10 @@ export function UserPage({ user, self }: { user: UserPageData; self: boolean }) 
         <>
           <ConfigSection
             id="two-factor-heading"
-            title="Two-factor sign-in"
-            description={user.twoFactorEnabled ? `${user.name} has set up an authenticator app.` : `${user.name} hasn't set up two-factor sign-in.`}
+            title={t("user.twoFactorTitle")}
+            description={user.twoFactorEnabled ? t("user.twoFactorOn", { name: user.name }) : t("user.twoFactorOff", { name: user.name })}
           />
-          <ConfigSection id="sessions-heading" title="Sessions" description={`Last active ${user.lastActive ?? "never"}. Joined ${user.joined}. Disabling the account ends every session.`} />
+          <ConfigSection id="sessions-heading" title={t("user.sessionsTitle")} description={t("user.sessionsDescription", { lastActive: user.lastActive ?? t("user.never"), joined: user.joined })} />
         </>
       )}
     </ConfigPage>

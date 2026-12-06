@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { TextSetting } from "@/components/config-fields";
 import { ConfigSection } from "@/components/config-page";
 import type { Autosave } from "@/lib/use-autosave";
@@ -26,14 +27,17 @@ export type PagesForm = Autosave<ReturnType<typeof usePagesSettings>["values"]>;
 
 /** The words on the public pages: the home page and the sign-in notice. Plain text. */
 export function PagesTab({ form }: { form: PagesForm }) {
+  const t = useTranslations("admin.pages");
+  // The built-in text follows the page's language; the stored default is still the English one.
+  const defaults = useTranslations("booking.landing");
   return (
     <>
-      <ConfigSection id="home-heading" title="Home page" description="What a visitor sees at the site's address before signing in. Leave a field blank for the default.">
-        <TextSetting form={form} name="landingHeadline" label="Home page headline" placeholder={DEFAULT_SETTINGS.landingHeadline} maxLength={120} />
-        <TextSetting form={form} name="landingBody" label="Home page text" placeholder={DEFAULT_SETTINGS.landingBody} maxLength={600} multiline />
+      <ConfigSection id="home-heading" title={t("homeTitle")} description={t("homeDescription")}>
+        <TextSetting form={form} name="landingHeadline" label={t("headline")} placeholder={defaults("headline")} maxLength={120} />
+        <TextSetting form={form} name="landingBody" label={t("text")} placeholder={defaults("body")} maxLength={600} multiline />
       </ConfigSection>
-      <ConfigSection id="notice-heading" title="Sign-in notice" description="Shown above the sign-in and sign-up forms, for example who to ask for an account.">
-        <TextSetting form={form} name="loginMessage" label="Sign-in notice" maxLength={300} multiline />
+      <ConfigSection id="notice-heading" title={t("noticeTitle")} description={t("noticeDescription")}>
+        <TextSetting form={form} name="loginMessage" label={t("noticeLabel")} maxLength={300} multiline />
       </ConfigSection>
     </>
   );

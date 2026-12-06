@@ -1,7 +1,318 @@
 {
+  "meta": {
+    "branding": "Branding",
+    "users": "Benutzer",
+    "user": "Benutzer"
+  },
+  "crumbs": {
+    "administration": "Verwaltung"
+  },
+  "branding": {
+    "title": "Branding",
+    "tabs": {
+      "identity": "Identität",
+      "theme": "Design",
+      "emails": "E-Mails",
+      "pages": "Seiten"
+    }
+  },
+  "identity": {
+    "nameTitle": "Name und Beschreibung",
+    "nameDescription": "Wird im Browser-Tab, auf der Startseite und in E-Mails angezeigt.",
+    "appName": "App-Name",
+    "description": "Beschreibung",
+    "descriptionHint": "Für Suchmaschinen und Link-Vorschauen. Leer lassen für den Standardtext.",
+    "creditsTitle": "Hinweise",
+    "creditsDescription": "Was die Fußzeile der Buchungs-, Anmelde- und Dashboard-Seiten sagt.",
+    "hidePoweredByTitle": "„Bereitgestellt von LibreCal“ ausblenden",
+    "hidePoweredByDescription": "Entfernt den Herkunftshinweis aus der Fußzeile.",
+    "hideSourceTitle": "Link zum Quellcode ausblenden",
+    "hideSourceDescription": "Die Fußzeile verweist stattdessen auf eine Info-Seite, die immer den Quellcode anbietet.",
+    "licenseNotice": "Wenn dieser Server eine veränderte Version von LibreCal betreibt, verlangt die AGPL-3.0 (Abschnitt 13), dass Sie allen Nutzern den Quellcode anbieten. Der Link bleibt unter <about>/about</about> erreichbar; stellen Sie sicher, dass SOURCE_URL auf Ihren Fork zeigt (derzeit {sourceUrl})."
+  },
+  "assets": {
+    "title": "Logos und Symbole",
+    "description": "Lassen Sie eines auf dem Standard, um das von LibreCal zu verwenden. Das Logo wird in Kopfzeilen auf 30 mal 128 px eingepasst: Schneiden Sie es knapp zu. Das dunkle Logo ist optional; das Symbol für den Home-Bildschirm ist ein PNG mit 180 mal 180 px.",
+    "default": "Standard",
+    "upload": "Hochladen",
+    "useDefault": "Standard verwenden",
+    "rule": "{types}, bis zu {kb} KB.",
+    "logo": {
+      "label": "Logo",
+      "hint": "Ersetzt Symbol und Name in Kopfzeilen, eingepasst auf 30 px Höhe und 128 px Breite. Schneiden Sie es knapp zu: Die Seite fügt den Abstand selbst hinzu.",
+      "alt": "Aktuelles Logo",
+      "reset": "Standardlogo verwenden"
+    },
+    "logoDark": {
+      "label": "Logo für den dunklen Modus",
+      "hint": "Optional; wird auf dunklen Hintergründen verwendet.",
+      "alt": "Aktuelles Logo für den dunklen Modus",
+      "reset": "Standardlogo für den dunklen Modus verwenden"
+    },
+    "favicon": {
+      "label": "Favicon",
+      "hint": "Das Symbol im Browser-Tab.",
+      "alt": "Aktuelles Favicon",
+      "reset": "Standard-Favicon verwenden"
+    },
+    "appleIcon": {
+      "label": "Symbol für den Home-Bildschirm",
+      "hint": "PNG mit 180×180 für den iOS-Home-Bildschirm.",
+      "alt": "Aktuelles Symbol für den Home-Bildschirm",
+      "reset": "Standardsymbol für den Home-Bildschirm verwenden"
+    }
+  },
+  "theme": {
+    "neutralTitle": "Neutrale Basis",
+    "neutralDescription": "Die Grautöne für Text, Rahmen und gedämpfte Flächen (die Basisfarben von shadcn/ui).",
+    "neutralLabel": "Neutrale Basis",
+    "neutral": {
+      "default": "Schiefer (Standard)",
+      "gray": "Grau",
+      "zinc": "Zink",
+      "neutral": "Neutral",
+      "stone": "Stein"
+    },
+    "surfacesTitle": "Flächen",
+    "surfacesDescription": "Hintergrund färbt die Seite; Fläche färbt Karten, Menüs und Dialoge; Seitenleiste färbt das Seitenpanel des Dashboards und sein Menü auf dem Smartphone (leer: die Farbe der Fläche). Rahmen, gedämpfte Bereiche und Nebentext ergeben sich daraus, getönt von der neutralen Basis.",
+    "colorsTitle": "Farben",
+    "colorsDescription": "Primär färbt Schaltflächen und Fokusrahmen; Akzent färbt Abzeichen, Links und Fortschritt. Die Markenfarben von Teams und Einbettungen haben auf ihren Buchungsseiten weiterhin Vorrang.",
+    "colors": {
+      "primary": "Primär",
+      "highlight": "Akzent",
+      "background": "Hintergrund",
+      "surface": "Fläche",
+      "sidebar": "Seitenleiste"
+    },
+    "schemes": {
+      "light": "hell",
+      "dark": "dunkel"
+    },
+    "fieldLabel": "{scheme, select, light {{color} (hell)} other {{color} (dunkel)}}",
+    "radiusTitle": "Eckenradius",
+    "radiusDescription": "Wie rund Schaltflächen, Felder und Karten sind.",
+    "radiusLabel": "Eckenradius",
+    "radius": {
+      "default": "Standard",
+      "square": "Eckig",
+      "small": "Klein",
+      "medium": "Mittel",
+      "large": "Groß"
+    },
+    "modeTitle": "Standard-Farbmodus",
+    "modeDescription": "Für Besucher, die keinen gewählt haben. Die eigene Wahl angemeldeter Benutzer hat Vorrang.",
+    "modeLabel": "Standard-Farbmodus",
+    "mode": {
+      "system": "Dem Gerät folgen",
+      "light": "Hell",
+      "dark": "Dunkel"
+    },
+    "previewLight": "Vorschau hell",
+    "previewDark": "Vorschau dunkel",
+    "previewHome": "Start",
+    "previewBookings": "Buchungen",
+    "previewBook": "Termin buchen",
+    "previewLink": "Ein Link",
+    "previewMuted": "Gedämpfter Text",
+    "buttonContrast": "Kontrast der Schaltfläche",
+    "mutedContrast": "Gedämpfter Text",
+    "contrastOk": "{label}: {ratio}:1 ✓",
+    "contrastLow": "{label}: {ratio}:1 (erforderlich: {needed}:1)"
+  },
+  "emails": {
+    "buttonTitle": "Farbe der Schaltfläche",
+    "buttonDescription": "Die Schaltflächen in jeder E-Mail. Das Logo wird eingebunden, wenn es ein PNG, JPEG oder WebP ist (E-Mail-Programme zeigen kein SVG an).",
+    "buttonLabel": "Farbe der Schaltfläche",
+    "footerTitle": "Text der Fußzeile",
+    "footerDescription": "Ersetzt die Zeile „Gesendet von …“ am Ende jeder E-Mail. Leer lassen für den Standardtext.",
+    "footerLabel": "Text der Fußzeile",
+    "previewTitle": "Vorschau",
+    "previewDescription": "So sieht die Schaltfläche einer Buchungs-E-Mail aus.",
+    "previewText": "Ihr Termin ist gebucht.",
+    "previewButton": "Verschieben oder absagen"
+  },
+  "pages": {
+    "homeTitle": "Startseite",
+    "homeDescription": "Was Besucher unter der Adresse der Website sehen, bevor sie sich anmelden. Lassen Sie ein Feld leer für den Standardtext.",
+    "headline": "Überschrift der Startseite",
+    "text": "Text der Startseite",
+    "noticeTitle": "Hinweis zur Anmeldung",
+    "noticeDescription": "Wird über den Formularen zur Anmeldung und Registrierung angezeigt, zum Beispiel, an wen man sich für ein Konto wenden kann.",
+    "noticeLabel": "Hinweis zur Anmeldung"
+  },
   "platform": {
-    "defaultLanguage": "Sprache",
-    "defaultLanguageHint": "Gilt für Besucher, deren Browser eine Sprache anfordert, die LibreCal nicht anbietet, und für neue Konten.",
-    "serverDefault": "Serverstandard ({language})"
+    "defaultLanguage": "Standardsprache",
+    "defaultLanguageHint": "Wird für Besucher verwendet, deren Browser eine Sprache anfordert, die LibreCal nicht hat, und für neue Konten.",
+    "serverDefault": "Standard des Servers ({language})"
+  },
+  "signups": {
+    "title": "Wer ein Konto erstellen darf",
+    "description": "Registrierungen in diesem Monat: {count}. Der Standard des Servers ist {mode}; das erste Konto wird immer zum Administrator.",
+    "label": "Wer ein Konto erstellen darf",
+    "hint": "Nur mit Einladung: Von einem Team eingeladene Personen können über einen Anmeldelink oder OAuth beitreten.",
+    "serverDefaultMode": "Standard des Servers ({mode})",
+    "modes": {
+      "open": "Offen für alle",
+      "inviteOnly": "Nur mit Einladung",
+      "disabled": "Geschlossen"
+    },
+    "modesInline": {
+      "open": "offen für alle",
+      "inviteOnly": "nur mit Einladung",
+      "disabled": "geschlossen"
+    },
+    "oauthTitle": "Anmeldeoptionen",
+    "oauthDescription": "Welche Schaltflächen die Anmeldeseite zeigt. Ausblenden schaltet eine Option nicht ab: Entfernen Sie dafür die Zugangsdaten des Anbieters vom Server.",
+    "hideGoogle": "„Weiter mit Google“ ausblenden",
+    "hideMicrosoft": "„Weiter mit Microsoft“ ausblenden",
+    "defaultsTitle": "Standardwerte für neue Konten",
+    "defaultsDescription": "Womit ein neues Konto beginnt. Jeder kann seine Werte später selbst ändern.",
+    "timeZone": "Zeitzone",
+    "timeZoneSearch": "Zeitzonen suchen …",
+    "timeZoneEmpty": "Keine Zeitzone gefunden.",
+    "withDefault": "{value} (Standard)",
+    "weekStart": "Woche beginnt am",
+    "timeFormat": "Zeitformat",
+    "hour12": "12-Stunden",
+    "hour24": "24-Stunden",
+    "brandingNote": "Der Text der Startseite und der Hinweis zur Anmeldung stehen unter <link>Branding, Seiten</link>."
+  },
+  "users": {
+    "title": "Benutzer",
+    "tabs": {
+      "users": "Benutzer",
+      "signups": "Registrierung"
+    },
+    "accountsTitle": "Konten",
+    "accountsDescription": "Alle, die sich hier anmelden können. Eine Zeile öffnet die Seite des Kontos.",
+    "searchLabel": "Konten durchsuchen",
+    "searchPlaceholder": "Name, E-Mail oder Benutzername suchen …",
+    "quickFilters": "Schnellfilter",
+    "chips": {
+      "all": "Alle",
+      "administrators": "Administratoren",
+      "disabled": "Deaktiviert"
+    },
+    "tableLabel": "Konten",
+    "columns": {
+      "account": "Konto",
+      "role": "Rolle",
+      "status": "Status",
+      "joined": "Beigetreten",
+      "lastActive": "Zuletzt aktiv"
+    },
+    "emptyFiltered": "Keine Konten entsprechen Ihrer Suche.",
+    "empty": "Noch keine Konten.",
+    "open": "{name} öffnen",
+    "you": "(Sie)",
+    "status": {
+      "disabled": "Deaktiviert",
+      "active": "Aktiv",
+      "unverified": "Unbestätigt"
+    },
+    "never": "Nie",
+    "paginationLabel": "Seiten",
+    "range": "{from} bis {to} von {total}",
+    "previous": "Zurück",
+    "next": "Weiter",
+    "filter": "Filter",
+    "filters": {
+      "roleHeading": "Rolle",
+      "statusHeading": "Status",
+      "anyRole": "Jede Rolle",
+      "administrators": "Administratoren",
+      "members": "Mitglieder",
+      "anyStatus": "Jeder Status",
+      "active": "Aktiv",
+      "disabled": "Deaktiviert"
+    },
+    "roleName": "{role, select, admin {Administrator} other {Mitglied}}"
+  },
+  "user": {
+    "tabs": {
+      "infos": "Infos",
+      "security": "Sicherheit"
+    },
+    "deleteButton": "Konto löschen",
+    "deleteTitle": "Konto von {name} löschen?",
+    "deleteDescription": "Anstehende Buchungen werden abgesagt (die Teilnehmer werden benachrichtigt), und das Konto, die Zeitpläne, Terminarten und Buchungen werden dauerhaft gelöscht. Das lässt sich nicht rückgängig machen.",
+    "deleteConfirm": "Geben Sie zur Bestätigung {email} ein",
+    "cancel": "Abbrechen",
+    "deleting": "Wird gelöscht …",
+    "enable": "Konto aktivieren",
+    "disable": "Konto deaktivieren",
+    "disableTitle": "Konto von {name} deaktivieren?",
+    "disableDescription": "Die Sitzungen werden überall beendet, und bis das Konto wieder aktiviert wird, ist weder eine Anmeldung noch eine Buchung möglich.",
+    "pictureTitle": "Bild",
+    "pictureProvider": "Vom Anbieter, über den die Anmeldung erfolgt.",
+    "pictureInitials": "Die Initialen; ein Bild kommt vom Anbieter, über den die Anmeldung erfolgt.",
+    "nameTitle": "Name",
+    "nameDescription": "So erscheint er auf Buchungsseiten und in E-Mails. Er wird in den eigenen Einstellungen geändert.",
+    "nameLabel": "Name",
+    "usernameLabel": "Benutzername",
+    "notSet": "Noch nicht festgelegt",
+    "emailTitle": "E-Mail",
+    "emailVerified": "Die E-Mail-Adresse, mit der sich dieses Konto anmeldet; bestätigt.",
+    "emailUnverified": "Die E-Mail-Adresse, mit der sich dieses Konto anmeldet; noch nicht bestätigt.",
+    "emailLabel": "E-Mail",
+    "roleTitle": "Rolle",
+    "roleDescription": "Ein Administrator kann die Verwaltung öffnen.",
+    "roleLabel": "Rolle",
+    "roleHintSelf": "Ihre eigene Rolle: Ein anderer Administrator kann sie ändern.",
+    "actionsTitle": "Aktionen für Administratoren",
+    "actionsSelf": "Das ist Ihr Konto: Ein anderer Administrator kann es deaktivieren oder löschen.",
+    "actionsOther": "Dieses Konto ist {status}. Verhindern Sie die Anmeldung, oder löschen Sie es samt Terminarten und künftigen Buchungen.",
+    "statusDisabled": "deaktiviert",
+    "statusActive": "aktiv",
+    "statusUnverified": "noch nicht bestätigt",
+    "twoFactorTitle": "Zwei-Faktor-Anmeldung",
+    "twoFactorOn": "{name} hat eine Authenticator-App eingerichtet.",
+    "twoFactorOff": "{name} hat keine Zwei-Faktor-Anmeldung eingerichtet.",
+    "sessionsTitle": "Sitzungen",
+    "sessionsDescription": "Zuletzt aktiv: {lastActive}. Beigetreten: {joined}. Das Deaktivieren des Kontos beendet jede Sitzung.",
+    "never": "nie"
+  },
+  "server": {
+    "atMost": "Höchstens {max} Zeichen",
+    "hexColor": "Verwenden Sie eine Farbe im Format #rrggbb",
+    "unsupportedValue": "Nicht unterstützter Wert",
+    "appNameRequired": "Der App-Name ist erforderlich",
+    "singleLine": "Verwenden Sie eine einzelne Zeile",
+    "unsupportedNeutral": "Nicht unterstützte neutrale Basis",
+    "unsupportedRadius": "Nicht unterstützter Radius",
+    "tooCloseTextColors": "Zu nah an den Textfarben (erforderlicher Kontrast: 4,5:1)",
+    "tooCloseTextColorsAny": "Zu nah an den Textfarben (erforderlicher Kontrast: {needed}:1)",
+    "tooCloseLightBackground": "Zu nah am hellen Hintergrund (erforderlicher Kontrast: {needed}:1)",
+    "tooCloseLightSurface": "Zu nah an der hellen Fläche (erforderlicher Kontrast: {needed}:1)",
+    "tooCloseLightSidebar": "Zu nah an der hellen Seitenleiste (erforderlicher Kontrast: {needed}:1)",
+    "tooCloseDarkBackground": "Zu nah am dunklen Hintergrund (erforderlicher Kontrast: {needed}:1)",
+    "tooCloseDarkSurface": "Zu nah an der dunklen Fläche (erforderlicher Kontrast: {needed}:1)",
+    "tooCloseDarkSidebar": "Zu nah an der dunklen Seitenleiste (erforderlicher Kontrast: {needed}:1)",
+    "tooCloseSurface": "Zu nah an {surface} ({scheme}) (erforderlicher Kontrast: {needed}:1)",
+    "tooLightForEmail": "Zu hell für eine Schaltfläche in einer weißen E-Mail (erforderlicher Kontrast: {needed}:1)",
+    "unknownTimeZone": "Unbekannte Zeitzone",
+    "unsupportedLanguage": "Nicht unterstützte Sprache",
+    "onlyAdminsSettings": "Nur Administratoren der Instanz können diese Einstellungen ändern.",
+    "fixFields": "Bitte korrigieren Sie die markierten Felder.",
+    "settingsSaved": "Einstellungen gespeichert.",
+    "chooseFile": "Wählen Sie eine Datei zum Hochladen aus.",
+    "imageUploaded": "Bild hochgeladen.",
+    "unknownImage": "Unbekanntes Bild.",
+    "defaultRestored": "Standardbild wiederhergestellt.",
+    "fileTooLarge": "Die Datei ist zu groß (höchstens {kb} KB).",
+    "unsupportedFileType": "Nicht unterstützter Dateityp. Verwenden Sie {types}.",
+    "onlyAdminsAccounts": "Nur Administratoren der Instanz können Konten verwalten.",
+    "ownAccess": "Sie können Ihren eigenen Zugriff nicht entfernen. Bitten Sie einen anderen Administrator.",
+    "lastAdmin": "Das ist der letzte aktive Administrator. Machen Sie zuerst jemand anderen zum Administrator.",
+    "accountGone": "Dieses Konto existiert nicht mehr.",
+    "invalidRequest": "Ungültige Anfrage.",
+    "nowAdmin": "Jetzt Administrator.",
+    "noLongerAdmin": "Kein Administrator mehr.",
+    "accountDisabled": "Konto deaktiviert und abgemeldet.",
+    "accountEnabled": "Konto aktiviert.",
+    "typeEmail": "Geben Sie zur Bestätigung die E-Mail-Adresse des Kontos genau ein.",
+    "doesntMatch": "Stimmt nicht überein",
+    "deleteFailed": "Das Konto wurde deaktiviert, das Löschen ist aber fehlgeschlagen. Versuchen Sie erneut, es zu löschen.",
+    "accountDeleted": "Konto gelöscht."
   }
 }

@@ -1,7 +1,318 @@
 {
+  "meta": {
+    "branding": "Branding",
+    "users": "Users",
+    "user": "User"
+  },
+  "crumbs": {
+    "administration": "Administration"
+  },
+  "branding": {
+    "title": "Branding",
+    "tabs": {
+      "identity": "Identity",
+      "theme": "Theme",
+      "emails": "Emails",
+      "pages": "Pages"
+    }
+  },
+  "identity": {
+    "nameTitle": "Name and description",
+    "nameDescription": "Shown in the browser tab, on the home page and in emails.",
+    "appName": "App name",
+    "description": "Description",
+    "descriptionHint": "For search engines and link previews. Leave blank for the default.",
+    "creditsTitle": "Credits",
+    "creditsDescription": "What the footer of booking, sign-in and dashboard pages says.",
+    "hidePoweredByTitle": "Hide “Powered by LibreCal”",
+    "hidePoweredByDescription": "Removes the attribution text from the footer.",
+    "hideSourceTitle": "Hide the source code link",
+    "hideSourceDescription": "The footer links to an About page instead, which always offers the source code.",
+    "licenseNotice": "If this server runs a modified version of LibreCal, the AGPL-3.0 (section 13) requires you to offer its source code to everyone who uses it. The link stays on <about>/about</about>; make sure SOURCE_URL points to your fork (currently {sourceUrl})."
+  },
+  "assets": {
+    "title": "Logos and icons",
+    "description": "Leave one on its default to use LibreCal's. The logo is fitted into 30 by 128 px in headers: crop it tight. The dark logo is optional; the home screen icon is a 180 by 180 PNG.",
+    "default": "Default",
+    "upload": "Upload",
+    "useDefault": "Use default",
+    "rule": "{types}, up to {kb} KB.",
+    "logo": {
+      "label": "Logo",
+      "hint": "Replaces the icon and name in headers, fitted into 30px tall by 128px wide. Crop it tight: the page adds the space around it.",
+      "alt": "Current logo",
+      "reset": "Use the default logo"
+    },
+    "logoDark": {
+      "label": "Logo for dark mode",
+      "hint": "Optional; used on dark backgrounds.",
+      "alt": "Current logo for dark mode",
+      "reset": "Use the default logo for dark mode"
+    },
+    "favicon": {
+      "label": "Favicon",
+      "hint": "The browser tab icon.",
+      "alt": "Current favicon",
+      "reset": "Use the default favicon"
+    },
+    "appleIcon": {
+      "label": "Home screen icon",
+      "hint": "180×180 PNG for iOS home screens.",
+      "alt": "Current home screen icon",
+      "reset": "Use the default home screen icon"
+    }
+  },
+  "theme": {
+    "neutralTitle": "Neutral base",
+    "neutralDescription": "The gray family for text, borders and muted areas (shadcn/ui's base colors).",
+    "neutralLabel": "Neutral base",
+    "neutral": {
+      "default": "Slate (default)",
+      "gray": "Gray",
+      "zinc": "Zinc",
+      "neutral": "Neutral",
+      "stone": "Stone"
+    },
+    "surfacesTitle": "Surfaces",
+    "surfacesDescription": "Background colors the page; surface colors cards, menus and dialogs; sidebar colors the dashboard's side panel and its phone menu (blank: the surface color). Borders, muted areas and secondary text follow from them, tinted by the neutral base.",
+    "colorsTitle": "Colors",
+    "colorsDescription": "Primary colors buttons and focus rings; highlight colors badges, links and progress. Team and embed brand colors still win on their booking pages.",
+    "colors": {
+      "primary": "Primary",
+      "highlight": "Highlight",
+      "background": "Background",
+      "surface": "Surface",
+      "sidebar": "Sidebar"
+    },
+    "schemes": {
+      "light": "light",
+      "dark": "dark"
+    },
+    "fieldLabel": "{scheme, select, light {{color} (light)} other {{color} (dark)}}",
+    "radiusTitle": "Corner radius",
+    "radiusDescription": "How round buttons, fields and cards are.",
+    "radiusLabel": "Corner radius",
+    "radius": {
+      "default": "Default",
+      "square": "Square",
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large"
+    },
+    "modeTitle": "Default color mode",
+    "modeDescription": "For visitors who haven't picked one. Signed-in users' own choice wins.",
+    "modeLabel": "Default color mode",
+    "mode": {
+      "system": "Follow the device",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "previewLight": "Light preview",
+    "previewDark": "Dark preview",
+    "previewHome": "Home",
+    "previewBookings": "Bookings",
+    "previewBook": "Book a time",
+    "previewLink": "A link",
+    "previewMuted": "Muted text",
+    "buttonContrast": "Button contrast",
+    "mutedContrast": "Muted text",
+    "contrastOk": "{label} {ratio}:1 ✓",
+    "contrastLow": "{label} {ratio}:1 (needs {needed}:1)"
+  },
+  "emails": {
+    "buttonTitle": "Button color",
+    "buttonDescription": "The buttons in every email. The logo is included when it is a PNG, JPEG or WebP (email apps don't show SVG).",
+    "buttonLabel": "Button color",
+    "footerTitle": "Footer text",
+    "footerDescription": "Replaces the “Sent by …” line at the bottom of every email. Leave blank for the default.",
+    "footerLabel": "Footer text",
+    "previewTitle": "Preview",
+    "previewDescription": "How a booking email's button looks.",
+    "previewText": "Your meeting is booked.",
+    "previewButton": "Reschedule or cancel"
+  },
+  "pages": {
+    "homeTitle": "Home page",
+    "homeDescription": "What a visitor sees at the site's address before signing in. Leave a field blank for the default.",
+    "headline": "Home page headline",
+    "text": "Home page text",
+    "noticeTitle": "Sign-in notice",
+    "noticeDescription": "Shown above the sign-in and sign-up forms, for example who to ask for an account.",
+    "noticeLabel": "Sign-in notice"
+  },
   "platform": {
     "defaultLanguage": "Language",
     "defaultLanguageHint": "Used for visitors whose browser asks for a language LibreCal does not have, and for new accounts.",
     "serverDefault": "Server default ({language})"
+  },
+  "signups": {
+    "title": "Who can create an account",
+    "description": "Sign-ups this month: {count}. The server''s default is {mode}; the first account always becomes the administrator.",
+    "label": "Who can create an account",
+    "hint": "Invite only: people a team invited can join with a sign-in link or OAuth.",
+    "serverDefaultMode": "Server default ({mode})",
+    "modes": {
+      "open": "Open to everyone",
+      "inviteOnly": "Invite only",
+      "disabled": "Closed"
+    },
+    "modesInline": {
+      "open": "open to everyone",
+      "inviteOnly": "invite only",
+      "disabled": "closed"
+    },
+    "oauthTitle": "Sign-in options",
+    "oauthDescription": "Which buttons the sign-in page shows. Hiding one does not turn it off: remove the provider's credentials from the server for that.",
+    "hideGoogle": "Hide “Continue with Google”",
+    "hideMicrosoft": "Hide “Continue with Microsoft”",
+    "defaultsTitle": "New account defaults",
+    "defaultsDescription": "What a new account starts with. People can change their own later.",
+    "timeZone": "Time zone",
+    "timeZoneSearch": "Search time zones…",
+    "timeZoneEmpty": "No time zone found.",
+    "withDefault": "{value} (default)",
+    "weekStart": "Week starts on",
+    "timeFormat": "Time format",
+    "hour12": "12-hour",
+    "hour24": "24-hour",
+    "brandingNote": "The home page text and the sign-in notice are on <link>Branding, Pages</link>."
+  },
+  "users": {
+    "title": "Users",
+    "tabs": {
+      "users": "Users",
+      "signups": "Sign-ups"
+    },
+    "accountsTitle": "Accounts",
+    "accountsDescription": "Everyone who can sign in here. A row opens the account's page.",
+    "searchLabel": "Search accounts",
+    "searchPlaceholder": "Search a name, email or username…",
+    "quickFilters": "Quick filters",
+    "chips": {
+      "all": "All",
+      "administrators": "Administrators",
+      "disabled": "Disabled"
+    },
+    "tableLabel": "Accounts",
+    "columns": {
+      "account": "Account",
+      "role": "Role",
+      "status": "Status",
+      "joined": "Joined",
+      "lastActive": "Last active"
+    },
+    "emptyFiltered": "No accounts match your search.",
+    "empty": "No accounts yet.",
+    "open": "Open {name}",
+    "you": "(you)",
+    "status": {
+      "disabled": "Disabled",
+      "active": "Active",
+      "unverified": "Unverified"
+    },
+    "never": "Never",
+    "paginationLabel": "Pages",
+    "range": "{from} to {to} of {total}",
+    "previous": "Previous",
+    "next": "Next",
+    "filter": "Filter",
+    "filters": {
+      "roleHeading": "Role",
+      "statusHeading": "Status",
+      "anyRole": "Any role",
+      "administrators": "Administrators",
+      "members": "Members",
+      "anyStatus": "Any status",
+      "active": "Active",
+      "disabled": "Disabled"
+    },
+    "roleName": "{role, select, admin {Administrator} other {Member}}"
+  },
+  "user": {
+    "tabs": {
+      "infos": "Infos",
+      "security": "Security"
+    },
+    "deleteButton": "Delete account",
+    "deleteTitle": "Delete {name}’s account?",
+    "deleteDescription": "Their upcoming bookings are cancelled (invitees are notified), and their account, schedules, event types and bookings are deleted permanently. This cannot be undone.",
+    "deleteConfirm": "Type {email} to confirm",
+    "cancel": "Cancel",
+    "deleting": "Deleting…",
+    "enable": "Enable account",
+    "disable": "Disable account",
+    "disableTitle": "Disable {name}’s account?",
+    "disableDescription": "They are signed out everywhere and can’t sign in or be booked until the account is enabled again.",
+    "pictureTitle": "Picture",
+    "pictureProvider": "From the provider they sign in with.",
+    "pictureInitials": "Their initials; a picture comes from the provider they sign in with.",
+    "nameTitle": "Name",
+    "nameDescription": "As it shows on booking pages and in emails. They change it in their own settings.",
+    "nameLabel": "Name",
+    "usernameLabel": "Username",
+    "notSet": "Not set yet",
+    "emailTitle": "Email",
+    "emailVerified": "The email this account signs in with; verified.",
+    "emailUnverified": "The email this account signs in with; not verified yet.",
+    "emailLabel": "Email",
+    "roleTitle": "Role",
+    "roleDescription": "An administrator can open Administration.",
+    "roleLabel": "Role",
+    "roleHintSelf": "Your own role: another administrator can change it.",
+    "actionsTitle": "Admin actions",
+    "actionsSelf": "This is your account: another administrator can disable or delete it.",
+    "actionsOther": "This account is {status}. Stop it signing in, or delete it with its event types and future bookings.",
+    "statusDisabled": "disabled",
+    "statusActive": "active",
+    "statusUnverified": "not verified yet",
+    "twoFactorTitle": "Two-factor sign-in",
+    "twoFactorOn": "{name} has set up an authenticator app.",
+    "twoFactorOff": "{name} hasn't set up two-factor sign-in.",
+    "sessionsTitle": "Sessions",
+    "sessionsDescription": "Last active {lastActive}. Joined {joined}. Disabling the account ends every session.",
+    "never": "never"
+  },
+  "server": {
+    "atMost": "At most {max} characters",
+    "hexColor": "Use a #rrggbb color",
+    "unsupportedValue": "Unsupported value",
+    "appNameRequired": "App name is required",
+    "singleLine": "Use a single line",
+    "unsupportedNeutral": "Unsupported neutral base",
+    "unsupportedRadius": "Unsupported radius",
+    "tooCloseTextColors": "Too close to the text colors (needs 4.5:1 contrast)",
+    "tooCloseTextColorsAny": "Too close to the text colors (needs {needed}:1 contrast)",
+    "tooCloseLightBackground": "Too close to the light background (needs {needed}:1 contrast)",
+    "tooCloseLightSurface": "Too close to the light surface (needs {needed}:1 contrast)",
+    "tooCloseLightSidebar": "Too close to the light sidebar (needs {needed}:1 contrast)",
+    "tooCloseDarkBackground": "Too close to the dark background (needs {needed}:1 contrast)",
+    "tooCloseDarkSurface": "Too close to the dark surface (needs {needed}:1 contrast)",
+    "tooCloseDarkSidebar": "Too close to the dark sidebar (needs {needed}:1 contrast)",
+    "tooCloseSurface": "Too close to the {scheme} {surface} (needs {needed}:1 contrast)",
+    "tooLightForEmail": "Too light for a button on a white email (needs {needed}:1 contrast)",
+    "unknownTimeZone": "Unknown time zone",
+    "unsupportedLanguage": "Unsupported language",
+    "onlyAdminsSettings": "Only instance administrators can change these settings.",
+    "fixFields": "Please fix the highlighted fields.",
+    "settingsSaved": "Settings saved.",
+    "chooseFile": "Choose a file to upload.",
+    "imageUploaded": "Image uploaded.",
+    "unknownImage": "Unknown image.",
+    "defaultRestored": "Restored the default image.",
+    "fileTooLarge": "The file is too large (max {kb} KB).",
+    "unsupportedFileType": "Unsupported file type. Use {types}.",
+    "onlyAdminsAccounts": "Only instance administrators can manage accounts.",
+    "ownAccess": "You can't remove your own access. Ask another administrator.",
+    "lastAdmin": "This is the last active administrator. Make someone else an administrator first.",
+    "accountGone": "This account no longer exists.",
+    "invalidRequest": "Invalid request.",
+    "nowAdmin": "Now an administrator.",
+    "noLongerAdmin": "No longer an administrator.",
+    "accountDisabled": "Account disabled and signed out.",
+    "accountEnabled": "Account enabled.",
+    "typeEmail": "Type the account's email address exactly to confirm.",
+    "doesntMatch": "Doesn't match",
+    "deleteFailed": "The account was disabled, but deleting it failed. Try deleting it again.",
+    "accountDeleted": "Account deleted."
   }
 }
