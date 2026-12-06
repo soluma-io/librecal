@@ -1,4 +1,7 @@
 import { isValidTimeZone, parseDate, wallToUtc } from "@/lib/availability/tz";
+import { FALLBACK_LOCALE } from "@/lib/i18n/config";
+import { matchLocale } from "@/lib/i18n/resolve";
+import { translator } from "@/lib/i18n/translator";
 import { type FormatPrefs, formatDuration, formatTime, formatWeekdayDate, timeZoneLabel } from "@/lib/format";
 import type { EmbedTarget } from "../target";
 
@@ -40,22 +43,13 @@ export type EmailEmbed = { html: string; text: string };
 
 export class EmailEmbedError extends Error {}
 
-const STRINGS = {
-  en: {
-    timeZone: (tz: string) => `Times are shown in ${tz}.`,
-    pick: "Pick a time that works for you:",
-    seeAll: "See all available times",
-    noTimes: "No times selected.",
-  },
-  tr: {
-    timeZone: (tz: string) => `Saatler ${tz} saat dilimindedir.`,
-    pick: "Size uygun bir saat seçin:",
-    seeAll: "Tüm uygun saatleri gör",
-    noTimes: "Saat seçilmedi.",
-  },
-} as const;
-
-type Strings = (typeof STRINGS)[keyof typeof STRINGS];
+/** The built-in words, in the language of the host who copies the email (its reader is the host's recipient). */
+type Strings = {
+  timeZone: (tz: string) => string;
+  pick: string;
+  seeAll: string;
+  noTimes: string;
+};
 
 const COLORS = {
   text: "#18181b",
@@ -88,8 +82,13 @@ function canonicalLocale(locale: string): string {
 }
 
 function stringsFor(locale: string): Strings {
-  const language = locale.split("-")[0]?.toLowerCase();
-  return language === "tr" ? STRINGS.tr : STRINGS.en;
+  const t = translator(matchLocale(locale) ?? FALLBACK_LOCALE, "embed");
+  return {
+    timeZone: (timeZone) => t("email.timeZone", { timeZone }),
+    pick: t("email.pick"),
+    seeAll: t("email.seeAll"),
+    noTimes: t("email.noTimes"),
+  };
 }
 
 /** Instance base URL without a trailing slash; only http(s), never credentials, query or hash. */

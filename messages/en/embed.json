@@ -1,1 +1,104 @@
-{}
+{
+  "sheet": {
+    "title": "Embed",
+    "moreActions": "More actions for Embed",
+    "openPreview": "Open preview",
+    "copyCode": "Copy code",
+    "copied": "Copied",
+    "embedType": "Embed type",
+    "codeCopied": "Embed code copied to clipboard",
+    "cantEmbed": "This link can't be embedded. Check the username or slug."
+  },
+  "tabs": {
+    "inline": "Inline",
+    "floating": "Floating button",
+    "popup": "Popup",
+    "email": "Email"
+  },
+  "code": {
+    "label": "Code",
+    "formatLabel": "Code format",
+    "embedCode": "Embed code",
+    "copy": "Copy code",
+    "format": { "html": "HTML", "iframe": "iframe", "link": "Link" },
+    "hint": {
+      "html": "Paste this where the booking page should appear. It loads the LibreCal script.",
+      "iframe": "A plain iframe for sites that don't allow scripts. Its height doesn't follow the page.",
+      "link": "A direct link for platforms that allow neither scripts nor iframes."
+    }
+  },
+  "preview": {
+    "label": "Preview",
+    "samplePage": "Preview on a sample page",
+    "frameTitle": "Preview of the {label} embed",
+    "yourWebsite": "Your website",
+    "scriptFailed": "The embed script could not be loaded."
+  },
+  "settings": {
+    "windowSize": "Window size",
+    "width": "Width",
+    "widthInvalid": "100% or e.g. 600px",
+    "height": "Height (px)",
+    "button": "Button",
+    "buttonText": "Button text",
+    "buttonColor": "Button color",
+    "position": "Position",
+    "positions": { "bottom-right": "Bottom right", "bottom-left": "Bottom left" },
+    "appearance": "Appearance",
+    "theme": "Theme",
+    "themes": { "auto": "Auto", "light": "Light", "dark": "Dark" },
+    "brandColor": "Brand color",
+    "colorHint": "Hex color, e.g. #0f766e. Empty uses the default.",
+    "colorInvalid": "Use a 6-digit hex color like #0f766e.",
+    "layout": "Layout",
+    "layouts": { "month": "Month", "week": "Week", "column": "Column" },
+    "hideDetails": "Hide event details",
+    "prefill": "Prefill (optional)",
+    "name": "Name",
+    "email": "Email",
+    "emailInvalid": "Enter an email address."
+  },
+  "panel": {
+    "notBookable": "The email embed lists free times of a single event type. Open it from an event type to pick times to paste into an email.",
+    "loading": "Loading…",
+    "duration": "Duration",
+    "timeZone": "Time zone",
+    "searchTimeZones": "Search time zones…",
+    "clock": "Clock",
+    "selectedCount": "{count} of {max} times selected",
+    "clear": "Clear",
+    "note": "Message (optional)",
+    "notePlaceholder": "Here are a few times that work for me.",
+    "preview": "Preview",
+    "previewTitle": "Email preview",
+    "cantBeEmbedded": "This event type can''t be embedded in an email ({error}).",
+    "showHtml": "Show HTML",
+    "htmlLabel": "Email HTML"
+  },
+  "picker": {
+    "previousWeek": "Previous week",
+    "nextWeek": "Next week",
+    "days": "Days",
+    "free": "{count} free",
+    "tryAgain": "Try again",
+    "loadingTimes": "Loading available times…",
+    "noFreeTimes": "No free times this week. Try the next week.",
+    "loadFailed": "Couldn't load available times. Please try again.",
+    "availableTimes": "Available times"
+  },
+  "copy": {
+    "forEmail": "Copy for email",
+    "html": "Copy HTML",
+    "copied": "Copied",
+    "htmlCopied": "HTML copied to clipboard",
+    "pasteIt": "Copied. Paste it into your email.",
+    "plainText": "Copied as plain text.",
+    "clipboardDenied": "Couldn't access the clipboard. Check the browser's clipboard permission."
+  },
+  "email": {
+    "timeZone": "Times are shown in {timeZone}.",
+    "pick": "Pick a time that works for you:",
+    "seeAll": "See all available times",
+    "noTimes": "No times selected."
+  }
+}
