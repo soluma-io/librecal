@@ -57,7 +57,7 @@ const POSITIONS: readonly FloatingPosition[] = ["bottom-right", "bottom-left"];
 /** Example colors for the empty fields: values, not words. */
 const HEX_EXAMPLE = { button: "#111827", brand: "#0f766e" } as const;
 
-const CONTROL ="h-10 rounded-md bg-card dark:bg-card";
+const CONTROL = "h-10 rounded-md bg-card dark:bg-card";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (

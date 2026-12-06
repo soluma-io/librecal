@@ -11,6 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays, formatDate, isValidTimeZone, type LocalDate, localDateOf } from "@/lib/availability/tz";
 import { formatDuration, prefers12Hour } from "@/lib/format";
+import type { Locale } from "@/lib/i18n/config";
+import { bookerLocaleTag } from "@/lib/i18n/resolve";
 import { useTimeZones } from "@/lib/use-time-zones";
 import type { EmbedTarget } from "../target";
 import { EmailCopyActions } from "./email-copy-actions";
@@ -24,7 +26,7 @@ const NOTE_MAX = 500;
 type Env = { appUrl: string; timeZone: string; locale: string; hour12: boolean; now: number };
 
 /** Browser-only values, read once after mount so the first render matches the server's. */
-function readEnv(appUrl: string | undefined, locale: string): Env {
+function readEnv(appUrl: string | undefined, pageLocale: Locale): Env {
   let timeZone = "UTC";
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -32,7 +34,8 @@ function readEnv(appUrl: string | undefined, locale: string): Env {
   } catch {
     // keep UTC
   }
-  // The page's language, not the browser's: the email's words and dates are the host's, and so is this screen.
+  // The page picks the catalog; the browser's full tag (en-GB, de-AT) still drives dates and the 12/24h default.
+  const locale = bookerLocaleTag(pageLocale, navigator.language);
   return { appUrl: appUrl ?? window.location.origin, timeZone, locale, hour12: prefers12Hour(locale), now: Date.now() };
 }
 
@@ -71,7 +74,7 @@ function EmailEmbedEditor({ target, booking, appUrl }: { target: EmbedTarget; bo
   const timeZones = useTimeZones();
 
   useEffect(() => {
-    const next = readEnv(appUrl, locale);
+    const next = readEnv(appUrl, locale as Locale);
     /* eslint-disable react-hooks/set-state-in-effect -- one-time sync from browser APIs */
     setEnv(next);
     setTimeZone(next.timeZone);

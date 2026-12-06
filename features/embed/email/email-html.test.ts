@@ -124,6 +124,12 @@ describe("renderEmailEmbed", () => {
     expect(renderEmailEmbed({ ...base, locale: "tr-TR" }).html).toContain("See all available times");
   });
 
+  it("keeps the browser region in English: en-GB dates read day first, in English words", () => {
+    const { html } = renderEmailEmbed({ ...base, locale: "en-GB" });
+    expect(html).toContain("See all available times");
+    expect(html).toContain("6 October");
+  });
+
   it("falls back to English for an invalid locale", () => {
     expect(renderEmailEmbed({ ...base, locale: "not a locale!!" }).html).toContain("See all available times");
   });

@@ -11,7 +11,7 @@
   },
   "tabs": {
     "inline": "Eingebettet",
-    "floating": "Schwebende Schaltfläche",
+    "floating": "Schaltfläche",
     "popup": "Popup",
     "email": "E-Mail"
   },
