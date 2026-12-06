@@ -63,6 +63,8 @@ test("a member turns two-factor on, signs out, and signs in again with a code", 
   await page.goto("/settings/profile?tab=security");
   await expect(page.getByRole("heading", { name: "Two-factor sign-in" })).toBeVisible();
   await startSetup(page);
+  // Checked once the QR code is up: while Continue is pending its button is dimmed on purpose.
+  await expect(page.getByRole("img", { name: "QR code for your authenticator app" })).toBeVisible();
   await expectAccessible(page);
   const key = await turnOn(page);
   const first = await totp(key);
