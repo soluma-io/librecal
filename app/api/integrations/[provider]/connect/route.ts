@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth/session";
+import { TWO_FACTOR_SETUP_PATH } from "@/features/account/two-factor-policy";
+import { getSession, twoFactorSetupPending } from "@/lib/auth/session";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
 import { randomToken } from "@/lib/ids";
@@ -15,6 +16,8 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/integration
   const back = (error: string) => NextResponse.redirect(`${env.APP_URL}/settings/calendars?error=${error}`);
   const session = await getSession();
   if (!session) return NextResponse.redirect(`${env.APP_URL}/login?next=%2Fsettings%2Fcalendars`);
+  // The instance requires two-factor and they have none: setup first, as on every page.
+  if (await twoFactorSetupPending(session.user)) return NextResponse.redirect(`${env.APP_URL}${TWO_FACTOR_SETUP_PATH}`);
   const { provider: id } = await ctx.params;
   if (!isProviderId(id)) return back("unknown_provider");
   const provider = getProvider(id);

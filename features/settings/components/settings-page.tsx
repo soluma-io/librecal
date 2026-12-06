@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Globe, Moon, TriangleAlert, User } from "lucide-react";
+import { CalendarDays, Globe, Moon, ShieldCheck, TriangleAlert, User } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
@@ -20,7 +20,7 @@ import type { Profile } from "../server/service";
 import { saveSettingsAction } from "../server/actions";
 import { ThemeTiles, ZoneClock } from "./preference-controls";
 
-const ICONS = { profile: User, region: Globe, appearance: Moon, booking: CalendarDays, danger: TriangleAlert } as const;
+const ICONS = { profile: User, region: Globe, appearance: Moon, booking: CalendarDays, security: ShieldCheck, danger: TriangleAlert } as const;
 const WEEK_START_DAYS = [0, 1, 6] as const;
 
 type Values = {
@@ -29,15 +29,17 @@ type Values = {
 };
 
 /**
- * The Settings page (rule 13): Account / Settings, five tabs, one column; each setting saves as it
+ * The Settings page (rule 13): Account / Settings, six tabs, one column; each setting saves as it
  * changes. Only the changed setting is sent, so a username that is refused (taken, reserved) stays
  * in its field with the reason under it and never holds back the others.
  */
-export function SettingsPage({ profile, timeZones, host, children }: {
+export function SettingsPage({ profile, timeZones, host, security, children }: {
   profile: Profile;
   timeZones: string[];
   /** Public host shown before the username, e.g. "cal.example.com". */
   host: string;
+  /** Two-factor sign-in (its own forms, saved by their own buttons), for the Security tab. */
+  security: ReactNode;
   /** The account's deletion (its own confirm and form), for the Danger zone. */
   children: ReactNode;
 }) {
@@ -75,6 +77,7 @@ export function SettingsPage({ profile, timeZones, host, children }: {
     region: t("tabs.region"),
     appearance: t("tabs.appearance"),
     booking: t("tabs.booking"),
+    security: t("tabs.security"),
     danger: t("tabs.danger"),
   };
   const invalid = tabsWithErrors(form.errors);
@@ -83,7 +86,9 @@ export function SettingsPage({ profile, timeZones, host, children }: {
 
   return (
     <ConfigPage crumbs={[{ label: t("account") }, { label: t("title") }]} title={t("title")} tabs={<ConfigTabs label={t("title")} tabs={tabs} current={tab} />}>
-      {tab === "danger" ? (
+      {tab === "security" ? (
+        security
+      ) : tab === "danger" ? (
         <DangerZone description={t("dangerDescription")}>
           {children}
         </DangerZone>

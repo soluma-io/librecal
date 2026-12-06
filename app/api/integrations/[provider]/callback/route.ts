@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { connectAccount } from "@/features/calendars/server/connections";
 import { getIntegrationDeps } from "@/features/calendars/server/runtime";
-import { getSession } from "@/lib/auth/session";
+import { TWO_FACTOR_SETUP_PATH } from "@/features/account/two-factor-policy";
+import { getSession, twoFactorSetupPending } from "@/lib/auth/session";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
 import { IntegrationError } from "@/lib/integrations/errors";
@@ -36,6 +37,12 @@ export async function GET(request: Request, ctx: RouteContext<"/api/integrations
   if (params.get("error")) return done("error=denied"); // the user declined consent
 
   const session = await getSession();
+  // The instance requires two-factor and they have none: nothing is connected until they set it up.
+  if (session && (await twoFactorSetupPending(session.user))) {
+    const response = done("");
+    response.headers.set("location", `${env.APP_URL}${TWO_FACTOR_SETUP_PATH}`);
+    return response;
+  }
   const cookie = request.headers
     .get("cookie")
     ?.split(/;\s*/)

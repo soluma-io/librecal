@@ -7,9 +7,9 @@ import { matchLocale } from "@/lib/i18n/resolve";
 import { TtlCache } from "@/lib/ttl-cache";
 import type { ImageMime } from "../assets";
 import { type AssetKind, DEFAULT_SETTINGS, type Radius, type ResolvedSettings, type ThemeChoice } from "../defaults";
-import type { BrandingInput, EmailInput, PlatformInput, ThemeInput } from "../schemas";
+import type { BrandingInput, EmailInput, PlatformInput, SecurityInput, ThemeInput } from "../schemas";
 
-export type SettingsPatch = Partial<BrandingInput & ThemeInput & EmailInput & PlatformInput>;
+export type SettingsPatch = Partial<BrandingInput & ThemeInput & EmailInput & PlatformInput & SecurityInput>;
 
 /** Reads the settings row and asset hashes and applies the defaults. Uncached; see getInstanceSettings. */
 export async function loadInstanceSettings(db: Database): Promise<ResolvedSettings> {
@@ -38,6 +38,7 @@ export async function loadInstanceSettings(db: Database): Promise<ResolvedSettin
     defaultWeekStart: row?.defaultWeekStart ?? d.defaultWeekStart,
     defaultTimeFormat: row?.defaultTimeFormat ?? d.defaultTimeFormat,
     defaultLocale: matchLocale(row?.defaultLocale) ?? d.defaultLocale,
+    requireTwoFactor: row?.requireTwoFactor ?? d.requireTwoFactor,
     assets: Object.fromEntries(assets.map((a) => [a.kind, { sha256: a.sha256, mimeType: a.mimeType }])),
   };
 }

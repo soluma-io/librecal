@@ -29,6 +29,7 @@ export const NAMESPACES = [
   "admin",
   "embed",
   "email",
+  "twoFactor",
 ] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 
@@ -50,8 +51,9 @@ export const NAMESPACE_FILES: Record<Namespace, string> = {
   admin: "admin",
   embed: "embed",
   email: "email",
+  twoFactor: "two-factor",
 };
 
-export const AUTH_NAMESPACES: readonly Namespace[] = ["common", "ui", "auth"];
+export const AUTH_NAMESPACES: readonly Namespace[] = ["common", "ui", "auth", "twoFactor"];
 export const SITE_NAMESPACES: readonly Namespace[] = ["common", "ui", "booking", "manage", "decision"];
 export const DASHBOARD_NAMESPACES: readonly Namespace[] = NAMESPACES.filter((ns) => ns !== "auth" && ns !== "email");

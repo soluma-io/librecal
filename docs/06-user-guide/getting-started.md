@@ -78,6 +78,20 @@ Once your email is verified and you have a username, the event type is bookable 
 
 There is no password change screen yet. Sign out, click **Forgot your password?** on the sign-in page and follow the emailed link. Resetting your password signs you out everywhere.
 
+### Turn on two-factor sign-in
+
+Two-factor sign-in asks for a code from an authenticator app (such as 1Password, Google Authenticator or Aegis) after your password or an email sign-in link.
+
+1. Open **Settings**, then the **Security** tab, and click **Set up two-factor**.
+2. Enter your password (accounts without one skip this step) and click **Continue**.
+3. Scan the QR code with your app, or type the key shown beside it.
+4. Enter the 6-digit code from the app and click **Turn on**.
+5. Copy or download the backup codes and click **I've saved them**. They are shown only once; each signs you in once if you lose your phone.
+
+On the same tab, **New backup codes** replaces the old ones, and **Turn off two-factor** asks for your password. If you have lost both your app and your codes, an administrator can reset two-factor for you from **Administration > Users**. An administrator can't reset their own: another administrator does, or, for the only one, whoever runs the server (`node cli.js reset-two-factor <email>`, see [Locked out of two-factor](../03-architecture/self-hosting.md#locked-out-of-two-factor)).
+
+When the instance requires two-factor, signing in takes you to the setup first; the rest of the app opens once it is on.
+
 ### Delete your account
 
 1. Click **Settings**.

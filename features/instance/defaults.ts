@@ -34,6 +34,8 @@ export type ResolvedSettings = {
   defaultTimeFormat: number | null;
   /** null: the DEFAULT_LOCALE environment variable, then English, decides. */
   defaultLocale: Locale | null;
+  /** Every member must set up two-factor sign-in (Users, Security tab). */
+  requireTwoFactor: boolean;
   assets: Partial<Record<AssetKind, AssetRef>>;
 };
 
@@ -59,6 +61,7 @@ export const DEFAULT_SETTINGS: ResolvedSettings = {
   defaultWeekStart: null,
   defaultTimeFormat: null,
   defaultLocale: null,
+  requireTwoFactor: false,
   assets: {},
 };
 

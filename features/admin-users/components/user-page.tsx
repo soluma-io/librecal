@@ -30,6 +30,7 @@ import { cn } from "@/lib/cn";
 import { useServerText } from "@/lib/i18n/server-text-client";
 import { useAutosave } from "@/lib/use-autosave";
 import { deleteUserAction, setUserDisabledAction, setUserRoleAction } from "../server/actions";
+import { ResetTwoFactor } from "./reset-two-factor";
 
 /** What the page shows of one account; dates are already written out by the server, in the page's language. */
 export type UserPageData = {
@@ -201,7 +202,9 @@ export function UserPage({ user, self }: { user: UserPageData; self: boolean }) 
             id="two-factor-heading"
             title={t("user.twoFactorTitle")}
             description={user.twoFactorEnabled ? t("user.twoFactorOn", { name: user.name }) : t("user.twoFactorOff", { name: user.name })}
-          />
+          >
+            {user.twoFactorEnabled && !self && <ResetTwoFactor userId={user.id} name={user.name} />}
+          </ConfigSection>
           <ConfigSection id="sessions-heading" title={t("user.sessionsTitle")} description={t("user.sessionsDescription", { lastActive: user.lastActive ?? t("user.never"), joined: user.joined })} />
         </>
       )}

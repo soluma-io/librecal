@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Code, Copy, ExternalLink, LogOut, Settings } from "lucide-react";
+import { ChevronDown, CircleHelp, Code, Copy, ExternalLink, LogOut, Settings } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -27,10 +27,12 @@ export type AccountMenuProps = {
   username: string | null;
   /** The instance's public origin, for the page's link. */
   appUrl: string;
+  /** The user guide the Help item opens (lib/help.ts). */
+  helpUrl: string;
 };
 
-/** The head's account menu: who you are, your booking page, settings, theme, sign out. */
-export function AccountMenu({ name, email, isAdmin, username, appUrl }: AccountMenuProps) {
+/** The head's account menu: who you are, your booking page, settings, help, theme, sign out. */
+export function AccountMenu({ name, email, isAdmin, username, appUrl, helpUrl }: AccountMenuProps) {
   const t = useTranslations("shell.account");
   const router = useRouter();
   const { theme, setTheme } = useTheme();
@@ -96,6 +98,12 @@ export function AccountMenu({ name, email, isAdmin, username, appUrl }: AccountM
             <Settings aria-hidden />
             {t("settings")}
           </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a href={helpUrl} target="_blank" rel="noopener">
+            <CircleHelp aria-hidden />
+            {t("help")}
+          </a>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>

@@ -13,6 +13,7 @@
       "region": "Region & time",
       "appearance": "Appearance",
       "booking": "Booking",
+      "security": "Security",
       "danger": "Danger zone"
     },
     "dangerDescription": "Deletes your account, its schedules, event types and bookings. Upcoming bookings are cancelled and invitees told. You type your email to confirm.",

@@ -13,6 +13,7 @@
       "region": "Region und Zeit",
       "appearance": "Darstellung",
       "booking": "Buchung",
+      "security": "Sicherheit",
       "danger": "Gefahrenbereich"
     },
     "dangerDescription": "Löscht Ihr Konto mit Zeitplänen, Terminarten und Buchungen. Anstehende Buchungen werden abgesagt und die Teilnehmer informiert. Zur Bestätigung geben Sie Ihre E-Mail-Adresse ein.",

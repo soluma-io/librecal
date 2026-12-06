@@ -181,3 +181,7 @@ export const signupsSchema = platformSchema.pick({
   defaultTimeFormat: true,
   defaultLocale: true,
 });
+
+/** Users' Security tab: whether every member must set up two-factor sign-in. */
+export const securitySchema = z.object({ requireTwoFactor: checkbox });
+export type SecurityInput = z.infer<typeof securitySchema>;

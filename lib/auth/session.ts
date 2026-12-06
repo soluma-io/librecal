@@ -1,26 +1,53 @@
 import "server-only";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { getDb } from "@/db/client";
+import { mustSetUpTwoFactor } from "@/features/account/server/two-factor";
+import { REQUEST_PATH_HEADER, twoFactorSetupHref } from "@/features/account/two-factor-policy";
+import { getEnv } from "@/lib/env";
 import { getAuth } from "./server";
 
 export type SessionData = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>["api"]["getSession"]>>>;
 export type SessionUser = SessionData["user"];
 
-/** Current session or null. Deduplicated per request. */
+/**
+ * Current session or null. Deduplicated per request. The cookie header comes from `cookies()`:
+ * after a Server Action that changed the session cookie (turning two-factor on or off starts a new
+ * session), Next.js re-renders the page with the updated cookies but the original `headers()`, which
+ * still carry the ended session.
+ */
 export const getSession = cache(async (): Promise<SessionData | null> => {
-  return getAuth().api.getSession({ headers: await headers() });
+  const requestHeaders = new Headers(await headers());
+  const cookieHeader = (await cookies()).toString();
+  if (cookieHeader) requestHeaders.set("cookie", cookieHeader);
+  else requestHeaders.delete("cookie");
+  return getAuth().api.getSession({ headers: requestHeaders });
 });
 
+/** The instance requires two-factor and this member has not set it up. Deduplicated per request. */
+export const twoFactorSetupPending = cache(async (user: SessionUser): Promise<boolean> => mustSetUpTwoFactor(getDb(), user, { oidcOnly: getEnv().OIDC_ONLY }));
+
 /**
- * Use at the top of every protected page, Server Action and route handler (ADR-0004):
- * authentication here, ownership/role checks right after in the caller.
+ * Signed in and not disabled, without the two-factor requirement: only for the two-factor setup
+ * page and its actions, which a member must reach while the requirement holds them back.
  */
-export async function requireUser(): Promise<SessionUser> {
+export async function requireSignedIn(): Promise<SessionUser> {
   const session = await getSession();
   if (!session) redirect("/login");
   if (session.user.disabledAt) redirect("/login?error=disabled");
   return session.user;
+}
+
+/**
+ * Use at the top of every protected page, Server Action and route handler (ADR-0004):
+ * authentication here, ownership/role checks right after in the caller. When the instance
+ * requires two-factor, a member without it goes to setup first.
+ */
+export async function requireUser(): Promise<SessionUser> {
+  const user = await requireSignedIn();
+  if (await twoFactorSetupPending(user)) redirect(twoFactorSetupHref((await headers()).get(REQUEST_PATH_HEADER)));
+  return user;
 }
 
 export async function requireAdmin(): Promise<SessionUser> {
@@ -37,5 +64,6 @@ export async function requireAdmin(): Promise<SessionUser> {
 export async function requireAdminAction(): Promise<SessionUser | null> {
   const session = await getSession();
   if (!session || session.user.disabledAt || session.user.role !== "admin") return null;
+  if (await twoFactorSetupPending(session.user)) return null;
   return session.user;
 }

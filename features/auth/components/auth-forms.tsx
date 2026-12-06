@@ -160,8 +160,13 @@ export function LoginForm({ providers, sso, emailSignIn = true, next = "/dashboa
       });
     }
     return run(async () => {
-      const { error } = await authClient.signIn.email({ email, password: formValue(event, "password"), callbackURL: next });
+      const { data, error } = await authClient.signIn.email({ email, password: formValue(event, "password"), callbackURL: next });
       if (error) return { tone: "error", message: errorMessage(error) };
+      // Two-factor on: the password was right, the code comes next (app/(auth)/two-factor).
+      if (data && "twoFactorRedirect" in data && data.twoFactorRedirect) {
+        router.push(langHref(`/two-factor?next=${encodeURIComponent(next)}`));
+        return null;
+      }
       router.push(next);
       router.refresh();
       return null;

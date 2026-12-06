@@ -17,6 +17,8 @@ import { listMyInvitations, listMyTeams } from "@/features/teams/server/service"
 import { requireUser } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
 import { getEnv } from "@/lib/env";
+import { userGuideUrl } from "@/lib/help";
+import pkg from "@/package.json";
 import { DASHBOARD_NAMESPACES } from "@/lib/i18n/config";
 import { I18nProvider } from "@/lib/i18n/provider";
 
@@ -52,7 +54,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const panelProps = {
     sections,
     settings,
-    account: { name: user.name, email: user.email, isAdmin, username: profile?.username ?? null, appUrl: getEnv().APP_URL },
+    account: { name: user.name, email: user.email, isAdmin, username: profile?.username ?? null, appUrl: getEnv().APP_URL, helpUrl: userGuideUrl(pkg.version, getEnv().SOURCE_URL) },
   };
 
   return (

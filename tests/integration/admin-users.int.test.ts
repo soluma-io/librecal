@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { session, user } from "@/db/schema";
-import { getAdminUser, listUsers, prepareUserDeletion, setUserDisabled, setUserRole, signupsSince, userCounts } from "@/features/admin-users/server/service";
+import { countWithoutTwoFactor, getAdminUser, listUsers, prepareUserDeletion, setUserDisabled, setUserRole, signupsSince, userCounts } from "@/features/admin-users/server/service";
 import { resetDatabase, testDatabase } from "./helpers";
 
 const { db, close } = testDatabase();
@@ -47,6 +47,12 @@ describe("listUsers (ADM-009)", () => {
     expect((await listUsers(db, { role: "admin" })).total).toBe(2);
     expect((await listUsers(db, { status: "disabled" })).rows.map((r) => r.id)).toEqual(["u2"]);
     expect((await listUsers(db, { status: "active", role: "user" })).rows.map((r) => r.id)).toEqual(["u1"]);
+  });
+
+  it("counts the active accounts without two-factor, for the Security tab", async () => {
+    expect(await countWithoutTwoFactor(db)).toBe(3); // u2 is disabled
+    await db.update(user).set({ twoFactorEnabled: true }).where(eq(user.id, "u1"));
+    expect(await countWithoutTwoFactor(db)).toBe(2);
   });
 
   it("counts accounts, active admins and disabled accounts", async () => {
