@@ -124,6 +124,7 @@ Out of 78 Must requirements (53 Done, 16 Done (deviation)), 7 are Partial (AUTH-
 | NTF-005 | Must | Email workflows: 5 triggers, 3 recipient kinds, template variables incl. cancel/reschedule URLs | Done (deviation: one email step per workflow) | `features/workflows/schemas.ts`, `render.ts`, `server/dispatch.ts`, `jobs/workflow-run.ts`, `features/workflows/components/workflows-panel.tsx` | `features/workflows/render.test.ts`, `tests/integration/booking-power.int.test.ts` (NTF-005 links, stale steps, seats) |
 | NTF-006 | Should | Default 24 h reminder; reminders follow booking changes | Done (deviation: editing a workflow doesn't move reminders already scheduled; a changed booking is re-checked when the job fires) | `DEFAULT_REMINDER` in `features/workflows/schemas.ts`, `features/event-types/server/service.ts`, `jobs/workflow-run.ts` | `booking-power.int.test.ts` default reminder, "the workflow step is dropped when the booking moved or was cancelled"; `booking-power.spec.ts` |
 | NTF-007 | Should | Team-owned workflows for all team event types | Done | `workflow.team_id` in `db/schema/automation.ts`, `features/workflows/server/{service,team-actions}.ts`, `features/teams/server/event-types.ts` | `tests/integration/teams.int.test.ts` "team workflows (NTF-007)"; `tests/integration/teams-admin.int.test.ts` team-workflow tests |
+| NTF-008 | Should | Emails and ICS summaries in the recipient's locale (booker's from the booking page, host's from the profile) | Done | `lib/email/templates.tsx`, `lib/i18n/*`, `messages/*/email.json` | `lib/i18n/*.test.ts`, `features/**/i18n*.test.ts`; `tests/e2e/german.spec.ts` |
 
 ## Integrations
 
@@ -209,6 +210,8 @@ Out of 78 Must requirements (53 Done, 16 Done (deviation)), 7 are Partial (AUTH-
 | ID | Priority | Summary (short) | Status | Implementation | Tests |
 |---|---|---|---|---|---|
 | I18N-001 | Must | `Intl` formatting by viewer locale, tz and 12/24h; week start from the setting | Done | `lib/format.ts`, `booking-widget.tsx`, `features/schedules/components/schedule-editor.tsx` | `lib/format.test.ts`; `scheduling.spec.ts` "booker in another time zone sees converted times in their clock" |
+| I18N-002 | Must | UI and email strings as ICU messages in `messages/<locale>/<area>.json`; lint fails on hard-coded UI text; every server message is cataloged | Done | `lib/i18n/*`, `messages/*`, `eslint.config.mjs`, `lib/email/templates.tsx` | `lib/i18n/*.test.ts` (including `server-text-coverage.test.ts`), `features/**/i18n*.test.ts`; `tests/e2e/german.spec.ts` |
+| I18N-003 | Must | English and German at 100%; locale from `?lang=`, user setting, `Accept-Language`, instance default, English | Done (Turkish planned, not translated yet) | `lib/i18n/*`, `messages/*`, `proxy.ts` | `lib/i18n/*.test.ts`, `features/**/i18n*.test.ts`; `tests/e2e/german.spec.ts` |
 
 ## NFRs
 

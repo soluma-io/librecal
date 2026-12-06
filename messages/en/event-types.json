@@ -291,6 +291,10 @@
     "gone": "This event type no longer exists.",
     "upcomingBookings": "This event type has upcoming bookings. Turn it off instead, or cancel those bookings first.",
     "calendarWritable": "Pick a writable calendar you own",
-    "saved": "Event type saved."
+    "saved": "Event type saved.",
+    "pickExpiry": "Pick a valid expiry date.",
+    "linkNotCreated": "Couldn't create the link.",
+    "linkCreated": "Link created.",
+    "workflowGone": "This workflow no longer exists."
   }
 }

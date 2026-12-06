@@ -189,6 +189,11 @@
     "didntWork": "That didn't work. Please try again.",
     "accepting": "Accepting responses.",
     "closed": "Closed for responses.",
-    "tooMany": "Too many requests. Please wait a moment and try again."
+    "tooMany": "Too many requests. Please wait a moment and try again.",
+    "pickOwnEventType": "Pick one of your event types",
+    "hostFiltersTeamForm": "Host filters need a team form",
+    "pickRoundRobin": "Pick a round-robin event type of this team",
+    "pickTeamAttributes": "Pick attributes of this team",
+    "weightsNeedSelect": "Weights need a single-select or multi-select attribute"
   }
 }

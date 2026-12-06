@@ -28,7 +28,7 @@
   "responses": {
     "empty": "Noch keine Antworten.",
     "label": "Antworten auf {name}",
-    "colTime": "Zeit",
+    "colTime": "Uhrzeit",
     "colAnswers": "Antworten",
     "colMatched": "Zutreffende Regel",
     "colRouted": "Weitergeleitet an",
@@ -189,6 +189,11 @@
     "didntWork": "Das hat nicht geklappt. Bitte versuchen Sie es erneut.",
     "accepting": "Nimmt Antworten an.",
     "closed": "Für Antworten geschlossen.",
-    "tooMany": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut."
+    "tooMany": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
+    "pickOwnEventType": "Wählen Sie eine Ihrer Terminarten",
+    "hostFiltersTeamForm": "Gastgeberfilter erfordern ein Team-Formular",
+    "pickRoundRobin": "Wählen Sie eine Round-Robin-Terminart dieses Teams",
+    "pickTeamAttributes": "Wählen Sie Attribute dieses Teams",
+    "weightsNeedSelect": "Gewichtungen erfordern ein Attribut mit Einfach- oder Mehrfachauswahl"
   }
 }

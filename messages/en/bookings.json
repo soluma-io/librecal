@@ -152,6 +152,18 @@
     "addedGuest": "Added {count} guest.",
     "added": "Added {count} {noun}.",
     "everyoneOnBooking": "Everyone is already on this booking.",
-    "newHost": "The booking has a new host."
+    "newHost": "The booking has a new host.",
+    "bulkLimit": "At most {max} bookings at a time.",
+    "otherHosts": "Other hosts",
+    "noEventType": "No such event type of yours.",
+    "slotNotAvailable": "That time is not available.",
+    "bookerLimit": "This attendee already holds the most upcoming bookings this event type allows.",
+    "durationNotOffered": "That duration isn't offered by this event type.",
+    "tooManyGuests": "Too many guests for this event type.",
+    "noSchedule": "The host has no availability set up.",
+    "alreadySubmitted": "This booking was already submitted.",
+    "namesRequired": "First and last name are required",
+    "bookingNotCreated": "This booking could not be created.",
+    "teamAdminsCancel": "Only team admins can cancel team bookings."
   }
 }

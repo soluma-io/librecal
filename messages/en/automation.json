@@ -245,6 +245,7 @@
     "checkWorkflow": "Check the workflow and try again.",
     "workflowSaved": "Workflow saved.",
     "copyForbidden": "You can't copy this workflow.",
-    "workflowCopied": "Workflow copied. It is off until you turn it on."
+    "workflowCopied": "Workflow copied. It is off until you turn it on.",
+    "checkHeaders": "Check the headers and template."
   }
 }

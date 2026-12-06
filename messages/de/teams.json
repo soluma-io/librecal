@@ -295,6 +295,25 @@
     "csvNeedsEmail": "Die Kopfzeile braucht eine Spalte „email“.",
     "csvMaxRows": "Laden Sie höchstens {max} Zeilen auf einmal hoch.",
     "csvBadEmail": "Keine gültige E-Mail-Adresse.",
-    "csvBadRole": "Unbekannte Rolle. Verwenden Sie owner, admin oder member."
+    "csvBadRole": "Unbekannte Rolle. Verwenden Sie owner, admin oder member.",
+    "attrAddOption": "Fügen Sie mindestens eine Option hinzu.",
+    "attrOnlySelect": "Nur Auswahlattribute haben Optionen.",
+    "attrOptionsUnique": "Optionen müssen eindeutig sein.",
+    "attrGone": "Dieses Attribut existiert nicht mehr.",
+    "attrKeyTaken": "Ein anderes Attribut verwendet diesen Schlüssel bereits.",
+    "attrTypeLocked": "Mitglieder haben bereits Werte für dieses Attribut, daher kann sich sein Typ nicht ändern.",
+    "attrValuesMismatch": "Diese Werte passen nicht zum Attribut.",
+    "somethingWentWrong": "Etwas ist schiefgegangen.",
+    "attrSaved": "Attribut gespeichert.",
+    "attrDeleted": "Attribut gelöscht.",
+    "attrsSaved": "Attribute gespeichert.",
+    "attrFileTooLarge": "Die Datei ist größer als 256 KB.",
+    "attrImportedOne": "{count} Mitglied aktualisiert.",
+    "attrImportedMany": "{count} Mitglieder aktualisiert.",
+    "attrImportedOneFailed": "{count} Mitglied aktualisiert. {failed} fehlgeschlagen. {lines}",
+    "attrImportedManyFailed": "{count} Mitglieder aktualisiert. {failed} fehlgeschlagen. {lines}",
+    "attrImportLine": "Zeile {line}: {message}",
+    "attrNotMember": "Kein Mitglied dieses Teams",
+    "attrInvalidValue": "Ungültiger Wert."
   }
 }

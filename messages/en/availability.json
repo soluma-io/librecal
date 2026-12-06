@@ -127,6 +127,11 @@
     "badForward": "Pick a teammate from one of your teams",
     "oooSaved": "Out of office saved.",
     "oooUpdated": "Out of office updated.",
-    "oooRemoved": "Out of office removed."
+    "oooRemoved": "Out of office removed.",
+    "unknownCountry": "Unknown country",
+    "badHolidaySettings": "Invalid holiday settings.",
+    "holidaysSaved": "Holidays saved.",
+    "scheduleCreated": "Schedule created.",
+    "scheduleDeleted": "Schedule deleted."
   }
 }

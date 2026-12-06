@@ -28,7 +28,7 @@ flowchart LR
 | **M3** | Booking power features | Feature parity with a paid Calendly Standard plan: questions, limits, confirmation, seats, recurring, embeds, webhooks, reminders | L |
 | **M4** | Teams | Collective, round robin, managed event types and routing forms, all in the open core | L |
 | **v1.0** | Release | M0–M4 complete and meeting the v1.0 criteria below | — |
-| **M5** | Platform | REST API, Stripe payments, insights, i18n (en/tr), polls, OOO | L |
+| **M5** | Platform | REST API, Stripe payments, insights, i18n (en, de), polls, OOO | L |
 | **M6** | Enterprise-lite | SSO, 2FA, SMS, audit log, instance admin, white-label | M |
 
 \*Rough relative size (S/M/L). We deliberately don't commit to calendar dates. Each milestone ends with a tagged pre-release (`v0.<n>.0`).
@@ -141,7 +141,7 @@ Status at the v1.0 release pass (2026-09-29):
 | API | API-006 REST v1, API-007 API keys, API-008 OpenAPI, API-009 resources, API-010 rate limits, API-011 idempotency |
 | Payments | PAY-001 Stripe, PAY-002 paid events, PAY-003 awaiting payment, PAY-004 refunds policy, PAY-005 payment status/webhooks |
 | Insights | INS-001 counts, INS-002 filters, INS-003 charts, INS-004 routing insights + export |
-| i18n | I18N-002 externalized strings, I18N-003 en + tr, I18N-004 RTL-ready, NTF-008 localized emails |
+| i18n | I18N-002 externalized strings, I18N-003 en + de, I18N-004 RTL-ready, NTF-008 localized emails |
 | Scheduling | EVT-018 one-off meetings, EVT-019 meeting polls, AVL-009 OOO + redirect, AVL-010 holidays, AVL-011 travel schedules |
 | Other | EMB-006 React embed wrapper, ADM-008 data export, NFR-015 GDPR |
 

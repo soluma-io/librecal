@@ -291,6 +291,10 @@
     "gone": "Diese Terminart gibt es nicht mehr.",
     "upcomingBookings": "Diese Terminart hat anstehende Buchungen. Schalten Sie sie stattdessen aus oder sagen Sie die Buchungen zuerst ab.",
     "calendarWritable": "Wählen Sie einen beschreibbaren Kalender, den Sie besitzen",
-    "saved": "Terminart gespeichert."
+    "saved": "Terminart gespeichert.",
+    "pickExpiry": "Wählen Sie ein gültiges Ablaufdatum.",
+    "linkNotCreated": "Der Link konnte nicht erstellt werden.",
+    "linkCreated": "Link erstellt.",
+    "workflowGone": "Dieser Workflow existiert nicht mehr."
   }
 }

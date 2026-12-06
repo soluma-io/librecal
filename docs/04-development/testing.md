@@ -20,6 +20,16 @@ Last updated: 2026-09-28
 | E2E | Playwright | Real browser against `next build && next start` + test DB + Mailpit | Critical user flows |
 | Contract | Vitest + recorded fixtures | Google, Microsoft Graph, CalDAV, Stripe responses | Each adapter |
 
+## i18n checks
+
+German ships at 100%, and these checks keep it there (see [i18n.md](i18n.md) and the [German glossary](translations/de.md)):
+
+- **Lint.** `npm run lint` fails on hard-coded text in `app`, `components` and `features` (`.tsx`, tests excluded): JSX text, `aria-label`, `placeholder`, `title`, `alt`, option labels and toast calls must come from `messages/`.
+- **Parity.** `lib/i18n/messages.test.ts` and each area's `features/**/i18n*.test.ts` fail when a German key is missing, has other ICU arguments than English, or equals the English text without being listed in `lib/i18n/identical-ok.json`.
+- **Server text.** `lib/i18n/server-text-coverage.test.ts` scans every server module (`features/**/schemas.ts`, `responses.ts`, `server/*.ts`, `app/**/actions.ts`, `lib/actions.ts`) and fails on any sentence that is neither in a namespace's `server` subtree nor listed, with its file and a reason, in `lib/i18n/server-text-ignore.json`. The same file checks that Zod's default messages reach German.
+- **Voice.** `! grep -niE '\b(du|dir|dich|dein\w*|euch|euer)\b' messages/de/*.json` prints nothing (Sie everywhere).
+- **E2E.** `tests/e2e/german.spec.ts` and `tests/e2e/i18n-*.spec.ts` walk the screens in German and fail on English text (`expectNoEnglish`).
+
 ## Availability engine test matrix
 
 Specified in detail in [availability engine](../03-architecture/availability-engine.md). At minimum:

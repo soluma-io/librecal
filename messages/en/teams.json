@@ -295,6 +295,25 @@
     "csvNeedsEmail": "The header needs an email column.",
     "csvMaxRows": "Upload at most {max} rows at a time.",
     "csvBadEmail": "Not a valid email address.",
-    "csvBadRole": "Unknown role. Use owner, admin or member."
+    "csvBadRole": "Unknown role. Use owner, admin or member.",
+    "attrAddOption": "Add at least one option.",
+    "attrOnlySelect": "Only select attributes have options.",
+    "attrOptionsUnique": "Options must be unique.",
+    "attrGone": "This attribute no longer exists.",
+    "attrKeyTaken": "Another attribute already uses this key.",
+    "attrTypeLocked": "Members already have values for this attribute, so its type can't change.",
+    "attrValuesMismatch": "Those values don't fit the attribute.",
+    "somethingWentWrong": "Something went wrong.",
+    "attrSaved": "Attribute saved.",
+    "attrDeleted": "Attribute deleted.",
+    "attrsSaved": "Attributes saved.",
+    "attrFileTooLarge": "The file is larger than 256 KB.",
+    "attrImportedOne": "Updated {count} member.",
+    "attrImportedMany": "Updated {count} members.",
+    "attrImportedOneFailed": "Updated {count} member. {failed} failed. {lines}",
+    "attrImportedManyFailed": "Updated {count} members. {failed} failed. {lines}",
+    "attrImportLine": "Line {line}: {message}",
+    "attrNotMember": "Not a member of this team",
+    "attrInvalidValue": "Invalid value."
   }
 }

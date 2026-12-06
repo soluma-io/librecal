@@ -118,7 +118,7 @@
       },
       "description": {
         "email": "Wir haben einen Link an {email} gesendet.",
-        "username": "Ihre Buchungsseite finden Sie unter {host}/ihr-name.",
+        "username": "Ihre Buchungsseite finden Sie unter {host}/benutzername.",
         "eventType": "Ein Termin, den andere buchen können, zum Beispiel ein 30-minütiges Kennenlerngespräch.",
         "calendar": "Belegte Zeiten sperren Ihre Buchungsseite, und Buchungen erscheinen in Ihrem Kalender."
       }
