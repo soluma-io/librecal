@@ -21,8 +21,10 @@ export function TeamLogo({ name, logoUrl, className }: { name: string; logoUrl: 
   const base = cn("flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-md", className);
   if (logoUrl)
     // A team's own https logo URL (validated on save); next/image would need every host allow-listed.
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={logoUrl} alt={DECORATIVE} className={cn(base, "object-cover")} referrerPolicy="no-referrer" />;
+    return (
+      // eslint-disable-next-line @next/next/no-img-element, no-restricted-syntax -- empty alt: the logo only decorates the name beside it
+      <img src={logoUrl} alt="" className={cn(base, "object-cover")} referrerPolicy="no-referrer" />
+    );
   return (
     <span aria-hidden className={cn(base, "bg-muted text-xs font-medium text-muted-foreground")}>
       {initials(name)}
@@ -35,9 +37,6 @@ export function RolePill({ role }: { role: TeamCard["role"] }) {
   const t = useTranslations("teams");
   return <Badge variant="chip">{t(ROLE_KEYS[role].label)}</Badge>;
 }
-
-/** An empty alt text: the logo only decorates the name beside it. */
-const DECORATIVE = "";
 
 const copyText = async (text: string) => {
   try {

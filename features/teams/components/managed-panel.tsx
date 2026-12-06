@@ -5,12 +5,12 @@ import { useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import type { ActionState } from "@/lib/actions";
-import type { LockableField } from "../schemas";
+import { LOCKABLE_FIELDS, type LockableField } from "../schemas";
 import { PayloadForm } from "./payload-form";
 
 type Member = { userId: string; name: string };
 
-const LOCK_ORDER = ["title", "durations", "locations", "questions", "timing", "limits", "confirmation", "policies"] as const satisfies readonly LockableField[];
+const LOCK_ORDER = Object.keys(LOCKABLE_FIELDS) as LockableField[];
 
 /** Managed event type (TEAM-008): who gets a copy, and which fields they can't change. */
 export function ManagedPanel({

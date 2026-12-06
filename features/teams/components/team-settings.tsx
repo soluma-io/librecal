@@ -13,8 +13,6 @@ type TeamValues = { name: string; slug: string; logoUrl: string; brandColor: str
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
 const HTTPS = /^https:\/\/\S+$/i;
-/** An example colour, not text: the same in every language. */
-const COLOR_EXAMPLE = "#2563eb";
 
 /**
  * The team's Settings tab (rule 13): name, URL, logo and colour in one centred column, each saved as
@@ -60,7 +58,8 @@ export function TeamSettings({ initial, update, remove, appUrl }: {
           </div>
         </ConfigSection>
         <ConfigSection id="team-color-heading" title={t("colorTitle")} description={t("colorDescription")}>
-          <ColorSetting form={form} name="brandColor" label={t("brandColor")} placeholder={COLOR_EXAMPLE} blank={t("colorBlank")} />
+          {/* eslint-disable-next-line no-restricted-syntax -- an example colour, not text: the same in every language */}
+          <ColorSetting form={form} name="brandColor" label={t("brandColor")} placeholder="#2563eb" blank={t("colorBlank")} />
         </ConfigSection>
       </ConfigForm>
       {remove && (

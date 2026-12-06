@@ -11,13 +11,11 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import type { ActionState } from "@/lib/actions";
+import { PRIORITY_LABELS } from "@/lib/availability/round-robin";
 import type { HostForm } from "../schemas";
 import { PayloadForm } from "./payload-form";
 
 type Member = { userId: string; name: string };
-
-/** Priority 0..4, lowest to highest (the stored number is the index). */
-const PRIORITIES = ["lowest", "low", "medium", "high", "highest"] as const;
 
 /**
  * Hosts of a collective or round-robin event type (TEAM-004…007). Round robin shows the fixed
@@ -140,7 +138,7 @@ export function HostsPanel({
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              {PRIORITIES.map((priority, value) => (
+                              {PRIORITY_LABELS.map((priority, value) => (
                                 <SelectItem key={priority} value={String(value)}>
                                   {tp(priority)}
                                 </SelectItem>
