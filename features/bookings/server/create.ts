@@ -1,7 +1,7 @@
 import { and, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
 import { attendee, booking, bookingHost, privateLink, slotReservation } from "@/db/schema";
-import { hashToken, newId, randomToken, tokenMatches } from "@/lib/ids";
+import { hashToken, newId, randomToken } from "@/lib/ids";
 import { durationsOf, type EventTypeView, type PublicHost } from "@/features/event-types/server/service";
 import { bookingTitle } from "../event-name";
 import { occurrenceStarts } from "../recurrence";
@@ -18,10 +18,11 @@ import {
   needsConfirmation,
   pgCode,
 } from "./core";
+import { mayBookAnyTime } from "./any-time";
 import { emailAllowed } from "../email-domains";
 import { stickyHosts } from "../sticky";
 import { type Assignment, assign, loadPlans, type Occurrence } from "./assign";
-import { attendeeMayReschedule } from "./decisions";
+import { loadReschedulable } from "./reschedule";
 import { refreshDisplay } from "./host-data";
 
 export type BookerInput = { name: string; firstName?: string; lastName?: string; email: string; timeZone: string; locale: string; phone?: string };
@@ -56,7 +57,10 @@ export type CreateBookingInput = {
   notes?: string;
   idempotencyKey?: string;
   holdToken?: string;
-  reschedule?: { uid: string; token: string };
+  /** The booker moves it with the manage token; a host (the REST API) by their user id. */
+  reschedule?: { uid: string; token: string } | { uid: string; byHostId: string };
+  /** Why a host moved the booking; kept as the replaced booking's cancellation reason. */
+  rescheduleReason?: string;
   location?: ChosenLocation | null;
   now: number;
   externalBusy?: ExternalBusyFn;
@@ -64,7 +68,11 @@ export type CreateBookingInput = {
   responses?: Responses;
   /** utm_* parameters of the booking page (BKG-014). */
   utm?: Record<string, string> | null;
-  source?: "web" | "embed";
+  source?: "web" | "embed" | "api";
+  /** A trusted caller (the REST API), who already manages the event type: skips the private-link check. */
+  actor?: { userId: string };
+  /** BKG-017: a host books outside their availability. The actor must be the owner, a host or a team admin. */
+  anyTime?: { actorId: string };
   /** Single-use link token (EVT-015). */
   privateLinkToken?: string;
   /** Recurring event types: how many occurrences to book (EVT-013). */
@@ -85,22 +93,6 @@ export type CreatedBooking = {
   /** Recurring bookings: every occurrence, first one = `booking`. */
   series?: BookingRow[];
 };
-
-/** Reschedule is allowed with the booking's manage token, before the start and the cutoff (EVT-017). */
-async function loadReschedulable(tx: Tx, input: CreateBookingInput): Promise<BookingRow> {
-  const et = input.eventType;
-  const [old] = await tx.select().from(booking).where(eq(booking.uid, input.reschedule!.uid)).for("update");
-  const allowed =
-    old &&
-    tokenMatches(input.reschedule!.token, old.manageTokenHash) &&
-    old.eventTypeId === et.id &&
-    !old.recurringSeriesId &&
-    (ACTIVE as readonly string[]).includes(old.status) &&
-    old.startAt.getTime() > input.now;
-  if (!allowed) throw new BookingFailure("RESCHEDULE_NOT_ALLOWED");
-  if (!attendeeMayReschedule(et, old.startAt.getTime(), input.now)) throw new BookingFailure("NOT_ALLOWED");
-  return old;
-}
 
 /** Marks a single-use link as used (EVT-015); the row lock makes concurrent use impossible. */
 /**
@@ -129,7 +121,7 @@ async function assertBookerLimit(tx: Tx, input: CreateBookingInput, previous: Bo
 
 async function consumeLink(tx: Tx, input: CreateBookingInput): Promise<string | null> {
   if (!input.privateLinkToken) {
-    if (input.eventType.linkOnly && !input.reschedule) throw new BookingFailure("LINK_INVALID");
+    if (input.eventType.linkOnly && !input.reschedule && !input.actor) throw new BookingFailure("LINK_INVALID");
     return null;
   }
   const [link] = await tx
@@ -216,6 +208,7 @@ export async function createBooking(db: Database, input: CreateBookingInput): Pr
   }
   if (!emailAllowed(et.emailDomainRule, input.booker.email)) throw new BookingFailure("EMAIL_DOMAIN");
   assertPlausibleStart(input.start, input.now);
+  if (input.anyTime && !(await mayBookAnyTime(db, et, input.anyTime.actorId))) throw new BookingFailure("NOT_FOUND");
   const plans = input.hosts ?? [{ host: input.host, fixed: true, weight: 100, priority: 2, scheduleId: et.scheduleId, groupId: null }];
   const { loaded, occurrences } = await loadPlans(db, input, plans, (tz) => planOccurrences(input, tz));
   const token = randomToken();
@@ -248,7 +241,7 @@ export async function createBooking(db: Database, input: CreateBookingInput): Pr
         await deactivate(tx, previous.id);
         await tx
           .update(booking)
-          .set({ status: "cancelled", manageTokenSealed: null, rescheduled: true, cancelledBy: "attendee", cancelledAt: new Date(input.now) })
+          .set({ status: "cancelled", manageTokenSealed: null, rescheduled: true, cancelledBy: "byHostId" in input.reschedule! ? "host" : "attendee", cancelledAt: new Date(input.now), cancellationReason: input.rescheduleReason ?? null })
           .where(eq(booking.id, previous.id));
       }
       const result = await insertBookings(tx, input, occurrences, token, assignment, previous);

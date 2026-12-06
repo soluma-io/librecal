@@ -9,6 +9,8 @@ export type ApiErrorCode =
   | "forbidden"
   | "not_found"
   | "conflict"
+  | "slot_unavailable"
+  | "idempotency_conflict"
   | "rate_limited"
   | "not_configured"
   | "integration_error"
@@ -20,6 +22,8 @@ const STATUS: Record<ApiErrorCode, number> = {
   forbidden: 403,
   not_found: 404,
   conflict: 409,
+  slot_unavailable: 409,
+  idempotency_conflict: 409,
   rate_limited: 429,
   not_configured: 501,
   integration_error: 502,

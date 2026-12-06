@@ -116,6 +116,8 @@ test("password reset (AUTH-001)", async ({ page }) => {
   await expect(page).toHaveURL(/\/dashboard/);
   await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
+  // Sign out ends in a navigation to /login; a goto before it lands is interrupted by it.
+  await expect(page).toHaveURL(/\/login/);
 
   await page.goto("/forgot-password");
   await page.getByLabel("Email").fill(email);

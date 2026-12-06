@@ -229,11 +229,26 @@ export async function syncRescheduled(deps: IntegrationDeps, details: BookingDet
   const refs = await refsFor(deps, [...(await rescheduleChain(deps, previousBookingId)), b.id]);
   if (!refs.length) return syncCreated(deps, details);
   await deps.db.update(bookingReference).set({ bookingId: b.id }).where(inArray(bookingReference.id, refs.map((r) => r.id)));
+  const moved = await updateInPlace(deps, details, refs, refs.find((r) => r.meetingUrl && ((r.credentialId && r.externalId) || isMeetingServerRef(r)))?.meetingUrl ?? undefined);
+  const { failures, meetingUrl, retryable } = moved;
+  if (meetingUrl) await deps.db.update(booking).set({ locationValue: meetingUrl }).where(eq(booking.id, b.id));
+  const gaps = await syncCreated(deps, (await findBookingDetails(deps, b.id)) ?? details);
+  const calendars = await deps.db.select({ id: connectedCalendar.id }).from(connectedCalendar).where(eq(connectedCalendar.userId, details.host.id));
+  await invalidateBusyCache(deps.db, calendars.map((c) => c.id));
+  return { meetingUrl: meetingUrl ?? gaps.meetingUrl, failures: [...failures, ...gaps.failures], retryable: retryable || gaps.retryable };
+}
+
+/**
+ * Pushes the booking's current state to the events and meetings behind `refs`, in place (the same
+ * provider calls for a moved or an edited booking). A failed reference is marked, never thrown.
+ */
+async function updateInPlace(deps: IntegrationDeps, details: BookingDetails, refs: Reference[], knownMeetingUrl: string | undefined) {
+  const b = details.booking;
   const appHost = new URL(deps.env.APP_URL).hostname;
   const failures: string[] = [];
   let retryable = false;
   const movable = refs.filter((r) => (r.credentialId && r.externalId) || isMeetingServerRef(r));
-  let meetingUrl = movable.find((r) => r.meetingUrl)?.meetingUrl ?? undefined;
+  let meetingUrl = knownMeetingUrl;
 
   for (const ref of movable.toSorted((x, y) => (x.kind === "conferencing" ? -1 : 0) - (y.kind === "conferencing" ? -1 : 0))) {
     try {
@@ -260,11 +275,49 @@ export async function syncRescheduled(deps: IntegrationDeps, details: BookingDet
         .where(eq(bookingReference.id, ref.id));
     }
   }
-  if (meetingUrl) await deps.db.update(booking).set({ locationValue: meetingUrl }).where(eq(booking.id, b.id));
+  return { meetingUrl, failures, retryable };
+}
+
+/** The conferencing provider a booking's location needs a generated meeting from, if any. */
+const meetingProviderFor = (kind: string | null) => (kind === "zoom" ? "zoom" : kind === "meeting_server" ? MEETING_SERVER_PROVIDER : null);
+
+/**
+ * The booking's location or guests changed, time and uid kept (BKG-016): update the external event
+ * in place with the new location and attendee list, through the same provider calls a moved
+ * booking uses. A meeting made for an old location (Zoom, the meeting server) is deleted when the
+ * new location doesn't use it; one the new location needs is created first, so its link is in the
+ * event. ceiling: moving to Google Meet or Teams only passes the conference request on the update;
+ * whether an existing event gains the link is up to the provider.
+ */
+export async function syncUpdated(deps: IntegrationDeps, details: BookingDetails): Promise<SyncOutcome> {
+  const b = details.booking;
+  const refs = await refsFor(deps, [b.id]);
+  if (!refs.length) return syncCreated(deps, details);
+  const wanted = meetingProviderFor(b.locationKind);
+  const failures: string[] = [];
+  let retryable = false;
+  const kept: Reference[] = [];
+  for (const ref of refs) {
+    if (ref.kind !== "conferencing" || ref.provider === wanted) {
+      kept.push(ref);
+      continue;
+    }
+    try {
+      if (isMeetingServerRef(ref)) await deleteMeetingRoom(meetingFetch(deps), meetingServerOf(deps), ref.externalId!);
+      else if (ref.credentialId && ref.externalId) await withCredential(deps, ref.credentialId, (ctx, provider) => provider.conferencing!.deleteMeeting(ctx, ref.externalId!));
+      await deps.db.delete(bookingReference).where(eq(bookingReference.id, ref.id));
+    } catch (error) {
+      failures.push(`${ref.provider}: ${message(error)}`);
+      retryable ||= isRetryable(error);
+      await deps.db.update(bookingReference).set({ status: "failed", lastError: message(error) }).where(eq(bookingReference.id, ref.id));
+    }
+  }
   const gaps = await syncCreated(deps, (await findBookingDetails(deps, b.id)) ?? details);
-  const calendars = await deps.db.select({ id: connectedCalendar.id }).from(connectedCalendar).where(eq(connectedCalendar.userId, details.host.id));
-  await invalidateBusyCache(deps.db, calendars.map((c) => c.id));
-  return { meetingUrl: meetingUrl ?? gaps.meetingUrl, failures: [...failures, ...gaps.failures], retryable: retryable || gaps.retryable };
+  const fresh = (await findBookingDetails(deps, b.id)) ?? details;
+  const generated = ["zoom", "google_meet", "ms_teams", "meeting_server"].includes(b.locationKind ?? "");
+  const updated = await updateInPlace(deps, fresh, kept, generated ? gaps.meetingUrl : undefined);
+  if (generated && updated.meetingUrl) await deps.db.update(booking).set({ locationValue: updated.meetingUrl }).where(eq(booking.id, b.id));
+  return { meetingUrl: generated ? (updated.meetingUrl ?? gaps.meetingUrl) : undefined, failures: [...failures, ...gaps.failures, ...updated.failures], retryable: retryable || gaps.retryable || updated.retryable };
 }
 
 /** Cancellation: delete external events and meetings; best effort. */

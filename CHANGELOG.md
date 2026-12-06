@@ -8,6 +8,51 @@ image and restart"; migrations run automatically (see
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-05
+
+The public API release: apps can now change things through `/api/v1`, not only read them, and the
+API describes itself in an OpenAPI document. It also ships the backend of bulk booking actions,
+booking location and guest edits, and booking outside your availability as a host. All of it is
+backend-complete and tested; the screens for the booking features follow in a later release.
+
+### Added
+- **Public API writes**: create and reschedule bookings, find open times and reserve a slot,
+  create, change and delete event types (with questions, locations and hosts) and team event
+  types, schedules, out-of-office entries and booking limits, teams, memberships and invitations,
+  and webhooks (with deliveries, ping and redelivery); read routing forms with their responses,
+  and workflows. `POST /api/v1/bookings` needs a key and applies the same per-email limits as the
+  booking page.
+- **Idempotency keys**: `POST /api/v1/bookings` requires an `Idempotency-Key` header and
+  `POST /api/v1/bookings/{uid}/reschedule` accepts one. A retry with the same key and body within
+  24 hours returns the first answer with `Idempotent-Replayed: true`; the same key with another
+  body is refused with `idempotency_conflict`.
+- **OpenAPI document**: the whole API as an OpenAPI 3.1 document at `GET /api/v1/openapi.json`
+  (no key needed), and in the repository at `docs/api/openapi.json`.
+- **Change the location or add guests on a booking**: keeps the booking's time; attendees get an
+  updated invitation, new guests get their confirmation, and a `LOCATION_UPDATED` webhook can be
+  subscribed to. Through the API at `PATCH /api/v1/bookings/{uid}/location` and
+  `POST /api/v1/bookings/{uid}/guests`.
+- **Bulk booking actions**: cancel, request a reschedule or mark no-shows on up to 100 bookings at
+  once, each reported on its own, so one failure does not undo the others. The screen follows in a
+  later release.
+- **Hosts book any time**: a host can book a time outside their own availability (working hours,
+  overrides, out of office, minimum notice, horizon and limits); other bookings and calendar
+  conflicts still block. Through the API with `anyTime: true` on `POST /api/v1/bookings`; the
+  host booking form follows in a later release.
+
+### API
+- Eleven new scopes: `teams:members:read`, `teams:write`, `bookings:create`, `event_types:write`,
+  `schedules:read`, `schedules:write`, `slots:read`, `webhooks:read`, `webhooks:write`,
+  `routing_forms:read` and `workflows:read`.
+- No existing scope gained any power, and existing keys keep exactly the scopes they had. A
+  connect request without a scope list still means the seven scopes from before 0.9.0. Apps that
+  need the new powers must ask for the new scopes.
+
+### For hosts: upgrading
+Pull `ghcr.io/soluma-io/librecal:0.9.0` and restart. Migration 0025 (API idempotency keys: a table
+holding each keyed answer for 24 hours) runs automatically on start; nothing has to be run by
+hand. This release adds no environment variables.
+
 ## [0.2.1] - 2026-12-05
 
 A release for configuration pages, the booking page on phones and the Embed sheet, plus the

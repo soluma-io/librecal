@@ -1,0 +1,21 @@
+import { getDb } from "@/db/client";
+import { respond } from "@/features/api/server/event-types";
+import { fail, ok, withCaller } from "@/features/api/server/route-kit";
+import { createApiTeam, listApiTeams } from "@/features/api/server/teams";
+import { readJson } from "@/lib/api/respond";
+
+export const dynamic = "force-dynamic";
+
+/** GET /api/v1/teams (teams:members:read): the teams the caller belongs to, with their role in each. */
+export async function GET(request: Request) {
+  return withCaller(request, "teams:members:read", async (caller) => ok(request, await listApiTeams(getDb(), caller.user.id)));
+}
+
+/** POST /api/v1/teams (teams:write): the dashboard form's fields; the caller becomes the owner. */
+export async function POST(request: Request) {
+  return withCaller(request, "teams:write", async (caller) => {
+    const body = await readJson(request);
+    if (body === undefined) return fail(request, "validation_failed", "Send a JSON body.");
+    return respond(request, await createApiTeam(getDb(), caller.user.id, body), 201);
+  });
+}

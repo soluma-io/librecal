@@ -1,6 +1,6 @@
 {
   "name": "opencalendar",
-  "version": "0.2.1",
+  "version": "0.9.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -17,6 +17,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "screenshots": "playwright test -c scripts/screenshots/playwright.config.ts",
+    "openapi": "tsx scripts/openapi.ts",
     "format": "prettier --write .",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file=.env cli.ts migrate",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BookingDetails } from "@/features/bookings/server/service";
-import { buildBookingPayload, buildEnvelope, SUBSCRIBABLE_TRIGGERS, WEBHOOK_TRIGGERS, webhookEnvelopeSchema } from "./payload";
+import { buildBookingPayload, buildEnvelope, SUBSCRIBABLE_TRIGGERS, TRIGGER_LABELS, WEBHOOK_TRIGGERS, webhookEnvelopeSchema } from "./payload";
 
 describe("OOO_CREATED and reserved triggers", () => {
   it("parses an OOO_CREATED envelope", () => {
@@ -24,10 +24,21 @@ describe("OOO_CREATED and reserved triggers", () => {
     expect(webhookEnvelopeSchema.parse(envelope).trigger).toBe("OOO_CREATED");
   });
 
-  it("keeps LOCATION_UPDATED reserved, not subscribable", () => {
+  it("makes LOCATION_UPDATED subscribable, with the old location in the booking payload", () => {
     expect(WEBHOOK_TRIGGERS).toContain("LOCATION_UPDATED");
-    expect(SUBSCRIBABLE_TRIGGERS).not.toContain("LOCATION_UPDATED");
-    for (const t of ["MEETING_STARTED", "OOO_CREATED", "FORM_SUBMITTED_NO_EVENT", "ROUTING_FORM_FALLBACK_HIT"]) expect(SUBSCRIBABLE_TRIGGERS).toContain(t);
+    for (const t of ["LOCATION_UPDATED", "MEETING_STARTED", "OOO_CREATED", "FORM_SUBMITTED_NO_EVENT", "ROUTING_FORM_FALLBACK_HIT"]) expect(SUBSCRIBABLE_TRIGGERS).toContain(t);
+    expect(TRIGGER_LABELS.LOCATION_UPDATED).toBe("Location changed");
+    const payload = buildBookingPayload(details());
+    const envelope = buildEnvelope({
+      id: "d2",
+      trigger: "LOCATION_UPDATED",
+      createdAt: new Date("2026-10-05T10:00:00Z"),
+      payload: { booking: { ...payload.booking, previousLocation: { kind: "in_person", value: "Main St 1" } } },
+    });
+    const parsed = webhookEnvelopeSchema.parse(JSON.parse(JSON.stringify(envelope)));
+    expect(parsed.trigger).toBe("LOCATION_UPDATED");
+    expect((parsed.payload as { booking: { previousLocation: unknown } }).booking.previousLocation).toEqual({ kind: "in_person", value: "Main St 1" });
+    expect(webhookEnvelopeSchema.safeParse({ ...envelope, payload: { booking: { ...payload.booking, previousLocation: null } } }).success).toBe(true);
   });
 });
 

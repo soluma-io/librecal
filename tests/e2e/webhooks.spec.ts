@@ -35,11 +35,15 @@ test("webhooks: a hook is made in the sheet, opens from its row, and its deliver
   await sheet.getByLabel("Endpoint URL").press("ControlOrMeta+Enter").catch(() => {});
   await expect(sheet.getByLabel("Signing secret")).toContainText("whsec_", { timeout: 15_000 });
   // A second press while the first save is pending does not make a second webhook.
-  expect(await queryValue<string>(`SELECT count(*)::text FROM webhook WHERE url = $1`, [URL_ONE])).toBe("1");
+  // Counted for this user only: a retried run leaves the earlier attempt's hook in the database.
+  const mine = `SELECT count(*)::text FROM webhook w JOIN "user" u ON u.id = w.owner_user_id WHERE w.url = $1 AND u.email = $2`;
+  expect(await queryValue<string>(mine, [URL_ONE, email])).toBe("1");
   const main = page.locator("[data-shell=main]");
   const row = main.getByRole("link", { name: new RegExp("1.1.1.1/hooks/librecal") });
   await expect(row).toBeVisible();
-  await sheet.getByRole("button", { name: /^Done/ }).click();
+  // The second press can land after the save, when the same shortcut is Done and closes the sheet.
+  const done = sheet.getByRole("button", { name: /^Done/ });
+  if (await done.isVisible()) await done.click({ timeout: 5_000 }).catch(() => {});
   await expect(page).not.toHaveURL(/webhook=/);
   await expect(sheet).toHaveCount(0);
 
@@ -87,7 +91,11 @@ test("webhooks: a hook is made in the sheet, opens from its row, and its deliver
   await expect(table.getByRole("row")).toHaveCount(2);
   await table.getByRole("button", { name: /More actions for/ }).click();
   await page.getByRole("menuitem", { name: "Retry" }).click();
-  await expect.poll(() => queryValue<string>(`SELECT status FROM webhook_delivery WHERE id = 'd-e2e-bad'`, []), { timeout: 15_000 }).not.toBe("failed");
+  // Retry clears the seeded error; the new attempt may fail again (the URL is unreachable) before
+  // a poll sees "pending", so compare against the seeded state rather than the status alone.
+  await expect
+    .poll(() => queryValue<string>(`SELECT status || ':' || coalesce(error, '') FROM webhook_delivery WHERE id = 'd-e2e-bad'`, []), { timeout: 15_000 })
+    .not.toBe("failed:HTTP 500");
 
   // Delete from the sheet's menu.
   await page.goto(`/settings/webhooks?webhook=${hookId}`);
