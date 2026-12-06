@@ -1,1 +1,104 @@
-{}
+{
+  "sheet": {
+    "title": "Einbettung",
+    "moreActions": "Weitere Aktionen für die Einbettung",
+    "openPreview": "Vorschau öffnen",
+    "copyCode": "Code kopieren",
+    "copied": "Kopiert",
+    "embedType": "Art der Einbettung",
+    "codeCopied": "Einbettungscode in die Zwischenablage kopiert",
+    "cantEmbed": "Dieser Link kann nicht eingebettet werden. Prüfen Sie den Benutzernamen oder den Slug."
+  },
+  "tabs": {
+    "inline": "Eingebettet",
+    "floating": "Schwebende Schaltfläche",
+    "popup": "Popup",
+    "email": "E-Mail"
+  },
+  "code": {
+    "label": "Code",
+    "formatLabel": "Codeformat",
+    "embedCode": "Einbettungscode",
+    "copy": "Code kopieren",
+    "format": { "html": "HTML", "iframe": "iframe", "link": "Link" },
+    "hint": {
+      "html": "Fügen Sie dies dort ein, wo die Buchungsseite erscheinen soll. Es lädt das LibreCal-Skript.",
+      "iframe": "Ein einfacher iframe für Websites, die keine Skripte erlauben. Seine Höhe folgt der Seite nicht.",
+      "link": "Ein direkter Link für Plattformen, die weder Skripte noch iframes erlauben."
+    }
+  },
+  "preview": {
+    "label": "Vorschau",
+    "samplePage": "Vorschau auf einer Beispielseite",
+    "frameTitle": "Vorschau der Einbettung „{label}“",
+    "yourWebsite": "Ihre Website",
+    "scriptFailed": "Das Einbettungsskript konnte nicht geladen werden."
+  },
+  "settings": {
+    "windowSize": "Fenstergröße",
+    "width": "Breite",
+    "widthInvalid": "100 % oder z. B. 600px",
+    "height": "Höhe (px)",
+    "button": "Schaltfläche",
+    "buttonText": "Text der Schaltfläche",
+    "buttonColor": "Farbe der Schaltfläche",
+    "position": "Position",
+    "positions": { "bottom-right": "Unten rechts", "bottom-left": "Unten links" },
+    "appearance": "Darstellung",
+    "theme": "Design",
+    "themes": { "auto": "Automatisch", "light": "Hell", "dark": "Dunkel" },
+    "brandColor": "Markenfarbe",
+    "colorHint": "Hex-Farbe, z. B. #0f766e. Leer verwendet den Standard.",
+    "colorInvalid": "Verwenden Sie eine sechsstellige Hex-Farbe wie #0f766e.",
+    "layout": "Layout",
+    "layouts": { "month": "Monat", "week": "Woche", "column": "Spalte" },
+    "hideDetails": "Termindetails ausblenden",
+    "prefill": "Vorausfüllen (optional)",
+    "name": "Name",
+    "email": "E-Mail",
+    "emailInvalid": "Geben Sie eine E-Mail-Adresse ein."
+  },
+  "panel": {
+    "notBookable": "Die E-Mail-Einbettung listet die freien Zeiten einer einzelnen Terminart auf. Öffnen Sie sie aus einer Terminart, um Zeiten für eine E-Mail auszuwählen.",
+    "loading": "Wird geladen …",
+    "duration": "Dauer",
+    "timeZone": "Zeitzone",
+    "searchTimeZones": "Zeitzonen suchen …",
+    "clock": "Uhrzeitformat",
+    "selectedCount": "{count} von {max} Zeiten ausgewählt",
+    "clear": "Leeren",
+    "note": "Nachricht (optional)",
+    "notePlaceholder": "Hier sind einige Zeiten, die mir passen.",
+    "preview": "Vorschau",
+    "previewTitle": "E-Mail-Vorschau",
+    "cantBeEmbedded": "Diese Terminart kann nicht in eine E-Mail eingebettet werden ({error}).",
+    "showHtml": "HTML anzeigen",
+    "htmlLabel": "E-Mail-HTML"
+  },
+  "picker": {
+    "previousWeek": "Vorherige Woche",
+    "nextWeek": "Nächste Woche",
+    "days": "Tage",
+    "free": "{count} frei",
+    "tryAgain": "Erneut versuchen",
+    "loadingTimes": "Verfügbare Zeiten werden geladen …",
+    "noFreeTimes": "Diese Woche sind keine Zeiten frei. Versuchen Sie die nächste Woche.",
+    "loadFailed": "Die verfügbaren Zeiten konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
+    "availableTimes": "Verfügbare Zeiten"
+  },
+  "copy": {
+    "forEmail": "Für E-Mail kopieren",
+    "html": "HTML kopieren",
+    "copied": "Kopiert",
+    "htmlCopied": "HTML in die Zwischenablage kopiert",
+    "pasteIt": "Kopiert. Fügen Sie es in Ihre E-Mail ein.",
+    "plainText": "Als reiner Text kopiert.",
+    "clipboardDenied": "Kein Zugriff auf die Zwischenablage. Prüfen Sie die Zwischenablage-Berechtigung des Browsers."
+  },
+  "email": {
+    "timeZone": "Die Zeiten werden in {timeZone} angezeigt.",
+    "pick": "Wählen Sie eine Zeit, die Ihnen passt:",
+    "seeAll": "Alle verfügbaren Zeiten ansehen",
+    "noTimes": "Keine Zeiten ausgewählt."
+  }
+}

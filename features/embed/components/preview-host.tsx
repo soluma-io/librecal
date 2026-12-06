@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import type { EmbedMode, EmbedOptions } from "../options";
 import { embedConfig, type FloatingButtonArgs, floatingButtonArgs } from "../snippets";
@@ -62,6 +63,7 @@ export function PreviewHost({
   options: EmbedOptions;
   nonce?: string;
 }) {
+  const t = useTranslations("embed.preview");
   const [failed, setFailed] = useState(false);
   // The page reloads for every settings change, so these props never change after mount.
   const initial = useRef({ calLink, kind, mode, options });
@@ -89,7 +91,7 @@ export function PreviewHost({
       <header className="flex items-center justify-between border-b border-border px-5 py-3">
         <span className="flex items-center gap-2">
           <span aria-hidden className="size-6 rounded-md bg-muted" />
-          <span className="text-sm font-semibold">Your website</span>
+          <span className="text-sm font-semibold">{t("yourWebsite")}</span>
         </span>
         <span aria-hidden className="flex gap-3">
           <Bar className="h-2.5 w-12" />
@@ -100,7 +102,7 @@ export function PreviewHost({
       <main className="mx-auto flex max-w-4xl flex-col gap-5 px-5 py-6">
         {failed && (
           <p role="alert" className="rounded-md border border-destructive/40 p-3 text-sm text-destructive">
-            The embed script could not be loaded.
+            {t("scriptFailed")}
           </p>
         )}
         <div aria-hidden className="flex flex-col gap-2.5">

@@ -1,6 +1,7 @@
 "use client";
 
 import { Code } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { TopBarMenu } from "@/components/overflow-menu";
@@ -18,13 +19,6 @@ import { type EmbedDraft, EmbedSettings, INITIAL_DRAFT } from "./embed-settings"
 
 type Tab = EmbedMode | "email";
 
-const TAB_LABELS: Record<Tab, string> = {
-  inline: "Inline",
-  floating: "Floating button",
-  popup: "Popup",
-  email: "Email",
-};
-
 /** The query parameter that holds the sheet's tab. */
 export const EMBED_TAB_PARAM = "embedTab";
 
@@ -37,6 +31,7 @@ export function EmbedSheetView({
   closeHref: string;
   appUrl: string;
 }) {
+  const t = useTranslations("embed");
   const pathname = usePathname();
   const search = useSearchParams();
   const [draft, setDraft] = useState<EmbedDraft>(INITIAL_DRAFT);
@@ -45,10 +40,10 @@ export function EmbedSheetView({
 
   const tabs: Tab[] = target.booking ? [...EMBED_MODES, "email"] : [...EMBED_MODES];
   const asked = search.get(EMBED_TAB_PARAM);
-  const tab: Tab = tabs.find((t) => t === asked) ?? "inline";
-  const hrefFor = (t: Tab) => {
+  const tab: Tab = tabs.find((candidate) => candidate === asked) ?? "inline";
+  const hrefFor = (next: Tab) => {
     const params = new URLSearchParams(search);
-    params.set(EMBED_TAB_PARAM, t);
+    params.set(EMBED_TAB_PARAM, next);
     return `${pathname}?${params}`;
   };
 
@@ -61,7 +56,7 @@ export function EmbedSheetView({
   try {
     code = generateSnippet({ appUrl, target, mode, format: effectiveFormat, options });
   } catch {
-    error = "This link can't be embedded. Check the username or slug.";
+    error = t("sheet.cantEmbed");
   }
   // The preview shows the loader in this mode; the iframe/link formats render like inline.
   const previewMode = effectiveFormat === "html" ? mode : "inline";
@@ -81,14 +76,14 @@ export function EmbedSheetView({
   return (
     <ShellSheet
       icon={Code}
-      title="Embed"
+      title={t("sheet.title")}
       closeHref={closeHref}
       footer={{
         menu: (
-          <TopBarMenu label="More actions for Embed">
+          <TopBarMenu label={t("sheet.moreActions")}>
             <DropdownMenuItem asChild>
               <a href={preview} target="_blank" rel="noopener">
-                Open preview
+                {t("sheet.openPreview")}
               </a>
             </DropdownMenuItem>
           </TopBarMenu>
@@ -99,7 +94,7 @@ export function EmbedSheetView({
             // The key hint's muted text is too faint on the ink button, so it takes the button's own text colour.
             <span className="contents [&_kbd]:border-primary-foreground/40 [&_kbd]:text-primary-foreground">
               <SheetAction type="button" onClick={copy}>
-                {copied ? "Copied" : "Copy code"}
+                {copied ? t("sheet.copied") : t("sheet.copyCode")}
               </SheetAction>
             </span>
           ),
@@ -109,8 +104,8 @@ export function EmbedSheetView({
         <p className="text-xs text-muted-foreground">{target.label}</p>
         <div className="-mx-4 flex h-[var(--shell-row)] shrink-0 items-center overflow-x-auto border-y border-border bg-background px-4">
           <ViewTabs
-            label="Embed type"
-            tabs={tabs.map((t) => ({ label: TAB_LABELS[t], href: hrefFor(t), current: t === tab }))}
+            label={t("sheet.embedType")}
+            tabs={tabs.map((id) => ({ label: t(`tabs.${id}`), href: hrefFor(id), current: id === tab }))}
           />
         </div>
         {tab === "email" ? (
@@ -127,7 +122,7 @@ export function EmbedSheetView({
               showCopy={false}
             />
             <span className="sr-only" aria-live="polite">
-              {copied ? "Embed code copied to clipboard" : ""}
+              {copied ? t("sheet.codeCopied") : ""}
             </span>
           </>
         )}

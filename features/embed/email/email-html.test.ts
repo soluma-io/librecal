@@ -111,12 +111,17 @@ describe("renderEmailEmbed", () => {
     expect(twelve).toMatch(/>2:30\sPM</);
   });
 
-  it("localizes dates, durations and copy for Turkish", () => {
-    const { html, text } = renderEmailEmbed({ ...base, locale: "tr-TR" });
-    expect(html).toContain("6 Ekim Salı");
-    expect(html).toContain("30 dk.");
-    expect(html).toContain("Tüm uygun saatleri gör");
-    expect(text).toContain("Saatler Europe/Istanbul");
+  it("localizes dates, durations and copy for German", () => {
+    const { html, text } = renderEmailEmbed({ ...base, locale: "de-DE" });
+    expect(html).toContain("Dienstag, 6. Oktober");
+    expect(html).toContain("30 Min.");
+    expect(html).toContain("Alle verfügbaren Zeiten ansehen");
+    expect(text).toContain("Die Zeiten werden in");
+    expect(text).toContain("Europe/Istanbul");
+  });
+
+  it("uses English words for a language the instance does not have", () => {
+    expect(renderEmailEmbed({ ...base, locale: "tr-TR" }).html).toContain("See all available times");
   });
 
   it("falls back to English for an invalid locale", () => {

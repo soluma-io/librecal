@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { type ReactNode, useId } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,22 +50,14 @@ export const INITIAL_DRAFT: EmbedDraft = {
   buttonPosition: DEFAULT_EMBED_OPTIONS.buttonPosition,
 };
 
-const THEMES: readonly { value: EmbedTheme; label: string }[] = [
-  { value: "auto", label: "Auto" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-];
-const LAYOUTS: readonly { value: BookingLayout; label: string }[] = [
-  { value: "month", label: "Month" },
-  { value: "week", label: "Week" },
-  { value: "column", label: "Column" },
-];
-const POSITIONS: readonly { value: FloatingPosition; label: string }[] = [
-  { value: "bottom-right", label: "Bottom right" },
-  { value: "bottom-left", label: "Bottom left" },
-];
+const THEMES: readonly EmbedTheme[] = ["auto", "light", "dark"];
+const LAYOUTS: readonly BookingLayout[] = ["month", "week", "column"];
+const POSITIONS: readonly FloatingPosition[] = ["bottom-right", "bottom-left"];
 
-const CONTROL = "h-10 rounded-md bg-card dark:bg-card";
+/** Example colors for the empty fields: values, not words. */
+const HEX_EXAMPLE = { button: "#111827", brand: "#0f766e" } as const;
+
+const CONTROL ="h-10 rounded-md bg-card dark:bg-card";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -153,15 +146,11 @@ function ColorInput({
   placeholder: string;
   onChange: (value: string) => void;
 }) {
+  const t = useTranslations("embed.settings");
   const color = normalizeHex(value);
   const invalid = value.trim() !== "" && !color;
   return (
-    <Row
-      label={label}
-      htmlFor={id}
-      hint="Hex color, e.g. #0f766e. Empty uses the default."
-      error={invalid ? "Use a 6-digit hex color like #0f766e." : undefined}
-    >
+    <Row label={label} htmlFor={id} hint={t("colorHint")} error={invalid ? t("colorInvalid") : undefined}>
       <div className="relative">
         <span
           aria-hidden
@@ -197,6 +186,7 @@ export function EmbedSettings({
   draft: EmbedDraft;
   onChange: (next: EmbedDraft) => void;
 }) {
+  const t = useTranslations("embed.settings");
   const id = useId();
   const set = <K extends keyof EmbedDraft>(key: K, value: EmbedDraft[K]) => onChange({ ...draft, [key]: value });
   // Layout, the details column and prefill only apply to a single event type's booking page.
@@ -209,9 +199,9 @@ export function EmbedSettings({
   return (
     <div className="flex flex-col gap-5">
       {mode === "inline" && (
-        <Section title="Window size">
+        <Section title={t("windowSize")}>
           <div className="grid grid-cols-2 gap-3">
-            <Row label="Width" htmlFor={`${id}-width`} error={widthInvalid ? "100% or e.g. 600px" : undefined}>
+            <Row label={t("width")} htmlFor={`${id}-width`} error={widthInvalid ? t("widthInvalid") : undefined}>
               <Input
                 id={`${id}-width`}
                 value={draft.width}
@@ -224,7 +214,7 @@ export function EmbedSettings({
               />
             </Row>
             <Row
-              label="Height (px)"
+              label={t("height")}
               htmlFor={`${id}-height`}
               error={heightInvalid ? `${MIN_HEIGHT}–${MAX_HEIGHT}` : undefined}
             >
@@ -247,8 +237,8 @@ export function EmbedSettings({
       )}
 
       {(mode === "floating" || mode === "popup") && (
-        <Section title="Button">
-          <Row label="Button text" htmlFor={`${id}-text`}>
+        <Section title={t("button")}>
+          <Row label={t("buttonText")} htmlFor={`${id}-text`}>
             <Input
               id={`${id}-text`}
               value={draft.buttonText}
@@ -261,15 +251,15 @@ export function EmbedSettings({
             <>
               <ColorInput
                 id={`${id}-button-color`}
-                label="Button color"
+                label={t("buttonColor")}
                 value={draft.buttonColor}
-                placeholder="#111827"
+                placeholder={HEX_EXAMPLE.button}
                 onChange={(v) => set("buttonColor", v)}
               />
               <Choice
-                label="Position"
+                label={t("position")}
                 value={draft.buttonPosition}
-                options={POSITIONS}
+                options={POSITIONS.map((value) => ({ value, label: t(`positions.${value}`) }))}
                 onChange={(v) => set("buttonPosition", v)}
               />
             </>
@@ -277,21 +267,31 @@ export function EmbedSettings({
         </Section>
       )}
 
-      <Section title="Appearance">
-        <Choice label="Theme" value={draft.theme} options={THEMES} onChange={(v) => set("theme", v)} />
+      <Section title={t("appearance")}>
+        <Choice
+          label={t("theme")}
+          value={draft.theme}
+          options={THEMES.map((value) => ({ value, label: t(`themes.${value}`) }))}
+          onChange={(v) => set("theme", v)}
+        />
         <ColorInput
           id={`${id}-brand`}
-          label="Brand color"
+          label={t("brandColor")}
           value={draft.brand}
-          placeholder="#0f766e"
+          placeholder={HEX_EXAMPLE.brand}
           onChange={(v) => set("brand", v)}
         />
         {singleEvent && (
           <>
-            <Choice label="Layout" value={draft.layout} options={LAYOUTS} onChange={(v) => set("layout", v)} />
+            <Choice
+              label={t("layout")}
+              value={draft.layout}
+              options={LAYOUTS.map((value) => ({ value, label: t(`layouts.${value}`) }))}
+              onChange={(v) => set("layout", v)}
+            />
             <div className="flex items-center justify-between gap-3">
               <Label htmlFor={`${id}-hide`} className="text-[13px]">
-                Hide event details
+                {t("hideDetails")}
               </Label>
               <Switch id={`${id}-hide`} checked={draft.hideDetails} onCheckedChange={(v) => set("hideDetails", v)} />
             </div>
@@ -300,8 +300,8 @@ export function EmbedSettings({
       </Section>
 
       {singleEvent && (
-        <Section title="Prefill (optional)">
-          <Row label="Name" htmlFor={`${id}-name`}>
+        <Section title={t("prefill")}>
+          <Row label={t("name")} htmlFor={`${id}-name`}>
             <Input
               id={`${id}-name`}
               value={draft.name}
@@ -311,7 +311,7 @@ export function EmbedSettings({
               className={CONTROL}
             />
           </Row>
-          <Row label="Email" htmlFor={`${id}-email`} error={emailInvalid ? "Enter an email address." : undefined}>
+          <Row label={t("email")} htmlFor={`${id}-email`} error={emailInvalid ? t("emailInvalid") : undefined}>
             <Input
               id={`${id}-email`}
               type="email"

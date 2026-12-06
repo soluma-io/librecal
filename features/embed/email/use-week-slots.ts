@@ -7,7 +7,7 @@ import type { EmbedTarget } from "../target";
 export type WeekSlotsState =
   | { status: "idle" | "loading"; slots: readonly string[] }
   | { status: "ready"; slots: readonly string[] }
-  | { status: "error"; slots: readonly string[]; message: string };
+  | { status: "error"; slots: readonly string[] };
 
 type Booking = NonNullable<EmbedTarget["booking"]>;
 
@@ -47,7 +47,7 @@ export function useWeekSlots({ booking, duration, timeZone, weekStart }: Query):
       const slots = (data.slots ?? []).filter((s) => Number.isFinite(s.start)).map((s) => new Date(s.start).toISOString());
       setState({ status: "ready", slots });
     } catch {
-      if (id === seq.current) setState({ status: "error", slots: EMPTY, message: "Couldn't load available times. Please try again." });
+      if (id === seq.current) setState({ status: "error", slots: EMPTY });
     }
   }, [username, team, slug, duration, timeZone, weekStart]);
 

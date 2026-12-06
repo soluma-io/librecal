@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,7 @@ const NOTE_MAX = 500;
 type Env = { appUrl: string; timeZone: string; locale: string; hour12: boolean; now: number };
 
 /** Browser-only values, read once after mount so the first render matches the server's. */
-function readEnv(appUrl: string | undefined): Env {
+function readEnv(appUrl: string | undefined, locale: string): Env {
   let timeZone = "UTC";
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -31,7 +32,7 @@ function readEnv(appUrl: string | undefined): Env {
   } catch {
     // keep UTC
   }
-  const locale = navigator.language || "en";
+  // The page's language, not the browser's: the email's words and dates are the host's, and so is this screen.
   return { appUrl: appUrl ?? window.location.origin, timeZone, locale, hour12: prefers12Hour(locale), now: Date.now() };
 }
 
@@ -47,13 +48,9 @@ export function EmailEmbedPanel({
   target: EmbedTarget;
   /** The instance's canonical URL (APP_URL); links must not depend on how the dashboard was reached. */ appUrl?: string;
 }) {
+  const t = useTranslations("embed.panel");
   if (!target.booking || target.booking.durations.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        The email embed lists free times of a single event type. Open it from an event type to pick times to paste into
-        an email.
-      </p>
-    );
+    return <p className="text-sm text-muted-foreground">{t("notBookable")}</p>;
   }
   return <EmailEmbedEditor target={target} booking={target.booking} appUrl={appUrl} />;
 }
@@ -61,6 +58,8 @@ export function EmailEmbedPanel({
 type Booking = NonNullable<EmbedTarget["booking"]>;
 
 function EmailEmbedEditor({ target, booking, appUrl }: { target: EmbedTarget; booking: Booking; appUrl?: string }) {
+  const t = useTranslations("embed.panel");
+  const locale = useLocale();
   const [env, setEnv] = useState<Env | null>(null);
   const [timeZone, setTimeZone] = useState<string | null>(null);
   const [hour12, setHour12] = useState(false);
@@ -72,14 +71,14 @@ function EmailEmbedEditor({ target, booking, appUrl }: { target: EmbedTarget; bo
   const timeZones = useTimeZones();
 
   useEffect(() => {
-    const next = readEnv(appUrl);
+    const next = readEnv(appUrl, locale);
     /* eslint-disable react-hooks/set-state-in-effect -- one-time sync from browser APIs */
     setEnv(next);
     setTimeZone(next.timeZone);
     setHour12(next.hour12);
     setWeekStart(localDateOf(next.now, next.timeZone));
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [appUrl]);
+  }, [appUrl, locale]);
 
   const week = useWeekSlots({ booking, duration, timeZone, weekStart });
 
@@ -132,7 +131,7 @@ function EmailEmbedEditor({ target, booking, appUrl }: { target: EmbedTarget; bo
   if (!env || !timeZone || !weekStart) {
     return (
       <p className="text-sm text-muted-foreground" aria-busy="true">
-        Loading…
+        {t("loading")}
       </p>
     );
   }
@@ -170,7 +169,7 @@ function EmailEmbedEditor({ target, booking, appUrl }: { target: EmbedTarget; bo
           <div className="grid grid-cols-2 gap-4">
             {booking.durations.length > 1 && (
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="email-embed-duration">Duration</Label>
+                <Label htmlFor="email-embed-duration">{t("duration")}</Label>
                 <Select value={String(duration)} onValueChange={changeDuration}>
                   <SelectTrigger id="email-embed-duration" className="w-full rounded-md">
                     <SelectValue />
@@ -186,19 +185,19 @@ function EmailEmbedEditor({ target, booking, appUrl }: { target: EmbedTarget; bo
               </div>
             )}
             <div className="col-span-2 row-start-2 flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="email-embed-tz">Time zone</Label>
+              <Label htmlFor="email-embed-tz">{t("timeZone")}</Label>
               <Combobox
                 id="email-embed-tz"
                 options={timeZoneOptions(timeZones.length ? timeZones : [timeZone])}
                 value={timeZone}
                 onValueChange={changeTimeZone}
-                searchPlaceholder="Search time zones…"
+                searchPlaceholder={t("searchTimeZones")}
                 className="w-full rounded-md"
               />
             </div>
             <div className="flex flex-col gap-1.5">
               <span id="email-embed-clock" className="text-sm leading-none font-medium">
-                Clock
+                {t("clock")}
               </span>
               <ToggleGroup
                 type="single"
@@ -207,8 +206,8 @@ function EmailEmbedEditor({ target, booking, appUrl }: { target: EmbedTarget; bo
                 value={hour12 ? "12" : "24"}
                 onValueChange={(v) => v && setHour12(v === "12")}
               >
-                <ToggleGroupItem value="12">12h</ToggleGroupItem>
-                <ToggleGroupItem value="24">24h</ToggleGroupItem>
+                <ToggleGroupItem value="12">{"12h"}</ToggleGroupItem>
+                <ToggleGroupItem value="24">{"24h"}</ToggleGroupItem>
               </ToggleGroup>
             </div>
           </div>
@@ -229,7 +228,7 @@ function EmailEmbedEditor({ target, booking, appUrl }: { target: EmbedTarget; bo
 
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm text-muted-foreground" aria-live="polite" data-testid="email-embed-count">
-              {selected.length} of {MAX_EMAIL_SLOTS} times selected
+              {t("selectedCount", { count: selected.length, max: MAX_EMAIL_SLOTS })}
             </span>
             <Button
               type="button"
@@ -239,18 +238,18 @@ function EmailEmbedEditor({ target, booking, appUrl }: { target: EmbedTarget; bo
               disabled={selected.length === 0}
               onClick={() => setSelected([])}
             >
-              Clear
+              {t("clear")}
             </Button>
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="email-embed-note">Message (optional)</Label>
+            <Label htmlFor="email-embed-note">{t("note")}</Label>
             <Textarea
               id="email-embed-note"
               value={note}
               maxLength={NOTE_MAX}
               onChange={(e) => setNote(e.target.value.slice(0, NOTE_MAX))}
-              placeholder="Here are a few times that work for me."
+              placeholder={t("notePlaceholder")}
               className="rounded-md"
             />
           </div>
@@ -258,15 +257,15 @@ function EmailEmbedEditor({ target, booking, appUrl }: { target: EmbedTarget; bo
 
         <div className="flex min-w-0 flex-col gap-3">
           <span id="email-embed-preview-label" className="text-sm font-medium">
-            Preview
+            {t("preview")}
           </span>
           {email && "error" in email ? (
             <Alert variant="destructive">
-              <AlertDescription>This event type can&apos;t be embedded in an email ({email.error}).</AlertDescription>
+              <AlertDescription>{t("cantBeEmbedded", { error: email.error })}</AlertDescription>
             </Alert>
           ) : (
             <iframe
-              title="Email preview"
+              title={t("previewTitle")}
               sandbox=""
               srcDoc={emailPreviewDocument(html)}
               className="h-96 w-full rounded-md border border-border bg-white"
@@ -276,10 +275,10 @@ function EmailEmbedEditor({ target, booking, appUrl }: { target: EmbedTarget; bo
           {/* Manual fallback when the browser refuses clipboard access (and a way to inspect the source). */}
           {html && selected.length > 0 && (
             <details className="rounded-md border border-border text-sm">
-              <summary className="cursor-pointer px-3 py-2 font-medium">Show HTML</summary>
+              <summary className="cursor-pointer px-3 py-2 font-medium">{t("showHtml")}</summary>
               <Textarea
                 readOnly
-                aria-label="Email HTML"
+                aria-label={t("htmlLabel")}
                 value={html}
                 onFocus={(e) => e.currentTarget.select()}
                 className="min-h-40 rounded-none border-0 border-t border-border font-mono text-xs"
