@@ -58,14 +58,16 @@
     "metadata": "Set up two-factor sign-in",
     "title": "Set up two-factor sign-in",
     "description": "This instance requires two-factor sign-in. Set it up to continue.",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "done": "Two-factor sign-in is on for your account.",
+    "continue": "Continue"
   },
   "admin": {
     "tab": "Security",
     "sectionTitle": "Two-factor sign-in",
     "sectionDescription": "{count, plural, =0 {Every member has set up two-factor sign-in.} one {# member has not set up two-factor sign-in yet.} other {# members have not set up two-factor sign-in yet.}}",
     "require": "Require two-factor",
-    "requireHint": "Members without it are sent to set it up when they next open the app, before anything else.",
+    "requireHint": "Members without it are sent to set it up when they next open the app, before anything else. Sign-ins through Google, Microsoft or single sign-on don't ask for the code: the provider's own second factor applies there.",
     "requireHintOidc": "People sign in only through the identity provider here, so its own second factor applies and this switch has no effect.",
     "reset": "Reset two-factor",
     "resetTitle": "Reset {name}'s two-factor sign-in?",

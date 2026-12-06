@@ -58,14 +58,16 @@
     "metadata": "Zwei-Faktor-Anmeldung einrichten",
     "title": "Zwei-Faktor-Anmeldung einrichten",
     "description": "Diese Instanz verlangt die Zwei-Faktor-Anmeldung. Bitte richten Sie sie ein, um fortzufahren.",
-    "signOut": "Abmelden"
+    "signOut": "Abmelden",
+    "done": "Die Zwei-Faktor-Anmeldung ist für Ihr Konto aktiviert.",
+    "continue": "Weiter"
   },
   "admin": {
     "tab": "Sicherheit",
     "sectionTitle": "Zwei-Faktor-Anmeldung",
     "sectionDescription": "{count, plural, =0 {Alle Mitglieder haben die Zwei-Faktor-Anmeldung eingerichtet.} one {# Mitglied hat die Zwei-Faktor-Anmeldung noch nicht eingerichtet.} other {# Mitglieder haben die Zwei-Faktor-Anmeldung noch nicht eingerichtet.}}",
     "require": "Zwei-Faktor verlangen",
-    "requireHint": "Mitglieder ohne Zwei-Faktor werden beim nächsten Öffnen der App zuerst zur Einrichtung geleitet.",
+    "requireHint": "Mitglieder ohne Zwei-Faktor werden beim nächsten Öffnen der App zuerst zur Einrichtung geleitet. Anmeldungen über Google, Microsoft oder Single Sign-On fragen nicht nach dem Code: Dort gilt der zweite Faktor des Anbieters.",
     "requireHintOidc": "Hier melden sich alle nur über den Identitätsanbieter an. Dessen eigener zweiter Faktor gilt, daher hat dieser Schalter keine Wirkung.",
     "reset": "Zwei-Faktor zurücksetzen",
     "resetTitle": "Zwei-Faktor-Anmeldung von {name} zurücksetzen?",
