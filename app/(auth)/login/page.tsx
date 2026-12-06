@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { LoginForm } from "@/features/auth/components/auth-forms";
@@ -8,26 +9,23 @@ import { getSession } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 import { safeRedirectPath } from "@/lib/security/redirect";
 
-export const metadata: Metadata = { title: "Sign in" };
-
-const DISABLED = "This account has been disabled.";
-const SIGNUPS_CLOSED = "New accounts can't be created on this instance.";
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("auth.metadata"))("login") };
+}
 
 /**
  * `?error=` codes: ours, and the ones Better Auth sends back from an OAuth callback. Only these
  * fixed texts are shown; a provider's error description is never echoed.
  */
-const ERRORS: Record<string, string> = {
-  disabled: DISABLED,
-  ACCOUNT_DISABLED: DISABLED,
-  SIGNUP_DISABLED: SIGNUPS_CLOSED,
-  signup_disabled: SIGNUPS_CLOSED,
-  INVITE_REQUIRED: "This instance is invite-only. Ask an administrator for an invitation.",
-  account_not_linked:
-    "An account with this email address already exists and isn't joined to this sign-in. Ask an administrator to join them.",
-  email_not_found: "The sign-in provider didn't share an email address.",
-};
-const OTHER_ERROR = "Sign-in didn't complete. Please try again.";
+const ERRORS = {
+  disabled: "disabled",
+  ACCOUNT_DISABLED: "disabled",
+  SIGNUP_DISABLED: "signupsClosed",
+  signup_disabled: "signupsClosed",
+  INVITE_REQUIRED: "inviteRequired",
+  account_not_linked: "accountNotLinked",
+  email_not_found: "emailNotFound",
+} as const;
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const params = await searchParams;
@@ -37,9 +35,11 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   // A disabled user's leftover session must not bounce between /login and requireUser().
   if (session && !session.user.disabledAt) redirect(next);
   const env = getEnv();
-  const error = typeof params.error === "string" ? (ERRORS[params.error] ?? OTHER_ERROR) : null;
+  const t = await getTranslations("auth.login");
+  const errorKey = typeof params.error === "string" ? (Object.hasOwn(ERRORS, params.error) ? ERRORS[params.error as keyof typeof ERRORS] : "other") : null;
+  const error = errorKey ? t(`notices.${errorKey}`) : null;
   const notice = params.reset
-    ? { tone: "success" as const, text: "Your password was updated. Sign in with your new password." }
+    ? { tone: "success" as const, text: t("passwordUpdated") }
     : error
       ? { tone: "error" as const, text: error }
       : null;
