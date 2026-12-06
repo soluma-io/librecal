@@ -1,7 +1,9 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import { noShowAction } from "../server/decision-actions";
 
 export type NoShowPerson = { id: string; label: string; noShow: boolean };
@@ -11,8 +13,10 @@ export type NoShowPerson = { id: string; label: string; noShow: boolean };
  * checking marks that person as a no-show. A failure shows as a line under the items.
  */
 export function NoShowItems({ bookingId, host, attendees }: { bookingId: string; host: { noShow: boolean }; attendees: NoShowPerson[] }) {
+  const t = useTranslations("bookings.noShow");
+  const st = useServerText();
   const [, startTransition] = useTransition();
-  const people: NoShowPerson[] = [{ id: "host", label: "You (host)", noShow: host.noShow }, ...attendees];
+  const people: NoShowPerson[] = [{ id: "host", label: t("host"), noShow: host.noShow }, ...attendees];
   const [marks, setMarks] = useState<Record<string, boolean>>(() => Object.fromEntries(people.map((p) => [p.id, p.noShow])));
   const [error, setError] = useState<string | null>(null);
 
@@ -22,7 +26,7 @@ export function NoShowItems({ bookingId, host, attendees }: { bookingId: string;
       const result = await noShowAction({ bookingId, target, noShow });
       if (result.status === "error") {
         setMarks((m) => ({ ...m, [target]: !noShow }));
-        setError(result.message ?? "That didn't work.");
+        setError(st(result.message) ?? t("failed"));
       } else setError(null);
     });
   };
@@ -30,7 +34,7 @@ export function NoShowItems({ bookingId, host, attendees }: { bookingId: string;
   return (
     <>
       <DropdownMenuSeparator />
-      <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Mark no-show</DropdownMenuLabel>
+      <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">{t("mark")}</DropdownMenuLabel>
       {people.map((p) => (
         <DropdownMenuCheckboxItem
           key={p.id}
@@ -38,7 +42,7 @@ export function NoShowItems({ bookingId, host, attendees }: { bookingId: string;
           onSelect={(event) => event.preventDefault()}
           onCheckedChange={(checked) => toggle(p.id, checked === true)}
         >
-          No-show: {p.label}
+          {t("person", { label: p.label })}
         </DropdownMenuCheckboxItem>
       ))}
       {error && <p role="alert" className="px-2 py-1.5 text-xs text-destructive">{error}</p>}

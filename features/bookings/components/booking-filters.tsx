@@ -1,7 +1,7 @@
 "use client";
 
-import { format } from "date-fns";
 import { ChevronDown } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState, useTransition } from "react";
 import type { DateRange } from "react-day-picker";
@@ -33,14 +33,17 @@ function bookingsUrl(values: BookingFilterValues): string {
   return `/bookings?${params}`;
 }
 
+type Translate = ReturnType<typeof useTranslations<"bookings.filters">>;
+
 /** Date range in a compact trigger label: "Sep 29 – Oct 12" (dates are local calendar days). */
-function rangeLabel(from?: string, to?: string): string | null {
+function rangeLabel(t: Translate, locale: string, from?: string, to?: string): string | null {
   const start = parseIsoDate(from);
   const end = parseIsoDate(to);
   if (!start && !end) return null;
-  if (start && end)
-    return from === to ? format(start, "MMM d, yyyy") : `${format(start, "MMM d")} – ${format(end, "MMM d, yyyy")}`;
-  return start ? `From ${format(start, "MMM d, yyyy")}` : `Until ${format(end!, "MMM d, yyyy")}`;
+  const short = (d: Date) => new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(d);
+  const full = (d: Date) => new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", year: "numeric" }).format(d);
+  if (start && end) return from === to ? t("singleDay", { date: full(start) }) : t("range", { start: short(start), end: full(end) });
+  return start ? t("from", { date: full(start) }) : t("until", { date: full(end!) });
 }
 
 /** A view row filter: a quiet button with its name and current value, opening the control in a popover. */
@@ -78,16 +81,18 @@ export function BookingFilters({
   teams?: { id: string; name: string }[];
   weekStartsOn?: number;
 }) {
+  const t = useTranslations("bookings.filters");
+  const locale = useLocale();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState<"eventType" | "team" | "date" | null>(null);
   const [draft, setDraft] = useState<DateRange | undefined>(undefined);
   const go = (next: Partial<BookingFilterValues>) =>
     startTransition(() => router.push(bookingsUrl({ ...values, ...next })));
-  const label = rangeLabel(values.from, values.to);
+  const label = rangeLabel(t, locale, values.from, values.to);
   const filtered = Boolean(values.eventType || values.team || values.from || values.to);
-  const eventTypeName = eventTypes.find((et) => et.id === values.eventType)?.title ?? "All";
-  const teamName = values.team === PERSONAL ? "Personal only" : (teams.find((t) => t.id === values.team)?.name ?? "Personal and team");
+  const eventTypeName = eventTypes.find((et) => et.id === values.eventType)?.title ?? t("all");
+  const teamName = values.team === PERSONAL ? t("personalOnly") : (teams.find((x) => x.id === values.team)?.name ?? t("personalAndTeam"));
   const toggle = (key: "eventType" | "team" | "date") => (next: boolean) => {
     if (next && key === "date") setDraft({ from: parseIsoDate(values.from), to: parseIsoDate(values.to ?? values.from) });
     setOpen(next ? key : null);
@@ -102,7 +107,7 @@ export function BookingFilters({
 
   return (
     <div className="flex items-center gap-1" aria-busy={pending || undefined}>
-      <FilterButton name="Event type" value={eventTypeName} open={open === "eventType"} onOpenChange={toggle("eventType")}>
+      <FilterButton name={t("eventType")} value={eventTypeName} open={open === "eventType"} onOpenChange={toggle("eventType")}>
         <Select
           value={values.eventType ?? ALL_EVENT_TYPES}
           onValueChange={(v) => {
@@ -110,11 +115,11 @@ export function BookingFilters({
             go({ eventType: v === ALL_EVENT_TYPES ? undefined : v });
           }}
         >
-          <SelectTrigger id="filter-event-type" aria-label="Event type" className="w-[220px] bg-card">
+          <SelectTrigger id="filter-event-type" aria-label={t("eventType")} className="w-[220px] bg-card">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL_EVENT_TYPES}>All event types</SelectItem>
+            <SelectItem value={ALL_EVENT_TYPES}>{t("allEventTypes")}</SelectItem>
             {eventTypes.map((et) => (
               <SelectItem key={et.id} value={et.id}>
                 {et.title}
@@ -124,7 +129,7 @@ export function BookingFilters({
         </Select>
       </FilterButton>
       {teams.length > 0 && (
-        <FilterButton name="Team" value={teamName} open={open === "team"} onOpenChange={toggle("team")}>
+        <FilterButton name={t("team")} value={teamName} open={open === "team"} onOpenChange={toggle("team")}>
           <Select
             value={values.team ?? ALL_BOOKINGS}
             onValueChange={(v) => {
@@ -132,15 +137,15 @@ export function BookingFilters({
               go({ team: v === ALL_BOOKINGS ? undefined : v });
             }}
           >
-            <SelectTrigger id="filter-team" aria-label="Team" className="w-[200px] bg-card">
+            <SelectTrigger id="filter-team" aria-label={t("team")} className="w-[200px] bg-card">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL_BOOKINGS}>Personal and team</SelectItem>
-              <SelectItem value={PERSONAL}>Personal only</SelectItem>
-              {teams.map((t) => (
-                <SelectItem key={t.id} value={t.id}>
-                  {t.name}
+              <SelectItem value={ALL_BOOKINGS}>{t("personalAndTeam")}</SelectItem>
+              <SelectItem value={PERSONAL}>{t("personalOnly")}</SelectItem>
+              {teams.map((team) => (
+                <SelectItem key={team.id} value={team.id}>
+                  {team.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -150,7 +155,7 @@ export function BookingFilters({
       <Popover open={open === "date"} onOpenChange={toggle("date")}>
         <PopoverTrigger asChild>
           <Button id="filter-dates" type="button" variant="ghost" size="bar" className="shrink-0 text-muted-foreground">
-            Date: <span className="text-foreground">{label ?? "Any"}</span>
+            {t("date")}: <span className="text-foreground">{label ?? t("any")}</span>
             <ChevronDown aria-hidden />
           </Button>
         </PopoverTrigger>
@@ -166,10 +171,10 @@ export function BookingFilters({
           />
           <div className="flex justify-end gap-2 border-t border-border p-2">
             <Button type="button" variant="ghost" onClick={() => setDraft(undefined)}>
-              Reset
+              {t("reset")}
             </Button>
             <Button type="button" onClick={apply}>
-              Apply
+              {t("apply")}
             </Button>
           </div>
         </PopoverContent>
@@ -182,7 +187,7 @@ export function BookingFilters({
           className="shrink-0 text-muted-foreground"
           onClick={() => go({ eventType: undefined, team: undefined, from: undefined, to: undefined })}
         >
-          Clear
+          {t("clear")}
         </Button>
       )}
     </div>

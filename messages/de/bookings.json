@@ -1,1 +1,157 @@
-{}
+{
+  "tabs": {
+    "upcoming": "Anstehend",
+    "unconfirmed": "Unbestätigt",
+    "past": "Vergangen",
+    "cancelled": "Abgesagt"
+  },
+  "page": {
+    "troubleshooter": "Fehlersuche",
+    "timesIn": "Zeiten in {zone}",
+    "today": "Heute, {date}",
+    "tomorrow": "Morgen, {date}",
+    "yesterday": "Gestern, {date}",
+    "notices": {
+      "cancelled": "Buchung abgesagt. Der Teilnehmer wurde benachrichtigt.",
+      "accepted": "Buchung angenommen. Der Teilnehmer wurde benachrichtigt.",
+      "rejected": "Buchung abgelehnt. Der Teilnehmer wurde benachrichtigt."
+    },
+    "empty": {
+      "upcoming": "Keine anstehenden Buchungen.",
+      "unconfirmed": "Keine unbestätigten Buchungen.",
+      "past": "Keine vergangenen Buchungen.",
+      "cancelled": "Keine abgesagten Buchungen."
+    }
+  },
+  "filters": {
+    "eventType": "Terminart",
+    "team": "Team",
+    "date": "Datum",
+    "all": "Alle",
+    "allEventTypes": "Alle Terminarten",
+    "personalOnly": "Nur persönlich",
+    "personalAndTeam": "Persönlich und Team",
+    "any": "Beliebig",
+    "reset": "Zurücksetzen",
+    "apply": "Anwenden",
+    "clear": "Löschen",
+    "singleDay": "{date}",
+    "range": "{start} bis {end}",
+    "from": "Ab {date}",
+    "until": "Bis {date}"
+  },
+  "row": {
+    "timeRange": "{start} bis {end}",
+    "withInvitee": "{title} mit {name}",
+    "invitee": "Teilnehmer",
+    "needsConfirmation": "Erfordert Bestätigung",
+    "neverConfirmed": "Nie bestätigt",
+    "newTimeRequested": "Neuer Termin angefragt",
+    "recurring": "Wiederkehrend",
+    "guests": "{count, plural, one {+# Gast} other {+# Gäste}}",
+    "syncFailed": "Kalendersynchronisierung fehlgeschlagen"
+  },
+  "location": {
+    "videoCall": "Videoanruf",
+    "phoneCall": "Telefonanruf",
+    "phoneCallValue": "Telefonanruf · {value}",
+    "inPerson": "Vor Ort",
+    "inPersonValue": "Vor Ort · {value}",
+    "meetingLink": "Meeting-Link",
+    "noLocation": "Kein Ort"
+  },
+  "details": {
+    "when": "Wann",
+    "whenValue": "{date}, {start} bis {end} ({minutes} Min.)",
+    "eventType": "Terminart",
+    "attendee": "Teilnehmer",
+    "attendees": "Teilnehmer",
+    "guests": "Gäste",
+    "where": "Wo",
+    "source": "Quelle",
+    "status": "Status",
+    "answers": "Antworten",
+    "notes": "Notizen",
+    "yes": "Ja",
+    "no": "Nein",
+    "syncFailed": "Die Kalendersynchronisierung dieser Buchung ist fehlgeschlagen. <link>Prüfen Sie Ihre Kalender</link>.",
+    "statuses": {
+      "pending": "Erfordert Bestätigung",
+      "accepted": "Bestätigt",
+      "awaiting_payment": "Zahlung ausstehend",
+      "cancelled": "Abgesagt",
+      "rejected": "Abgelehnt"
+    },
+    "ended": {
+      "rejected": "Abgelehnt",
+      "rescheduled": "Verschoben",
+      "cancelledBy": "{by, select, attendee {Vom Teilnehmer abgesagt} host {Vom Gastgeber abgesagt} other {Vom System abgesagt}}"
+    },
+    "sources": {
+      "web": "Buchungsseite",
+      "embed": "Einbettung",
+      "api": "API",
+      "reschedule": "Verschobene Buchung"
+    }
+  },
+  "sheet": {
+    "joinCall": "Dem Anruf beitreten"
+  },
+  "menu": {
+    "decline": "Ablehnen",
+    "reschedule": "Verschieben",
+    "cancel": "Buchung absagen"
+  },
+  "rescheduleDialog": {
+    "title": "{name} per E-Mail bitten, einen neuen Termin zu wählen?",
+    "body": "{name} ({email}) erhält eine E-Mail mit der Bitte, ein neues Datum und eine neue Uhrzeit für diesen Termin zu wählen, samt Link dafür. Der Termin wird nicht abgesagt: Er bleibt zur aktuellen Zeit gebucht, bis eine neue Zeit gewählt wird. Dann wird er verschoben und alle erhalten die aktualisierte Einladung.",
+    "messageLabel": "Nachricht an {name} (optional, wird in die E-Mail aufgenommen)",
+    "placeholder": "z. B. Bei mir ist etwas dazwischengekommen, tut mir leid!",
+    "dontSend": "Nicht senden",
+    "sending": "Wird gesendet …",
+    "send": "E-Mail senden"
+  },
+  "cancelDialog": {
+    "title": "Diese Buchung absagen?",
+    "body": "{name} wird per E-Mail benachrichtigt.",
+    "reasonLabel": "Grund der Absage (wird an {name} gesendet)",
+    "back": "Zurück",
+    "submit": "Buchung absagen"
+  },
+  "noShow": {
+    "mark": "Als nicht erschienen markieren",
+    "host": "Sie (Gastgeber)",
+    "person": "Nicht erschienen: {label}",
+    "failed": "Das hat nicht geklappt."
+  },
+  "server": {
+    "invalidRequest": "Ungültige Anfrage.",
+    "cannotCancel": "Diese Buchung kann nicht mehr abgesagt werden.",
+    "cannotReschedule": "Diese Buchung kann nicht mehr verschoben werden.",
+    "inviteeCannotMove": "Der Teilnehmer kann diese Buchung nicht online verschieben (wiederkehrend, mit Plätzen, oder das Verschieben ist ausgeschaltet). Kontaktieren Sie ihn direkt oder sagen Sie die Buchung ab.",
+    "noInvitee": "Diese Buchung hat keinen Teilnehmer, dem eine E-Mail gesendet werden kann.",
+    "emailFailed": "Die E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
+    "rescheduleEmailed": "Wir haben {name} einen Link zur Wahl eines neuen Termins gesendet. Der Termin bleibt gebucht, bis eine neue Zeit gewählt wird.",
+    "didntWork": "Das hat nicht geklappt.",
+    "acceptedNotified": "Buchung angenommen. Der Teilnehmer wurde benachrichtigt.",
+    "rejectedNotified": "Buchung abgelehnt. Der Teilnehmer wurde benachrichtigt.",
+    "linkInvalid": "Dieser Link ist ungültig.",
+    "linkExpired": "Dieser Link ist ungültig oder abgelaufen. Öffnen Sie stattdessen Ihre Buchungsübersicht.",
+    "acceptedShort": "Angenommen. Der Teilnehmer wurde benachrichtigt.",
+    "rejectedShort": "Abgelehnt. Der Teilnehmer wurde benachrichtigt.",
+    "saved": "Gespeichert.",
+    "unknownTimeZone": "Unbekannte Zeitzone",
+    "checkForm": "Bitte prüfen Sie das Formular.",
+    "phoneRequired": "Für diesen Ort ist eine Telefonnummer erforderlich.",
+    "unknownLocation": "Unbekannter Ort.",
+    "cannotChange": "Diese Buchung kann so nicht geändert werden.",
+    "locationUpdated": "Der Ort wurde aktualisiert.",
+    "guestEmails": "Geben Sie 1 bis 10 gültige E-Mail-Adressen ein.",
+    "tooManyBookings": "Zu viele Buchungen führen diesen Gast auf. Versuchen Sie es später erneut.",
+    "addedGuests": "{count} Gäste hinzugefügt.",
+    "addedGuest": "{count} Gast hinzugefügt.",
+    "added": "{count} {noun} hinzugefügt.",
+    "everyoneOnBooking": "Alle sind bereits Teil dieser Buchung.",
+    "newHost": "Die Buchung hat einen neuen Gastgeber."
+  }
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { CalendarDays } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { ShellSheet } from "@/components/shell/shell-sheet";
 import { SheetAction } from "@/components/shell/sheet-shortcut";
@@ -31,9 +32,10 @@ export function BookingSheet({
   closeHref: string;
   defaultOpen: boolean;
 }) {
+  const t = useTranslations("bookings");
   const [sent, setSent] = useState<string | null>(null);
   const primary = b.attendees.find((a) => !a.isGuest) ?? b.attendees[0];
-  const invitee = { name: primary?.name ?? "Invitee", email: primary?.email ?? "" };
+  const invitee = { name: primary?.name ?? t("row.invitee"), email: primary?.email ?? "" };
   const live = b.endAt.getTime() > now;
   const decidable = b.status === "pending" && live && (tab === "upcoming" || tab === "unconfirmed");
   const joinUrl = b.status === "accepted" && live ? meetingJoinUrl(b.locationValue) : null;
@@ -46,7 +48,7 @@ export function BookingSheet({
     <AcceptAction bookingId={b.id} />
   ) : joinUrl ? (
     <SheetAction type="button" onClick={() => window.open(joinUrl, "_blank", "noopener,noreferrer")}>
-      Join the call
+      {t("sheet.joinCall")}
     </SheetAction>
   ) : undefined;
   const menu = menuItems ? (

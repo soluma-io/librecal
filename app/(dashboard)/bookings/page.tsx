@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { TopBarMenu } from "@/components/overflow-menu";
@@ -25,25 +26,16 @@ import { requestTime } from "@/lib/clock";
 import { type FormatPrefs, formatDateLong, formatWeekdayDate, timeZoneLabel } from "@/lib/format";
 import { hrefWith, pickSheetRow, SHEET_NONE } from "@/lib/shell/sheet";
 
-export const metadata: Metadata = { title: "Bookings" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("shell.nav");
+  return { title: t("bookings") };
+}
 
-const NOTICES: Record<string, string> = {
-  cancelled: "Booking cancelled. The invitee has been notified.",
-  accepted: "Booking accepted. The invitee has been notified.",
-  rejected: "Booking rejected. The invitee has been notified.",
-};
+const NOTICES = ["cancelled", "accepted", "rejected"] as const;
+const isNotice = (value: unknown): value is (typeof NOTICES)[number] => NOTICES.some((n) => n === value);
 
 /** Radix Select items need a non-empty value; this one submits "all event types". */
 const ALL_EVENT_TYPES = "__all";
-
-const TAB_LABELS: Record<BookingTab, string> = {
-  upcoming: "Upcoming",
-  unconfirmed: "Unconfirmed",
-  past: "Past",
-  cancelled: "Cancelled",
-};
-
-const RELATIVE_WORDS = { today: "Today", tomorrow: "Tomorrow", yesterday: "Yesterday" } as const;
 
 /** A `yyyy-MM-dd` query value, or undefined when missing or malformed. */
 function isoParam(value: unknown): string | undefined {
@@ -59,11 +51,11 @@ function isoParam(value: unknown): string | undefined {
 const dayStart = (value: string | undefined, tz: string, endOfDay = false) =>
   value === undefined ? undefined : wallToUtc(endOfDay ? addDays(parseDate(value), 1) : parseDate(value), 0, tz);
 
-function dayLabel(group: BookingDay<HostBooking>, prefs: FormatPrefs, now: number): string {
+function dayLabel(t: Awaited<ReturnType<typeof getTranslations<"bookings.page">>>, group: BookingDay<HostBooking>, prefs: FormatPrefs, now: number): string {
   const noon = wallToUtc(group.date, 12 * 60, prefs.timeZone);
   const sameYear = group.date.year === localDateOf(now, prefs.timeZone).year;
   const date = sameYear ? formatWeekdayDate(noon, prefs) : formatDateLong(noon, prefs);
-  return group.relative ? `${RELATIVE_WORDS[group.relative]}, ${date}` : date;
+  return group.relative ? t(group.relative, { date }) : date;
 }
 
 /** Host bookings dashboard (BKG-010). */
@@ -72,7 +64,8 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   const params = await searchParams;
   const tab: BookingTab = BOOKING_TABS.includes(params.tab as BookingTab) ? (params.tab as BookingTab) : "upcoming";
   const tz = user.timeZone ?? "UTC";
-  const prefs = { locale: user.locale ?? "en", timeZone: tz, hour12: user.timeFormat === 12 };
+  const [t, tabs, locale] = await Promise.all([getTranslations("bookings.page"), getTranslations("bookings.tabs"), getLocale()]);
+  const prefs = { locale, timeZone: tz, hour12: user.timeFormat === 12 };
   const db = getDb();
   const now = requestTime();
   const eventTypeId =
@@ -117,16 +110,16 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
     >
       <PageHeader
         icon="bookings"
-        title={TAB_LABELS[tab]}
+        title={tabs(tab)}
         actions={
           <TopBarMenu>
             <DropdownMenuItem asChild>
-              <Link href="/availability/troubleshoot">Troubleshooter</Link>
+              <Link href="/availability/troubleshoot">{t("troubleshooter")}</Link>
             </DropdownMenuItem>
           </TopBarMenu>
         }
       />
-      <ViewRow end={`Times in ${timeZoneLabel(tz, now, prefs.locale)}`}>
+      <ViewRow end={t("timesIn", { zone: timeZoneLabel(tz, now, locale) })}>
         <BookingFilters
           key={`${eventTypeId ?? ""}|${teamFilter ?? ""}|${from ?? ""}|${to ?? ""}`}
           values={{ tab, eventType: eventTypeId, team: teamFilter, from, to }}
@@ -135,16 +128,16 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
           weekStartsOn={user.weekStart ?? undefined}
         />
       </ViewRow>
-      {typeof params.notice === "string" && NOTICES[params.notice] && (
+      {isNotice(params.notice) && (
         <Alert variant="success">
-          <AlertDescription>{NOTICES[params.notice]}</AlertDescription>
+          <AlertDescription>{t(`notices.${params.notice}`)}</AlertDescription>
         </Alert>
       )}
       {bookings.length === 0 ? (
-        <p className="py-8 text-center text-muted-foreground">No {TAB_LABELS[tab].toLowerCase()} bookings.</p>
+        <p className="py-8 text-center text-muted-foreground">{t(`empty.${tab}`)}</p>
       ) : (
         groups.map((group) => {
-          const label = dayLabel(group, prefs, now);
+          const label = dayLabel(t, group, prefs, now);
           return (
             <section key={label} aria-label={label}>
               <h2 className="flex h-8 items-center text-xs font-medium text-muted-foreground">{label}</h2>
