@@ -108,6 +108,12 @@ export async function userCounts(db: Database): Promise<{ total: number; admins:
   return { total, admins, disabled };
 }
 
+/** Active accounts that have not set up two-factor sign-in (Users, Security tab). */
+export async function countWithoutTwoFactor(db: Database): Promise<number> {
+  const [{ value }] = await db.select({ value: count() }).from(user).where(and(eq(user.twoFactorEnabled, false), isNull(user.disabledAt)));
+  return value;
+}
+
 export type AdminActionResult = AdminActionDecision | { allowed: false; reason: "NOT_FOUND" };
 
 /**

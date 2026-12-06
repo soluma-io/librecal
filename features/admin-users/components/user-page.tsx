@@ -28,6 +28,7 @@ import { fromActionState } from "@/lib/autosave";
 import { cn } from "@/lib/cn";
 import { useAutosave } from "@/lib/use-autosave";
 import { deleteUserAction, setUserDisabledAction, setUserRoleAction } from "../server/actions";
+import { ResetTwoFactor } from "./reset-two-factor";
 
 /** What the page shows of one account; dates are already written out by the server. */
 export type UserPageData = {
@@ -196,7 +197,9 @@ export function UserPage({ user, self }: { user: UserPageData; self: boolean }) 
             id="two-factor-heading"
             title="Two-factor sign-in"
             description={user.twoFactorEnabled ? `${user.name} has set up an authenticator app.` : `${user.name} hasn't set up two-factor sign-in.`}
-          />
+          >
+            {user.twoFactorEnabled && !self && <ResetTwoFactor userId={user.id} name={user.name} />}
+          </ConfigSection>
           <ConfigSection id="sessions-heading" title="Sessions" description={`Last active ${user.lastActive ?? "never"}. Joined ${user.joined}. Disabling the account ends every session.`} />
         </>
       )}

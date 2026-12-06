@@ -8,7 +8,7 @@ import { requireAdminAction } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
 import { checkAsset } from "../assets";
 import { ASSET_KINDS, type AssetKind } from "../defaults";
-import { brandingSchema, emailSchema, homePageSchema, signupsSchema, themeSchema } from "../schemas";
+import { brandingSchema, emailSchema, homePageSchema, securitySchema, signupsSchema, themeSchema } from "../schemas";
 import { deleteAsset, putAsset, type SettingsPatch, updateInstanceSettings } from "./service";
 
 const FORBIDDEN: ActionState = { status: "error", message: "Only instance administrators can change these settings." };
@@ -47,6 +47,11 @@ export async function saveHomePageAction(_prev: ActionState, formData: FormData)
 /** Sign-ups, sign-in buttons and new account defaults (Users, Sign-ups tab). */
 export async function saveSignupsAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   return saveSection(signupsSchema, formData, "signups");
+}
+
+/** Whether every member must set up two-factor sign-in (Users, Security tab). */
+export async function saveSecurityAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return saveSection(securitySchema, formData, "security");
 }
 
 function assetKind(value: FormDataEntryValue | null): AssetKind | null {

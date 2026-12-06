@@ -15,7 +15,7 @@ import { uniqueEmail, waitForEmail } from "./mailpit";
 /**
  * Instance administration (ADM-009, ADM-011), as an admin and as everyone else. Two menu items,
  * each a configuration page with tabs (design-kit rules 13 to 15): Users (the accounts list,
- * Sign-ups; each account has its own page) and Branding (Identity, Theme, Emails, Pages). They
+ * Sign-ups, Security; each account has its own page) and Branding (Identity, Theme, Emails, Pages). They
  * save each change by itself and show a refusal at its field. The old addresses (Overview, Theme,
  * Emails, Platform) redirect. Runs in order; the last test (and afterAll, as a backstop) puts the
  * instance back to its defaults for the other specs.
@@ -70,13 +70,17 @@ test("Administration is two menu items, Users and Branding, each with tabs (rule
   await expect(bar.locator("h1")).toHaveText("Users");
   await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/Administration\s*\/\s*Users/);
   const tabs = admin.getByRole("navigation", { name: "Users" });
-  await expect(tabs.getByRole("link")).toHaveText(["Users", "Sign-ups"]);
+  await expect(tabs.getByRole("link")).toHaveText(["Users", "Sign-ups", "Security"]);
   // The Overview's counts sit on the list's quick filters.
   const chips = admin.getByRole("navigation", { name: "Quick filters" });
   await expect(chips.getByRole("link", { name: /^All \d+$/ })).toBeVisible();
   await expect(chips.getByRole("link", { name: /^Administrators \d+$/ })).toBeVisible();
   await expect(chips.getByRole("link", { name: /^Disabled \d+$/ })).toBeVisible();
   await expectAccessible(admin);
+  // Security: requiring two-factor is off until an administrator turns it on.
+  await tabs.getByRole("link", { name: "Security" }).click();
+  await expect(admin).toHaveURL(/\/admin\/users\?tab=security$/);
+  await expect(admin.getByRole("switch", { name: "Require two-factor" })).not.toBeChecked();
 
   await panel.getByRole("link", { name: "Branding", exact: true }).click();
   await expect(bar.locator("h1")).toHaveText("Branding");

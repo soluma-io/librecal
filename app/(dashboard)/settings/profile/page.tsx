@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { DeleteAccount } from "@/features/account/components/delete-account";
+import { TwoFactorSettings } from "@/features/account/components/two-factor-settings";
+import { hasPassword } from "@/features/account/server/two-factor";
+import { getInstanceSettings } from "@/features/instance/server/service";
 import { SettingsPage } from "@/features/settings/components/settings-page";
 import { listTimeZones } from "@/features/settings/schemas";
 import { getProfile } from "@/features/settings/server/service";
@@ -16,12 +19,18 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function ProfileSettingsPage() {
   const user = await requireUser();
-  const profile = await getProfile(getDb(), user.id);
+  const db = getDb();
+  const [profile, withPassword, settings] = await Promise.all([getProfile(db, user.id), hasPassword(db, user.id), getInstanceSettings(db)]);
   if (!profile) notFound();
   const host = getEnv().APP_URL.replace(/\/$/, "").replace(/^https?:\/\//, "");
 
   return (
-    <SettingsPage profile={profile} timeZones={listTimeZones()} host={host}>
+    <SettingsPage
+      profile={profile}
+      timeZones={listTimeZones()}
+      host={host}
+      security={<TwoFactorSettings enabled={Boolean(user.twoFactorEnabled)} hasPassword={withPassword} email={profile.email} required={settings.requireTwoFactor} />}
+    >
       <DeleteAccount email={profile.email} />
     </SettingsPage>
   );

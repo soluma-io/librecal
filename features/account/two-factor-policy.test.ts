@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { backupCodesText, manualKey, needsTwoFactorSetup } from "./two-factor-policy";
+
+describe("needsTwoFactorSetup", () => {
+  it("is true only when the instance requires two-factor and the member has none", () => {
+    expect(needsTwoFactorSetup({ required: true, enabled: false, oidcOnly: false })).toBe(true);
+    expect(needsTwoFactorSetup({ required: true, enabled: true, oidcOnly: false })).toBe(false);
+    expect(needsTwoFactorSetup({ required: false, enabled: false, oidcOnly: false })).toBe(false);
+  });
+
+  it("is false when people only sign in through the identity provider, which owns their second factor", () => {
+    expect(needsTwoFactorSetup({ required: true, enabled: false, oidcOnly: true })).toBe(false);
+  });
+});
+
+describe("manualKey", () => {
+  const uri = "otpauth://totp/LibreCal:ada%40example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=LibreCal&digits=6&period=30";
+
+  it("reads the secret from the authenticator URI, in groups of four", () => {
+    expect(manualKey(uri)).toBe("JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP");
+  });
+
+  it("is empty for a URI without a secret", () => {
+    expect(manualKey("otpauth://totp/LibreCal:ada?issuer=LibreCal")).toBe("");
+    expect(manualKey("not a uri")).toBe("");
+  });
+});
+
+describe("backupCodesText", () => {
+  it("puts one code per line under a heading, for copying or saving as a file", () => {
+    expect(backupCodesText("LibreCal backup codes for ada@example.com", ["aaaaa-bbbbb", "ccccc-ddddd"])).toBe(
+      "LibreCal backup codes for ada@example.com\n\naaaaa-bbbbb\nccccc-ddddd\n",
+    );
+  });
+});

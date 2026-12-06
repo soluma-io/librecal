@@ -8,7 +8,7 @@ import { configureProfile, expectAccessible, expectSaved, guardBrowserErrors, pi
  */
 guardBrowserErrors();
 
-const TABS = ["Profile", "Region & time", "Appearance", "Booking", "Danger zone"];
+const TABS = ["Profile", "Region & time", "Appearance", "Booking", "Security", "Danger zone"];
 
 test("settings take the configuration layout, and each tab is its own address", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

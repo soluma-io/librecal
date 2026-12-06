@@ -17,6 +17,7 @@ import enSettings from "../../messages/en/settings.json";
 import enShell from "../../messages/en/shell.json";
 import enTeams from "../../messages/en/teams.json";
 import enUi from "../../messages/en/ui.json";
+import enTwoFactor from "../../messages/en/two-factor.json";
 
 import deAdmin from "../../messages/de/admin.json";
 import deAuth from "../../messages/de/auth.json";
@@ -35,6 +36,7 @@ import deSettings from "../../messages/de/settings.json";
 import deShell from "../../messages/de/shell.json";
 import deTeams from "../../messages/de/teams.json";
 import deUi from "../../messages/de/ui.json";
+import deTwoFactor from "../../messages/de/two-factor.json";
 
 const EN = {
   common: enCommon,
@@ -54,6 +56,7 @@ const EN = {
   admin: enAdmin,
   embed: enEmbed,
   email: enEmail,
+  twoFactor: enTwoFactor,
 };
 
 const DE: Record<Namespace, unknown> = {
@@ -74,6 +77,7 @@ const DE: Record<Namespace, unknown> = {
   admin: deAdmin,
   embed: deEmbed,
   email: deEmail,
+  twoFactor: deTwoFactor,
 };
 
 export type Messages = typeof EN;

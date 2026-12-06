@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { getDb } from "@/db/client";
 import { UserFilters } from "@/features/admin-users/components/user-filters";
 import { UsersPage } from "@/features/admin-users/components/users-page";
-import { listUsers, signupsSince, type UserFilter, USERS_PAGE_SIZE, userCounts } from "@/features/admin-users/server/service";
+import { countWithoutTwoFactor, listUsers, signupsSince, type UserFilter, USERS_PAGE_SIZE, userCounts } from "@/features/admin-users/server/service";
 import { enabledSocialProviders } from "@/features/auth/server/queries";
 import { loadInstanceSettings } from "@/features/instance/server/service";
 import { listTimeZones } from "@/features/settings/schemas";
@@ -41,6 +41,7 @@ const day = (d: Date, now: Date) => (d.getUTCFullYear() === now.getUTCFullYear()
  * Administration / Users (rules 14 and 15). Tab Users: search, Filter (role, status) and chips
  * with the counts the Overview once showed; a row opens the account's page, except your own.
  * Tab Sign-ups: who can create an account, the sign-in buttons, new account defaults.
+ * Tab Security: whether every member must set up two-factor sign-in.
  */
 export default async function UsersAdminPage({ searchParams }: PageProps<"/admin/users">) {
   const admin = await requireAdmin();
@@ -49,11 +50,12 @@ export default async function UsersAdminPage({ searchParams }: PageProps<"/admin
   const env = getEnv();
   const now = new Date();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const [{ rows, total }, counts, settings, signupsThisMonth] = await Promise.all([
+  const [{ rows, total }, counts, settings, signupsThisMonth, withoutTwoFactor] = await Promise.all([
     listUsers(db, filter),
     userCounts(db),
     loadInstanceSettings(db),
     signupsSince(db, monthStart),
+    countWithoutTwoFactor(db),
   ]);
   const page = filter.page ?? 1;
   const pages = Math.max(1, Math.ceil(total / USERS_PAGE_SIZE));
@@ -139,6 +141,7 @@ export default async function UsersAdminPage({ searchParams }: PageProps<"/admin
     <UsersPage
       list={list}
       signups={{ settings, envSignupMode: env.SIGNUP_MODE, providers: enabledSocialProviders(env), timeZones: listTimeZones(), serverDefaultLocale: env.DEFAULT_LOCALE ?? "en", signupsThisMonth }}
+      security={{ requireTwoFactor: settings.requireTwoFactor, withoutTwoFactor, oidcOnly: env.OIDC_ONLY }}
     />
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brandingSchema, emailSchema, homePageSchema, platformSchema, signupsSchema, themeSchema } from "./schemas";
+import { brandingSchema, emailSchema, homePageSchema, platformSchema, securitySchema, signupsSchema, themeSchema } from "./schemas";
 
 describe("brandingSchema", () => {
   it("parses form data with checkboxes and blank optional text", () => {
@@ -127,5 +127,12 @@ describe("homePageSchema and signupsSchema", () => {
     expect(homePageSchema.safeParse({ landingHeadline: "x".repeat(121) }).success).toBe(false);
     expect(signupsSchema.safeParse({ signupMode: "open", defaultTimeZone: "Mars/Base" }).success).toBe(false);
     expect(signupsSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe("securitySchema", () => {
+  it("holds only the two-factor requirement, off unless the switch is on", () => {
+    expect(securitySchema.parse({ requireTwoFactor: "on", signupMode: "open" })).toEqual({ requireTwoFactor: true });
+    expect(securitySchema.parse({})).toEqual({ requireTwoFactor: false });
   });
 });

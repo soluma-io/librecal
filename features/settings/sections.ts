@@ -4,6 +4,7 @@ export const SETTINGS_TABS = [
   { id: "region", label: "Region & time" },
   { id: "appearance", label: "Appearance" },
   { id: "booking", label: "Booking" },
+  { id: "security", label: "Security" },
   { id: "danger", label: "Danger zone" },
 ] as const;
 

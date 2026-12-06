@@ -18,6 +18,7 @@ import { promoteIfNoAdmin } from "./admin";
 import { clearFailedLogins, hitAccountLimit, releaseLatestAttempt, reserveSignInAttempt } from "./lockout";
 import { isOidcCallback, isOidcIdTokenSignIn, OIDC_PROVIDER_ID, oidcProfileToUser, refusedWhenOidcOnly } from "./oidc";
 import { type OidcSignIn, takeOidcTokens, withholdOidcTokens } from "./oidc-tokens";
+import { challengeLinkSignIn, isLinkSignIn } from "./two-factor-challenge";
 import { decideSignup } from "./policy";
 
 export type SendEmail = (request: EmailRequest) => Promise<void>;
@@ -289,6 +290,7 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
         }
       }),
       after: createAuthMiddleware(async (ctx) => {
+        if (isLinkSignIn(ctx.path)) return challengeLinkSignIn(ctx);
         if (isOidcCallback(ctx)) {
           // Only a completed sign-in has a new session; failed ones drop the withheld tokens.
           const tokens = takeOidcTokens(ctx.context);
@@ -319,8 +321,11 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
       }),
       genericOAuth({ config: env.oidc ? [oidcProviderConfig(env.oidc)] : [] }),
       // Wrong second-factor codes count towards the plugin's own account lockout (10 failures,
-      // 15 minutes); lib/auth/lockout.ts keeps counting password guesses only.
-      twoFactor({ issuer: "LibreCal" }),
+      // 15 minutes); lib/auth/lockout.ts keeps counting password guesses only. Members without a
+      // password (email link or provider only) set up and turn off two-factor with their session;
+      // anyone with a password must give it. Email-link sign-ins get the same challenge
+      // (lib/auth/two-factor-challenge.ts).
+      twoFactor({ issuer: "LibreCal", allowPasswordless: true }),
       nextCookies(), // must stay last
     ],
   });
