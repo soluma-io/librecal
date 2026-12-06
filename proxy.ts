@@ -1,5 +1,7 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
+import { LANG_HEADER, LANG_PARAM } from "@/lib/i18n/config";
+import { matchLocale } from "@/lib/i18n/resolve";
 import { buildCsp, createNonce, frameAncestorsFor } from "@/lib/security/csp";
 
 /**
@@ -37,6 +39,10 @@ export function proxy(request: NextRequest) {
   });
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
+  // ?lang forces the language (I18N-003). A client-sent copy of the header is never trusted.
+  requestHeaders.delete(LANG_HEADER);
+  const lang = matchLocale(searchParams.get(LANG_PARAM));
+  if (lang) requestHeaders.set(LANG_HEADER, lang);
   // NFR-010: a correlation id per request (a valid one from the reverse proxy is kept).
   const incoming = request.headers.get("x-request-id");
   const requestId = incoming && /^[A-Za-z0-9._-]{8,128}$/.test(incoming) ? incoming : crypto.randomUUID();

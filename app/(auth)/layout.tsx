@@ -4,6 +4,8 @@ import { AppTile, BrandLogo } from "@/components/brand/logo";
 import { SourceFooter } from "@/components/source-footer";
 import { getDb } from "@/db/client";
 import { getInstanceSettings } from "@/features/instance/server/service";
+import { AUTH_NAMESPACES } from "@/lib/i18n/config";
+import { I18nProvider } from "@/lib/i18n/provider";
 
 /** Public frame for sign-in and sign-up: muted ground, one centred 400 px card, no shell. */
 export default async function AuthLayout({ children }: { children: ReactNode }) {
@@ -27,7 +29,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
           </p>
         )}
         <div className="w-full max-w-[400px] max-medium:max-w-none [&_[data-slot=card]]:rounded-xl max-medium:[&_[data-slot=card]]:rounded-none max-medium:[&_[data-slot=card]]:border-x-0">
-          {children}
+          <I18nProvider namespaces={AUTH_NAMESPACES}>{children}</I18nProvider>
         </div>
       </main>
       <SourceFooter />
