@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
+import { translator } from "@/lib/i18n/translator";
 import { editorSections, resolveSection } from "./editor-sections";
+
+describe("editor section names", () => {
+  it("come from the translator when one is given", () => {
+    const t = translator("de", "eventTypes");
+    const labels = editorSections({ team: false, isNew: false }, (key) => t(`sections.${key}`)).map((s) => s.label);
+    expect(labels.slice(0, 3)).toEqual(["Grundlagen", "Dauer", "Begrenzungen"]);
+  });
+
+  it("stay English without one", () => {
+    expect(editorSections({ team: false, isNew: true }).map((s) => s.label).slice(0, 2)).toEqual(["Basics", "Duration"]);
+  });
+});
 
 describe("editor sections", () => {
   it("lists the personal edit page's ten sections in order", () => {

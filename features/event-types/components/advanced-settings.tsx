@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { FormField } from "@/components/form-field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Combobox, timeZoneOptions } from "@/components/ui/combobox";
@@ -18,13 +19,16 @@ type Props = {
 
 type Limits = NonNullable<EventTypeFormInput["bookingLimits"]>;
 const PERIODS = [
-  ["day", "per day"],
-  ["week", "per week"],
-  ["month", "per month"],
-  ["year", "per year"],
+  ["day", "perDay"],
+  ["week", "perWeek"],
+  ["month", "perMonth"],
+  ["year", "perYear"],
 ] as const;
 
 const numOrNull = (value: string) => (value === "" ? null : Number(value));
+
+/** The default name of a calendar event (a title is data, so it stays English). */
+const DEFAULT_EVENT_NAME = "{event} between {host} and {attendee}";
 
 /** Radix SelectItem values must be non-empty; stands in for "Off". */
 const OFF = "__off";
@@ -77,11 +81,12 @@ function LimitsFields({
   value: Limits;
   onChange: (v: Limits) => void;
 }) {
+  const t = useTranslations("eventTypes.limits");
   return (
     <FieldRow label={legend}>
       <div role="group" aria-label={legend} className="grid gap-3 sm:grid-cols-4">
-        {PERIODS.map(([period, label]) => (
-          <FormField key={period} label={`${unit} ${label}`} htmlFor={`${idPrefix}-${period}`}>
+        {PERIODS.map(([period, key]) => (
+          <FormField key={period} label={t(key, { unit })} htmlFor={`${idPrefix}-${period}`}>
             <Input
               id={`${idPrefix}-${period}`}
               type="number"
@@ -101,19 +106,20 @@ function LimitsFields({
 
 /** The Limits section's second half: how many bookings and how much booked time per period (EVT-010). */
 export function BookingLimits({ form, set }: Pick<Props, "form" | "set">) {
+  const t = useTranslations("eventTypes.limits");
   return (
     <>
       <LimitsFields
         idPrefix="limit-bookings"
-        legend="Limit booking frequency"
-        unit="Bookings"
+        legend={t("frequency")}
+        unit={t("unitBookings")}
         value={form.bookingLimits ?? {}}
         onChange={(v) => set({ bookingLimits: v })}
       />
       <LimitsFields
         idPrefix="limit-minutes"
-        legend="Limit total booked time"
-        unit="Minutes"
+        legend={t("totalTime")}
+        unit={t("unitMinutesTitle")}
         value={form.durationLimits ?? {}}
         onChange={(v) => set({ durationLimits: v })}
       />
@@ -123,21 +129,22 @@ export function BookingLimits({ form, set }: Pick<Props, "form" | "set">) {
 
 /** The Advanced section: confirmation (EVT-011), seats (EVT-012), recurring (EVT-013), single-use links only (EVT-015). */
 export function AdvancedSettings({ form, set, errors, team }: Pick<Props, "form" | "set" | "errors"> & { team?: boolean }) {
+  const t = useTranslations("eventTypes.advanced");
   return (
     <>
-      <FieldRow label="Confirmation">
+      <FieldRow label={t("confirmation")}>
         <Check
           id="requiresConfirmation"
-          label="Requires confirmation"
-          hint="New bookings wait until you accept them."
+          label={t("requires")}
+          hint={t("requiresHint")}
           checked={Boolean(form.requiresConfirmation)}
           onChange={(v) => set({ requiresConfirmation: v })}
         />
         {form.requiresConfirmation && (
           <FormField
-            label="Only when the booking starts within (hours)"
+            label={t("threshold")}
             htmlFor="confirmationThreshold"
-            hint="Leave empty to always require confirmation."
+            hint={t("thresholdHint")}
             error={errors.confirmationThresholdMinutes}
           >
             <Input
@@ -159,9 +166,9 @@ export function AdvancedSettings({ form, set, errors, team }: Pick<Props, "form"
       {!team && (
         <>
           <FieldRow
-            label="Seats per time slot"
+            label={t("seats")}
             htmlFor="seatsPerSlot"
-            hint="For group events: several people book the same time. Leave empty for 1:1."
+            hint={t("seatsHint")}
             error={errors.seatsPerSlot}
           >
             <Input
@@ -176,14 +183,14 @@ export function AdvancedSettings({ form, set, errors, team }: Pick<Props, "form"
             {form.seatsPerSlot ? (
               <Check
                 id="seatsShowAttendees"
-                label="Attendees can see each other"
+                label={t("seatsShow")}
                 checked={Boolean(form.seatsShowAttendees)}
                 onChange={(v) => set({ seatsShowAttendees: v })}
               />
             ) : null}
           </FieldRow>
 
-          <FieldRow label="Recurring bookings" htmlFor="recurringFrequency" error={errors.recurringFrequency}>
+          <FieldRow label={t("recurring")} htmlFor="recurringFrequency" error={errors.recurringFrequency}>
             <Select
               value={form.recurringFrequency ?? OFF}
               onValueChange={(value) => {
@@ -195,13 +202,13 @@ export function AdvancedSettings({ form, set, errors, team }: Pick<Props, "form"
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={OFF}>Off</SelectItem>
-                <SelectItem value="weekly">Invitees can book weekly repeats</SelectItem>
-                <SelectItem value="monthly">Invitees can book monthly repeats</SelectItem>
+                <SelectItem value={OFF}>{t("off")}</SelectItem>
+                <SelectItem value="weekly">{t("weekly")}</SelectItem>
+                <SelectItem value="monthly">{t("monthly")}</SelectItem>
               </SelectContent>
             </Select>
             {form.recurringFrequency && (
-              <FormField label="Maximum occurrences" htmlFor="recurringMaxCount" error={errors.recurringMaxCount}>
+              <FormField label={t("maxOccurrences")} htmlFor="recurringMaxCount" error={errors.recurringMaxCount}>
                 <Input
                   id="recurringMaxCount"
                   type="number"
@@ -215,11 +222,11 @@ export function AdvancedSettings({ form, set, errors, team }: Pick<Props, "form"
             )}
           </FieldRow>
 
-          <FieldRow label="Booking links">
+          <FieldRow label={t("bookingLinks")}>
             <Check
               id="linkOnly"
-              label="Only bookable with a single-use link"
-              hint="Create links in the Single-use links section after saving. Each link books once."
+              label={t("linkOnly")}
+              hint={t("linkOnlyHint")}
               checked={Boolean(form.linkOnly)}
               onChange={(v) => set({ linkOnly: v })}
             />
@@ -232,23 +239,24 @@ export function AdvancedSettings({ form, set, errors, team }: Pick<Props, "form"
 
 /** The Policies section: cancelling and rescheduling, the time zone shown, the calendar event's name, the redirect (EVT-016/017). */
 export function PolicySettings({ form, set, errors, timeZones }: Props) {
+  const t = useTranslations("eventTypes.policies");
   return (
     <>
-      <FieldRow label="Cancelling and rescheduling">
+      <FieldRow label={t("cancelling")}>
         <Check
           id="disableCancelling"
-          label="Invitees can't cancel online"
+          label={t("noCancel")}
           checked={Boolean(form.disableCancelling)}
           onChange={(v) => set({ disableCancelling: v })}
         />
         <Check
           id="disableRescheduling"
-          label="Invitees can't reschedule online"
+          label={t("noReschedule")}
           checked={Boolean(form.disableRescheduling)}
           onChange={(v) => set({ disableRescheduling: v })}
         />
       </FieldRow>
-      <FieldRow label="No self-service changes within (hours of the start)" htmlFor="cancelCutoff" error={errors.cancelCutoffMinutes}>
+      <FieldRow label={t("cutoff")} htmlFor="cancelCutoff" error={errors.cancelCutoffMinutes}>
         <Input
           id="cancelCutoff"
           type="number"
@@ -261,24 +269,24 @@ export function PolicySettings({ form, set, errors, timeZones }: Props) {
         />
       </FieldRow>
       <FieldRow
-        label="Always show times in"
+        label={t("showTimeZone")}
         htmlFor="lockTimeZone"
-        hint="Leave empty to use the invitee's time zone."
+        hint={t("showTimeZoneHint")}
         error={errors.lockTimeZone}
       >
         <Combobox
           id="lockTimeZone"
-          options={[{ value: "", label: "The invitee's time zone" }, ...timeZoneOptions(timeZones, form.lockTimeZone)]}
+          options={[{ value: "", label: t("inviteeTimeZone") }, ...timeZoneOptions(timeZones, form.lockTimeZone)]}
           value={form.lockTimeZone ?? ""}
           onValueChange={(value) => set({ lockTimeZone: value || null })}
-          searchPlaceholder="Search time zones…"
+          searchPlaceholder={t("searchTimeZones")}
           aria-invalid={errors.lockTimeZone ? true : undefined}
         />
       </FieldRow>
       <FieldRow
-        label="Event name in calendars"
+        label={t("eventName")}
         htmlFor="eventNameTemplate"
-        hint={`Variables: ${EVENT_NAME_VARIABLES.join(" ")}. Leave empty for "{event} between {host} and {attendee}".`}
+        hint={t("eventNameHint", { variables: EVENT_NAME_VARIABLES.join(" "), template: DEFAULT_EVENT_NAME })}
         error={errors.eventNameTemplate}
       >
         <Input
@@ -289,9 +297,9 @@ export function PolicySettings({ form, set, errors, timeZones }: Props) {
         />
       </FieldRow>
       <FieldRow
-        label="After booking, redirect to"
+        label={t("redirect")}
         htmlFor="redirectUrl"
-        hint="An https:// page of yours instead of the confirmation page."
+        hint={t("redirectHint")}
         error={errors.redirectUrl}
       >
         <Input
@@ -303,8 +311,8 @@ export function PolicySettings({ form, set, errors, timeZones }: Props) {
         {form.redirectUrl && (
           <Check
             id="redirectForwardParams"
-            label="Add booking details to the redirect URL"
-            hint="uid, title, start, end, status, type, name and email as query parameters."
+            label={t("redirectForward")}
+            hint={t("redirectForwardHint")}
             checked={Boolean(form.redirectForwardParams)}
             onChange={(v) => set({ redirectForwardParams: v })}
           />

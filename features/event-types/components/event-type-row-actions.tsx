@@ -3,6 +3,7 @@
 import { ArrowDown, ArrowUp, Code2, Copy, CopyPlus, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useOptimistic, useState, useTransition } from "react";
 import { RowMenu } from "@/components/overflow-menu";
 import {
@@ -28,12 +29,13 @@ import {
 export function EventTypeSwitch({ id, title, enabled }: { id: string; title: string; enabled: boolean }) {
   const [optimistic, setOptimistic] = useOptimistic(enabled);
   const [pending, startTransition] = useTransition();
+  const t = useTranslations("eventTypes.rowActions");
   return (
     <span className="flex h-7 items-center">
       <Switch
         checked={optimistic}
         disabled={pending}
-        aria-label={`${title} can be booked`}
+        aria-label={t("switchLabel", { title })}
         onCheckedChange={(checked) =>
           startTransition(async () => {
             setOptimistic(checked);
@@ -47,6 +49,7 @@ export function EventTypeSwitch({ id, title, enabled }: { id: string; title: str
 
 /** The top bar ⋮'s "Copy page link": writes the booking page's address to the clipboard. */
 export function CopyPageLinkItem({ url }: { url: string }) {
+  const t = useTranslations("eventTypes.list");
   return (
     <DropdownMenuItem
       onSelect={async () => {
@@ -58,7 +61,7 @@ export function CopyPageLinkItem({ url }: { url: string }) {
       }}
     >
       <Copy aria-hidden />
-      Copy page link
+      {t("copyPageLink")}
     </DropdownMenuItem>
   );
 }
@@ -82,6 +85,7 @@ export function EventTypeRowMenu({
 }) {
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
+  const t = useTranslations("eventTypes.rowActions");
   const pathname = usePathname();
   const search = useSearchParams();
   const run = (action: () => Promise<void>) => startTransition(action);
@@ -103,54 +107,51 @@ export function EventTypeRowMenu({
             }}
           >
             <Copy aria-hidden />
-            Copy link
+            {t("copyLink")}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem asChild>
           <Link href={`/event-types/${id}`}>
             <Pencil aria-hidden />
-            Edit
+            {t("edit")}
           </Link>
         </DropdownMenuItem>
         {canEmbed && (
           <DropdownMenuItem asChild>
             <Link href={`${pathname}?${embedParams}`} scroll={false}>
               <Code2 aria-hidden />
-              Embed
+              {t("embed")}
             </Link>
           </DropdownMenuItem>
         )}
         <DropdownMenuItem disabled={pending} onSelect={() => run(() => duplicateEventTypeAction(id))}>
           <CopyPlus aria-hidden />
-          Duplicate
+          {t("duplicate")}
         </DropdownMenuItem>
         <DropdownMenuItem disabled={first || pending} onSelect={() => run(() => moveEventTypeAction(id, "up"))}>
           <ArrowUp aria-hidden />
-          Move up
+          {t("moveUp")}
         </DropdownMenuItem>
         <DropdownMenuItem disabled={last || pending} onSelect={() => run(() => moveEventTypeAction(id, "down"))}>
           <ArrowDown aria-hidden />
-          Move down
+          {t("moveDown")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
           <Trash2 aria-hidden />
-          Delete
+          {t("delete")}
         </DropdownMenuItem>
       </RowMenu>
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete “{title}”?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Its booking link stops working and this can’t be undone. An event type with upcoming bookings can’t be
-              deleted: turn it off instead.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t("deleteTitle", { title })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("deleteBody")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={() => run(() => deleteEventTypeAction(id))}>
-              Delete event type
+              {t("deleteConfirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
