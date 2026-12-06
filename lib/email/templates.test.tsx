@@ -132,6 +132,16 @@ describe("renderEmail", () => {
       rescheduled: false,
     };
 
+    it("words the handed-over notice in the recipient's language, and keeps an old reason", async () => {
+      const props = { ...booking, audience: "host" as const, cancelledBy: "system" as const };
+      const de = await renderEmail({ template: "booking-cancelled", props: { ...props, locale: "de", handedOverTo: "Max" } });
+      expect(de.text).toContain("Übergeben an Max.");
+      const en = await renderEmail({ template: "booking-cancelled", props: { ...props, locale: "en", handedOverTo: "Max" } });
+      expect(en.text).toContain("Handed over to Max.");
+      const old = await renderEmail({ template: "booking-cancelled", props: { ...props, locale: "en", reason: "Handed over to Ada." } });
+      expect(old.text).toContain("Handed over to Ada.");
+    });
+
     it("renders a booking in the booker's locale, dates included", async () => {
       const de = await renderEmail({ template: "booking-scheduled", props: { ...booking, locale: "de-DE" } });
       expect(de.subject).toMatch(/^Bestätigt: Beratung — /);
