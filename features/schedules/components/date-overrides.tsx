@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { RowMenu } from "@/components/overflow-menu";
 import { Button } from "@/components/ui/button";
@@ -25,23 +26,26 @@ function OverrideRow({
   onEditingChange: (editing: boolean) => void;
   onChange: (ranges: Range[] | null) => void;
 }) {
+  const t = useTranslations("availability.overrides");
   const { date, ranges } = override;
-  const day = overrideDay(date);
+  const day = overrideDay(date, useLocale());
   const offId = `override-off-${date}`;
   const next = nextRange(ranges);
   return (
     <li className="border-b border-border">
       <div className="grid min-h-11 grid-cols-[160px_minmax(0,1fr)_28px] items-center py-1.5">
         <span className="text-sm font-medium">
-          {day.month} {day.day}
-          <span className="font-normal text-muted-foreground">, {day.weekday}</span>
+          {t("dayTile", { month: day.month, day: day.day })}
+          <span className="font-normal text-muted-foreground">{t("dayWeekday", { weekday: day.weekday })}</span>
         </span>
         <span className="text-sm text-muted-foreground tabular-nums">
-          {ranges.length === 0 ? "Unavailable all day" : ranges.map((r) => `${r.start} to ${r.end}`).join(", ")}
+          {ranges.length === 0
+            ? t("unavailableAllDay")
+            : ranges.map((r) => t("rangeText", { start: r.start, end: r.end })).join(", ")}
         </span>
-        <RowMenu label={day.label}>
-          <DropdownMenuItem onSelect={() => onEditingChange(!editing)}>{editing ? "Done" : "Edit"}</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => onChange(null)}>Delete</DropdownMenuItem>
+        <RowMenu label={t("dayLabel", { day: day.day, month: day.monthLong })}>
+          <DropdownMenuItem onSelect={() => onEditingChange(!editing)}>{editing ? t("done") : t("edit")}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onChange(null)}>{t("delete")}</DropdownMenuItem>
         </RowMenu>
       </div>
       {editing && (
@@ -53,14 +57,14 @@ function OverrideRow({
               onCheckedChange={(v) => onChange(v === true ? [] : [{ start: "09:00", end: "17:00" }])}
             />
             <Label htmlFor={offId} className="font-normal text-muted-foreground">
-              Unavailable all day
+              {t("unavailableAllDay")}
             </Label>
           </div>
           {ranges.map((range, i) => (
             <RangeRow
               key={i}
               range={range}
-              label={`${date} range ${i + 1}`}
+              label={t("rangeName", { date, number: i + 1 })}
               onChange={(r) => onChange(ranges.map((x, j) => (j === i ? r : x)))}
               onRemove={() => onChange(ranges.filter((_, j) => j !== i))}
             />
@@ -74,7 +78,7 @@ function OverrideRow({
               onClick={() => onChange([...ranges, next])}
             >
               <Plus aria-hidden />
-              Add hours
+              {t("addHours")}
             </Button>
           )}
         </div>
@@ -93,6 +97,7 @@ export function DateOverrides({
   weekStart: number;
   onOverrideChange: (date: string, ranges: Range[] | null) => void;
 }) {
+  const t = useTranslations("availability.overrides");
   const [newDate, setNewDate] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const taken = overrides.some((o) => o.date === newDate);
@@ -100,12 +105,10 @@ export function DateOverrides({
   return (
     <section aria-labelledby="date-overrides">
       <h2 id="date-overrides" className="flex h-8 items-center text-xs font-medium text-muted-foreground">
-        Date overrides
+        {t("title")}
       </h2>
       {overrides.length === 0 ? (
-        <p className="py-2 text-xs text-muted-foreground">
-          Change your hours for specific dates, or mark a date as unavailable.
-        </p>
+        <p className="py-2 text-xs text-muted-foreground">{t("empty")}</p>
       ) : (
         <ul className="flex flex-col">
           {overrides.map((o) => (
@@ -125,8 +128,8 @@ export function DateOverrides({
       <div className="flex flex-wrap items-center gap-2 pt-3">
         <DatePicker
           id="newOverride"
-          aria-label="Add an override for"
-          placeholder="+ Add an override"
+          aria-label={t("addLabel")}
+          placeholder={t("addPlaceholder")}
           value={newDate}
           onValueChange={setNewDate}
           weekStartsOn={weekStart}
@@ -144,10 +147,10 @@ export function DateOverrides({
               setNewDate("");
             }}
           >
-            Add override
+            {t("addButton")}
           </Button>
         )}
-        {taken && <p className="text-xs text-muted-foreground">That date already has an override.</p>}
+        {taken && <p className="text-xs text-muted-foreground">{t("taken")}</p>}
       </div>
     </section>
   );

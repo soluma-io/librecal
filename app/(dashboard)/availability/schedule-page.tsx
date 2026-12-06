@@ -1,4 +1,5 @@
 import { Clock } from "lucide-react";
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { SheetAction } from "@/components/shell/sheet-shortcut";
 import { ShellSheet } from "@/components/shell/shell-sheet";
@@ -23,6 +24,7 @@ import {
  */
 export async function SchedulePage({ id, sheet }: { id?: string; sheet?: string }) {
   const user = await requireUser();
+  const t = await getTranslations("availability.newSchedule");
   const db = getDb();
   const weekStart = user.weekStart ?? 1;
   const timeZone = user.timeZone ?? "UTC";
@@ -39,9 +41,9 @@ export async function SchedulePage({ id, sheet }: { id?: string; sheet?: string 
         sheet === "new" && (
           <ShellSheet
             icon={Clock}
-            title="New schedule"
+            title={t("title")}
             closeHref={path}
-            footer={{ action: <SheetAction form="new-schedule-form">Create</SheetAction> }}
+            footer={{ action: <SheetAction form="new-schedule-form">{t("create")}</SheetAction> }}
           >
             <NewScheduleForm
               id="new-schedule-form"

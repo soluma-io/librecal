@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { FormField } from "@/components/form-field";
 import { Combobox, timeZoneOptions } from "@/components/ui/combobox";
@@ -17,20 +18,21 @@ export function NewScheduleForm({
   timeZones: string[];
   defaultTimeZone: string;
 }) {
+  const t = useTranslations("availability.newSchedule");
   const [timeZone, setTimeZone] = useState(defaultTimeZone);
   return (
     <form id={id} action={action} className="flex flex-col gap-4">
-      <FormField label="Name" htmlFor="new-schedule-name">
-        <Input id="new-schedule-name" name="name" required maxLength={100} placeholder="Working hours" autoFocus />
+      <FormField label={t("name")} htmlFor="new-schedule-name">
+        <Input id="new-schedule-name" name="name" required maxLength={100} placeholder={t("namePlaceholder")} autoFocus />
       </FormField>
-      <FormField label="Time zone" htmlFor="new-schedule-time-zone">
+      <FormField label={t("timeZone")} htmlFor="new-schedule-time-zone">
         <Combobox
           id="new-schedule-time-zone"
           name="timeZone"
           options={timeZoneOptions(timeZones)}
           value={timeZone}
           onValueChange={setTimeZone}
-          searchPlaceholder="Search time zones…"
+          searchPlaceholder={t("searchTimeZones")}
         />
       </FormField>
     </form>

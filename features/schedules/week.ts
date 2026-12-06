@@ -1,28 +1,13 @@
 /**
  * Pure helpers behind the availability pages: the week-at-a-glance bars, hour totals, override
- * wording and the editor's range/copy operations. No clock, locale or database access here.
+ * dates and the editor's range/copy operations. No clock or database access here; names and
+ * dates come from `Intl` in the locale the caller passes.
  */
 import { hoursSummary, workingDaysLabel } from "@/features/dashboard/overview";
 
 export type Range = { start: string; end: string };
 export type Rule = Range & { weekday: number };
 
-export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const MONTHS_LONG = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
 const DAY_MINUTES = 24 * 60;
 
 /** "HH:mm" → minutes after midnight; an end of "00:00" means midnight at the end of the day. */
@@ -34,6 +19,12 @@ export function toMinutes(value: string, { end = false } = {}): number {
 const toClock = (minutes: number) =>
   `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
+/** A weekday's name in `locale` ("long": "Monday", "short": "Mon"); 0 = Sunday. */
+export function weekdayName(weekday: number, locale: string, width: "long" | "short" = "long"): string {
+  // 2023-01-01 was a Sunday.
+  return new Intl.DateTimeFormat(locale, { weekday: width, timeZone: "UTC" }).format(Date.UTC(2023, 0, 1 + weekday));
+}
+
 /** Weekdays (0 = Sunday) in the host's week order. */
 export const dayOrder = (weekStart: number): number[] => Array.from({ length: 7 }, (_, i) => (weekStart + i) % 7);
 
@@ -41,25 +32,24 @@ export type GlanceDay = {
   weekday: number;
   name: string;
   short: string;
-  /** Read by screen readers in place of the bar, e.g. "Monday: 09:00 to 17:00". */
-  summary: string;
+  /** The day's ranges, earliest first; the component words them for screen readers. */
+  ranges: Range[];
   /** Position and width of each range as a percentage of the day. */
   bars: { left: number; width: number }[];
 };
 
-export function weekGlance(rules: readonly Rule[], weekStart: number): GlanceDay[] {
+export function weekGlance(rules: readonly Rule[], weekStart: number, locale: string): GlanceDay[] {
   return dayOrder(weekStart).map((weekday) => {
-    const name = WEEKDAY_NAMES[weekday];
-    const ranges = rules.filter((r) => r.weekday === weekday).toSorted((a, b) => a.start.localeCompare(b.start));
-    const summary = ranges.length
-      ? `${name}: ${ranges.map((r) => `${r.start} to ${r.end}`).join(" and ")}`
-      : `${name}: unavailable`;
+    const ranges = rules
+      .filter((r) => r.weekday === weekday)
+      .toSorted((a, b) => a.start.localeCompare(b.start))
+      .map(({ start, end }) => ({ start, end }));
     const bars = ranges.map((r) => {
       const start = toMinutes(r.start);
       const end = Math.max(start, toMinutes(r.end, { end: true }));
       return { left: (start / DAY_MINUTES) * 100, width: ((end - start) / DAY_MINUTES) * 100 };
     });
-    return { weekday, name, short: name.slice(0, 3), summary, bars };
+    return { weekday, name: weekdayName(weekday, locale), short: weekdayName(weekday, locale, "short"), ranges, bars };
   });
 }
 
@@ -81,13 +71,10 @@ export function weeklyMinutes(rules: readonly Rule[]): number {
   return total;
 }
 
-/** "37 hours a week", "7.5 hours a week", "1 hour a week", "No weekly hours". */
-export function hoursPerWeek(minutes: number): string {
-  if (minutes <= 0) return "No weekly hours";
-  const hours = Math.round((minutes / 60) * 10) / 10;
-  return `${hours} hour${hours === 1 ? "" : "s"} a week`;
-}
+/** Weekly hours rounded to a tenth (7.5); 0 when there are none. */
+export const weeklyHours = (minutes: number): number => Math.round((Math.max(minutes, 0) / 60) * 10) / 10;
 
+// The schedule panel's summary line (usage.ts) still comes from these two.
 export const eventTypeCountLabel = (n: number) => `${n} event type${n === 1 ? "" : "s"}`;
 
 /** The line under a schedule's name: "Mon – Fri · 09:00 – 17:00 · 4 event types". */
@@ -115,11 +102,16 @@ export function copyDay(rules: readonly Rule[], from: number, targets: readonly 
   return [...kept, ...copies].toSorted((a, b) => a.weekday - b.weekday || a.start.localeCompare(b.start));
 }
 
-/** The date tile of an override ("yyyy-MM-dd"): "Oct" / 2 / "Friday", plus "2 October" for labels. */
-export function overrideDay(date: string): { month: string; day: number; weekday: string; label: string } {
+/** The date of an override ("yyyy-MM-dd") in `locale`: short and long month, day number and weekday. */
+export function overrideDay(
+  date: string,
+  locale: string,
+): { month: string; monthLong: string; day: number; weekday: string } {
   const [year, month, day] = date.split("-").map(Number);
-  const weekday = WEEKDAY_NAMES[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
-  return { month: MONTHS[month - 1], day, weekday, label: `${day} ${MONTHS_LONG[month - 1]}` };
+  const at = Date.UTC(year, month - 1, day);
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(at);
+  return { month: part({ month: "short" }), monthLong: part({ month: "long" }), day, weekday: part({ weekday: "long" }) };
 }
 
 /** Overrides on or after `today` ("yyyy-MM-dd"). */

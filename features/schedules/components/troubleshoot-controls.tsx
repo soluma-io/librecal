@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -30,6 +31,7 @@ export function TroubleshootControls({
   weekStart: number;
 }) {
   const router = useRouter();
+  const t = useTranslations("availability.troubleshoot");
   const go = (changes: { eventType?: string; host?: string | null; date?: string }) => {
     const params = new URLSearchParams({ eventType: eventTypeId, date });
     if (hostId) params.set("host", hostId);
@@ -43,8 +45,8 @@ export function TroubleshootControls({
   return (
     <>
       <Select value={eventTypeId} onValueChange={(eventType) => go({ eventType })}>
-        <SelectTrigger className={CONTROL} aria-label={`Event type: ${eventTypes.find((et) => et.id === eventTypeId)?.label ?? ""}`}>
-          <span className="text-muted-foreground">Event type:</span>
+        <SelectTrigger className={CONTROL} aria-label={t("eventTypeAria", { label: eventTypes.find((et) => et.id === eventTypeId)?.label ?? "" })}>
+          <span className="text-muted-foreground">{t("eventType")}</span>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -57,8 +59,8 @@ export function TroubleshootControls({
       </Select>
       {hosts ? (
         <Select key={eventTypeId} value={hostId} onValueChange={(host) => go({ host })}>
-          <SelectTrigger className={CONTROL} aria-label={`Host: ${hosts.find((h) => h.id === hostId)?.label ?? ""}`}>
-            <span className="text-muted-foreground">Host:</span>
+          <SelectTrigger className={CONTROL} aria-label={t("hostAria", { label: hosts.find((h) => h.id === hostId)?.label ?? "" })}>
+            <span className="text-muted-foreground">{t("host")}</span>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -71,14 +73,14 @@ export function TroubleshootControls({
         </Select>
       ) : (
         <span className="flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-dashed border-border px-2 text-sm">
-          <span className="text-muted-foreground">Host:</span> you
+          <span className="text-muted-foreground">{t("host")}</span> {t("you")}
         </span>
       )}
       <span className="flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-dashed border-border bg-background pl-2 text-sm">
-        <span className="text-muted-foreground">Date:</span>
+        <span className="text-muted-foreground">{t("date")}</span>
         <DatePicker
           id="troubleshoot-date"
-          aria-label="Date"
+          aria-label={t("dateAria")}
           value={date}
           weekStartsOn={weekStart}
           onValueChange={(next) => next && go({ date: next })}

@@ -3,14 +3,15 @@ import {
   copyDay,
   dayOrder,
   eventTypeCountLabel,
-  hoursPerWeek,
   nextRange,
   overrideDay,
   type Rule,
   scheduleLine,
   toMinutes,
   upcomingOverrides,
+  weekdayName,
   weekGlance,
+  weeklyHours,
   weeklyMinutes,
 } from "./week";
 
@@ -39,12 +40,27 @@ describe("weekGlance", () => {
       { weekday: 3, start: "09:00", end: "12:00" },
       { weekday: 1, start: "06:00", end: "00:00" },
     ];
-    const days = weekGlance(rules, 1);
+    const days = weekGlance(rules, 1, "en");
     expect(days.map((d) => d.short)).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
     expect(days[0].bars).toEqual([{ left: 25, width: 75 }]);
     expect(days[2].bars.map((b) => b.left)).toEqual([37.5, (13 / 24) * 100]);
-    expect(days[2].summary).toBe("Wednesday: 09:00 to 12:00 and 13:00 to 17:00");
-    expect(days[1]).toMatchObject({ bars: [], summary: "Tuesday: unavailable" });
+    expect(days[2].ranges).toEqual([
+      { start: "09:00", end: "12:00" },
+      { start: "13:00", end: "17:00" },
+    ]);
+    expect(days[1]).toMatchObject({ bars: [], ranges: [], name: "Tuesday" });
+  });
+
+  it("names the days in the locale", () => {
+    expect(weekGlance([], 1, "de").map((d) => d.name)).toEqual([
+      "Montag",
+      "Dienstag",
+      "Mittwoch",
+      "Donnerstag",
+      "Freitag",
+      "Samstag",
+      "Sonntag",
+    ]);
   });
 });
 
@@ -60,11 +76,10 @@ describe("weeklyMinutes / hoursPerWeek", () => {
     ).toBe(6 * 60);
   });
 
-  it("words the total", () => {
-    expect(hoursPerWeek(37 * 60)).toBe("37 hours a week");
-    expect(hoursPerWeek(450)).toBe("7.5 hours a week");
-    expect(hoursPerWeek(60)).toBe("1 hour a week");
-    expect(hoursPerWeek(0)).toBe("No weekly hours");
+  it("rounds the total to a tenth of an hour", () => {
+    expect(weeklyHours(37 * 60)).toBe(37);
+    expect(weeklyHours(450)).toBe(7.5);
+    expect(weeklyHours(0)).toBe(0);
   });
 });
 
@@ -114,9 +129,16 @@ describe("copyDay", () => {
 });
 
 describe("overrideDay / upcomingOverrides", () => {
-  it("builds the date tile without time zone drift", () => {
-    expect(overrideDay("2026-10-02")).toEqual({ month: "Oct", day: 2, weekday: "Friday", label: "2 October" });
-    expect(overrideDay("2027-01-31")).toMatchObject({ month: "Jan", weekday: "Sunday" });
+  it("builds the date tile without time zone drift, in the locale", () => {
+    expect(overrideDay("2026-10-02", "en")).toEqual({ month: "Oct", monthLong: "October", day: 2, weekday: "Friday" });
+    expect(overrideDay("2027-01-31", "en")).toMatchObject({ month: "Jan", weekday: "Sunday" });
+    expect(overrideDay("2026-12-25", "de")).toMatchObject({ monthLong: "Dezember", day: 25, weekday: "Freitag" });
+  });
+
+  it("names a weekday, 0 = Sunday", () => {
+    expect(weekdayName(0, "en")).toBe("Sunday");
+    expect(weekdayName(1, "en", "short")).toBe("Mon");
+    expect(weekdayName(1, "de")).toBe("Montag");
   });
 
   it("counts overrides from today on", () => {

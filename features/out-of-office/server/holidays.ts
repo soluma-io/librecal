@@ -5,6 +5,7 @@ import { holidaySetting, user } from "@/db/schema";
 import { invalidateHostDisplayCache } from "@/features/bookings/server/host-data";
 import { addDays, parseDate, wallToUtc } from "@/lib/availability/tz";
 import type { Interval } from "@/lib/availability/types";
+import type { Locale } from "@/lib/i18n/config";
 
 /**
  * Public holidays (AVL-010, ADR-0010). Dates come from the `date-holidays` package at read time;
@@ -26,12 +27,12 @@ function calendar(countryCode: string): Holidays | null {
 }
 
 /** Public (statutory) holidays of a country for the years `fromYear..toYear`, as `YYYY-MM-DD`. */
-export function holidayDates(countryCode: string, fromYear: number, toYear: number): HolidayDate[] {
+export function holidayDates(countryCode: string, fromYear: number, toYear: number, lang: Locale = "en"): HolidayDate[] {
   const hd = /^[A-Za-z]{2}$/.test(countryCode) ? calendar(countryCode.toUpperCase()) : null;
   if (!hd) return [];
   const out = new Map<string, string>();
   for (let year = fromYear; year <= toYear; year++) {
-    for (const h of hd.getHolidays(year, "en")) {
+    for (const h of hd.getHolidays(year, lang)) {
       if (h.type !== "public") continue;
       const date = h.date.slice(0, 10);
       if (!out.has(date)) out.set(date, h.name);
@@ -48,10 +49,16 @@ export function holidayIntervals(dates: readonly string[], timeZone: string): In
   }));
 }
 
-const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
-export const HOLIDAY_COUNTRIES: readonly { code: string; name: string }[] = Object.entries(new Holidays().getCountries("en"))
-  .map(([code, name]) => ({ code, name: regionNames.of(code) ?? name }))
-  .sort((a, b) => a.name.localeCompare(b.name));
+/** The countries the holiday data covers, named and sorted in `locale`. */
+export function holidayCountries(locale: Locale): { code: string; name: string }[] {
+  const regionNames = new Intl.DisplayNames([locale], { type: "region" });
+  return Object.entries(new Holidays().getCountries("en"))
+    .map(([code, name]) => ({ code, name: regionNames.of(code) ?? name }))
+    .sort((a, b) => a.name.localeCompare(b.name, locale));
+}
+
+/** English list; kept for `holiday-actions.ts`, which only validates codes against it. */
+export const HOLIDAY_COUNTRIES: readonly { code: string; name: string }[] = holidayCountries("en");
 
 export type HolidaySetting = { countryCode: string | null; disabledDates: string[] };
 
