@@ -9,7 +9,8 @@ import { saveThemeAction } from "../server/actions";
 import { contrastRatio, HEX_COLOR, readableForeground, TEXT_CONTRAST, UI_CONTRAST } from "../theme/contrast";
 import { textShade } from "../theme/css";
 import { ACCENT_TEXT, type Neutrals, neutralBase, neutralTokens, type Scheme } from "../theme/neutrals";
-import { AdminConfigPage, useAdminSettings } from "./admin-form";
+import type { Autosave } from "@/lib/use-autosave";
+import { useAdminSettings } from "./admin-form";
 
 /** tokens.css's highlight, shown as the placeholder and used by the preview when the field is blank. */
 const DEFAULT_HIGHLIGHT = "#ff6a45";
@@ -91,9 +92,13 @@ function Preview({ scheme, tokens, primary, highlight, radius }: { scheme: Schem
   );
 }
 
-export function ThemeForm({ settings }: { settings: Pick<ResolvedSettings, "theme" | "radius" | "defaultTheme"> }) {
+type ThemeValues = Colors & { neutral: string; radius: string; defaultTheme: string };
+export type ThemeSettingsForm = Autosave<ThemeValues>;
+
+/** The Theme tab's values: the neutral base, the colors, the radius and the default mode. */
+export function useThemeSettings(settings: Pick<ResolvedSettings, "theme" | "radius" | "defaultTheme">) {
   const { theme } = settings;
-  const form = useAdminSettings<Colors & { neutral: string; radius: string; defaultTheme: string }>(
+  return useAdminSettings<ThemeValues>(
     {
       neutral: neutralBase(theme) === "slate" ? "default" : neutralBase(theme),
       lightPrimary: theme.light?.primary ?? "",
@@ -111,6 +116,10 @@ export function ThemeForm({ settings }: { settings: Pick<ResolvedSettings, "them
     },
     saveThemeAction,
   );
+}
+
+/** Colors, surfaces and corners, with a light and a dark preview. */
+export function ThemeTab({ form }: { form: ThemeSettingsForm }) {
   const colors = form.values;
   const current = formTheme(form.values.neutral, colors);
   const tokens = { light: neutralTokens(current, "light"), dark: neutralTokens(current, "dark") };
@@ -123,7 +132,7 @@ export function ThemeForm({ settings }: { settings: Pick<ResolvedSettings, "them
   );
 
   return (
-    <AdminConfigPage title="Theme" form={form}>
+    <>
       <ConfigSection id="neutral-heading" title="Neutral base" description="The gray family for text, borders and muted areas (shadcn/ui's base colors).">
         <SelectSetting form={form} name="neutral" label="Neutral base" options={NEUTRAL_OPTIONS} />
       </ConfigSection>
@@ -163,6 +172,6 @@ export function ThemeForm({ settings }: { settings: Pick<ResolvedSettings, "them
       <ConfigSection id="mode-heading" title="Default color mode" description="For visitors who haven't picked one. Signed-in users' own choice wins.">
         <SelectSetting form={form} name="defaultTheme" label="Default color mode" options={THEME_OPTIONS} />
       </ConfigSection>
-    </AdminConfigPage>
+    </>
   );
 }

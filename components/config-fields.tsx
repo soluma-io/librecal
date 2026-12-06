@@ -74,6 +74,38 @@ export function TextSetting<V extends Values>({ form, name, label, hint, multili
   );
 }
 
+/**
+ * A value shown, not edited (rule 14's Email): the small label above and the value in a quiet
+ * read-only field the column's width, which can still be selected and copied.
+ */
+export function ReadOnlySetting({ id, label, value, hint, hideLabel }: {
+  id: string; label: string; value: string; hint?: ReactNode;
+  /** The section's heading already names it (Email): the field keeps its name for screen readers only. */
+  hideLabel?: boolean;
+}) {
+  if (hideLabel) {
+    return (
+      <Input id={id} value={value} readOnly aria-label={label} className={cn(CONFIG_FIELD_CLASS, "bg-muted/60 text-muted-foreground focus-visible:ring-0")} />
+    );
+  }
+  return (
+    <ConfigField name={id} label={label} hint={hint}>
+      <Input
+        id={id}
+        value={value}
+        readOnly
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        className={cn(CONFIG_FIELD_CLASS, "bg-muted/60 text-muted-foreground focus-visible:ring-0")}
+      />
+    </ConfigField>
+  );
+}
+
+/** Fields side by side where they fit, each at least 240 wide (Twenty's name fields). */
+export function ConfigFieldRow({ children }: { children: ReactNode }) {
+  return <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">{children}</div>;
+}
+
 export function SelectSetting<V extends Values>({ form, name, label, hint, options, onPick }: Bound<V> & {
   label: string; hint?: ReactNode;
   /** Pairs keep their order; a record's integer-like keys would sort first. */
@@ -225,6 +257,19 @@ export function DangerZone({ description, children }: { description: ReactNode; 
       </div>
       <div>{children}</div>
     </section>
+  );
+}
+
+/**
+ * An entity page's admin actions (rule 14): small outline buttons in a row, the destructive one
+ * last in the danger colour (DANGER_BUTTON_CLASS); each asks to confirm where it cannot be undone.
+ */
+export function ConfigActions({ children, error }: { children: ReactNode; error?: string }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 medium:flex-row medium:flex-wrap">{children}</div>
+      {error && <FieldError role="alert" className="text-xs">{error}</FieldError>}
+    </div>
   );
 }
 

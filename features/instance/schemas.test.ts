@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brandingSchema, emailSchema, platformSchema, themeSchema } from "./schemas";
+import { brandingSchema, emailSchema, homePageSchema, platformSchema, signupsSchema, themeSchema } from "./schemas";
 
 describe("brandingSchema", () => {
   it("parses form data with checkboxes and blank optional text", () => {
@@ -102,5 +102,23 @@ describe("platformSchema", () => {
   it("rejects unknown time zones and week starts", () => {
     expect(platformSchema.safeParse({ signupMode: "open", defaultTimeZone: "Mars/Base" }).success).toBe(false);
     expect(platformSchema.safeParse({ signupMode: "open", defaultWeekStart: "3" }).success).toBe(false);
+  });
+});
+
+describe("homePageSchema and signupsSchema", () => {
+  it("each holds only its own fields, so saving one never blanks the other", () => {
+    const home = homePageSchema.parse({ landingHeadline: "Book us", loginMessage: "", signupMode: "open", oauthGoogleHidden: "on" });
+    expect(home).toEqual({ landingHeadline: "Book us", landingBody: null, loginMessage: null });
+    const signups = signupsSchema.parse({ signupMode: "invite_only", landingHeadline: "ignored", defaultWeekStart: "0" });
+    expect(Object.keys(signups).sort()).toEqual(
+      ["defaultTimeFormat", "defaultTimeZone", "defaultWeekStart", "oauthGoogleHidden", "oauthMicrosoftHidden", "signupMode"],
+    );
+    expect(signups).toMatchObject({ signupMode: "invite_only", defaultWeekStart: 0, oauthGoogleHidden: false });
+  });
+
+  it("keeps the platform rules", () => {
+    expect(homePageSchema.safeParse({ landingHeadline: "x".repeat(121) }).success).toBe(false);
+    expect(signupsSchema.safeParse({ signupMode: "open", defaultTimeZone: "Mars/Base" }).success).toBe(false);
+    expect(signupsSchema.safeParse({}).success).toBe(false);
   });
 });

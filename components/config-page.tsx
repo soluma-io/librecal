@@ -76,7 +76,7 @@ export function ConfigPage({ crumbs, title, actions, tabs, children }: {
 
 /** One section: a heading, a short description, then its control. No card and no divider. */
 export function ConfigSection({ id, title, description, children, className }: {
-  id: string; title: string; description?: ReactNode; children: ReactNode; className?: string;
+  id: string; title: string; description?: ReactNode; children?: ReactNode; className?: string;
 }) {
   return (
     <section className={cn("flex min-w-0 flex-col gap-4", className)}>

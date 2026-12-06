@@ -5,19 +5,16 @@ import type { ReactNode } from "react";
 import { SwitchList, SwitchSetting, TextSetting } from "@/components/config-fields";
 import { ConfigSection } from "@/components/config-page";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import type { Autosave } from "@/lib/use-autosave";
 import type { ResolvedSettings } from "../defaults";
 import { saveBrandingAction } from "../server/actions";
-import { AdminConfigPage, useAdminSettings } from "./admin-form";
+import { useAdminSettings } from "./admin-form";
 
-type Props = {
-  settings: Pick<ResolvedSettings, "appName" | "description" | "hidePoweredBy" | "hideSourceLink">;
-  sourceUrl: string;
-  /** The logo and icon uploads: their own forms, under the saved fields. */
-  images: ReactNode;
-};
+type Settings = Pick<ResolvedSettings, "appName" | "description" | "hidePoweredBy" | "hideSourceLink">;
 
-export function BrandingForm({ settings, sourceUrl, images }: Props) {
-  const form = useAdminSettings(
+/** The Identity tab's saved fields: the app's name and description and the credits. */
+export function useIdentitySettings(settings: Settings) {
+  return useAdminSettings(
     {
       appName: settings.appName,
       description: settings.description,
@@ -26,15 +23,26 @@ export function BrandingForm({ settings, sourceUrl, images }: Props) {
     },
     saveBrandingAction,
   );
+}
+
+export type IdentityForm = Autosave<ReturnType<typeof useIdentitySettings>["values"]>;
+
+/** Who this instance is: its name and description, its logos and icons, and the footer's credits. */
+export function IdentityTab({ form, sourceUrl, images }: { form: IdentityForm; sourceUrl: string; images: ReactNode }) {
   return (
-    <AdminConfigPage title="Branding" form={form} after={images}>
-      <ConfigSection id="app-name-heading" title="App name" description="Used in page titles, headers and emails.">
+    <>
+      <ConfigSection id="name-heading" title="Name and description" description="Shown in the browser tab, on the home page and in emails.">
         <TextSetting form={form} name="appName" label="App name" maxLength={60} required />
+        <TextSetting
+          form={form}
+          name="description"
+          label="Description"
+          hint="For search engines and link previews. Leave blank for the default."
+          maxLength={200}
+        />
       </ConfigSection>
-      <ConfigSection id="description-heading" title="Description" description="Shown to search engines and link previews. Leave blank for the default.">
-        <TextSetting form={form} name="description" label="Description" maxLength={200} multiline />
-      </ConfigSection>
-      <ConfigSection id="footer-heading" title="Footer" description="The line at the bottom of booking, sign-in and dashboard pages.">
+      {images}
+      <ConfigSection id="credits-heading" title="Credits" description="What the footer of booking, sign-in and dashboard pages says.">
         <SwitchList>
           <SwitchSetting form={form} name="hidePoweredBy" title="Hide “Powered by LibreCal”" description="Removes the attribution text from the footer." />
           <SwitchSetting
@@ -54,6 +62,6 @@ export function BrandingForm({ settings, sourceUrl, images }: Props) {
           </Alert>
         )}
       </ConfigSection>
-    </AdminConfigPage>
+    </>
   );
 }

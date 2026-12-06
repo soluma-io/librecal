@@ -43,6 +43,12 @@ const bookingUid = async (status: "pending" | "accepted") => {
   if (!row) throw new Error(`No ${status} booking for ${EMAIL}`);
   return row;
 };
+/** Someone other than the demo user, for a user's page with its admin actions. */
+const otherUser = async () => {
+  const [row] = await rows<{ id: string }>(`SELECT id FROM "user" WHERE email <> $1 ORDER BY created_at LIMIT 1`, [EMAIL]);
+  if (!row) throw new Error("No other account to show");
+  return row.id;
+};
 const SCREENS: Screen[] = [
   { name: "home", path: at("/dashboard") },
   { name: "bookings", path: at("/bookings") },
@@ -88,13 +94,16 @@ const SCREENS: Screen[] = [
   { name: "config-settings-appearance", path: at("/settings/profile?tab=appearance") },
   { name: "config-settings-booking", path: at("/settings/profile?tab=booking") },
   { name: "config-settings-danger", path: at("/settings/profile?tab=danger") },
+  // Administration (rules 14 and 15): Users and Branding with their tabs, and one user's page.
+  { name: "config-admin-users", path: at("/admin/users") },
+  { name: "config-admin-users-signups", path: at("/admin/users?tab=signups") },
+  { name: "config-admin-user", path: async () => `/admin/users/${await otherUser()}` },
+  { name: "config-admin-user-security", path: async () => `/admin/users/${await otherUser()}?tab=security` },
   { name: "config-admin-branding", path: at("/admin/branding") },
-  { name: "config-admin-theme", path: at("/admin/theme") },
-  { name: "config-admin-emails", path: at("/admin/emails") },
-  { name: "config-admin-platform", path: at("/admin/platform") },
+  { name: "config-admin-branding-theme", path: at("/admin/branding?tab=theme") },
+  { name: "config-admin-branding-emails", path: at("/admin/branding?tab=emails") },
+  { name: "config-admin-branding-pages", path: at("/admin/branding?tab=pages") },
   { name: "config-team-settings", path: async (p) => `${await firstHref(p, "/teams", 'main a[href^="/teams/"]')}?tab=settings` },
-  { name: "admin", path: at("/admin") },
-  { name: "admin-users", path: at("/admin/users") },
   { name: "booking", guest: true, path: at(`/${USER}/demo`) },
   {
     name: "booking-form",

@@ -22,7 +22,7 @@ describe("buildNav", () => {
     expect(nav[1].items.map((i) => i.label)).toEqual(["Calendars", "Webhooks", "Connected apps"]);
     const admin = buildNav({ ...input, isAdmin: true });
     expect(admin.at(-1)!.label).toBe("Administration");
-    expect(admin.at(-1)!.items.map((i) => i.label)).toEqual(["Overview", "Users", "Branding", "Theme", "Emails", "Platform"]);
+    expect(admin.at(-1)!.items.map((i) => i.label)).toEqual(["Users", "Branding"]);
     expect(flat(admin).some((n) => n.label === "Settings" || n.label === "Rooms")).toBe(false);
   });
   it("puts the booking tabs under Bookings with counts, leaving zero counts out", () => {
@@ -70,10 +70,11 @@ describe("isCurrent and isOpen", () => {
     expect(isCurrent(find("Invitations"), at("/teams?tab=invitations"))).toBe(true);
     expect(isCurrent(find("Teams"), at("/teams"))).toBe(true);
   });
-  it("keeps Overview exact, so /admin/users marks Users only", () => {
+  it("marks Users on a user's page and Branding on each of its tabs", () => {
     const admin = buildNav({ ...input, isAdmin: true });
-    expect(isCurrent(find("Overview", admin), at("/admin/users"))).toBe(false);
     expect(isCurrent(find("Users", admin), at("/admin/users"))).toBe(true);
+    expect(isCurrent(find("Users", admin), at("/admin/users/u1"))).toBe(true);
+    expect(isCurrent(find("Branding", admin), at("/admin/branding?tab=theme"))).toBe(true);
   });
   it("opens a parent's children only on that parent's pages", () => {
     expect(isOpen(find("Bookings"), at("/bookings?tab=past"))).toBe(true);

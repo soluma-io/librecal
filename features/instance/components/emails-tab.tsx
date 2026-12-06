@@ -6,24 +6,32 @@ import type { ResolvedSettings } from "../defaults";
 import { emailFooter } from "../email-branding";
 import { saveEmailAction } from "../server/actions";
 import { HEX_COLOR, readableForeground } from "../theme/contrast";
-import { AdminConfigPage, useAdminSettings } from "./admin-form";
+import type { Autosave } from "@/lib/use-autosave";
+import { useAdminSettings } from "./admin-form";
 
 const DEFAULT_BUTTON = "#111827";
 
 type Props = { settings: Pick<ResolvedSettings, "appName" | "emailFooterText" | "emailButtonColor"> };
 
-export function EmailForm({ settings }: Props) {
-  const form = useAdminSettings(
+/** The Emails tab's values: the button color and the footer line. */
+export function useEmailSettings(settings: Props["settings"]) {
+  return useAdminSettings(
     {
       emailButtonColor: settings.emailButtonColor === DEFAULT_BUTTON ? "" : settings.emailButtonColor,
       emailFooterText: settings.emailFooterText ?? "",
     },
     saveEmailAction,
   );
+}
+
+export type EmailSettingsForm = Autosave<{ emailButtonColor: string; emailFooterText: string }>;
+
+/** The button color and footer of every email, with a preview. */
+export function EmailTab({ form, settings }: Props & { form: EmailSettingsForm }) {
   const color = form.values.emailButtonColor;
   const button = HEX_COLOR.test(color) ? color : DEFAULT_BUTTON;
   return (
-    <AdminConfigPage title="Emails" form={form}>
+    <>
       <ConfigSection id="email-button-heading" title="Button color" description="The buttons in every email. The logo is included when it is a PNG, JPEG or WebP (email apps don't show SVG).">
         <ColorSetting form={form} name="emailButtonColor" label="Button color" placeholder={DEFAULT_BUTTON} />
       </ConfigSection>
@@ -45,6 +53,6 @@ export function EmailForm({ settings }: Props) {
           </span>
         </div>
       </ConfigSection>
-    </AdminConfigPage>
+    </>
   );
 }

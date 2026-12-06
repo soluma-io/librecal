@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
 import { getDb } from "@/db/client";
 import { AssetUploads } from "@/features/instance/components/asset-uploads";
-import { BrandingForm } from "@/features/instance/components/branding-form";
+import { BrandingPage } from "@/features/instance/components/branding-page";
 import { assetUrl } from "@/features/instance/defaults";
 import { loadInstanceSettings } from "@/features/instance/server/service";
 import { getEnv } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Branding" };
 
-export default async function BrandingPage() {
+/** Branding, Theme and Emails were three pages; now they are Branding's tabs (the old addresses redirect, next.config.ts). */
+export default async function BrandingAdminPage() {
   // Uncached: the admin sees exactly what is saved.
   const settings = await loadInstanceSettings(getDb());
   const url = (kind: Parameters<typeof assetUrl>[1]) => (settings.assets[kind] ? assetUrl(settings, kind) : null);
   return (
-    <BrandingForm
+    <BrandingPage
       settings={settings}
       sourceUrl={getEnv().SOURCE_URL}
       images={

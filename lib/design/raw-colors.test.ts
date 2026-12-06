@@ -8,8 +8,8 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const ALLOWED = new Set([
   "components/config-fields.tsx",
   "features/embed/components/embed-settings.tsx",
-  "features/instance/components/email-form.tsx",
-  "features/instance/components/theme-form.tsx",
+  "features/instance/components/emails-tab.tsx",
+  "features/instance/components/theme-tab.tsx",
   "features/teams/components/team-settings.tsx",
 ]);
 const HEX = /#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![0-9a-zA-Z])/;

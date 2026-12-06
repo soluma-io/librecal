@@ -1,6 +1,6 @@
 /** The dashboard panel's places. Pure: icons are names, mapped to glyphs in components/shell/nav-icons.ts. */
 export type NavIcon = "home" | "bookings" | "event-types" | "availability" | "teams" | "routing-forms"
-  | "calendars" | "webhooks" | "apps" | "overview" | "users" | "branding" | "theme" | "emails" | "platform";
+  | "calendars" | "webhooks" | "apps" | "users" | "branding";
 export type NavNode = {
   href: string; label: string; icon?: NavIcon; count?: number; countLabel?: string;
   /** A quiet word after the label ("Default"). */ mark?: string;
@@ -56,12 +56,8 @@ export function buildNav(i: NavInput): NavSection[] {
     ] },
   ];
   if (i.isAdmin) sections.push({ label: "Administration", items: [
-    { href: "/admin", label: "Overview", icon: "overview", exact: true },
     { href: "/admin/users", label: "Users", icon: "users" },
     { href: "/admin/branding", label: "Branding", icon: "branding" },
-    { href: "/admin/theme", label: "Theme", icon: "theme" },
-    { href: "/admin/emails", label: "Emails", icon: "emails" },
-    { href: "/admin/platform", label: "Platform", icon: "platform" },
   ] });
   return sections;
 }

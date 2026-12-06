@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { session, user } from "@/db/schema";
-import { listUsers, prepareUserDeletion, setUserDisabled, setUserRole, userCounts } from "@/features/admin-users/server/service";
+import { getAdminUser, listUsers, prepareUserDeletion, setUserDisabled, setUserRole, signupsSince, userCounts } from "@/features/admin-users/server/service";
 import { resetDatabase, testDatabase } from "./helpers";
 
 const { db, close } = testDatabase();
@@ -51,6 +51,21 @@ describe("listUsers (ADM-009)", () => {
 
   it("counts accounts, active admins and disabled accounts", async () => {
     expect(await userCounts(db)).toEqual({ total: 4, admins: 2, disabled: 1 });
+  });
+});
+
+describe("getAdminUser and signupsSince (ADM-009)", () => {
+  it("reads one account for its page, with its last activity and two-factor state", async () => {
+    expect(await getAdminUser(db, "u1")).toMatchObject({
+      id: "u1", name: "Grace", email: "grace@example.com", username: "grace", role: "user", lastSeenAt: day(8), twoFactorEnabled: false, image: null,
+    });
+    expect((await getAdminUser(db, "a1"))?.lastSeenAt).toBeNull();
+    expect(await getAdminUser(db, "nobody")).toBeNull();
+  });
+
+  it("counts the accounts made since a time", async () => {
+    expect(await signupsSince(db, day(3))).toBe(2);
+    expect(await signupsSince(db, day(10))).toBe(0);
   });
 });
 
