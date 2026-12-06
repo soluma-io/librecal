@@ -16,6 +16,8 @@ import { listMyInvitations, listMyTeams } from "@/features/teams/server/service"
 import { requireUser } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
 import { getEnv } from "@/lib/env";
+import { DASHBOARD_NAMESPACES } from "@/lib/i18n/config";
+import { I18nProvider } from "@/lib/i18n/provider";
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const user = await requireUser();
@@ -49,6 +51,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   };
 
   return (
+    <I18nProvider namespaces={DASHBOARD_NAMESPACES}>
     <ShellProvider>
       {/* App shell: one screen tall; the panel stays put and only the main view scrolls. At wide, a page
           with a sheet gets room for it: the fixed sheet covers this right padding. */}
@@ -71,5 +74,6 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         </div>
       </div>
     </ShellProvider>
+    </I18nProvider>
   );
 }

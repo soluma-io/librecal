@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { headers } from "next/headers";
+import { getLocale } from "next-intl/server";
 import { THEME_SCRIPT, ThemeProvider } from "@/components/theme-provider";
 import { getDb } from "@/db/client";
 import { assetUrl } from "@/features/instance/defaults";
@@ -26,12 +27,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   // CSP nonce generated per request in proxy.ts; the inline theme script must carry it.
-  const [requestHeaders, settings] = await Promise.all([headers(), getInstanceSettings(getDb())]);
+  const [requestHeaders, settings, locale] = await Promise.all([headers(), getInstanceSettings(getDb()), getLocale()]);
   const nonce = requestHeaders.get("x-nonce") ?? undefined;
   const instanceTheme = themeCss(settings.theme, settings.radius);
   return (
     <html
-      lang="en"
+      lang={locale}
       suppressHydrationWarning
       data-default-theme={settings.defaultTheme}
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
