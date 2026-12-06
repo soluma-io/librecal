@@ -1,50 +1,81 @@
 /**
  * Pure helpers behind the event types list: wording for each row, the status filter and the
  * search. Nothing here reads the clock or the database, so the client can filter freely.
+ * Words come back as catalog keys (`ListText`); the page translates them.
  */
 import type { EmbedTarget } from "@/features/embed/target";
 import { LOCATION_LABELS, type LocationKind } from "./schemas";
 
 export type EventTypeStatus = "active" | "hidden" | "off";
 export type EventTypeFilter = "all" | EventTypeStatus;
-export const EVENT_TYPE_FILTERS: readonly { value: EventTypeFilter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "active", label: "Active" },
-  { value: "hidden", label: "Hidden" },
-  { value: "off", label: "Off" },
+export const EVENT_TYPE_FILTERS: readonly { value: EventTypeFilter }[] = [
+  { value: "all" },
+  { value: "active" },
+  { value: "hidden" },
+  { value: "off" },
 ];
 
+/** A message of `eventTypes.list` with its arguments, or text the host typed: pure code names the words, the page translates them. */
+export type ListKey =
+  | "filterAll" | "filterActive" | "filterHidden" | "filterOff"
+  | "locationInPerson" | "locationVideoCall" | "locationPhone" | "locationLink" | "locationNone"
+  | "badgeOff" | "badgeHidden" | "badgeConfirmation" | "badgeLinkOnly" | "badgeWeekly" | "badgeMonthly" | "badgeRecurring" | "badgeSeats"
+  | "weekNotBookable" | "weekByLink" | "weekThisWeek";
+export type ListText = { key: ListKey; values?: Record<string, string | number> } | { text: string };
+
+export const FILTER_KEYS: Record<EventTypeFilter, ListKey> = {
+  all: "filterAll",
+  active: "filterActive",
+  hidden: "filterHidden",
+  off: "filterOff",
+};
+
 export type BadgeTone = "warning" | "outline" | "muted";
-export type RowBadge = { label: string; tone: BadgeTone };
+export type BadgeId = "off" | "hidden" | "confirmation" | "linkOnly" | "recurring" | "seats";
+export type RowBadge = { id: BadgeId; label: ListText; tone: BadgeTone };
+/** A badge once translated, as the list shows it. */
+export type ShownBadge = { id: BadgeId; label: string; tone: BadgeTone };
 
 /** "Off" wins over "Hidden": a switched-off event type can't be booked at all. */
 export const statusOf = (et: { enabled: boolean; hidden: boolean }): EventTypeStatus =>
   !et.enabled ? "off" : et.hidden ? "hidden" : "active";
 
-/** "30 min" or "30 · 45 · 60 min". */
-export function durationLabel(minutes: readonly number[]): string {
-  return `${minutes.join(" · ")} min`;
+/** "30 min" or "30 · 45 · 60 min" (the unit follows the language). */
+export function durationLabel(minutes: readonly number[], locale = "en"): string {
+  const format = new Intl.NumberFormat(locale, { style: "unit", unit: "minute", unitDisplay: "short" });
+  if (minutes.length === 1) return format.format(minutes[0]!);
+  const unit = format.formatToParts(minutes[minutes.length - 1]!).find((p) => p.type === "unit")?.value ?? "min";
+  return `${minutes.join(" · ")} ${unit}`;
 }
 
-const SHORT_LOCATION: Partial<Record<LocationKind | "phone", string>> = {
-  phone: "Phone call",
-  phone_host: "Phone call",
-  phone_attendee: "Phone call",
-  link: "Meeting link",
+const LOCATION_KEYS: Partial<Record<LocationKind | "phone", ListKey>> = {
+  in_person: "locationInPerson",
+  meeting_server: "locationVideoCall",
+  phone: "locationPhone",
+  phone_host: "locationPhone",
+  phone_attendee: "locationPhone",
+  link: "locationLink",
 };
 
-/** The first location in words ("In person" shows the address), "+2" when there are more. */
-export function locationLabel(locations: readonly { kind: LocationKind | "phone"; value: string | null }[]): string {
+/** The first location in words ("In person" shows the address), and how many more there are. */
+export function locationLabel(locations: readonly { kind: LocationKind | "phone"; value: string | null }[]): {
+  main: ListText;
+  more: number;
+} {
   const [first, ...rest] = locations;
-  if (!first) return "No location";
-  const base =
+  if (!first) return { main: { key: "locationNone" }, more: 0 };
+  const key = LOCATION_KEYS[first.kind];
+  const main: ListText =
     first.kind === "in_person" && first.value
-      ? first.value
-      : (SHORT_LOCATION[first.kind] ?? LOCATION_LABELS[first.kind as LocationKind]);
-  return rest.length ? `${base} +${rest.length}` : base;
+      ? { text: first.value }
+      : key
+        ? { key }
+        : // Brand names (Jitsi Meet, Google Meet, ...) read the same in every language.
+          { text: LOCATION_LABELS[first.kind as LocationKind] };
+  return { main, more: rest.length };
 }
 
-const RECURRING: Record<string, string> = { weekly: "Weekly", monthly: "Monthly" };
+const RECURRING: Record<string, ListKey> = { weekly: "badgeWeekly", monthly: "badgeMonthly" };
 
 /** Status and setting chips shown next to the title, most important first. */
 export function rowBadges(et: {
@@ -56,19 +87,21 @@ export function rowBadges(et: {
   linkOnly: boolean;
 }): RowBadge[] {
   const badges: RowBadge[] = [];
-  if (!et.enabled) badges.push({ label: "Off", tone: "outline" });
-  else if (et.hidden) badges.push({ label: "Hidden", tone: "outline" });
-  if (et.requiresConfirmation) badges.push({ label: "Requires confirmation", tone: "warning" });
-  if (et.linkOnly) badges.push({ label: "Private links only", tone: "muted" });
-  if (et.recurringFrequency) badges.push({ label: RECURRING[et.recurringFrequency] ?? "Recurring", tone: "muted" });
-  if (et.seatsPerSlot) badges.push({ label: `${et.seatsPerSlot} seats`, tone: "muted" });
+  if (!et.enabled) badges.push({ id: "off", label: { key: "badgeOff" }, tone: "outline" });
+  else if (et.hidden) badges.push({ id: "hidden", label: { key: "badgeHidden" }, tone: "outline" });
+  if (et.requiresConfirmation) badges.push({ id: "confirmation", label: { key: "badgeConfirmation" }, tone: "warning" });
+  if (et.linkOnly) badges.push({ id: "linkOnly", label: { key: "badgeLinkOnly" }, tone: "muted" });
+  if (et.recurringFrequency) {
+    badges.push({ id: "recurring", label: { key: RECURRING[et.recurringFrequency] ?? "badgeRecurring" }, tone: "muted" });
+  }
+  if (et.seatsPerSlot) badges.push({ id: "seats", label: { key: "badgeSeats", values: { count: et.seatsPerSlot } }, tone: "muted" });
   return badges;
 }
 
 /** The right-hand figure: this week's bookings, or why there are none. */
-export function weekSummary(status: EventTypeStatus, count: number): { value: string; label: string } {
-  if (status === "off") return { value: "—", label: "not bookable" };
-  return { value: String(count), label: status === "hidden" ? "by link" : "this week" };
+export function weekSummary(status: EventTypeStatus, count: number): { value: string; label: ListText } {
+  if (status === "off") return { value: "—", label: { key: "weekNotBookable" } };
+  return { value: String(count), label: { key: status === "hidden" ? "weekByLink" : "weekThisWeek" } };
 }
 
 export function filterCounts(rows: readonly { status: EventTypeStatus }[]): Record<EventTypeFilter, number> {
@@ -106,7 +139,7 @@ export type EventTypeListRow = {
   status: EventTypeStatus;
   durations: string;
   location: string;
-  badges: RowBadge[];
+  badges: ShownBadge[];
   week: { value: string; label: string };
   /** The public booking link, when the host has a username. */
   url: string | null;

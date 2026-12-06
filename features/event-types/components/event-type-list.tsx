@@ -1,7 +1,8 @@
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
-import type { BadgeTone, EventTypeListRow, EventTypeStatus } from "../list-view";
+import type { EventTypeListRow, EventTypeStatus, ShownBadge } from "../list-view";
 import type { MyTeamEventType } from "../server/list";
 import { EventTypeRowMenu, EventTypeSwitch } from "./event-type-row-actions";
 import { TeamEventTypeRow } from "./team-event-types";
@@ -14,8 +15,8 @@ export const ROW_GRID =
   "grid items-center gap-x-3 px-2 grid-cols-[minmax(0,1fr)_auto_28px] @min-[60rem]:grid-cols-[minmax(0,1fr)_120px_160px_150px_90px_60px_28px]";
 
 /** Every setting chip after the title is the quiet pill; the off state is the row's switch, so it gets no chip. */
-function titleChips(badges: readonly { label: string; tone: BadgeTone }[], off: boolean) {
-  return off ? badges.filter((b) => b.label !== "Off") : badges;
+function titleChips(badges: readonly ShownBadge[], off: boolean) {
+  return off ? badges.filter((b) => b.id !== "off") : badges;
 }
 
 /** This week's figure: the count while the type is listed, otherwise why there is none. */
@@ -49,6 +50,7 @@ function MineRow({
   canEmbed: boolean;
 }) {
   const off = row.status === "off";
+  const t = useTranslations("eventTypes.list");
   return (
     <li className={cn(ROW_GRID, "min-h-14 gap-y-1 border-b border-border py-2 @min-[60rem]:gap-y-0 @min-[60rem]:py-0")}>
       <div className="flex min-w-0 flex-col gap-0.5 @max-[60rem]:col-start-1 @max-[60rem]:row-start-1">
@@ -60,7 +62,7 @@ function MineRow({
             {row.title}
           </Link>
           {titleChips(row.badges, off).map((b) => (
-            <Badge key={b.label} variant="chip">
+            <Badge key={b.id} variant="chip">
               {b.label}
             </Badge>
           ))}
@@ -70,7 +72,7 @@ function MineRow({
       <div className={CELLS_CLASS}>
         <span className="tabular-nums">{row.durations}</span>
         <span className="truncate">{row.location}</span>
-        <span className="truncate">You</span>
+        <span className="truncate">{t("you")}</span>
         <span className="tabular-nums">{weekText(row)}</span>
       </div>
       <div className="@max-[60rem]:col-start-2 @max-[60rem]:row-start-1">
@@ -85,8 +87,9 @@ function MineRow({
 
 /** The host's event types and their teams' in one bare table (the view row filters it). */
 export function EventTypeList({ rows, canEmbed }: { rows: ListRow[]; canEmbed: boolean }) {
+  const t = useTranslations("eventTypes.list");
   return (
-    <section aria-label="Your event types" className="@container">
+    <section aria-label={t("sectionLabel")} className="@container">
       <div
         aria-hidden
         className={cn(
@@ -94,16 +97,16 @@ export function EventTypeList({ rows, canEmbed }: { rows: ListRow[]; canEmbed: b
           "hidden h-8 border-b border-border text-xs font-medium text-muted-foreground @min-[60rem]:grid",
         )}
       >
-        <span>Name and link</span>
-        <span>Length</span>
-        <span>Where</span>
-        <span>Owner</span>
-        <span>This week</span>
-        <span>On</span>
+        <span>{t("colName")}</span>
+        <span>{t("colLength")}</span>
+        <span>{t("colWhere")}</span>
+        <span>{t("colOwner")}</span>
+        <span>{t("colWeek")}</span>
+        <span>{t("colOn")}</span>
         <span />
       </div>
       {rows.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">No event types match.</p>
+        <p className="py-8 text-center text-sm text-muted-foreground">{t("noMatch")}</p>
       ) : (
         <ul>
           {rows.map((r) =>

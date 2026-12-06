@@ -1,5 +1,6 @@
 import { Code, ExternalLink, Plus, Search } from "lucide-react";
 import type { Metadata } from "next";
+import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { Banner } from "@/components/banner";
 import { TopBarMenu } from "@/components/overflow-menu";
@@ -18,8 +19,10 @@ import {
   durationLabel,
   EVENT_TYPE_FILTERS,
   type EventTypeListRow,
+  FILTER_KEYS,
   filterCounts,
   filterRows,
+  type ListText,
   locationLabel,
   rowBadges,
   statusOf,
@@ -33,24 +36,33 @@ import { requireUser } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
 import { getEnv } from "@/lib/env";
 
-export const metadata: Metadata = { title: "Event types" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("eventTypes.list");
+  return { title: t("title") };
+}
+
+type Say = (text: ListText) => string;
 
 function toRow(
   et: EventTypeView,
   weekCounts: Record<string, number>,
   pageUrl: string | null,
   username: string | null,
+  say: Say,
+  locale: string,
 ): EventTypeListRow {
   const status = statusOf(et);
+  const place = locationLabel(et.locations);
+  const week = weekSummary(status, weekCounts[et.id] ?? 0);
   return {
     id: et.id,
     title: et.title,
     slug: et.slug,
     status,
-    durations: durationLabel(durationsOf(et)),
-    location: locationLabel(et.locations),
-    badges: rowBadges(et),
-    week: weekSummary(status, weekCounts[et.id] ?? 0),
+    durations: durationLabel(durationsOf(et), locale),
+    location: place.more ? `${say(place.main)} +${place.more}` : say(place.main),
+    badges: rowBadges(et).map((b) => ({ ...b, label: say(b.label) })),
+    week: { value: week.value, label: say(week.label) },
     url: pageUrl ? `${pageUrl}/${et.slug}` : null,
     embed: eventTypeTarget(username, { slug: et.slug, title: et.title, durations: durationsOf(et) }),
   };
@@ -68,6 +80,8 @@ function href(params: Record<string, string | null | undefined>): string {
 
 export default async function EventTypesPage({ searchParams }: PageProps<"/event-types">) {
   const user = await requireUser();
+  const [t, locale] = await Promise.all([getTranslations("eventTypes.list"), getLocale()]);
+  const say: Say = (text) => ("text" in text ? text.text : t(text.key, text.values));
   const params = await searchParams;
   const error = first(params.error);
   const tab = EVENT_TYPE_FILTERS.find((f) => f.value === first(params.tab))?.value ?? "all";
@@ -87,7 +101,7 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
   const appUrl = getEnv().APP_URL.replace(/\/$/, "");
   const username = profile?.username ?? user.username ?? null;
   const pageUrl = username ? `${appUrl}/${username}` : null;
-  const mine = eventTypes.map((et) => toRow(et, weekCounts, pageUrl, username));
+  const mine = eventTypes.map((et) => toRow(et, weekCounts, pageUrl, username, say, locale));
 
   // Owner filter: everyone's by default, or only mine, or one team's (every team the host is in).
   const teams = myTeams.map((t) => [t.id, t.name] as const);
@@ -133,13 +147,13 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
       <PageHeader
         className="-mb-4"
         icon="event-types"
-        title="Event types"
+        title={t("title")}
         actions={
           <>
             <Button asChild size="bar">
               <Link href="/event-types/new">
                 <Plus aria-hidden />
-                <BarLabel>New event type</BarLabel>
+                <BarLabel>{t("newEventType")}</BarLabel>
               </Link>
             </Button>
             <TopBarMenu>
@@ -148,7 +162,7 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
                 <DropdownMenuItem asChild>
                   <a href={`/${username}`} target="_blank" rel="noopener">
                     <ExternalLink aria-hidden />
-                    Preview page
+                    {t("previewPage")}
                   </a>
                 </DropdownMenuItem>
               )}
@@ -156,7 +170,7 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
                 <DropdownMenuItem asChild>
                   <Link href={href({ ...keep, embed: "profile" })} scroll={false}>
                     <Code aria-hidden />
-                    Embed
+                    {t("embed")}
                   </Link>
                 </DropdownMenuItem>
               )}
@@ -166,9 +180,9 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
       />
       <ViewRow>
         <ViewTabs
-          label="Event type status"
+          label={t("statusLabel")}
           tabs={EVENT_TYPE_FILTERS.map((f) => ({
-            label: f.label,
+            label: t(FILTER_KEYS[f.value]),
             count: counts[f.value],
             current: f.value === tab,
             href: href({ ...keep, tab: f.value === "all" ? null : f.value }),
@@ -180,8 +194,8 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
             <OwnerFilter
               current={owner}
               options={[
-                { value: null, label: "me and my teams", href: href({ ...keep, owner: null }) },
-                { value: "me", label: "Me", href: href({ ...keep, owner: "me" }) },
+                { value: null, label: t("ownerAll"), href: href({ ...keep, owner: null }) },
+                { value: "me", label: t("ownerMe"), href: href({ ...keep, owner: "me" }) },
                 ...teams.map(([id, name]) => ({ value: id, label: name, href: href({ ...keep, owner: id }) })),
               ]}
             />
@@ -198,8 +212,8 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
               type="search"
               name="q"
               defaultValue={q}
-              aria-label="Search event types"
-              placeholder="Search event types"
+              aria-label={t("search")}
+              placeholder={t("search")}
               className="h-8 w-56 rounded-md border border-input bg-background pr-2 pl-8 text-sm placeholder:text-muted-foreground"
             />
           </form>
@@ -207,17 +221,19 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
       </ViewRow>
       {typeof error === "string" && <Banner tone="attention" title={error.slice(0, 200)} />}
       {!user.emailVerified && (
-        <Banner tone="warning" title="Verify your email">
-          Verify your email address to publish your booking page.
+        <Banner tone="warning" title={t("verifyTitle")}>
+          {t("verifyBody")}
         </Banner>
       )}
       {all.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No event types yet.{" "}
-          <Link href="/event-types/new" className="text-foreground underline underline-offset-4">
-            Create your first one
-          </Link>{" "}
-          to start taking bookings.
+          {t.rich("empty", {
+            link: (chunks) => (
+              <Link href="/event-types/new" className="text-foreground underline underline-offset-4">
+                {chunks}
+              </Link>
+            ),
+          })}
         </p>
       ) : (
         <EventTypeList rows={rows} canEmbed={Boolean(pageUrl)} />

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { translator } from "@/lib/i18n/translator";
 import {
   durationLabel,
+  EVENT_TYPE_FILTERS,
+  FILTER_KEYS,
+  type ListText,
   filterCounts,
   filterRows,
   initials,
@@ -9,6 +13,14 @@ import {
   statusOf,
   weekSummary,
 } from "./list-view";
+
+const tr = {
+  en: translator("en", "eventTypes"),
+  de: translator("de", "eventTypes"),
+};
+/** What the page shows for a message: the catalog text in `locale`, or the raw text. */
+const say = (m: ListText, locale: "en" | "de" = "en"): string =>
+  "text" in m ? m.text : tr[locale](`list.${m.key}`, m.values);
 
 const base = {
   enabled: true,
@@ -29,16 +41,23 @@ describe("event types list helpers", () => {
   it("joins durations", () => {
     expect(durationLabel([15])).toBe("15 min");
     expect(durationLabel([30, 45, 60])).toBe("30 · 45 · 60 min");
+    expect(durationLabel([30, 45, 60], "de")).toBe("30 · 45 · 60 Min.");
+    expect(durationLabel([15], "de")).toBe("15 Min.");
   });
 
+  const where = (locations: Parameters<typeof locationLabel>[0], locale: "en" | "de" = "en") => {
+    const { main, more } = locationLabel(locations);
+    return more ? `${say(main, locale)} +${more}` : say(main, locale);
+  };
+
   it("summarizes locations", () => {
-    expect(locationLabel([])).toBe("No location");
-    expect(locationLabel([{ kind: "jitsi", value: null }])).toBe("Jitsi Meet");
-    expect(locationLabel([{ kind: "phone_attendee", value: "+905551112233" }])).toBe("Phone call");
-    expect(locationLabel([{ kind: "in_person", value: "Kadıköy office" }])).toBe("Kadıköy office");
-    expect(locationLabel([{ kind: "in_person", value: null }])).toBe("In person");
+    expect(where([])).toBe("No location");
+    expect(where([{ kind: "jitsi", value: null }])).toBe("Jitsi Meet");
+    expect(where([{ kind: "phone_attendee", value: "+905551112233" }])).toBe("Phone call");
+    expect(where([{ kind: "in_person", value: "Kadıköy office" }])).toBe("Kadıköy office");
+    expect(where([{ kind: "in_person", value: null }])).toBe("In person");
     expect(
-      locationLabel([
+      where([
         { kind: "google_meet", value: null },
         { kind: "zoom", value: null },
         { kind: "link", value: "https://x" },
@@ -46,26 +65,42 @@ describe("event types list helpers", () => {
     ).toBe("Google Meet +2");
   });
 
+  it("speaks German for the words and leaves what the host typed alone", () => {
+    expect(where([], "de")).toBe("Kein Ort");
+    expect(where([{ kind: "in_person", value: null }], "de")).toBe("Vor Ort");
+    expect(where([{ kind: "phone_host", value: null }], "de")).toBe("Telefonat");
+    expect(where([{ kind: "in_person", value: "Kadıköy office" }], "de")).toBe("Kadıköy office");
+  });
+
   it("builds badges in order of importance", () => {
     expect(rowBadges(base)).toEqual([]);
-    expect(rowBadges({ ...base, hidden: true, recurringFrequency: "weekly" }).map((b) => b.label)).toEqual([
+    expect(rowBadges({ ...base, hidden: true, recurringFrequency: "weekly" }).map((b) => say(b.label))).toEqual([
       "Hidden",
       "Weekly",
     ]);
-    expect(
-      rowBadges({ ...base, enabled: false, hidden: true, requiresConfirmation: true, seatsPerSlot: 4, linkOnly: true }),
-    ).toEqual([
-      { label: "Off", tone: "outline" },
-      { label: "Requires confirmation", tone: "warning" },
-      { label: "Private links only", tone: "muted" },
-      { label: "4 seats", tone: "muted" },
+    const badges = rowBadges({ ...base, enabled: false, hidden: true, requiresConfirmation: true, seatsPerSlot: 4, linkOnly: true });
+    expect(badges.map((b) => [b.id, say(b.label), b.tone])).toEqual([
+      ["off", "Off", "outline"],
+      ["confirmation", "Requires confirmation", "warning"],
+      ["linkOnly", "Private links only", "muted"],
+      ["seats", "4 seats", "muted"],
     ]);
+    expect(say(badges[3]!.label, "de")).toBe("4 Plätze");
   });
 
   it("describes the week figure per status", () => {
-    expect(weekSummary("active", 5)).toEqual({ value: "5", label: "this week" });
-    expect(weekSummary("hidden", 1)).toEqual({ value: "1", label: "by link" });
-    expect(weekSummary("off", 3)).toEqual({ value: "—", label: "not bookable" });
+    const week = (status: Parameters<typeof weekSummary>[0], count: number) => {
+      const w = weekSummary(status, count);
+      return { value: w.value, label: say(w.label) };
+    };
+    expect(week("active", 5)).toEqual({ value: "5", label: "this week" });
+    expect(week("hidden", 1)).toEqual({ value: "1", label: "by link" });
+    expect(week("off", 3)).toEqual({ value: "—", label: "not bookable" });
+  });
+
+  it("names each filter by a catalog key", () => {
+    expect(EVENT_TYPE_FILTERS.map((f) => tr.en(`list.${FILTER_KEYS[f.value]}`))).toEqual(["All", "Active", "Hidden", "Off"]);
+    expect(EVENT_TYPE_FILTERS.map((f) => tr.de(`list.${FILTER_KEYS[f.value]}`))).toEqual(["Alle", "Aktiv", "Ausgeblendet", "Aus"]);
   });
 
   const rows = [

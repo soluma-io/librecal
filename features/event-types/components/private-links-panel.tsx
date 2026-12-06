@@ -1,6 +1,7 @@
 "use client";
 
 import { Copy, Plus, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
@@ -13,20 +14,21 @@ import { PrivateLinkSheet } from "./private-link-sheet";
 
 export type PrivateLinkItem = { id: string; url: string; status: "active" | "used" | "expired"; expires: string | null };
 
-const STATUS_LABEL = { active: "Unused", used: "Used", expired: "Expired" } as const;
+const STATUS_KEY = { active: "statusActive", used: "statusUsed", expired: "statusExpired" } as const;
 
 /** The link's code (its `link` parameter), shown in place of the whole address. */
 const codeOf = (url: string) => new URL(url).searchParams.get("link") ?? url;
 
-/** "Expires Dec 31, unused": the row's quiet line. */
-function describe(l: PrivateLinkItem): string {
-  if (l.status !== "active") return STATUS_LABEL[l.status].toLowerCase();
-  return l.expires ? `Expires ${l.expires}, unused` : "Never expires, unused";
-}
-
 /** Single-use links for this event type (EVT-015): a list, and "New link" opens the sheet (`?link=new`). */
 export function PrivateLinksPanel({ eventTypeId, links, linkOnly }: { eventTypeId: string; links: PrivateLinkItem[]; linkOnly: boolean }) {
   const [deleting, startDelete] = useTransition();
+  const t = useTranslations("eventTypes.privateLinks");
+  /** "Expires 2026-12-31, unused": the row's quiet line. */
+  const describe = (l: PrivateLinkItem): string => {
+    if (l.status === "used") return t("lineUsed");
+    if (l.status === "expired") return t("lineExpired");
+    return l.expires ? t("lineExpires", { date: l.expires }) : t("lineNever");
+  };
   const pathname = usePathname();
   const search = useSearchParams();
   const closeParams = new URLSearchParams(search);
@@ -38,11 +40,10 @@ export function PrivateLinksPanel({ eventTypeId, links, linkOnly }: { eventTypeI
   return (
     <section aria-labelledby="links-title" className="flex flex-col gap-2">
       <h2 id="links-title" className="text-sm font-semibold">
-        Single-use links
+        {t("heading")}
       </h2>
       <p className="text-sm text-muted-foreground">
-        Each link can book this event once.{" "}
-        {linkOnly ? "This event type can only be booked with such a link." : "Turn on “Only bookable with a single-use link” under Advanced to require one."}
+        {t("intro")} {linkOnly ? t("introOnly") : t("introHint")}
       </p>
       {links.length > 0 && (
         <ul className="flex flex-col">
@@ -52,12 +53,12 @@ export function PrivateLinksPanel({ eventTypeId, links, linkOnly }: { eventTypeI
                 <code className="truncate text-sm">{codeOf(l.url)}</code>
                 <span className="text-xs text-muted-foreground">{describe(l)}</span>
               </div>
-              <Badge variant="chip">{STATUS_LABEL[l.status]}</Badge>
-              <RowMenu label={`link ${codeOf(l.url).slice(0, 6)}`}>
+              <Badge variant="chip">{t(STATUS_KEY[l.status])}</Badge>
+              <RowMenu label={t("rowLabel", { code: codeOf(l.url).slice(0, 6) })}>
                 {l.status === "active" && (
                   <DropdownMenuItem onSelect={() => void navigator.clipboard.writeText(l.url)}>
                     <Copy aria-hidden />
-                    Copy link
+                    {t("copyLink")}
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem
@@ -66,7 +67,7 @@ export function PrivateLinksPanel({ eventTypeId, links, linkOnly }: { eventTypeI
                   onSelect={() => startDelete(() => deletePrivateLinkAction(eventTypeId, l.id))}
                 >
                   <Trash2 aria-hidden />
-                  Delete
+                  {t("delete")}
                 </DropdownMenuItem>
               </RowMenu>
             </li>
@@ -77,7 +78,7 @@ export function PrivateLinksPanel({ eventTypeId, links, linkOnly }: { eventTypeI
       <Button asChild variant="outline" className="self-start">
         <Link href={`${pathname}?${openParams}`} scroll={false}>
           <Plus aria-hidden />
-          New link
+          {t("newLink")}
         </Link>
       </Button>
       {search.get("link") === "new" && <PrivateLinkSheet eventTypeId={eventTypeId} closeHref={closeHref} />}

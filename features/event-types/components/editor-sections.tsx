@@ -2,7 +2,11 @@ export type SectionKey =
   | "basics" | "hosts" | "assignment" | "duration" | "limits" | "locations" | "questions"
   | "advanced" | "policies" | "calendars" | "workflows" | "links";
 
-export const SECTION_LABELS: Record<SectionKey, string> = {
+/** Translates a section's name: `(await getTranslations("eventTypes.sections"))` fits. */
+export type SectionLabel = (key: SectionKey) => string;
+
+/** ceiling: the team editor pages (Task 130) still call `editorSections` without a translator and show these English names; they pass `getTranslations("eventTypes.sections")` once translated. */
+const ENGLISH_LABELS: Record<SectionKey, string> = {
   basics: "Basics",
   hosts: "Hosts",
   assignment: "Assignment",
@@ -18,13 +22,16 @@ export const SECTION_LABELS: Record<SectionKey, string> = {
 };
 
 /** The sections of one editor page, in order. Team event types add Hosts or Assignment after Basics. */
-export function editorSections(opts: { team: boolean; isNew: boolean; managed?: boolean }): { key: SectionKey; label: string }[] {
+export function editorSections(
+  opts: { team: boolean; isNew: boolean; managed?: boolean },
+  label: SectionLabel = (key) => ENGLISH_LABELS[key],
+): { key: SectionKey; label: string }[] {
   const keys: SectionKey[] = ["basics"];
   if (opts.team && !opts.isNew) keys.push(opts.managed ? "assignment" : "hosts");
   keys.push("duration", "limits", "locations", "questions", "advanced", "policies");
   if (!opts.team) keys.push("calendars");
   if (!opts.team && !opts.isNew) keys.push("workflows", "links");
-  return keys.map((key) => ({ key, label: SECTION_LABELS[key] }));
+  return keys.map((key) => ({ key, label: label(key) }));
 }
 
 /** The section a `?section=` value names; anything else gives `fallback` (default: the first section). */

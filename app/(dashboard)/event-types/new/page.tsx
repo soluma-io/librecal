@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/page-header";
 import { ShellView } from "@/components/shell/shell-view";
 import { getDb } from "@/db/client";
@@ -18,7 +19,10 @@ import { ensureDefaultSchedule, listSchedules } from "@/features/schedules/serve
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 
-export const metadata: Metadata = { title: "New event type" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("eventTypes.editor");
+  return { title: t("newTitle") };
+}
 
 async function calendarProps(userId: string) {
   const connections = await listConnections(getDb(), userId);
@@ -32,18 +36,19 @@ async function calendarProps(userId: string) {
 
 export default async function NewEventTypePage() {
   const user = await requireUser();
+  const t = await getTranslations("eventTypes");
   const db = getDb();
   await ensureDefaultSchedule(db, user.id, user.timeZone ?? "UTC");
   const [schedules, calendars] = await Promise.all([listSchedules(db, user.id), calendarProps(user.id)]);
-  const sections = editorSections({ team: false, isNew: true });
+  const sections = editorSections({ team: false, isNew: true }, (key) => t(`sections.${key}`));
   return (
     <EditorProvider>
       <ShellView>
         <PageHeader
           className="-mb-4"
           icon="event-types"
-          title="Event types"
-          crumbs={[{ label: "New event type" }]}
+          title={t("list.title")}
+          crumbs={[{ label: t("editor.newTitle") }]}
           status={<UnsavedStatus />}
           actions={<SaveButton isNew />}
         />

@@ -1,6 +1,7 @@
 "use client";
 
 import { Code2, Copy, CopyPlus, ExternalLink, Trash2 } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -39,7 +40,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { type ActionState, idle } from "@/lib/actions";
+import { minutesText } from "@/features/dashboard/overview";
 import { cn } from "@/lib/cn";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import { submitWithoutReset } from "@/lib/submit-without-reset";
 import {
   type EventTypeFormInput,
@@ -52,17 +55,19 @@ import {
 } from "../schemas";
 import { AdvancedSettings, BookingLimits, PolicySettings } from "./advanced-settings";
 import { FieldRow, InvalidMark, SECTION_LINK_CLASS, SECTION_NAV_CLASS } from "@/components/section-layout";
-import { SECTION_LABELS, type SectionKey } from "./editor-sections";
+import type { SectionKey } from "./editor-sections";
 import { QuestionsEditor } from "./questions-editor";
 
 export type CalendarOption = { id: string; name: string; account: string; readOnly: boolean };
 export type CalendarSettings = { conflictCalendarIds: string[]; destinationCalendarId: string | null };
 
 /** Which connected account a location kind needs, if any (INT-008/009). */
-const LOCATION_REQUIRES: Partial<Record<LocationKind, { provider: string; label: string }>> = {
-  google_meet: { provider: "google", label: "Connect Google Calendar and make it the destination calendar" },
-  ms_teams: { provider: "microsoft", label: "Connect Microsoft 365 and make it the destination calendar" },
-  zoom: { provider: "zoom", label: "Connect Zoom" },
+const LOCATION_REQUIRES: Partial<
+  Record<LocationKind, { provider: string; message: "locations.needGoogle" | "locations.needMicrosoft" | "locations.needZoom" }>
+> = {
+  google_meet: { provider: "google", message: "locations.needGoogle" },
+  ms_teams: { provider: "microsoft", message: "locations.needMicrosoft" },
+  zoom: { provider: "zoom", message: "locations.needZoom" },
 };
 
 const DURATION_CHOICES = [15, 20, 30, 45, 60, 90, 120];
@@ -126,16 +131,18 @@ export function EditorProvider({ children }: { children: ReactNode }) {
 /** The top bar's quiet status: "Unsaved changes" once a field differs from what was last saved. */
 export function UnsavedStatus() {
   const { state } = useContext(EditorContext);
-  return state.dirty ? "Unsaved changes" : null;
+  const t = useTranslations("eventTypes.editor");
+  return state.dirty ? t("unsaved") : null;
 }
 
 /** The top bar's Save: submits the form from outside it. The name says "Save changes" for editing. */
 export function SaveButton({ isNew }: { isNew: boolean }) {
   const { state } = useContext(EditorContext);
+  const t = useTranslations("eventTypes.editor");
   return (
-    <Button size="bar" type="submit" form={FORM_ID} disabled={state.pending} aria-label={isNew ? undefined : "Save changes"}>
+    <Button size="bar" type="submit" form={FORM_ID} disabled={state.pending} aria-label={isNew ? undefined : t("saveChanges")}>
       {state.pending && <Spinner />}
-      {isNew ? "Create event type" : "Save"}
+      {isNew ? t("create") : t("save")}
     </Button>
   );
 }
@@ -153,10 +160,11 @@ export function SectionNav({ sections, current, basePath, counts }: {
   counts: Partial<Record<SectionKey, number>>;
 }) {
   const { state } = useContext(EditorContext);
+  const t = useTranslations("eventTypes.sections");
   const shown = { ...counts, ...state.counts };
   return (
     <nav
-      aria-label="Sections"
+      aria-label={t("nav")}
       data-shell="view-row"
       className={SECTION_NAV_CLASS}
     >
@@ -210,6 +218,8 @@ export function EditorMenu({ title, previewUrl, copyUrl, embedTarget, duplicate,
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const t = useTranslations("eventTypes");
+  const st = useServerText();
   const embedParams = new URLSearchParams(search);
   embedParams.delete("embedTab");
   // The Embed sheet replaces any sheet already open on the page, so two never stack.
@@ -224,7 +234,7 @@ export function EditorMenu({ title, previewUrl, copyUrl, embedTarget, duplicate,
           <DropdownMenuItem asChild>
             <a href={previewUrl} target="_blank" rel="noopener">
               <ExternalLink aria-hidden />
-              Preview page
+              {t("editor.previewPage")}
             </a>
           </DropdownMenuItem>
         )}
@@ -232,7 +242,7 @@ export function EditorMenu({ title, previewUrl, copyUrl, embedTarget, duplicate,
           <DropdownMenuItem asChild>
             <Link href={`${pathname}?${embedParams}`} scroll={false}>
               <Code2 aria-hidden />
-              Embed
+              {t("editor.embed")}
             </Link>
           </DropdownMenuItem>
         )}
@@ -247,7 +257,7 @@ export function EditorMenu({ title, previewUrl, copyUrl, embedTarget, duplicate,
             }}
           >
             <Copy aria-hidden />
-            Copy link
+            {t("editor.copyLink")}
           </DropdownMenuItem>
         )}
         {duplicate && (
@@ -261,23 +271,20 @@ export function EditorMenu({ title, previewUrl, copyUrl, embedTarget, duplicate,
             }
           >
             <CopyPlus aria-hidden />
-            Duplicate
+            {t("editor.duplicate")}
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={() => { setError(null); setConfirming(true); }}>
           <Trash2 aria-hidden />
-          Delete
+          {t("editor.delete")}
         </DropdownMenuItem>
       </TopBarMenu>
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete “{title}”?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Its booking link stops working and this can’t be undone. An event type with upcoming bookings can’t be
-              deleted: turn it off instead.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t("rowActions.deleteTitle", { title })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("rowActions.deleteBody")}</AlertDialogDescription>
           </AlertDialogHeader>
           {error && (
             <Alert variant="destructive">
@@ -285,7 +292,7 @@ export function EditorMenu({ title, previewUrl, copyUrl, embedTarget, duplicate,
             </Alert>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("rowActions.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={pending}
@@ -294,11 +301,11 @@ export function EditorMenu({ title, previewUrl, copyUrl, embedTarget, duplicate,
                 event.preventDefault();
                 startTransition(async () => {
                   const result = await remove(idle);
-                  if (result && result.status === "error") setError(result.message ?? "Couldn't delete it.");
+                  if (result && result.status === "error") setError(st(result.message ?? t("rowActions.deleteFailed")));
                 });
               }}
             >
-              Delete event type
+              {t("rowActions.deleteConfirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -311,6 +318,7 @@ export function EditorMenu({ title, previewUrl, copyUrl, embedTarget, duplicate,
 
 /** One section of the form. Every section stays mounted, so Save sends every field; the others are `hidden`. */
 function Section({ id, current, children }: { id: SectionKey; current: SectionKey | null; children: ReactNode }) {
+  const t = useTranslations("eventTypes.sections");
   return (
     <section
       id={id}
@@ -320,7 +328,7 @@ function Section({ id, current, children }: { id: SectionKey; current: SectionKe
       className="flex scroll-mt-28 flex-col"
     >
       <h2 id={`${id}-title`} className="pb-1 text-sm font-semibold">
-        {SECTION_LABELS[id]}
+        {t(id)}
       </h2>
       {children}
     </section>
@@ -347,7 +355,10 @@ export function EventTypeFormView(props: {
   const [slugTouched, setSlugTouched] = useState(!props.isNew);
   const [notice, setNotice] = useState(splitNotice(props.initial.minNoticeMinutes));
   const [state, action, pending] = useActionState(props.action, idle);
-  const errors = state.fieldErrors ?? {};
+  const t = useTranslations("eventTypes");
+  const st = useServerText();
+  const locale = useLocale();
+  const errors = Object.fromEntries(Object.entries(state.fieldErrors ?? {}).map(([field, message]) => [field, st(message)]));
   const set = (patch: Partial<EventTypeFormInput>) => setForm((f) => ({ ...f, ...patch }));
   const [calendarSettings, setCalendarSettings] = useState<CalendarSettings>(props.calendarSettings);
   const [newLocation, setNewLocation] = useState<LocationKind | "">("");
@@ -400,6 +411,7 @@ export function EventTypeFormView(props: {
     });
 
   const dispatch = submitWithoutReset(action);
+  const slugPreview = `${props.profileUrl}/${form.slug || "…"}`;
 
   return (
     <form
@@ -420,12 +432,12 @@ export function EventTypeFormView(props: {
       <input type="hidden" name="payload" value={JSON.stringify(payload)} />
       {state.message && (
         <Alert variant={state.status === "success" ? "success" : "destructive"} className="mb-4">
-          <AlertDescription>{state.message}</AlertDescription>
+          <AlertDescription>{st(state.message)}</AlertDescription>
         </Alert>
       )}
 
       <Section id="basics" current={props.section}>
-        <FieldRow label="Title" htmlFor="title" error={errors.title}>
+        <FieldRow label={t("basics.title")} htmlFor="title" error={errors.title}>
           <Input
             id="title"
             value={form.title}
@@ -434,7 +446,7 @@ export function EventTypeFormView(props: {
             onChange={(e) => set({ title: e.target.value, ...(slugTouched ? {} : { slug: slugify(e.target.value) }) })}
           />
         </FieldRow>
-        <FieldRow label="URL" htmlFor="slug" error={errors.slug} hint={`${props.profileUrl}/${form.slug || "…"}`}>
+        <FieldRow label={t("basics.url")} htmlFor="slug" error={errors.slug} hint={slugPreview}>
           <Input
             id="slug"
             value={form.slug}
@@ -446,10 +458,10 @@ export function EventTypeFormView(props: {
           />
         </FieldRow>
         <FieldRow
-          label="Description"
+          label={t("basics.description")}
           htmlFor="description"
           error={errors.description}
-          hint="Shown on your booking page. Supports Markdown: **bold**, *italic*, `code`, [links](https://…), lists (- or 1.) and # headings."
+          hint={t("basics.descriptionHint")}
         >
           <Textarea
             id="description"
@@ -459,18 +471,18 @@ export function EventTypeFormView(props: {
             onChange={(e) => set({ description: e.target.value || null })}
           />
         </FieldRow>
-        <FieldRow label="On my page">
+        <FieldRow label={t("basics.onMyPage")}>
           <Field orientation="horizontal">
             <Checkbox id="hidden" checked={form.hidden} onCheckedChange={(v) => set({ hidden: v === true })} />
             <FieldLabel htmlFor="hidden" className="font-normal">
-              Hide from my profile page (still bookable by direct link)
+              {t("basics.hidden")}
             </FieldLabel>
           </Field>
         </FieldRow>
       </Section>
 
       <Section id="duration" current={props.section}>
-        <FieldRow label="Default duration (minutes)" htmlFor="duration-minutes" error={errors.durationMinutes}>
+        <FieldRow label={t("duration.default")} htmlFor="duration-minutes" error={errors.durationMinutes}>
           <Input
             id="duration-minutes"
             type="number"
@@ -482,8 +494,8 @@ export function EventTypeFormView(props: {
             onChange={(e) => set({ durationMinutes: num(e.target.value) })}
           />
         </FieldRow>
-        <FieldRow label="Also let bookers choose">
-          <div role="group" aria-label="Also let bookers choose" className="flex flex-wrap gap-x-4 gap-y-3">
+        <FieldRow label={t("duration.alsoChoose")}>
+          <div role="group" aria-label={t("duration.alsoChoose")} className="flex flex-wrap gap-x-4 gap-y-3">
             {DURATION_CHOICES.filter((d) => d !== form.durationMinutes).map((d) => (
               <Field key={d} orientation="horizontal" className="w-auto">
                 <Checkbox
@@ -492,17 +504,17 @@ export function EventTypeFormView(props: {
                   onCheckedChange={() => toggleExtra(d)}
                 />
                 <FieldLabel htmlFor={`extra-${d}`} className="font-normal">
-                  {d} min
+                  {minutesText(d, locale)}
                 </FieldLabel>
               </Field>
             ))}
           </div>
         </FieldRow>
         <FieldRow
-          label="Start times every (minutes)"
+          label={t("duration.interval")}
           htmlFor="interval"
           error={errors.slotIntervalMinutes}
-          hint="Leave empty to use the meeting duration."
+          hint={t("duration.intervalHint")}
         >
           <Input
             id="interval"
@@ -518,7 +530,7 @@ export function EventTypeFormView(props: {
       </Section>
 
       <Section id="limits" current={props.section}>
-        <FieldRow label="Buffer before (minutes)" htmlFor="bufferBefore" error={errors.bufferBeforeMinutes}>
+        <FieldRow label={t("limits.bufferBefore")} htmlFor="bufferBefore" error={errors.bufferBeforeMinutes}>
           <Input
             id="bufferBefore"
             type="number"
@@ -530,7 +542,7 @@ export function EventTypeFormView(props: {
             onChange={(e) => set({ bufferBeforeMinutes: num(e.target.value) })}
           />
         </FieldRow>
-        <FieldRow label="Buffer after (minutes)" htmlFor="bufferAfter" error={errors.bufferAfterMinutes}>
+        <FieldRow label={t("limits.bufferAfter")} htmlFor="bufferAfter" error={errors.bufferAfterMinutes}>
           <Input
             id="bufferAfter"
             type="number"
@@ -542,7 +554,7 @@ export function EventTypeFormView(props: {
             onChange={(e) => set({ bufferAfterMinutes: num(e.target.value) })}
           />
         </FieldRow>
-        <FieldRow label="Minimum notice" htmlFor="notice" error={errors.minNoticeMinutes}>
+        <FieldRow label={t("limits.notice")} htmlFor="notice" error={errors.minNoticeMinutes}>
           <div className="flex gap-2">
             <Input
               id="notice"
@@ -553,18 +565,18 @@ export function EventTypeFormView(props: {
               onChange={(e) => setNotice({ ...notice, value: num(e.target.value) })}
             />
             <Select value={notice.unit} onValueChange={(unit) => setNotice({ ...notice, unit: unit as NoticeUnit })}>
-              <SelectTrigger aria-label="Minimum notice unit" className="w-28 shrink-0">
+              <SelectTrigger aria-label={t("limits.noticeUnit")} className="w-28 shrink-0">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="minutes">minutes</SelectItem>
-                <SelectItem value="hours">hours</SelectItem>
-                <SelectItem value="days">days</SelectItem>
+                <SelectItem value="minutes">{t("limits.unitMinutes")}</SelectItem>
+                <SelectItem value="hours">{t("limits.unitHours")}</SelectItem>
+                <SelectItem value="days">{t("limits.unitDays")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
         </FieldRow>
-        <FieldRow label="Bookable" htmlFor="horizonType" error={errors.horizonType}>
+        <FieldRow label={t("limits.bookable")} htmlFor="horizonType" error={errors.horizonType}>
           <Select
             value={form.horizonType}
             onValueChange={(value) =>
@@ -578,14 +590,14 @@ export function EventTypeFormView(props: {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="rolling_days">Up to N calendar days ahead</SelectItem>
-              <SelectItem value="rolling_business_days">Up to N business days ahead</SelectItem>
-              <SelectItem value="date_range">Within a date range</SelectItem>
-              <SelectItem value="unlimited">Indefinitely</SelectItem>
+              <SelectItem value="rolling_days">{t("limits.horizonRollingDays")}</SelectItem>
+              <SelectItem value="rolling_business_days">{t("limits.horizonBusinessDays")}</SelectItem>
+              <SelectItem value="date_range">{t("limits.horizonRange")}</SelectItem>
+              <SelectItem value="unlimited">{t("limits.horizonUnlimited")}</SelectItem>
             </SelectContent>
           </Select>
           {(form.horizonType === "rolling_days" || form.horizonType === "rolling_business_days") && (
-            <FormField label="Days" htmlFor="horizonDays" error={errors.horizonDays}>
+            <FormField label={t("limits.days")} htmlFor="horizonDays" error={errors.horizonDays}>
               <Input
                 id="horizonDays"
                 type="number"
@@ -599,7 +611,7 @@ export function EventTypeFormView(props: {
           )}
           {form.horizonType === "date_range" && (
             <div className="grid gap-3 sm:grid-cols-2">
-              <FormField label="From" htmlFor="rangeStart" error={errors.rangeStart}>
+              <FormField label={t("limits.from")} htmlFor="rangeStart" error={errors.rangeStart}>
                 <DatePicker
                   id="rangeStart"
                   value={form.rangeStart ?? ""}
@@ -608,7 +620,7 @@ export function EventTypeFormView(props: {
                   aria-invalid={errors.rangeStart ? true : undefined}
                 />
               </FormField>
-              <FormField label="To" htmlFor="rangeEnd" error={errors.rangeEnd}>
+              <FormField label={t("limits.to")} htmlFor="rangeEnd" error={errors.rangeEnd}>
                 <DatePicker
                   id="rangeEnd"
                   value={form.rangeEnd ?? ""}
@@ -621,24 +633,23 @@ export function EventTypeFormView(props: {
           )}
         </FieldRow>
         {!props.team && (
-          <FieldRow label="Availability schedule" htmlFor="scheduleId" error={errors.scheduleId}>
+          <FieldRow label={t("limits.schedule")} htmlFor="scheduleId" error={errors.scheduleId}>
             <Select value={form.scheduleId ?? NONE} onValueChange={(value) => set({ scheduleId: fromSelect(value) })}>
               <SelectTrigger id="scheduleId" className="w-full max-w-72">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={NONE}>Default schedule</SelectItem>
+                <SelectItem value={NONE}>{t("limits.scheduleDefaultOption")}</SelectItem>
                 {props.schedules.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {s.name}
-                    {s.isDefault ? " (default)" : ""}
+                    {s.isDefault ? t("limits.scheduleDefaultMark", { name: s.name }) : s.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </FieldRow>
         )}
-        <FieldRow label="Additional guests allowed" htmlFor="maxGuests" error={errors.maxGuests}>
+        <FieldRow label={t("limits.maxGuests")} htmlFor="maxGuests" error={errors.maxGuests}>
           <Input
             id="maxGuests"
             type="number"
@@ -654,9 +665,7 @@ export function EventTypeFormView(props: {
 
       <Section id="locations" current={props.section}>
         <div className="flex flex-col gap-3 py-3">
-          <p className="text-sm text-muted-foreground">
-            Add one or more. With several, the invitee chooses when booking.
-          </p>
+          <p className="text-sm text-muted-foreground">{t("locations.intro")}</p>
           {errors.locations && (
             <Alert variant="destructive" data-invalid>
               <AlertDescription>{errors.locations}</AlertDescription>
@@ -669,22 +678,22 @@ export function EventTypeFormView(props: {
               return (
                 <li key={loc.kind} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium">{locationKindLabel(loc.kind, props.meetingServerName)}</span>
+                    <span className="text-sm font-medium">{st(locationKindLabel(loc.kind, props.meetingServerName))}</span>
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
                       onClick={() => set({ locations: form.locations.filter((_, j) => j !== i) })}
                     >
-                      Remove
+                      {t("locations.remove")}
                     </Button>
                   </div>
                   {needs && (
                     <FormField
-                      label={needs === "address" ? "Address" : needs === "phone" ? "Your phone number" : "Meeting link"}
+                      label={needs === "address" ? t("locations.address") : needs === "phone" ? t("locations.yourPhone") : t("locations.link")}
                       htmlFor={`location-${loc.kind}`}
                       error={errors[`locations.${i}.value`]}
-                      hint={needs === "phone" ? "International format, e.g. +90 555 123 4567" : undefined}
+                      hint={needs === "phone" ? t("locations.phoneHint") : undefined}
                     >
                       <Input
                         id={`location-${loc.kind}`}
@@ -696,34 +705,34 @@ export function EventTypeFormView(props: {
                   {loc.kind === "meeting_server" && (
                     <p className="text-xs text-muted-foreground">
                       {props.meetingServerName
-                        ? `A ${props.meetingServerName} room is created for every booking.`
-                        : "No meeting server is configured on this instance; bookings get no link."}
+                        ? t("locations.meetingServerRoom", { name: props.meetingServerName })
+                        : t("locations.noMeetingServer")}
                     </p>
                   )}
                   {loc.kind === "jitsi" && (
-                    <p className="text-xs text-muted-foreground">A unique Jitsi room is created for every booking.</p>
+                    <p className="text-xs text-muted-foreground">{t("locations.jitsiRoom")}</p>
                   )}
                   {loc.kind === "phone_attendee" && (
-                    <p className="text-xs text-muted-foreground">Invitees enter their phone number when booking.</p>
+                    <p className="text-xs text-muted-foreground">{t("locations.phoneAttendee")}</p>
                   )}
                   {requirement && !props.connectedProviders.includes(requirement.provider) && (
-                    <p className="text-xs text-destructive">{requirement.label} to generate links automatically.</p>
+                    <p className="text-xs text-destructive">{t(requirement.message)}</p>
                   )}
                 </li>
               );
             })}
           </ul>
           <div className="flex items-end gap-2">
-            <FormField label="Add a location" htmlFor="newLocation">
+            <FormField label={t("locations.add")} htmlFor="newLocation">
               {/* "" (Radix's empty value) shows the placeholder again after "Add". */}
               <Select value={newLocation} onValueChange={(value) => setNewLocation(value as LocationKind)}>
                 <SelectTrigger id="newLocation" className="w-72">
-                  <SelectValue placeholder="Choose…" />
+                  <SelectValue placeholder={t("locations.choose")} />
                 </SelectTrigger>
                 <SelectContent>
                   {LOCATION_KINDS.filter((k) => !usedKinds.has(k) && (k !== "meeting_server" || props.meetingServerName)).map((k) => (
                     <SelectItem key={k} value={k}>
-                      {locationKindLabel(k, props.meetingServerName)}
+                      {st(locationKindLabel(k, props.meetingServerName))}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -739,7 +748,7 @@ export function EventTypeFormView(props: {
                 setNewLocation("");
               }}
             >
-              Add
+              {t("locations.addButton")}
             </Button>
           </div>
         </div>
@@ -765,13 +774,18 @@ export function EventTypeFormView(props: {
         <Section id="calendars" current={props.section}>
           {props.calendars.length === 0 ? (
             <p className="py-3 text-sm text-muted-foreground">
-              No calendars are connected. <Link href="/calendars" className="text-foreground underline underline-offset-4">Connect one</Link>{" "}
-              to choose which calendars block times and where new bookings go.
+              {t.rich("calendars.none", {
+                link: (chunks) => (
+                  <Link href="/calendars" className="text-foreground underline underline-offset-4">
+                    {chunks}
+                  </Link>
+                ),
+              })}
             </p>
           ) : (
             <>
-              <FieldRow label="Check these calendars for conflicts" hint="None selected = your account defaults.">
-                <div role="group" aria-label="Check these calendars for conflicts" className="flex flex-col gap-2">
+              <FieldRow label={t("calendars.conflicts")} hint={t("calendars.conflictsHint")}>
+                <div role="group" aria-label={t("calendars.conflicts")} className="flex flex-col gap-2">
                   {props.calendars.map((cal) => (
                     <Field key={cal.id} orientation="horizontal">
                       <Checkbox
@@ -794,7 +808,7 @@ export function EventTypeFormView(props: {
                   ))}
                 </div>
               </FieldRow>
-              <FieldRow label="Add new bookings to" htmlFor="destinationCalendarId" error={errors.destinationCalendarId}>
+              <FieldRow label={t("calendars.destination")} htmlFor="destinationCalendarId" error={errors.destinationCalendarId}>
                 <Select
                   value={calendarSettings.destinationCalendarId ?? NONE}
                   onValueChange={(value) =>
@@ -805,7 +819,7 @@ export function EventTypeFormView(props: {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={NONE}>My default destination calendar</SelectItem>
+                    <SelectItem value={NONE}>{t("calendars.destinationDefault")}</SelectItem>
                     {props.calendars
                       .filter((cal) => !cal.readOnly)
                       .map((cal) => (

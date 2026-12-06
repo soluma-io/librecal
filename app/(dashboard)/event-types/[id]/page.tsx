@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { Banner } from "@/components/banner";
 import { PageHeader } from "@/components/page-header";
@@ -32,7 +33,10 @@ import { listSchedules } from "@/features/schedules/server/service";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 
-export const metadata: Metadata = { title: "Edit event type" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("eventTypes.editor");
+  return { title: t("editTitle") };
+}
 
 async function calendarProps(userId: string) {
   const connections = await listConnections(getDb(), userId);
@@ -50,6 +54,7 @@ export default async function EditEventTypePage({ params, searchParams }: PagePr
   const { id } = await params;
   const query = await searchParams;
   const user = await requireUser();
+  const t = await getTranslations("eventTypes");
   const db = getDb();
   const [et, schedules, calendars] = await Promise.all([
     getEventType(db, user.id, id),
@@ -68,7 +73,7 @@ export default async function EditEventTypePage({ params, searchParams }: PagePr
   const profileUrl = `${appUrl}/${user.username ?? "username"}`;
   const embed = eventTypeTarget(user.username, { slug: et.slug, title: et.title, durations: durationsOf(et) });
 
-  const sections = editorSections({ team: false, isNew: false });
+  const sections = editorSections({ team: false, isNew: false }, (key) => t(`sections.${key}`));
   const section = resolveSection(first(query.section), sections);
   const basePath = `/event-types/${id}`;
   const sectionQuery = section === sections[0]!.key ? "" : `?section=${section}`;
@@ -79,7 +84,7 @@ export default async function EditEventTypePage({ params, searchParams }: PagePr
         <PageHeader
           className="-mb-4"
           icon="event-types"
-          title="Event types"
+          title={t("list.title")}
           crumbs={[{ label: et.title }]}
           status={<UnsavedStatus />}
           actions={
@@ -101,12 +106,10 @@ export default async function EditEventTypePage({ params, searchParams }: PagePr
         >
           <h2 className="sr-only">{et.title}</h2>
           {parent && (
-            <Banner tone="info" title={`Managed by ${parent.teamName}`}>
-              The URL
+            <Banner tone="info" title={t("editor.managedTitle", { team: parent.teamName })}>
               {parent.lockedFields.length
-                ? ` and these settings follow the team: ${parent.lockedFields.map((f) => LOCKABLE_LABELS[f as LockableField] ?? f).join(", ")}`
-                : " follows the team"}
-              . Changes to them here are ignored.
+                ? t("editor.managedFields", { fields: parent.lockedFields.map((f) => LOCKABLE_LABELS[f as LockableField] ?? f).join(", ") })
+                : t("editor.managedUrl")}
             </Banner>
           )}
           <EventTypeFormView
