@@ -9,7 +9,8 @@
     "timeZone": "Time zone:",
     "host": "Host:",
     "invitee": "Invitee:",
-    "where": "Where:"
+    "where": "Where:",
+    "paid": "Paid:"
   },
   "common": {
     "pasteLink": "Or paste this link into your browser: {url}",
@@ -61,7 +62,11 @@
     "heading": "This meeting was cancelled",
     "by": "Cancelled by {by}.",
     "byWithReason": "Cancelled by {by}. Reason: {reason}",
-    "cta": "Pick a new time"
+    "cta": "Pick a new time",
+    "refund": "Refund: {amount} is on its way to your original payment method.",
+    "noRefund": "No refund under the host’s cancellation policy.",
+    "refundHost": "Refund to the booker: {amount}",
+    "noRefundHost": "No refund"
   },
   "reassigned": {
     "handedOverTo": "Handed over to {name}."

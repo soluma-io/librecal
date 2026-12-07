@@ -1,20 +1,32 @@
 {
   "meta": { "title": "Your booking" },
-  "badge": { "cancelled": "Cancelled", "pending": "Waiting for {host} to confirm", "confirmed": "Confirmed" },
+  "badge": { "cancelled": "Cancelled", "pending": "Waiting for {host} to confirm", "confirmed": "Confirmed", "awaitingPayment": "Awaiting payment" },
   "heading": {
     "rejected": "This booking request was declined",
     "rescheduled": "This booking was rescheduled",
     "cancelled": "This booking is cancelled",
     "pending": "Waiting for the host to confirm",
     "scheduled": "You are scheduled",
-    "confirmed": "Your booking"
+    "confirmed": "Your booking",
+    "awaitingPayment": "Complete your payment",
+    "confirmingPayment": "Confirming your payment…",
+    "paymentNotCompleted": "Payment not completed"
   },
   "notes": {
     "invitationOnWay": "A calendar invitation is on its way to your email.",
     "pending": "{host} needs to accept this request. You’ll get an email with the calendar invitation once they do.",
-    "series": "Part of a recurring booking: {count} upcoming occurrences."
+    "series": "Part of a recurring booking: {count} upcoming occurrences.",
+    "awaitingPayment": "The time is held for you until {time}. It is released if the payment isn’t completed.",
+    "paymentNotCompleted": "The time was released because the payment wasn’t completed. You can book again."
   },
-  "facts": { "what": "What", "when": "When", "host": "Host", "hosts": "Hosts", "invitees": "Invitees", "where": "Where", "reason": "Reason" },
+  "facts": { "what": "What", "when": "When", "host": "Host", "hosts": "Hosts", "invitees": "Invitees", "where": "Where", "reason": "Reason", "payment": "Payment" },
+  "payment": {
+    "paid": "{amount} paid",
+    "refunded": "{amount} paid, refunded",
+    "partlyRefunded": "{amount} paid, {refunded} refunded",
+    "due": "{amount} due",
+    "notPaid": "Not paid"
+  },
   "title": { "withHost": "{event} with {host}" },
   "location": {
     "videoName": { "meetingLink": "Meeting link", "videoCall": "Video call" },
@@ -32,7 +44,8 @@
     "cancel": "Cancel booking",
     "locked": "This booking can’t be changed online anymore. Please contact {host} directly.",
     "newTime": "Need a new time?",
-    "bookAgain": "Book again"
+    "bookAgain": "Book again",
+    "payNow": "Pay now"
   },
   "cancelForm": {
     "scope": "What do you want to cancel?",
@@ -41,7 +54,9 @@
     "reason": "Reason for cancelling (optional)",
     "cancelling": "Cancelling…",
     "confirm": "Confirm cancellation",
-    "keep": "Keep booking"
+    "keep": "Keep booking",
+    "refund": "You get {amount} back.",
+    "noRefund": "Under the host’s policy there is no refund for cancelling now."
   },
   "form": {
     "notFound": "Not found",

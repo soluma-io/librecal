@@ -319,7 +319,11 @@ export async function findBookingForManage(db: Database, uid: string, token: str
   if (!found) return null;
   const canManage = tokenMatches(token, found.booking.manageTokenHash);
   const seat = canManage ? null : await findSeat(db, found.booking.id, token);
-  return { ...found, canManage, seat };
+  // PAY-004: a paid booking's cancel form says what cancelling now gives back.
+  const [policy] = found.payment
+    ? await db.select({ refundPolicy: eventType.refundPolicy }).from(eventType).where(eq(eventType.id, found.booking.eventTypeId))
+    : [];
+  return { ...found, eventType: { ...found.eventType, refundPolicy: policy?.refundPolicy ?? null }, canManage, seat };
 }
 
 async function cancel(

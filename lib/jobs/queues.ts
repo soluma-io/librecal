@@ -12,6 +12,11 @@ const name = z.string().max(200);
 const calendarPart = z.object({ method: z.enum(["REQUEST", "CANCEL", "PUBLISH"]), content: z.string().max(200_000) });
 const answers = z.array(z.object({ label: z.string().max(200), value: z.string().max(2000) })).max(30);
 const occurrences = z.array(z.object({ start: z.number().int(), end: z.number().int() })).max(52);
+/** Minor units (cents) of an ISO 4217 currency (PAY-002). */
+const money = z.number().int().min(0).max(1_000_000_000);
+const currency = z.string().regex(/^[A-Z]{3}$/);
+/** PAY-005: what the booker paid; only set once the payment came in. */
+const paidPart = z.object({ amount: money, currency });
 
 /** Everything needed to describe a booking in an email, in the recipient's own settings. */
 const bookingView = z.object({
@@ -61,6 +66,7 @@ export const emailContent = z.discriminatedUnion("template", [
       occurrences: occurrences.optional(),
       /** Answers to booking questions, for the host (EVT-009). */
       answers: answers.optional(),
+      payment: paidPart.optional(),
     }),
   }),
   z.object({
@@ -74,6 +80,7 @@ export const emailContent = z.discriminatedUnion("template", [
       notes: z.string().max(5000).optional(),
       answers: answers.optional(),
       occurrences: occurrences.optional(),
+      payment: paidPart.optional(),
     }),
   }),
   z.object({
@@ -112,6 +119,8 @@ export const emailContent = z.discriminatedUnion("template", [
       handedOverTo: z.string().max(200).optional(),
       /** Set when the host asks the attendee to pick a new time. */
       rebookUrl: url.optional(),
+      /** PAY-004: a paid booking's refund as decided before the email was built; `refunded` 0 means none. */
+      refund: z.object({ amount: money, refunded: money, currency }).optional(),
     }),
   }),
 ]);

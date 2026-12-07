@@ -388,3 +388,58 @@ describe("updated bookings (BKG-016)", () => {
     expect(unfold(icsOf(byTo["ada@x.test"])!.content)).toContain("mailto:ada@x.test");
   });
 });
+
+describe("paid bookings (PAY-004, PAY-005)", () => {
+  const payment = (patch: Partial<NonNullable<BookingDetails["payment"]>> = {}): NonNullable<BookingDetails["payment"]> => ({
+    id: "p1",
+    amount: 5000,
+    currency: "EUR",
+    status: "paid",
+    refundedAmount: 0,
+    checkoutUrl: null,
+    holdUntil: new Date("2026-09-29T00:15:00Z"),
+    paidAt: new Date("2026-09-30T00:00:00Z"),
+    ...patch,
+  });
+  const paid = (p: NonNullable<BookingDetails["payment"]>, patch: Partial<BookingDetails["booking"]> = {}): BookingDetails => ({ ...details(patch), payment: p });
+
+  it("names what was paid to the booker and the host, not to guests", () => {
+    const emails = buildBookingEmails({ kind: "scheduled", details: paid(payment()), token: "T", rescheduled: false }, APP, NOW);
+    for (const e of emails) expect(emailContent.safeParse(e).success).toBe(true);
+    const [booker, guest, host] = emails.map((e) => (e.template === "booking-scheduled" ? e.props : null)!);
+    expect(booker.payment).toEqual({ amount: 5000, currency: "EUR" });
+    expect(host.payment).toEqual({ amount: 5000, currency: "EUR" });
+    expect(guest.payment).toBeUndefined();
+  });
+
+  it("names the payment on a request the host still has to confirm", () => {
+    const emails = buildBookingEmails({ kind: "requested", details: paid(payment(), { status: "pending" }), token: "T" }, APP, NOW);
+    const [booker, , host] = emails.map((e) => (e.template === "booking-requested" ? e.props : null)!);
+    expect(booker.payment).toEqual({ amount: 5000, currency: "EUR" });
+    expect(host.payment).toEqual({ amount: 5000, currency: "EUR" });
+  });
+
+  it("says nothing about money that never came in", () => {
+    for (const status of ["pending", "expired", "failed"] as const) {
+      const [booker] = buildBookingEmails({ kind: "scheduled", details: paid(payment({ status })), token: "T", rescheduled: false }, APP, NOW);
+      expect(booker.template === "booking-scheduled" && booker.props.payment).toBeUndefined();
+    }
+    const [cancelled] = buildBookingEmails({ kind: "cancelled", details: paid(payment({ status: "expired" }), { status: "cancelled", cancelledBy: "system" }) }, APP, NOW);
+    expect(cancelled.template === "booking-cancelled" && cancelled.props.refund).toBeUndefined();
+  });
+
+  it("tells the booker and the host what goes back on a cancellation, as decided", () => {
+    const full = paid(payment({ status: "refunded", refundedAmount: 5000 }), { status: "cancelled", cancelledBy: "host" });
+    const emails = buildBookingEmails({ kind: "cancelled", details: full }, APP, NOW);
+    for (const e of emails) expect(emailContent.safeParse(e).success).toBe(true);
+    const [booker, guest, host] = emails.map((e) => (e.template === "booking-cancelled" ? e.props : null)!);
+    expect(booker.refund).toEqual({ amount: 5000, refunded: 5000, currency: "EUR" });
+    expect(host.refund).toEqual({ amount: 5000, refunded: 5000, currency: "EUR" });
+    expect(guest.refund).toBeUndefined();
+
+    // A no-refund policy leaves the payment as paid with nothing refunded.
+    const none = paid(payment(), { status: "cancelled", cancelledBy: "attendee" });
+    const [noRefund] = buildBookingEmails({ kind: "cancelled", details: none }, APP, NOW);
+    expect(noRefund.template === "booking-cancelled" && noRefund.props.refund).toEqual({ amount: 5000, refunded: 0, currency: "EUR" });
+  });
+});

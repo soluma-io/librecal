@@ -683,5 +683,20 @@
     "file": "features/workflows/server/service.ts",
     "text": "Copy of {0}",
     "why": "stored name or developer error"
+  },
+  {
+    "file": "features/payments/server/service.ts",
+    "text": "CASE WHEN GREATEST({0}, {1}) >= {2} THEN 'refunded'::payment_status ELSE 'partially_refunded'::payment_status END",
+    "why": "SQL fragment, never shown"
+  },
+  {
+    "file": "features/payments/server/webhook.ts",
+    "text": "Payments are not configured",
+    "why": "response to the payment provider's webhook call, never shown to people"
+  },
+  {
+    "file": "features/payments/server/webhook.ts",
+    "text": "Invalid signature",
+    "why": "response to the payment provider's webhook call, never shown to people"
   }
 ]

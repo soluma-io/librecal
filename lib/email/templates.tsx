@@ -7,6 +7,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { matchLocale } from "@/lib/i18n/resolve";
 import { translator } from "@/lib/i18n/translator";
 import type { EmailContent } from "@/lib/jobs/queues";
+import { formatMoney } from "@/lib/payments/money";
 
 /**
  * Transactional email templates. Rendered by the worker from a template name + props, so job
@@ -110,7 +111,8 @@ function Answers({ answers }: { answers?: { label: string; value: string }[] }) 
 /** The booking facts every booking email lists. */
 type BookingSummary = Pick<BookingProps, "audience" | "title" | "start" | "end" | "timeZone" | "locale" | "hour12" | "hostName" | "attendeeName" | "attendeeEmail" | "location">;
 
-function BookingDetails({ props, t }: { t: T; props: BookingSummary }) {
+/** `payment`: what the booker paid (PAY-005), listed with the facts. */
+function BookingDetails({ props, t, payment }: { t: T; props: BookingSummary; payment?: { amount: number; currency: string } }) {
   const when = formatDateTimeRange(props.start, props.end, props);
   const other = props.audience === "attendee" ? props.hostName : `${props.attendeeName} (${props.attendeeEmail})`;
   return (
@@ -129,9 +131,22 @@ function BookingDetails({ props, t }: { t: T; props: BookingSummary }) {
             <strong>{t("label.where")}</strong> {props.location}
           </>
         ) : null}
+        {payment ? (
+          <>
+            <br />
+            <strong>{t("label.paid")}</strong> {formatMoney(payment.amount, payment.currency, props.locale)}
+          </>
+        ) : null}
       </Text>
     </>
   );
+}
+
+/** PAY-004: what goes back to the booker of a cancelled paid booking. */
+function refundLine(refund: { refunded: number; currency: string }, audience: "attendee" | "host", locale: string, t: T): string {
+  const amount = formatMoney(refund.refunded, refund.currency, locale);
+  if (audience === "host") return refund.refunded > 0 ? t("cancelled.refundHost", { amount }) : t("cancelled.noRefundHost");
+  return refund.refunded > 0 ? t("cancelled.refund", { amount }) : t("cancelled.noRefund");
 }
 
 function build(input: EmailTemplateInput, b: EmailBranding, locale: Locale): { subject: string; element: ReactElement; calendar?: CalendarPart } {
@@ -189,7 +204,7 @@ function build(input: EmailTemplateInput, b: EmailBranding, locale: Locale): { s
         calendar: p.ics,
         element: (
           <Layout branding={b} locale={locale} preview={subject} heading={heading} footer={BOOKING_FOOTER}>
-            <BookingDetails t={t} props={p} />
+            <BookingDetails t={t} props={p} payment={p.payment} />
             <Occurrences t={t} props={p} />
             <Answers answers={p.answers} />
             {p.notes ? <Text style={styles.text}>{t("common.notes", { notes: p.notes })}</Text> : <></>}
@@ -212,6 +227,7 @@ function build(input: EmailTemplateInput, b: EmailBranding, locale: Locale): { s
           <Layout branding={b} locale={locale} preview={subject} heading={t("cancelled.heading")} footer={BOOKING_FOOTER}>
             <BookingDetails t={t} props={p} />
             <Text style={styles.text}>{p.handedOverTo ? t("reassigned.handedOverTo", { name: p.handedOverTo }) : p.reason ? t("cancelled.byWithReason", { by, reason: p.reason }) : t("cancelled.by", { by })}</Text>
+            {p.refund ? <Text style={styles.text}>{refundLine(p.refund, p.audience, p.locale, t)}</Text> : <></>}
             {p.rebookUrl ? (
               <Button href={p.rebookUrl} style={button}>
                 {t("cancelled.cta")}
@@ -231,7 +247,7 @@ function build(input: EmailTemplateInput, b: EmailBranding, locale: Locale): { s
         subject,
         element: (
           <Layout branding={b} locale={locale} preview={subject} heading={host ? t("requested.headingHost") : t("requested.headingAttendee")} footer={BOOKING_FOOTER}>
-            <BookingDetails t={t} props={p} />
+            <BookingDetails t={t} props={p} payment={p.payment} />
             <Occurrences t={t} props={p} />
             <Answers answers={p.answers} />
             {p.notes ? <Text style={styles.text}>{t("common.notes", { notes: p.notes })}</Text> : <></>}
