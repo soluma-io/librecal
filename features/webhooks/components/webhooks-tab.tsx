@@ -6,18 +6,18 @@ import { ConfigSection } from "@/components/config-page";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { type DeliveryFacts, timeAgo, webhookHealth } from "../overview";
-import type { AdminWebhook } from "./admin-calls";
+import type { WebhookSummary } from "./admin-calls";
 import { ScopeFilter, type ScopeFilterOption } from "./scope-filter";
 import {
   countByKind,
   filterText,
   matchesFilter,
   SCOPE_KINDS,
-  type ScopeFilter as Filter,
-  scopeFilterParam,
-  type ScopeNames,
+  scopeId,
   type ScopeT,
   scopeText,
+  scopeToken,
+  type WebhookFilter as Filter,
   webhooksHref,
   type WebhookScopeKind,
 } from "./webhook-scope";
@@ -39,14 +39,12 @@ const shortUrl = (url: string) => url.replace(/^https?:\/\//, "");
 export async function WebhooksTab({
   hooks,
   latest,
-  names,
   filter,
   query,
   now,
 }: {
-  hooks: readonly AdminWebhook[];
+  hooks: readonly WebhookSummary[];
   latest: Readonly<Record<string, DeliveryFacts[]>>;
-  names: ScopeNames;
   filter: Filter | null;
   query?: string;
   now: number;
@@ -62,9 +60,7 @@ export async function WebhooksTab({
   const shown = hooks.filter(
     (h) =>
       matchesFilter(h.scope, filter) &&
-      (!needle ||
-        h.url.toLowerCase().includes(needle) ||
-        scopeText(h.scope, names, scopeT).toLowerCase().includes(needle)),
+      (!needle || h.url.toLowerCase().includes(needle) || scopeText(h.scope, scopeT).toLowerCase().includes(needle)),
   );
   const withQuery = (f: Filter | null) => {
     const href = webhooksHref(f);
@@ -73,10 +69,12 @@ export async function WebhooksTab({
 
   const targetsOf = (kind: Exclude<WebhookScopeKind, "organization">): ScopeFilterOption[] => {
     const seen = new Map<string, string>();
-    for (const h of hooks)
-      if (h.scope.kind === kind && !seen.has(h.scope.id)) seen.set(h.scope.id, scopeText(h.scope, names, scopeT));
+    for (const h of hooks) {
+      const id = scopeId(h.scope);
+      if (h.scope.kind === kind && id && !seen.has(id)) seen.set(id, scopeText(h.scope, scopeT));
+    }
     return [...seen]
-      .map(([id, label]) => ({ value: scopeFilterParam({ kind, id }), label }))
+      .map(([id, label]) => ({ value: scopeToken({ kind, id }), label }))
       .sort((a, b) => a.label.localeCompare(b.label));
   };
 
@@ -91,7 +89,12 @@ export async function WebhooksTab({
     ...(filter?.id
       ? [
           {
-            label: filterText(filter, names, scopeT, kinds),
+            label: filterText(
+              filter,
+              hooks.map((h) => h.scope),
+              scopeT,
+              kinds,
+            ),
             count: shown.length,
             href: withQuery(filter),
             current: true,
@@ -106,11 +109,11 @@ export async function WebhooksTab({
         label={t("searchLabel")}
         placeholder={t("searchPlaceholder")}
         defaultValue={query}
-        hidden={{ scope: filter ? scopeFilterParam(filter) : undefined }}
+        hidden={{ scope: filter ? scopeToken(filter) : undefined }}
       >
         <ScopeFilter
-          value={filter ? scopeFilterParam(filter) : ""}
-          kinds={SCOPE_KINDS.map((k) => ({ value: scopeFilterParam({ kind: k }), label: kinds[k] }))}
+          value={filter ? scopeToken(filter) : ""}
+          kinds={SCOPE_KINDS.map((k) => ({ value: scopeToken({ kind: k }), label: kinds[k] }))}
           targets={[
             { heading: kinds.team, options: targetsOf("team") },
             { heading: kinds.person, options: targetsOf("person") },
@@ -135,7 +138,7 @@ export async function WebhooksTab({
           const deliveries = latest[hook.id] ?? [];
           const health = webhookHealth(hook.active, deliveries);
           const tried = deliveries.find((d) => d.status !== "pending" || d.attempts > 0);
-          const scope = scopeText(hook.scope, names, scopeT);
+          const scope = scopeText(hook.scope, scopeT);
           return (
             <ConfigTableRow
               key={hook.id}

@@ -37,14 +37,13 @@ import { useServerText } from "@/lib/i18n/server-text-client";
 import { ShownOnceSecret } from "@/features/apps/components/shown-once-secret";
 import type { SubscribableTrigger } from "../payload";
 import {
-  type AdminWebhookState,
-  createAdminWebhookAction,
-  deleteAdminWebhookAction,
-  pingAdminWebhookAction,
-  rollAdminWebhookSecretAction,
-  saveAdminWebhookAction,
+  deleteWebhookAction,
+  pingWebhookAction,
+  rollSecretAction,
+  saveWebhookAction,
+  type WebhookActionState,
 } from "./admin-actions";
-import type { ScopeChoices } from "./admin-calls";
+import type { WebhookScopeChoices } from "./admin-calls";
 import {
   ALL,
   DEFAULT_TRIGGERS,
@@ -56,17 +55,30 @@ import {
   triggersFromRows,
 } from "./filter-rows";
 import { type TriggerT, triggerNames } from "./trigger-text";
-import { scopeFromFields, SCOPE_KINDS, type WebhookScopeKind } from "./webhook-scope";
+import {
+  SCOPE_KINDS,
+  scopeId,
+  scopeToken,
+  targetFromFields,
+  type WebhookScopeInfo,
+  type WebhookScopeKind,
+} from "./webhook-scope";
 
 const LIST_HREF = "/admin/integrations";
 const URL_EXAMPLE = "https://example.com/hooks/librecal";
-const idle: AdminWebhookState = { status: "idle" };
+const idle: WebhookActionState = { status: "idle" };
 const shortUrl = (url: string) => url.replace(/^https?:\/\//, "");
 
-export type WebhookPageHook = { id: string; url: string; triggers: readonly string[]; active: boolean; scope: string };
+export type WebhookPageHook = {
+  id: string;
+  url: string;
+  triggers: readonly string[];
+  active: boolean;
+  scope: WebhookScopeInfo;
+};
 
 /** A message under the fields, in the page's language; errors in the danger colour. */
-function Note({ state, success }: { state: AdminWebhookState; success?: string }) {
+function Note({ state, success }: { state: WebhookActionState; success?: string }) {
   const serverText = useServerText();
   if (state.status === "error" && state.message) {
     return (
@@ -183,7 +195,7 @@ function FilterRows({
   );
 }
 
-/** The Scope field of a new webhook: what it covers, then which team, person or event type. Nothing is picked at first. */
+/** The Scope field: what the webhook covers, then which team, person or event type. A new webhook has nothing picked. */
 function ScopeFields({
   choices,
   kind,
@@ -192,7 +204,7 @@ function ScopeFields({
   onTarget,
   error,
 }: {
-  choices: ScopeChoices;
+  choices: WebhookScopeChoices;
   kind: WebhookScopeKind | "";
   target: string;
   onKind: (kind: WebhookScopeKind) => void;
@@ -208,7 +220,9 @@ function ScopeFields({
         : kind === "eventType"
           ? choices.eventTypes.map((x) => ({
               value: x.id,
-              label: t("eventTypeOption", { title: x.title, owner: x.owner }),
+              label: x.teamName
+                ? t("eventTypeTeamOption", { title: x.title, team: x.teamName })
+                : t("eventTypeOption", { title: x.title, owner: x.ownerName }),
             }))
           : [];
   return (
@@ -254,7 +268,7 @@ function ScopeFields({
 /** Rolls the signing secret (after a confirm) and shows the new one once. */
 function RollSecret({ id }: { id: string }) {
   const t = useTranslations("integrations.webhook");
-  const [state, roll, rolling] = useActionState<AdminWebhookState>(rollAdminWebhookSecretAction.bind(null, id), idle);
+  const [state, roll, rolling] = useActionState<WebhookActionState>(rollSecretAction.bind(null, id), idle);
   const [, start] = useTransition();
   if (state.status === "success" && state.secret) {
     return <ShownOnceSecret id="webhook-secret" label={t("secretLabel")} secret={state.secret} hint={t("rolled")} />;
@@ -297,7 +311,7 @@ function RollSecret({ id }: { id: string }) {
 /** Send test: queues a test event to the address; its result shows in the log after a reload. */
 function SendTest({ id }: { id: string }) {
   const t = useTranslations("integrations.webhook");
-  const [state, ping, pinging] = useActionState<AdminWebhookState>(pingAdminWebhookAction.bind(null, id), idle);
+  const [state, ping, pinging] = useActionState<WebhookActionState>(pingWebhookAction.bind(null, id), idle);
   const [, start] = useTransition();
   return (
     <div className="flex flex-col items-start gap-2">
@@ -320,7 +334,7 @@ function SendTest({ id }: { id: string }) {
 function DeleteWebhook({ id, url }: { id: string; url: string }) {
   const t = useTranslations("integrations.webhook");
   const router = useRouter();
-  const [state, setState] = useState<AdminWebhookState>(idle);
+  const [failed, setFailed] = useState(false);
   const [pending, start] = useTransition();
   return (
     <DangerZone description={t("deleteDescription")}>
@@ -348,9 +362,12 @@ function DeleteWebhook({ id, url }: { id: string; url: string }) {
               className="h-8 rounded-md"
               onClick={() =>
                 start(async () => {
-                  const result = await deleteAdminWebhookAction(id);
-                  if (result.status === "success") router.replace(LIST_HREF);
-                  else setState(result);
+                  try {
+                    await deleteWebhookAction(id);
+                    router.replace(LIST_HREF);
+                  } catch {
+                    setFailed(true);
+                  }
                 })
               }
             >
@@ -359,9 +376,11 @@ function DeleteWebhook({ id, url }: { id: string; url: string }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <div className="mt-2">
-        <Note state={state} />
-      </div>
+      {failed && (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {t("deleteFailed")}
+        </p>
+      )}
     </DangerZone>
   );
 }
@@ -369,9 +388,9 @@ function DeleteWebhook({ id, url }: { id: string; url: string }) {
 /**
  * A webhook's own page, or a new one (rule 14): the path
  * Administration / Integrations / <address or New>, the title centred, Cancel and Save top right.
- * Sections: Endpoint URL, Scope (a new webhook picks one; nothing is preselected, so Save waits
- * for it), Filters as rows, Active (on), Signing secret, then for a saved webhook its deliveries
- * and the Danger zone. A new webhook's signing secret is shown once, after Save.
+ * Sections: Endpoint URL, Scope (nothing is preselected for a new webhook, so Save waits for
+ * one), Filters as rows, Active (on), Signing secret, then for a saved webhook its deliveries and
+ * the Danger zone. A new webhook's signing secret is shown once, after Save.
  */
 export function WebhookPage({
   hook,
@@ -380,8 +399,8 @@ export function WebhookPage({
   deliveries,
 }: {
   hook: WebhookPageHook | null;
-  /** What the Scope field offers; a saved webhook keeps its scope. */
-  choices?: ScopeChoices;
+  /** What the Scope field offers. */
+  choices: WebhookScopeChoices;
   allowPrivate: boolean;
   /** The saved webhook's delivery log, drawn by the server. */
   deliveries?: ReactNode;
@@ -389,19 +408,26 @@ export function WebhookPage({
   const t = useTranslations("integrations");
   const w = useTranslations("integrations.webhook");
   const serverText = useServerText();
-  const action = hook ? saveAdminWebhookAction.bind(null, hook.id) : createAdminWebhookAction;
-  const [state, submit, saving] = useActionState<AdminWebhookState, FormData>(action, idle);
-  const [url, setUrl] = useState("");
-  const [kind, setKind] = useState<WebhookScopeKind | "">("");
-  const [target, setTarget] = useState("");
+  const [state, submit, saving] = useActionState<WebhookActionState, FormData>(
+    saveWebhookAction.bind(null, hook?.id ?? null),
+    idle,
+  );
+  const [url, setUrl] = useState(hook?.url ?? "");
+  const [kind, setKind] = useState<WebhookScopeKind | "">(hook?.scope.kind ?? "");
+  const [target, setTarget] = useState(hook ? (scopeId(hook.scope) ?? "") : "");
   const [rows, setRows] = useState<FilterRow[]>(() => rowsFromTriggers(hook ? hook.triggers : DEFAULT_TRIGGERS));
   const [active, setActive] = useState(hook ? hook.active : true);
 
   const triggers = triggersFromRows(rows);
-  const scope = scopeFromFields(kind, target);
-  const sameTriggers = hook && triggers.join() === triggersFromRows(rowsFromTriggers(hook.triggers)).join();
-  const dirty = !hook || !sameTriggers || active !== hook.active;
-  const valid = triggers.length > 0 && (hook ? true : url.trim() !== "" && scope !== null);
+  const scope = targetFromFields(kind, target);
+  const token = scope ? scopeToken(scope) : "";
+  const dirty =
+    !hook ||
+    url.trim() !== hook.url ||
+    token !== scopeToken(targetFromFields(hook.scope.kind, scopeId(hook.scope))!) ||
+    triggers.join() !== triggersFromRows(rowsFromTriggers(hook.triggers)).join() ||
+    active !== hook.active;
+  const valid = triggers.length > 0 && url.trim() !== "" && scope !== null;
   const created = !hook && state.status === "success" && state.id ? { id: state.id, secret: state.secret } : null;
   const errors = state.fieldErrors ?? {};
 
@@ -446,53 +472,42 @@ export function WebhookPage({
           {triggers.map((tr) => (
             <input key={tr} type="hidden" name="triggers" value={tr} />
           ))}
-          {active && <input type="hidden" name="active" value="on" />}
+          <input type="hidden" name="active" value={active ? "true" : "false"} />
+          <input type="hidden" name="scope" value={token} />
           <ConfigSection id="endpoint-heading" title={w("endpointTitle")} description={w("endpointDescription")}>
-            {hook ? (
-              <ReadOnlySetting id="webhook-url" label={w("endpointLabel")} value={hook.url} hint={w("endpointFixed")} />
-            ) : (
-              <ConfigField
-                name="webhook-url"
-                label={w("endpointLabel")}
-                hint={allowPrivate ? w("hintPrivate") : w("hintPublic")}
-                error={serverText(errors.url)}
-              >
-                <Input
-                  id="webhook-url"
-                  name="url"
-                  type="url"
-                  inputMode="url"
-                  placeholder={URL_EXAMPLE}
-                  maxLength={2048}
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  aria-invalid={errors.url ? true : undefined}
-                  aria-describedby={errors.url ? "webhook-url-error" : "webhook-url-hint"}
-                  className={CONFIG_FIELD_CLASS}
-                />
-              </ConfigField>
-            )}
+            <ConfigField
+              name="webhook-url"
+              label={w("endpointLabel")}
+              hint={allowPrivate ? w("hintPrivate") : w("hintPublic")}
+              error={serverText(errors.url)}
+            >
+              <Input
+                id="webhook-url"
+                name="url"
+                type="url"
+                inputMode="url"
+                placeholder={URL_EXAMPLE}
+                maxLength={2048}
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                aria-invalid={errors.url ? true : undefined}
+                aria-describedby={errors.url ? "webhook-url-error" : "webhook-url-hint"}
+                className={CONFIG_FIELD_CLASS}
+              />
+            </ConfigField>
           </ConfigSection>
           <ConfigSection id="scope-heading" title={w("scopeTitle")} description={w("scopeDescription")}>
-            {hook ? (
-              <ReadOnlySetting id="webhook-scope" label={w("scopeLabel")} value={hook.scope} hint={w("scopeFixed")} />
-            ) : (
-              <>
-                <input type="hidden" name="scopeKind" value={kind} />
-                <input type="hidden" name="scopeTarget" value={kind === "organization" ? "" : target} />
-                <ScopeFields
-                  choices={choices ?? { teams: [], people: [], eventTypes: [] }}
-                  kind={kind}
-                  target={target}
-                  onKind={(next) => {
-                    setKind(next);
-                    setTarget("");
-                  }}
-                  onTarget={setTarget}
-                  error={serverText(errors.scope)}
-                />
-              </>
-            )}
+            <ScopeFields
+              choices={choices}
+              kind={kind}
+              target={target}
+              onKind={(next) => {
+                setKind(next);
+                setTarget("");
+              }}
+              onTarget={setTarget}
+              error={serverText(errors.scope)}
+            />
           </ConfigSection>
           <ConfigSection id="filters-heading" title={w("filtersTitle")} description={w("filtersDescription")}>
             <FilterRows

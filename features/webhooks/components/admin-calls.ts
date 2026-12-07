@@ -1,12 +1,13 @@
 import "server-only";
-import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import { asc, eq, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { eventType, team, user, webhook, webhookDelivery } from "@/db/schema";
+import { isAdmin, type TeamActor } from "@/features/teams/server/actor";
 import type { Cipher } from "@/lib/crypto/encryption";
 import { newId } from "@/lib/ids";
 import type { DeliveryFacts } from "../overview";
-import { buildEnvelope, type SubscribableTrigger } from "../payload";
-import { emitPing } from "../server/emit";
+import { buildEnvelope } from "../payload";
+import { emitPing, type EmitDeps } from "../server/emit";
 import { HEALTH_WINDOW } from "../server/overview";
 import {
   deleteIn,
@@ -15,54 +16,123 @@ import {
   resetDeliveryIn,
   rollSecretIn,
   sealSecret,
-  updateIn,
-  type WebhookPatch,
   type WebhookScope,
 } from "../server/scoped";
-import { createWebhook, MAX_WEBHOOKS_PER_USER, WebhookError } from "../server/service";
+import { MAX_WEBHOOKS_PER_USER, WebhookError } from "../server/service";
 import { MAX_WEBHOOKS_PER_TEAM } from "../server/team-service";
-import { type ScopeNames, scopeOfRow, type WebhookScopeRef } from "./webhook-scope";
+import { matchesFilter, type WebhookFilter, type WebhookScopeInfo, type WebhookTarget } from "./webhook-scope";
 
 /**
- * Every server call of Administration > Integrations > Webhooks, in one place. The pages and
- * actions use only these. The callers check that the person is an admin. Each function maps a
- * webhook of any scope onto the webhook services; when the services take the scope themselves,
- * these become one-line calls.
+ * Every server call of Administration > Integrations > Webhooks, in one place, under the names and
+ * shapes of the webhook services' admin API (`adminWebhookOverview`, `adminGetWebhook`, ...). Until
+ * those services take a webhook's scope themselves, this module does it on top of the per-owner
+ * and per-team ones; then each export here becomes a re-export.
  */
 
-export type AdminWebhook = {
+export type { WebhookFilter, WebhookScopeInfo, WebhookScopeKind, WebhookTarget } from "./webhook-scope";
+
+/** One list row. */
+export type WebhookSummary = {
   id: string;
   url: string;
+  eventTypeId: string | null;
+  eventTypeTitle: string | null;
   triggers: string[];
   active: boolean;
-  scope: WebhookScopeRef;
+  payloadVersion: number;
+  hasHeaders: boolean;
+  payloadTemplate: string | null;
   createdAt: Date;
+  scope: WebhookScopeInfo;
 };
+export type AdminWebhook = WebhookSummary & { headerNames: string[] };
+export type DeliverySummary = Awaited<ReturnType<typeof listDeliveriesIn>>[number];
+/** What the list needs of the overview: the rows and each row's latest deliveries. */
+export type WebhookOverview = { webhooks: WebhookSummary[]; latestByWebhook: Record<string, DeliveryFacts[]> };
+export type WebhookScopeChoices = {
+  teams: { id: string; name: string }[];
+  people: { id: string; name: string; email: string }[];
+  eventTypes: { id: string; title: string; teamId: string | null; teamName: string | null; ownerName: string }[];
+};
+export type AdminWebhookInput = {
+  url: string;
+  triggers: string[];
+  scope: WebhookTarget;
+  active?: boolean;
+  headers?: Record<string, string> | null;
+  payloadTemplate?: string | null;
+};
+
+/** An actor that is not an admin (or an admin through an app). */
+export class ForbiddenError extends Error {
+  constructor() {
+    super("FORBIDDEN");
+    this.name = "ForbiddenError";
+  }
+}
+function mustBeAdmin(actor: TeamActor) {
+  if (!isAdmin(actor)) throw new ForbiddenError();
+}
 
 const columns = {
   id: webhook.id,
   url: webhook.url,
+  eventTypeId: webhook.eventTypeId,
   triggers: webhook.triggers,
   active: webhook.active,
+  payloadVersion: webhook.payloadVersion,
+  hasHeaders: isNotNull(webhook.customHeadersSealed).mapWith(Boolean),
+  payloadTemplate: webhook.payloadTemplate,
+  createdAt: webhook.createdAt,
   instanceWide: webhook.instanceWide,
   teamId: webhook.teamId,
-  eventTypeId: webhook.eventTypeId,
   ownerUserId: webhook.ownerUserId,
-  createdAt: webhook.createdAt,
+};
+type Row = Omit<WebhookSummary, "eventTypeTitle" | "scope"> & {
+  instanceWide: boolean;
+  teamId: string | null;
+  ownerUserId: string;
 };
 
-type Row = Pick<typeof webhook.$inferSelect, keyof typeof columns>;
-const toWebhook = (r: Row): AdminWebhook => ({
-  id: r.id,
-  url: r.url,
-  triggers: r.triggers,
-  active: r.active,
-  scope: scopeOfRow(r),
-  createdAt: r.createdAt,
-});
+/** The rows with their scopes named: team names, people's names, event type titles. */
+async function summaries(db: Database, rows: Row[]): Promise<WebhookSummary[]> {
+  const ids = (pick: (r: Row) => string | null) => [...new Set(rows.map(pick).filter((x): x is string => !!x))];
+  const teamIds = ids((r) => (r.instanceWide ? null : r.teamId));
+  const personIds = ids((r) => (r.instanceWide || r.teamId || r.eventTypeId ? null : r.ownerUserId));
+  const eventTypeIds = ids((r) => r.eventTypeId);
+  const [teams, people, eventTypes] = await Promise.all([
+    teamIds.length ? db.select({ id: team.id, name: team.name }).from(team).where(inArray(team.id, teamIds)) : [],
+    personIds.length ? db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, personIds)) : [],
+    eventTypeIds.length
+      ? db
+          .select({ id: eventType.id, title: eventType.title, teamId: eventType.teamId })
+          .from(eventType)
+          .where(inArray(eventType.id, eventTypeIds))
+      : [],
+  ]);
+  const teamName = new Map(teams.map((t) => [t.id, t.name]));
+  const personName = new Map(people.map((p) => [p.id, p.name]));
+  const eventTypeOf = new Map(eventTypes.map((e) => [e.id, e]));
+  return rows.map(({ instanceWide, teamId, ownerUserId, ...r }) => {
+    const et = r.eventTypeId ? eventTypeOf.get(r.eventTypeId) : undefined;
+    const scope: WebhookScopeInfo = instanceWide
+      ? { kind: "organization" }
+      : teamId
+        ? { kind: "team", teamId, teamName: teamName.get(teamId) ?? teamId }
+        : r.eventTypeId
+          ? {
+              kind: "eventType",
+              eventTypeId: r.eventTypeId,
+              title: et?.title ?? r.eventTypeId,
+              teamId: et?.teamId ?? null,
+            }
+          : { kind: "person", userId: ownerUserId, name: personName.get(ownerUserId) ?? ownerUserId };
+    return { ...r, eventTypeTitle: et?.title ?? null, scope };
+  });
+}
 
-/** The services' own scope for a row: a team's, or its owner's (person, event type, organization). */
-const serviceScope = (r: Pick<Row, "teamId" | "ownerUserId">): WebhookScope =>
+/** The per-owner / per-team scope the existing services take for a row. */
+const serviceScope = (r: { teamId: string | null; ownerUserId: string }): WebhookScope =>
   r.teamId ? { kind: "team", teamId: r.teamId } : { kind: "user", userId: r.ownerUserId };
 
 async function rowOf(db: Database, id: string): Promise<Row> {
@@ -71,19 +141,8 @@ async function rowOf(db: Database, id: string): Promise<Row> {
   return row;
 }
 
-/** Every webhook on the server, oldest first. */
-export async function listAllWebhooks(db: Database): Promise<AdminWebhook[]> {
-  const rows = await db.select(columns).from(webhook).orderBy(asc(webhook.createdAt), asc(webhook.id));
-  return rows.map(toWebhook);
-}
-
-export async function findWebhook(db: Database, id: string): Promise<AdminWebhook | null> {
-  const [row] = await db.select(columns).from(webhook).where(eq(webhook.id, id));
-  return row ? toWebhook(row) : null;
-}
-
 /** Each webhook's latest deliveries, newest first (for its status and last delivery). */
-export async function latestDeliveries(db: Database, ids: readonly string[]): Promise<Record<string, DeliveryFacts[]>> {
+async function latestPerWebhook(db: Database, ids: readonly string[]): Promise<Record<string, DeliveryFacts[]>> {
   if (ids.length === 0) return {};
   const ranked = db
     .select({
@@ -110,20 +169,53 @@ export async function latestDeliveries(db: Database, ids: readonly string[]): Pr
   return out;
 }
 
-/** A webhook's latest deliveries for its page. */
-export async function webhookDeliveries(db: Database, id: string, limit = 50) {
-  const row = await rowOf(db, id);
-  return listDeliveriesIn(db, serviceScope(row), id, limit);
+/** The list: every webhook under `filter` (null: all), oldest first, with each one's latest deliveries. */
+export async function adminWebhookOverview(
+  db: Database,
+  actor: TeamActor,
+  filter: WebhookFilter | null,
+  _now: number,
+): Promise<WebhookOverview> {
+  mustBeAdmin(actor);
+  const rows = await db.select(columns).from(webhook).orderBy(asc(webhook.createdAt), asc(webhook.id));
+  const webhooks = (await summaries(db, rows)).filter((w) => matchesFilter(w.scope, filter));
+  return {
+    webhooks,
+    latestByWebhook: await latestPerWebhook(
+      db,
+      webhooks.map((w) => w.id),
+    ),
+  };
 }
 
-export type ScopeChoices = {
-  teams: { id: string; name: string }[];
-  people: { id: string; name: string; email: string }[];
-  eventTypes: { id: string; title: string; owner: string }[];
-};
+/** One webhook for its page; null when the id is unknown. */
+export async function adminGetWebhook(
+  db: Database,
+  _cipher: Cipher,
+  actor: TeamActor,
+  id: string,
+): Promise<AdminWebhook | null> {
+  mustBeAdmin(actor);
+  const [row] = await db.select(columns).from(webhook).where(eq(webhook.id, id));
+  if (!row) return null;
+  const [summary] = await summaries(db, [row]);
+  return { ...summary!, headerNames: [] };
+}
 
-/** What the Scope field offers: every team, every active account, every personal event type (with its host). */
-export async function scopeChoices(db: Database): Promise<ScopeChoices> {
+/** The delivery log of one webhook, newest first (default 20, at most 100). */
+export async function adminListDeliveries(
+  db: Database,
+  actor: TeamActor,
+  webhookId: string,
+  limit = 20,
+): Promise<DeliverySummary[]> {
+  mustBeAdmin(actor);
+  return listDeliveriesIn(db, serviceScope(await rowOf(db, webhookId)), webhookId, limit);
+}
+
+/** What the Scope field offers: every team, every active person, every event type (with its team). */
+export async function webhookScopeChoices(db: Database, actor: TeamActor): Promise<WebhookScopeChoices> {
+  mustBeAdmin(actor);
   const [teams, people, eventTypes] = await Promise.all([
     db.select({ id: team.id, name: team.name }).from(team).orderBy(asc(team.name)),
     db
@@ -132,124 +224,117 @@ export async function scopeChoices(db: Database): Promise<ScopeChoices> {
       .where(isNull(user.disabledAt))
       .orderBy(asc(user.name)),
     db
-      .select({ id: eventType.id, title: eventType.title, owner: user.name })
+      .select({
+        id: eventType.id,
+        title: eventType.title,
+        teamId: eventType.teamId,
+        teamName: team.name,
+        ownerName: user.name,
+      })
       .from(eventType)
       .innerJoin(user, eq(user.id, eventType.ownerUserId))
-      .where(isNull(eventType.teamId))
-      .orderBy(asc(user.name), asc(eventType.title)),
+      .leftJoin(team, eq(team.id, eventType.teamId))
+      .orderBy(asc(eventType.title)),
   ]);
   return { teams, people, eventTypes };
 }
 
-/** The names the Scope column shows, for the targets of `refs`. */
-export async function scopeNames(db: Database, refs: readonly WebhookScopeRef[]): Promise<ScopeNames> {
-  const ids = (kind: WebhookScopeRef["kind"]) => [
-    ...new Set(refs.flatMap((r) => (r.kind === kind && r.kind !== "organization" ? [r.id] : []))),
-  ];
-  const [teamIds, personIds, eventTypeIds] = [ids("team"), ids("person"), ids("eventType")];
-  const [teams, people, eventTypes] = await Promise.all([
-    teamIds.length ? db.select({ id: team.id, name: team.name }).from(team).where(inArray(team.id, teamIds)) : [],
-    personIds.length ? db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, personIds)) : [],
-    eventTypeIds.length
-      ? db
-          .select({ id: eventType.id, name: eventType.title })
-          .from(eventType)
-          .where(inArray(eventType.id, eventTypeIds))
-      : [],
-  ]);
-  const byId = (rows: { id: string; name: string }[]) => Object.fromEntries(rows.map((r) => [r.id, r.name]));
-  return { teams: byId(teams), people: byId(people), eventTypes: byId(eventTypes) };
+/** The scope columns of a target: an event type's or a person's webhook is owned by them, the rest by the admin. */
+async function scopeColumns(db: Database, actorId: string, scope: WebhookTarget) {
+  const none = { instanceWide: false, teamId: null, eventTypeId: null };
+  switch (scope.kind) {
+    case "organization":
+      return { ...none, instanceWide: true, ownerUserId: actorId };
+    case "team":
+      if (!(await db.$count(team, eq(team.id, scope.teamId)))) throw new WebhookError("NOT_FOUND");
+      return { ...none, teamId: scope.teamId, ownerUserId: actorId };
+    case "person":
+      if (!(await db.$count(user, eq(user.id, scope.userId)))) throw new WebhookError("NOT_FOUND");
+      return { ...none, ownerUserId: scope.userId };
+    case "eventType": {
+      const [et] = await db
+        .select({ ownerUserId: eventType.ownerUserId })
+        .from(eventType)
+        .where(eq(eventType.id, scope.eventTypeId));
+      if (!et) throw new WebhookError("EVENT_TYPE_NOT_FOUND");
+      return { ...none, eventTypeId: scope.eventTypeId, ownerUserId: et.ownerUserId };
+    }
+  }
 }
 
-export type NewWebhook = { scope: WebhookScopeRef; url: string; triggers: SubscribableTrigger[]; active: boolean };
-
-/** Makes a webhook of any scope; its signing secret is returned once. `adminId` owns an organization or team webhook. */
-export async function createAdminWebhook(
+export async function adminCreateWebhook(
   db: Database,
   cipher: Cipher,
-  adminId: string,
-  input: NewWebhook,
+  actor: TeamActor,
+  input: AdminWebhookInput,
 ): Promise<{ id: string; secret: string }> {
-  const { scope } = input;
-  let made: { id: string; secret: string };
-  if (scope.kind === "person") {
-    made = await createWebhook(db, cipher, scope.id, { url: input.url, eventTypeId: null, triggers: input.triggers });
-  } else if (scope.kind === "eventType") {
-    const [et] = await db
-      .select({ ownerUserId: eventType.ownerUserId })
-      .from(eventType)
-      .where(and(eq(eventType.id, scope.id), isNull(eventType.teamId)));
-    if (!et) throw new WebhookError("EVENT_TYPE_NOT_FOUND");
-    made = await createWebhook(db, cipher, et.ownerUserId, {
-      url: input.url,
-      eventTypeId: scope.id,
-      triggers: input.triggers,
-    });
-  } else {
-    const where = scope.kind === "team" ? eq(webhook.teamId, scope.id) : eq(webhook.instanceWide, true);
-    if ((await db.$count(webhook, where)) >= (scope.kind === "team" ? MAX_WEBHOOKS_PER_TEAM : MAX_WEBHOOKS_PER_USER))
-      throw new WebhookError("LIMIT_REACHED");
-    const id = newId();
-    const secret = generateWebhookSecret();
-    await db.insert(webhook).values({
-      id,
-      ownerUserId: adminId,
-      teamId: scope.kind === "team" ? scope.id : null,
-      instanceWide: scope.kind === "organization",
-      url: input.url,
-      encryptedSecret: sealSecret(cipher, id, secret),
-      triggers: [...input.triggers],
-    });
-    made = { id, secret };
-  }
-  if (!input.active)
-    await updateIn(
-      db,
-      scope.kind === "team" ? { kind: "team", teamId: scope.id } : serviceScope(await rowOf(db, made.id)),
-      made.id,
-      { active: false },
-    );
-  return made;
+  mustBeAdmin(actor);
+  const scope = await scopeColumns(db, actor.id, input.scope);
+  const same = scope.instanceWide
+    ? eq(webhook.instanceWide, true)
+    : scope.teamId
+      ? eq(webhook.teamId, scope.teamId)
+      : eq(webhook.ownerUserId, scope.ownerUserId);
+  if ((await db.$count(webhook, same)) >= (scope.teamId ? MAX_WEBHOOKS_PER_TEAM : MAX_WEBHOOKS_PER_USER))
+    throw new WebhookError("LIMIT_REACHED");
+  const id = newId();
+  const secret = generateWebhookSecret();
+  await db.insert(webhook).values({
+    id,
+    ...scope,
+    url: input.url,
+    encryptedSecret: sealSecret(cipher, id, secret),
+    triggers: [...input.triggers],
+    active: input.active ?? true,
+  });
+  return { id, secret };
 }
 
-export async function updateAdminWebhook(db: Database, id: string, patch: WebhookPatch): Promise<void> {
-  await updateIn(db, serviceScope(await rowOf(db, id)), id, patch);
+/** Only the keys sent change. */
+export async function adminUpdateWebhook(
+  db: Database,
+  _cipher: Cipher,
+  actor: TeamActor,
+  id: string,
+  patch: Partial<AdminWebhookInput>,
+): Promise<void> {
+  mustBeAdmin(actor);
+  await rowOf(db, id);
+  await db
+    .update(webhook)
+    .set({
+      ...(patch.scope ? await scopeColumns(db, actor.id, patch.scope) : {}),
+      ...(patch.url !== undefined ? { url: patch.url } : {}),
+      ...(patch.triggers !== undefined ? { triggers: [...patch.triggers] } : {}),
+      ...(patch.active !== undefined ? { active: patch.active } : {}),
+      updatedAt: new Date(),
+    })
+    .where(eq(webhook.id, id));
 }
 
-export async function deleteAdminWebhook(db: Database, id: string): Promise<void> {
+export async function adminDeleteWebhook(db: Database, actor: TeamActor, id: string): Promise<void> {
+  mustBeAdmin(actor);
   await deleteIn(db, serviceScope(await rowOf(db, id)), id);
 }
 
-export async function rollAdminWebhookSecret(db: Database, cipher: Cipher, id: string): Promise<string> {
+/** The new secret, shown once. */
+export async function adminRollWebhookSecret(
+  db: Database,
+  cipher: Cipher,
+  actor: TeamActor,
+  id: string,
+): Promise<string> {
+  mustBeAdmin(actor);
   return rollSecretIn(db, cipher, serviceScope(await rowOf(db, id)), id);
 }
 
-/** Queues a test event (PING) to one webhook, active or not. */
-export async function pingAdminWebhook(
+/** Failed deliveries only. */
+export async function adminRedeliver(
   deps: { db: Database; enqueue(deliveryId: string): Promise<void> },
-  id: string,
-): Promise<void> {
-  const row = await rowOf(deps.db, id);
-  if (!row.teamId) {
-    await emitPing(deps, id, row.ownerUserId);
-    return;
-  }
-  const deliveryId = newId();
-  const envelope = buildEnvelope({
-    id: deliveryId,
-    trigger: "PING",
-    createdAt: new Date(),
-    payload: { ping: true, webhookId: id },
-  });
-  await deps.db.insert(webhookDelivery).values({ id: deliveryId, webhookId: id, trigger: "PING", payload: envelope });
-  await deps.enqueue(deliveryId);
-}
-
-/** Puts a finally failed delivery back in the queue. */
-export async function redeliverAdmin(
-  deps: { db: Database; enqueue(deliveryId: string): Promise<void> },
+  actor: TeamActor,
   deliveryId: string,
 ): Promise<void> {
+  mustBeAdmin(actor);
   const [row] = await deps.db
     .select({ teamId: webhook.teamId, ownerUserId: webhook.ownerUserId })
     .from(webhookDelivery)
@@ -258,4 +343,21 @@ export async function redeliverAdmin(
   if (!row) throw new WebhookError("NOT_FOUND");
   await resetDeliveryIn(deps.db, serviceScope(row), deliveryId);
   await deps.enqueue(deliveryId);
+}
+
+/** Queues a test event (PING) to one webhook, active or not; the delivery id. */
+export async function adminPingWebhook(deps: EmitDeps, actor: TeamActor, webhookId: string): Promise<string> {
+  mustBeAdmin(actor);
+  const row = await rowOf(deps.db, webhookId);
+  if (!row.teamId) return emitPing(deps, webhookId, row.ownerUserId);
+  const deliveryId = newId();
+  const envelope = buildEnvelope({
+    id: deliveryId,
+    trigger: "PING",
+    createdAt: new Date(),
+    payload: { ping: true, webhookId },
+  });
+  await deps.db.insert(webhookDelivery).values({ id: deliveryId, webhookId, trigger: "PING", payload: envelope });
+  await deps.enqueue(deliveryId);
+  return deliveryId;
 }

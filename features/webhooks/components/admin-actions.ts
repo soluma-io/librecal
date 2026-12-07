@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { sessionActor } from "@/features/teams/server/actor";
 import type { ActionState } from "@/lib/actions";
 import { requireAdminAction } from "@/lib/auth/session";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
@@ -13,28 +14,30 @@ import { triggersSchema } from "../server/scoped";
 import { WebhookError } from "../server/service";
 import { checkWebhookUrl } from "../server/url";
 import {
-  createAdminWebhook,
-  deleteAdminWebhook,
-  pingAdminWebhook,
-  redeliverAdmin,
-  rollAdminWebhookSecret,
-  updateAdminWebhook,
+  adminCreateWebhook,
+  adminDeleteWebhook,
+  adminPingWebhook,
+  adminRedeliver,
+  adminRollWebhookSecret,
+  adminUpdateWebhook,
+  ForbiddenError,
 } from "./admin-calls";
-import { scopeFromFields } from "./webhook-scope";
+import { parseWebhookTarget } from "./webhook-scope";
 
 /**
- * Administration > Integrations > Webhooks: make, change, test and delete a webhook of any scope.
- * Admins only; each action checks again. A success carries no text: the page words it.
+ * Administration > Integrations > Webhooks: make, change, test and delete a webhook of any scope,
+ * under the names of the webhook services' admin actions. Admins only; each action checks again.
+ * A success carries no text: the page words it.
  */
 
 /** `secret` once, right after a webhook is made or its secret rolled; `id` of the webhook made. */
-export type AdminWebhookState = ActionState & { secret?: string; id?: string };
+export type WebhookActionState = ActionState & { secret?: string; id?: string };
 
-const FORBIDDEN: AdminWebhookState = {
+const FORBIDDEN: WebhookActionState = {
   status: "error",
   message: "Only instance administrators can change these settings.",
 };
-const FIX: AdminWebhookState = { status: "error", message: "Please fix the highlighted fields." };
+const FIX: WebhookActionState = { status: "error", message: "Please fix the highlighted fields." };
 
 const MESSAGES: Record<string, string> = {
   NOT_FOUND: "That webhook no longer exists.",
@@ -43,9 +46,15 @@ const MESSAGES: Record<string, string> = {
   NOT_RETRYABLE: "Only failed deliveries can be retried.",
 };
 
-function failure(error: unknown): AdminWebhookState {
+function failure(error: unknown): WebhookActionState {
+  if (error instanceof ForbiddenError) return FORBIDDEN;
   if (error instanceof WebhookError) return { status: "error", message: MESSAGES[error.code] ?? "Invalid request." };
   throw error;
+}
+
+async function adminActor() {
+  const admin = await requireAdminAction();
+  return admin ? sessionActor(admin) : null;
 }
 
 const idSchema = z.string().min(1).max(64);
@@ -53,17 +62,20 @@ const refresh = () => revalidatePath("/admin/integrations", "layout");
 const enqueueDelivery = async (deliveryId: string) => {
   await enqueue("webhookDeliver", { deliveryId });
 };
-const triggersOf = (formData: FormData) => triggersSchema.safeParse(formData.getAll("triggers").map(String));
-const activeOf = (formData: FormData) => formData.get("active") === "on";
 
-export async function createAdminWebhookAction(
-  _prev: AdminWebhookState,
+/**
+ * Create (id null) or save one webhook. Fields: url, triggers (repeated), scope (token, required),
+ * active ("true"/"false", default true). Create answers with the id and the secret, once.
+ */
+export async function saveWebhookAction(
+  id: string | null,
+  _prev: WebhookActionState,
   formData: FormData,
-): Promise<AdminWebhookState> {
-  const admin = await requireAdminAction();
-  if (!admin) return FORBIDDEN;
-  const scope = scopeFromFields(String(formData.get("scopeKind") ?? ""), String(formData.get("scopeTarget") ?? ""));
-  const triggers = triggersOf(formData);
+): Promise<WebhookActionState> {
+  const actor = await adminActor();
+  if (!actor) return FORBIDDEN;
+  const scope = parseWebhookTarget(String(formData.get("scope") ?? ""));
+  const triggers = triggersSchema.safeParse(formData.getAll("triggers").map(String));
   const url = z
     .string()
     .trim()
@@ -83,33 +95,15 @@ export async function createAdminWebhookAction(
   const env = getEnv();
   const checked = await checkWebhookUrl(url.data, { allowPrivate: env.WEBHOOK_ALLOW_PRIVATE });
   if (!checked.ok) return { ...FIX, fieldErrors: { url: checked.message } };
+  const input = { scope, url: checked.url, triggers: triggers.data, active: formData.get("active") !== "false" };
   try {
-    const made = await createAdminWebhook(getDb(), cipherFromEnv(env), admin.id, {
-      scope,
-      url: checked.url,
-      triggers: triggers.data,
-      active: activeOf(formData),
-    });
-    logger.info("webhooks.created", { webhookId: made.id, actorId: admin.id, scope: scope.kind });
-    refresh();
-    return { status: "success", id: made.id, secret: made.secret };
-  } catch (error) {
-    return failure(error);
-  }
-}
-
-/** Saves a webhook's filters (its triggers) and whether it is active; its address and scope stay as made. */
-export async function saveAdminWebhookAction(
-  id: string,
-  _prev: AdminWebhookState,
-  formData: FormData,
-): Promise<AdminWebhookState> {
-  const admin = await requireAdminAction();
-  if (!admin) return FORBIDDEN;
-  const triggers = triggersOf(formData);
-  if (!triggers.success) return { ...FIX, fieldErrors: { triggers: triggers.error.issues[0]?.message } };
-  try {
-    await updateAdminWebhook(getDb(), idSchema.parse(id), { triggers: triggers.data, active: activeOf(formData) });
+    if (id === null) {
+      const made = await adminCreateWebhook(getDb(), cipherFromEnv(env), actor, input);
+      logger.info("webhooks.created", { webhookId: made.id, actorId: actor.id, scope: scope.kind });
+      refresh();
+      return { status: "success", id: made.id, secret: made.secret };
+    }
+    await adminUpdateWebhook(getDb(), cipherFromEnv(env), actor, idSchema.parse(id), input);
   } catch (error) {
     return failure(error);
   }
@@ -117,37 +111,32 @@ export async function saveAdminWebhookAction(
   return { status: "success" };
 }
 
-export async function deleteAdminWebhookAction(id: string): Promise<AdminWebhookState> {
-  const admin = await requireAdminAction();
-  if (!admin) return FORBIDDEN;
-  try {
-    await deleteAdminWebhook(getDb(), idSchema.parse(id));
-  } catch (error) {
-    return failure(error);
-  }
-  logger.info("webhooks.deleted", { webhookId: id, actorId: admin.id });
+export async function deleteWebhookAction(id: string): Promise<void> {
+  const actor = await adminActor();
+  if (!actor) throw new ForbiddenError();
+  await adminDeleteWebhook(getDb(), actor, idSchema.parse(id));
+  logger.info("webhooks.deleted", { webhookId: id, actorId: actor.id });
   refresh();
-  return { status: "success" };
 }
 
-export async function rollAdminWebhookSecretAction(id: string, _prev: AdminWebhookState): Promise<AdminWebhookState> {
-  const admin = await requireAdminAction();
-  if (!admin) return FORBIDDEN;
+export async function rollSecretAction(id: string, _prev: WebhookActionState): Promise<WebhookActionState> {
+  const actor = await adminActor();
+  if (!actor) return FORBIDDEN;
   try {
-    const secret = await rollAdminWebhookSecret(getDb(), cipherFromEnv(getEnv()), idSchema.parse(id));
+    const secret = await adminRollWebhookSecret(getDb(), cipherFromEnv(getEnv()), actor, idSchema.parse(id));
     return { status: "success", secret };
   } catch (error) {
     return failure(error);
   }
 }
 
-export async function pingAdminWebhookAction(id: string, _prev: AdminWebhookState): Promise<AdminWebhookState> {
-  const admin = await requireAdminAction();
-  if (!admin) return FORBIDDEN;
+export async function pingWebhookAction(id: string, _prev: WebhookActionState): Promise<WebhookActionState> {
+  const actor = await adminActor();
+  if (!actor) return FORBIDDEN;
   try {
-    await pingAdminWebhook({ db: getDb(), enqueue: enqueueDelivery }, idSchema.parse(id));
+    await adminPingWebhook({ db: getDb(), enqueue: enqueueDelivery }, actor, idSchema.parse(id));
   } catch (error) {
-    if (!(error instanceof WebhookError))
+    if (!(error instanceof WebhookError) && !(error instanceof ForbiddenError))
       logger.error("webhook.ping_failed", { webhookId: id, ...errorSummary(error) });
     return failure(error);
   }
@@ -155,9 +144,9 @@ export async function pingAdminWebhookAction(id: string, _prev: AdminWebhookStat
   return { status: "success" };
 }
 
-export async function redeliverAdminAction(deliveryId: string): Promise<void> {
-  const admin = await requireAdminAction();
-  if (!admin) return;
-  await redeliverAdmin({ db: getDb(), enqueue: enqueueDelivery }, idSchema.parse(deliveryId)).catch(failure);
+export async function redeliverAction(deliveryId: string): Promise<void> {
+  const actor = await adminActor();
+  if (!actor) throw new ForbiddenError();
+  await adminRedeliver({ db: getDb(), enqueue: enqueueDelivery }, actor, idSchema.parse(deliveryId));
   refresh();
 }

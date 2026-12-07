@@ -4,17 +4,16 @@ import {
   countByKind,
   filterText,
   matchesFilter,
-  parseScopeFilter,
-  type ScopeNames,
+  parseWebhookFilter,
+  parseWebhookTarget,
   type ScopeT,
-  scopeFilterParam,
-  scopeFromFields,
-  scopeOfRow,
   scopeText,
+  scopeToken,
+  targetFromFields,
+  type WebhookScopeInfo,
   webhooksHref,
 } from "./webhook-scope";
 
-const names: ScopeNames = { teams: { t1: "Sales" }, people: { u1: "Ana Ruiz" }, eventTypes: { e1: "Intro call" } };
 const tIn = (locale: "en" | "de"): ScopeT => {
   const t = translator(locale, "integrations");
   return (key, values) => t(`webhooks.scope.${key}`, values);
@@ -28,25 +27,22 @@ const kindsIn = (locale: "en" | "de") => {
     eventType: t("webhooks.kinds.eventType"),
   };
 };
-const row = (over: Partial<Parameters<typeof scopeOfRow>[0]> = {}) => ({
-  instanceWide: false,
-  teamId: null,
-  eventTypeId: null,
-  ownerUserId: "u1",
-  ...over,
-});
+const org: WebhookScopeInfo = { kind: "organization" };
+const sales: WebhookScopeInfo = { kind: "team", teamId: "t1", teamName: "Sales" };
+const ana: WebhookScopeInfo = { kind: "person", userId: "u1", name: "Ana Ruiz" };
+const intro: WebhookScopeInfo = { kind: "eventType", eventTypeId: "e1", title: "Intro call", teamId: null };
 
-describe("parseScopeFilter", () => {
+describe("parseWebhookFilter", () => {
   it("reads a whole kind", () => {
-    expect(parseScopeFilter("organization")).toEqual({ kind: "organization" });
-    expect(parseScopeFilter("team")).toEqual({ kind: "team" });
-    expect(parseScopeFilter("person")).toEqual({ kind: "person" });
-    expect(parseScopeFilter("event-type")).toEqual({ kind: "eventType" });
+    expect(parseWebhookFilter("organization")).toEqual({ kind: "organization" });
+    expect(parseWebhookFilter("team")).toEqual({ kind: "team" });
+    expect(parseWebhookFilter("person")).toEqual({ kind: "person" });
+    expect(parseWebhookFilter("event-type")).toEqual({ kind: "eventType" });
   });
   it("reads one target of a kind", () => {
-    expect(parseScopeFilter("team:9b2c-11")).toEqual({ kind: "team", id: "9b2c-11" });
-    expect(parseScopeFilter("person:u1")).toEqual({ kind: "person", id: "u1" });
-    expect(parseScopeFilter("event-type:e1")).toEqual({ kind: "eventType", id: "e1" });
+    expect(parseWebhookFilter("team:9b2c-11")).toEqual({ kind: "team", id: "9b2c-11" });
+    expect(parseWebhookFilter("person:u1")).toEqual({ kind: "person", id: "u1" });
+    expect(parseWebhookFilter("event-type:e1")).toEqual({ kind: "eventType", id: "e1" });
   });
   it("is no filter for anything else", () => {
     for (const value of [
@@ -61,87 +57,82 @@ describe("parseScopeFilter", () => {
       "team:../x",
       `team:${"a".repeat(65)}`,
     ]) {
-      expect(parseScopeFilter(value)).toBeNull();
+      expect(parseWebhookFilter(value)).toBeNull();
     }
   });
   it("round-trips through the address", () => {
     for (const value of ["organization", "team", "team:t1", "person:u1", "event-type", "event-type:e1"]) {
-      expect(scopeFilterParam(parseScopeFilter(value)!)).toBe(value);
+      expect(scopeToken(parseWebhookFilter(value)!)).toBe(value);
     }
     expect(webhooksHref({ kind: "team", id: "t1" })).toBe("/admin/integrations?scope=team%3At1");
     expect(webhooksHref(null)).toBe("/admin/integrations");
   });
 });
 
-describe("scopeOfRow", () => {
-  it("names the one scope a row has", () => {
-    expect(scopeOfRow(row({ instanceWide: true }))).toEqual({ kind: "organization" });
-    expect(scopeOfRow(row({ teamId: "t1" }))).toEqual({ kind: "team", id: "t1" });
-    expect(scopeOfRow(row({ eventTypeId: "e1" }))).toEqual({ kind: "eventType", id: "e1" });
+describe("targets", () => {
+  it("writes a target as its token", () => {
+    expect(scopeToken({ kind: "organization" })).toBe("organization");
+    expect(scopeToken({ kind: "team", teamId: "t1" })).toBe("team:t1");
+    expect(scopeToken({ kind: "person", userId: "u1" })).toBe("person:u1");
+    expect(scopeToken({ kind: "eventType", eventTypeId: "e1" })).toBe("event-type:e1");
   });
-  it("is the owner's bookings when no scope column is set", () => {
-    expect(scopeOfRow(row())).toEqual({ kind: "person", id: "u1" });
+  it("reads the form's scope: the organization, or a kind with its id", () => {
+    expect(parseWebhookTarget("organization")).toEqual({ kind: "organization" });
+    expect(parseWebhookTarget("team:t1")).toEqual({ kind: "team", teamId: "t1" });
+    expect(parseWebhookTarget("event-type:e1")).toEqual({ kind: "eventType", eventTypeId: "e1" });
+    for (const value of ["", null, "team", "person", "event-type", "nobody:1"])
+      expect(parseWebhookTarget(value)).toBeNull();
+  });
+  it("is nothing until a scope is picked (none is preselected)", () => {
+    expect(targetFromFields("", "")).toBeNull();
+    expect(targetFromFields(null, undefined)).toBeNull();
+    expect(targetFromFields("team", "")).toBeNull();
+    expect(targetFromFields("everyone", "x")).toBeNull();
+    expect(targetFromFields("organization", "")).toEqual({ kind: "organization" });
+    expect(targetFromFields("person", "u1")).toEqual({ kind: "person", userId: "u1" });
   });
 });
 
 describe("matchesFilter", () => {
   it("keeps everything without a filter", () => {
-    expect(matchesFilter({ kind: "organization" }, null)).toBe(true);
+    expect(matchesFilter(org, null)).toBe(true);
   });
   it("keeps a kind, or one target of it", () => {
-    expect(matchesFilter({ kind: "team", id: "t1" }, { kind: "team" })).toBe(true);
-    expect(matchesFilter({ kind: "team", id: "t1" }, { kind: "team", id: "t1" })).toBe(true);
-    expect(matchesFilter({ kind: "team", id: "t2" }, { kind: "team", id: "t1" })).toBe(false);
-    expect(matchesFilter({ kind: "person", id: "t1" }, { kind: "team", id: "t1" })).toBe(false);
-    expect(matchesFilter({ kind: "organization" }, { kind: "organization" })).toBe(true);
+    expect(matchesFilter(sales, { kind: "team" })).toBe(true);
+    expect(matchesFilter(sales, { kind: "team", id: "t1" })).toBe(true);
+    expect(matchesFilter(sales, { kind: "team", id: "t2" })).toBe(false);
+    expect(matchesFilter(ana, { kind: "team", id: "u1" })).toBe(false);
+    expect(matchesFilter(org, { kind: "organization" })).toBe(true);
+    expect(matchesFilter(intro, { kind: "eventType", id: "e1" })).toBe(true);
   });
 });
 
 describe("scopeText", () => {
   it("reads each scope as the Scope column shows it", () => {
     const t = tIn("en");
-    expect(scopeText({ kind: "organization" }, names, t)).toBe("Organization");
-    expect(scopeText({ kind: "team", id: "t1" }, names, t)).toBe("Team Sales");
-    expect(scopeText({ kind: "person", id: "u1" }, names, t)).toBe("Ana Ruiz's bookings");
-    expect(scopeText({ kind: "eventType", id: "e1" }, names, t)).toBe("Event type Intro call");
+    expect(scopeText(org, t)).toBe("Organization");
+    expect(scopeText(sales, t)).toBe("Team Sales");
+    expect(scopeText(ana, t)).toBe("Ana Ruiz's bookings");
+    expect(scopeText(intro, t)).toBe("Event type Intro call");
   });
   it("speaks German", () => {
     const t = tIn("de");
-    expect(scopeText({ kind: "organization" }, names, t)).toBe("Organisation");
-    expect(scopeText({ kind: "person", id: "u1" }, names, t)).toBe("Buchungen von Ana Ruiz");
-    expect(scopeText({ kind: "eventType", id: "e1" }, names, t)).toBe("Ereignistyp Intro call");
-  });
-  it("falls back to the id of a target that is gone", () => {
-    expect(scopeText({ kind: "team", id: "gone" }, names, tIn("en"))).toBe("Team gone");
+    expect(scopeText(org, t)).toBe("Organisation");
+    expect(scopeText(ana, t)).toBe("Buchungen von Ana Ruiz");
+    expect(scopeText(intro, t)).toBe("Ereignistyp Intro call");
   });
   it("reads a filter as its kind's plural or its one target", () => {
-    expect(filterText({ kind: "team" }, names, tIn("en"), kindsIn("en"))).toBe("Teams");
-    expect(filterText({ kind: "team", id: "t1" }, names, tIn("en"), kindsIn("en"))).toBe("Team Sales");
-    expect(filterText({ kind: "eventType" }, names, tIn("de"), kindsIn("de"))).toBe("Ereignistypen");
-  });
-});
-
-describe("scopeFromFields", () => {
-  it("is nothing until a scope is picked (none is preselected)", () => {
-    expect(scopeFromFields("", "")).toBeNull();
-    expect(scopeFromFields(null, undefined)).toBeNull();
-    expect(scopeFromFields("team", "")).toBeNull();
-    expect(scopeFromFields("person", null)).toBeNull();
-    expect(scopeFromFields("everyone", "x")).toBeNull();
-  });
-  it("needs no target for the organization", () => {
-    expect(scopeFromFields("organization", "")).toEqual({ kind: "organization" });
-  });
-  it("takes the kind with its target", () => {
-    expect(scopeFromFields("team", "t1")).toEqual({ kind: "team", id: "t1" });
-    expect(scopeFromFields("person", "u1")).toEqual({ kind: "person", id: "u1" });
-    expect(scopeFromFields("eventType", "e1")).toEqual({ kind: "eventType", id: "e1" });
+    const scopes = [org, sales, ana];
+    expect(filterText({ kind: "team" }, scopes, tIn("en"), kindsIn("en"))).toBe("Teams");
+    expect(filterText({ kind: "team", id: "t1" }, scopes, tIn("en"), kindsIn("en"))).toBe("Team Sales");
+    expect(filterText({ kind: "team", id: "gone" }, scopes, tIn("en"), kindsIn("en"))).toBe("gone");
+    expect(filterText({ kind: "eventType" }, scopes, tIn("de"), kindsIn("de"))).toBe("Ereignistypen");
   });
 });
 
 describe("countByKind", () => {
   it("counts the webhooks of each kind", () => {
-    expect(countByKind([{ kind: "organization" }, { kind: "team", id: "a" }, { kind: "team", id: "b" }])).toEqual({
+    expect(countByKind([org, sales, { ...sales, teamId: "t2" }])).toEqual({
       organization: 1,
       team: 2,
       person: 0,

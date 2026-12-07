@@ -56,12 +56,10 @@
     "endpointTitle": "Endpunkt-URL",
     "endpointDescription": "LibreCal sendet für jedes Ereignis eine POST-Anfrage mit JSON-Inhalt an diese Adresse.",
     "endpointLabel": "Endpunkt-URL",
-    "endpointFixed": "Die Adresse wird beim Erstellen des Webhooks festgelegt. Um an eine andere Adresse zu senden, erstellen Sie einen neuen Webhook.",
     "hintPrivate": "http:// und Adressen im privaten Netz sind auf diesem Server erlaubt.",
     "hintPublic": "Muss eine öffentliche https://-Adresse sein.",
     "scopeTitle": "Bereich",
     "scopeDescription": "Wessen Buchungen dieser Webhook erhält.",
-    "scopeFixed": "Der Bereich wird beim Erstellen des Webhooks festgelegt.",
     "scopeLabel": "Umfasst",
     "scopePlaceholder": "Bereich wählen",
     "scopeKinds": {
@@ -81,6 +79,7 @@
       "eventType": "Ereignistyp wählen"
     },
     "eventTypeOption": "{title} (von {owner})",
+    "eventTypeTeamOption": "{title} (Team „{team}“)",
     "searchPlaceholder": "Suchen...",
     "noMatch": "Keine Treffer.",
     "filtersTitle": "Filter",
@@ -122,6 +121,7 @@
     "delete": "Webhook löschen",
     "deleteTitle": "Diesen Webhook löschen?",
     "deleteBody": "{url} erhält keine Ereignisse mehr, und sein Zustellprotokoll wird gelöscht.",
+    "deleteFailed": "Der Webhook konnte nicht gelöscht werden. Laden Sie die Seite neu und versuchen Sie es erneut.",
     "confirmCancel": "Abbrechen"
   },
   "apps": {
