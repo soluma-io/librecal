@@ -8,6 +8,47 @@ image and restart"; migrations run automatically (see
 
 ## [Unreleased]
 
+Administration and security: an audit log, a blocklist, impersonation with the member's consent,
+SAML single sign-on and calendars connected for a whole domain. The last internal OpenCalendar names
+become Meetpad names.
+
+### Added
+- **Audit log** (ADM-010, [ADR-0017](docs/adr/0017-audit-log.md)). Sign-ins, refused sign-ins and
+  sign-outs, two-factor changes, role and account changes, teams, members and managers, invitations,
+  apps, webhooks, server settings, reassignments, out of office set by someone else, the blocklist,
+  single sign-on, delegation and impersonation are recorded with who, when, from which address and
+  on what. The database refuses changes and deletions of recorded events. Admins filter the log by
+  action, person and dates and download it as CSV.
+- **Blocklist** (ADM-015). Admins block email addresses and domains (a domain includes its
+  subdomains). Blocked people can't book, be added as guests or move a booking, through the booking
+  page, embeds, the API or a host.
+- **Impersonation** (ADM-016, [ADR-0022](docs/adr/0022-impersonation.md)). A member can let admins
+  sign in as them, to look only or to make changes too (Settings > Security; off by default). An
+  admin then signs in as them from the person's page for at most an hour, view only unless they ask
+  for changes and the member allowed it. A banner shows while it runs; passwords, two-factor and
+  sessions are never changed; every session and change is recorded, and the member sees them.
+- **SAML single sign-on** (AUTH-007, [ADR-0020](docs/adr/0020-saml-single-sign-on.md)). Admins add
+  SAML identity providers per email domain; the sign-in page then offers **Sign in with SSO**. It
+  works beside passwords, email links, Google, Microsoft and the OpenID Connect provider. Responses
+  must be signed, answer a request Meetpad sent and come from the provider of the person's domain.
+- **Calendars connected by your organization** (INT-020,
+  [ADR-0021](docs/adr/0021-delegation-credentials.md)). With Google Workspace domain-wide delegation
+  or a Microsoft 365 app, an admin connects the work calendar of everyone in a domain at once.
+
+### Changed
+- **Meetpad names for the embed, webhooks and emails.** `window.Meetpad`, `data-meetpad-*`
+  attributes, `meetpad:*` events, `X-Meetpad-*` webhook headers, the `X-Meetpad-Booking` email header
+  and the API's `realm="meetpad"`. The OpenCalendar names keep working: `window.OpenCalendar`,
+  `data-opencalendar-*` and `opencalendar:*` events, and webhooks and emails still carry the
+  `X-OpenCalendar-*` headers too. See
+  [renamed internal names](docs/03-architecture/self-hosting.md#renamed-internal-names).
+
+### For hosts: upgrading
+Pull the new image and restart. Migration `admin_security` adds the audit log, blocklist, single
+sign-on and delegation tables and three columns (a member's impersonation consent, and the session's
+impersonation fields); nothing is dropped. There is no new environment variable. Webhook receivers
+can switch to the `X-Meetpad-*` headers at their own pace.
+
 ## [0.13.1] - 2026-12-07
 
 Dependency updates. Nothing changes in how Meetpad looks or works.

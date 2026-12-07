@@ -5,7 +5,7 @@ the OIDC provider from the environment (ADR-0008) and password or email-link sig
 
 Last updated: 2026-12-07
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-07
 - **Related:** [ADR-0004](./0004-auth-better-auth.md), [ADR-0008](./0008-single-sign-on-generic-oidc.md), [../03-architecture/self-hosting.md](../03-architecture/self-hosting.md#single-sign-on-saml), [../03-architecture/security.md](../03-architecture/security.md), [../06-user-guide/administration.md](../06-user-guide/administration.md#single-sign-on), AUTH-007
 

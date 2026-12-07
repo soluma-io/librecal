@@ -126,6 +126,7 @@ Related: [Vision](./vision.md) · [User flows](./user-flows.md) · [Glossary](./
 | INT-015 | CRM adapters (HubSpot, Salesforce, Pipedrive) that create contacts and activities from bookings. | Could | Post-1.0 |
 | INT-018 | With the own meeting server configured, a person can make rooms through the API outside bookings (an instant meeting, a room for an event in their own calendar), move and cancel them. | Should | M5 |
 | INT-019 | Emails about a booking carry its uid in an `X-Meetpad-Booking` header (also sent as the deprecated `X-OpenCalendar-Booking`). | Should | M5 |
+| INT-020 | Delegation credentials: an admin sets up Google Workspace domain-wide delegation or a Microsoft 365 app with application permissions for an email domain, and everyone on the server in that domain has their work calendar connected (conflict checks and new bookings) without connecting it themselves. A person's own connection of the same account wins. | Should | M6 |
 
 ## EMB: Embeds
 
@@ -223,6 +224,8 @@ Related: [Vision](./vision.md) · [User flows](./user-flows.md) · [Glossary](./
 | ADM-012 | An installable PWA with offline-capable dashboard shell and push notifications for new bookings. | Could | Post-1.0 |
 | ADM-013 | Multi-tenant SaaS mode with isolated organizations, custom domains and per-tenant billing. | Could | Post-1.0 |
 | ADM-014 | AI assistance features (for example natural-language availability setup, booking summaries), opt-in and provider-configurable. | Could | Post-1.0 |
+| ADM-015 | A server-wide blocklist of email addresses and domains (a domain includes its subdomains), managed by admins and checked whenever a booking is made, moved or gets guests. The booker is refused without being told about the list. | Should | M6 |
+| ADM-016 | Impersonation for support: a member opts in (view only, or view and make changes); an admin then signs in as them for at most an hour, view only unless the admin asks for changes and the member allowed them. Sign-in security (password, two-factor, email, sessions) is never changed while impersonating. A banner shows while it runs, and every session and change is in the audit log and in the member's own history. | Should | M6 |
 
 ## I18N: Internationalization
 
