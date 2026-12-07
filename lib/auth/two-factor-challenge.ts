@@ -24,12 +24,12 @@ export const isLinkSignIn = (path: string | undefined): boolean => LINK_SIGN_IN_
 /** Same-origin path of the link's `callbackURL`, for the code page's `next`. */
 function nextPath(ctx: HookContext): string {
   const raw = (ctx.query as { callbackURL?: unknown } | undefined)?.callbackURL;
-  if (typeof raw !== "string" || !raw) return "/dashboard";
+  if (typeof raw !== "string" || !raw) return "/home";
   try {
     const url = new URL(raw, "http://local");
-    return url.origin === "http://local" || url.origin === new URL(ctx.context.baseURL).origin ? `${url.pathname}${url.search}` : "/dashboard";
+    return url.origin === "http://local" || url.origin === new URL(ctx.context.baseURL).origin ? `${url.pathname}${url.search}` : "/home";
   } catch {
-    return "/dashboard";
+    return "/home";
   }
 }
 

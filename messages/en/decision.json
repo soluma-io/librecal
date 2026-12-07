@@ -1,20 +1,22 @@
 {
-  "meta": { "title": "Confirm booking request" },
+  "meta": {
+    "title": "Confirm booking request"
+  },
   "page": {
     "acceptTitle": "Accept this booking?",
-    "rejectTitle": "Reject this booking?",
+    "rejectTitle": "Decline this booking?",
     "what": "What",
     "when": "When",
     "invitee": "Invitee",
-    "invalid": "This link is invalid or has expired. Open your bookings dashboard to accept or reject requests.",
+    "invalid": "This link is invalid or has expired. Open Bookings to accept or decline requests.",
     "alreadyAccepted": "This request was already accepted.",
-    "alreadyRejected": "This request was already rejected.",
+    "alreadyRejected": "This request was already declined.",
     "alreadyCancelled": "This request was already cancelled."
   },
   "reason": "Reason (sent to the invitee, optional)",
   "accept": "Accept",
-  "rejectMore": "Reject…",
-  "rejectBooking": "Reject booking",
+  "rejectMore": "Decline…",
+  "rejectBooking": "Decline booking",
   "back": "Back",
   "decline": {
     "title": "Decline this booking?",
@@ -27,14 +29,14 @@
     "didntWork": "That didn't work.",
     "saved": "Saved.",
     "acceptedNotified": "Booking accepted. The invitee has been notified.",
-    "rejectedNotified": "Booking rejected. The invitee has been notified.",
+    "rejectedNotified": "Booking declined. The invitee has been notified.",
     "linkInvalid": "This link is invalid.",
-    "linkExpired": "This link is invalid or has expired. Open your bookings dashboard instead.",
+    "linkExpired": "This link is invalid or has expired. Open Bookings instead.",
     "acceptedShort": "Accepted. The invitee has been notified.",
-    "rejectedShort": "Rejected. The invitee has been notified.",
-    "notPending": "This booking was already accepted, rejected or cancelled.",
+    "rejectedShort": "Declined. The invitee has been notified.",
+    "notPending": "This booking was already accepted, declined or cancelled.",
     "notFound": "This booking no longer exists.",
     "noShowEarly": "No-shows can only be marked once the meeting has started.",
-    "inPast": "This request's time has already passed. Reject it or ask the invitee to book again."
+    "inPast": "This request's time has already passed. Decline it or ask the invitee to book again."
   }
 }

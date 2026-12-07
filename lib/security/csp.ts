@@ -69,7 +69,7 @@ export function parseEmbedAllowedOrigins(raw: string | undefined): readonly stri
 const APP_PREFIXES = new Set([
   "dashboard", "settings", "event-types", "availability", "bookings", "login", "signup", "logout",
   "check-email", "forgot-password", "reset-password", "api", "admin", "embed", "_next", "teams",
-  "routing-forms",
+  "routing-forms", "home", "calendars", "join", "two-factor",
 ]);
 const SEGMENT = /^[A-Za-z0-9_-]+$/;
 /** A username, or a dynamic group "ada+bob" (TEAM-009). */

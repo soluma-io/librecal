@@ -2,8 +2,8 @@
   "list": {
     "title": "Terminarten",
     "newEventType": "Neue Terminart",
-    "previewPage": "Seitenvorschau",
-    "embed": "Einbetten",
+    "previewPage": "Seite ansehen",
+    "embed": "Einbettung",
     "copyPageLink": "Seitenlink kopieren",
     "statusLabel": "Status der Terminart",
     "ownerAll": "Ich und meine Teams",
@@ -57,7 +57,7 @@
     "switchLabel": "{title} kann gebucht werden",
     "copyLink": "Link kopieren",
     "edit": "Bearbeiten",
-    "embed": "Einbetten",
+    "embed": "Einbettung",
     "duplicate": "Duplizieren",
     "moveUp": "Nach oben",
     "moveDown": "Nach unten",
@@ -111,8 +111,8 @@
     "save": "Speichern",
     "saveChanges": "Änderungen speichern",
     "create": "Terminart erstellen",
-    "previewPage": "Seitenvorschau",
-    "embed": "Einbetten",
+    "previewPage": "Seite ansehen",
+    "embed": "Einbettung",
     "copyLink": "Link kopieren",
     "duplicate": "Duplizieren",
     "delete": "Löschen",
@@ -126,7 +126,7 @@
     "description": "Beschreibung",
     "descriptionHint": "Wird auf Ihrer Buchungsseite angezeigt. Unterstützt Markdown: **fett**, *kursiv*, `Code`, [Links](https://…), Listen (- oder 1.) und #-Überschriften.",
     "onMyPage": "Auf meiner Seite",
-    "hidden": "Auf meiner Profilseite ausblenden (weiterhin per direktem Link buchbar)"
+    "hidden": "Auf meiner Buchungsseite ausblenden (weiterhin per direktem Link buchbar)"
   },
   "duration": {
     "default": "Standarddauer (Minuten)",

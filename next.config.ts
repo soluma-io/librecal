@@ -21,11 +21,20 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: "/favicon.ico", destination: "/api/branding/favicon" }];
   },
+  // Old addresses keep working (bookmarks, links in sent emails); the query string is carried over.
   // Administration's old pages (rule 15): Theme and Emails are tabs of Branding; Platform's sign-up
-  // settings are Users' Sign-ups tab (its home page text and sign-in notice are Branding's Pages tab);
-  // the Overview's counts are on Users' filters.
+  // settings are Users' Sign-ups tab (its landing page text and sign-in notice are Branding's Pages tab);
+  // the Overview's counts are on Users' filters. Before 0.13 Home was /dashboard, Settings was
+  // /settings/profile and Calendars sat under Settings; before 0.11 webhooks, API keys and their connect
+  // flow were personal settings, and what is left of them is Settings' read-only Integrations tab.
   async redirects() {
     return [
+      { source: "/dashboard", destination: "/home", permanent: false },
+      { source: "/settings/profile", destination: "/settings", permanent: false },
+      { source: "/settings/calendars", destination: "/calendars", permanent: false },
+      { source: "/settings/apps", destination: "/settings?tab=integrations", permanent: false },
+      { source: "/settings/webhooks", destination: "/settings?tab=integrations", permanent: false },
+      { source: "/settings/connect/:path*", destination: "/settings?tab=integrations", permanent: false },
       { source: "/admin", destination: "/admin/users", permanent: false },
       { source: "/admin/theme", destination: "/admin/branding?tab=theme", permanent: false },
       { source: "/admin/emails", destination: "/admin/branding?tab=emails", permanent: false },

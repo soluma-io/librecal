@@ -103,5 +103,5 @@ test("webhooks: the old personal Webhooks page is gone, and a member does not ge
   await signUpAs(page, "user", "Nora Member", "nohooks");
   expect((await page.goto("/settings/webhooks"))?.status()).toBe(404);
   await page.goto("/admin/integrations");
-  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page).toHaveURL(/\/home/);
 });

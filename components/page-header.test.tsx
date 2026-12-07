@@ -42,6 +42,19 @@ describe("PageHeader", () => {
     expect(html).not.toContain("Back to");
   });
 
+  it("links the place's name back to its list, and on a phone the arrow goes there", () => {
+    const html = render(<PageHeader icon="event-types" title="Event types" titleHref="/event-types" crumbs={[{ label: "Intro call" }]} />);
+    expect(back(html)).toContain('href="/event-types"');
+    expect(back(html)).toContain('aria-label="Back to Event types"');
+    expect(html).toMatch(/<h1[^>]*><a [^>]*href="\/event-types"[^>]*>Event types<\/a><\/h1>/);
+  });
+
+  it("builds that link from a place that has an address", () => {
+    expect(headerFor({ icon: "event-types", title: "Routing forms", href: "/routing-forms", crumbs: [] }, "Intake")).toEqual({
+      icon: "event-types", title: "Routing forms", titleHref: "/routing-forms", crumbs: [{ label: "Intake" }],
+    });
+  });
+
   it("has no arrow without a level to go back to", () => {
     expect(back(render(<PageHeader icon="availability" title="Working hours" />))).toBeUndefined();
     expect(back(render(<PageHeader title="Teams" crumbs={[{ label: "Support" }]} />))).toBeUndefined();

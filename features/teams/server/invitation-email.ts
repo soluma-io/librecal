@@ -14,7 +14,7 @@ export function invitationEmail(env: Env, invite: { teamName: string; inviterNam
       inviterName: invite.inviterName,
       role: "member",
       // Home, where a pending invitation shows with Accept and Decline.
-      url: `${env.APP_URL}/dashboard`,
+      url: `${env.APP_URL}/home`,
       // OIDC_ONLY: invited people join through the identity provider, not an email link.
       ...(env.OIDC_ONLY && env.oidc && { signInWith: env.oidc.name }),
     },

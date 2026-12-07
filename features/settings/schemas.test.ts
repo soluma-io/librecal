@@ -74,6 +74,12 @@ describe("profileSettingsPatchSchema (one setting saved on change)", () => {
     expect(result.error?.issues[0]).toMatchObject({ path: ["username"], message: "This username is reserved" });
   });
 
+  it("reserves every dashboard and site route a booking page could shadow", () => {
+    for (const username of ["home", "calendars", "settings", "teams", "join", "two-factor"]) {
+      expect(profileSettingsPatchSchema.safeParse({ username }).success, username).toBe(false);
+    }
+  });
+
   it("refuses unknown fields and an empty patch", () => {
     expect(profileSettingsPatchSchema.safeParse({ email: "x@example.com" }).success).toBe(false);
     expect(profileSettingsPatchSchema.safeParse({}).success).toBe(false);

@@ -81,7 +81,7 @@ describe("the top bar", () => {
 
   it("shows the path Administration / Teams to an admin and Teams to a manager", () => {
     expect(teamCrumbs(admin)).toEqual([{ key: "administration" }, { key: "teams", href: "/admin/teams" }]);
-    expect(teamCrumbs(manager)).toEqual([{ key: "teams" }]);
+    expect(teamCrumbs(manager)).toEqual([{ key: "teams", href: "/teams" }]);
   });
 
   it("offers Add me to an admin who is not in the team, and to nobody else", () => {

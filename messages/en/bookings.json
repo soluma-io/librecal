@@ -14,7 +14,7 @@
     "notices": {
       "cancelled": "Booking cancelled. The invitee has been notified.",
       "accepted": "Booking accepted. The invitee has been notified.",
-      "rejected": "Booking rejected. The invitee has been notified."
+      "rejected": "Booking declined. The invitee has been notified."
     },
     "empty": {
       "upcoming": "No upcoming bookings.",
@@ -22,6 +22,7 @@
       "past": "No past bookings.",
       "cancelled": "No cancelled bookings."
     },
+    "emptyShare": "Share a booking link from <link>Event types</link> to get some.",
     "emptyFiltered": {
       "upcoming": "No upcoming bookings match these filters.",
       "unconfirmed": "No unconfirmed bookings match these filters.",
@@ -91,10 +92,10 @@
       "accepted": "Confirmed",
       "awaiting_payment": "Awaiting payment",
       "cancelled": "Cancelled",
-      "rejected": "Rejected"
+      "rejected": "Declined"
     },
     "ended": {
-      "rejected": "Rejected",
+      "rejected": "Declined",
       "rescheduled": "Rescheduled",
       "cancelledBy": "{by, select, attendee {Cancelled by attendee} host {Cancelled by host} other {Cancelled by system}}"
     },
@@ -159,11 +160,11 @@
     "rescheduleEmailed": "We emailed {name} a link to pick a new time. The meeting stays booked until they do.",
     "didntWork": "That didn't work.",
     "acceptedNotified": "Booking accepted. The invitee has been notified.",
-    "rejectedNotified": "Booking rejected. The invitee has been notified.",
+    "rejectedNotified": "Booking declined. The invitee has been notified.",
     "linkInvalid": "This link is invalid.",
-    "linkExpired": "This link is invalid or has expired. Open your bookings dashboard instead.",
+    "linkExpired": "This link is invalid or has expired. Open Bookings instead.",
     "acceptedShort": "Accepted. The invitee has been notified.",
-    "rejectedShort": "Rejected. The invitee has been notified.",
+    "rejectedShort": "Declined. The invitee has been notified.",
     "saved": "Saved.",
     "unknownTimeZone": "Unknown time zone",
     "checkForm": "Please check the form.",

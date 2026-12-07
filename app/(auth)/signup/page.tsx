@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function SignupPage({ searchParams }: PageProps<"/signup">) {
-  if (await getSession()) redirect("/dashboard");
+  if (await getSession()) redirect("/home");
   const env = getEnv();
   const db = getDb();
   const sso = singleSignOn(env);

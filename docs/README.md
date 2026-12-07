@@ -61,7 +61,7 @@ In April 2026 Cal.com went closed source. Its public successor, Cal.diy, is labe
 - [Getting started](./06-user-guide/getting-started.md): sign up, verify email, set username and time zone
 - [Availability](./06-user-guide/availability.md): create schedules, add date overrides, troubleshoot
 - [Event types](./06-user-guide/event-types.md): create and configure bookable meetings
-- [Bookings](./06-user-guide/bookings.md): manage bookings, accept/reject, reschedule, cancel
+- [Bookings](./06-user-guide/bookings.md): manage bookings, accept/decline, reschedule, cancel
 - [Calendars](./06-user-guide/calendars.md): connect Google, Microsoft 365, CalDAV
 - [Teams](./06-user-guide/teams.md): work with colleagues, collective, round-robin scheduling
 - [Routing forms](./06-user-guide/routing-forms.md): qualify leads and route to event types

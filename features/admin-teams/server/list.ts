@@ -1,4 +1,4 @@
-import { and, count, eq, ilike, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, count, eq, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { eventType, membership, team, user } from "@/db/schema";
 
@@ -7,7 +7,11 @@ import { eventType, membership, team, user } from "@/db/schema";
  * with how many people are in it, who manages it and how many event types it has.
  */
 
-export type AdminTeamFilter = { query?: string };
+export type AdminTeamFilter = {
+  query?: string;
+  /** Only these teams (a manager's list of the teams they manage). */
+  teamIds?: readonly string[];
+};
 
 export type AdminTeamRow = {
   id: string;
@@ -65,7 +69,10 @@ export function teamsQuery(db: Database, filter: AdminTeamFilter) {
     .from(team)
     .leftJoin(people, eq(people.teamId, team.id))
     .leftJoin(types, eq(types.teamId, team.id))
-    .where(pattern ? or(ilike(team.name, pattern), ilike(team.slug, pattern)) : undefined)
+    .where(and(
+      pattern ? or(ilike(team.name, pattern), ilike(team.slug, pattern)) : undefined,
+      filter.teamIds ? inArray(team.id, [...filter.teamIds]) : undefined,
+    ))
     .orderBy(sql`lower(${team.name})`, team.id);
 }
 

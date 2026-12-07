@@ -83,6 +83,14 @@ describe("teamsQuery", () => {
   });
 });
 
+describe("teamsQuery for a manager", () => {
+  it("lists only the teams asked for", () => {
+    const { sql, params } = teamsQuery(db, { teamIds: ["t1", "t2"] }).toSQL();
+    expect(sql).toMatch(/"team"\."id" in \(\$\d+, \$\d+\)/);
+    expect(params).toEqual(["t1", "t2"]);
+  });
+});
+
 describe("toRow", () => {
   it("reads a team nobody is in as zero members, no managers and no event types", () => {
     expect(
@@ -126,6 +134,13 @@ describe("TeamsList", () => {
   it("says so in one quiet line when there are no teams, or none match", () => {
     expect(html(createElement(TeamsList, { rows: [] }))).toContain("No teams yet.");
     expect(html(createElement(TeamsList, { rows: [], query: "zzz" }))).toContain("No teams match your search.");
+  });
+
+  it("for a manager, names the teams as theirs and has no search", () => {
+    const out = html(createElement(TeamsList, { rows: [row({ id: "abc", name: "Support" })], managed: true }));
+    expect(out).toContain("Teams you manage");
+    expect(out).not.toContain('role="search"');
+    expect(out).toContain('href="/teams/abc"');
   });
 
   it("reads in German", () => {

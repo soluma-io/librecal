@@ -14,7 +14,7 @@ Terms are listed alphabetically. Where the code uses a different identifier from
 : The two server roles. An *admin* sets the organization up: teams and who manages them, users, sign-ups, security, branding and integrations. A *member* (stored as `user.role = 'user'`) controls what is theirs. `user.role`.
 
 **App**
-: An integration an admin installed. It calls the REST API with a secret shown once (stored hashed) and acts for one person per request, named in the `Meetpad-Act-As` header, with that person's member and manager rights and never admin rights (API-007, API-013). It replaced personal API keys in 0.11.
+: An integration an admin installed. It calls the REST API with a secret shown once (stored hashed) and acts for one person per request, named in the `Meetpad-Act-As` header, with that person's member and manager rights and never admin rights (API-007, API-013). It replaced personal API keys in 0.11. Each person sees the apps that may act for them under **Settings > Integrations**.
 
 **Attendee / Booker**
 : The person who books a meeting. *Booker* means the person using the booking page. *Attendee* means every non-host participant stored on a booking, including the booker and any guests they add. Attendees don't need an account. `Attendee`.
@@ -29,10 +29,13 @@ Terms are listed alphabetically. Where the code uses a different identifier from
 : The pure, deterministic module that turns availability inputs into bookable slots and, optionally, reason codes (AVL-003, AVL-005).
 
 **Booking**
-: A reserved time between one or more hosts and one or more attendees for an event type. Its status is one of `PENDING`, `ACCEPTED`, `AWAITING_PAYMENT`, `REJECTED`, `CANCELLED` or `RESCHEDULED`. Each booking has an unguessable `uid`.
+: A reserved time between one or more hosts and one or more attendees for an event type. Its status is one of `PENDING`, `ACCEPTED`, `AWAITING_PAYMENT`, `REJECTED`, `CANCELLED` or `RESCHEDULED`. The UI shows `REJECTED` as **Declined**. Each booking has an unguessable `uid`.
 
 **Booking horizon**
 : How far into the future an event type can be booked. It is either rolling (the next N calendar or business days), a fixed date range, or unlimited (EVT-005). Also called the *future booking limit* or *date range*.
+
+**Booking page**
+: The public page at `/{username}` (or `/team/{slug}`) that lists visible event types; the account menu calls it **Your booking page**. Requirements call it the *profile page* (BKG-001, TEAM-001). Each event type also has a booking page of its own, at `/{username}/{slug}`, where the booker picks a time (BKG-002).
 
 **Booking question**
 : A custom field on the booking form, such as text, select or phone. Each question can be required, optional or hidden (EVT-009).
@@ -46,6 +49,9 @@ Terms are listed alphabetically. Where the code uses a different identifier from
 **CalDAV**
 : An open standard (RFC 4791) for accessing calendars over WebDAV. It is used for iCloud, Fastmail, Nextcloud and many other servers (INT-004).
 
+**Calendars**
+: The page at `/calendars`, a top-level item of the sidebar, where a user connects calendars and picks conflict and destination calendars (INT-*). Before 0.13 it was under Settings.
+
 **Collective event**
 : A team event type that all assigned hosts attend. A slot is offered only when every host is free (TEAM-004). `schedulingType = COLLECTIVE`.
 
@@ -57,6 +63,9 @@ Terms are listed alphabetically. Where the code uses a different identifier from
 
 **Date override**
 : A replacement for a schedule's weekly hours on one specific date, either with custom ranges or as unavailable all day (AVL-002).
+
+**Decline**
+: The host's answer when they turn down a booking request that requires confirmation. The UI says **Decline** and **Declined**; the stored status is `REJECTED`, the webhook trigger `BOOKING_REJECTED` (labelled **Booking declined**) and the API route `/reject` (BKG-012).
 
 **Destination calendar**
 : The calendar where Meetpad writes events for new bookings. Each user sets a default, and an event type can override it (INT-007).
@@ -77,16 +86,22 @@ Terms are listed alphabetically. Where the code uses a different identifier from
 : Caps on how many bookings (frequency) or how many booked minutes (duration) an event type accepts per day, week, month or year (EVT-010).
 
 **Hidden event type**
-: An event type that doesn't appear on the profile page but can still be booked through its direct link (EVT-014).
+: An event type that doesn't appear on the booking page but can still be booked through its direct link (EVT-014).
 
 **Hold (slot reservation)**
 : A short-lived lock on a slot, placed when a booker starts filling in the form, so other bookers don't pick the same time. It expires after 5 minutes by default (BKG-006).
+
+**Home**
+: The signed-in start page at `/home` (before 0.13, `/dashboard`): the set-up checklist, today's and this week's meetings, requests to confirm and no-shows. Not the page visitors see before signing in; that is the *landing page*.
 
 **Host**
 : A user who owns or attends a booking on the provider side. A personal event type has one host. A team event type has several, and each host can have a weight, a priority and a schedule. `Host`.
 
 **ICS / iCalendar**
 : The calendar data format defined in RFC 5545. Meetpad attaches ICS files (`METHOD:REQUEST` or `CANCEL`) to emails and can subscribe to read-only ICS feeds (NTF-002, INT-005).
+
+**Landing page**
+: What a visitor sees at the site's address before signing in. Admins set its headline and text under **Administration > Branding**, tab **Pages**.
 
 **Location**
 : Where a meeting takes place: a video provider (Google Meet, Teams, Zoom, Jitsi), a static link, an in-person address or a phone call. An event type can offer several locations (EVT-007, EVT-008).
@@ -112,9 +127,6 @@ Terms are listed alphabetically. Where the code uses a different identifier from
 **OOO (Out of office)**
 : A date range when a user is unavailable. It can include a reason and a redirect to another user, which the booking page shows to bookers (AVL-009).
 
-**Profile page**
-: The public page at `/{username}` (or `/team/{slug}`) that lists visible event types (BKG-001, TEAM-001).
-
 **Reason code**
 : A machine-readable explanation of why a candidate slot is unavailable, such as `BUSY_CALENDAR`, `BUFFER`, `MIN_NOTICE` or `LIMIT_REACHED` (AVL-005).
 
@@ -122,7 +134,7 @@ Terms are listed alphabetically. Where the code uses a different identifier from
 : An event type that lets the booker reserve a series of occurrences (weekly or monthly, up to a maximum count) in one booking action (EVT-013).
 
 **Requires confirmation**
-: An event type setting under which new bookings stay `PENDING` until the host accepts or rejects them. The slot is held in the meantime (EVT-011, BKG-012).
+: An event type setting under which new bookings stay `PENDING` until the host accepts or declines them. The slot is held in the meantime (EVT-011, BKG-012).
 
 **Round robin**
 : A team event type in which each booking goes to one host from a pool. Bookers see a slot if any pool host is free. At booking time, the host is picked among the free hosts by fairness, weights and priority (TEAM-005, TEAM-006). `schedulingType = ROUND_ROBIN`.

@@ -13,5 +13,5 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function NewRoutingFormPage() {
   const index = await getTranslations("routingForms.index");
   const user = await requireUser();
-  return <NewRoutingFormView db={getDb()} userId={user.id} teamId={null} place={{ icon: "event-types", title: index("title"), crumbs: [] }} />;
+  return <NewRoutingFormView db={getDb()} userId={user.id} teamId={null} place={{ icon: "event-types", title: index("title"), href: "/routing-forms", crumbs: [] }} />;
 }

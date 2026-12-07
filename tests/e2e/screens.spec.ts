@@ -16,12 +16,15 @@ import { signUpVerified, waitForHydration } from "./helpers";
 
 const OUT = process.env.COMPARE_DIR ? path.resolve(process.env.COMPARE_DIR) : "";
 const TZ = "Europe/Berlin";
+/** COMPARE_WIDTHS and COMPARE_SCHEMES (comma lists) narrow the set, e.g. "390,1440" and "light". */
+const only = <T extends string | number>(all: readonly T[], env: string | undefined): readonly T[] =>
+  env ? all.filter((v) => env.split(",").map((x) => x.trim()).includes(String(v))) : all;
 const WIDTHS = [
   { width: 390, height: 844 },
   { width: 768, height: 1024 },
   { width: 1440, height: 900 },
-] as const;
-const SCHEMES = ["light", "dark"] as const;
+].filter((w) => only<number>([390, 768, 1440], process.env.COMPARE_WIDTHS).includes(w.width));
+const SCHEMES = only(["light", "dark"] as const, process.env.COMPARE_SCHEMES);
 /** Below this width the panel is a drawer (the shell's `wide` breakpoint). */
 const WIDE = 1100;
 const HOUR = 3_600_000;
@@ -30,10 +33,13 @@ const DAY = 24 * HOUR;
 test.skip(!OUT, "Set COMPARE_DIR to take the design compare screenshots");
 test.describe.configure({ mode: "serial" });
 
-type Persona = "admin" | "manager" | "member";
+type Persona = "admin" | "manager" | "member" | "booker";
 type World = {
   state: Record<Persona, BrowserContextOptions["storageState"]>;
-  ids: Record<Persona, string>;
+  usernames: Record<"manager" | "member", string>;
+  teamSlug: string;
+  intro: string;
+  ids: Record<Exclude<Persona, "booker">, string>;
   team: string;
   otherTeam: string;
   teamType: string;
@@ -77,7 +83,7 @@ async function person(browser: Browser, name: string, local: string, role: "admi
   const [row] = await sql<{ id: string }>(`SELECT id FROM "user" WHERE email = $1`, [email]);
   const state = await context.storageState();
   await context.close();
-  return { id: row.id, email, state };
+  return { id: row.id, email, username, state };
 }
 
 /** People who never sign in: team members to fill the tables. */
@@ -100,9 +106,10 @@ async function seed(browser: Browser): Promise<World> {
   // Two teams; the admin is in neither (an admin runs a team without joining it).
   const team = id();
   const otherTeam = id();
+  const teamSlug = await free("team", "slug", "customer-success", tag);
   await sql(`INSERT INTO team (id, name, slug, booking_limits) VALUES ($1, 'Customer Success', $2, '{"day":4,"week":15}'), ($3, 'Sales', $4, '{}')`, [
     team,
-    await free("team", "slug", "customer-success", tag),
+    teamSlug,
     otherTeam,
     await free("team", "slug", "sales", tag),
   ]);
@@ -281,7 +288,10 @@ async function seed(browser: Browser): Promise<World> {
   await adminContext.close();
 
   return {
-    state: { admin: admin.state, manager: manager.state, member: member.state },
+    state: { admin: admin.state, manager: manager.state, member: member.state, booker: undefined },
+    usernames: { manager: manager.username, member: member.username },
+    teamSlug,
+    intro,
     ids: { admin: admin.id, manager: manager.id, member: member.id },
     team,
     otherTeam,
@@ -307,8 +317,8 @@ type Screen = {
 
 const SCREENS: Screen[] = [
   // The fourteen screens of the compare.
-  { name: "member-home", as: "member", path: () => "/dashboard" },
-  { name: "admin-menu", as: "admin", path: () => "/dashboard", menu: true },
+  { name: "member-home", as: "member", path: () => "/home" },
+  { name: "admin-menu", as: "admin", path: () => "/home", menu: true },
   { name: "bookings-upcoming", as: "manager", path: () => "/bookings" },
   { name: "bookings-unconfirmed-chip", as: "manager", path: (w) => `/bookings?tab=unconfirmed&eventType=${w.teamType}` },
   { name: "event-types", as: "manager", path: () => "/event-types" },
@@ -316,13 +326,13 @@ const SCREENS: Screen[] = [
   { name: "team-members-admin", as: "admin", path: (w) => `/teams/${w.team}?tab=members` },
   { name: "team-settings-manager", as: "manager", path: (w) => `/teams/${w.team}?tab=settings` },
   { name: "integrations-webhooks", as: "admin", path: () => "/admin/integrations?tab=webhooks" },
-  { name: "integrations-apps", as: "admin", path: () => "/admin/integrations?tab=apps" },
+  { name: "integrations-apps", as: "admin", path: () => "/admin/integrations?tab=integrations" },
   { name: "webhook-new", as: "admin", path: () => "/admin/integrations/webhooks/new" },
   { name: "app-page", as: "admin", path: (w) => `/admin/integrations/apps/${w.app}` },
-  { name: "settings-apps-member", as: "member", path: () => "/settings/profile?tab=apps" },
+  { name: "settings-apps-member", as: "member", path: () => "/settings?tab=integrations" },
   { name: "join", as: "member", path: (w) => w.joinPath },
   // The rest of the organization's places, for the information architecture check.
-  { name: "member-menu", as: "member", path: () => "/dashboard", menu: true, widths: [390, 768] },
+  { name: "member-menu", as: "member", path: () => "/home", menu: true, widths: [390, 768] },
   { name: "manager-menu", as: "manager", path: (w) => `/teams/${w.team}`, menu: true },
   { name: "event-types-member", as: "member", path: () => "/event-types" },
   { name: "team-event-types-admin", as: "admin", path: (w) => `/teams/${w.team}` },
@@ -337,6 +347,72 @@ const SCREENS: Screen[] = [
   { name: "bookings-team", as: "admin", path: (w) => `/bookings?team=${w.team}` },
   { name: "admin-users", as: "admin", path: () => "/admin/users" },
   { name: "admin-user-teams", as: "admin", path: (w) => `/admin/users/${w.ids.manager}?tab=teams` },
+];
+
+/** Opens the account menu, from the drawer where the panel is not beside the page. */
+async function accountMenu(page: Page) {
+  if ((page.viewportSize()?.width ?? 0) < WIDE) await page.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+}
+
+/** Opens the top bar's ⋮. */
+async function barMenu(page: Page) {
+  await page.locator("[data-shell=top-bar]").getByRole("button", { name: "More actions" }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+}
+
+/**
+ * The information architecture set (COMPARE_SET=ia): every main screen for each role it differs
+ * for, signed-out booker included. Named `<role>-<screen>`.
+ */
+const IA_SCREENS: Screen[] = [
+  // Signed out: the public pages a booker sees, and the way in.
+  { name: "booker-landing", as: "booker", path: () => "/" },
+  { name: "booker-login", as: "booker", path: () => "/login" },
+  { name: "booker-signup", as: "booker", path: () => "/signup" },
+  { name: "booker-profile", as: "booker", path: (w) => `/${w.usernames.manager}` },
+  { name: "booker-event", as: "booker", path: (w) => `/${w.usernames.manager}/intro` },
+  { name: "booker-team", as: "booker", path: (w) => `/team/${w.teamSlug}` },
+  // Member.
+  { name: "member-home", as: "member", path: () => "/home" },
+  { name: "member-menu", as: "member", path: () => "/home", menu: true, widths: [390] },
+  { name: "member-account-menu", as: "member", path: () => "/home", open: accountMenu },
+  { name: "member-bookings", as: "member", path: () => "/bookings" },
+  { name: "member-event-types", as: "member", path: () => "/event-types" },
+  { name: "member-routing-forms", as: "member", path: () => "/routing-forms" },
+  { name: "member-availability", as: "member", path: () => "/availability" },
+  { name: "member-troubleshooter", as: "member", path: () => "/availability/troubleshoot" },
+  { name: "member-calendars", as: "member", path: () => "/calendars" },
+  { name: "member-settings", as: "member", path: () => "/settings" },
+  { name: "member-settings-booking", as: "member", path: () => "/settings?tab=booking" },
+  { name: "member-settings-apps", as: "member", path: () => "/settings?tab=integrations" },
+  // Manager: a member who runs a team.
+  { name: "manager-home", as: "manager", path: () => "/home" },
+  { name: "manager-menu", as: "manager", path: () => "/home", menu: true, widths: [390] },
+  { name: "manager-bookings", as: "manager", path: () => "/bookings" },
+  { name: "manager-event-types", as: "manager", path: () => "/event-types" },
+  { name: "manager-event-type", as: "manager", path: (w) => `/event-types/${w.intro}` },
+  { name: "manager-teams", as: "manager", path: () => "/teams" },
+  { name: "manager-team", as: "manager", path: (w) => `/teams/${w.team}` },
+  { name: "manager-team-menu", as: "manager", path: (w) => `/teams/${w.team}`, open: barMenu },
+  { name: "manager-team-members", as: "manager", path: (w) => `/teams/${w.team}?tab=members` },
+  { name: "manager-team-settings", as: "manager", path: (w) => `/teams/${w.team}?tab=settings` },
+  { name: "manager-team-schedule", as: "manager", path: (w) => `/teams/${w.team}/schedules/${w.teamSchedule}` },
+  // Admin.
+  { name: "admin-home", as: "admin", path: () => "/home" },
+  { name: "admin-menu", as: "admin", path: () => "/home", menu: true, widths: [390] },
+  { name: "admin-account-menu", as: "admin", path: () => "/home", open: accountMenu },
+  { name: "admin-teams", as: "admin", path: () => "/admin/teams" },
+  { name: "admin-team", as: "admin", path: (w) => `/teams/${w.team}` },
+  { name: "admin-team-members", as: "admin", path: (w) => `/teams/${w.team}?tab=members` },
+  { name: "admin-team-settings", as: "admin", path: (w) => `/teams/${w.team}?tab=settings` },
+  { name: "admin-users", as: "admin", path: () => "/admin/users" },
+  { name: "admin-user", as: "admin", path: (w) => `/admin/users/${w.ids.manager}` },
+  { name: "admin-branding", as: "admin", path: () => "/admin/branding" },
+  { name: "admin-integrations", as: "admin", path: () => "/admin/integrations" },
+  { name: "admin-calendars", as: "admin", path: () => "/calendars" },
+  { name: "admin-settings", as: "admin", path: () => "/settings" },
 ];
 
 async function shoot(browser: Browser, screen: Screen) {
@@ -382,7 +458,7 @@ test("seed the organization", async ({ browser }) => {
   world = await seed(browser);
 });
 
-for (const screen of SCREENS) {
+for (const screen of process.env.COMPARE_SET === "ia" ? IA_SCREENS : SCREENS) {
   test(`screen ${screen.name}`, async ({ browser }) => {
     test.setTimeout(240_000); // a development server compiles each page on first use
     await shoot(browser, screen);

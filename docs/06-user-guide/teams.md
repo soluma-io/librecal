@@ -29,11 +29,13 @@ administrators change it.
 
 - **Administrators**: **Administration > Teams** lists every team, with its members, managers,
   event types and whether it is private. **Search** finds a team by name or URL. Click a team to
-  open its page. The top bar reads **Administration / Teams / <name>**.
-- **Managers**: **Teams** at the foot of the sidebar's first section lists the teams you manage.
-  Click one to open its page. The top bar reads **Teams / <name>**.
-- **Team members** have no team page. The team event types you host are listed under **Event
-  types**, read only, with "You host this". A copy of a managed event type is your own and shows
+  open its page. The top bar reads **Administration / Teams / <name>**. An administrator who opens
+  `/teams` lands on **Administration > Teams**.
+- **Managers**: **Teams** at the foot of the sidebar's first section opens **Teams you manage**
+  (`/teams`), and while you are there the sidebar lists your teams under it. Click a row to open
+  the team's page. The top bar reads **Teams / <name>**, and **Teams** leads back to the list.
+- **Team members** who manage no team have no **Teams** item and no team page. The team event
+  types you host are listed under **Event types**, read only, with "You host this". A copy of a managed event type is your own and shows
   there with "Managed by team".
 
 Someone who is in a team but doesn't manage it gets "page not found" at the team page's address.
@@ -59,7 +61,8 @@ attendees.
 The team page has eight tabs: **Event types**, **Members**, **Availability**, **Schedules**,
 **Routing forms**, **Workflows**, **Attributes** and **Settings**. Tabs that don't fit fold into
 **More**. Each tab has its own address (for example `/teams/<id>?tab=members`). The ⋮ menu of the
-top bar has **Embed** and **Copy public link**.
+top bar has **Bookings** (opens **Bookings** filtered to this team, `/bookings?team=<id>`),
+**Embed** and **Copy link** (the team's public page).
 
 An administrator who is not in the team sees "You are not in this team." at the top, with **Add
 me**. You don't need to join to change the team.

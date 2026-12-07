@@ -183,7 +183,7 @@ New bookings stay pending until you accept them. Pending bookings keep their tim
 2. Optionally set **Only when the booking starts within (hours)**. Bookings that start later than that are confirmed right away. Leave it empty to always require confirmation.
 3. Click **Save**.
 
-You get an email with accept and reject links, and pending requests appear in **Bookings** → **Unconfirmed**. Click **Accept**, or **Reject…** and then **Reject booking**.
+You get an email with **Accept** and **Decline** links, and pending requests appear in **Bookings** → **Unconfirmed**. Click **Accept**, or **Decline…** and then **Decline booking**.
 
 ## Policies
 
@@ -251,7 +251,7 @@ Each workflow in the list has a switch to turn it on or off, and a ⋮ menu with
 
 Hide an event type from your booking page but still allow bookings via its direct link.
 
-1. In the editor, under **Basics** → **On my page**, tick **Hide from my profile page (still bookable by direct link)**.
+1. In the editor, under **Basics** → **On my page**, tick **Hide from my booking page (still bookable by direct link)**.
 2. Click **Save**.
 
 The event type won't appear on `/{username}` but is still bookable at `/{username}/{slug}`. Use single-use links for more control.

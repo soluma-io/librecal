@@ -17,10 +17,10 @@ import { bookingPagePath } from "./booking-path";
  */
 
 export const DECISION_MESSAGES: Partial<Record<BookingFailure["code"], string>> = {
-  NOT_PENDING: "This booking was already accepted, rejected or cancelled.",
+  NOT_PENDING: "This booking was already accepted, declined or cancelled.",
   NOT_FOUND: "This booking no longer exists.",
   NOT_ALLOWED: "No-shows can only be marked once the meeting has started.",
-  IN_PAST: "This request's time has already passed. Reject it or ask the invitee to book again.",
+  IN_PAST: "This request's time has already passed. Decline it or ask the invitee to book again.",
 };
 
 function onDecided(decision: "accept" | "reject", rebookUrl?: string) {

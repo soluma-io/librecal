@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { user } from "@/db/schema";
-import { cancelByHost, countHostBookings, createBooking, listHostBookings } from "@/features/bookings/server/service";
+import { cancelByHost, countHostBookings, createBooking, findHostBookingTab, listHostBookings } from "@/features/bookings/server/service";
 import { DEFAULT_EVENT_TYPE, eventTypeFormSchema } from "@/features/event-types/schemas";
 import { createEventType, findPublicEventType, findPublicHost } from "@/features/event-types/server/service";
 import { ensureDefaultSchedule } from "@/features/schedules/server/service";
@@ -15,6 +15,7 @@ const NOW = at("2026-10-01T10:10:00Z"); // the 10:00 booking is in progress
 const booker = { name: "Grace", email: "grace@example.com", timeZone: "UTC", locale: "en" };
 
 let introId = "";
+const uids = { past: "", inProgress: "", pending: "", cancelled: "" };
 
 beforeAll(async () => {
   await resetDatabase(db);
@@ -49,13 +50,14 @@ beforeAll(async () => {
   const book = (eventType: typeof intro, start: string) =>
     createBooking(db, { host, eventType, start: at(start), durationMin: 30, booker, guests: [], now: booked });
 
-  await book(intro, "2026-09-29T10:00:00Z"); // past
-  await book(intro, "2026-10-01T10:00:00Z"); // in progress
-  await book(consult, "2026-10-01T13:00:00Z"); // pending
+  uids.past = (await book(intro, "2026-09-29T10:00:00Z")).booking.uid; // past
+  uids.inProgress = (await book(intro, "2026-10-01T10:00:00Z")).booking.uid; // in progress
+  uids.pending = (await book(consult, "2026-10-01T13:00:00Z")).booking.uid; // pending
   await book(consult, "2026-10-06T09:00:00Z"); // pending, next week
   await book(intro, "2026-10-02T09:00:00Z");
   const cancelled = await book(intro, "2026-10-05T09:00:00Z");
   await cancelByHost(db, { hostId: "host1", bookingId: cancelled.booking.id, now: booked });
+  uids.cancelled = cancelled.booking.uid;
 });
 
 describe("host bookings page queries (BKG-010)", () => {
@@ -89,5 +91,17 @@ describe("host bookings page queries (BKG-010)", () => {
 
   it("counts nothing for another user", async () => {
     expect(await countHostBookings(db, "other", { now: NOW })).toEqual({ upcoming: 0, unconfirmed: 0 });
+  });
+
+  it("finds the tab that lists a booking an email links to", async () => {
+    expect(await findHostBookingTab(db, "host1", uids.past, NOW)).toBe("past");
+    expect(await findHostBookingTab(db, "host1", uids.inProgress, NOW)).toBe("upcoming");
+    expect(await findHostBookingTab(db, "host1", uids.pending, NOW)).toBe("upcoming");
+    expect(await findHostBookingTab(db, "host1", uids.cancelled, NOW)).toBe("cancelled");
+  });
+
+  it("finds no tab for a booking the person doesn't host, or an unknown uid", async () => {
+    expect(await findHostBookingTab(db, "other", uids.cancelled, NOW)).toBeNull();
+    expect(await findHostBookingTab(db, "host1", "no-such-uid", NOW)).toBeNull();
   });
 });

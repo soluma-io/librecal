@@ -75,7 +75,7 @@ describe("buildBookingEmails (NTF-002, NTF-003)", () => {
     for (const e of emails) expect(emailContent.safeParse(e).success).toBe(true);
     const [attendee, guest, host] = emails.map((e) => (e.template === "booking-scheduled" ? e.props : null)!);
     expect(attendee).toMatchObject({ audience: "attendee", timeZone: "America/New_York", hour12: true });
-    expect(host).toMatchObject({ audience: "host", timeZone: "Europe/Istanbul", hour12: false, manageUrl: `${APP}/bookings` });
+    expect(host).toMatchObject({ audience: "host", timeZone: "Europe/Istanbul", hour12: false, manageUrl: `${APP}/bookings?booking=UID123` });
     expect(attendee.manageUrl).toBe(`${APP}/booking/UID123?token=SECRET`);
     expect(guest.manageUrl).toBe(`${APP}/booking/UID123`); // guests can't cancel
     expect(attendee.notes).toBe("Agenda");
@@ -349,7 +349,7 @@ describe("updated bookings (BKG-016)", () => {
       expect((e.props as { body: string }).body).toContain("Main St 1");
     }
     expect((emails[0].props as { bookingUrl: string }).bookingUrl).toBe(`${APP}/booking/UID123`);
-    expect((emails[2].props as { bookingUrl: string }).bookingUrl).toBe(`${APP}/bookings`);
+    expect((emails[2].props as { bookingUrl: string }).bookingUrl).toBe(`${APP}/bookings?booking=UID123`);
   });
 
   it("a guests change sends the added guest the normal confirmation and everyone else an update", () => {

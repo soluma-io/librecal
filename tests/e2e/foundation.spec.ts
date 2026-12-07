@@ -30,7 +30,7 @@ test("protected pages redirect to sign in and send security headers (NFR-006)", 
   const csp = response?.headers()["content-security-policy"] ?? "";
   expect(csp).toContain("frame-ancestors 'none'");
   expect(csp).toMatch(/script-src 'self' 'nonce-/);
-  await page.goto("/settings/profile");
+  await page.goto("/settings");
   await expect(page).toHaveURL(/\/login\?next=%2Fsettings%2Fprofile/);
 });
 
@@ -47,7 +47,7 @@ test("sign up → verify email → dashboard → save settings → sign out → 
 
   // Verification link from the queued email (sent by the pg-boss worker through SMTP).
   await page.goto(await waitForEmailLink(email, /verify/i));
-  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page).toHaveURL(/\/home/);
   await expect(page.getByRole("heading", { name: /welcome, erin/i })).toBeVisible();
 
   // Settings: each preference saves as it changes (rule 13: no Save button).
@@ -69,13 +69,13 @@ test("sign up → verify email → dashboard → save settings → sign out → 
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
   await expect(page.locator("html")).toHaveClass(/dark/);
 
-  await page.goto("/settings/profile");
+  await page.goto("/settings");
   await expect(page.getByLabel("Username")).toHaveValue(username);
-  await page.goto("/settings/profile?tab=region");
+  await page.goto("/settings?tab=region");
   await expect(page.getByLabel("Time zone")).toContainText("Europe/Istanbul");
 
   // Reserved usernames are refused with a field error.
-  await page.goto("/settings/profile");
+  await page.goto("/settings");
   await page.getByLabel("Username").fill("dashboard");
   await expect(page.getByText("This username is reserved")).toBeVisible();
   // The refused value is kept: leaving the page asks first.
@@ -85,16 +85,16 @@ test("sign up → verify email → dashboard → save settings → sign out → 
   await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login/);
-  await page.goto("/settings/profile");
+  await page.goto("/settings");
   await expect(page).toHaveURL(/\/login\?next=/);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/settings\/profile$/);
+  await expect(page).toHaveURL(/\/settings$/);
 
   // An off-site `next` is ignored.
   await page.goto("/login?next=//evil.example.com");
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/home$/);
 });
 
 test("magic link sign-in (AUTH-002)", async ({ page }) => {
@@ -106,14 +106,14 @@ test("magic link sign-in (AUTH-002)", async ({ page }) => {
   await expect(page.getByRole("status")).toContainText(/check your inbox/i);
 
   await page.goto(await waitForEmailLink(email, /sign in/i));
-  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page).toHaveURL(/\/home/);
 });
 
 test("password reset (AUTH-001)", async ({ page }) => {
   const email = uniqueEmail("pat");
   await signUp(page, email);
   await page.goto(await waitForEmailLink(email, /verify/i));
-  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page).toHaveURL(/\/home/);
   await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   // Sign out ends in a navigation to /login; a goto before it lands is interrupted by it.
@@ -134,5 +134,5 @@ test("password reset (AUTH-001)", async ({ page }) => {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(newPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page).toHaveURL(/\/home/);
 });

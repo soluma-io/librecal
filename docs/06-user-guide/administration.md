@@ -6,7 +6,7 @@ administrators see the **Administration** group in the sidebar, with four items:
 
 - **Teams**: every team, who is in it and who manages it.
 - **Users**: every account, a page for each one, who can sign up, and whether two-factor sign-in is required.
-- **Branding**: the app's name, logo, colors, emails and the home page.
+- **Branding**: the app's name, logo, colors, emails and the landing page.
 - **Integrations**: the webhooks that send bookings to other services, and the apps that use the API.
 
 **Last updated:** 2026-12-07
@@ -36,8 +36,12 @@ replicas.
 
 Addresses from older versions still work: `/admin` opens **Users**, `/admin/theme` and
 `/admin/emails` open the matching **Branding** tabs, and `/admin/platform` opens **Users** →
-**Sign-ups**. The old personal pages `/settings/webhooks`, `/settings/apps` and
-`/settings/connect/...` are gone: webhooks and apps are now under **Integrations**.
+**Sign-ups**. `/dashboard` opens **Home** (`/home`), `/settings/profile` opens **Settings**
+(`/settings`) and `/settings/calendars` opens **Calendars** (`/calendars`). The old personal pages
+`/settings/webhooks`, `/settings/apps` and `/settings/connect/...` are gone: webhooks and apps are
+now set up under **Integrations**, and those addresses open the **Integrations** tab of each
+person's **Settings** (`/settings?tab=integrations`), which lists them read only. The redirects
+are temporary and keep the query string. API paths did not change.
 
 ## Teams
 
@@ -124,7 +128,7 @@ On an account's page, the **Security** tab shows whether two-factor is on. **Res
 
 ### Identity
 
-- **App name** replaces "Meetpad" in the browser tab, on the home page and in emails.
+- **App name** replaces "Meetpad" in the browser tab, on the landing page and in emails.
 - **Description** is used by search engines and link previews. Leave it blank for the default.
 - **Credits** decides what the footer of booking, sign-in and dashboard pages says:
   - **Hide "Powered by Meetpad"** removes the attribution text.
@@ -188,15 +192,15 @@ On an account's page, the **Security** tab shows whether two-factor is on. **Res
 
 ### Pages
 
-- **Home page**: the **Home page headline** and **Home page text** a visitor sees at the site's
-  address before signing in. Leave a field blank for the default.
+- **Landing page**: the **Landing page headline** and **Landing page text** a visitor sees at the
+  site's address before signing in. Leave a field blank for the default.
 - **Sign-in notice**: shown above the sign-in and sign-up forms, for example who to ask for an
   account.
 
 ## Integrations
 
 **Integrations** has two tabs: **Webhooks** and **Apps**. Only administrators set them up; each
-member sees under **Settings**, tab **Apps**, which apps may act for them and which webhooks
+member sees under **Settings**, tab **Integrations**, which apps may act for them and which webhooks
 receive their bookings.
 
 ### Webhooks
@@ -247,7 +251,7 @@ webmail that shows bookings and booking links. You install it once; nobody else 
 
 An app acts for one person at a time, named in each request, with that person's rights and never
 with administrator rights, even when it acts for an administrator. It can act for every active
-account. Each person's **Settings**, tab **Apps**, lists it with when it last acted for them.
+account. Each person's **Settings**, tab **Integrations**, lists it with when it last acted for them.
 
 The list shows each app's **Name**, **Scopes** and **Last used**. Click one to open its page:
 

@@ -43,7 +43,7 @@ const OAUTH_MARKS: Record<string, string> = { google: "G", microsoft: "Ms", zoom
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 const HOWS: ConnectHow[] = ["caldav", "signin", "feed"];
 
-export default async function CalendarsPage({ searchParams }: PageProps<"/settings/calendars">) {
+export default async function CalendarsPage({ searchParams }: PageProps<"/calendars">) {
   const t = await getTranslations("settings.calendars");
   const user = await requireUser();
   const env = getEnv();

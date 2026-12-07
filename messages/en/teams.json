@@ -117,8 +117,9 @@
     "hostsLater": "{description}. You choose the hosts after saving."
   },
   "menu": {
+    "bookings": "Bookings",
     "embed": "Embed",
-    "copyPublicLink": "Copy public link"
+    "copyPublicLink": "Copy link"
   },
   "hosts": {
     "title": "Hosts",

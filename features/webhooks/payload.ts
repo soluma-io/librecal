@@ -64,7 +64,7 @@ export const TRIGGER_LABELS: Record<SubscribableTrigger, string> = {
   BOOKING_REQUESTED: "Booking requested (needs confirmation)",
   BOOKING_CANCELLED: "Booking cancelled",
   BOOKING_RESCHEDULED: "Booking rescheduled",
-  BOOKING_REJECTED: "Booking rejected",
+  BOOKING_REJECTED: "Booking declined",
   BOOKING_REASSIGNED: "Booking reassigned",
   BOOKING_NO_SHOW_UPDATED: "No-show updated",
   MEETING_ENDED: "Meeting ended",

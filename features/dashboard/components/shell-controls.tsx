@@ -5,15 +5,13 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { type ThemePreference, useTheme } from "@/components/theme-provider";
+import { useTheme } from "@/components/theme-provider";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -31,11 +29,13 @@ export type AccountMenuProps = {
   helpUrl: string;
 };
 
-/** The head's account menu: who you are, your booking page, settings, help, theme, sign out. */
+/**
+ * The head's account menu: who you are, your booking page, settings, help, sign out. The theme has
+ * one home, Settings > Appearance, saved with the profile.
+ */
 export function AccountMenu({ name, email, isAdmin, username, appUrl, helpUrl }: AccountMenuProps) {
   const t = useTranslations("shell.account");
   const router = useRouter();
-  const { theme, setTheme } = useTheme();
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -94,7 +94,7 @@ export function AccountMenu({ name, email, isAdmin, username, appUrl, helpUrl }:
           </>
         )}
         <DropdownMenuItem asChild>
-          <Link href="/settings/profile">
+          <Link href="/settings">
             <Settings aria-hidden />
             {t("settings")}
           </Link>
@@ -105,15 +105,6 @@ export function AccountMenu({ name, email, isAdmin, username, appUrl, helpUrl }:
             {t("help")}
           </a>
         </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">{t("theme")}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup aria-label={t("theme")} value={theme} onValueChange={(value) => setTheme(value as ThemePreference)}>
-            <DropdownMenuRadioItem value="system">{t("themeSystem")}</DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="light">{t("themeLight")}</DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="dark">{t("themeDark")}</DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={async () => {

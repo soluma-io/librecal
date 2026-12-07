@@ -106,7 +106,7 @@ sequenceDiagram
   CB->>CB: verify state cookie and session user match
   CB->>P: exchange code (+ code_verifier)
   CB->>DB: INSERT credential (encrypted tokens), list calendars -> connected_calendar
-  CB-->>U: redirect /settings/calendars
+  CB-->>U: redirect /calendars
 ```
 
 - Calendar OAuth is separate from login OAuth ([ADR-0004](../adr/0004-auth-better-auth.md)).
