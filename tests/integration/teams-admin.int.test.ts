@@ -332,6 +332,13 @@ describe("member removal edge cases (TEAM-002)", () => {
     expect((await db.select().from(booking).where(eq(booking.id, created.booking.id)))[0]).toMatchObject({ organizerId: "dee", status: "pending" });
   });
 
+  it("a removed member's own workflows on the team's event types go with them", async () => {
+    const et = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
+    await db.insert(workflow).values({ id: "legacy", ownerUserId: "cy", eventTypeId: et, name: "W", subject: "S", body: "B", recipient: "attendees", trigger: "booking_created" });
+    await removeMember(db, { actorId: who("ada"), teamId, userId: "cy", futureBookings: "cancel", now: NOW }, noHooks);
+    expect(await db.select().from(workflow).where(eq(workflow.id, "legacy"))).toEqual([]);
+  });
+
   it("a removed host can't be booked anymore, even by a stale page", async () => {
     const et = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
     await setHosts(db, who("ada"), teamId, et, rrHosts(["cy"]));

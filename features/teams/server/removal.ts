@@ -1,6 +1,6 @@
 import { and, eq, gt, inArray } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
-import { booking, bookingHost, eventType, eventTypeHost, membership } from "@/db/schema";
+import { booking, bookingHost, eventType, eventTypeHost, membership, workflow } from "@/db/schema";
 import { ACTIVE, type BookingRow, deactivate, lockHosts } from "@/features/bookings/server/core";
 import { refreshDisplay } from "@/features/bookings/server/host-data";
 import { findReplacement, swapOrganizer } from "@/features/bookings/server/replacement";
@@ -128,6 +128,8 @@ export async function removeMember(
     }
     const teamTypes = tx.select({ id: eventType.id }).from(eventType).where(eq(eventType.teamId, input.teamId));
     await tx.delete(eventTypeHost).where(and(eq(eventTypeHost.userId, input.userId), inArray(eventTypeHost.eventTypeId, teamTypes)));
+    // Their own workflows on the team's event types would keep mailing booking data to someone outside the team.
+    await tx.delete(workflow).where(and(eq(workflow.ownerUserId, input.userId), inArray(workflow.eventTypeId, teamTypes)));
     // Their copies of managed event types stay as plain personal event types.
     await detachCopies(tx, and(eq(eventType.ownerUserId, input.userId), inArray(eventType.parentId, teamTypes)));
     await tx.delete(membership).where(and(eq(membership.teamId, input.teamId), eq(membership.userId, input.userId)));
