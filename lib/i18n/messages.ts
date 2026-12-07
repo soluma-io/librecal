@@ -18,6 +18,12 @@ import enShell from "../../messages/en/shell.json";
 import enTeams from "../../messages/en/teams.json";
 import enUi from "../../messages/en/ui.json";
 import enTwoFactor from "../../messages/en/two-factor.json";
+import enAdminTeams from "../../messages/en/admin-teams.json";
+import enIntegrations from "../../messages/en/integrations.json";
+import enApps from "../../messages/en/apps.json";
+import enTeamMembers from "../../messages/en/team-members.json";
+import enTeamSchedules from "../../messages/en/team-schedules.json";
+import enAttributes from "../../messages/en/attributes.json";
 
 import deAdmin from "../../messages/de/admin.json";
 import deAuth from "../../messages/de/auth.json";
@@ -37,6 +43,12 @@ import deShell from "../../messages/de/shell.json";
 import deTeams from "../../messages/de/teams.json";
 import deUi from "../../messages/de/ui.json";
 import deTwoFactor from "../../messages/de/two-factor.json";
+import deAdminTeams from "../../messages/de/admin-teams.json";
+import deIntegrations from "../../messages/de/integrations.json";
+import deApps from "../../messages/de/apps.json";
+import deTeamMembers from "../../messages/de/team-members.json";
+import deTeamSchedules from "../../messages/de/team-schedules.json";
+import deAttributes from "../../messages/de/attributes.json";
 
 const EN = {
   common: enCommon,
@@ -57,9 +69,21 @@ const EN = {
   embed: enEmbed,
   email: enEmail,
   twoFactor: enTwoFactor,
+  adminTeams: enAdminTeams,
+  integrations: enIntegrations,
+  apps: enApps,
+  teamMembers: enTeamMembers,
+  teamSchedules: enTeamSchedules,
+  attributes: enAttributes,
 };
 
-const DE: Record<Namespace, unknown> = {
+/**
+ * Namespaces the organization model adds. They are registered here with their files; the
+ * `NAMESPACES` list in `config.ts` takes them in when the pages that read them land.
+ */
+type OrganizationNamespace = "adminTeams" | "integrations" | "apps" | "teamMembers" | "teamSchedules" | "attributes";
+
+const DE: Record<Namespace | OrganizationNamespace, unknown> = {
   common: deCommon,
   ui: deUi,
   shell: deShell,
@@ -78,12 +102,18 @@ const DE: Record<Namespace, unknown> = {
   embed: deEmbed,
   email: deEmail,
   twoFactor: deTwoFactor,
+  adminTeams: deAdminTeams,
+  integrations: deIntegrations,
+  apps: deApps,
+  teamMembers: deTeamMembers,
+  teamSchedules: deTeamSchedules,
+  attributes: deAttributes,
 };
 
 export type Messages = typeof EN;
 
 /** The two sources as written: `en` is the type source, `de` may have gaps (the parity test fails on them). */
-export const SOURCE: { en: Messages; de: Record<Namespace, unknown> } = { en: EN, de: DE };
+export const SOURCE: { en: Messages; de: Record<Namespace | OrganizationNamespace, unknown> } = { en: EN, de: DE };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

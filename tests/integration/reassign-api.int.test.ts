@@ -5,10 +5,9 @@ import { resolveBookingTarget } from "@/features/bookings/server/targets";
 import { createBooking } from "@/features/bookings/server/service";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { listMyTeams } from "@/features/teams/server/service";
-import { answerConnect, pollConnect, startConnect } from "@/features/api/server/connect";
 import { resetApiRates } from "@/lib/api/auth";
 import { testDatabase } from "./helpers";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { apiAuth, type ApiAuth, booker, form, MON, NOW, world } from "./team-fixtures";
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -30,17 +29,10 @@ vi.mock("@/lib/jobs/enqueue", () => ({
 const { POST } = await import("@/app/api/v1/bookings/[uid]/reassign/route");
 const { reassignAction } = await import("@/features/bookings/server/reassign-actions");
 
-async function keyFor(userId: string, scopes: string[]) {
-  const flow = await startConnect(db, { appName: "Test app", scopes, now: NOW });
-  expect(await answerConnect(db, { loginToken: flow.loginToken, userId, allow: true, now: NOW })).toBe(true);
-  const polled = await pollConnect(db, { pollToken: flow.pollToken, now: NOW });
-  if (polled.state !== "approved") throw new Error(polled.state);
-  return polled.key;
-}
 
-const call = (uid: string, key: string, body: unknown) =>
+const call = (uid: string, key: ApiAuth, body: unknown) =>
   POST(
-    new Request(`https://cal.test/api/v1/bookings/${uid}/reassign`, { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify(body) }),
+    new Request(`https://cal.test/api/v1/bookings/${uid}/reassign`, { method: "POST", headers: { ...key, "content-type": "application/json" }, body: JSON.stringify(body) }),
     { params: Promise.resolve({ uid }) } as never,
   );
 
@@ -70,7 +62,7 @@ describe("reassign over the REST API and the action (TEAM-011)", () => {
 
   it("the organizer's key moves the booking and the job names the previous host", async () => {
     const { b, from, to } = await bookRoundRobin();
-    const res = await call(b.uid, await keyFor(from, WRITE), { toUserId: to });
+    const res = await call(b.uid, await apiAuth(db, from, WRITE), { toUserId: to });
     expect(res.status).toBe(200);
     expect((await res.json()).data).toMatchObject({ uid: b.uid, status: "accepted" });
     const [row] = await db.select().from(booking).where(eq(booking.id, b.id));
@@ -80,7 +72,7 @@ describe("reassign over the REST API and the action (TEAM-011)", () => {
 
   it("an admin's key reassigns a teammate's booking, picking the host automatically", async () => {
     const { b, from } = await bookRoundRobin();
-    const res = await call(b.uid, await keyFor("bob", WRITE), { reason: "sick" });
+    const res = await call(b.uid, await apiAuth(db, "bob", WRITE), { reason: "sick" });
     expect(res.status).toBe(200);
     const [row] = await db.select().from(booking).where(eq(booking.id, b.id));
     expect(row.organizerId).not.toBe(from);
@@ -89,12 +81,12 @@ describe("reassign over the REST API and the action (TEAM-011)", () => {
   it("a plain member gets 403, an outsider 404, and a key without bookings:write 403", async () => {
     const { b, from } = await bookRoundRobin();
     const other = from === "cy" ? "dee" : "cy";
-    const forbidden = await call(b.uid, await keyFor(other, WRITE), {});
+    const forbidden = await call(b.uid, await apiAuth(db, other, WRITE), {});
     expect(forbidden.status).toBe(403);
     expect((await forbidden.json()).error.code).toBe("forbidden");
-    expect((await call(b.uid, await keyFor("eve", WRITE), {})).status).toBe(404);
-    expect((await call("nope", await keyFor("bob", WRITE), {})).status).toBe(404);
-    expect((await call(b.uid, await keyFor(from, ["bookings:read"]), {})).status).toBe(403);
+    expect((await call(b.uid, await apiAuth(db, "eve", WRITE), {})).status).toBe(404);
+    expect((await call("nope", await apiAuth(db, "bob", WRITE), {})).status).toBe(404);
+    expect((await call(b.uid, await apiAuth(db, from, ["bookings:read"]), {})).status).toBe(403);
     const [row] = await db.select().from(booking).where(eq(booking.id, b.id));
     expect(row.organizerId).toBe(from);
     expect(queued.jobs).toEqual([]);
@@ -102,14 +94,14 @@ describe("reassign over the REST API and the action (TEAM-011)", () => {
 
   it("an unknown body field is a 400 validation_failed", async () => {
     const { b, from } = await bookRoundRobin();
-    const res = await call(b.uid, await keyFor(from, WRITE), { hostId: "dee" });
+    const res = await call(b.uid, await apiAuth(db, from, WRITE), { hostId: "dee" });
     expect(res.status).toBe(400);
     expect((await res.json()).error.code).toBe("validation_failed");
   });
 
   it("a host who is not in the pool is a 409 conflict with a message", async () => {
     const { b, from } = await bookRoundRobin();
-    const res = await call(b.uid, await keyFor(from, WRITE), { toUserId: "eve" });
+    const res = await call(b.uid, await apiAuth(db, from, WRITE), { toUserId: "eve" });
     expect(res.status).toBe(409);
     const body = await res.json();
     expect(body.error.code).toBe("conflict");

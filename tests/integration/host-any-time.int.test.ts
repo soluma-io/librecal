@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { booking } from "@/db/schema";
-import { answerConnect, pollConnect, startConnect } from "@/features/api/server/connect";
 import { apiBookingTarget } from "@/features/api/server/booking-create";
 import { BookingFailure } from "@/features/bookings/server/core";
 import { createBooking } from "@/features/bookings/server/create";
@@ -12,7 +11,7 @@ import { createTeamEventType, setHosts } from "@/features/teams/server/event-typ
 import { listMyTeams } from "@/features/teams/server/service";
 import { resetApiRates } from "@/lib/api/auth";
 import { testDatabase } from "./helpers";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { apiAuth, type ApiAuth, booker, form, MON, NOW, world } from "./team-fixtures";
 
 /** A host books any time, outside their availability (BKG-017). */
 
@@ -34,20 +33,13 @@ const { POST: create } = await import("@/app/api/v1/bookings/route");
 const SAT = (hhmm: string) => Date.parse(`2026-10-10T${hhmm}:00Z`);
 const deps = { cipher: { encrypt: (s: string) => s, decrypt: (s: string) => s } as never, enqueue: (async () => "job") as never, now: NOW };
 
-async function keyFor(userId: string) {
-  const flow = await startConnect(db, { appName: "Test app", scopes: ["bookings:create"], now: NOW });
-  expect(await answerConnect(db, { loginToken: flow.loginToken, userId, allow: true, now: NOW })).toBe(true);
-  const polled = await pollConnect(db, { pollToken: flow.pollToken, now: NOW });
-  if (polled.state !== "approved") throw new Error(polled.state);
-  return polled.key;
-}
 
 let counter = 0;
-function post(key: string, body: unknown) {
+function post(key: ApiAuth, body: unknown) {
   return create(
     new Request("https://cal.test/api/v1/bookings", {
       method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json", "idempotency-key": `k${++counter}` },
+      headers: { ...key, "content-type": "application/json", "idempotency-key": `k${++counter}` },
       body: JSON.stringify(body),
     }),
   );
@@ -147,14 +139,14 @@ describe("host books any time (BKG-017)", () => {
 
   it("through the API, ada's key books outside hours with anyTime, and a non-host's key gets 404", async () => {
     const body = { eventTypeId: ids.intro, start: iso(SAT("21:00")), attendee: attendee() };
-    const refused = await post(await keyFor("ada"), body);
+    const refused = await post(await apiAuth(db, "ada", ["bookings:create"]), body);
     expect(refused.status).toBe(409);
     expect((await refused.json()).error.code).toBe("slot_unavailable");
-    const ok = await post(await keyFor("ada"), { ...body, anyTime: true });
+    const ok = await post(await apiAuth(db, "ada", ["bookings:create"]), { ...body, anyTime: true });
     expect(ok.status).toBe(201);
     const [row] = await db.select().from(booking).where(eq(booking.source, "api"));
     expect(row.startAt.getTime()).toBe(SAT("21:00"));
-    const notHost = await post(await keyFor("bob"), { ...body, start: iso(SAT("22:00")), anyTime: true });
+    const notHost = await post(await apiAuth(db, "bob", ["bookings:create"]), { ...body, start: iso(SAT("22:00")), anyTime: true });
     expect(notHost.status).toBe(404);
     expect(await db.select().from(booking)).toHaveLength(1);
   });
