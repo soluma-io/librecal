@@ -3,13 +3,15 @@ import { z } from "zod";
 import type { Database } from "@/db/client";
 import { booking, eventType, team, user } from "@/db/schema";
 import { bookingListQuery, decodeCursor, encodeCursor, serializeBooking } from "@/features/api/server/bookings";
-import { requireTeamRole, TeamError } from "@/features/teams/server/access";
+import { TeamError } from "@/features/teams/server/access";
+import { actorOf } from "@/features/api/server/route-kit";
+import { type TeamActor, requireTeamFor } from "@/features/teams/server/actor";
 import type { ApiCaller } from "@/lib/api/auth";
 import { fail, issues, ok } from "@/lib/api/respond";
 import { isHostOf } from "./core";
 import { enrichBookingRows, type HostBooking, type HostBookingFilter, tabWhere } from "./service";
 
-/** Team bookings for admins and owners (TEAM-013): every booking of the team's event types. */
+/** Team bookings for admins and the team's managers (TEAM-013): every booking of the team's event types. */
 
 /** The team's own event types, and managed copies whose template belongs to the team. */
 export function teamBookingWhere(teamId: string): SQL {
@@ -40,8 +42,13 @@ const selection = {
 
 export type TeamBooking = HostBooking & { organizerName: string; canReassign: boolean };
 
-export async function listTeamBookings(db: Database, actorId: string, teamId: string, filter: TeamBookingFilter): Promise<TeamBooking[]> {
-  await requireTeamRole(db, actorId, teamId, "admin");
+export async function listTeamBookings(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  filter: TeamBookingFilter,
+): Promise<TeamBooking[]> {
+  await requireTeamFor(db, actor, teamId, "manage");
   const now = new Date(filter.now);
   const rows = await db
     .select(selection)
@@ -63,11 +70,11 @@ export async function listTeamBookings(db: Database, actorId: string, teamId: st
 
 export async function countTeamBookings(
   db: Database,
-  actorId: string,
+  actor: TeamActor,
   teamId: string,
   filter: Omit<TeamBookingFilter, "tab">,
 ): Promise<{ upcoming: number; unconfirmed: number }> {
-  await requireTeamRole(db, actorId, teamId, "admin");
+  await requireTeamFor(db, actor, teamId, "manage");
   const now = new Date(filter.now);
   const [row] = await db
     .select({
@@ -83,7 +90,7 @@ export async function countTeamBookings(
 
 export const teamBookingQuery = bookingListQuery.extend({ member: z.string().min(1).max(64).optional() }).strict();
 
-/** GET /api/v1/teams/{id}/bookings: the team's bookings in start order with a cursor (admins and owners). */
+/** GET /api/v1/teams/{id}/bookings: the team's bookings in start order with a cursor (the team's managers). */
 export async function handleTeamBookings(
   request: Request,
   db: Database,
@@ -97,10 +104,10 @@ export async function handleTeamBookings(
   const after = query.cursor ? decodeCursor(query.cursor) : null;
   if (query.cursor && !after) return fail(request, "validation_failed", "Invalid cursor.");
   try {
-    await requireTeamRole(db, caller.user.id, teamId, "admin");
+    await requireTeamFor(db, actorOf(caller), teamId, "manage");
   } catch (error) {
     if (error instanceof TeamError) {
-      return error.code === "FORBIDDEN" ? fail(request, "forbidden", "Only team admins and owners can list the team's bookings.") : fail(request, "not_found", "No such team.");
+      return error.code === "FORBIDDEN" ? fail(request, "forbidden", "Your role in this team doesn't allow that.") : fail(request, "not_found", "No such team.");
     }
     throw error;
   }

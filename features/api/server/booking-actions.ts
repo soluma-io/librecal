@@ -11,6 +11,7 @@ import { cancelByHost } from "@/features/bookings/server/service";
 import type { Cipher } from "@/lib/crypto/encryption";
 import type { BookingProcessPayload, EmailJobPayload } from "@/lib/jobs/queues";
 import { sealEmail } from "@/lib/jobs/queues";
+import type { TeamActor } from "@/features/teams/server/access";
 
 /**
  * What a host does to a booking through the REST API beyond accept and reject (API-009): cancel
@@ -76,7 +77,7 @@ export const reassignInput = z.object({ toUserId: z.string().trim().min(1).max(6
 export async function reassignApiBooking(
   db: Database,
   jobs: BookingActionJobs,
-  input: { actorId: string; bookingId: string; toUserId?: string; reason?: string; now: number },
+  input: { actorId: TeamActor; bookingId: string; toUserId?: string; reason?: string; now: number },
 ): Promise<{ toUserId: string }> {
   const out = await reassignBooking(db, input, {
     onReassigned: (tx, row, fromUserId) => jobs.bookingProcess(tx, { bookingId: row.id, event: "reassigned", previousOrganizerId: fromUserId }),

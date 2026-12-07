@@ -10,6 +10,7 @@ import { type BookingActionJobs } from "./booking-actions";
 import { ApiWriteError } from "./booking-create";
 import { getApiBooking } from "./bookings";
 import { apiContext } from "./route-kit";
+import type { TeamActor } from "@/features/teams/server/access";
 
 /**
  * Editing an existing booking through the REST API (BKG-016): a new location, or more guests. The
@@ -78,7 +79,7 @@ export async function guestOverLimit(emails: readonly string[]): Promise<boolean
 export async function changeApiLocation(
   db: Database,
   jobs: BookingActionJobs,
-  input: { actorId: string; uid: string; location: ApiLocationInput; now: number; jitsiBaseUrl: string },
+  input: { actorId: TeamActor; uid: string; location: ApiLocationInput; now: number; jitsiBaseUrl: string },
 ) {
   const bookingId = await idOf(db, input.uid);
   try {
@@ -102,7 +103,11 @@ export async function changeApiLocation(
   return viewOf(db, bookingId, input.uid, input.now);
 }
 
-export async function addApiGuests(db: Database, jobs: BookingActionJobs, input: { actorId: string; uid: string; emails: string[]; now: number }) {
+export async function addApiGuests(
+  db: Database,
+  jobs: BookingActionJobs,
+  input: { actorId: TeamActor; uid: string; emails: string[]; now: number },
+) {
   const bookingId = await idOf(db, input.uid);
   if (await guestOverLimit(input.emails)) throw new ApiWriteError("rate_limited", "Too many bookings list this guest. Try again later.");
   try {

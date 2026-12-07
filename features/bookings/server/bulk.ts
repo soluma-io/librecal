@@ -2,7 +2,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { attendee, booking } from "@/db/schema";
 import { type BookingActionJobs, askNewTime } from "@/features/api/server/booking-actions";
-import { atLeast, roleIn } from "@/features/teams/server/access";
+import { mayTeam, type TeamActor } from "@/features/teams/server/actor";
 import type { Cipher } from "@/lib/crypto/encryption";
 import { BookingFailure, isHostOf } from "./core";
 import { setNoShow } from "./decisions";
@@ -62,19 +62,18 @@ async function teamOf(db: Database, bookingId: string): Promise<string | null> {
 export async function bulkCancel(
   db: Database,
   jobs: BookingActionJobs,
-  input: { actorId: string; bookingIds: string[]; reason?: string; now: number },
+  input: { actorId: TeamActor; bookingIds: string[]; reason?: string; now: number },
 ): Promise<BulkItemResult[]> {
   const ids = distinctIds(input.bookingIds);
-  const hosted = await hostedBy(db, input.actorId, ids);
+  const hosted = await hostedBy(db, input.actorId.id, ids);
   const onCommit = (tx: Parameters<BookingActionJobs["bookingProcess"]>[0], cancelled: { id: string }) => jobs.bookingProcess(tx, { bookingId: cancelled.id, event: "cancelled" });
   return eachItem(ids, async (bookingId) => {
     if (hosted.has(bookingId)) {
-      await cancelByHost(db, { hostId: input.actorId, bookingId, reason: input.reason, now: input.now, onCommit });
+      await cancelByHost(db, { hostId: input.actorId.id, bookingId, reason: input.reason, now: input.now, onCommit });
       return;
     }
     const teamId = await teamOf(db, bookingId);
-    const role = teamId ? await roleIn(db, input.actorId, teamId) : null;
-    if (!teamId || !role || !atLeast(role, "admin")) throw new BookingFailure("NOT_FOUND");
+    if (!teamId || !(await mayTeam(db, input.actorId, teamId, "manage"))) throw new BookingFailure("NOT_FOUND");
     await cancelByTeamAdmin(db, { actorId: input.actorId, teamId, bookingId, reason: input.reason, now: input.now, onCommit });
   });
 }

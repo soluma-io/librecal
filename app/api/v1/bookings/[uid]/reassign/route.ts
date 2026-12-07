@@ -4,7 +4,7 @@ import { booking } from "@/db/schema";
 import { REASSIGN_MESSAGES, reassignApiBooking, reassignInput } from "@/features/api/server/booking-actions";
 import { bookingActionJobs } from "@/features/api/server/booking-jobs";
 import { getApiBooking } from "@/features/api/server/bookings";
-import { apiContext, fail, ok, withCaller } from "@/features/api/server/route-kit";
+import { actorOf, apiContext, fail, ok, withCaller } from "@/features/api/server/route-kit";
 import { ReassignError } from "@/features/bookings/server/reassign";
 import { issues, readJson } from "@/lib/api/respond";
 
@@ -26,7 +26,13 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/bookings
     if (!found) return fail(request, "not_found", REASSIGN_MESSAGES.NOT_FOUND);
     let toUserId: string;
     try {
-      ({ toUserId } = await reassignApiBooking(db, bookingActionJobs, { actorId: caller.user.id, bookingId: found.id, toUserId: parsed.data.toUserId, reason: parsed.data.reason, now: Date.now() }));
+      ({ toUserId } = await reassignApiBooking(db, bookingActionJobs, {
+        actorId: actorOf(caller),
+        bookingId: found.id,
+        toUserId: parsed.data.toUserId,
+        reason: parsed.data.reason,
+        now: Date.now(),
+      }));
     } catch (error) {
       if (error instanceof ReassignError) return fail(request, error.code === "NOT_FOUND" ? "not_found" : error.code === "FORBIDDEN" ? "forbidden" : "conflict", REASSIGN_MESSAGES[error.code]);
       throw error;

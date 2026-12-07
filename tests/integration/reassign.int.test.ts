@@ -9,6 +9,10 @@ import { removeMember } from "@/features/teams/server/removal";
 import { listMyTeams } from "@/features/teams/server/service";
 import { testDatabase } from "./helpers";
 import { booker, form, MON, NOW, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -33,8 +37,8 @@ async function code(p: Promise<unknown>): Promise<string> {
 
 async function setup(patch: Record<string, unknown> = {}, type: "round_robin" | "collective" = "round_robin") {
   const teamId = (await listMyTeams(db, "ada"))[0].id;
-  const et = await createTeamEventType(db, "ada", teamId, type, form(patch));
-  await setHosts(db, "ada", teamId, et, rrHosts(["cy", "dee"]));
+  const et = await createTeamEventType(db, who("ada"), teamId, type, form(patch));
+  await setHosts(db, who("ada"), teamId, et, rrHosts(["cy", "dee"]));
   return { teamId, et };
 }
 
@@ -49,7 +53,11 @@ describe("manual reassignment (TEAM-011)", () => {
     const from = b.organizerId;
     const to = from === "cy" ? "dee" : "cy";
     const calls: string[] = [];
-    const out = await reassignBooking(db, { actorId: from, bookingId: b.id, toUserId: to, now: NOW }, { onReassigned: async (_tx, row, f) => void calls.push(`${row.organizerId}<-${f}`) });
+    const out = await reassignBooking(
+      db,
+      { actorId: who(from), bookingId: b.id, toUserId: to, now: NOW },
+      { onReassigned: async (_tx, row, f) => void calls.push(`${row.organizerId}<-${f}`) },
+    );
     expect(out.toUserId).toBe(to);
     const hosts = await db.select().from(bookingHost).where(eq(bookingHost.bookingId, b.id));
     expect(hosts.map((h) => h.userId)).toEqual([to]);
@@ -61,7 +69,7 @@ describe("manual reassignment (TEAM-011)", () => {
   it("an admin reassigns without naming a host: the selector picks and the kind is automatic", async () => {
     await setup();
     const b = (await bookTeam("intro", MON("09:00"))).booking;
-    const out = await reassignBooking(db, { actorId: "bob", bookingId: b.id, reason: "sick", now: NOW }, hooks);
+    const out = await reassignBooking(db, { actorId: who("bob"), bookingId: b.id, reason: "sick", now: NOW }, hooks);
     expect(out.toUserId).not.toBe(b.organizerId);
     const [hist] = await db.select().from(bookingReassignment);
     expect(hist).toMatchObject({ kind: "automatic", actorId: "bob", reason: "sick" });
@@ -73,11 +81,17 @@ describe("manual reassignment (TEAM-011)", () => {
     await setup();
     const b = (await bookTeam("intro", MON("09:00"))).booking;
     const other = b.organizerId === "cy" ? "dee" : "cy";
-    expect(await code(reassignBooking(db, { actorId: other, bookingId: b.id, now: NOW }, hooks))).toBe("FORBIDDEN");
-    expect(await code(listReassignCandidates(db, other, b.id, NOW))).toBe("FORBIDDEN");
-    expect(await code(reassignBooking(db, { actorId: "eve", bookingId: b.id, now: NOW }, hooks))).toBe("NOT_FOUND");
-    expect(await code(listReassignCandidates(db, "eve", b.id, NOW))).toBe("NOT_FOUND");
-    expect(await code(reassignBooking(db, { actorId: "ada", bookingId: "nope", now: NOW }, hooks))).toBe("NOT_FOUND");
+    expect(await code(reassignBooking(db, { actorId: who(other), bookingId: b.id, now: NOW }, hooks))).toBe(
+      "FORBIDDEN",
+    );
+    expect(await code(listReassignCandidates(db, who(other), b.id, NOW))).toBe("FORBIDDEN");
+    expect(await code(reassignBooking(db, { actorId: who("eve"), bookingId: b.id, now: NOW }, hooks))).toBe(
+      "NOT_FOUND",
+    );
+    expect(await code(listReassignCandidates(db, who("eve"), b.id, NOW))).toBe("NOT_FOUND");
+    expect(await code(reassignBooking(db, { actorId: who("ada"), bookingId: "nope", now: NOW }, hooks))).toBe(
+      "NOT_FOUND",
+    );
     expect(await db.select().from(bookingReassignment)).toEqual([]);
   });
 
@@ -88,20 +102,37 @@ describe("manual reassignment (TEAM-011)", () => {
     // The target already has a booking at that time.
     const second = (await bookTeam("intro", MON("09:00"), 2)).booking;
     expect(second.organizerId).toBe(to);
-    expect(await code(reassignBooking(db, { actorId: "ada", bookingId: b.id, toUserId: to, now: NOW }, hooks))).toBe("HOST_BUSY");
-    expect(await code(reassignBooking(db, { actorId: "ada", bookingId: b.id, now: NOW }, hooks))).toBe("NO_FREE_HOST");
-    expect(await code(reassignBooking(db, { actorId: "ada", bookingId: b.id, toUserId: "ada", now: NOW }, hooks))).toBe("NOT_A_HOST");
-    expect(await code(reassignBooking(db, { actorId: "ada", bookingId: b.id, toUserId: b.organizerId, now: NOW }, hooks))).toBe("NOT_A_HOST");
+    expect(
+      await code(reassignBooking(db, { actorId: who("ada"), bookingId: b.id, toUserId: to, now: NOW }, hooks)),
+    ).toBe("HOST_BUSY");
+    expect(await code(reassignBooking(db, { actorId: who("ada"), bookingId: b.id, now: NOW }, hooks))).toBe(
+      "NO_FREE_HOST",
+    );
+    expect(
+      await code(reassignBooking(db, { actorId: who("ada"), bookingId: b.id, toUserId: "ada", now: NOW }, hooks)),
+    ).toBe("NOT_A_HOST");
+    expect(
+      await code(
+        reassignBooking(db, { actorId: who("ada"), bookingId: b.id, toUserId: b.organizerId, now: NOW }, hooks),
+      ),
+    ).toBe("NOT_A_HOST");
   });
 
   it("collective types and started bookings are refused", async () => {
     const { teamId } = await setup();
     const b = (await bookTeam("intro", MON("09:00"))).booking;
-    expect(await code(reassignBooking(db, { actorId: "ada", bookingId: b.id, now: MON("09:00") }, hooks))).toBe("IN_PAST");
-    const col = await createTeamEventType(db, "ada", teamId, "collective", form({ slug: "all" }));
-    await setHosts(db, "ada", teamId, col, { hosts: [{ userId: "cy", isFixed: true, weight: 100, priority: 2 }], roundRobinWindowDays: 30 });
+    expect(await code(reassignBooking(db, { actorId: who("ada"), bookingId: b.id, now: MON("09:00") }, hooks))).toBe(
+      "IN_PAST",
+    );
+    const col = await createTeamEventType(db, who("ada"), teamId, "collective", form({ slug: "all" }));
+    await setHosts(db, who("ada"), teamId, col, {
+      hosts: [{ userId: "cy", isFixed: true, weight: 100, priority: 2 }],
+      roundRobinWindowDays: 30,
+    });
     const c = (await bookTeam("all", MON("11:00"))).booking;
-    expect(await code(reassignBooking(db, { actorId: "ada", bookingId: c.id, now: NOW }, hooks))).toBe("NOT_ROUND_ROBIN");
+    expect(await code(reassignBooking(db, { actorId: who("ada"), bookingId: c.id, now: NOW }, hooks))).toBe(
+      "NOT_ROUND_ROBIN",
+    );
   });
 
   it("a pending booking changes hands without the hook", async () => {
@@ -109,7 +140,11 @@ describe("manual reassignment (TEAM-011)", () => {
     const b = (await bookTeam("intro", MON("09:00"))).booking;
     expect(b.status).toBe("pending");
     const calls: string[] = [];
-    await reassignBooking(db, { actorId: "ada", bookingId: b.id, now: NOW }, { onReassigned: async (_tx, row) => void calls.push(row.id) });
+    await reassignBooking(
+      db,
+      { actorId: who("ada"), bookingId: b.id, now: NOW },
+      { onReassigned: async (_tx, row) => void calls.push(row.id) },
+    );
     expect(calls).toEqual([]);
     const [row] = await db.select().from(booking).where(eq(booking.id, b.id));
     expect(row.organizerId).not.toBe(b.organizerId);
@@ -121,7 +156,7 @@ describe("manual reassignment (TEAM-011)", () => {
     const to = b.organizerId === "cy" ? "dee" : "cy";
     // Either order is valid (the old organizer is free once moved); what must hold is no double booking.
     const results = await Promise.allSettled([
-      reassignBooking(db, { actorId: "ada", bookingId: b.id, toUserId: to, now: NOW }, hooks),
+      reassignBooking(db, { actorId: who("ada"), bookingId: b.id, toUserId: to, now: NOW }, hooks),
       bookTeam("intro", MON("09:00"), 2),
     ]);
     const hostsAt = await db.select().from(bookingHost).where(eq(bookingHost.active, true));
@@ -135,16 +170,22 @@ describe("manual reassignment (TEAM-011)", () => {
     await setup();
     const b = (await bookTeam("intro", MON("09:00"))).booking;
     const other = b.organizerId === "cy" ? "dee" : "cy";
-    expect(await listReassignCandidates(db, "bob", b.id, NOW)).toEqual([{ userId: other, name: other === "cy" ? "Cy" : "Dee", free: true }]);
+    expect(await listReassignCandidates(db, who("bob"), b.id, NOW)).toEqual([
+      { userId: other, name: other === "cy" ? "Cy" : "Dee", free: true },
+    ]);
     await bookTeam("intro", MON("09:00"), 2);
-    expect((await listReassignCandidates(db, b.organizerId, b.id, NOW))[0].free).toBe(false);
+    expect((await listReassignCandidates(db, who(b.organizerId), b.id, NOW))[0].free).toBe(false);
   });
 
   it("removing a member still reassigns, now with a history row", async () => {
     const { teamId } = await setup();
     const b = (await bookTeam("intro", MON("09:00"))).booking;
     const from = b.organizerId;
-    await removeMember(db, { actorId: "ada", teamId, userId: from, futureBookings: "reassign", now: NOW }, { onCancelled: async () => {}, onReassigned: async () => {} });
+    await removeMember(
+      db,
+      { actorId: who("ada"), teamId, userId: from, futureBookings: "reassign", now: NOW },
+      { onCancelled: async () => {}, onReassigned: async () => {} },
+    );
     const [hist] = await db.select().from(bookingReassignment);
     expect(hist).toMatchObject({ fromUserId: from, kind: "member_removed", actorId: "ada" });
     expect(await db.select().from(membership).where(eq(membership.userId, from))).toEqual([]);

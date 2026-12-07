@@ -136,6 +136,7 @@ async function main(): Promise<void> {
   await db.insert(user).values(TEAMMATES.map((t) => ({ ...t, emailVerified: true, timeZone: TZ })));
   const teamId = await createTeam(db, host.id, { name: "Northwind Studio", slug: teamSlug(username), logoUrl: null, brandColor: null });
   await db.insert(membership).values([
+    { teamId, userId: host.id, role: "member", isManager: true },
     { teamId, userId: TEAMMATES[0].id, role: "admin" },
     { teamId, userId: TEAMMATES[1].id, role: "member" },
   ]);

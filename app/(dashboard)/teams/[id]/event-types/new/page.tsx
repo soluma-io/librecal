@@ -16,11 +16,11 @@ import {
 import { DEFAULT_EVENT_TYPE } from "@/features/event-types/schemas";
 import { SCHEDULING_TYPES, type SchedulingType } from "@/features/teams/schemas";
 import { createTeamEventTypeAction } from "@/features/teams/server/actions";
-import { sessionActor } from "@/features/teams/server/actor";
 import { orNotFound } from "@/features/teams/server/load";
+import { getTeam } from "@/features/teams/server/service";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
-import { loadTeamPage } from "../../load";
+import { sessionActor } from "@/features/teams/server/actor";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("teams.meta");
@@ -34,7 +34,7 @@ export default async function NewTeamEventTypePage({ params, searchParams }: Pag
   const ts = await getTranslations("eventTypes.sections");
   const user = await requireUser();
   // An admin or one of the team's managers; anyone else gets the 404 page.
-  const { team } = await orNotFound(loadTeamPage(getDb(), sessionActor(user), id));
+  const team = await orNotFound(getTeam(getDb(), sessionActor(user), id));
   const kind = SCHEDULING_TYPES.find((t) => t === type) as SchedulingType | undefined;
   if (!kind) notFound();
   const sections = editorSections({ team: true, isNew: true }, (key) => ts(key));

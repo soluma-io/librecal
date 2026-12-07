@@ -6,6 +6,10 @@ import { createEventType } from "@/features/event-types/server/service";
 import { createTeamEventType } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
 import { form, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -17,8 +21,8 @@ beforeEach(async () => {
 /** Links back to the booking page (reschedule, "book again", BKG-009) must match where it's published. */
 describe("bookingPagePath", () => {
   it("uses the team's URL for team event types, whoever the organizer is", async () => {
-    const collective = await createTeamEventType(db, "ada", teamId, "collective", form({ slug: "bilgi-alin" }));
-    const roundRobin = await createTeamEventType(db, "ada", teamId, "round_robin", form({ slug: "demo" }));
+    const collective = await createTeamEventType(db, who("ada"), teamId, "collective", form({ slug: "bilgi-alin" }));
+    const roundRobin = await createTeamEventType(db, who("ada"), teamId, "round_robin", form({ slug: "demo" }));
     expect(await bookingPagePath(db, collective, "cy")).toBe("/team/acme/bilgi-alin");
     expect(await bookingPagePath(db, roundRobin, "dee")).toBe("/team/acme/demo");
   });

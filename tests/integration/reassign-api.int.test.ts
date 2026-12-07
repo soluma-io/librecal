@@ -8,6 +8,10 @@ import { listMyTeams } from "@/features/teams/server/service";
 import { resetApiRates } from "@/lib/api/auth";
 import { testDatabase } from "./helpers";
 import { apiAuth, type ApiAuth, booker, form, MON, NOW, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -38,8 +42,11 @@ const call = (uid: string, key: ApiAuth, body: unknown) =>
 
 async function bookRoundRobin() {
   const teamId = (await listMyTeams(db, "ada"))[0].id;
-  const et = await createTeamEventType(db, "ada", teamId, "round_robin", form());
-  await setHosts(db, "ada", teamId, et, { hosts: ["cy", "dee"].map((userId) => ({ userId, isFixed: false, weight: 100, priority: 2 })), roundRobinWindowDays: 30 });
+  const et = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
+  await setHosts(db, who("ada"), teamId, et, {
+    hosts: ["cy", "dee"].map((userId) => ({ userId, isFixed: false, weight: 100, priority: 2 })),
+    roundRobinWindowDays: 30,
+  });
   const target = (await resolveBookingTarget(db, { team: "acme", slug: "intro" }))!;
   const { booking: b } = await createBooking(db, { host: target.host, hosts: target.hosts, hostsLabel: target.displayName, eventType: target.eventType, start: MON("09:00"), durationMin: 30, booker: booker(1), guests: [], now: NOW });
   return { b, from: b.organizerId, to: b.organizerId === "cy" ? "dee" : "cy" };

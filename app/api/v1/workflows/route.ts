@@ -1,7 +1,7 @@
 import { getDb } from "@/db/client";
 import { workflowsQuery } from "@/features/api/openapi/webhooks";
 import { respond } from "@/features/api/server/event-types";
-import { fail, withCaller } from "@/features/api/server/route-kit";
+import { actorOf, fail, withCaller } from "@/features/api/server/route-kit";
 import { listApiWorkflows } from "@/features/api/server/workflows";
 import { issues } from "@/lib/api/respond";
 
@@ -12,6 +12,6 @@ export async function GET(request: Request) {
   return withCaller(request, "workflows:read", async (caller) => {
     const parsed = workflowsQuery.strict().safeParse(Object.fromEntries(new URL(request.url).searchParams));
     if (!parsed.success) return fail(request, "validation_failed", "Invalid query.", { details: issues(parsed.error) });
-    return respond(request, await listApiWorkflows(getDb(), caller.user.id, parsed.data));
+    return respond(request, await listApiWorkflows(getDb(), actorOf(caller), parsed.data));
   });
 }

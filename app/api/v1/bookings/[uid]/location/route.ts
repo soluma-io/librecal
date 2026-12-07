@@ -2,7 +2,7 @@ import { getDb } from "@/db/client";
 import { ApiWriteError } from "@/features/api/server/booking-create";
 import { apiLocationInput, changeApiLocation } from "@/features/api/server/booking-edits";
 import { bookingActionJobs } from "@/features/api/server/booking-jobs";
-import { fail, ok, withCaller } from "@/features/api/server/route-kit";
+import { actorOf, fail, ok, withCaller } from "@/features/api/server/route-kit";
 import { issues, readJson } from "@/lib/api/respond";
 import { getEnv } from "@/lib/env";
 
@@ -20,7 +20,13 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/v1/booking
     const parsed = apiLocationInput.safeParse(await readJson(request));
     if (!parsed.success) return fail(request, "validation_failed", "Invalid body.", { details: issues(parsed.error) });
     try {
-      const view = await changeApiLocation(getDb(), bookingActionJobs, { actorId: caller.user.id, uid, location: parsed.data, now: Date.now(), jitsiBaseUrl: getEnv().JITSI_BASE_URL });
+      const view = await changeApiLocation(getDb(), bookingActionJobs, {
+        actorId: actorOf(caller),
+        uid,
+        location: parsed.data,
+        now: Date.now(),
+        jitsiBaseUrl: getEnv().JITSI_BASE_URL,
+      });
       return ok(request, view);
     } catch (error) {
       if (error instanceof ApiWriteError) return fail(request, error.code, error.message, { details: error.details });

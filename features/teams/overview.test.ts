@@ -46,14 +46,14 @@ describe("todayWindow", () => {
 });
 
 describe("firstManagedTeam", () => {
-  it("prefers a team the viewer owns, then one they administer", () => {
+  it("picks the first team the viewer manages, or none", () => {
     const teams = [
-      { id: "a", role: "member" as const },
-      { id: "b", role: "admin" as const },
-      { id: "c", role: "owner" as const },
+      { id: "a", isManager: false },
+      { id: "b", isManager: true },
+      { id: "c", isManager: true },
     ];
-    expect(firstManagedTeam(teams)?.id).toBe("c");
-    expect(firstManagedTeam(teams.slice(0, 2))?.id).toBe("b");
+    expect(firstManagedTeam(teams)?.id).toBe("b");
+    expect(firstManagedTeam(teams.slice(2))?.id).toBe("c");
     expect(firstManagedTeam(teams.slice(0, 1))).toBeNull();
   });
 });
