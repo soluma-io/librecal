@@ -309,7 +309,12 @@ export function TeamPageView({ name, viewer, panels, menu, sheet, join }: {
   const router = useRouter();
   const asked = useRef<TeamTabId | null>(null);
   useEffect(() => {
-    if (panel || asked.current === tab) return;
+    // Cleared whenever the tab's panel is here, so a refresh that drops it asks again later.
+    if (panel) {
+      asked.current = null;
+      return;
+    }
+    if (asked.current === tab) return;
     asked.current = tab;
     router.replace(`${window.location.pathname}${window.location.search}`, { scroll: false });
   }, [panel, tab, router]);
