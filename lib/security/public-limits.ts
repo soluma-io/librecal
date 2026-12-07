@@ -35,6 +35,7 @@ export type PublicLimit = keyof typeof PUBLIC_LIMITS;
 export function clientIp(headers: Headers): string {
   // Every hop trusted (e.g. a local Docker network): key on the nearest hop rather than one
   // shared "unknown" bucket that any single client could exhaust for everyone.
+  if (!headers.has("x-forwarded-for")) return "unknown";
   return resolveClientIp(headers, getEnv().TRUSTED_PROXIES) ?? "unknown";
 }
 
