@@ -5,13 +5,14 @@ import { queueCreatedEffects } from "@/features/bookings/server/after-create";
 import { cancelByAttendee, cancelByHost, createBooking, findBookingById } from "@/features/bookings/server/service";
 import type { IntegrationDeps } from "@/features/calendars/server/credentials";
 import { DEFAULT_EVENT_TYPE, eventTypeFormSchema } from "@/features/event-types/schemas";
-import { createEventType, findPublicEventType, findPublicHost } from "@/features/event-types/server/service";
+import { createEventType, type EventTypeView, findPublicEventType, findPublicHost, type PublicHost } from "@/features/event-types/server/service";
 import { loadPaymentConfig, type PaymentConfig, paymentsAvailable, paymentSettingsView, savePaymentSettings } from "@/features/payments/server/config";
 import {
   CheckoutFailure,
   closeUnpaidCheckout,
   decideRefund,
   expirePayment,
+  holdForPayment,
   sendRefund,
   startCheckout,
   type TxEnqueue,
@@ -43,7 +44,7 @@ let config: PaymentConfig;
 let jobs: { key: string; payload: Record<string, unknown>; options?: { id?: string; startAfter?: Date } }[];
 let now: number;
 const enqueue: TxEnqueue = async (_tx, key, payload, options) => void jobs.push({ key, payload: payload as Record<string, unknown>, options });
-const deps = () => ({ db, cipher, config, fetch: fake.fetch, enqueue, now: () => now, appUrl: APP, holdMinutes: 15 });
+const deps = () => ({ db, cipher, config, fetch: fake.fetch, enqueue, now: () => now, appUrl: APP });
 
 async function setup(patch: Partial<typeof DEFAULT_EVENT_TYPE> = {}) {
   await resetDatabase(db);
@@ -60,11 +61,9 @@ async function setup(patch: Partial<typeof DEFAULT_EVENT_TYPE> = {}) {
   return { host, eventType };
 }
 
-/** Books like the booking page: the effects hook seals the manage token, then the checkout opens. */
-async function bookAndCheckout(patch: Partial<typeof DEFAULT_EVENT_TYPE> = {}, start = MONDAY_10) {
-  const { host, eventType } = await setup(patch);
-  const queued: string[] = [];
-  const created = await createBooking(db, {
+/** Books like the booking page: the effects hook seals the manage token and writes the hold. */
+async function book(host: PublicHost, eventType: EventTypeView, start = MONDAY_10, queued: string[] = []) {
+  return createBooking(db, {
     host,
     eventType,
     start,
@@ -72,8 +71,20 @@ async function bookAndCheckout(patch: Partial<typeof DEFAULT_EVENT_TYPE> = {}, s
     booker,
     guests: [],
     now,
-    onCommit: (tx, result) => queueCreatedEffects(tx, result, { cipher, enqueue: (async (key: string) => void queued.push(key)) as never }),
+    onCommit: async (tx, result) => {
+      await queueCreatedEffects(tx, result, { cipher, enqueue: (async (key: string) => void queued.push(key)) as never });
+      if (result.booking.status === "awaiting_payment") {
+        await holdForPayment(tx, enqueue, { bookingId: result.booking.id, provider: "stripe", amount: eventType.priceAmount!, currency: eventType.priceCurrency!, holdUntil: now + 15 * MIN });
+      }
+    },
   });
+}
+
+/** …then the checkout opens. */
+async function bookAndCheckout(patch: Partial<typeof DEFAULT_EVENT_TYPE> = {}, start = MONDAY_10) {
+  const { host, eventType } = await setup(patch);
+  const queued: string[] = [];
+  const created = await book(host, eventType, start, queued);
   const checkout = await startCheckout(deps(), { bookingId: created.booking.id, token: created.token, locale: "de" });
   const [row] = await db.select().from(payment).where(eq(payment.bookingId, created.booking.id));
   return { host, eventType, created, checkout, payment: row, queued };
@@ -101,7 +112,7 @@ describe("a paid booking waits for payment", () => {
     const [sealed] = await db.select({ s: booking.manageTokenSealed }).from(booking).where(eq(booking.id, created.booking.id));
     expect(sealed.s).toBeTruthy();
 
-    const session = fake.sessions.get(p.externalId)!;
+    const session = fake.sessions.get(p.externalId!)!;
     expect(checkout.redirectUrl).toBe(session.url);
     expect(session).toMatchObject({ amount_total: 5000, currency: "eur", customer_email: "grace@example.com" });
     expect(session.success_url).toBe(`${APP}/booking/${created.booking.uid}?token=${encodeURIComponent(created.token)}&paid=1`);
@@ -109,6 +120,7 @@ describe("a paid booking waits for payment", () => {
     expect(p).toMatchObject({ status: "pending", amount: 5000, currency: "EUR", checkoutUrl: session.url });
     expect(p.holdUntil.getTime()).toBe(NOW + 15 * MIN);
     expect(jobs).toEqual([expect.objectContaining({ key: "paymentExpire", payload: { paymentId: p.id }, options: expect.objectContaining({ startAfter: new Date(NOW + 15 * MIN) }) })]);
+    expect(p.externalId).toMatch(/^cs_test_/);
   });
 
   it("keeps the slot from a second booker while the first one pays", async () => {
@@ -120,10 +132,61 @@ describe("a paid booking waits for payment", () => {
 
   it("releases the booking at once when the checkout can't be opened", async () => {
     const { host, eventType } = await setup();
-    const created = await createBooking(db, { host, eventType, start: MONDAY_10, durationMin: 30, booker, guests: [], now });
+    const created = await book(host, eventType);
     fake.failNext(401, "Invalid API Key provided");
     await expect(startCheckout(deps(), { bookingId: created.booking.id, token: created.token })).rejects.toBeInstanceOf(CheckoutFailure);
     expect(await statusOf(created.booking.id)).toEqual({ status: "cancelled", cancelledBy: "system" });
+    expect((await db.select().from(payment).where(eq(payment.bookingId, created.booking.id)))[0].status).toBe("failed");
+  });
+
+  it("ends a hold whose checkout never opened (the request died halfway)", async () => {
+    const { host, eventType } = await setup();
+    const created = await book(host, eventType);
+    const [p] = await db.select().from(payment).where(eq(payment.bookingId, created.booking.id));
+    expect(p).toMatchObject({ status: "pending", externalId: null });
+    expect(jobs).toEqual([expect.objectContaining({ key: "paymentExpire", payload: { paymentId: p.id } })]);
+    now = NOW + 15 * MIN;
+    await expirePayment(deps(), p.id);
+    expect(await statusOf(created.booking.id)).toEqual({ status: "cancelled", cancelledBy: "system" });
+    expect(fake.sessions.size).toBe(0);
+  });
+
+  it("closes a checkout that opens after the hold already ended", async () => {
+    const { host, eventType } = await setup();
+    const created = await book(host, eventType);
+    const [p] = await db.select().from(payment).where(eq(payment.bookingId, created.booking.id));
+    const slow: typeof fake.fetch = async (url, init) => {
+      const res = await fake.fetch(url, init);
+      if (url.endsWith("/v1/checkout/sessions")) await expirePayment(deps(), p.id); // the hold ends meanwhile
+      return res;
+    };
+    await expect(startCheckout({ ...deps(), fetch: slow }, { bookingId: created.booking.id, token: created.token })).rejects.toBeInstanceOf(CheckoutFailure);
+    expect([...fake.sessions.values()].map((x) => x.status)).toEqual(["expired"]);
+  });
+
+  it("doesn't offer payment methods that settle days later", async () => {
+    await bookAndCheckout();
+    const excluded = [...fake.lastForm!.entries()].filter(([k]) => k.startsWith("excluded_payment_method_types")).map(([, v]) => v);
+    expect(excluded).toEqual(expect.arrayContaining(["sepa_debit", "us_bank_account", "bacs_debit"]));
+  });
+
+  it("keeps the hold for a checkout that finished with a method that settles later", async () => {
+    const { created, payment: p } = await bookAndCheckout();
+    Object.assign(fake.sessions.get(p.externalId!)!, { status: "complete", payment_status: "unpaid" });
+    now = NOW + 15 * MIN;
+    await expirePayment(deps(), p.id);
+    expect(await statusOf(created.booking.id)).toMatchObject({ status: "awaiting_payment" });
+    Object.assign(fake.sessions.get(p.externalId!)!, { payment_status: "paid", payment_intent: "pi_late" });
+    const { body, headers } = fake.webhook("checkout.session.async_payment_succeeded", fake.sessions.get(p.externalId!), now);
+    await handlePaymentWebhook({ db, cipher, config, enqueue, now: () => now }, body, headers);
+    expect(await statusOf(created.booking.id)).toMatchObject({ status: "accepted" });
+  });
+
+  it("won't move a booking that isn't paid yet", async () => {
+    const { host, eventType, created } = await bookAndCheckout();
+    await expect(
+      createBooking(db, { host, eventType, start: MONDAY_10 + HOUR, durationMin: 30, booker, guests: [], now, reschedule: { uid: created.booking.uid, token: created.token } }),
+    ).rejects.toMatchObject({ code: "RESCHEDULE_NOT_ALLOWED" });
   });
 
   it("doesn't charge a booking a host makes for someone (REST API)", async () => {
@@ -136,12 +199,12 @@ describe("a paid booking waits for payment", () => {
 describe("the signed webhook confirms the booking", () => {
   it("accepts it, queues the usual effects with BOOKING_PAID, and ignores a repeat", async () => {
     const { created, payment: p } = await bookAndCheckout();
-    const { body, headers } = fake.pay(p.externalId, now);
+    const { body, headers } = fake.pay(p.externalId!, now);
     const result = await handlePaymentWebhook({ db, cipher, config, enqueue, now: () => now }, body, headers);
     expect(result).toEqual({ status: 200, body: { received: true, outcome: "confirmed" } });
     expect(await statusOf(created.booking.id)).toMatchObject({ status: "accepted" });
     const [row] = await db.select().from(payment).where(eq(payment.id, p.id));
-    expect(row).toMatchObject({ status: "paid", externalPaymentId: `pi_${p.externalId}`, checkoutUrl: null });
+    expect(row).toMatchObject({ status: "paid", externalPaymentId: `pi_${p.externalId!}`, checkoutUrl: null });
     const job = jobs.find((j) => j.key === "bookingProcess")!;
     expect(job.payload).toMatchObject({ bookingId: created.booking.id, event: "created", paid: true });
     expect(cipher.decrypt(job.payload.sealedToken as string)).toBe(created.token);
@@ -153,7 +216,7 @@ describe("the signed webhook confirms the booking", () => {
 
   it("asks the host next when the event type needs confirmation", async () => {
     const { created, payment: p } = await bookAndCheckout({ requiresConfirmation: true });
-    const { body, headers } = fake.pay(p.externalId, now);
+    const { body, headers } = fake.pay(p.externalId!, now);
     await handlePaymentWebhook({ db, cipher, config, enqueue, now: () => now }, body, headers);
     expect(await statusOf(created.booking.id)).toMatchObject({ status: "pending" });
     const [row] = await db.select({ pending: booking.pendingTokenSealed }).from(booking).where(eq(booking.id, created.booking.id));
@@ -163,7 +226,7 @@ describe("the signed webhook confirms the booking", () => {
 
   it("refuses a body that isn't signed with the webhook secret", async () => {
     const { payment: p } = await bookAndCheckout();
-    const { body } = fake.pay(p.externalId, now);
+    const { body } = fake.pay(p.externalId!, now);
     const result = await handlePaymentWebhook({ db, cipher, config, enqueue, now: () => now }, body, new Headers({ "stripe-signature": "t=1,v1=00" }));
     expect(result.status).toBe(400);
     expect((await db.select().from(payment).where(eq(payment.id, p.id)))[0].status).toBe("pending");
@@ -176,7 +239,7 @@ describe("the signed webhook confirms the booking", () => {
 
   it("releases the slot when Stripe reports the checkout expired", async () => {
     const { created, payment: p } = await bookAndCheckout();
-    const { body, headers } = fake.expire(p.externalId, now);
+    const { body, headers } = fake.expire(p.externalId!, now);
     await handlePaymentWebhook({ db, cipher, config, enqueue, now: () => now }, body, headers);
     expect(await statusOf(created.booking.id)).toEqual({ status: "cancelled", cancelledBy: "system" });
     expect((await db.select().from(payment).where(eq(payment.id, p.id)))[0].status).toBe("expired");
@@ -188,7 +251,7 @@ describe("the hold ends", () => {
     const { host, eventType, created, payment: p } = await bookAndCheckout();
     now = NOW + 15 * MIN;
     await expirePayment(deps(), p.id);
-    expect(fake.sessions.get(p.externalId)!.status).toBe("expired");
+    expect(fake.sessions.get(p.externalId!)!.status).toBe("expired");
     expect(await statusOf(created.booking.id)).toEqual({ status: "cancelled", cancelledBy: "system" });
     const other = await createBooking(db, { host, eventType, start: MONDAY_10, durationMin: 30, booker: { ...booker, email: "x@example.com" }, guests: [], now });
     expect(other.booking.status).toBe("awaiting_payment");
@@ -196,7 +259,7 @@ describe("the hold ends", () => {
 
   it("confirms a booking whose payment went through but whose webhook never came", async () => {
     const { created, payment: p } = await bookAndCheckout();
-    fake.pay(p.externalId, now); // paid at Stripe, webhook lost
+    fake.pay(p.externalId!, now); // paid at Stripe, webhook lost
     await expirePayment(deps(), p.id);
     expect(await statusOf(created.booking.id)).toMatchObject({ status: "accepted" });
   });
@@ -204,28 +267,28 @@ describe("the hold ends", () => {
   it("refunds a payment that arrives after the slot was released", async () => {
     const { created, payment: p } = await bookAndCheckout();
     await expirePayment(deps(), p.id);
-    fake.sessions.get(p.externalId)!.status = "open"; // the booker was already on the payment page
-    const { body, headers } = fake.pay(p.externalId, now);
+    fake.sessions.get(p.externalId!)!.status = "open"; // the booker was already on the payment page
+    const { body, headers } = fake.pay(p.externalId!, now);
     const result = await handlePaymentWebhook({ db, cipher, config, enqueue, now: () => now }, body, headers);
     expect(result.body.outcome).toBe("refunded");
     expect(await statusOf(created.booking.id)).toMatchObject({ status: "cancelled" });
     expect(jobs.at(-1)).toMatchObject({ key: "paymentRefund", payload: { paymentId: p.id } });
     await sendRefund(deps(), p.id);
-    expect(fake.refunds).toEqual([{ payment_intent: `pi_${p.externalId}`, amount: 5000, idempotencyKey: `refund:${p.id}:5000` }]);
+    expect(fake.refunds).toEqual([{ payment_intent: `pi_${p.externalId!}`, amount: 5000, idempotencyKey: `refund:${p.id}:5000` }]);
   });
 
   it("leaves a paid payment alone", async () => {
     const { payment: p } = await bookAndCheckout();
-    const { body, headers } = fake.pay(p.externalId, now);
+    const { body, headers } = fake.pay(p.externalId!, now);
     await handlePaymentWebhook({ db, cipher, config, enqueue, now: () => now }, body, headers);
     await expirePayment(deps(), p.id);
-    expect(fake.sessions.get(p.externalId)!.status).toBe("complete");
+    expect(fake.sessions.get(p.externalId!)!.status).toBe("complete");
   });
 });
 
 async function paidBooking(patch: Partial<typeof DEFAULT_EVENT_TYPE> = {}) {
   const booked = await bookAndCheckout(patch);
-  const { body, headers } = fake.pay(booked.payment.externalId, now);
+  const { body, headers } = fake.pay(booked.payment.externalId!, now);
   await handlePaymentWebhook({ db, cipher, config, enqueue, now: () => now }, body, headers);
   jobs = [];
   return booked;
@@ -270,9 +333,19 @@ describe("refunds follow the host's policy (PAY-004)", () => {
 
   it("mirrors a refund made in Stripe's dashboard", async () => {
     const { payment: p } = await paidBooking();
-    const { body, headers } = fake.webhook("charge.refunded", { payment_intent: `pi_${p.externalId}`, amount_refunded: 2000 }, now);
+    const { body, headers } = fake.webhook("charge.refunded", { payment_intent: `pi_${p.externalId!}`, amount_refunded: 2000 }, now);
     await handlePaymentWebhook({ db, cipher, config, enqueue, now: () => now }, body, headers);
     expect((await db.select().from(payment).where(eq(payment.id, p.id)))[0]).toMatchObject({ status: "partially_refunded", refundedAmount: 2000 });
+  });
+
+  it("still refunds the rest when the host cancels after a partial refund in Stripe", async () => {
+    const { created, payment: p } = await paidBooking();
+    const { body, headers } = fake.webhook("charge.refunded", { payment_intent: `pi_${p.externalId!}`, amount_refunded: 2000 }, now);
+    await handlePaymentWebhook({ db, cipher, config, enqueue, now: () => now }, body, headers);
+    await cancelByHost(db, { hostId: "host1", bookingId: created.booking.id, now });
+    expect((await decideRefund(db, enqueue, created.booking.id, now))!.refunded).toBe(5000);
+    await sendRefund(deps(), p.id);
+    expect(fake.refunds.map((r) => r.amount)).toEqual([3000]);
   });
 });
 
@@ -331,7 +404,7 @@ describe("the booking job and unpaid cancellations", () => {
 
   it("sends the confirmation with what was paid once the payment is in", async () => {
     const { created, payment: p } = await bookAndCheckout();
-    const { body, headers } = fake.pay(p.externalId, now);
+    const { body, headers } = fake.pay(p.externalId!, now);
     await handlePaymentWebhook({ db, cipher, config, enqueue, now: () => now }, body, headers);
     const job = jobs.find((j) => j.key === "bookingProcess")!;
     const { emails, effects } = await runJob(job.payload);

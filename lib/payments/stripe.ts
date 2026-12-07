@@ -63,11 +63,20 @@ type Session = {
 
 const intentId = (value: Session["payment_intent"]) => (typeof value === "string" ? value : (value?.id ?? null));
 
+/**
+ * Methods that settle days later (bank debits, vouchers, bank transfers). The checkout would finish
+ * unpaid and outlive the hold, so they aren't offered; cards and wallets settle at once. A method
+ * missing here still works: its checkout counts as processing until Stripe reports the outcome.
+ */
+const DELAYED_METHODS = ["acss_debit", "au_becs_debit", "bacs_debit", "boleto", "customer_balance", "konbini", "nz_bank_account", "oxxo", "sepa_debit", "sofort", "us_bank_account"];
+const EXCLUDED_METHODS = Object.fromEntries(DELAYED_METHODS.map((m, i) => [`excluded_payment_method_types[${i}]`, m]));
+
 function sessionState(session: Session): CheckoutState {
   if (session.status === "complete" && session.payment_status === "paid") {
     return { status: "paid", externalPaymentId: intentId(session.payment_intent), amount: session.amount_total ?? 0, currency: (session.currency ?? "").toUpperCase() };
   }
   if (session.status === "expired") return { status: "expired" };
+  if (session.status === "complete") return { status: "processing" };
   return { status: "open" };
 }
 
@@ -137,6 +146,7 @@ export const stripe: PaymentAdapter = {
       "/v1/checkout/sessions",
       {
         mode: "payment",
+        ...EXCLUDED_METHODS,
         "line_items[0][quantity]": 1,
         "line_items[0][price_data][currency]": input.currency.toLowerCase(),
         "line_items[0][price_data][unit_amount]": input.amount,

@@ -36,6 +36,8 @@ export async function loadReschedulable(tx: Tx, input: Pick<CreateBookingInput, 
     !old.recurringSeriesId &&
     !(byHost && et.seatsPerSlot) &&
     (ACTIVE as readonly string[]).includes(old.status) &&
+    // An unpaid booking isn't moved: its payment would be left behind (PAY-003).
+    old.status !== "awaiting_payment" &&
     old.startAt.getTime() > input.now;
   if (!allowed) throw new BookingFailure("RESCHEDULE_NOT_ALLOWED");
   if (!byHost && !attendeeMayReschedule(et, old.startAt.getTime(), input.now)) throw new BookingFailure("NOT_ALLOWED");

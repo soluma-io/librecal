@@ -36,6 +36,8 @@ export type CheckoutInput = {
 
 export type CheckoutState =
   | { status: "open" }
+  /** The booker finished the checkout with a method that settles later; its outcome arrives as an event. */
+  | { status: "processing" }
   | { status: "paid"; externalPaymentId: string | null; amount: number; currency: string }
   | { status: "expired" };
 

@@ -159,8 +159,8 @@ const baseSchema = z.object({
   STRIPE_WEBHOOK_SECRET: z.preprocess(emptyToUndefined, z.string().regex(/^whsec_\S+$/, "must be a Stripe webhook signing secret (whsec_…)").optional()),
   /** Stripe's API origin; only for tests and local mocks (stripe-mock). */
   STRIPE_API_BASE: z.preprocess(emptyToUndefined, z.string().url().transform((value) => value.replace(/\/+$/, "")).optional()),
-  /** PAY-003: minutes an unpaid booking holds its slot before it is released. */
-  PAYMENT_HOLD_MINUTES: z.preprocess(emptyToUndefined, z.coerce.number().int().min(5).max(1440).default(15)),
+  /** PAY-003: minutes an unpaid booking holds its slot before it is released (Stripe's checkout lasts 24 h at most). */
+  PAYMENT_HOLD_MINUTES: z.preprocess(emptyToUndefined, z.coerce.number().int().min(5).max(1380).default(15)),
   /** AVL-007: how often connected calendars are re-read (CalDAV/ICS; Google/Microsoft at most every 2 min). */
   CALENDAR_POLL_SECONDS: z.preprocess(emptyToUndefined, z.coerce.number().int().min(30).max(3600).default(300)),
   /** ADM-007: "altcha" adds a privacy-friendly proof-of-work check to public booking. */

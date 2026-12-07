@@ -4,12 +4,13 @@ CREATE TABLE "payment" (
 	"id" text PRIMARY KEY NOT NULL,
 	"booking_id" text NOT NULL,
 	"provider" "payment_provider" NOT NULL,
-	"external_id" text NOT NULL,
+	"external_id" text,
 	"external_payment_id" text,
 	"amount" integer NOT NULL,
 	"currency" text NOT NULL,
 	"status" "payment_status" DEFAULT 'pending' NOT NULL,
 	"refunded_amount" integer DEFAULT 0 NOT NULL,
+	"provider_refunded_amount" integer DEFAULT 0 NOT NULL,
 	"checkout_url" text,
 	"hold_until" timestamp with time zone NOT NULL,
 	"paid_at" timestamp with time zone,
@@ -17,7 +18,8 @@ CREATE TABLE "payment" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "payment_amount_positive" CHECK ("payment"."amount" > 0),
-	CONSTRAINT "payment_refund_range" CHECK ("payment"."refunded_amount" >= 0 AND "payment"."refunded_amount" <= "payment"."amount")
+	CONSTRAINT "payment_refund_range" CHECK ("payment"."refunded_amount" >= 0 AND "payment"."refunded_amount" <= "payment"."amount"),
+	CONSTRAINT "payment_provider_refund_range" CHECK ("payment"."provider_refunded_amount" >= 0 AND "payment"."provider_refunded_amount" <= "payment"."amount")
 );
 --> statement-breakpoint
 CREATE TABLE "payment_settings" (

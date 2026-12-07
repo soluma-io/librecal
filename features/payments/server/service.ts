@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
 import { attendee, booking, eventType, payment, type PaymentRow } from "@/db/schema";
 import { deactivate, MIN, needsConfirmation } from "@/features/bookings/server/core";
@@ -16,8 +16,9 @@ import { type PaymentConfig, paymentContext } from "./config";
  * The paid-booking lifecycle (PAY-002…005, ADR-0016):
  *
  * 1. A booking of a paid event type is created `awaiting_payment`; its host rows are active, so
- *    the slot is held. `startCheckout` opens the provider's checkout and queues `payment.expire`
- *    for the end of the hold.
+ *    the slot is held. In the same transaction `holdForPayment` writes the pending payment and
+ *    queues `payment.expire` for the end of the hold, so every hold ends even if the checkout never
+ *    opens. `startCheckout` then opens the provider's checkout and records its id.
  * 2. The provider's signed webhook (`confirmPaid`) confirms it: `accepted`, or `pending` when the
  *    host confirms bookings, and only then do the usual emails, calendar events and webhooks run.
  * 3. Unpaid at the end of the hold: the checkout is closed and the booking released (cancelled by
@@ -39,8 +40,9 @@ export type PaymentDeps = {
   now: () => number;
 };
 
-/** Stripe refuses a Checkout Session that expires sooner than 30 minutes after it was made. */
+/** Stripe accepts a Checkout Session expiry between 30 minutes and 24 hours after it was made. */
 const MIN_CHECKOUT_MINUTES = 31;
+const MAX_CHECKOUT_MINUTES = 24 * 60 - 1;
 const PAID_STATES = ["paid", "partially_refunded", "refunded"] as const;
 
 export type PaymentSummary = Pick<PaymentRow, "id" | "amount" | "currency" | "status" | "refundedAmount" | "checkoutUrl" | "holdUntil" | "paidAt">;
@@ -97,20 +99,44 @@ export class CheckoutFailure extends Error {
 }
 
 /**
+ * Called in the booking's own transaction: writes the pending payment and queues the end of the
+ * hold, so the slot is always released if nobody pays, whatever happens to the checkout.
+ */
+export async function holdForPayment(
+  tx: Tx,
+  enqueue: TxEnqueue,
+  input: { bookingId: string; provider: PaymentRow["provider"]; amount: number; currency: string; holdUntil: number },
+): Promise<string> {
+  const paymentId = newId();
+  await tx.insert(payment).values({
+    id: paymentId,
+    bookingId: input.bookingId,
+    provider: input.provider,
+    amount: input.amount,
+    currency: input.currency,
+    holdUntil: new Date(input.holdUntil),
+  });
+  await enqueue(tx, "paymentExpire", { paymentId }, { id: stableJobId(`payment-expire:${paymentId}`), startAfter: new Date(input.holdUntil) });
+  return paymentId;
+}
+
+/**
  * Opens the provider's checkout for a booking that waits for payment and returns where to send
  * the booker. When the provider refuses or can't be reached, the booking is released at once.
  */
 export async function startCheckout(
-  deps: PaymentDeps & { appUrl: string; holdMinutes: number },
+  deps: PaymentDeps & { appUrl: string },
   input: { bookingId: string; token: string; locale?: string },
 ): Promise<{ redirectUrl: string }> {
   const now = deps.now();
   const [row] = await deps.db
-    .select({ booking, priceAmount: eventType.priceAmount, priceCurrency: eventType.priceCurrency, eventTitle: eventType.title })
+    .select({ booking, payment, eventTitle: eventType.title })
     .from(booking)
     .innerJoin(eventType, eq(eventType.id, booking.eventTypeId))
+    .innerJoin(payment, and(eq(payment.bookingId, booking.id), eq(payment.status, "pending"), isNull(payment.externalId)))
     .where(eq(booking.id, input.bookingId));
-  if (!row || row.booking.status !== "awaiting_payment" || !row.priceAmount || !row.priceCurrency) throw new Error("booking does not wait for payment");
+  if (!row || row.booking.status !== "awaiting_payment") throw new Error("booking does not wait for payment");
+  const p = row.payment;
   const [booker] = await deps.db
     .select({ email: attendee.email })
     .from(attendee)
@@ -118,44 +144,41 @@ export async function startCheckout(
     .limit(1);
   const uid = row.booking.uid;
   const page = `${deps.appUrl}/booking/${encodeURIComponent(uid)}?token=${encodeURIComponent(input.token)}`;
-  const holdUntil = now + deps.holdMinutes * MIN;
-  const paymentId = newId();
+  const holdMs = p.holdUntil.getTime() - now;
   let checkout: { redirectUrl: string; externalId: string };
   try {
     checkout = await deps.config.adapter.createCheckout(paymentContext(deps.config, deps.fetch), {
-      paymentId,
+      paymentId: p.id,
       bookingUid: uid,
       description: row.eventTitle,
-      amount: row.priceAmount,
-      currency: row.priceCurrency,
+      amount: p.amount,
+      currency: p.currency,
       customerEmail: booker?.email ?? "",
       locale: input.locale,
       successUrl: `${page}&paid=1`,
       cancelUrl: page,
-      expiresAt: now + Math.max(deps.holdMinutes + 1, MIN_CHECKOUT_MINUTES) * MIN,
+      // Open a little longer than the hold, so the expiry job (not the provider) ends it.
+      expiresAt: now + Math.min(Math.max(holdMs + MIN, MIN_CHECKOUT_MINUTES * MIN), MAX_CHECKOUT_MINUTES * MIN),
     });
   } catch (error) {
     logger.error("payment.checkout_failed", { bookingId: row.booking.id, ...errorSummary(error) });
     await deps.db.transaction(async (tx) => {
-      const [locked] = await tx.select().from(booking).where(eq(booking.id, row.booking.id)).for("update");
-      if (locked?.status === "awaiting_payment") await release(tx, locked, now);
+      const [locked] = await tx.select().from(payment).where(eq(payment.id, p.id)).for("update");
+      if (locked?.status === "pending") await settleUnpaid(tx, locked, "failed", now);
     });
     throw new CheckoutFailure(error);
   }
-  await deps.db.transaction(async (tx) => {
-    await tx.insert(payment).values({
-      id: paymentId,
-      bookingId: row.booking.id,
-      provider: deps.config.adapter.id,
-      externalId: checkout.externalId,
-      amount: row.priceAmount!,
-      currency: row.priceCurrency!,
-      checkoutUrl: checkout.redirectUrl,
-      holdUntil: new Date(holdUntil),
-    });
-    await deps.enqueue(tx, "paymentExpire", { paymentId }, { id: stableJobId(`payment-expire:${paymentId}`), startAfter: new Date(holdUntil) });
-  });
-  logger.info("payment.checkout_started", { bookingId: row.booking.id, paymentId });
+  const recorded = await deps.db
+    .update(payment)
+    .set({ externalId: checkout.externalId, checkoutUrl: checkout.redirectUrl })
+    .where(and(eq(payment.id, p.id), eq(payment.status, "pending")))
+    .returning({ id: payment.id });
+  if (recorded.length === 0) {
+    // The hold ended (or the booker cancelled) while the checkout opened: close it again.
+    await deps.config.adapter.expireCheckout(paymentContext(deps.config, deps.fetch), checkout.externalId).catch(() => undefined);
+    throw new CheckoutFailure(new Error("the hold ended before the checkout opened"));
+  }
+  logger.info("payment.checkout_started", { bookingId: row.booking.id, paymentId: p.id });
   return { redirectUrl: checkout.redirectUrl };
 }
 
@@ -219,12 +242,17 @@ export async function markUnpaid(
   return deps.db.transaction(async (tx) => {
     const [p] = await tx.select().from(payment).where(and(eq(payment.provider, deps.provider), eq(payment.externalId, externalId))).for("update");
     if (!p || p.status !== "pending") return false;
-    await tx.update(payment).set({ status, checkoutUrl: null }).where(eq(payment.id, p.id));
-    const [b] = await tx.select().from(booking).where(eq(booking.id, p.bookingId)).for("update");
-    if (b?.status === "awaiting_payment") await release(tx, b, now);
-    logger.info("payment.released", { paymentId: p.id, status });
+    await settleUnpaid(tx, p, status, now);
     return true;
   });
+}
+
+/** Ends a pending payment unpaid and frees the slot its booking held. */
+async function settleUnpaid(tx: Tx, p: PaymentRow, status: "expired" | "failed", now: number) {
+  await tx.update(payment).set({ status, checkoutUrl: null }).where(eq(payment.id, p.id));
+  const [b] = await tx.select().from(booking).where(eq(booking.id, p.bookingId)).for("update");
+  if (b?.status === "awaiting_payment") await release(tx, b, now);
+  logger.info("payment.released", { paymentId: p.id, status });
 }
 
 /** Refunds the provider reports itself (e.g. made in its dashboard) are mirrored on the row. */
@@ -233,19 +261,21 @@ export async function recordProviderRefund(db: Database, provider: PaymentRow["p
     .update(payment)
     .set({
       refundedAmount: sql`LEAST(${payment.amount}, GREATEST(${payment.refundedAmount}, ${amountRefunded}))`,
+      providerRefundedAmount: sql`LEAST(${payment.amount}, GREATEST(${payment.providerRefundedAmount}, ${amountRefunded}))`,
       status: sql`CASE WHEN GREATEST(${payment.refundedAmount}, ${amountRefunded}) >= ${payment.amount} THEN 'refunded'::payment_status ELSE 'partially_refunded'::payment_status END`,
       refundedAt: new Date(now),
     })
     .where(and(eq(payment.provider, provider), eq(payment.externalPaymentId, externalPaymentId), inArray(payment.status, [...PAID_STATES]), sql`${amountRefunded} > 0`));
 }
 
+/** Raises what goes back to `amount` in total and queues sending the difference. */
 async function recordRefund(tx: Tx, enqueue: TxEnqueue, p: PaymentRow, amount: number, now: number) {
-  if (amount <= 0) return;
+  if (amount <= p.refundedAmount) return;
   await tx
     .update(payment)
     .set({ refundedAmount: amount, status: amount >= p.amount ? "refunded" : "partially_refunded", refundedAt: new Date(now) })
     .where(eq(payment.id, p.id));
-  await enqueue(tx, "paymentRefund", { paymentId: p.id }, { id: stableJobId(`payment-refund:${p.id}`) });
+  await enqueue(tx, "paymentRefund", { paymentId: p.id }, { id: stableJobId(`payment-refund:${p.id}:${amount}`) });
 }
 
 export type RefundDecision = { amount: number; currency: string; refunded: number } | null;
@@ -264,13 +294,12 @@ export async function decideRefund(db: Database, enqueue: TxEnqueue, bookingId: 
       .limit(1)
       .for("update");
     if (!p) return null;
-    if (p.status !== "paid" || p.refundedAmount > 0) return { amount: p.amount, currency: p.currency, refunded: p.refundedAmount };
     const [row] = await tx
       .select({ status: booking.status, cancelledBy: booking.cancelledBy, cancelledAt: booking.cancelledAt, decidedAt: booking.decidedAt, startAt: booking.startAt, policy: eventType.refundPolicy })
       .from(booking)
       .innerJoin(eventType, eq(eventType.id, booking.eventTypeId))
       .where(eq(booking.id, bookingId));
-    if (!row || (row.status !== "cancelled" && row.status !== "rejected")) return { amount: p.amount, currency: p.currency, refunded: 0 };
+    if (!row || (row.status !== "cancelled" && row.status !== "rejected")) return { amount: p.amount, currency: p.currency, refunded: p.refundedAmount };
     const amount = refundAmount({
       policy: row.policy,
       paid: p.amount,
@@ -278,8 +307,10 @@ export async function decideRefund(db: Database, enqueue: TxEnqueue, bookingId: 
       startAt: row.startAt.getTime(),
       cancelledAt: (row.cancelledAt ?? row.decidedAt ?? new Date(now)).getTime(),
     });
+    // The same inputs give the same amount, so a retried job queues nothing new. A refund made at
+    // the provider before counts towards it; anything more the policy grants is still sent.
     await recordRefund(tx, enqueue, p, amount, now);
-    return { amount: p.amount, currency: p.currency, refunded: amount };
+    return { amount: p.amount, currency: p.currency, refunded: Math.max(amount, p.refundedAmount) };
   });
 }
 
@@ -298,24 +329,45 @@ export async function closeUnpaidCheckout(tx: Tx, enqueue: TxEnqueue, bookingId:
 export async function expirePayment(deps: PaymentDeps, paymentId: string): Promise<void> {
   const [p] = await deps.db.select().from(payment).where(eq(payment.id, paymentId));
   if (!p || p.status !== "pending") return;
+  if (!p.externalId) {
+    // The checkout never opened (the request failed or the process stopped): just end the hold.
+    const now = deps.now();
+    await deps.db.transaction(async (tx) => {
+      const [locked] = await tx.select().from(payment).where(eq(payment.id, paymentId)).for("update");
+      if (locked?.status === "pending" && !locked.externalId) await settleUnpaid(tx, locked, "expired", now);
+    });
+    const [after] = await deps.db.select().from(payment).where(eq(payment.id, paymentId));
+    if (after?.status !== "pending" || !after.externalId) return;
+    p.externalId = after.externalId;
+  }
+  const externalId = p.externalId;
   const ctx = paymentContext(deps.config, deps.fetch);
   const adapter = deps.config.adapter;
   const confirmIfPaid = async (): Promise<boolean> => {
-    const state = await adapter.getCheckout(ctx, p.externalId);
+    const state = await adapter.getCheckout(ctx, externalId);
     if (state.status !== "paid") return false;
-    await confirmPaid({ ...deps, provider: p.provider }, { externalId: p.externalId, externalPaymentId: state.externalPaymentId, amount: state.amount, currency: state.currency });
+    await confirmPaid({ ...deps, provider: p.provider }, { externalId, externalPaymentId: state.externalPaymentId, amount: state.amount, currency: state.currency });
+    return true;
+  };
+  const processing = async () => {
+    // Finished with a method that settles later: the hold stays until the provider reports the outcome.
+    if ((await adapter.getCheckout(ctx, externalId)).status !== "processing") return false;
+    logger.info("payment.processing_at_hold_end", { paymentId });
     return true;
   };
   if (await confirmIfPaid()) return;
-  await adapter.expireCheckout(ctx, p.externalId);
+  if (await processing()) return;
+  await adapter.expireCheckout(ctx, externalId);
   if (await confirmIfPaid()) return;
-  await markUnpaid({ ...deps, provider: p.provider }, p.externalId, "expired");
+  if (await processing()) return;
+  await markUnpaid({ ...deps, provider: p.provider }, externalId, "expired");
 }
 
 /** `payment.refund`: sends the refund recorded on the row; the idempotency key makes retries safe. */
 export async function sendRefund(deps: Pick<PaymentDeps, "db" | "config" | "fetch">, paymentId: string): Promise<void> {
   const [p] = await deps.db.select().from(payment).where(eq(payment.id, paymentId));
-  if (!p || p.refundedAmount <= 0) return;
+  const due = p ? p.refundedAmount - p.providerRefundedAmount : 0;
+  if (!p || due <= 0) return;
   if (!p.externalPaymentId) {
     logger.error("payment.refund_without_payment_id", { paymentId });
     return;
@@ -323,10 +375,14 @@ export async function sendRefund(deps: Pick<PaymentDeps, "db" | "config" | "fetc
   try {
     await deps.config.adapter.refund(paymentContext(deps.config, deps.fetch), {
       externalPaymentId: p.externalPaymentId,
-      amount: p.refundedAmount,
+      amount: due,
       idempotencyKey: `refund:${p.id}:${p.refundedAmount}`,
     });
-    logger.info("payment.refunded", { paymentId, amount: p.refundedAmount });
+    await deps.db
+      .update(payment)
+      .set({ providerRefundedAmount: sql`GREATEST(${payment.providerRefundedAmount}, ${p.refundedAmount})` })
+      .where(eq(payment.id, p.id));
+    logger.info("payment.refunded", { paymentId, amount: due });
   } catch (error) {
     logger.error("payment.refund_failed", { paymentId, retryable: error instanceof PaymentProviderError && error.retryable, ...errorSummary(error) });
     throw error;

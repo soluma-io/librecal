@@ -3,7 +3,7 @@ import { signStripePayload } from "@/lib/payments/stripe";
 /**
  * An in-memory Stripe for the payment tests: the Checkout Session, expire and refund endpoints
  * the adapter uses, plus helpers that "pay" a session and build the signed webhook Stripe would
- * send. The E2E suite serves it over HTTP (tests/e2e/fake-stripe.ts).
+ * send. The E2E suite serves it over HTTP (tests/e2e/fake-stripe-server.ts).
  */
 
 export type FakeSession = {
@@ -15,20 +15,25 @@ export type FakeSession = {
   amount_total: number;
   currency: string;
   customer_email: string;
+  /** The line item's name (the event type's title). */
+  description: string;
   success_url: string;
   cancel_url: string;
   metadata: Record<string, string>;
   expires_at: number;
 };
 
-export function createFakeStripe(options: { checkoutBase?: string; webhookSecret?: string } = {}) {
+export function createFakeStripe(options: { checkoutBase?: string; webhookSecret?: string; idPrefix?: string } = {}) {
   const sessions = new Map<string, FakeSession>();
   const refunds: { payment_intent: string; amount: number; idempotencyKey: string | null }[] = [];
   const byKey = new Map<string, string>();
   let failNext: { status: number; message: string } | null = null;
   let n = 0;
+  let lastForm: URLSearchParams | null = null;
   const secret = options.webhookSecret ?? "whsec_fake";
   const checkoutBase = options.checkoutBase ?? "https://checkout.stripe.test/pay";
+  /** Keeps session ids unique across restarts of a long-lived fake whose database outlives it. */
+  const idPrefix = options.idPrefix ?? "";
 
   const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
@@ -44,9 +49,10 @@ export function createFakeStripe(options: { checkoutBase?: string; webhookSecret
     const path = new URL(url).pathname;
     const form = new URLSearchParams(typeof init?.body === "string" ? init.body : "");
     const idempotencyKey = new Headers(init?.headers).get("idempotency-key");
+    if (init?.method === "POST") lastForm = form;
     if (path === "/v1/checkout/sessions" && init?.method === "POST") {
       if (idempotencyKey && byKey.has(idempotencyKey)) return reply(200, sessions.get(byKey.get(idempotencyKey)!));
-      const id = `cs_test_${++n}`;
+      const id = `cs_test_${idPrefix}${++n}`;
       const session: FakeSession = {
         id,
         url: `${checkoutBase}/${id}`,
@@ -56,6 +62,7 @@ export function createFakeStripe(options: { checkoutBase?: string; webhookSecret
         amount_total: Number(form.get("line_items[0][price_data][unit_amount]")),
         currency: form.get("line_items[0][price_data][currency]") ?? "",
         customer_email: form.get("customer_email") ?? "",
+        description: form.get("line_items[0][price_data][product_data][name]") ?? "",
         success_url: form.get("success_url") ?? "",
         cancel_url: form.get("cancel_url") ?? "",
         metadata: { bookingUid: form.get("metadata[bookingUid]") ?? "", paymentId: form.get("metadata[paymentId]") ?? "" },
@@ -97,6 +104,10 @@ export function createFakeStripe(options: { checkoutBase?: string; webhookSecret
     sessions,
     refunds,
     fetch: (url: string, init?: RequestInit) => handle(url, init),
+    /** The form of the last POST, to check what was sent. */
+    get lastForm() {
+      return lastForm;
+    },
     /** The next API call answers with this error. */
     failNext(status: number, message = "Something went wrong") {
       failNext = { status, message };

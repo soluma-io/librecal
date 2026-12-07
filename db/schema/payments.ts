@@ -23,8 +23,8 @@ export const payment = pgTable(
       .notNull()
       .references(() => booking.id, { onDelete: "cascade" }),
     provider: paymentProvider("provider").notNull(),
-    /** The provider's checkout id (Stripe: the Checkout Session id). */
-    externalId: text("external_id").notNull(),
+    /** The provider's checkout id (Stripe: the Checkout Session id); null until the checkout opened (the hold is written first). */
+    externalId: text("external_id"),
     /** The provider's id of the captured payment (Stripe: the PaymentIntent); refunds go against it. */
     externalPaymentId: text("external_payment_id"),
     /** Minor units (cents). */
@@ -32,8 +32,10 @@ export const payment = pgTable(
     /** ISO 4217, upper case. */
     currency: text("currency").notNull(),
     status: paymentStatus("status").notNull().default("pending"),
-    /** Minor units already refunded or asked for. */
+    /** What goes back in total: Meetpad's refund decision, or more if refunded at the provider. */
     refundedAmount: integer("refunded_amount").notNull().default(0),
+    /** What the provider has refunded so far (its reports and Meetpad's own sent refunds). */
+    providerRefundedAmount: integer("provider_refunded_amount").notNull().default(0),
     /** Where the booker pays; only useful while `pending`. */
     checkoutUrl: text("checkout_url"),
     /** The slot is released when the booker hasn't paid by then (PAY-003). */
@@ -51,6 +53,7 @@ export const payment = pgTable(
     index("payment_booking_idx").on(t.bookingId),
     check("payment_amount_positive", sql`${t.amount} > 0`),
     check("payment_refund_range", sql`${t.refundedAmount} >= 0 AND ${t.refundedAmount} <= ${t.amount}`),
+    check("payment_provider_refund_range", sql`${t.providerRefundedAmount} >= 0 AND ${t.providerRefundedAmount} <= ${t.amount}`),
   ],
 );
 

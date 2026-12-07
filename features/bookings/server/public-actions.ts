@@ -33,7 +33,7 @@ import { BookingFailure, cancelByAttendee, cancelSeriesByAttendee, createBooking
 import { narrowToRouted, routedHostsFor, routingResponseFor } from "./routed-hosts";
 import { resolveBookingTarget, type TargetKey } from "./targets";
 import { loadPaymentConfig, paymentFetch } from "@/features/payments/server/config";
-import { CheckoutFailure, startCheckout } from "@/features/payments/server/service";
+import { CheckoutFailure, holdForPayment, startCheckout } from "@/features/payments/server/service";
 import { enqueueInTx } from "@/features/payments/server/runtime";
 
 /**
@@ -256,15 +256,26 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
       privateLinkToken: input.link,
       recurringCount: input.recurringCount,
       // Side effects (calendar sync, meeting links, emails) are queued in the same transaction.
-      onCommit: (tx, result) => queueCreatedEffects(tx, result, { cipher, enqueue }),
+      onCommit: async (tx, result) => {
+        await queueCreatedEffects(tx, result, { cipher, enqueue });
+        // PAY-003: the hold and its end are written with the booking, before the checkout opens.
+        if (result.booking.status === "awaiting_payment" && payments) {
+          await holdForPayment(tx, enqueueInTx, {
+            bookingId: result.booking.id,
+            provider: payments.adapter.id,
+            amount: target.eventType.priceAmount!,
+            currency: target.eventType.priceCurrency!,
+            holdUntil: Date.now() + getEnv().PAYMENT_HOLD_MINUTES * 60_000,
+          });
+        }
+      },
     });
     const b = created.booking;
     const et = target.eventType;
     if (b.status === "awaiting_payment" && payments) {
-      const env = getEnv();
       try {
         const { redirectUrl } = await startCheckout(
-          { db: target.db, cipher, config: payments, fetch: paymentFetch, enqueue: enqueueInTx, now: Date.now, appUrl: env.APP_URL, holdMinutes: env.PAYMENT_HOLD_MINUTES },
+          { db: target.db, cipher, config: payments, fetch: paymentFetch, enqueue: enqueueInTx, now: Date.now, appUrl: getEnv().APP_URL },
           { bookingId: b.id, token: created.token, locale: input.booker.locale },
         );
         return { ok: true, data: { redirect: redirectUrl, external: true, uid: b.uid, status: b.status } };
