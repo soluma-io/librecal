@@ -2,10 +2,6 @@
   "nav": {
     "home": "Home",
     "bookings": "Bookings",
-    "upcoming": "Upcoming",
-    "unconfirmed": "Unconfirmed",
-    "past": "Past",
-    "cancelled": "Cancelled",
     "eventTypes": "Event types",
     "availability": "Availability",
     "default": "Default",
@@ -18,8 +14,7 @@
     "users": "Users",
     "branding": "Branding",
     "calendarNeedsAttention": "A calendar needs attention",
-    "countBookings": "bookings",
-    "countAwaitingConfirmation": "awaiting confirmation"
+    "countNeedAttention": "need attention"
   },
   "chrome": {
     "main": "Main",

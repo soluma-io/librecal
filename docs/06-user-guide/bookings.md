@@ -24,24 +24,34 @@ View, manage, and respond to all bookings.
 
 ### Access your bookings
 
-Click **Bookings** in the sidebar. Times are shown in your time zone, named at the right of the
-row under the top bar. The **Troubleshooter** is in the ⋮ menu of the top bar.
+Click **Bookings** in the sidebar. Its number adds up the counts of the **Upcoming** and **Unconfirmed** tabs. The
+page opens on **Upcoming**. Times are shown in your time zone, named on the first line of the list. The
+**Troubleshooter** is in the ⋮ menu of the top bar.
 
 ### Booking tabs
 
-The sidebar lists four tabs under **Bookings**, with how many upcoming and unconfirmed bookings you have:
+The row under the top bar holds four tabs. **Upcoming** and **Unconfirmed** show how many bookings they hold (all of
+them: filters narrow the list, not the counts). Each
+tab has its own address (for example `/bookings?tab=past`), so reloading the page or going back keeps it, and
+switching tabs keeps your filters.
 
-- **Upcoming** — Confirmed bookings that haven't ended yet. You can cancel them or ask the invitee to pick a new time.
+- **Upcoming** — Bookings that haven't ended yet, including requests still waiting for your decision. You can cancel them or ask the invitee to pick a new time.
 - **Unconfirmed** — Pending booking requests waiting for your approval (if you turned on **Requires confirmation**). Accept or decline them here.
 - **Past** — Bookings that have ended. Mark no-shows if needed.
 - **Cancelled** — Cancelled, rejected and rescheduled bookings.
 
+On a phone the tabs scroll sideways.
+
 ### Filter bookings
 
-Use the filters in the row under the top bar to narrow down (each applies as soon as you pick it):
+Click **Filter** at the right of the tab row (on a phone, the funnel icon). It opens three filters:
 - **Event type** — Show only bookings for one of your event types.
 - **Team** (when you're in a team) — **Personal and team**, **Personal only**, or one team's bookings.
-- **Date** — Show bookings in a date range.
+- **Date** — Show bookings in a date range: pick the first and last day, then click **Apply**.
+
+An event type or team applies as soon as you pick it. Each filter in use shows as a chip in a line under the tabs,
+such as **Event type: Intro call**, and **Filter** shows how many are set. Click a chip's **×** to remove that
+filter, **Add filter** to set another, or **Reset** to remove them all.
 
 Bookings are grouped by day (**Today**, **Tomorrow**, then the date). Each row shows the time, the
 event and the invitee, the location, and badges such as **Needs confirmation**, **New time

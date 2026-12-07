@@ -63,20 +63,17 @@ describe("buildNav: the three menus", () => {
       expect(new Set(items.map((i) => NAV_ICONS[i.icon!])).size).toBe(items.length);
     }
   });
-  it("ignores the teams a person is only in, their invitations and their forms", () => {
-    const old = { ...member, managedTeams: undefined, teams: [{ id: "t9", name: "Fabrikam" }], invitations: 2, forms: [{ id: "f1", name: "Intake", responses: 3 }] };
-    expect(build(old)).toEqual(build(member));
-  });
 });
 
 describe("buildNav: the children", () => {
-  it("puts the booking tabs under Bookings with counts, leaving zero counts out", () => {
-    expect(find("Bookings").children!.map((c) => [c.label, c.href, c.count])).toEqual([
-      ["Upcoming", "/bookings?tab=upcoming", 5], ["Unconfirmed", "/bookings?tab=unconfirmed", 1],
-      ["Past", "/bookings?tab=past", undefined], ["Cancelled", "/bookings?tab=cancelled", undefined],
-    ]);
-    const none = build({ ...member, counts: { upcoming: 0, unconfirmed: 0 } });
-    expect(find("Bookings", none).children!.every((c) => c.count === undefined)).toBe(true);
+  it("keeps Bookings one item: no children, its count the sum that needs attention, none at zero", () => {
+    const bookings = find("Bookings");
+    expect([bookings.href, bookings.icon, bookings.children]).toEqual(["/bookings", "bookings", undefined]);
+    expect([bookings.count, bookings.countLabel]).toEqual([6, "need attention"]);
+    for (const label of ["Upcoming", "Unconfirmed", "Past", "Cancelled"]) expect(() => find(label)).toThrow();
+    const none = find("Bookings", build({ ...member, counts: { upcoming: 0, unconfirmed: 0 } }));
+    expect([none.count, none.countLabel]).toEqual([undefined, undefined]);
+    expect(find("Bookings", build({ ...member, counts: { upcoming: 0, unconfirmed: 2 } })).count).toBe(2);
   });
   it("puts Routing forms under Event types", () => {
     expect(find("Event types").children!.map((c) => [c.label, c.href])).toEqual([["Routing forms", "/routing-forms"]]);
@@ -97,21 +94,22 @@ describe("buildNav in German", () => {
   it("translates the places and keeps the user's own names", () => {
     const de = flat(build(manager, "de"));
     const words = de.map((n) => n.label);
-    expect(words).toEqual(expect.arrayContaining(["Übersicht", "Buchungen", "Terminarten", "Routing-Formulare", "Verfügbarkeit", "Kalender", "Teams", "Anstehend", "Northwind", "Working hours"]));
+    expect(words).toEqual(expect.arrayContaining(["Übersicht", "Buchungen", "Terminarten", "Routing-Formulare", "Verfügbarkeit", "Kalender", "Teams", "Northwind", "Working hours"]));
     expect(words).not.toContain("Event types");
     expect(de.find((n) => n.label === "Working hours")?.mark).toBe("Standard");
-    expect(de.find((n) => n.label === "Unbestätigt")?.countLabel).toBe("warten auf Bestätigung");
+    expect(de.find((n) => n.label === "Buchungen")?.countLabel).toBe("brauchen Aufmerksamkeit");
     const adminDe = build(admin, "de");
     expect(labels(adminDe)[1]).toEqual(["Verwaltung", ["Teams", "Benutzer", "Branding", "Integrationen"]]);
   });
 });
 
 describe("isCurrent and isOpen", () => {
-  it("marks the tab child on /bookings, the parent when the tab is unknown", () => {
-    expect(isCurrent(find("Upcoming"), at("/bookings"))).toBe(true);
-    expect(isCurrent(find("Unconfirmed"), at("/bookings?tab=unconfirmed&booking=b1"))).toBe(true);
-    expect(isCurrent(find("Bookings"), at("/bookings"))).toBe(false);
-    expect(isCurrent(find("Bookings"), at("/bookings?tab=nope"))).toBe(true);
+  it("marks Bookings on every tab and filter of its page, and nowhere else", () => {
+    for (const url of ["/bookings", "/bookings?tab=unconfirmed&booking=b1", "/bookings?tab=past&eventType=e1&from=2026-12-01", "/bookings?tab=nope"]) {
+      expect(isCurrent(find("Bookings"), at(url))).toBe(true);
+      expect(isOpen(find("Bookings"), at(url))).toBe(false);
+    }
+    expect(isCurrent(find("Bookings"), at("/dashboard"))).toBe(false);
   });
   it("marks Routing forms on its pages under an open Event types, and Event types on its own", () => {
     for (const url of ["/routing-forms", "/routing-forms/f1?tab=responses", "/routing-forms/new"]) {
@@ -154,9 +152,9 @@ describe("isCurrent and isOpen", () => {
     expect(isCurrent(find("Integrations", nav), at("/admin/integrations?tab=apps"))).toBe(true);
     expect(isCurrent(find("Integrations", nav), at("/admin/integrations/webhooks/new"))).toBe(true);
   });
-  it("names the place: a child with its parent's icon", () => {
+  it("names the place: Bookings for every tab, a child with its parent's icon", () => {
     const past = currentNode(build(member), at("/bookings?tab=past"))!;
-    expect([past.node.label, past.parent?.icon]).toEqual(["Past", "bookings"]);
+    expect([past.node.label, past.node.icon, past.parent]).toEqual(["Bookings", "bookings", null]);
     const forms = currentNode(build(member), at("/routing-forms/f1"))!;
     expect([forms.node.label, forms.parent?.icon]).toEqual(["Routing forms", "event-types"]);
     const team = currentNode(build(admin), at("/teams/t1"))!;

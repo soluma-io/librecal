@@ -2,10 +2,6 @@
   "nav": {
     "home": "Übersicht",
     "bookings": "Buchungen",
-    "upcoming": "Anstehend",
-    "unconfirmed": "Unbestätigt",
-    "past": "Vergangen",
-    "cancelled": "Abgesagt",
     "eventTypes": "Terminarten",
     "availability": "Verfügbarkeit",
     "default": "Standard",
@@ -18,8 +14,7 @@
     "users": "Benutzer",
     "branding": "Branding",
     "calendarNeedsAttention": "Ein Kalender benötigt Aufmerksamkeit",
-    "countBookings": "Buchungen",
-    "countAwaitingConfirmation": "warten auf Bestätigung"
+    "countNeedAttention": "brauchen Aufmerksamkeit"
   },
   "chrome": {
     "main": "Hauptmenü",
