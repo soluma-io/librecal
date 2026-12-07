@@ -173,7 +173,7 @@
     "bookingsWrite": "Accept, decline and cancel bookings, ask for a new time, mark no-shows",
     "meetingsWrite": "Create, move and cancel meeting rooms for you",
     "teamsRead": "See the teams you manage and their bookings",
-    "teamsMembersRead": "See your teams, their members' names and email addresses, team event types with their hosts, and pending invitations",
+    "teamsMembersRead": "See your teams, their members' names and email addresses, and team event types with their hosts",
     "bookingsCreate": "Book, reschedule and reserve times on your event types and the team event types you host or manage, change locations and add guests (sends email to attendees)",
     "eventTypesWrite": "Create, change and delete your event types and the event types of teams you manage",
     "schedulesRead": "See your schedules, out-of-office entries and booking limits",

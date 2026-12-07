@@ -2,7 +2,7 @@
 
 Index of accepted and proposed architecture decisions for OpenCalendar.
 
-Last updated: 2026-11-29
+Last updated: 2026-12-07
 
 We use a lightweight [MADR](https://adr.github.io/madr/) format. Copy
 [0000-template.md](./0000-template.md) for new decisions, number sequentially, and open a PR.
@@ -21,10 +21,11 @@ Decisions are never deleted; they are superseded by a newer ADR.
 | [0008](./0008-single-sign-on-generic-oidc.md) | Single sign-on through one OIDC provider (Better Auth generic OAuth) | Proposed | 2026-11-29 |
 | [0009](./0009-calendars-from-the-sign-in-provider.md) | Calendars from the sign-in provider, with the sign-in's OAuth tokens | Proposed | 2026-11-30 |
 | [0018](./0018-ui-translations-next-intl.md) | UI translations with next-intl, without URL prefixes (English and German) | Accepted | 2026-12-05 |
+| [0019](./0019-organization-model.md) | One server is one organization, with admins, members and team managers | Accepted | 2026-12-07 |
 
 ## Candidate future ADRs
 
 - Video: default conferencing provider (Jitsi link vs. none) for fresh installs.
 - SMS provider abstraction (M6).
-- Multi-tenant hosted mode (organizations, subdomains).
+- Multi-tenant hosted mode (several organizations per server, subdomains); ADR-0019 keeps one organization per server.
 - Choosing `cacheComponents` (Next.js Cache Components) for public booking pages.

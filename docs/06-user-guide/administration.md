@@ -1,18 +1,28 @@
 # Administration
 
-Instance administrators manage the accounts on their LibreCal and how it looks. Only
-administrators see the **Administration** group at the bottom of the sidebar, with two items:
+A LibreCal server is one organization. Its administrators set it up and run it: the teams and who
+manages them, the accounts, how the app looks, and what it sends to other services. Only
+administrators see the **Administration** group in the sidebar, with four items:
 
+- **Teams**: every team, who is in it and who manages it.
 - **Users**: every account, a page for each one, who can sign up, and whether two-factor sign-in is required.
 - **Branding**: the app's name, logo, colors, emails and the home page.
+- **Integrations**: the webhooks that send bookings to other services, and the apps that use the API.
 
 **Last updated:** 2026-12-07
 
 ## Who is an administrator
 
+A server has two roles, shown as **Admin** and **Member**.
+
 - The first account created on an instance becomes its administrator.
 - An administrator can make other accounts administrators on their page under **Users**.
 - From the command line: `node cli.js create-admin <email>`.
+
+An administrator does not need to be in a team to change it. Members change only what is theirs:
+their settings, calendars, availability, their own event types and routing forms, and the bookings
+they host. A member (or an administrator) who manages a team also runs that team's event types,
+schedules, routing forms, workflows, attributes and limits (see [Teams](./teams.md)).
 
 ## How saving works
 
@@ -26,7 +36,16 @@ replicas.
 
 Addresses from older versions still work: `/admin` opens **Users**, `/admin/theme` and
 `/admin/emails` open the matching **Branding** tabs, and `/admin/platform` opens **Users** →
-**Sign-ups**.
+**Sign-ups**. The old personal pages `/settings/webhooks`, `/settings/apps` and
+`/settings/connect/...` are gone: webhooks and apps are now under **Integrations**.
+
+## Teams
+
+**Teams** lists every team on the server with **Name** (and its URL), **Members**, **Managers**,
+**Event types** and **Private**. **Search** finds a team by name or URL. **New team** in the top bar
+creates one; it starts with nobody in it. Click a team to open its page, where you add people, make
+managers, invite by email, link or CSV file, and change everything about the team, without joining
+it. See [Teams](./teams.md) for the team page.
 
 ## Users
 
@@ -34,24 +53,25 @@ Addresses from older versions still work: `/admin` opens **Users**, `/admin/them
 
 ### The account list
 
-The **Users** tab lists everyone who can sign in, newest first, with their role, their status
+The **Users** tab lists everyone who can sign in, newest first, with their role (**Admin** or
+**Member**), their status
 (**Active**, **Unverified** or **Disabled**), when they joined and when they were last active.
 
 - **Search** by name, email or username.
-- **Filter** by role (administrators or members) and status (active or disabled).
-- The quick filters **All**, **Administrators** and **Disabled** show how many accounts each has.
+- **Filter** by role (**Admin** or **Member**) and status (active or disabled).
+- The quick filters **All**, **Admins** and **Disabled** show how many accounts each has.
 - Click an account to open its page. Your own account is marked **(you)** and has no page here:
   another administrator manages it.
 
 ### An account's page
 
-Each account has its own page, with two tabs.
+Each account has its own page, with three tabs: **Infos**, **Security** and **Teams**.
 
 **Infos** shows the account's picture, name, username and email. These belong to the person and
 can't be changed here; they change them in their own settings. Below them:
 
-- **Role**: **Member** or **Administrator**. An administrator can open Administration. The change
-  is saved at once and the account is signed out, so it applies right away.
+- **Role**: **Member** or **Admin**. An admin can open Administration and change any team. The
+  change is saved at once and the account is signed out, so it applies right away.
 - **Admin actions**:
 
 | Action | What happens |
@@ -61,7 +81,10 @@ can't be changed here; they change them in their own settings. Below them:
 | **Delete account** | Cancels the account's upcoming bookings (invitees are notified) and deletes the account with its schedules, event types and bookings permanently. Type the account's email to confirm. |
 
 **Security** shows when the account was last active and when it joined. Disabling the account
-ends every session.
+ends every session, and no app can act for it any more.
+
+**Teams** lists the teams the person is in, with a check where they are a manager. Click a team to
+open it; who is in it and who manages it are set on its **Members** tab.
 
 Two rules keep the instance manageable:
 
@@ -90,7 +113,8 @@ Two rules keep the instance manageable:
 **Require two-factor** (off by default) sends every member without two-factor sign-in to its setup when they next open the app; the app's pages, and connecting a calendar, wait until it is on. The tab counts the active accounts that haven't set it up. Some things are outside it:
 
 - Sign-ins through Google, Microsoft or single sign-on don't ask for the code; the provider's own second factor applies there. Members who only sign in that way are still asked to set it up, but the code protects their password and email-link sign-ins only. On an instance that signs in only through single sign-on, the switch has no effect.
-- API keys created before you turned it on keep working. Revoke them if they must not.
+- Apps installed under **Integrations** act for people through the API without a second factor;
+  the app's secret is the credential. Revoke an app if it must not.
 
 On an account's page, the **Security** tab shows whether two-factor is on. **Reset two-factor** turns it off for someone who lost their authenticator app and backup codes, and signs them out everywhere; they set it up again at their next sign-in. You can't reset your own. If you are the only administrator and have lost your app and your codes, whoever runs the server resets it with `node cli.js reset-two-factor <email>` (see [Locked out of two-factor](../03-architecture/self-hosting.md#locked-out-of-two-factor)). Keep your backup codes somewhere safe, or make a second administrator.
 
@@ -168,3 +192,70 @@ On an account's page, the **Security** tab shows whether two-factor is on. **Res
   address before signing in. Leave a field blank for the default.
 - **Sign-in notice**: shown above the sign-in and sign-up forms, for example who to ask for an
   account.
+
+## Integrations
+
+**Integrations** has two tabs: **Webhooks** and **Apps**. Only administrators set them up; each
+member sees under **Settings**, tab **Apps**, which apps may act for them and which webhooks
+receive their bookings.
+
+### Webhooks
+
+A webhook sends a signed POST request to an address when bookings change or routing forms are
+submitted, for example to a CRM or a chat. The **Webhooks** tab lists every webhook with its
+**Endpoint**, **Scope**, **Status** (**Active**, **Paused** or **Failing**) and **Last delivery**.
+**Search** finds one by address or scope; the scope chips (**All**, **Organization**, **Teams**,
+**People**, **Event types**) and **Filter** narrow the list, down to one team, person or event type.
+
+To add one, click **Create webhook** at the foot of the list. The webhook's page opens:
+
+1. **Endpoint URL**: where requests go. It must be a public https:// address, unless the server
+   allows private addresses (`WEBHOOK_ALLOW_PRIVATE`).
+2. **Scope**: whose bookings it receives. Nothing is picked at first:
+   - **Every booking on this server** (Organization): every booking, routing form response and
+     out-of-office entry.
+   - **A team's bookings**: bookings of the team's event types and of members' copies of its
+     managed event types, and responses to the team's routing forms.
+   - **One person's bookings**: bookings of the person's own event types and responses to their own
+     routing forms. A booking of a team event type goes to the team's webhooks, not the host's.
+   - **One event type's bookings**: bookings of that event type (and of the copies of a managed
+     one).
+3. **Filters**: the events it sends. Each row picks a subject (**Bookings**, **Meetings**,
+   **Routing forms**, **Out of office**) and one event, or **All**. A new webhook starts with
+   booking created, cancelled and rescheduled.
+4. **Active** is on: turn it off to pause deliveries.
+5. Click **Save** in the top bar (it stays disabled until the URL, a scope and a filter are set).
+   The **Signing secret** shows once: copy it, your receiver needs it to check requests.
+
+Click a webhook in the list to open its page again. There you change it and click **Save**, roll
+the signing secret (**Roll secret**: the old one stops working at once), **Send test**, read the
+**Deliveries** (all or failed only, and retry a failed one from its row) and, under **Danger zone**,
+delete it. A team's **Settings** tab links to its webhooks. See
+[Webhooks](./embedding-and-integrations.md#webhooks) for payloads and retries.
+
+### Apps
+
+An app is another service that uses LibreCal's API for the people on this server, such as a
+webmail that shows bookings and booking links. You install it once; nobody else connects anything.
+
+1. On the **Apps** tab, click **Install app** at the foot of the list.
+2. Enter the **App name** (shown here and in each person's Settings).
+3. Under **Scopes**, tick what the app may do. Nothing is ticked at first, and **Install** stays
+   disabled until you tick one.
+4. Click **Install**. The app's secret shows once: copy it now and enter it in the app's
+   server-side settings. LibreCal keeps only its hash.
+
+An app acts for one person at a time, named in each request, with that person's rights and never
+with administrator rights, even when it acts for an administrator. It can act for every active
+account. Each person's **Settings**, tab **Apps**, lists it with when it last acted for them.
+
+The list shows each app's **Name**, **Scopes** and **Last used**. Click one to open its page:
+
+- **People**: whom the app has acted for, and when it last did.
+- **Recent writes**: the latest 100 changes it made (time, person, request, status). They are kept
+  for 90 days.
+- **Rotate secret** gives the app a new secret. The old one stops working at once, so the app stops
+  working until its new secret is entered where it is configured.
+- **Revoke** stops the app for good.
+
+Disabling an account stops every app from acting for it.
