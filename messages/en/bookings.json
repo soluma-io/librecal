@@ -197,6 +197,8 @@
     "startedOrOver": "This booking has already started or is over.",
     "notAnotherHost": "That person isn't another host of this event type.",
     "hostBusy": "That host is busy at this time.",
-    "noFreeHost": "No other host is free at this time."
+    "noFreeHost": "No other host is free at this time.",
+    "blocked": "This email address can't be used to book here.",
+    "blockedGuest": "A guest's email address can't be used to book here."
   }
 }

@@ -28,10 +28,14 @@ export type HostBookingResult = { ok: true; uid: string } | { ok: false; message
 
 const NOT_FOUND = "No such event type of yours.";
 
+const BLOCKED_GUEST = "A guest's email address can't be used to book here.";
+
 const MESSAGES: Partial<Record<BookingFailure["code"], string>> = {
   SLOT_UNAVAILABLE: "That time is not available.",
   BOOKER_LIMIT: "This attendee already holds the most upcoming bookings this event type allows.",
   EMAIL_DOMAIN: "Bookings from this email address are not accepted for this event.",
+  // ADM-015: the server's blocklist applies to hosts too; the wording does not name it.
+  BLOCKED: "This email address can't be used to book here.",
   INVALID_DURATION: "That duration isn't offered by this event type.",
   TOO_MANY_GUESTS: "Too many guests for this event type.",
   NO_SCHEDULE: "The host has no availability set up.",
@@ -97,6 +101,7 @@ export async function hostCreateBooking(
     return { ok: true, uid: created.booking.uid };
   } catch (error) {
     if (!(error instanceof BookingFailure)) throw error;
-    return { ok: false, message: MESSAGES[error.code] ?? "This booking could not be created." };
+    const message = error.code === "BLOCKED" && error.detail === "guest" ? BLOCKED_GUEST : MESSAGES[error.code];
+    return { ok: false, message: message ?? "This booking could not be created." };
   }
 }

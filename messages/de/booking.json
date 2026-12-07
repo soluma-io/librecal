@@ -123,6 +123,8 @@
     "enterPhone": "Geben Sie Ihre Telefonnummer ein",
     "chooseLocation": "Bitte wählen Sie einen Ort.",
     "bookingFailed": "Die Buchung ist fehlgeschlagen.",
-    "cancellationFailed": "Die Absage ist fehlgeschlagen."
+    "cancellationFailed": "Die Absage ist fehlgeschlagen.",
+    "blocked": "Diese E-Mail-Adresse kann hier nicht für Buchungen verwendet werden.",
+    "blockedGuest": "Die E-Mail-Adresse eines Gastes kann hier nicht für Buchungen verwendet werden."
   }
 }
