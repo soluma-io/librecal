@@ -7,7 +7,7 @@ import { teamTarget } from "@/features/embed/targets";
 import { teamFormsTab } from "@/features/routing-forms/components/team-forms-tab";
 import { teamSchedulesTab } from "@/features/schedules/components/team-schedules-tab";
 import { membersTab } from "@/features/teams/components/members-tab";
-import { JoinLine, TeamMenu, TeamPageView } from "@/features/teams/components/team-cards";
+import { JoinLine, TeamPageView } from "@/features/teams/components/team-cards";
 import { showsJoinLine, tabFrom, type TeamPanel, type TeamTabContext, type TeamTabId, teamTabs } from "@/features/teams/components/team-tabs";
 import { addMemberAction } from "@/features/teams/server/actions";
 import { sessionActor } from "@/features/teams/server/actor";
@@ -82,7 +82,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
       name={team.name}
       viewer={viewer}
       panels={panels}
-      menu={<TeamMenu teamId={id} publicUrl={`${appUrl}/team/${team.slug}`} embeddable={teamEmbed != null} />}
+      menu={{ teamId: id, publicUrl: `${appUrl}/team/${team.slug}`, embeddable: teamEmbed != null }}
       sheet={sheet}
       join={showsJoinLine(viewer) ? <JoinLine selfId={user.id} add={addMemberAction.bind(null, id)} /> : undefined}
     />
