@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { credential, user, webhook } from "@/db/schema";
+import { credential, delegationCredential, user, webhook } from "@/db/schema";
 import { createCipher } from "@/lib/crypto/encryption";
 import { rotateKeys } from "@/lib/crypto/rotate";
 import { resetDatabase, testDatabase } from "./helpers";
@@ -16,6 +16,15 @@ describe("rotate-keys (NFR-007)", () => {
     await resetDatabase(db);
     await db.execute(sql`TRUNCATE "credential", "webhook" CASCADE`);
     await db.insert(user).values({ id: "u1", name: "Ada", email: "ada@example.com", emailVerified: true });
+  });
+
+  it("re-encrypts a delegation's key (INT-020)", async () => {
+    const old = createCipher({ current: OLD });
+    const sealed = old.encrypt('{"clientSecret":"s3cret"}', "d1");
+    await db.insert(delegationCredential).values({ id: "d1", provider: "microsoft", domain: "example.com", clientLabel: "app", encryptedPayload: sealed });
+    expect(await rotateKeys(db, createCipher({ current: NEW, previous: OLD }))).toMatchObject({ delegation_credential: { checked: 1, reencrypted: 1 } });
+    const [d] = await db.select().from(delegationCredential).where(eq(delegationCredential.id, "d1"));
+    expect(createCipher({ current: NEW }).decrypt(d.encryptedPayload, "d1")).toBe('{"clientSecret":"s3cret"}');
   });
 
   it("re-encrypts values under the previous key with the current one, idempotently", async () => {

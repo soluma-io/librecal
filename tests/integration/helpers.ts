@@ -34,7 +34,7 @@ export async function clearAuditLog(db: Database): Promise<void> {
 
 export function testAuth(
   db: Database,
-  overrides: { signupMode?: SignupMode; oidc?: OidcProvider; oidcOnly?: boolean; onOidcSignIn?: (signIn: OidcSignIn) => void } = {},
+  overrides: { signupMode?: SignupMode; oidc?: OidcProvider; oidcOnly?: boolean; onOidcSignIn?: (signIn: OidcSignIn) => void; onUserChanged?: (userId: string) => void } = {},
 ) {
   const sent: EmailRequest[] = [];
   const auth = createAuth({
@@ -52,6 +52,7 @@ export function testAuth(
       sent.push(payload);
     },
     onOidcSignIn: overrides.onOidcSignIn,
+    onUserChanged: overrides.onUserChanged,
   });
   return { auth, sent };
 }

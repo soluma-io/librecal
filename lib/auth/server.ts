@@ -25,6 +25,18 @@ function connectCalendarsAfterResponse(signIn: OidcSignIn): void {
   });
 }
 
+/**
+ * INT-020: after a sign-up or an account change, connects (or removes) the person's calendars
+ * from the organization's delegations, when their address calls for it: a cheap check after the
+ * response, then the provisioning job does the provider calls.
+ */
+function provisionDelegatedAfterResponse(userId: string): void {
+  after(async () => {
+    const { needsProvisioning } = await import("@/features/delegation/server/provision");
+    if (await needsProvisioning(getDb(), userId)) await enqueue("delegationProvision", { userId });
+  });
+}
+
 export function getAuth(): Auth {
   if (!globalForAuth.__opencalAuth) {
     const env = getEnv();
@@ -37,6 +49,7 @@ export function getAuth(): Auth {
         await enqueue("emailSend", sealEmail(cipher, request));
       },
       onOidcSignIn: connectCalendarsAfterResponse,
+      onUserChanged: provisionDelegatedAfterResponse,
     });
   }
   return globalForAuth.__opencalAuth;

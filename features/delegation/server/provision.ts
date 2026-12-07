@@ -142,12 +142,15 @@ export async function needsProvisioning(db: Database, userId: string): Promise<b
   const email = person.email.trim().toLowerCase();
   const domain = emailDomain(email);
   const [delegations, mine] = await Promise.all([
-    domain ? db.select({ id: delegationCredential.id, provider: delegationCredential.provider }).from(delegationCredential).where(and(eq(delegationCredential.domain, domain), eq(delegationCredential.enabled, true))) : Promise.resolve([]),
+    domain
+      ? db.select({ id: delegationCredential.id, provider: delegationCredential.provider, enabled: delegationCredential.enabled }).from(delegationCredential).where(eq(delegationCredential.domain, domain))
+      : Promise.resolve([]),
     db.select({ provider: credential.provider, label: credential.label, delegationId: credential.delegationCredentialId }).from(credential).where(eq(credential.userId, userId)),
   ]);
+  // A turned-off delegation's connections stay (and are not used); only one of another address or domain is stale.
   const ids = new Set(delegations.map((d) => d.id));
   if (mine.some((c) => c.delegationId && (c.label.toLowerCase() !== email || !ids.has(c.delegationId)))) return true;
-  return delegations.some((d) => !mine.some((c) => c.provider === d.provider && c.label.toLowerCase() === email));
+  return delegations.some((d) => d.enabled && !mine.some((c) => c.provider === d.provider && c.label.toLowerCase() === email));
 }
 
 /** People with a connection through the delegation, and how many of those are not working. */
