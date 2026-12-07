@@ -108,7 +108,7 @@ export async function deleteTeamAction(teamId: string, _prev: ActionState): Prom
   const state = await run(() => deleteTeam(getDb(), sessionActor(user), teamId, Date.now()));
   if (state.status === "error") return state;
   invalidatePublicContext();
-  redirect("/admin/teams");
+  redirect("/teams");
 }
 
 // ---------------------------------------------------------------------------- members

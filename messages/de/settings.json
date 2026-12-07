@@ -4,16 +4,6 @@
     "calendars": "Kalender"
   },
   "profile": {
-    "title": "Einstellungen",
-    "tabs": {
-      "profile": "Profil",
-      "region": "Region und Zeit",
-      "appearance": "Darstellung",
-      "booking": "Buchung",
-      "security": "Sicherheit",
-      "integrations": "Integrationen",
-      "danger": "Gefahrenbereich"
-    },
     "dangerDescription": "Löscht Ihr Konto mit Zeitplänen, Terminarten und Buchungen. Anstehende Buchungen werden abgesagt und die Teilnehmer informiert. Zur Bestätigung geben Sie Ihre E-Mail-Adresse ein.",
     "nameTitle": "Name",
     "nameDescription": "So sehen Sie andere bei der Buchung.",
@@ -52,7 +42,13 @@
     "groupDescription": "Ob andere Sie zu einer Buchung mit mehreren Gastgebern hinzufügen können.",
     "groupSwitch": "Gruppenbuchungen mit Ihnen erlauben",
     "groupHint": "Teammitglieder können gemeinsam mit Ihnen gebucht werden, z. B. {host}/{username}+kollegin, nach Ihrem Standardzeitplan.",
-    "usernameExample": "ihrname"
+    "usernameExample": "ihrname",
+    "copyLink": "Link kopieren",
+    "linkCopied": "Link kopiert",
+    "openPage": "Seite öffnen",
+    "signOutTitle": "Abmelden",
+    "signOutDescription": "Beendet Ihre Sitzung auf diesem Gerät.",
+    "signOut": "Abmelden"
   },
   "calendars": {
     "title": "Kalender",
@@ -222,5 +218,40 @@
     "confirmEmail": "Geben Sie zur Bestätigung Ihre E-Mail-Adresse genau ein.",
     "accountDeleted": "Ihr Konto wurde gelöscht.",
     "doesntMatch": "Stimmt nicht überein"
+  },
+  "nav": {
+    "title": "Einstellungen",
+    "label": "Einstellungen",
+    "groups": {
+      "account": "Ihr Konto",
+      "organization": "Organisation"
+    },
+    "sections": {
+      "profile": "Profil",
+      "preferences": "Präferenzen",
+      "security": "Sicherheit",
+      "integrations": "Integrationen",
+      "help": "Hilfe",
+      "general": "Allgemein",
+      "users": "Benutzer",
+      "access": "Zugang",
+      "branding": "Branding"
+    }
+  },
+  "help": {
+    "guideTitle": "Anleitungen",
+    "guideDescription": "Wie Meetpad funktioniert, Seite für Seite.",
+    "guide": "Benutzerhandbuch",
+    "report": "Problem melden",
+    "keysTitle": "Tastatur",
+    "keysDescription": "Überall in der App, solange nichts eingegeben wird.",
+    "keys": {
+      "new": "Neues Element auf der aktuellen Seite",
+      "close": "Seitenleiste schließen",
+      "save": "Seitenleiste speichern"
+    },
+    "aboutTitle": "Über",
+    "aboutDescription": "Meetpad {version}, freie Software unter der AGPL.",
+    "source": "Quellcode"
   }
 }

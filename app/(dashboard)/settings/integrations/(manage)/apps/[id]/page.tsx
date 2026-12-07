@@ -7,13 +7,13 @@ import { dateIn, dateTimeIn, viewerPrefs } from "@/features/apps/components/view
 import { APP_REQUESTS_SHOWN, getApp, listAppRequests, listAppUsage } from "@/features/apps/server/service";
 import { requireAdmin } from "@/lib/auth/session";
 
-export async function generateMetadata({ params }: PageProps<"/admin/integrations/apps/[id]">): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<"/settings/integrations/apps/[id]">): Promise<Metadata> {
   const app = await getApp(getDb(), (await params).id);
   return { title: app?.name ?? (await getTranslations("integrations.apps"))("title") };
 }
 
 /** Administration / Integrations / <app>: its scopes, whom it acted for, its latest writes, Rotate secret and Revoke. */
-export default async function AppAdminPage({ params }: PageProps<"/admin/integrations/apps/[id]">) {
+export default async function AppAdminPage({ params }: PageProps<"/settings/integrations/apps/[id]">) {
   const admin = await requireAdmin();
   const { id } = await params;
   const db = getDb();

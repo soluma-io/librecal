@@ -4,47 +4,47 @@
 :root,
 .light {
   --radius: 0.5rem;
-  --background: #fffdf8;
-  --foreground: #202125;
-  --card: #fffdf8;
-  --card-foreground: #202125;
+  --background: #fefdf8;
+  --foreground: #1c1b17;
+  --card: #fefdf8;
+  --card-foreground: #1c1b17;
   --popover: #ffffff;
-  --popover-foreground: #202125;
-  --primary: #202125;
-  --primary-foreground: #fffdf8;
+  --popover-foreground: #1c1b17;
+  --primary: #1c1b17;
+  --primary-foreground: #ffffff;
   --secondary: #ede4d6;
-  --secondary-foreground: #202125;
-  --muted: #f6f0e6;
-  --muted-foreground: #625e58;
+  --secondary-foreground: #1c1b17;
+  --muted: #f7f4ee;
+  --muted-foreground: #5c5954;
   --faint: #a8a39a;
   --accent: #ede4d6;
-  --accent-foreground: #202125;
+  --accent-foreground: #1c1b17;
   --destructive: #b7191c;
   --destructive-soft: #ffeeec;
   --destructive-border: #fcccc6;
   --success: #126635;
-  --success-foreground: #fffdf8;
+  --success-foreground: #fefdf8;
   --success-soft: #e9f8ec;
   --warning: #ffe7c2;
   --warning-foreground: #7a4a00;
   --warning-border: #f7d494;
   --highlight: #ff6a45;
-  --highlight-foreground: #202125;
-  --highlight-text: #202125;
+  --highlight-foreground: #1c1b17;
+  --highlight-text: #1c1b17;
   --highlight-soft: color-mix(in srgb, #ff6a45 12%, var(--background));
   --highlight-border: color-mix(in srgb, #ff6a45 35%, var(--background));
   --attention: #b4361c;
   --attention-soft: #fff1ec;
   --attention-border: #ffc8b8;
-  --border: #ede4d6;
+  --border: #e9e5dc;
   --input: #96928a;
-  --ring: #202125;
-  --sidebar: #f6f0e6;
-  --sidebar-foreground: #202125;
+  --ring: #1c1b17;
+  --sidebar: #f7f0e6;
+  --sidebar-foreground: #1c1b17;
   --sidebar-accent: #ede4d6;
-  --sidebar-accent-foreground: #202125;
-  --sidebar-border: #ede4d6;
-  --tile: #202125;
+  --sidebar-accent-foreground: #1c1b17;
+  --sidebar-border: #e9e5dc;
+  --tile: #1c1b17;
 }
 
 .dark {

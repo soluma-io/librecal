@@ -80,7 +80,7 @@ describe("the top bar", () => {
   });
 
   it("shows the path Administration / Teams to an admin and Teams to a manager", () => {
-    expect(teamCrumbs(admin)).toEqual([{ key: "administration" }, { key: "teams", href: "/admin/teams" }]);
+    expect(teamCrumbs(admin)).toEqual([{ key: "teams", href: "/teams" }]);
     expect(teamCrumbs(manager)).toEqual([{ key: "teams", href: "/teams" }]);
   });
 
@@ -101,7 +101,7 @@ describe("the Settings tab", () => {
   });
 
   it("links an admin to the team's webhooks under Administration > Integrations", () => {
-    expect(teamWebhooksHref("t1")).toBe("/admin/integrations?tab=webhooks&scope=team:t1");
+    expect(teamWebhooksHref("t1")).toBe("/settings/integrations?tab=webhooks&scope=team:t1");
   });
 
   const render = (viewer: TeamViewer, locale: "en" | "de" = "en") => {
@@ -132,7 +132,7 @@ describe("the Settings tab", () => {
     const at = order.map((text) => html.indexOf(text));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
-    expect(html).toContain('href="/admin/integrations?tab=webhooks&amp;scope=team:t1"');
+    expect(html).toContain('href="/settings/integrations?tab=webhooks&amp;scope=team:t1"');
     expect(html).toContain('id="name"');
     expect(html).toContain('id="slug"');
   });

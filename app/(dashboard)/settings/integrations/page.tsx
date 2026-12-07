@@ -9,7 +9,10 @@ import { sessionActor } from "@/features/teams/server/actor";
 import { adminWebhookOverview } from "@/features/webhooks/server/overview";
 import { parseWebhookFilter, webhookScopeChoices } from "@/features/webhooks/server/service";
 import { WebhooksTab } from "@/features/webhooks/components/webhooks-tab";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/session";
+import { AppsTab as PersonalIntegrations } from "@/features/settings/components/apps-tab";
+import { SettingsFrame } from "@/features/settings/components/settings-frame";
+import { getProfile } from "@/features/settings/server/service";
 import { requestTime } from "@/lib/clock";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -19,11 +22,20 @@ export async function generateMetadata(): Promise<Metadata> {
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 /**
- * Administration / Integrations: tab Webhooks (every webhook with its scope, filtered by
- * `?scope=`, e.g. `scope=team:<id>`) and tab Apps (the installed apps). Admins only.
+ * Settings > Integrations, one home for webhooks and apps. An admin manages them: tab Webhooks
+ * (every webhook with its scope, filtered by `?scope=`, e.g. `scope=team:<id>`) and tab Apps. Anyone
+ * else reads the apps that may act for them and the webhooks that receive their bookings.
  */
-export default async function IntegrationsAdminPage({ searchParams }: PageProps<"/admin/integrations">) {
-  const admin = await requireAdmin();
+export default async function IntegrationsSettingsPage({ searchParams }: PageProps<"/settings/integrations">) {
+  const admin = await requireUser();
+  if (admin.role !== "admin") {
+    const profile = await getProfile(getDb(), admin.id);
+    return (
+      <SettingsFrame>
+        <PersonalIntegrations userId={admin.id} timeZone={profile?.timeZone ?? "UTC"} hour12={profile?.timeFormat === 12} />
+      </SettingsFrame>
+    );
+  }
   const params = await searchParams;
   const db = getDb();
   const now = requestTime();

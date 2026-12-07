@@ -1,62 +1,62 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { NAV_ICONS } from "@/components/shell/nav-icons";
 import { useShell } from "@/components/shell/shell-provider";
 import { cn } from "@/lib/cn";
-import { isCurrent, isOpen, type NavNode, type NavSection } from "../nav";
+import { isCurrent, type NavNode } from "../nav";
 
-type At = { pathname: string; search: URLSearchParams };
-
-function Item({ node, at, child = false }: { node: NavNode; at: At; child?: boolean }) {
+/**
+ * One sidebar row (layout standard A2): 28 px (44 on a touch screen), 13 px in from both edges, a 14 px
+ * line icon, a 14 px label (semibold when current), the count 12 px bold on the right. The current row
+ * has a white fill and the warm bar on its left edge. In the 64 px rail only the icon shows; the label
+ * stays as the link's name and its tooltip.
+ */
+function Row({ node, current }: { node: NavNode; current: boolean }) {
   const { setNavOpen } = useShell();
-  const current = isCurrent(node, at);
-  const Icon = node.icon ? NAV_ICONS[node.icon] : null;
+  const Icon = NAV_ICONS[node.icon];
   return (
     <Link
       href={node.href}
       data-shell="nav-item"
       aria-current={current ? "page" : undefined}
+      title={node.label}
       onClick={() => setNavOpen(false)}
       className={cn(
-        "flex h-[var(--shell-item)] items-center gap-2 rounded-md px-2 text-sm hover:bg-sidebar-accent/60",
-        child && "pl-8",
-        current && "bg-sidebar-accent font-semibold",
+        "relative mx-2 flex h-7 items-center gap-2.5 rounded-md px-[5px] text-[14px] hover:bg-white/60 dark:hover:bg-white/5",
+        "pointer-coarse:h-11 pointer-coarse:text-[15px]",
+        "group-data-[rail]/panel:wide:max-full:justify-center",
+        current && "bg-white font-semibold shadow-[0_0_0_1px_var(--sidebar-border)] dark:bg-white/10",
       )}
     >
-      {Icon && <Icon data-icon={node.icon} className="size-4 shrink-0 stroke-[1.75] text-muted-foreground" aria-hidden />}
-      <span className="flex-1 truncate">{node.label}</span>
-      {node.mark && <span className="text-xs text-muted-foreground">{node.mark}</span>}
+      {current && <span aria-hidden className="absolute inset-y-1 left-0 w-[3px] rounded-full bg-gradient-to-b from-[#F8C05F] to-[#F04C67]" />}
+      <Icon data-icon={node.icon} className="size-3.5 shrink-0 text-muted-foreground pointer-coarse:size-4" strokeWidth={1.75} aria-hidden />
+      <span className="flex-1 truncate group-data-[rail]/panel:wide:max-full:sr-only">{node.label}</span>
       {node.count !== undefined && (
-        <span className="text-xs text-muted-foreground tabular-nums">
+        <span className="text-xs font-bold tabular-nums group-data-[rail]/panel:wide:max-full:absolute group-data-[rail]/panel:wide:max-full:top-0 group-data-[rail]/panel:wide:max-full:right-1 group-data-[rail]/panel:wide:max-full:text-[10px] pointer-coarse:text-[13px]">
           {node.count}
           {node.countLabel && <span className="sr-only"> {node.countLabel}</span>}
         </span>
       )}
-      {node.dot && <span role="img" aria-label={node.dot} className="size-1.5 shrink-0 rounded-full bg-attention" />}
     </Link>
   );
 }
 
-/** The panel's places; a parent's children show only while it or one of them is current. */
-export function AppNav({ sections }: { sections: NavSection[] }) {
+/** A2: the places, one flat list. */
+export function AppNav({ nodes }: { nodes: NavNode[] }) {
   const pathname = usePathname();
-  const search = useSearchParams();
-  const at = { pathname, search };
   return (
-    <div className="flex flex-col">
-      {sections.map((section) => (
-        <div key={section.label ?? "main"} className={cn("flex flex-col gap-px", section.label && "mt-3")}>
-          {section.label && <p className="flex h-7 items-center px-2 text-xs font-medium text-muted-foreground">{section.label}</p>}
-          {section.items.map((node) => (
-            <div key={node.href} className="flex flex-col gap-px">
-              <Item node={node} at={at} />
-              {isOpen(node, at) && node.children?.map((c) => <Item key={c.href} node={c} at={at} child />)}
-            </div>
-          ))}
-        </div>
+    <div className="flex flex-col gap-px">
+      {nodes.map((node) => (
+        <Row key={node.href} node={node} current={isCurrent(node, { pathname })} />
       ))}
     </div>
   );
+}
+
+/** A3: Settings, sized like the places. */
+export function SettingsRow({ node }: { node: NavNode }) {
+  const pathname = usePathname();
+  return <Row node={node} current={isCurrent(node, { pathname })} />;
 }

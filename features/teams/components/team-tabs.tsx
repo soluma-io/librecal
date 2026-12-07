@@ -101,12 +101,12 @@ export function settingsSections(viewer: TeamViewer): readonly SettingsSection[]
   return viewer.manager ? ["limits"] : [];
 }
 
-/** Where the team's webhooks are kept: Administration > Integrations > Webhooks, filtered to the team. */
-export const teamWebhooksHref = (teamId: string) => `/admin/integrations?tab=webhooks&scope=team:${teamId}`;
+/** Where the team's webhooks are kept: Settings > Integrations > Webhooks, filtered to the team. */
+export const teamWebhooksHref = (teamId: string) => `/settings/integrations?tab=webhooks&scope=team:${teamId}`;
 
-/** The path before the team's name: an admin's reads Administration / Teams, a manager's Teams (the teams they manage). */
-export function teamCrumbs(viewer: TeamViewer): readonly { key: "administration" | "teams"; href?: string }[] {
-  return viewer.admin ? [{ key: "administration" }, { key: "teams", href: "/admin/teams" }] : [{ key: "teams", href: "/teams" }];
+/** The path before the team's name: Teams (every team for an admin, the ones they manage for a manager). */
+export function teamCrumbs(_viewer: TeamViewer): readonly { key: "teams"; href: string }[] {
+  return [{ key: "teams", href: "/teams" }];
 }
 
 /** An admin who is not in the team gets one quiet line with Add me. */

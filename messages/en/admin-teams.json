@@ -39,5 +39,6 @@
     "fixFields": "Please fix the highlighted fields.",
     "urlTaken": "This URL is already taken",
     "verifyEmail": "Verify your email address first."
-  }
+  },
+  "newTeamShort": "Team"
 }

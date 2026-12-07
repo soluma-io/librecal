@@ -1,13 +1,13 @@
 "use client";
 
-import { Info, Lock, Trash2, Users } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { ConfigActions, ConfigFieldRow, ConfigForm, DANGER_BUTTON_CLASS, ReadOnlySetting, SelectSetting } from "@/components/config-fields";
+import { ConfigActions, ConfigForm, DANGER_BUTTON_CLASS, ReadOnlySetting, SelectSetting } from "@/components/config-fields";
 import { Initials } from "@/components/config-list";
-import { ConfigPage, ConfigSection } from "@/components/config-page";
-import { type ConfigTab, ConfigTabs, useConfigTab } from "@/components/config-tabs";
+import { ConfigSection } from "@/components/config-page";
+import { SettingsFrame } from "@/features/settings/components/settings-frame";
 import { FormField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -40,7 +40,6 @@ export type UserPageData = {
   joined: string; lastActive: string | null;
 };
 
-type UserTab = "infos" | "security" | "teams";
 /** 28 high; on a phone each takes the row, 44 high (the board's UserPhone). */
 const ACTION_BUTTON = "h-7 font-normal max-medium:h-11 max-medium:w-full";
 
@@ -58,7 +57,7 @@ function DeleteAccount({ user }: { user: UserPageData }) {
   const [open, setOpen] = useState(false);
   const [state, dispatch, pending] = useActionState<ActionState, FormData>(deleteUserAction, idle);
   useEffect(() => {
-    if (state.status === "success") router.replace("/admin/users");
+    if (state.status === "success") router.replace("/settings/users");
   }, [state.status, router]);
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
@@ -142,77 +141,53 @@ function AdminActions({ user }: { user: UserPageData }) {
 }
 
 /**
- * One account's page (rule 14): Administration / Users / <name>, the name centred, tabs Infos,
- * Security and Teams. Infos: picture, name and username, email (read only, as they are the
- * account's own), the role, Admin or Member (saved on change), then the admin actions, Delete last
- * and red. Security: two-factor and sign-in activity. Teams: the teams they are in, the ones they
- * manage marked, each opening the team. Your own account shows no role control and no actions:
- * another admin changes those, so nobody locks themselves out.
+ * One account's page: Settings / Users / <name>. One column, no tabs: who they are (picture, name,
+ * email and status on one line, no card), their role (saved on change), the teams they are in,
+ * two-factor and sign-in activity, then the admin actions, Delete last and red. Your own account
+ * shows no role control and no actions: another admin changes those, so nobody locks themselves out.
  */
 export function UserPage({ user, teams, self }: { user: UserPageData; teams: readonly UserTeam[]; self: boolean }) {
   const t = useTranslations("admin");
-  const tabs: ConfigTab<UserTab>[] = [
-    { id: "infos", label: t("user.tabs.infos"), icon: Info },
-    { id: "security", label: t("user.tabs.security"), icon: Lock },
-    { id: "teams", label: t("user.tabs.teams"), icon: Users },
-  ];
-  const tab = useConfigTab(tabs);
   const roleName = (role: "user" | "admin") => t("users.roleName", { role });
   const form = useAutosave({ role: user.role as string }, async (values) =>
     fromActionState(await setUserRoleAction(idle, fields({ userId: user.id, role: values.role }))),
   );
   const status = user.disabled ? t("user.statusDisabled") : user.emailVerified ? t("user.statusActive") : t("user.statusUnverified");
   return (
-    <ConfigPage
-      crumbs={[{ label: t("crumbs.administration") }, { label: t("users.title"), href: "/admin/users" }, { label: user.name }]}
-      title={user.name}
-      tabs={<ConfigTabs label={user.name} tabs={tabs} current={tab} />}
-    >
-      {tab === "infos" ? (
-        <>
-          <ConfigForm form={form}>
-            <ConfigSection id="picture-heading" title={t("user.pictureTitle")} description={user.image ? t("user.pictureProvider") : t("user.pictureInitials")}>
-              <Initials name={user.name} image={user.image} size="picture" />
-            </ConfigSection>
-            <ConfigSection id="name-heading" title={t("user.nameTitle")} description={t("user.nameDescription")}>
-              <ConfigFieldRow>
-                <ReadOnlySetting id="name" label={t("user.nameLabel")} value={user.name} />
-                <ReadOnlySetting id="username" label={t("user.usernameLabel")} value={user.username ?? t("user.notSet")} />
-              </ConfigFieldRow>
-            </ConfigSection>
-            <ConfigSection id="email-heading" title={t("user.emailTitle")} description={user.emailVerified ? t("user.emailVerified") : t("user.emailUnverified")}>
-              <ReadOnlySetting id="email" label={t("user.emailLabel")} value={user.email} hideLabel />
-            </ConfigSection>
-            <ConfigSection id="role-heading" title={t("user.roleTitle")} description={t("user.roleDescription")}>
-              {self ? (
-                <ReadOnlySetting id="role" label={t("user.roleLabel")} value={roleName("admin")} hint={t("user.roleHintSelf")} />
-              ) : (
-                <SelectSetting form={form} name="role" label={t("user.roleLabel")} options={[["user", roleName("user")], ["admin", roleName("admin")]]} />
-              )}
-            </ConfigSection>
-          </ConfigForm>
-          <ConfigSection
-            id="admin-heading"
-            title={t("user.actionsTitle")}
-            description={self ? t("user.actionsSelf") : t("user.actionsOther", { status })}
-          >
-            {!self && <AdminActions user={user} />}
-          </ConfigSection>
-        </>
-      ) : tab === "security" ? (
-        <>
-          <ConfigSection
-            id="two-factor-heading"
-            title={t("user.twoFactorTitle")}
-            description={user.twoFactorEnabled ? t("user.twoFactorOn", { name: user.name }) : t("user.twoFactorOff", { name: user.name })}
-          >
-            {user.twoFactorEnabled && !self && <ResetTwoFactor userId={user.id} name={user.name} />}
-          </ConfigSection>
-          <ConfigSection id="sessions-heading" title={t("user.sessionsTitle")} description={t("user.sessionsDescription", { lastActive: user.lastActive ?? t("user.never"), joined: user.joined })} />
-        </>
-      ) : (
-        <UserTeamsTab name={user.name} teams={teams} />
-      )}
-    </ConfigPage>
+    <SettingsFrame crumbs={[{ label: user.name }]}>
+      <div className="flex items-center gap-3">
+        <Initials name={user.name} image={user.image} size="picture" />
+        <div className="flex min-w-0 flex-col">
+          <span className="text-[15px] font-semibold break-words">{user.name}</span>
+          <span className="text-sm break-all text-muted-foreground">
+            {user.email}
+            {user.username && <> · /{user.username}</>}
+          </span>
+          <span className={cn("text-xs", user.disabled ? "text-destructive" : "text-muted-foreground")}>
+            {status} · {t("user.sessionsDescription", { lastActive: user.lastActive ?? t("user.never"), joined: user.joined })}
+          </span>
+        </div>
+      </div>
+      <ConfigForm form={form}>
+        <ConfigSection id="role-heading" title={t("user.roleTitle")} description={t("user.roleDescription")}>
+          {self ? (
+            <ReadOnlySetting id="role" label={t("user.roleLabel")} value={roleName("admin")} hint={t("user.roleHintSelf")} />
+          ) : (
+            <SelectSetting form={form} name="role" label={t("user.roleLabel")} options={[["user", roleName("user")], ["admin", roleName("admin")]]} />
+          )}
+        </ConfigSection>
+      </ConfigForm>
+      <UserTeamsTab name={user.name} teams={teams} />
+      <ConfigSection
+        id="two-factor-heading"
+        title={t("user.twoFactorTitle")}
+        description={user.twoFactorEnabled ? t("user.twoFactorOn", { name: user.name }) : t("user.twoFactorOff", { name: user.name })}
+      >
+        {user.twoFactorEnabled && !self && <ResetTwoFactor userId={user.id} name={user.name} />}
+      </ConfigSection>
+      <ConfigSection id="admin-heading" title={t("user.actionsTitle")} description={self ? t("user.actionsSelf") : t("user.actionsOther", { status })}>
+        {!self && <AdminActions user={user} />}
+      </ConfigSection>
+    </SettingsFrame>
   );
 }

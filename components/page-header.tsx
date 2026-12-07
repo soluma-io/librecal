@@ -40,11 +40,11 @@ export function PageHeader({ title, titleHref, icon, crumbs, path, status, actio
         {back?.href && <BackLink href={back.href} name={back.label} />}
         {Icon && <Icon data-icon={icon} className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />}
         {path && path.length > 0 && <PathTrail path={path} />}
-        <h1 className="min-w-0 shrink truncate text-sm font-medium">
+        <h1 className="min-w-0 shrink truncate text-[15px] font-semibold">
           {up.length > 0 ? <Link href={titleHref!} className="hover:underline underline-offset-4">{title}</Link> : title}
         </h1>
         {crumbs?.map((c, i) => (
-          <span key={`${c.label}-${i}`} className="hidden min-w-0 truncate medium:inline">
+          <span key={`${c.label}-${i}`} className="hidden min-w-0 truncate text-[15px] medium:inline">
             <span className="text-muted-foreground">{"/ "}</span>{c.href ? <Link href={c.href}>{c.label}</Link> : c.label}
           </span>
         ))}
@@ -60,7 +60,7 @@ export function PageHeader({ title, titleHref, icon, crumbs, path, status, actio
 function PathTrail({ path }: { path: Crumb[] }) {
   const t = useTranslations("ui.configPage");
   return (
-    <nav aria-label={t("path")} className="hidden min-w-0 shrink items-center gap-1.5 text-sm text-muted-foreground medium:flex">
+    <nav aria-label={t("path")} className="hidden min-w-0 shrink items-center gap-1.5 text-[15px] text-muted-foreground medium:flex">
       {path.map((c, i) => (
         <Fragment key={`${c.label}-${i}`}>
           {c.href ? (

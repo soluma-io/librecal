@@ -26,8 +26,8 @@ import {
 const GRID =
   "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_16px] medium:grid-cols-[minmax(0,1.6fr)_minmax(0,1.4fr)_72px_96px_16px]";
 const WIDE = "max-medium:hidden";
-export const NEW_WEBHOOK_HREF = "/admin/integrations/webhooks/new";
-export const webhookHref = (id: string) => `/admin/integrations/webhooks/${id}`;
+export const NEW_WEBHOOK_HREF = "/settings/integrations/webhooks/new";
+export const webhookHref = (id: string) => `/settings/integrations/webhooks/${id}`;
 
 const shortUrl = (url: string) => url.replace(/^https?:\/\//, "");
 

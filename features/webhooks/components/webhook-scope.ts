@@ -70,7 +70,7 @@ export function targetFromFields(kind: string | null | undefined, id: string | n
 }
 
 /** The address of the webhooks list under a filter (none: every webhook). */
-export function webhooksHref(filter: WebhookFilter | null, base = "/admin/integrations"): string {
+export function webhooksHref(filter: WebhookFilter | null, base = "/settings/integrations"): string {
   return filter ? `${base}?scope=${encodeURIComponent(scopeToken(filter))}` : base;
 }
 

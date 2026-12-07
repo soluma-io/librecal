@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { ConfigActions, DANGER_BUTTON_CLASS, ReadOnlySetting } from "@/components/config-fields";
 import { ConfigCell, ConfigTable } from "@/components/config-list";
-import { ConfigPage, ConfigSection } from "@/components/config-page";
+import { ConfigSection } from "@/components/config-page";
+import { SettingsFrame } from "@/features/settings/components/settings-frame";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -143,9 +144,8 @@ export function AppPage({ app, people, writes, shown }: AppPageData) {
   const t = useTranslations("integrations");
   const a = useTranslations("integrations.app");
   return (
-    <ConfigPage
-      crumbs={[{ label: t("administration") }, { label: t("title"), href: APPS_HREF }, { label: app.name }]}
-      title={app.name}
+    <SettingsFrame
+      crumbs={[{ label: app.name }]}
     >
       <ConfigSection
         id="name-heading"
@@ -242,6 +242,6 @@ export function AppPage({ app, people, writes, shown }: AppPageData) {
           <AccessActions app={app} />
         </ConfigSection>
       )}
-    </ConfigPage>
+    </SettingsFrame>
   );
 }

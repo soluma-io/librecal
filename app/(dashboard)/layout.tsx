@@ -3,21 +3,18 @@ import type { ReactNode } from "react";
 import { Panel } from "@/components/shell/panel";
 import { PanelDrawer } from "@/components/shell/panel-drawer";
 import { ShellProvider } from "@/components/shell/shell-provider";
+import { ShellShortcuts } from "@/components/shell/shell-shortcuts";
 import { SourceFooter } from "@/components/source-footer";
 import { getDb } from "@/db/client";
 import { getInstanceSettings } from "@/features/instance/server/service";
-import { ThemeSync } from "@/features/dashboard/components/shell-controls";
-import { buildNav } from "@/features/dashboard/nav";
-import { hasInvalidCredentials } from "@/features/calendars/server/connections";
+import { ThemeSync } from "@/features/dashboard/components/theme-sync";
+import { buildNav, settingsNode } from "@/features/dashboard/nav";
+import { countInvalidCredentials } from "@/features/calendars/server/connections";
 import { countHostBookings } from "@/features/bookings/server/service";
-import { listSchedules } from "@/features/schedules/server/service";
 import { getProfile } from "@/features/settings/server/service";
 import { listMyTeams } from "@/features/teams/server/service";
 import { requireUser } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
-import { getEnv } from "@/lib/env";
-import { userGuideUrl } from "@/lib/help";
-import pkg from "@/package.json";
 import { DASHBOARD_NAMESPACES } from "@/lib/i18n/config";
 import { I18nProvider } from "@/lib/i18n/provider";
 
@@ -25,34 +22,31 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const user = await requireUser();
   const db = getDb();
   const isAdmin = user.role === "admin";
-  const [profile, brokenCalendars, counts, teams, schedules, settings, navText] = await Promise.all([
+  const [profile, calendarsToReconnect, counts, teams, settings, navText] = await Promise.all([
     getProfile(db, user.id),
-    hasInvalidCredentials(db, user.id),
+    countInvalidCredentials(db, user.id),
     countHostBookings(db, user.id, { now: requestTime() }),
-    // An admin reaches every team through Administration > Teams; the menu lists a manager's teams.
+    // An admin sees Teams (every team) whatever they manage.
     isAdmin ? [] : listMyTeams(db, user.id),
-    listSchedules(db, user.id),
     getInstanceSettings(db),
     getTranslations("shell.nav"),
   ]);
-  // In name order, as listMyTeams returns them.
-  const managedTeams = teams.filter((team) => team.isManager).map((team) => ({ id: team.id, name: team.name }));
-  const sections = buildNav({ counts, schedules, managedTeams, isAdmin, brokenCalendars }, navText);
-  const panelProps = {
-    sections,
-    settings,
-    account: { name: user.name, email: user.email, isAdmin, username: profile?.username ?? null, appUrl: getEnv().APP_URL, helpUrl: userGuideUrl(pkg.version, getEnv().SOURCE_URL) },
-  };
+  const nodes = buildNav(
+    { needs: { toConfirm: counts.unconfirmed, calendarsToReconnect }, managesTeam: teams.some((team) => team.isManager), isAdmin },
+    navText,
+  );
+  const panelProps = { nodes, settingsNode: settingsNode(navText), settings, account: { name: user.name, image: user.image ?? null } };
 
   return (
     <I18nProvider namespaces={DASHBOARD_NAMESPACES}>
     <ShellProvider>
-      {/* App shell: one screen tall; the panel stays put and only the main view scrolls. At wide, a page
-          with a sheet gets room for it: the fixed sheet covers this right padding. */}
-      <div className="relative flex h-svh overflow-hidden wide:has-[[data-shell=sheet]]:pr-[var(--shell-sheet)]">
+      {/* App shell: one screen tall; the sidebar stays put and only the main view scrolls. From 1280 px a page
+          with a side panel gets room for it (the panel pushes): the fixed panel covers this right padding. */}
+      <div className="relative flex h-svh overflow-hidden full:has-[[data-shell=sheet]]:pr-[var(--shell-sheet)]">
         <ThemeSync theme={profile?.theme ?? "system"} />
+        <ShellShortcuts />
         <div className="hidden wide:flex">
-          <Panel {...panelProps} />
+          <Panel {...panelProps} rail />
         </div>
         <PanelDrawer>
           <Panel {...panelProps} />

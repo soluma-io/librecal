@@ -4,7 +4,7 @@ import { FileText, Mail, Palette, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { ConfigForm } from "@/components/config-fields";
-import { ConfigPage } from "@/components/config-page";
+import { SettingsFrame } from "@/features/settings/components/settings-frame";
 import { type ConfigTab, ConfigTabs, useConfigTab } from "@/components/config-tabs";
 import type { ResolvedSettings } from "../defaults";
 import { EmailTab, useEmailSettings } from "./emails-tab";
@@ -40,10 +40,7 @@ export function BrandingPage({ settings, sourceUrl, images }: {
   ];
   const tab = useConfigTab(tabs);
   return (
-    <ConfigPage
-      crumbs={[{ label: t("crumbs.administration") }, { label: t("branding.title") }]}
-      title={t("branding.title")}
-      tabs={<ConfigTabs label={t("branding.title")} tabs={tabs} current={tab} />}
+    <SettingsFrame tabs={<ConfigTabs label={t("branding.title")} tabs={tabs} current={tab} />}
     >
       {tab === "identity" && (
         <ConfigForm form={identity}>
@@ -65,6 +62,6 @@ export function BrandingPage({ settings, sourceUrl, images }: {
           <PagesTab form={pages} />
         </ConfigForm>
       )}
-    </ConfigPage>
+    </SettingsFrame>
   );
 }

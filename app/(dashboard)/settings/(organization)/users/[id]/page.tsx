@@ -6,18 +6,18 @@ import { UserPage } from "@/features/admin-users/components/user-page";
 import { getAdminUser, listUserTeams } from "@/features/admin-users/server/service";
 import { requireAdmin } from "@/lib/auth/session";
 
-export async function generateMetadata({ params }: PageProps<"/admin/users/[id]">): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<"/settings/users/[id]">): Promise<Metadata> {
   const [user, t] = await Promise.all([getAdminUser(getDb(), (await params).id), getTranslations("admin.meta")]);
   return { title: user?.name ?? t("user") };
 }
 
 /** One account (rule 14) with the teams it is in. A deleted or unknown account goes back to the list. */
-export default async function UserAdminPage({ params }: PageProps<"/admin/users/[id]">) {
+export default async function UserAdminPage({ params }: PageProps<"/settings/users/[id]">) {
   const admin = await requireAdmin();
   const { id } = await params;
   const db = getDb();
   const [user, teams] = await Promise.all([getAdminUser(db, id), listUserTeams(db, id)]);
-  if (!user) redirect("/admin/users");
+  if (!user) redirect("/settings/users");
   const date = new Intl.DateTimeFormat(await getLocale(), { dateStyle: "medium", timeZone: "UTC" });
   return (
     <UserPage

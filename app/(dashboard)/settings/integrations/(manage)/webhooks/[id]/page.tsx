@@ -15,7 +15,7 @@ import { getEnv } from "@/lib/env";
 /** How many deliveries the log shows. */
 const LOG_SIZE = 50;
 
-export async function generateMetadata({ params }: PageProps<"/admin/integrations/webhooks/[id]">): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<"/settings/integrations/webhooks/[id]">): Promise<Metadata> {
   const admin = await requireAdmin();
   const hook = await adminGetWebhook(getDb(), cipherFromEnv(getEnv()), sessionActor(admin), (await params).id);
   return {
@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: PageProps<"/admin/integration
 export default async function WebhookAdminPage({
   params,
   searchParams,
-}: PageProps<"/admin/integrations/webhooks/[id]">) {
+}: PageProps<"/settings/integrations/webhooks/[id]">) {
   const admin = await requireAdmin();
   const actor = sessionActor(admin);
   const { id } = await params;
@@ -53,7 +53,7 @@ export default async function WebhookAdminPage({
           show={show}
           now={requestTime()}
           prefs={prefs}
-          baseHref={`/admin/integrations/webhooks/${hook.id}`}
+          baseHref={`/settings/integrations/webhooks/${hook.id}`}
         />
       }
     />

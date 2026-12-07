@@ -62,7 +62,7 @@ export function TimeZoneStep() {
         </Button>
       ) : (
         <Button asChild variant="outline" className="shrink-0">
-          <Link href="/settings?tab=region">{t("timeZone.set")}</Link>
+          <Link href="/settings/preferences">{t("timeZone.set")}</Link>
         </Button>
       )}
     </>

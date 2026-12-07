@@ -6,13 +6,9 @@ import { ConfigSection } from "@/components/config-page";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db/client";
 import { UserFilters } from "@/features/admin-users/components/user-filters";
-import { UsersPage } from "@/features/admin-users/components/users-page";
-import { countWithoutTwoFactor, listUsers, signupsSince, type UserFilter, USERS_PAGE_SIZE, userCounts } from "@/features/admin-users/server/service";
-import { enabledSocialProviders } from "@/features/auth/server/queries";
-import { loadInstanceSettings } from "@/features/instance/server/service";
-import { listTimeZones } from "@/features/settings/schemas";
+import { listUsers, type UserFilter, USERS_PAGE_SIZE, userCounts } from "@/features/admin-users/server/service";
+import { SettingsFrame } from "@/features/settings/components/settings-frame";
 import { requireAdmin } from "@/lib/auth/session";
-import { getEnv } from "@/lib/env";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("admin.meta"))("users") };
@@ -44,27 +40,17 @@ function dayFormatter(locale: string, now: Date) {
 }
 
 /**
- * Administration / Users (rules 14 and 15). Tab Users: search, Filter (role, status) and chips
- * with the counts the Overview once showed; a row opens the account's page, except your own.
- * Tab Sign-ups: who can create an account, the sign-in buttons, new account defaults.
- * Tab Security: whether every member must set up two-factor sign-in.
+ * Settings > Users (admins): search, Filter (role, status) and chips with counts; a row opens the
+ * account's page, except your own. Who may sign up is Access; what a new account starts with is General.
  */
-export default async function UsersAdminPage({ searchParams }: PageProps<"/admin/users">) {
+export default async function UsersAdminPage({ searchParams }: PageProps<"/settings/users">) {
   const admin = await requireAdmin();
   const filter = parseFilter(await searchParams);
   const db = getDb();
-  const env = getEnv();
   const now = new Date();
   const [t, locale] = await Promise.all([getTranslations("admin.users"), getLocale()]);
   const day = dayFormatter(locale, now);
-  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const [{ rows, total }, counts, settings, signupsThisMonth, withoutTwoFactor] = await Promise.all([
-    listUsers(db, filter),
-    userCounts(db),
-    loadInstanceSettings(db),
-    signupsSince(db, monthStart),
-    countWithoutTwoFactor(db),
-  ]);
+  const [{ rows, total }, counts] = await Promise.all([listUsers(db, filter), userCounts(db)]);
   const page = filter.page ?? 1;
   const pages = Math.max(1, Math.ceil(total / USERS_PAGE_SIZE));
   const href = (f: UserFilter) => {
@@ -74,7 +60,7 @@ export default async function UsersAdminPage({ searchParams }: PageProps<"/admin
       ...(f.status && { status: f.status }),
       ...(f.page && f.page > 1 && { page: String(f.page) }),
     }).toString();
-    return qs ? `/admin/users?${qs}` : "/admin/users";
+    return qs ? `/settings/users?${qs}` : "/settings/users";
   };
   const from = total === 0 ? 0 : (page - 1) * USERS_PAGE_SIZE + 1;
   const filtered = Boolean(filter.query || filter.role || filter.status);
@@ -106,15 +92,18 @@ export default async function UsersAdminPage({ searchParams }: PageProps<"/admin
             <ConfigTableRow
               key={row.id}
               grid={GRID}
-              href={self ? undefined : `/admin/users/${row.id}`}
+              href={self ? undefined : `/settings/users/${row.id}`}
               label={t("open", { name: row.name })}
               data-testid={`user-row-${row.email}`}
             >
-              <span role="cell" className="flex min-w-0 items-center gap-2">
+              <span role="cell" className="flex min-w-0 items-center gap-2 py-1.5">
                 <Initials name={row.name} />
-                <span className="min-w-0 truncate" title={[row.name, row.email].join(" ")}>
-                  {row.name}
-                  {self && <span className="text-muted-foreground"> {t("you")}</span>} <span className="text-muted-foreground">{row.email}</span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate">
+                    {row.name}
+                    {self && <span className="text-muted-foreground"> {t("you")}</span>}
+                  </span>
+                  <span className="text-xs break-all text-muted-foreground">{row.email}</span>
                 </span>
               </span>
               <ConfigCell className={WIDE}>{t("roleName", { role: row.role })}</ConfigCell>
@@ -145,11 +134,5 @@ export default async function UsersAdminPage({ searchParams }: PageProps<"/admin
     </ConfigSection>
   );
 
-  return (
-    <UsersPage
-      list={list}
-      signups={{ settings, envSignupMode: env.SIGNUP_MODE, providers: enabledSocialProviders(env), timeZones: listTimeZones(), serverDefaultLocale: env.DEFAULT_LOCALE ?? "en", signupsThisMonth }}
-      security={{ requireTwoFactor: settings.requireTwoFactor, withoutTwoFactor, oidcOnly: env.OIDC_ONLY }}
-    />
-  );
+  return <SettingsFrame>{list}</SettingsFrame>;
 }

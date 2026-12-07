@@ -39,5 +39,6 @@
     "fixFields": "Bitte korrigieren Sie die markierten Felder.",
     "urlTaken": "Diese URL ist bereits vergeben",
     "verifyEmail": "Bestätigen Sie zuerst Ihre E-Mail-Adresse."
-  }
+  },
+  "newTeamShort": "Team"
 }

@@ -4,24 +4,20 @@
     "bookings": "Buchungen",
     "eventTypes": "Terminarten",
     "availability": "Verfügbarkeit",
-    "default": "Standard",
-    "troubleshooter": "Fehlersuche",
     "teams": "Teams",
     "routingForms": "Routing-Formulare",
-    "integrations": "Integrationen",
     "calendars": "Kalender",
-    "administration": "Verwaltung",
-    "users": "Benutzer",
-    "branding": "Branding",
-    "calendarNeedsAttention": "Ein Kalender benötigt Aufmerksamkeit",
-    "countUpcoming": "anstehend"
+    "settings": "Einstellungen",
+    "countToConfirm": "zu bestätigen",
+    "countToReconnect": "neu zu verbinden"
   },
   "chrome": {
     "main": "Hauptmenü",
     "menuTitle": "Menü",
     "menuDescription": "Hauptnavigation",
     "openMenu": "Menü öffnen",
-    "shortcutCtrlEnter": "Strg ↵"
+    "shortcutCtrlEnter": "Strg ↵",
+    "profile": "Ihr Profil: {name}"
   },
   "account": {
     "menu": "Kontomenü",

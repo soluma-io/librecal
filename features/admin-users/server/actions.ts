@@ -31,7 +31,7 @@ const deleteInput = z.object({ userId, confirm: z.string().trim().toLowerCase() 
 function done(result: AdminActionResult, success: string, log: Record<string, unknown>): ActionState {
   if (!result.allowed) return { status: "error", message: REFUSALS[result.reason] };
   logger.info("admin.user_updated", log);
-  revalidatePath("/admin", "layout");
+  revalidatePath("/settings", "layout");
   invalidatePublicContext(); // disabled hosts stop taking bookings
   return { status: "success", message: success };
 }
@@ -77,7 +77,7 @@ export async function deleteUserAction(_prev: ActionState, formData: FormData): 
   } catch (error) {
     // The account is already disabled and signed out; deleting again retries the rest.
     logger.error("admin.user_delete_failed", { targetId: target, actorId: admin.id, ...errorSummary(error) });
-    revalidatePath("/admin", "layout");
+    revalidatePath("/settings", "layout");
     return { status: "error", message: "The account was disabled, but deleting it failed. Try deleting it again." };
   }
   for (const details of cancelled) await sendBookingEmails({ kind: "cancelled", details, skipHost: true });

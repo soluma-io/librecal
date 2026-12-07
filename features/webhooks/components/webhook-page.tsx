@@ -1,6 +1,6 @@
 "use client";
 
-import { Save, Send, Trash2, X } from "lucide-react";
+import { Send, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,7 +13,9 @@ import {
   ReadOnlySetting,
   SwitchList,
 } from "@/components/config-fields";
-import { ConfigPage, ConfigSection } from "@/components/config-page";
+import { ConfigSection } from "@/components/config-page";
+import { SaveFooter } from "@/components/shell/save-footer";
+import { SettingsFrame } from "@/features/settings/components/settings-frame";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -64,7 +66,7 @@ import {
   type WebhookScopeKind,
 } from "./webhook-scope";
 
-const LIST_HREF = "/admin/integrations";
+const LIST_HREF = "/settings/integrations";
 const URL_EXAMPLE = "https://example.com/hooks/meetpad";
 const idle: WebhookActionState = { status: "idle" };
 const shortUrl = (url: string) => url.replace(/^https?:\/\//, "");
@@ -391,8 +393,8 @@ function DeleteWebhook({ id, url }: { id: string; url: string }) {
 }
 
 /**
- * A webhook's own page, or a new one (rule 14): the path
- * Administration / Integrations / <address or New>, the title centred, Cancel and Save top right.
+ * A webhook's own page, or a new one: Settings / Integrations / <address or New>, Cancel and Save
+ * in the footer.
  * Sections: Endpoint URL, Scope (nothing is preselected for a new webhook, so Save waits for
  * one), Filters as rows, Active (on), Signing secret, then for a saved webhook its deliveries and
  * the Danger zone. A new webhook's signing secret is shown once, after Save.
@@ -439,30 +441,21 @@ export function WebhookPage({
   const errors = state.fieldErrors ?? {};
 
   const crumb = hook ? shortUrl(hook.url) : w("newCrumb");
-  const actions = created ? (
-    <Button size="bar" asChild>
-      <Link href={`/admin/integrations/webhooks/${created.id}`}>{w("done")}</Link>
-    </Button>
+  const footer = created ? (
+    <div data-shell="save-footer" className="sticky bottom-0 -mx-4 flex min-h-12 items-center justify-end border-t border-border bg-background px-4 py-2 medium:-mx-8 medium:px-8">
+      <Button size="primary" asChild>
+        <Link href={`/settings/integrations/webhooks/${created.id}`}>{w("done")}</Link>
+      </Button>
+    </div>
   ) : (
-    <>
-      <Button variant="ghost" size="bar" asChild>
-        <Link href={LIST_HREF}>
-          <X aria-hidden className="medium:hidden" />
-          <span className="max-medium:sr-only">{w("cancel")}</span>
-        </Link>
-      </Button>
-      <Button size="bar" type="submit" form="webhook-form" disabled={!valid || !dirty || saving}>
-        {saving ? <Spinner /> : <Save aria-hidden />}
-        {w("save")}
-      </Button>
-    </>
+    <SaveFooter form="webhook-form" label={w("save")} disabled={!valid || !dirty} saving={saving} cancel={{ href: LIST_HREF, label: w("cancel") }} />
   );
 
   return (
-    <ConfigPage
-      crumbs={[{ label: t("administration") }, { label: t("title"), href: LIST_HREF }, { label: crumb }]}
+    <SettingsFrame
+      crumbs={[{ label: crumb }]}
       title={hook ? shortUrl(hook.url) : w("newTitle")}
-      actions={actions}
+      footer={footer}
     >
       {created ? (
         <ConfigSection id="secret-heading" title={w("secretTitle")} description={w("created")}>
@@ -571,6 +564,6 @@ export function WebhookPage({
           <DeleteWebhook id={hook.id} url={hook.url} />
         </>
       )}
-    </ConfigPage>
+    </SettingsFrame>
   );
 }

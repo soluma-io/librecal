@@ -4,24 +4,20 @@
     "bookings": "Bookings",
     "eventTypes": "Event types",
     "availability": "Availability",
-    "default": "Default",
-    "troubleshooter": "Troubleshooter",
     "teams": "Teams",
     "routingForms": "Routing forms",
-    "integrations": "Integrations",
     "calendars": "Calendars",
-    "administration": "Administration",
-    "users": "Users",
-    "branding": "Branding",
-    "calendarNeedsAttention": "A calendar needs attention",
-    "countUpcoming": "upcoming"
+    "settings": "Settings",
+    "countToConfirm": "to confirm",
+    "countToReconnect": "to connect again"
   },
   "chrome": {
     "main": "Main",
     "menuTitle": "Menu",
     "menuDescription": "Main navigation",
     "openMenu": "Open menu",
-    "shortcutCtrlEnter": "Ctrl ↵"
+    "shortcutCtrlEnter": "Ctrl ↵",
+    "profile": "Your profile: {name}"
   },
   "account": {
     "menu": "Account menu",

@@ -171,17 +171,21 @@ export type PlatformInput = z.infer<typeof platformSchema>;
 /** Branding's General tab: the home page text and the sign-in notice, saved without the sign-up fields. */
 export const homePageSchema = platformSchema.pick({ landingHeadline: true, landingBody: true, loginMessage: true });
 
-/** Users' Sign-ups tab: who may make an account, how they sign in, and new account defaults. */
-export const signupsSchema = platformSchema.pick({
+/** Settings > Access: who may make an account and the sign-in buttons. */
+export const accessSchema = platformSchema.pick({
   signupMode: true,
   oauthGoogleHidden: true,
   oauthMicrosoftHidden: true,
+});
+
+/** Settings > General: what a new account starts with (language, time zone, week start, clock). */
+export const defaultsSchema = platformSchema.pick({
+  defaultLocale: true,
   defaultTimeZone: true,
   defaultWeekStart: true,
   defaultTimeFormat: true,
-  defaultLocale: true,
 });
 
-/** Users' Security tab: whether every member must set up two-factor sign-in. */
+/** Settings > Access, Two-factor: whether every member must set up two-factor sign-in. */
 export const securitySchema = z.object({ requireTwoFactor: checkbox });
 export type SecurityInput = z.infer<typeof securitySchema>;
