@@ -1,60 +1,135 @@
 # API and webhooks
 
-Public REST API `/api/v1`, API key auth, versioning and envelope conventions, outgoing webhooks and embed events.
+Public REST API `/api/v1`, apps that act for a person, versioning and envelope conventions,
+outgoing webhooks and embed events.
 
-Last updated: 2026-09-29
+Last updated: 2026-12-07
 
-> **Status:** the webhooks, signatures, delivery log and embed events described below are
-> shipped. Of the public REST API, a first part ships (see [What ships now](#what-ships-now)):
-> the envelope, personal API keys made by connecting an app (API-013), `me`, event types with
-> one-time links, bookings (read, confirm, reject, cancel, ask for a new time, no-show) and meeting
-> rooms (INT-018). The rest of the
-> sections "Resources" to "OpenAPI" is still the M5 design. The booking pages use two internal,
-> unversioned endpoints (`/api/public/slots`, `/api/public/captcha`) and Server Actions; they are
-> not a stable API.
+> **Status:** the REST API, apps, webhooks, signatures, delivery log and embed events described
+> below are shipped. The booking pages use two internal, unversioned endpoints
+> (`/api/public/slots`, `/api/public/captcha`) and Server Actions; they are not a stable API.
 
-## What ships now
+## Who calls the API
 
-Code: `app/api/v1/**`, `features/api/server/*`, `lib/api/*`. Every answer uses the envelope below;
-every authenticated request counts against the key's 120 a minute and gets `RateLimit-*` headers.
+Only **apps** call `/api/v1`. An administrator installs an app in **Administration > Integrations >
+Apps** with a name and its scopes. The app then acts for one person per request, named in the
+`LibreCal-Act-As` header, with that person's rights as a member and as the manager of the teams they
+manage, and **never with admin rights**, even when the person is an admin. There are no personal
+API keys, no connect flow and no OAuth consent.
 
-| Method | Path | Scope | Notes |
-|---|---|---|---|
-| POST | `/api/v1/connect` | none | `{name?, scopes?}`; 201 `{login, poll: {endpoint, token}, expiresAt, scopes}`. 10 a minute per address |
-| POST | `/api/v1/connect/poll` | none | form `token=` or JSON `{token}`; 404 pending, 403 denied, 410 gone, 200 once: `{status, apiKey, keyPrefix, username, name, scopes}` (flat, not enveloped) |
-| GET | `/api/v1/me` | `profile:read` | name, email, username, time zone, `bookingPageUrl`, `meetingServer`, the key's name and scopes |
-| DELETE | `/api/v1/me/key` | any | revokes the calling key (the app disconnects itself) |
-| GET | `/api/v1/event-types` | `event_types:read` | own event types, then team event types the caller hosts; `url` is the booking page (null for link-only ones) |
-| POST | `/api/v1/event-types/{id}/one-time-links` | `links:write` | `{expiresInDays?}`; a single-use link (EVT-015), own event types only |
-| GET | `/api/v1/bookings` | `bookings:read` | `from` (still running at), `to`, `status` (comma separated), `updatedSince`, `limit` (1-100), `cursor`; start order; `meta.nextCursor` |
-| GET | `/api/v1/bookings/{uid}` | `bookings:read` | one booking the caller hosts. Each booking has `actions` (`confirm`, `reject`, `cancel`, `requestReschedule`, `noShow`: what would work right now), `rescheduleRequest` (`{at, message}` while the host waits for a new time), `rescheduledFrom` (`{uid, start, end}` of the booking the invitee moved here) and `hostNoShow` |
-| POST | `/api/v1/bookings/{uid}/confirm` | `bookings:write` | accepts a pending request (BKG-012); the invitee is emailed |
-| POST | `/api/v1/bookings/{uid}/reject` | `bookings:write` | `{reason?}`; declines a pending request |
-| POST | `/api/v1/bookings/{uid}/cancel` | `bookings:write` | `{reason?}`; the host cancels (BKG-010): the invitee is emailed, calendars and the room are cleaned up. 409 once it is over or already cancelled |
-| POST | `/api/v1/bookings/{uid}/reschedule-request` | `bookings:write` | `{message?}`; emails the invitee their link to pick a new time (BKG-010). The booking keeps its time until they move it. 409 when they can't move it online |
-| POST | `/api/v1/bookings/{uid}/no-show` | `bookings:write` | `{who?, noShow?}`; `who` is `"host"` or an attendee's address (default the booker), `noShow` false clears it (BKG-013). 409 before the start |
-| GET, POST | `/api/v1/meetings` | `meetings:write` | the caller's rooms that haven't ended; POST `{title, start, end}` makes one (501 without a meeting server) |
-| GET, PATCH, DELETE | `/api/v1/meetings/{id}` | `meetings:write` | `id` is the room id in its link; PATCH `{title?, start?, end?}` moves it, DELETE cancels it |
+Route handlers (`app/api/v1/**/route.ts`) are thin: authenticate, check the scope, validate (Zod),
+then call the same `features/*/server/*` services the UI's Server Actions use, which make every
+permission check ([system-overview.md](./system-overview.md#module-boundaries-and-dependency-rules)).
+Code: `app/api/v1/**`, `features/api/server/*`, `lib/api/*`, `features/apps/server/*`.
 
-### Connecting an app (API-013)
+## Apps and acting for a person
 
-The flow of Nextcloud's Login Flow v2, so a person never copies a key and a credential store can
-take the key out of the poll answer before the app sees it (Bulwark's plugin proxy does this with
-`capture: { secret: "apiKey", username: "username" }`):
+**Install.** The admin names the app and ticks its scopes (none is preselected). LibreCal shows the
+secret once, as `lc_app_<appId>_<secret>`, where the secret is 32 random bytes in base64url. Only
+its SHA-256 is stored (`app.secret_hash`).
 
-1. The app calls `POST /api/v1/connect` with its name and the scopes it wants (all of them when it
-   names none) and gets a link (`{APP_URL}/settings/connect/<token>`) and a poll token. Both tokens
-   are random, stored hashed, and live 20 minutes.
-2. The person opens the link. Signed out, they sign in first and come back. The page names the
-   app, the account and what the app may do; **Allow** or **Deny**.
-3. The app polls `POST /api/v1/connect/poll` (every 2 s is enough): 404 until the answer, then the
-   key once; the request is deleted in the same transaction that stores the key's hash.
+**A request** carries two headers:
 
-Anyone can start a request, so the page says to allow only a request one just made oneself (the
-same trust as Nextcloud's flow). A key is a personal key: it acts as its owner with its scopes, and
-every request passes the same ownership checks as the UI. **Settings → Connected apps** lists the
-keys that work, with their scopes and last use, and disconnects one at once; disabling an account
-stops its keys too.
+```text
+Authorization: Bearer lc_app_<appId>_<secret>
+LibreCal-Act-As: <the person's OIDC subject, or the verified email address of their account>
+```
+
+`findCaller` in `lib/api/auth.ts` matches the token's shape, loads the app by id, compares hashes
+in constant time and refuses a revoked app. It then resolves the person: an OIDC subject is matched
+only against the single sign-on provider's accounts (never across social providers), and an email
+address only against an account whose email is verified. The audience is every active account.
+
+| Case | Answer |
+|---|---|
+| No `LibreCal-Act-As` header | 400, `error.code` `validation_failed`, `error.reason` `act_as_required` |
+| Unknown person, a value matching more than one account, or a disabled account | 403, `error.code` `forbidden`, `error.reason` `not_in_app_audience` (one body for all, so callers can't list accounts) |
+| Unknown, revoked or rotated secret | 401 `unauthorized` |
+| The app lacks the operation's scope | 403 `forbidden` |
+| Otherwise | the request runs as that person, with the app's scopes, with member and manager rights only |
+
+**Never admin.** The caller carries a `viaApp` mark. Team checks, admin checks and the webhook
+service treat an acted-for admin as a member who manages the teams they manage, so one leaked
+secret never becomes admin. Operations that need an admin (creating, renaming or deleting a team,
+adding or removing members, making managers, invitations) answer 403 through an app: they are
+UI-only in practice.
+
+**Rotate and revoke.** **Rotate secret** issues a new secret and invalidates the old one at once,
+with no grace period. **Revoke** stops the app for good. Disabling an account stops every app
+acting for it.
+
+**Audit.** `app_usage.last_used_at` (per app and person) is written when the stored value is more
+than 60 s old; each person's **Settings > Apps** shows it. Every write through an app (any method
+but GET, HEAD and OPTIONS) that reaches its handler adds an `app_request` row: app, person, method,
+path, status and time. The app's page lists the latest 100; the maintenance job deletes rows older
+than 90 days. Requests refused before the handler (401, 400, 403 for a scope, 429) are not logged.
+
+`GET /api/v1/me` answers who the request acts for, with the app's name and scopes.
+
+### What an integrator changes (from personal keys and the connect flow)
+
+Anything that used `/settings/connect`, `POST /api/v1/connect` or a personal key changes like this:
+
+1. Drop the connect flow: no `POST /api/v1/connect`, no `/api/v1/connect/poll`, no
+   `/settings/connect/<token>` link, and no per-person key capture. `DELETE /api/v1/me/key` is
+   gone; disconnecting is the admin's **Revoke**.
+2. Take the app secret from configuration: the server's admin installs the app in LibreCal and
+   enters the secret in the integrator's server-side settings. The secret can act for every
+   active account, so it lives in a server-side proxy, never in a browser.
+3. Send `Authorization: Bearer <secret>` and `LibreCal-Act-As: <OIDC sub, or verified email>` on
+   every request.
+4. Handle 400 `act_as_required`, 403 `not_in_app_audience`, and 401 (revoked or rotated).
+5. Stop using the scopes `teams:write`, `webhooks:read` and `webhooks:write` and the
+   `/api/v1/webhooks` routes. Webhooks are set up by an admin in the UI.
+
+### Scopes
+
+| Scope | Allows |
+|---|---|
+| `profile:read` | `GET /me`: name, email, username, time zone, booking page |
+| `event_types:read` | the person's event types, and team event types they host |
+| `event_types:write` | create, change and delete their event types, and the event types of teams they manage (hosts too) |
+| `links:write` | one-time booking links on their own event types |
+| `bookings:read` | bookings they host |
+| `bookings:write` | confirm, reject, cancel, ask for a new time, mark no-shows, reassign (to team members) |
+| `bookings:create` | book, reschedule, reserve and release times, change a location, add guests |
+| `meetings:write` | meeting rooms (needs the server's own meeting server) |
+| `schedules:read` / `schedules:write` | schedules, out-of-office entries, booking limits; and the limits of teams they manage |
+| `slots:read` | open times on event types they can book |
+| `teams:members:read` | the teams they manage, with members, managers and team event types |
+| `teams:read` | the bookings of teams they manage |
+| `routing_forms:read` | their routing forms and responses, and those of teams they manage |
+| `workflows:read` | their workflows |
+
+Removed in 0.11: `teams:write`, `webhooks:read`, `webhooks:write`.
+
+## Operations
+
+The OpenAPI document (`/api/v1/openapi.json`, below) describes every operation with its body and
+answers. In short:
+
+| Area | Operations | Scope |
+|---|---|---|
+| Me | `GET /me`; `GET, PUT /me/booking-limits` | `profile:read`; `schedules:read` / `schedules:write` |
+| Event types | `GET, POST /event-types`; `GET, PATCH, DELETE /event-types/{id}`; `POST /event-types/{id}/one-time-links` | `event_types:read` / `event_types:write`; `links:write` |
+| Schedules | `GET, POST /schedules`; `GET, PATCH, DELETE /schedules/{id}` | `schedules:read` / `schedules:write` |
+| Out of office | `GET, POST /ooo`; `PATCH, DELETE /ooo/{id}`. `subjectId` acts for a member of a team the person manages | `schedules:read` / `schedules:write` |
+| Slots | `GET /slots`; `POST /slots/reservations`; `DELETE /slots/reservations/{uid}` | `slots:read`; `bookings:create` |
+| Bookings | `GET /bookings` (`from`, `to`, `status`, `updatedSince`, `limit`, `cursor`); `GET /bookings/{uid}` | `bookings:read` |
+| | `POST /bookings` (`Idempotency-Key`); `POST /bookings/{uid}/reschedule`, `/guests`; `PATCH /bookings/{uid}/location` | `bookings:create` |
+| | `POST /bookings/{uid}/confirm`, `/reject`, `/cancel`, `/reschedule-request`, `/no-show`, `/reassign` | `bookings:write` |
+| Meetings | `GET, POST /meetings`; `GET, PATCH, DELETE /meetings/{id}` | `meetings:write` |
+| Teams | `GET /teams` (the teams the person manages); `GET /teams/{id}`, `/memberships`, `/invitations` | `teams:members:read` |
+| | `PATCH /teams/{id}`: a manager may send the limits; any other field is the team's identity and needs an admin | `schedules:write` |
+| | `POST /teams`, `DELETE /teams/{id}`, `POST /teams/{id}/invitations`, `DELETE /teams/{id}/invitations/{id}`, `PATCH, DELETE /teams/{id}/memberships/{userId}` | admin only: 403 through an app |
+| Team event types | `GET /teams/{id}/event-types`, `GET .../{eventTypeId}` (managers, or a host for the ones they host); `POST`, `PATCH`, `DELETE`, `PUT .../hosts` (managers; hosts must be in the team) | `teams:members:read`; `event_types:write` |
+| Team bookings | `GET /teams/{id}/bookings` (`member` narrows to one host) | `teams:read` |
+| Routing forms | `GET /routing-forms`, `/routing-forms/{id}`, `/routing-forms/{id}/responses` | `routing_forms:read` |
+| Workflows | `GET /workflows` | `workflows:read` |
+
+Removed in 0.11: `POST /connect`, `POST /connect/poll`, `DELETE /me/key`, and every
+`/webhooks` route (list, create, read, change, delete, deliveries, redeliver, ping).
+Memberships and invitations no longer carry `role`; memberships carry `isManager`.
 
 ### Meeting rooms (INT-018)
 
@@ -67,56 +142,8 @@ server is unreachable the answer is 502 `integration_error`.
 ### The booking header (INT-019)
 
 Every email about a booking (scheduled, requested, rejected, cancelled, reschedule requested) has
-`X-OpenCalendar-Booking: <uid>`. With a key, `GET /api/v1/bookings/{uid}` reads the booking.
-
-The REST API will be implemented with Next.js Route Handlers (`app/api/v1/**/route.ts`), which are
-not cached by default in Next.js 16 (`node_modules/next/dist/docs/01-app/01-getting-started/15-route-handlers.md`).
-Handlers are thin: authenticate, validate (Zod), authorize, call the same `features/*/server/service.ts`
-functions the UI's Server Actions use ([system-overview.md](./system-overview.md#module-boundaries-and-dependency-rules)).
-The API ships in **M5**.
-
-## Resources (planned, M5)
-
-| Method | Path | Scope | Notes |
-|---|---|---|---|
-| GET | `/api/v1/me` | `profile:read` | Current user/key owner, time zone, teams |
-| GET | `/api/v1/event-types` | `event_types:read` | Own + team event types; `?teamId=` |
-| POST | `/api/v1/event-types` | `event_types:write` | |
-| GET/PATCH/DELETE | `/api/v1/event-types/{id}` | read / write | Includes locations, questions, limits, hosts |
-| GET | `/api/v1/schedules` | `schedules:read` | |
-| POST | `/api/v1/schedules` | `schedules:write` | Rules + overrides in one payload |
-| GET/PATCH/DELETE | `/api/v1/schedules/{id}` | read / write | |
-| GET | `/api/v1/slots` | public or `slots:read` | `eventTypeId` or `username+slug`, `start`, `end`, `timeZone`, `duration?`, `rescheduleUid?`, `explain?` (owner only) |
-| GET | `/api/v1/bookings` | `bookings:read` | Filters: `status`, `from`, `to`, `eventTypeId`, `attendeeEmail` |
-| POST | `/api/v1/bookings` | public or `bookings:write` | Requires `Idempotency-Key` header |
-| GET | `/api/v1/bookings/{uid}` | `bookings:read` | |
-| POST | `/api/v1/bookings/{uid}/cancel` | `bookings:write` or signed attendee token | `reason` |
-| POST | `/api/v1/bookings/{uid}/reschedule` | `bookings:write` or signed attendee token | `start`, `reason` |
-| POST | `/api/v1/bookings/{uid}/confirm` / `reject` | `bookings:write` (host) | For `requires_confirmation` |
-| POST | `/api/v1/bookings/{uid}/no-show` | `bookings:write` (host) | Mark attendees or host |
-| GET/POST | `/api/v1/webhooks` | `webhooks:read` / `webhooks:write` | |
-| GET/PATCH/DELETE | `/api/v1/webhooks/{id}` | read / write | |
-| GET | `/api/v1/webhooks/{id}/deliveries` | `webhooks:read` | Delivery log |
-| POST | `/api/v1/webhooks/{id}/deliveries/{deliveryId}/redeliver` | `webhooks:write` | |
-| POST | `/api/v1/webhooks/{id}/ping` | `webhooks:write` | Sends `ping` event |
-| GET | `/api/v1/openapi.json` | public | Generated spec |
-
-Team resources (`/api/v1/teams`, memberships, routing forms) are added later additively.
-
-## Authentication
-
-- Header: `Authorization: Bearer oc_live_<prefix>_<secret>`.
-- Keys are generated with 32 bytes of randomness; only `SHA-256(key)` is stored
-  (`api_key.key_hash`) along with the display `prefix`. The full key is shown once at creation.
-- Lookup by hash, constant-time compare, check `revoked_at`, `expires_at`; update
-  `last_used_at` at most once per minute.
-- **Scopes**: `profile:read`, `event_types:read|write`, `schedules:read|write`,
-  `bookings:read|write`, `webhooks:read|write`, `slots:read`. Keys belong to a user; team keys
-  (`team_id` set) act with the permissions of the team role chosen at creation (admin max).
-- Every request still passes the same ownership checks as the UI ([security.md](./security.md#authorization)).
-- Public endpoints (`GET /slots`, `POST /bookings`) do not need a key but are rate limited more
-  strictly and only work for non-hidden event types or with a valid single-use link token.
-- OAuth2 for third-party apps is a later addition (not in M5).
+`X-OpenCalendar-Booking: <uid>`. An app with `bookings:read`, acting for the host, reads the booking
+with `GET /api/v1/bookings/{uid}`.
 
 ## Versioning policy
 
@@ -127,6 +154,9 @@ Team resources (`/api/v1/teams`, memberships, routing forms) are added later add
   fields and tolerate unknown enum values).
 - Webhook payloads follow the same rule and carry `"version": 1` (a number, see below).
 - Changes are recorded in `CHANGELOG.md` under an "API" heading.
+- The rule holds from 1.0. Before it, a minor release may still break `v1` and says so in its
+  release notes: 0.11 replaced personal keys and the connect flow with apps, and removed the
+  webhook routes and three scopes (above).
 
 ## Envelope, pagination and errors
 
@@ -156,11 +186,9 @@ Every JSON response uses `{ data, error, meta }`:
 
 ## Rate limiting
 
-- Token bucket per key (authenticated) and per IP (public), stored in Postgres
-  (`rate_limit_bucket` unlogged table) so it works across replicas without Redis; an in-memory
-  limiter is used when only one web instance runs.
-- Defaults: 120 req/min per API key; public `GET /slots` 60 req/min per IP; public
-  `POST /bookings` 10 req/min per IP and 5 per attendee email per hour. Configurable via env.
+- `/api/v1` counts per app and person: 120 requests a minute for each pair, so one busy person
+  doesn't slow an app down for everyone else.
+- The public booking pages' endpoints are limited per IP (and per attendee email for bookings).
 - Responses include `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`; 429 adds `Retry-After`.
 
 ## OpenAPI
@@ -173,40 +201,51 @@ Every JSON response uses `{ data, error, meta }`:
 
 ## Webhooks
 
-Code: `features/webhooks` (payload schema, signing, service, emitter, `webhook.deliver` worker);
-settings UI at `/settings/webhooks`.
+Code: `features/webhooks` (payload schema, signing, scoped queries, service, emitters,
+`webhook.deliver` worker). Only admins create, change, test and delete webhooks, in
+**Administration > Integrations > Webhooks** (`/admin/integrations`, one page per webhook at
+`/admin/integrations/webhooks/{id}`). There is no webhook API. Every service call checks for an
+admin who is not acting through an app. Each person's **Settings > Apps** lists, read only, the
+active webhooks that receive their bookings (scope and address host only).
 
 ### Triggers
 
-| Trigger | Fired when | Milestone |
-|---|---|---|
-| `BOOKING_CREATED` | Booking accepted (no confirmation needed, or host accepted it) | M3 |
-| `BOOKING_REQUESTED` | Booking created that needs host confirmation | M3 |
-| `BOOKING_REJECTED` | Host rejects a requested booking | M3 |
-| `BOOKING_RESCHEDULED` | Booking moved (the new booking; payload includes `rescheduledFromUid`) | M3 |
-| `BOOKING_CANCELLED` | Cancelled by attendee, host or system | M3 |
-| `BOOKING_NO_SHOW_UPDATED` | Attendee or host no-show flag changed | M3 |
-| `MEETING_ENDED` | Delayed job at the booking's end time (skipped if cancelled/moved) | M3 |
-| `BOOKING_PAID` | Payment succeeded (reserved) | M5 |
-| `FORM_SUBMITTED` | Routing form response stored (`submitResponse`, after the response row exists) | M4 |
-| `PING` | "Send test ping" in the UI (only to that subscription) | M3 |
+| Trigger | Fired when |
+|---|---|
+| `BOOKING_CREATED` | Booking accepted (no confirmation needed, or host accepted it) |
+| `BOOKING_REQUESTED` | Booking created that needs host confirmation |
+| `BOOKING_REJECTED` | Host rejects a requested booking |
+| `BOOKING_RESCHEDULED` | Booking moved (the new booking; payload includes `rescheduledFromUid`) |
+| `BOOKING_CANCELLED` | Cancelled by attendee, host or system |
+| `BOOKING_REASSIGNED` | A round-robin booking moved to another host |
+| `BOOKING_NO_SHOW_UPDATED` | Attendee or host no-show flag changed |
+| `LOCATION_UPDATED` | A booking's location changed; the payload carries the previous one |
+| `MEETING_STARTED` | Delayed job at the booking's start time |
+| `MEETING_ENDED` | Delayed job at the booking's end time (skipped if cancelled/moved) |
+| `OOO_CREATED` | An out-of-office entry was created |
+| `FORM_SUBMITTED` | Routing form response stored (`submitResponse`, after the response row exists) |
+| `FORM_SUBMITTED_NO_EVENT` | A routing form sent the visitor to an event type, but no booking followed |
+| `ROUTING_FORM_FALLBACK_HIT` | A response matched no rule and used the fallback |
+| `BOOKING_PAID` | Payment succeeded (reserved) |
+| `PING` | **Send test** on the webhook's page (only to that webhook) |
 
 ### Scopes
 
-A subscription has exactly one scope (`webhook.team_id` and `webhook.event_type_id` are never both set):
+A webhook has exactly one scope (the check `webhook_one_scope` allows at most one of
+`instance_wide`, `team_id` and `event_type_id`; with none, it is a person's):
 
-| Scope | Managed by | Fires for |
+| Scope | Columns | Fires for |
 |---|---|---|
-| User, all event types (`eventTypeId = null`) | The owner, `/settings/webhooks` | Bookings of the owner's personal (non-team) event types, and responses to the owner's personal routing forms |
-| User, one event type (`eventTypeId` set) | The owner | Bookings of that personal event type only (no form events) |
-| Team (`teamId` set) | Team admins and owners, team page `/teams/{id}` | Bookings of the team's event types and of managed copies whose parent template belongs to the team, and responses to the team's routing forms |
+| Organization | `instance_wide = true` | Every booking, every routing form response and every out-of-office entry |
+| Team | `team_id` | Bookings of the team's event types and of managed copies whose template belongs to the team, responses to the team's routing forms, and out-of-office entries of its members |
+| Person | `owner_user_id` only | Bookings of the person's own (non-team) event types, responses to their own routing forms, and their out-of-office entries |
+| Event type | `event_type_id` | Bookings of that event type and, for a managed template, of its copies (no form events) |
 
-A booking of a team event type never reaches the host's personal webhooks, only the team's. A
-managed copy is the member's own event type, so their personal webhooks fire for it too, next to
-the team's. Team webhooks are authorized with a live role check on every call: a creator who is
-demoted or removed loses access immediately, and the personal settings page never lists or edits
-team webhooks. Each subscription lists the triggers it wants; paused subscriptions
-(`active = false`) receive nothing except manual pings ("Send test ping", available in both scopes).
+A booking of a team event type never reaches the host's person-scope webhooks, only the team's. A
+managed copy is the member's own event type, so their person-scope webhooks fire for it too, next
+to the team's. Each webhook lists the triggers it wants; paused webhooks (`active = false`) receive
+nothing except **Send test**. Workflow steps of kind `webhook` post booking data to a URL as well,
+so only admins create or change them.
 
 ### Payload (version 1)
 
@@ -330,8 +369,8 @@ export function verifyOpenCalendarSignature(rawBody, header, secret, toleranceSe
   24 h. The last attempt marks the delivery `failed`; blocked (private) targets and redirects
   fail at once without retries.
 - `webhook_delivery` keeps status (`pending`/`success`/`failed`), attempts, last response code,
-  latency and a short error. The settings page shows the last 20 per subscription with a
-  "Retry" button for failed ones (re-enqueues the same delivery id).
+  latency and a short error. The webhook's page shows its latest deliveries (all or failed only)
+  with **Retry** for failed ones (re-enqueues the same delivery id).
 
 ### SSRF protection
 
@@ -340,7 +379,7 @@ export function verifyOpenCalendarSignature(rawBody, header, secret, toleranceSe
   documentation ranges, for a friendly form error.
 - On **every** delivery the SSRF-safe fetch (`lib/integrations/safe-fetch.ts`) resolves again
   and pins the checked address in the socket lookup, so DNS rebinding is refused.
-- `WEBHOOK_ALLOW_PRIVATE=true` (admin, instance-wide) allows private targets and plain `http`,
+- `WEBHOOK_ALLOW_PRIVATE=true` (server environment) allows private targets and plain `http`,
   e.g. for a LAN n8n.
 See [security.md](./security.md#webhook-ssrf).
 

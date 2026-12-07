@@ -333,6 +333,8 @@ It turns two-factor off for that account, removes its secret, backup codes and r
   worker starts.
 - Migrations are **forward-only** and written to be compatible with the previous app version
   during a rolling restart (expand, migrate data, contract in a later release).
+  The exception is 0.11's `0029_organization_drop` (see
+  [Upgrading to 0.11](#upgrading-to-011-the-organization-model)): stop the old version first.
 - `MIGRATE_ON_START=false` disables auto-migration for operators who run it as a separate step.
 
 ## Upgrades
@@ -344,6 +346,51 @@ It turns two-factor off for that account, removes its secret, backup codes and r
 3. Back up the database (below), right before the upgrade. Keep that dump until you are sure you
    stay on the new version.
 4. `docker compose pull && docker compose up -d`. The app migrates, then the worker starts.
+
+### Upgrading to 0.11: the organization model
+
+0.11 makes a server one organization with two roles, **Admin** and **Member**, and per-team
+**managers**. Its migrations drop data that has no place in the new model. LibreCal follows the
+"no migration paths" rule for this change: nothing is mapped across.
+
+Migration `0028_organization` only adds: the manager flag on team memberships, organization-wide
+webhooks, and the tables for installed apps and their audit. Migration `0029_organization_drop`
+then drops:
+
+| What goes | What it means after the upgrade |
+|---|---|
+| Every team role (owner, admin, member) | **No team has a manager.** Former team owners and team admins are plain team members and can no longer change their teams. Until an admin assigns managers, only admins run the teams. |
+| The role on pending email invitations and invite links | Invitations and links stay valid; everyone joins as a team member. |
+| Workflow webhook steps on workflows whose owner is not an admin | Those steps are deleted; their workflows keep their other (email) steps. |
+| Every personal API key and pending connect request | **Every connected app stops working** until an admin installs it under **Administration > Integrations > Apps** and the integrator switches to the app secret (see [apps](./api-and-webhooks.md#apps-and-acting-for-a-person)). |
+
+Kept as they are: teams with their ids, URLs and public pages; who is in each team; personal and
+team event types with their hosts and managed copies; bookings and their links; schedules; routing
+forms; workflows (minus the steps above); every webhook (personal, team and event-type ones are
+now managed by admins only); instance settings, branding, users and two-factor.
+
+Before you upgrade:
+
+1. Note who should manage each team (for example the former team owners), so you can make them
+   managers afterwards. The roles are gone once `0029` has run.
+2. Find out which apps people connected (each person sees theirs on the old **Connected apps**
+   page). Each one has to be installed once by an admin, and its integrator must change to app
+   credentials.
+3. Don't roll the upgrade replica by replica: `0029` drops columns the previous version reads, so
+   an old replica fails against the migrated database. Stop the old version first
+   (`docker compose stop app worker`), then `docker compose pull && docker compose up -d`.
+
+After you upgrade:
+
+1. As an admin, open **Administration > Teams**, open each team, tab **Members**, and use **Make
+   manager** in a person's ⋮ menu for whoever should run it.
+2. Under **Administration > Integrations > Apps**, click **Install app** for each app that should
+   act for people, tick its scopes, and enter the secret (shown once) in the app's server-side
+   settings.
+3. Check **Administration > Integrations > Webhooks**: the webhooks people made for themselves are
+   listed there with the scope of that person's bookings.
+
+The old pages `/settings/webhooks`, `/settings/apps` and `/settings/connect/...` now answer 404.
 
 ## Rollback
 
