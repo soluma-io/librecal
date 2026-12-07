@@ -147,7 +147,7 @@
   },
   "signups": {
     "title": "Who can create an account",
-    "description": "Sign-ups this month: {count}. The server''s default is {mode}; the first account always becomes the administrator.",
+    "description": "Sign-ups this month: {count}. The server''s default is {mode}; the first account always becomes an admin.",
     "label": "Who can create an account",
     "hint": "Invite only: people a team invited can join with a sign-in link or OAuth.",
     "serverDefaultMode": "Server default ({mode})",
@@ -190,7 +190,7 @@
     "quickFilters": "Quick filters",
     "chips": {
       "all": "All",
-      "administrators": "Administrators",
+      "administrators": "Admins",
       "disabled": "Disabled"
     },
     "tableLabel": "Accounts",
@@ -220,18 +220,19 @@
       "roleHeading": "Role",
       "statusHeading": "Status",
       "anyRole": "Any role",
-      "administrators": "Administrators",
-      "members": "Members",
+      "admin": "Admin",
+      "member": "Member",
       "anyStatus": "Any status",
       "active": "Active",
       "disabled": "Disabled"
     },
-    "roleName": "{role, select, admin {Administrator} other {Member}}"
+    "roleName": "{role, select, admin {Admin} other {Member}}"
   },
   "user": {
     "tabs": {
       "infos": "Infos",
-      "security": "Security"
+      "security": "Security",
+      "teams": "Teams"
     },
     "deleteButton": "Delete account",
     "deleteTitle": "Delete {name}’s account?",
@@ -256,11 +257,11 @@
     "emailUnverified": "The email this account signs in with; not verified yet.",
     "emailLabel": "Email",
     "roleTitle": "Role",
-    "roleDescription": "An administrator can open Administration.",
+    "roleDescription": "An admin opens Administration and can change any team. A member changes only what is theirs; who manages a team is set on the team.",
     "roleLabel": "Role",
-    "roleHintSelf": "Your own role: another administrator can change it.",
+    "roleHintSelf": "Your own role: another admin can change it.",
     "actionsTitle": "Admin actions",
-    "actionsSelf": "This is your account: another administrator can disable or delete it.",
+    "actionsSelf": "This is your account: another admin can disable or delete it.",
     "actionsOther": "This account is {status}. Stop it signing in, or delete it with its event types and future bookings.",
     "statusDisabled": "disabled",
     "statusActive": "active",
@@ -270,7 +271,19 @@
     "twoFactorOff": "{name} hasn't set up two-factor sign-in.",
     "sessionsTitle": "Sessions",
     "sessionsDescription": "Last active {lastActive}. Joined {joined}. Disabling the account ends every session.",
-    "never": "never"
+    "never": "never",
+    "teams": {
+      "title": "Teams",
+      "description": "The teams {name} is in, with a check where they are a manager. A row opens the team; who is in it and who manages it are set on its Members tab.",
+      "tableLabel": "Teams of {name}",
+      "columns": {
+        "team": "Team",
+        "manager": "Manager"
+      },
+      "manager": "Manager",
+      "empty": "{name} is not in any team.",
+      "open": "Open {team}"
+    }
   },
   "server": {
     "atMost": "At most {max} characters",
@@ -301,13 +314,13 @@
     "defaultRestored": "Restored the default image.",
     "fileTooLarge": "The file is too large (max {kb} KB).",
     "unsupportedFileType": "Unsupported file type. Use {types}.",
-    "onlyAdminsAccounts": "Only instance administrators can manage accounts.",
-    "ownAccess": "You can't remove your own access. Ask another administrator.",
-    "lastAdmin": "This is the last active administrator. Make someone else an administrator first.",
+    "onlyAdminsAccounts": "Only admins can manage accounts.",
+    "ownAccess": "You can't remove your own access. Ask another admin.",
+    "lastAdmin": "This is the last active admin. Make someone else an admin first.",
     "accountGone": "This account no longer exists.",
     "invalidRequest": "Invalid request.",
-    "nowAdmin": "Now an administrator.",
-    "noLongerAdmin": "No longer an administrator.",
+    "nowAdmin": "Now an admin.",
+    "nowMember": "Now a member.",
     "accountDisabled": "Account disabled and signed out.",
     "accountEnabled": "Account enabled.",
     "typeEmail": "Type the account's email address exactly to confirm.",

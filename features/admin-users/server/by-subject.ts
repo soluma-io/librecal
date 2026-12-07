@@ -7,8 +7,9 @@ import { OIDC_PROVIDER_ID } from "@/lib/auth/oidc";
  * Soluma (AUTH-007): the identity provider's accounts hook turns an account off or on by the
  * provider's subject (`sub`, the OIDC account row's accountId), the only key the provider and
  * this app share. Off: disabledAt set and every session deleted at once, as an admin's "disable"
- * does (features/admin-users/server/service.ts); API keys stop with it (lib/api/auth.ts). On:
- * disabledAt cleared; the person signs in again. The last active admin is never turned off.
+ * does (features/admin-users/server/service.ts); apps stop acting for a disabled account
+ * (lib/api/auth.ts). On: disabledAt cleared; the person signs in again. The last active admin is
+ * never turned off.
  */
 export type SubjectResult =
   | { ok: true; found: number; changed: number; sessionsEnded: number }
