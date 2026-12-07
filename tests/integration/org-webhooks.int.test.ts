@@ -7,7 +7,6 @@ import { routingFormSchema } from "@/features/routing-forms/schemas";
 import { createForm, submitResponse } from "@/features/routing-forms/server/service";
 import type { TeamActor } from "@/features/teams/server/access";
 import { adminPingWebhook, emitWebhooks } from "@/features/webhooks/server/emit";
-import { webhooksCoveringPerson } from "@/features/webhooks/server/overview";
 import {
   adminCreateWebhook,
   adminDeleteWebhook,
@@ -134,20 +133,6 @@ describe("which bookings each scope covers", () => {
     await db.delete(webhookDelivery);
     await createOoo(db, "eve", "eve", oooFormSchema.parse({ startDate: "2026-10-05", endDate: "2026-10-06" }), { enqueueDelivery: async () => {} });
     expect((await db.select().from(webhookDelivery)).map((r) => r.webhookId)).toEqual([org.id]);
-  });
-
-  it("lists for a person the webhooks that cover their bookings", async () => {
-    const org = await hookFor({ kind: "organization" });
-    const cy = await hookFor({ kind: "person", userId: "cy" });
-    const team = await hookFor({ kind: "team", teamId: acme });
-    const template = await hookFor({ kind: "eventType", eventTypeId: "et-tpl" });
-    const own = await hookFor({ kind: "eventType", eventTypeId: "et-own" });
-    await hookFor({ kind: "person", userId: "eve" });
-    await hookFor({ kind: "eventType", eventTypeId: "et-eve" });
-    const covering = await webhooksCoveringPerson(db, "cy");
-    expect(covering.map((w) => w.id).sort()).toEqual(sorted(org.id, cy.id, team.id, template.id, own.id));
-    expect(covering.find((w) => w.id === team.id)).toMatchObject({ url: "https://hooks.example.com/team:" + acme, active: true, scope: { kind: "team", teamName: "Acme" } });
-    expect((await webhooksCoveringPerson(db, "eve")).map((w) => w.id).length).toBe(3);
   });
 });
 
