@@ -143,10 +143,13 @@ test("a manager sees Teams with only their team, and runs how it works but not w
   expect(await topLevelMenu(manager)).toEqual([...PERSONAL_MENU, "Teams"]);
   const panel = manager.locator("[data-shell=panel]");
   await expect(panel.getByText("Administration", { exact: true })).toHaveCount(0);
+  // Teams opens the list of the teams they run; a row opens the team.
   await panel.getByRole("link", { name: /^Teams/ }).click();
-  await expect(manager).toHaveURL(new RegExp(`/teams/${runId}$`));
+  await expect(manager).toHaveURL(/\/teams$/);
   const children = panel.locator("[data-shell=nav-item].pl-8");
   await expect(children).toHaveText([RUN]);
+  await manager.locator("[data-shell=main]").getByRole("link", { name: new RegExp(RUN) }).first().click();
+  await expect(manager).toHaveURL(new RegExp(`/teams/${runId}$`));
   const bar = manager.locator("[data-shell=top-bar]");
   await expect(bar.getByRole("navigation", { name: "Path" })).not.toContainText("Administration");
   await expect(manager.getByText("You are not in this team.")).toHaveCount(0);
@@ -215,10 +218,10 @@ test("the admin deletes the team, still without joining it", async () => {
   expect(await topLevelMenu(manager)).toEqual(PERSONAL_MENU);
 });
 
-test("the old personal addresses for webhooks, apps and connect are gone", async () => {
+test("the old personal addresses for webhooks, apps and connect open Settings > Integrations", async () => {
   for (const path of ["/settings/webhooks", "/settings/apps", "/settings/connect/x"]) {
     const answer = await member.goto(path);
-    expect(answer?.status(), path).toBe(404);
-    await expect(member.getByText("This page could not be found.")).toBeVisible();
+    expect(answer?.status(), path).toBe(200);
+    await expect(member, path).toHaveURL(/\/settings\?tab=integrations$/);
   }
 });

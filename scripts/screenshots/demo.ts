@@ -42,5 +42,5 @@ export async function signUp(page: Page, name: string, email: string) {
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/check-email/);
   await page.goto(await waitForEmailLink(email, /verify/i));
-  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page).toHaveURL(/\/home/);
 }

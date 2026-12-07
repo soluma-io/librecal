@@ -15,7 +15,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/integration
   const env = getEnv();
   const back = (error: string) => NextResponse.redirect(`${env.APP_URL}/calendars?error=${error}`);
   const session = await getSession();
-  if (!session) return NextResponse.redirect(`${env.APP_URL}/login?next=%2Fsettings%2Fcalendars`);
+  if (!session) return NextResponse.redirect(`${env.APP_URL}/login?next=%2Fcalendars`);
   // The instance requires two-factor and they have none: setup first, as on every page.
   if (await twoFactorSetupPending(session.user)) return NextResponse.redirect(`${env.APP_URL}${TWO_FACTOR_SETUP_PATH}`);
   const { provider: id } = await ctx.params;

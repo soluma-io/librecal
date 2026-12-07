@@ -52,7 +52,7 @@ describe("parseEmbedAllowedOrigins", () => {
 });
 
 describe("isPublicBookingPath", () => {
-  it.each(["/ada", "/ada/intro", "/booking/abc_123", "/team/acme", "/team/acme/intro", "/ada+bob/intro", "/forms/f_1"])("%s is a booking page", (path) => {
+  it.each(["/ada", "/ada/intro", "/home/intro", "/calendars/intro", "/join", "/two-factor/intro", "/booking/abc_123", "/team/acme", "/team/acme/intro", "/ada+bob/intro", "/forms/f_1"])("%s is a booking page", (path) => {
     expect(isPublicBookingPath(path)).toBe(true);
   });
 

@@ -50,7 +50,7 @@ const otherUser = async () => {
   return row.id;
 };
 const SCREENS: Screen[] = [
-  { name: "home", path: at("/dashboard") },
+  { name: "home", path: at("/home") },
   { name: "bookings", path: at("/bookings") },
   { name: "event-types", path: at("/event-types") },
   { name: "embed-sheet", path: at("/event-types?embed=profile") },
@@ -75,9 +75,9 @@ const SCREENS: Screen[] = [
   { name: "routing-forms", path: at("/routing-forms") },
   { name: "routing-form", path: async (p) => `${await firstHref(p, "/routing-forms", 'main a[href^="/routing-forms/"]:not([href$="/new"])')}?tab=rules` },
   { name: "routing-form-questions", path: (p) => firstHref(p, "/routing-forms", 'main a[href^="/routing-forms/"]:not([href$="/new"])') },
-  { name: "calendars", path: at("/settings/calendars") },
-  { name: "calendar-connect", path: at("/settings/calendars?sheet=connect") },
-  { name: "apps", path: at("/settings/profile?tab=apps") },
+  { name: "calendars", path: at("/calendars") },
+  { name: "calendar-connect", path: at("/calendars?sheet=connect") },
+  { name: "apps", path: at("/settings?tab=integrations") },
   { name: "webhooks", path: at("/admin/integrations") },
   {
     name: "webhook-deliveries",
@@ -86,14 +86,14 @@ const SCREENS: Screen[] = [
       return `/admin/integrations/webhooks/${row?.id ?? ""}`;
     },
   },
-  { name: "settings", path: at("/settings/profile") },
-  { name: "account-menu", path: at("/dashboard"), open: async (p) => { await p.getByRole("button", { name: /account menu/i }).first().click({ timeout: 5000 }).catch(() => undefined); } },
+  { name: "settings", path: at("/settings") },
+  { name: "account-menu", path: at("/home"), open: async (p) => { await p.getByRole("button", { name: /account menu/i }).first().click({ timeout: 5000 }).catch(() => undefined); } },
   // Configuration pages (rule 13), compared with designs/config-page.
-  { name: "config-settings", path: at("/settings/profile") },
-  { name: "config-settings-region", path: at("/settings/profile?tab=region") },
-  { name: "config-settings-appearance", path: at("/settings/profile?tab=appearance") },
-  { name: "config-settings-booking", path: at("/settings/profile?tab=booking") },
-  { name: "config-settings-danger", path: at("/settings/profile?tab=danger") },
+  { name: "config-settings", path: at("/settings") },
+  { name: "config-settings-region", path: at("/settings?tab=region") },
+  { name: "config-settings-appearance", path: at("/settings?tab=appearance") },
+  { name: "config-settings-booking", path: at("/settings?tab=booking") },
+  { name: "config-settings-danger", path: at("/settings?tab=danger") },
   // Administration (rules 14 and 15): Users and Branding with their tabs, and one user's page.
   { name: "config-admin-users", path: at("/admin/users") },
   { name: "config-admin-users-signups", path: at("/admin/users?tab=signups") },

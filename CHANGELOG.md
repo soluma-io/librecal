@@ -36,11 +36,11 @@ unchanged.
 
 ### For hosts: upgrading
 Pull the image and restart; no migration runs. One check: a person whose username is `home` or
-`calendars` loses their booking page at that address, because the app's pages now live there.
-Find them with
+`calendars` keeps their event pages (`/home/intro`), but the address of their booking page itself
+now opens the app's page of that name. Find them with
 
 ```sql
-SELECT email, username FROM "user" WHERE username IN ('home', 'calendars', 'join', 'two-factor');
+SELECT email, username FROM "user" WHERE username IN ('home', 'calendars');
 ```
 
 and ask them to choose another username in Settings > Profile. Their event types and bookings

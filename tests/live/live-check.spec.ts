@@ -70,7 +70,7 @@ async function signIn(page: Page) {
 
 /** The account's username, read from Settings > Profile. */
 async function accountUsername(page: Page): Promise<string> {
-  await page.goto("/settings/profile");
+  await page.goto("/settings");
   const field = page.getByLabel("Username");
   await expect(field).not.toHaveValue("");
   return field.inputValue();

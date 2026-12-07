@@ -31,7 +31,7 @@ test("protected pages redirect to sign in and send security headers (NFR-006)", 
   expect(csp).toContain("frame-ancestors 'none'");
   expect(csp).toMatch(/script-src 'self' 'nonce-/);
   await page.goto("/settings");
-  await expect(page).toHaveURL(/\/login\?next=%2Fsettings%2Fprofile/);
+  await expect(page).toHaveURL(/\/login\?next=%2Fsettings$/);
 });
 
 test("sign up → verify email → dashboard → save settings → sign out → sign in (AUTH-001, ADM-005)", async ({ page }) => {

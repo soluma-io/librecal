@@ -1,6 +1,7 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
 import { REQUEST_PATH_HEADER } from "@/features/account/two-factor-policy";
+import { isProtectedPath } from "@/lib/auth/protected-paths";
 import { LANG_HEADER, LANG_PARAM } from "@/lib/i18n/config";
 import { matchLocale } from "@/lib/i18n/resolve";
 import { buildCsp, createNonce, frameAncestorsFor } from "@/lib/security/csp";
@@ -15,12 +16,10 @@ import { buildCsp, createNonce, frameAncestorsFor } from "@/lib/security/csp";
  *    every page and action still validates the session server-side (requireUser).
  */
 
-const PROTECTED_PREFIXES = ["/home", "/admin", "/settings", "/calendars", "/event-types", "/availability", "/bookings", "/teams", "/routing-forms"];
-
 export function proxy(request: NextRequest) {
   const { pathname, search, searchParams } = request.nextUrl;
 
-  if (PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`)) && !getSessionCookie(request)) {
+  if (isProtectedPath(pathname) && !getSessionCookie(request)) {
     const login = new URL("/login", request.url);
     login.searchParams.set("next", `${pathname}${search}`);
     return NextResponse.redirect(login);
