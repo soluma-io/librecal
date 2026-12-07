@@ -87,7 +87,7 @@ export function TeamEventTypeRow({
         ) : (
           <span className={titleClass}>{item.title}</span>
         )}
-        <span className="truncate text-xs text-muted-foreground">{manage ? item.teamName : t("teamYouHost")}</span>
+        {item.isHost && <span className="truncate text-xs text-muted-foreground">{t("teamYouHost")}</span>}
       </div>
       {/* The team list query carries no location and no weekly count, so Where and This week stay empty. */}
       <div className={cellsClassName}>
