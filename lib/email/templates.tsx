@@ -279,6 +279,7 @@ function build(input: EmailTemplateInput, b: EmailBranding, locale: Locale): { s
           <Layout branding={b} locale={locale} preview={subject} heading={t("rejected.heading")} footer={BOOKING_FOOTER}>
             <BookingDetails t={t} props={p} />
             <Text style={styles.text}>{p.reason ? t("rejected.textWithReason", { host: p.hostName, reason: p.reason }) : t("rejected.text", { host: p.hostName })}</Text>
+            {p.refund ? <Text style={styles.text}>{refundLine(p.refund, "attendee", p.locale, t)}</Text> : <></>}
             {p.rebookUrl ? (
               <Button href={p.rebookUrl} style={button}>
                 {t("rejected.cta")}

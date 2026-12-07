@@ -442,4 +442,11 @@ describe("paid bookings (PAY-004, PAY-005)", () => {
     const [noRefund] = buildBookingEmails({ kind: "cancelled", details: none }, APP, NOW);
     expect(noRefund.template === "booking-cancelled" && noRefund.props.refund).toEqual({ amount: 5000, refunded: 0, currency: "EUR" });
   });
+
+  it("tells the booker a declined request is refunded in full", () => {
+    const declined = paid(payment({ status: "refunded", refundedAmount: 5000 }), { status: "rejected" });
+    const [booker] = buildBookingEmails({ kind: "rejected", details: declined }, APP, NOW);
+    expect(emailContent.safeParse(booker).success).toBe(true);
+    expect(booker.template === "booking-rejected" && booker.props.refund).toEqual({ amount: 5000, refunded: 5000, currency: "EUR" });
+  });
 });

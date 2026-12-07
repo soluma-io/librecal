@@ -85,7 +85,12 @@ export const emailContent = z.discriminatedUnion("template", [
   }),
   z.object({
     template: z.literal("booking-rejected"),
-    props: bookingView.omit({ ics: true }).extend({ reason: z.string().max(1000).optional(), rebookUrl: url.optional() }),
+    props: bookingView.omit({ ics: true }).extend({
+      reason: z.string().max(1000).optional(),
+      rebookUrl: url.optional(),
+      /** PAY-004: a declined paid booking is refunded in full. */
+      refund: z.object({ amount: money, refunded: money, currency }).optional(),
+    }),
   }),
   z.object({
     /** Email workflow step (NTF-005): already rendered plain text. */

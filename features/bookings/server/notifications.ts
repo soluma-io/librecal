@@ -270,7 +270,12 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
           to: r.to,
           ...reply,
           template: "booking-rejected",
-          props: { ...view, ...(b.rejectionReason && { reason: b.rejectionReason }), ...(event.rebookUrl && { rebookUrl: event.rebookUrl }) },
+          props: {
+            ...view,
+            ...(b.rejectionReason && { reason: b.rejectionReason }),
+            ...(event.rebookUrl && { rebookUrl: event.rebookUrl }),
+            ...(money && !r.guest && { refund: money }),
+          },
         };
       case "reassigned_away":
         return {
