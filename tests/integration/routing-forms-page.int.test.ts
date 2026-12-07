@@ -264,7 +264,7 @@ describe("where each form opens: one's own under Routing forms, a team's under i
 
   it("refuses a form of another team, a personal form and a missing one under a team", async () => {
     const { mine, robin, wren } = await seedForms();
-    // Dave runs both teams, Wren's form still does not open under Robin Studio.
+    // Dave, an admin, may run both teams; Wren's form still does not open under Robin Studio.
     await expect(loadTeamFormPage(db, who("dave"), "t1", wren)).rejects.toEqual(new RoutingError("NOT_FOUND"));
     await expect(loadTeamFormPage(db, who("dave"), "t2", robin)).rejects.toEqual(new RoutingError("NOT_FOUND"));
     await expect(loadTeamFormPage(db, who("alice"), "t1", wren)).rejects.toEqual(new RoutingError("NOT_FOUND"));

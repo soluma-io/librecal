@@ -1,5 +1,5 @@
 import { getDb } from "@/db/client";
-import { responsesQuery } from "@/features/api/openapi/webhooks";
+import { responsesQuery } from "@/features/api/openapi/routing-forms";
 import { listApiResponses } from "@/features/api/server/routing-forms";
 import { actorOf, fail, ok, withCaller } from "@/features/api/server/route-kit";
 import { respond } from "@/features/api/server/event-types";

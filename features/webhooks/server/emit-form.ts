@@ -1,13 +1,13 @@
-import { and, arrayContains, eq, isNull } from "drizzle-orm";
+import { and, arrayContains, eq, or } from "drizzle-orm";
 import { routingForm, routingFormResponse, webhook } from "@/db/schema";
 import { logger } from "@/lib/logger";
 import { formSubmittedPayloadSchema, type WebhookTrigger } from "../payload";
 import { queueDeliveries, type EmitDeps } from "./emit";
+import { personScope } from "./scoped";
 
 /**
- * Routing form triggers (API-001, RTE-005, API-014). A personal form notifies its owner's
- * personal webhooks that subscribe to the trigger and are not scoped to one event type; a team
- * form notifies the team's webhooks. Deliveries are keyed by the response id, so a retry never
+ * Routing form triggers (API-001, RTE-005, API-014). Every form notifies the organization-wide
+ * webhooks; a personal form also its owner's person-scope webhooks, a team form the team's. Deliveries are keyed by the response id, so a retry never
  * duplicates them.
  */
 
@@ -22,7 +22,7 @@ async function emitForResponse(deps: EmitDeps, responseId: string, triggers: rea
     return 0;
   }
   const { form, response } = row;
-  const scope = form.teamId ? eq(webhook.teamId, form.teamId) : and(eq(webhook.ownerUserId, form.ownerUserId), isNull(webhook.teamId), isNull(webhook.eventTypeId));
+  const scope = or(eq(webhook.instanceWide, true), form.teamId ? eq(webhook.teamId, form.teamId) : and(personScope(), eq(webhook.ownerUserId, form.ownerUserId)));
   const payload = formSubmittedPayloadSchema.parse({
     form: { id: form.id, name: form.name },
     response: {

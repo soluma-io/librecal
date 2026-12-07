@@ -1,6 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { membership, teamInviteLink, user } from "@/db/schema";
+import { membership, team, teamInviteLink, user } from "@/db/schema";
 import type { Cipher } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
 import { hashToken, newId, randomToken } from "@/lib/ids";
@@ -21,6 +21,21 @@ export const JOIN_LINK_LIMIT = { windowMs: 3_600_000, max: 10 };
 
 export type ImportedInvite = { email: string; invitationId: string; teamName: string; inviterName: string };
 export type FailedInvite = { line: number; email?: string; message: string };
+
+/** A failed row's message when the person is in the team already: such a row is skipped, not an error. */
+export const ALREADY_MEMBER_ROW = "Already a member";
+
+/**
+ * What a CSV upload did, for the Invite sheet: who was invited, which rows were skipped because
+ * the person is already in the team, and which failed, each with its line; or why nothing was read.
+ */
+export type CsvInviteOutcome = {
+  status: "idle" | "done" | "error";
+  error?: "noFile" | "tooLarge" | "forbidden" | "notVerified" | "gone";
+  invited: string[];
+  skipped: { line: number; email: string; reason: string }[];
+  errors: { line: number; email?: string; message: string }[];
+};
 
 export async function importInvitesCsv(
   db: Database,
@@ -53,7 +68,7 @@ export async function importInvitesCsv(
 }
 
 function rowMessage(error: TeamError): string | null {
-  if (error.code === "ALREADY_MEMBER") return "Already a member";
+  if (error.code === "ALREADY_MEMBER") return ALREADY_MEMBER_ROW;
   if (error.code === "RATE_LIMITED") return error.detail === "bulk" ? "Too many invitations, try again later" : "Too many pending invitations";
   return null;
 }
@@ -143,4 +158,34 @@ export async function joinByLink(db: Database, joiner: { id: string; emailVerifi
   });
   await ensureScheduleFor(db, joiner.id);
   return { teamId };
+}
+
+/** A token as invite links carry it (base64url); anything else is not looked up. */
+const LINK_TOKEN = /^[A-Za-z0-9_-]{16,128}$/;
+
+/**
+ * What the join page shows for a link: its team, whether the link still lets people in, and
+ * whether the person is in the team already. A link that is used up or expired still names its
+ * team, so the person whose join took its last use is told they joined; the page names the team to
+ * anyone else only while the link is open. Null for a token that matches no link.
+ */
+export async function inviteLinkForJoin(
+  db: Database,
+  userId: string,
+  token: string,
+  now: number,
+): Promise<{ teamId: string; teamName: string; open: boolean; member: boolean } | null> {
+  if (!LINK_TOKEN.test(token)) return null;
+  const [link] = await db
+    .select({ teamId: team.id, teamName: team.name, expiresAt: teamInviteLink.expiresAt, maxUses: teamInviteLink.maxUses, uses: teamInviteLink.uses })
+    .from(teamInviteLink)
+    .innerJoin(team, eq(team.id, teamInviteLink.teamId))
+    .where(eq(teamInviteLink.tokenHash, hashToken(token)));
+  if (!link) return null;
+  const [mine] = await db
+    .select({ userId: membership.userId })
+    .from(membership)
+    .where(and(eq(membership.teamId, link.teamId), eq(membership.userId, userId)));
+  const open = link.expiresAt.getTime() > now && (link.maxUses === null || link.uses < link.maxUses);
+  return { teamId: link.teamId, teamName: link.teamName, open, member: Boolean(mine) };
 }

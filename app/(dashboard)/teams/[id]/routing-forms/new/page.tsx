@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
-import { NewRoutingFormView, teamFormPlace } from "@/features/routing-forms/components/form-page";
+import { NewRoutingFormView } from "@/features/routing-forms/components/form-page";
+import { teamEditorPlace } from "@/features/schedules/components/team-schedules-tab";
 import { loadManagedTeam, orFormNotFound } from "@/features/routing-forms/server/page";
 import { sessionActor } from "@/features/teams/server/actor";
 import { requireUser } from "@/lib/auth/session";
@@ -17,5 +18,5 @@ export default async function NewTeamRoutingFormPage({ params }: PageProps<"/tea
   const user = await requireUser();
   const db = getDb();
   const managed = await orFormNotFound(loadManagedTeam(db, sessionActor(user), id));
-  return <NewRoutingFormView db={db} userId={user.id} teamId={managed.team.id} place={await teamFormPlace(managed)} />;
+  return <NewRoutingFormView db={db} userId={user.id} teamId={managed.team.id} place={await teamEditorPlace(managed.viewer, managed.team, "routing-forms")} />;
 }

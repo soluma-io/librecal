@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
-import { RoutingFormView, teamFormPlace } from "@/features/routing-forms/components/form-page";
+import { RoutingFormView } from "@/features/routing-forms/components/form-page";
+import { teamEditorPlace } from "@/features/schedules/components/team-schedules-tab";
 import { loadTeamFormPage, orFormNotFound } from "@/features/routing-forms/server/page";
 import { sessionActor } from "@/features/teams/server/actor";
 import { requireUser } from "@/lib/auth/session";
@@ -26,7 +27,7 @@ export default async function TeamRoutingFormPage({ params, searchParams }: Page
       db={db}
       form={form}
       rows={rows}
-      place={await teamFormPlace({ team, viewer })}
+      place={await teamEditorPlace(viewer, team, "routing-forms")}
       owner={team.name}
       query={await searchParams}
     />

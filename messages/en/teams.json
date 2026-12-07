@@ -24,18 +24,6 @@
     "addMeFailed": "Couldn't add you to the team. Try again.",
     "loading": "Loading…",
     "newWorkflow": "New workflow",
-    "members": {
-      "aria": "Team members",
-      "name": "Name",
-      "email": "Email",
-      "manager": "Manager",
-      "managerMark": "Manager",
-      "empty": "No members"
-    },
-    "schedules": {
-      "aria": "Team schedules",
-      "empty": "No team schedules"
-    },
     "forms": {
       "aria": "Team routing forms",
       "empty": "No routing forms",
@@ -139,62 +127,9 @@
   "newType": {
     "hostsLater": "{description}. You choose the hosts after saving."
   },
-  "members": {
-    "aria": "Members",
-    "member": "Member",
-    "role": "Role",
-    "today": "Today",
-    "thisWeek": "This week",
-    "you": "(you)",
-    "todayCount": "{count} today",
-    "weekCount": "{count} this week",
-    "makeRole": "Make {role, select, owner {owner} admin {admin} other {member}}",
-    "leaveTeam": "Leave team",
-    "removeFromTeam": "Remove from team",
-    "pendingInvitations": "Pending invitations",
-    "pendingUntil": "pending until {date}",
-    "invitationFor": "invitation for {email}",
-    "cancelInvitation": "Cancel invitation",
-    "leaveTitle": "Leave this team?",
-    "removeTitle": "Remove {name}?",
-    "removeBodySelf": "Your future team bookings are handed to other hosts or cancelled, as you choose.",
-    "removeBodyOther": "Their future team bookings are handed to other hosts or cancelled, as you choose.",
-    "futureBookings": "Future team bookings",
-    "reassign": "Reassign to other hosts",
-    "cancelThem": "Cancel them",
-    "cancel": "Cancel",
-    "remove": "Remove",
-    "failed": "That didn’t work. Try again."
-  },
-  "invite": {
-    "title": "Invite",
-    "email": "Email",
-    "role": "Role",
-    "send": "Send invite"
-  },
   "menu": {
     "embed": "Embed",
-    "copyPublicLink": "Copy public link",
-    "leaveTeam": "Leave team",
-    "leaveTitle": "Leave {teamName}?",
-    "leaveBody": "Your future team bookings are reassigned to the other hosts. You can be invited back.",
-    "cancel": "Cancel"
-  },
-  "invitations": {
-    "title": "Invitation",
-    "heading": "Invitations",
-    "accept": "Accept",
-    "decline": "Decline",
-    "review": "Review",
-    "invitedYouToJoin": "<strong>{inviter}</strong> invited you to join <strong>{team}</strong> {asRole}.",
-    "youAreInvitedToJoin": "You’re invited to join <strong>{team}</strong> {asRole}.",
-    "rowInvited": "{inviter} invited you {asRole}",
-    "rowYoureInvited": "You’re invited {asRole}",
-    "team": "Team",
-    "role": "Role",
-    "openUntil": "Open until",
-    "menuLabel": "invitation to {team}",
-    "declineFailed": "Couldn’t decline the invitation."
+    "copyPublicLink": "Copy public link"
   },
   "hosts": {
     "title": "Hosts",

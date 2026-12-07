@@ -1,13 +1,14 @@
-import { and, arrayContains, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, arrayContains, eq, inArray, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { membership, outOfOffice, user, webhook } from "@/db/schema";
 import { logger } from "@/lib/logger";
 import { oooPayloadSchema } from "../payload";
 import { queueDeliveries, type EmitDeps } from "./emit";
+import { personScope } from "./scoped";
 
 /**
- * OOO_CREATED (API-014). Goes to the subject's personal webhooks that are not scoped to one event
- * type, and to the webhooks of every team the subject belongs to. Keyed by the entry id, so a
+ * OOO_CREATED (API-014). Goes to the organization-wide webhooks, the subject's person-scope
+ * webhooks, and the webhooks of every team the subject belongs to. Keyed by the entry id, so a
  * retried producer never duplicates deliveries.
  */
 export async function emitOooCreated(deps: EmitDeps, oooId: string): Promise<number> {
@@ -25,8 +26,8 @@ export async function emitOooCreated(deps: EmitDeps, oooId: string): Promise<num
     return 0;
   }
   const teams = await deps.db.select({ teamId: membership.teamId }).from(membership).where(eq(membership.userId, row.subject.id));
-  const personal = and(eq(webhook.ownerUserId, row.subject.id), isNull(webhook.teamId), isNull(webhook.eventTypeId));
-  const scope = teams.length ? or(personal, inArray(webhook.teamId, teams.map((t) => t.teamId))) : personal;
+  const personal = and(personScope(), eq(webhook.ownerUserId, row.subject.id));
+  const scope = or(eq(webhook.instanceWide, true), personal, teams.length ? inArray(webhook.teamId, teams.map((t) => t.teamId)) : undefined);
   const subscriptions = await deps.db
     .select({ id: webhook.id })
     .from(webhook)
