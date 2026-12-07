@@ -21,6 +21,7 @@ import { orNotFound } from "@/features/teams/server/load";
 import { getTeam } from "@/features/teams/server/service";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
+import { sessionActor } from "@/features/teams/server/actor";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("teams.meta");
@@ -33,7 +34,7 @@ export default async function NewTeamEventTypePage({ params, searchParams }: Pag
   const t = await getTranslations("teams");
   const ts = await getTranslations("eventTypes.sections");
   const user = await requireUser();
-  const team = await orNotFound(getTeam(getDb(), user.id, id));
+  const team = await orNotFound(getTeam(getDb(), sessionActor(user), id));
   const kind = SCHEDULING_TYPES.find((t) => t === type) as SchedulingType | undefined;
   if (!kind || !atLeast(team.role, "admin")) notFound();
   const sections = editorSections({ team: true, isNew: true }, (key) => ts(key));

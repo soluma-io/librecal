@@ -21,6 +21,7 @@ import { userGuideUrl } from "@/lib/help";
 import pkg from "@/package.json";
 import { DASHBOARD_NAMESPACES } from "@/lib/i18n/config";
 import { I18nProvider } from "@/lib/i18n/provider";
+import { sessionActor } from "@/features/teams/server/actor";
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const user = await requireUser();
@@ -33,7 +34,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     listMyTeams(db, user.id),
     listSchedules(db, user.id),
     listMyInvitations(db, { id: user.id, email: user.email, emailVerified: user.emailVerified }, now),
-    listForms(db, user.id),
+      listForms(db, sessionActor(user)),
     getInstanceSettings(db),
     getTranslations("shell.nav"),
   ]);

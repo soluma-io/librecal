@@ -18,6 +18,10 @@ import { createFormNoBookingHandler } from "../../jobs/form-no-booking";
 import { scheduleEffects, type EnqueueJob } from "../../jobs/booking-effects";
 import { testDatabase } from "./helpers";
 import { code, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -203,7 +207,7 @@ describe("routing form triggers", () => {
   it("queues the fallback trigger only when no rule matched", async () => {
     await sub("cy", ["FORM_SUBMITTED", "ROUTING_FORM_FALLBACK_HIT"]);
     const rule = { id: "r1", match: "all", conditions: [{ field: "company", operator: "equals", value: ["Acme"] }], action: { kind: "message", message: "Hi" } };
-    const formId = await createForm(db, "cy", null, input([rule]));
+    const formId = await createForm(db, who("cy"), null, input([rule]));
     const deps = { enqueueDelivery: async () => {}, enqueueJob: async () => {} };
 
     await submitResponse(db, formId, { company: "Acme" }, deps);
@@ -216,7 +220,7 @@ describe("routing form triggers", () => {
   async function routedResponse() {
     const formId = await createForm(
       db,
-      "cy",
+      who("cy"),
       null,
       routingFormSchema.parse({ name: "Go", fields: [], rules: [], fallback: { kind: "event_type", eventTypeId: "et-own" } }),
     );
@@ -239,7 +243,7 @@ describe("routing form triggers", () => {
     expect(jobs).toHaveLength(1);
     expect(jobs[0]).toMatchObject({ key: "formNoBooking", payload: { responseId }, options: { id: stableJobId(`form-no-booking:${responseId}`), startAfter: new Date(NOW + 15 * 60_000) } });
 
-    const messageForm = await createForm(db, "cy", null, input());
+    const messageForm = await createForm(db, who("cy"), null, input());
     const other: string[] = [];
     await submitResponse(db, messageForm, {}, { enqueueDelivery: async () => {}, enqueueJob: (async (k: string) => void other.push(k)) as never });
     expect(other).toEqual([]);

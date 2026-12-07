@@ -1,6 +1,6 @@
 import { getDb } from "@/db/client";
 import { respond } from "@/features/api/server/event-types";
-import { fail, withCaller } from "@/features/api/server/route-kit";
+import { actorOf, fail, withCaller } from "@/features/api/server/route-kit";
 import { createApiInvitation, listApiInvitations } from "@/features/api/server/teams";
 import { readJson } from "@/lib/api/respond";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
@@ -11,7 +11,9 @@ export const dynamic = "force-dynamic";
 /** GET /api/v1/teams/{id}/invitations (teams:members:read): pending invitations, for admins. */
 export async function GET(request: Request, ctx: RouteContext<"/api/v1/teams/[id]/invitations">) {
   const { id } = await ctx.params;
-  return withCaller(request, "teams:members:read", async (caller) => respond(request, await listApiInvitations(getDb(), caller.user.id, id)));
+  return withCaller(request, "teams:members:read", async (caller) =>
+    respond(request, await listApiInvitations(getDb(), actorOf(caller), id)),
+  );
 }
 
 /** POST /api/v1/teams/{id}/invitations (teams:write): `{ email, role }`; sends the invitation email. 30 an hour per inviter. */
@@ -21,6 +23,10 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/teams/[i
     const body = await readJson(request);
     if (body === undefined) return fail(request, "validation_failed", "Send a JSON body.");
     const env = getEnv();
-    return respond(request, await createApiInvitation(getDb(), { cipher: cipherFromEnv(env), env }, caller.user.id, id, body, Date.now()), 201);
+    return respond(
+      request,
+      await createApiInvitation(getDb(), { cipher: cipherFromEnv(env), env }, actorOf(caller), id, body, Date.now()),
+      201,
+    );
   });
 }

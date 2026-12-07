@@ -6,6 +6,10 @@ import { routingFormSchema } from "@/features/routing-forms/schemas";
 import { LATEST_RESPONSES, loadRoutingOverview } from "@/features/routing-forms/server/overview";
 import { createForm, getManagedForm, getPublicForm, RoutingError, setFormDisabled } from "@/features/routing-forms/server/service";
 import { resetDatabase, testDatabase } from "./helpers";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -55,11 +59,16 @@ beforeEach(async () => {
 
 describe("loadRoutingOverview (routing forms page)", () => {
   it("returns nothing for a user without forms", async () => {
-    expect(await loadRoutingOverview(db, "carol", NOW)).toEqual({ forms: [], titles: {}, trend: {}, latest: [] });
+    expect(await loadRoutingOverview(db, who("carol"), NOW)).toEqual({ forms: [], titles: {}, trend: {}, latest: [] });
   });
 
   it("resolves route titles and counts 30 days of responses in 3-day buckets", async () => {
-    const id = await createForm(db, "alice", null, input("Lead intake", { kind: "event_type", eventTypeId: "et-intro" }));
+    const id = await createForm(
+      db,
+      who("alice"),
+      null,
+      input("Lead intake", { kind: "event_type", eventTypeId: "et-intro" }),
+    );
     const action = msg("Thanks");
     await respond(id, NOW - 1000, action);
     await respond(id, NOW - 2 * DAY, action);
@@ -67,26 +76,31 @@ describe("loadRoutingOverview (routing forms page)", () => {
     await respond(id, NOW - 31 * DAY, action); // outside the window
     await respond(id, NOW + DAY, action); // in the future: outside
 
-    const overview = await loadRoutingOverview(db, "alice", NOW);
+    const overview = await loadRoutingOverview(db, who("alice"), NOW);
     expect(overview.forms.map((f) => f.name)).toEqual(["Lead intake"]);
     expect(overview.titles).toEqual({ "et-demo": "Product demo", "et-intro": "Intro call" });
     expect(overview.trend[id]).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
   });
 
   it("includes team forms of teams the user administers, not of teams they merely belong to", async () => {
-    const teamForm = await createForm(db, "bob", "t1", input("Support triage", msg("Hi"), "et-team"));
+    const teamForm = await createForm(db, who("bob"), "t1", input("Support triage", msg("Hi"), "et-team"));
     await respond(teamForm, NOW - DAY, msg("Hi"));
-    const alice = await loadRoutingOverview(db, "alice", NOW);
+    const alice = await loadRoutingOverview(db, who("alice"), NOW);
     expect(alice.forms.map((f) => [f.name, f.teamName])).toEqual([["Support triage", "Robin Studio"]]);
     expect(alice.titles).toEqual({ "et-team": "Team call" });
     expect(alice.latest).toHaveLength(1);
-    expect((await loadRoutingOverview(db, "carol", NOW)).forms).toEqual([]);
+    expect((await loadRoutingOverview(db, who("carol"), NOW)).forms).toEqual([]);
   });
 
   it("lists the latest responses across forms, newest first, with the booking they led to", async () => {
-    const a = await createForm(db, "alice", null, input("A", msg("Thanks")));
-    const b = await createForm(db, "alice", null, input("B", msg("Thanks")));
-    const bobForm = await createForm(db, "bob", null, routingFormSchema.parse({ name: "Bob's", fields: [], rules: [], fallback: msg("x") }));
+    const a = await createForm(db, who("alice"), null, input("A", msg("Thanks")));
+    const b = await createForm(db, who("alice"), null, input("B", msg("Thanks")));
+    const bobForm = await createForm(
+      db,
+      who("bob"),
+      null,
+      routingFormSchema.parse({ name: "Bob's", fields: [], rules: [], fallback: msg("x") }),
+    );
     await respond(bobForm, NOW, msg("x")); // someone else's: never shown
     const booked = await respond(a, NOW - 3 * DAY, { kind: "event_type", eventTypeId: "et-demo" }, { company: "Helio" });
     await respond(b, NOW - DAY, msg("Thanks"), { company: "Lumen" });
@@ -106,7 +120,7 @@ describe("loadRoutingOverview (routing forms page)", () => {
       routingFormResponseId: booked,
     });
 
-    const { latest } = await loadRoutingOverview(db, "alice", NOW);
+    const { latest } = await loadRoutingOverview(db, who("alice"), NOW);
     expect(latest).toHaveLength(LATEST_RESPONSES);
     expect(latest.map((r) => r.answers.company)).toEqual(["Lumen", "Helio", "Acme", "Acme", "Acme"]);
     expect(latest.map((r) => r.bookedEventTitle)).toEqual([null, "Product demo", null, null, null]);
@@ -116,24 +130,24 @@ describe("loadRoutingOverview (routing forms page)", () => {
 
 describe("setFormDisabled (the Accepting switch)", () => {
   it("closes and reopens a form for its manager", async () => {
-    const id = await createForm(db, "alice", null, input("Lead intake", msg("Thanks")));
-    await setFormDisabled(db, "alice", id, true);
-    expect((await getManagedForm(db, "alice", id)).disabled).toBe(true);
+    const id = await createForm(db, who("alice"), null, input("Lead intake", msg("Thanks")));
+    await setFormDisabled(db, who("alice"), id, true);
+    expect((await getManagedForm(db, who("alice"), id)).disabled).toBe(true);
     expect(await getPublicForm(db, id)).toBeNull();
-    await setFormDisabled(db, "alice", id, false);
+    await setFormDisabled(db, who("alice"), id, false);
     expect(await getPublicForm(db, id)).not.toBeNull();
   });
 
   it("lets team admins toggle team forms and hides forms from everyone else", async () => {
-    const teamForm = await createForm(db, "bob", "t1", input("Support", msg("Hi"), "et-team"));
-    await setFormDisabled(db, "alice", teamForm, true);
+    const teamForm = await createForm(db, who("bob"), "t1", input("Support", msg("Hi"), "et-team"));
+    await setFormDisabled(db, who("alice"), teamForm, true);
     const [row] = await db.select({ disabled: routingForm.disabled }).from(routingForm).where(sql`${routingForm.id} = ${teamForm}`);
     expect(row.disabled).toBe(true);
 
-    const personal = await createForm(db, "alice", null, input("Mine", msg("Thanks")));
-    await expect(setFormDisabled(db, "bob", personal, true)).rejects.toBeInstanceOf(RoutingError);
-    await expect(setFormDisabled(db, "carol", teamForm, false)).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(setFormDisabled(db, "alice", "missing", true)).rejects.toMatchObject({ code: "NOT_FOUND" });
-    expect((await getManagedForm(db, "alice", personal)).disabled).toBe(false);
+    const personal = await createForm(db, who("alice"), null, input("Mine", msg("Thanks")));
+    await expect(setFormDisabled(db, who("bob"), personal, true)).rejects.toBeInstanceOf(RoutingError);
+    await expect(setFormDisabled(db, who("carol"), teamForm, false)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(setFormDisabled(db, who("alice"), "missing", true)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect((await getManagedForm(db, who("alice"), personal)).disabled).toBe(false);
   });
 });

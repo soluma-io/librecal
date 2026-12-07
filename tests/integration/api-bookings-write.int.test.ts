@@ -8,6 +8,10 @@ import { listMyTeams } from "@/features/teams/server/service";
 import { resetApiRates } from "@/lib/api/auth";
 import { testDatabase } from "./helpers";
 import { apiAuth, type ApiAuth, booker, form, MON, NOW, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 /** Booking and rescheduling through the REST API (API-009, API-011). */
 
@@ -69,8 +73,11 @@ async function personal(slug: string, patch: Record<string, unknown> = {}) {
 
 async function teamType(slug: string, hostId: string) {
   const teamId = (await listMyTeams(db, "ada"))[0].id;
-  const et = await createTeamEventType(db, "ada", teamId, "round_robin", form({ slug, title: slug }));
-  await setHosts(db, "ada", teamId, et, { hosts: [{ userId: hostId, isFixed: false, weight: 100, priority: 2 }], roundRobinWindowDays: 30 });
+  const et = await createTeamEventType(db, who("ada"), teamId, "round_robin", form({ slug, title: slug }));
+  await setHosts(db, who("ada"), teamId, et, {
+    hosts: [{ userId: hostId, isFixed: false, weight: 100, priority: 2 }],
+    roundRobinWindowDays: 30,
+  });
   ids[slug] = et;
   return et;
 }

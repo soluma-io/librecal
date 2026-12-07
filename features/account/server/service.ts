@@ -1,8 +1,7 @@
-import { eq } from "drizzle-orm";
-import type { Database } from "@/db/client";
-import { user } from "@/db/schema";
+import { and, asc, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
+import type { Database, Tx } from "@/db/client";
+import { eventType, membership, routingForm, user, webhook, workflow } from "@/db/schema";
 import { BookingFailure, type BookingDetails, cancelBySystem, listFutureActiveBookingIds, lockHost } from "@/features/bookings/server/service";
-import { leaveAllTeams } from "@/features/teams/server/handover";
 import { errorSummary, logger } from "@/lib/logger";
 
 export const DELETION_REASON = "The host deleted their account.";
@@ -36,6 +35,36 @@ async function cancelOne(db: Database, bookingId: string, now: number, cleanupEx
   return details;
 }
 
+/**
+ * Team resources record who created them in `owner_user_id`, which cascades on delete. What the
+ * person made for a team (event types, workflows, routing forms, webhooks) or for the whole server
+ * (instance-wide webhooks) is recorded against another account first, an active admin when there
+ * is one, so it stays. Nothing changes hands inside the team: no one is promoted.
+ */
+async function keepTeamResources(tx: Tx, userId: string): Promise<void> {
+  const [heir] = await tx
+    .select({ id: user.id })
+    .from(user)
+    .where(ne(user.id, userId))
+    .orderBy(asc(sql`case when ${user.role} = 'admin' and ${user.disabledAt} is null then 0 else 1 end`), asc(user.createdAt))
+    .limit(1);
+  if (!heir) return;
+  const to = { ownerUserId: heir.id };
+  const teamTypes = tx.select({ id: eventType.id }).from(eventType).where(isNotNull(eventType.teamId));
+  const teamForms = tx.select({ id: routingForm.id }).from(routingForm).where(isNotNull(routingForm.teamId));
+  await tx.update(eventType).set(to).where(and(eq(eventType.ownerUserId, userId), isNotNull(eventType.teamId)));
+  await tx.update(routingForm).set(to).where(and(eq(routingForm.ownerUserId, userId), isNotNull(routingForm.teamId)));
+  await tx
+    .update(workflow)
+    .set(to)
+    .where(and(eq(workflow.ownerUserId, userId), or(isNotNull(workflow.teamId), inArray(workflow.routingFormId, teamForms))));
+  await tx
+    .update(webhook)
+    .set(to)
+    .where(and(eq(webhook.ownerUserId, userId), or(isNotNull(webhook.teamId), eq(webhook.instanceWide, true), inArray(webhook.eventTypeId, teamTypes))));
+  // Personal workflows on a team's event types are left to the cascade: they go with the person.
+}
+
 export async function deleteAccount(
   db: Database,
   userId: string,
@@ -53,8 +82,10 @@ export async function deleteAccount(
     const batch = await Promise.all(ids.slice(i, i + CLEANUP_CONCURRENCY).map((id) => cancelOne(db, id, now, cleanupExternal)));
     cancelled.push(...batch.filter((d): d is BookingDetails => d !== null));
   }
-  // Team event types, workflows and routing forms they created stay with their teams (M4).
-  await leaveAllTeams(db, userId);
-  await db.delete(user).where(eq(user.id, userId));
+  await db.transaction(async (tx) => {
+    await keepTeamResources(tx, userId);
+    await tx.delete(membership).where(eq(membership.userId, userId));
+    await tx.delete(user).where(eq(user.id, userId));
+  });
   return cancelled;
 }

@@ -45,7 +45,7 @@ export function todayWindow(now: number, timeZone: string): { start: number; end
   return { start: wallToUtc(today, 0, timeZone), end: wallToUtc(addDays(today, 1), 0, timeZone) };
 }
 
-/** The first team the viewer can manage, for the members table (owners before admins, by name). */
-export function firstManagedTeam<T extends { role: TeamRole }>(teams: T[]): T | null {
-  return teams.find((t) => t.role === "owner") ?? teams.find((t) => t.role === "admin") ?? null;
+/** The first team the viewer manages, in the order given (by name), for the members table. */
+export function firstManagedTeam<T extends { isManager: boolean }>(teams: T[]): T | null {
+  return teams.find((t) => t.isManager) ?? null;
 }

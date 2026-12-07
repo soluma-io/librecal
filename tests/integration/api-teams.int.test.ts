@@ -8,6 +8,10 @@ import { updateTeam } from "@/features/teams/server/service";
 import { resetApiRates } from "@/lib/api/auth";
 import { testDatabase } from "./helpers";
 import { apiAuth, type ApiAuth, booker, form, MON, NOW, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 /** Teams, memberships and invitations through the REST API (API-009). */
 
@@ -145,8 +149,14 @@ describe("memberships (API-009)", () => {
   });
 
   async function deeBooking() {
-    const et = await createTeamEventType(db, "ada", teamId, "round_robin", form());
-    await setHosts(db, "ada", teamId, et, { hosts: [{ userId: "dee", isFixed: false, weight: 100, priority: 4 }, { userId: "cy", isFixed: false, weight: 100, priority: 2 }], roundRobinWindowDays: 30 });
+    const et = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
+    await setHosts(db, who("ada"), teamId, et, {
+      hosts: [
+        { userId: "dee", isFixed: false, weight: 100, priority: 4 },
+        { userId: "cy", isFixed: false, weight: 100, priority: 2 },
+      ],
+      roundRobinWindowDays: 30,
+    });
     const target = (await resolveBookingTarget(db, { team: "acme", slug: "intro" }))!;
     const created = await createBooking(db, { host: target.host, hosts: target.hosts, hostsLabel: target.displayName, eventType: target.eventType, start: MON("10:00"), durationMin: 30, booker: booker(), guests: [], now: NOW });
     expect(created.booking.organizerId).toBe("dee");
@@ -173,7 +183,13 @@ describe("memberships (API-009)", () => {
   });
 
   it("shows a member of a private team only themselves, and an admin everyone", async () => {
-    await updateTeam(db, "ada", teamId, { name: "Acme", slug: "acme", logoUrl: null, brandColor: null, isPrivate: true });
+    await updateTeam(db, who("ada"), teamId, {
+      name: "Acme",
+      slug: "acme",
+      logoUrl: null,
+      brandColor: null,
+      isPrivate: true,
+    });
     const cy = await apiAuth(db, "cy", ["teams:members:read", "teams:write"]);
     const own = (await json(await members.GET(req(cy, "GET", `/api/v1/teams/${teamId}/memberships`), idCtx(teamId)))).data as { userId: string }[];
     expect(own.map((m) => m.userId)).toEqual(["cy"]);

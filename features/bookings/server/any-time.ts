@@ -2,8 +2,7 @@ import { and, eq } from "drizzle-orm";
 import type { DbOrTx } from "@/db/client";
 import { eventTypeHost } from "@/db/schema";
 import type { EventTypeView } from "@/features/event-types/server/service";
-import { roleIn } from "@/features/teams/server/access";
-import { atLeast } from "@/features/teams/roles";
+import { type TeamActor, mayTeam } from "@/features/teams/server/actor";
 import type { EventTypeInput, HostInput, Weekday } from "@/lib/availability/types";
 
 const WEEK: Weekday[] = [0, 1, 2, 3, 4, 5, 6];
@@ -26,11 +25,18 @@ export function openAvailability(event: EventTypeInput, host: HostInput): { even
   };
 }
 
-/** Who may book any time: the event type's owner, one of its hosts, or an admin of its team. */
-export async function mayBookAnyTime(db: DbOrTx, et: Pick<EventTypeView, "id" | "ownerUserId" | "teamId">, actorId: string): Promise<boolean> {
-  if (et.ownerUserId === actorId) return true;
+/**
+ * Who may book any time: the owner of a personal event type, one of its hosts, or an admin or
+ * manager of its team. A team event type's `ownerUserId` is only who created it, and grants nothing.
+ */
+export async function mayBookAnyTime(
+  db: DbOrTx,
+  et: Pick<EventTypeView, "id" | "ownerUserId" | "teamId">,
+  actor: TeamActor,
+): Promise<boolean> {
+  const actorId = actor.id;
+  if (!et.teamId && et.ownerUserId === actorId) return true;
   const [host] = await db.select({ id: eventTypeHost.userId }).from(eventTypeHost).where(and(eq(eventTypeHost.eventTypeId, et.id), eq(eventTypeHost.userId, actorId)));
   if (host) return true;
-  const role = et.teamId ? await roleIn(db, actorId, et.teamId) : null;
-  return role !== null && atLeast(role, "admin");
+  return et.teamId ? mayTeam(db, actor, et.teamId, "manage") : false;
 }
