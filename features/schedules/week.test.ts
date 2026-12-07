@@ -10,7 +10,6 @@ import {
   toMinutes,
   upcomingOverrides,
   weekdayName,
-  weekGlance,
   weeklyHours,
   weeklyMinutes,
 } from "./week";
@@ -30,37 +29,6 @@ describe("dayOrder", () => {
   it("starts the week on the host's first day", () => {
     expect(dayOrder(1)).toEqual([1, 2, 3, 4, 5, 6, 0]);
     expect(dayOrder(0)).toEqual([0, 1, 2, 3, 4, 5, 6]);
-  });
-});
-
-describe("weekGlance", () => {
-  it("places one bar per range as a share of the day, in week order", () => {
-    const rules: Rule[] = [
-      { weekday: 3, start: "13:00", end: "17:00" },
-      { weekday: 3, start: "09:00", end: "12:00" },
-      { weekday: 1, start: "06:00", end: "00:00" },
-    ];
-    const days = weekGlance(rules, 1, "en");
-    expect(days.map((d) => d.short)).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
-    expect(days[0].bars).toEqual([{ left: 25, width: 75 }]);
-    expect(days[2].bars.map((b) => b.left)).toEqual([37.5, (13 / 24) * 100]);
-    expect(days[2].ranges).toEqual([
-      { start: "09:00", end: "12:00" },
-      { start: "13:00", end: "17:00" },
-    ]);
-    expect(days[1]).toMatchObject({ bars: [], ranges: [], name: "Tuesday" });
-  });
-
-  it("names the days in the locale", () => {
-    expect(weekGlance([], 1, "de").map((d) => d.name)).toEqual([
-      "Montag",
-      "Dienstag",
-      "Mittwoch",
-      "Donnerstag",
-      "Freitag",
-      "Samstag",
-      "Sonntag",
-    ]);
   });
 });
 

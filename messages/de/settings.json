@@ -52,7 +52,7 @@
   },
   "calendars": {
     "title": "Kalender",
-    "connectCalendar": "Kalender verbinden",
+    "add": "Kalender",
     "connectCaldav": "Mit CalDAV verbinden",
     "addFeed": "Kalender-Feed hinzufügen",
     "attentionTitle": "{name} ({kind}) braucht Ihre Aufmerksamkeit.",
@@ -73,7 +73,8 @@
       "unknownProvider": "Unbekannter Anbieter.",
       "other": "Etwas ist schiefgelaufen."
     },
-    "empty": "Noch keine Kalender verbunden. Verwenden Sie „Kalender verbinden“, damit die belegten Zeiten Ihre Zeitfenster sperren.",
+    "emptyTitle": "Noch keine Kalender",
+    "empty": "Verbinden Sie einen, damit seine belegten Zeiten Ihre Zeitfenster sperren.",
     "summary": {
       "aria": "Zusammenfassung",
       "checked": "Auf Konflikte geprüft",

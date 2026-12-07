@@ -6,7 +6,7 @@ test.describe.configure({ timeout: 240_000 });
 
 // Product and format names the pages show as they are.
 const FIXTURES = ["Meetpad", "AGPL-3.0", "SOURCE_URL", "shadcn/ui", "PNG", "JPEG", "WebP", "SVG", "ICO", "JPG", "KB", "iOS", "OAuth", "Favicon", "Google", "Microsoft", "UTC"];
-const NAMESPACES = ["admin", "shell", "ui", "common"] as const;
+const NAMESPACES = ["admin", "settings", "twoFactor", "shell", "ui", "common"] as const;
 
 test("a German administrator finds Users, Sign-ups, an account's page and Branding in German", async ({ page, browser }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -27,7 +27,7 @@ test("a German administrator finds Users, Sign-ups, an account's page and Brandi
   const bar = page.locator('[data-shell="top-bar"]');
 
   // Users: the list, its filter and quick filters.
-  await page.goto("/admin/users");
+  await page.goto("/settings/users");
   await waitForHydration(page);
   await expect(bar.getByRole("heading", { level: 1 })).toHaveText(de("admin", "users.title"));
   await expect(page).toHaveTitle(new RegExp(de("admin", "meta.users")));
@@ -42,17 +42,24 @@ test("a German administrator finds Users, Sign-ups, an account's page and Brandi
   await expect(page.getByRole("menuitemradio", { name: de("admin", "users.filters.disabled") })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // Sign-ups, with the language an unset choice falls back to.
-  await page.getByRole("navigation", { name: de("admin", "users.title") }).getByRole("link", { name: de("admin", "users.tabs.signups") }).click();
+  // General: the instance's default language and the defaults of new accounts.
+  await page.goto("/settings/general");
+  await waitForHydration(page);
   await expect(page.getByLabel(de("admin", "platform.defaultLanguage"))).toBeVisible();
   await expect(page.getByText(de("admin", "platform.defaultLanguageHint"))).toBeVisible();
   await expect(page.getByText(de("admin", "signups.defaultsDescription"))).toBeVisible();
   await expectNoEnglish(page, [...NAMESPACES], fixtures);
 
+  // Access: sign-ups and two-factor.
+  await page.goto("/settings/access");
+  await waitForHydration(page);
+  await expect(page.getByLabel(de("admin", "signups.label"))).toBeVisible();
+  await expectNoEnglish(page, [...NAMESPACES], fixtures);
+
   // One account's page and its dialogs.
-  await page.goto("/admin/users");
+  await page.goto("/settings/users");
   await page.getByTestId(`user-row-${memberEmail}`).click();
-  await expect(page).toHaveURL(/\/admin\/users\/[^/?]+$/);
+  await expect(page).toHaveURL(/\/settings\/users\/[^/?]+$/);
   await expect(bar.getByRole("heading", { level: 1 })).toHaveText("Max Beispiel");
   await expect(page.getByText(de("admin", "user.roleDescription"))).toBeVisible();
   await expect(page.getByRole("button", { name: de("admin", "user.disable") })).toBeVisible();
@@ -69,12 +76,11 @@ test("a German administrator finds Users, Sign-ups, an account's page and Brandi
   await deleteDialog.getByRole("button", { name: de("admin", "user.deleteButton") }).click();
   await expect(deleteDialog.getByText(de("admin", "server.doesntMatch"))).toBeVisible({ timeout: 30_000 });
   await deleteDialog.getByRole("button", { name: de("admin", "user.cancel") }).click();
-  await page.getByRole("navigation", { name: "Max Beispiel" }).getByRole("link", { name: de("admin", "user.tabs.security") }).click();
   await expect(page.getByText(de("admin", "user.twoFactorOff").replace("{name}", "Max Beispiel"))).toBeVisible();
   await expectNoEnglish(page, [...NAMESPACES], fixtures);
 
   // Branding: Identity (a refusal in German), Theme, Emails and Pages.
-  await page.goto("/admin/branding");
+  await page.goto("/settings/branding");
   await waitForHydration(page);
   await expect(bar.getByRole("heading", { level: 1 })).toHaveText(de("admin", "branding.title"));
   await expect(page.getByText(de("admin", "assets.default")).first()).toBeVisible();

@@ -6,7 +6,6 @@
   },
   "page": {
     "crumbs": {
-      "administration": "Verwaltung",
       "teams": "Teams"
     },
     "tabs": {
@@ -23,7 +22,7 @@
     "addMe": "Mich hinzufügen",
     "addMeFailed": "Sie konnten dem Team nicht hinzugefügt werden. Versuchen Sie es erneut.",
     "loading": "Wird geladen …",
-    "newWorkflow": "Neuer Workflow",
+    "addWorkflow": "Workflow",
     "forms": {
       "aria": "Routing-Formulare des Teams",
       "empty": "Keine Routing-Formulare",
@@ -83,7 +82,8 @@
     "wholeNumber": "Geben Sie eine ganze Zahl von 1 bis {max} ein, oder lassen Sie das Feld leer."
   },
   "types": {
-    "empty": "Noch keine Team-Terminarten.",
+    "emptyTitle": "Noch keine Terminarten",
+    "empty": "Eine Team-Terminart wird mit den Gastgebern des Teams gebucht, gemeinsam oder abwechselnd.",
     "aria": "Team-Terminarten",
     "nameAndLink": "Name und Link",
     "kind": "Art",
@@ -98,7 +98,7 @@
     "linkCopied": "Link kopiert",
     "embed": "Einbettung",
     "openBookingPage": "Buchungsseite öffnen",
-    "newEventType": "Neue Team-Terminart",
+    "add": "Terminart",
     "hostsAll": "Alle Teammitglieder",
     "hostCount": "{count, plural, one {# Gastgeber} other {# Gastgeber}}",
     "hostCountWeighted": "{count, plural, one {# Gastgeber, gewichtet} other {# Gastgeber, gewichtet}}"

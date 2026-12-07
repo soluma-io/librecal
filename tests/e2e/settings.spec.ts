@@ -1,56 +1,47 @@
 import { expect, test } from "@playwright/test";
-import { configureProfile, expectAccessible, expectSaved, guardBrowserErrors, pickOption, signUpVerified, waitForHydration } from "./helpers";
+import { configureProfile, execSql, expectAccessible, expectSaved, guardBrowserErrors, pickOption, signUpAs, signUpVerified, waitForHydration } from "./helpers";
 
 /**
- * The Settings page is a configuration page (design-kit rule 13): the path on the left of the top
- * bar, the title centred, centred icon tabs that are addresses, one centred column, and every
- * setting saved as it changes (no Save button). A refused save shows at its field and loses nothing.
+ * Settings (0.14): one page per section, a section nav beside the page (a row of tabs on a phone),
+ * every setting saved as it changes (no Save button). A refused save shows at its field and loses
+ * nothing. Language is each person's own (Preferences) and, for new accounts, the instance's (General).
  */
 guardBrowserErrors();
 
-const TABS = ["Profile", "Region & time", "Appearance", "Booking", "Security", "Integrations", "Danger zone"];
-
-test("settings take the configuration layout, and each tab is its own address", async ({ page }) => {
+test("settings: sections are pages beside a section nav; the frame follows the standard", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signUpVerified(page, "Sam Settings", "settings");
   await page.goto("/settings");
   await waitForHydration(page);
 
   const bar = page.locator("[data-shell=top-bar]");
-  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText("Settings");
-  const title = bar.locator("h1");
-  await expect(title).toHaveText("Settings");
-  const [barBox, titleBox] = [await bar.boundingBox(), await title.boundingBox()];
-  expect(Math.abs(titleBox!.x + titleBox!.width / 2 - (barBox!.x + barBox!.width / 2))).toBeLessThan(2);
-  await expect(page.getByRole("button", { name: /save/i })).toHaveCount(0);
-
-  const tabs = page.getByRole("navigation", { name: "Settings" });
-  expect(await tabs.getByRole("link").allInnerTexts()).toEqual(TABS);
-  await expect(tabs.getByRole("link", { name: "Profile" })).toHaveAttribute("aria-current", "page");
-  // One centred column, at most 760 wide.
-  const column = page.locator("main form").first();
-  const box = (await column.boundingBox())!;
-  expect(box.width).toBeLessThanOrEqual(696);
-  expect(Math.abs(box.x + box.width / 2 - (barBox!.x + barBox!.width / 2))).toBeLessThan(2);
+  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/Settings/);
+  await expect(bar.locator("h1")).toHaveText("Profile");
+  await expect(bar.getByRole("button", { name: /save/i })).toHaveCount(0);
+  const sections = page.getByRole("navigation", { name: "Settings" });
+  await expect(sections.getByRole("link", { name: "Profile" })).toHaveAttribute("aria-current", "page");
+  // The title sits on the left, after the path.
+  expect((await bar.locator("h1").boundingBox())!.x).toBeLessThan(500);
   await expectAccessible(page);
 
-  await tabs.getByRole("link", { name: "Region & time" }).click();
-  await expect(page).toHaveURL(/\/settings\?tab=region$/);
+  await sections.getByRole("link", { name: "Preferences" }).click();
+  await expect(page).toHaveURL(/\/settings\/preferences$/);
+  await expect(page.getByLabel("Language")).toBeVisible();
   await expect(page.getByLabel("Time zone")).toBeVisible();
   await expect(page.getByLabel("Username")).toHaveCount(0);
-  await page.reload();
-  await expect(tabs.getByRole("link", { name: "Region & time" })).toHaveAttribute("aria-current", "page");
   await page.goBack();
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByLabel("Username")).toBeVisible();
 
-  // The Danger zone is its own tab and only asks; it does not delete.
-  await tabs.getByRole("link", { name: "Danger zone" }).click();
-  await expect(page.getByRole("heading", { name: "Danger zone" })).toBeVisible();
+  // Profile ends with Sign out and the Danger zone, which only asks.
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await page.getByRole("button", { name: "Delete account" }).click();
   await expect(page.getByRole("alertdialog").getByRole("heading", { name: "Delete your account?" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
+
+  await sections.getByRole("link", { name: "Help" }).click();
+  await expect(page.getByRole("link", { name: "User guide" })).toBeVisible();
 });
 
 test("settings save as they change: text after a pause, switches and selects at once", async ({ page }) => {
@@ -58,30 +49,70 @@ test("settings save as they change: text after a pause, switches and selects at 
   await signUpVerified(page, "Sol Saves", "settingss");
   await page.goto("/settings");
   await waitForHydration(page);
-  const tabs = page.getByRole("navigation", { name: "Settings" });
 
   await page.getByLabel("Name", { exact: true }).fill("Sol Saved");
   await expectSaved(page);
-  await tabs.getByRole("link", { name: "Region & time" }).click();
+  await page.getByRole("switch", { name: "Allow group bookings with you" }).click();
+  await expectSaved(page);
+  // The sidebar's picture follows the new name.
+  await expect(page.locator("[data-shell=panel]").first().getByRole("link", { name: "Your profile: Sol Saved" })).toBeVisible();
+
+  await page.goto("/settings/preferences");
+  await waitForHydration(page);
   await pickOption(page, page.getByLabel("First day"), "Sunday");
   await expectSaved(page);
   await pickOption(page, page.getByLabel("Clock"), "12-hour (2:30 PM)");
   await expectSaved(page);
-  await tabs.getByRole("link", { name: "Booking" }).click();
-  await page.getByRole("switch", { name: "Allow group bookings with you" }).click();
-  await expectSaved(page);
-  await tabs.getByRole("link", { name: "Appearance" }).click();
   await page.getByRole("radio", { name: "Dark", exact: true }).check();
   await expectSaved(page);
   await expect(page.locator("html")).toHaveClass(/dark/);
 
   await page.goto("/settings");
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Sol Saved");
-  await page.goto("/settings?tab=region");
+  await expect(page.getByRole("switch", { name: "Allow group bookings with you" })).toBeChecked();
+  await page.goto("/settings/preferences");
   await expect(page.getByLabel("First day")).toContainText("Sunday");
   await expect(page.getByLabel("Clock")).toContainText("12-hour");
-  await page.goto("/settings?tab=booking");
-  await expect(page.getByRole("switch", { name: "Allow group bookings with you" })).toBeChecked();
+});
+
+test("each person picks their language; the app and its sidebar switch at once and stay switched", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signUpVerified(page, "Lena Sprache", "settingsl");
+  await page.goto("/settings/preferences");
+  await waitForHydration(page);
+  await pickOption(page, page.getByLabel("Language"), "Deutsch");
+  await expect(page.locator("[data-shell=top-bar] h1")).toHaveText("Präferenzen");
+  await expect(page.locator("[data-shell=panel]").first().getByRole("link", { name: "Einstellungen" })).toBeVisible();
+  await page.goto("/home");
+  await expect(page.locator("html")).toHaveAttribute("lang", "de");
+  await page.goto("/settings/preferences");
+  await waitForHydration(page);
+  await pickOption(page, page.getByLabel("Sprache"), "English");
+  await expect(page.locator("[data-shell=top-bar] h1")).toHaveText("Preferences");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
+test("an admin sets the instance's default language in General; new accounts start in it", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signUpAs(page, "admin", "Gina General", "settingsg");
+  await page.goto("/settings/general");
+  await waitForHydration(page);
+  await pickOption(page, page.getByLabel("Default language"), "Deutsch");
+  await expectSaved(page);
+  try {
+    const visitor = await browser.newContext({ locale: "fr-FR" });
+    const login = await visitor.newPage();
+    await login.goto("/login");
+    // A browser that asks for a language Meetpad lacks gets the instance's.
+    await expect(login.locator("html")).toHaveAttribute("lang", "de");
+    await visitor.close();
+  } finally {
+    await execSql("UPDATE instance_settings SET default_locale = NULL");
+    // Each server process caches the instance settings for 15 s.
+    await new Promise((resolve) => setTimeout(resolve, 15_500));
+  }
 });
 
 test("a refused save shows its error at the field, keeps the value and holds back nothing else", async ({ browser }) => {
@@ -106,25 +137,21 @@ test("a refused save shows its error at the field, keeps the value and holds bac
   await username.fill("dashboard");
   await expect(page.getByText("This username is reserved")).toBeVisible();
 
-  // Another setting still saves; the refused one waits in its field, and its tab says so.
-  const tabs = page.getByRole("navigation", { name: "Settings" });
-  await tabs.getByRole("link", { name: "Region & time" }).click();
-  await pickOption(page, page.getByLabel("First day"), "Saturday");
-  await expect(tabs.getByRole("link", { name: /Profile/ })).toContainText("(has errors)");
-  await tabs.getByRole("link", { name: /Profile/ }).click();
-  await expect(username).toHaveValue("dashboard");
+  // Another setting on the page still saves; the refused one waits in its field.
+  await page.getByLabel("Name", { exact: true }).fill("Rae Kept");
   await expect(page.getByText("This username is reserved")).toBeVisible();
+  await expect(username).toHaveValue("dashboard");
 
   // Leaving with a refused value asks first.
   const asked = page.waitForEvent("dialog").then(async (dialog) => {
     expect(dialog.type()).toBe("beforeunload");
     await dialog.accept();
   });
-  await page.goto("/settings?tab=region");
+  await page.goto("/settings/preferences");
   await asked;
-  await expect(page.getByLabel("First day")).toContainText("Saturday");
   await page.goto("/settings");
   await expect(page.getByLabel("Username")).toHaveValue(`rae${stamp}`);
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Rae Kept");
 
   // Fixing it saves it.
   await page.getByLabel("Username").fill(`rae${stamp}x`);
@@ -134,21 +161,22 @@ test("a refused save shows its error at the field, keeps the value and holds bac
   await page.context().close();
 });
 
-test("settings on a phone: one bar, a centred title and tabs that scroll sideways", async ({ page }) => {
+test("settings on a phone: one bar, the sections as a row of tabs that scrolls sideways", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signUpVerified(page, "Pia Settings", "settingsp");
   await page.goto("/settings");
   await waitForHydration(page);
   await expect(page.locator("header:visible")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
-  await expect(page.locator("[data-shell=top-bar] h1")).toHaveText("Settings");
+  await expect(page.locator("[data-shell=top-bar] h1")).toHaveText("Profile");
   await expect(page.getByRole("navigation", { name: "Path" })).toBeHidden();
-  const row = page.locator("[data-shell=view-row]");
+  const row = page.locator("[data-settings-nav]");
   expect(await row.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
-  await page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Booking" }).click();
-  await expect(page.getByLabel("Allow group bookings with you")).toBeInViewport();
+  await row.getByRole("link", { name: "Help" }).click();
+  await expect(page).toHaveURL(/\/settings\/help$/);
+  await expect(row.getByRole("link", { name: "Help" })).toBeInViewport();
   // The column takes the width, 16 px at the sides.
-  const field = (await page.getByRole("switch", { name: "Allow group bookings with you" }).locator("xpath=ancestor::section[1]").boundingBox())!;
-  expect(field.x).toBe(16);
-  expect(field.width).toBe(390 - 32);
+  const section = (await page.getByRole("heading", { name: "Keyboard" }).locator("xpath=ancestor::section[1]").boundingBox())!;
+  expect(section.x).toBe(16);
+  expect(section.width).toBe(390 - 32);
 });

@@ -1,6 +1,6 @@
 /**
- * Pure helpers behind the availability pages: the week-at-a-glance bars, hour totals, override
- * dates and the editor's range/copy operations. No clock or database access here; names and
+ * Pure helpers behind the availability pages: hour totals, summary lines, override dates and the
+ * editor's range/copy operations. No clock or database access here; names and
  * dates come from `Intl` in the locale the caller passes.
  */
 import { hoursSummary, workingDaysLabel } from "@/features/dashboard/overview";
@@ -27,31 +27,6 @@ export function weekdayName(weekday: number, locale: string, width: "long" | "sh
 
 /** Weekdays (0 = Sunday) in the host's week order. */
 export const dayOrder = (weekStart: number): number[] => Array.from({ length: 7 }, (_, i) => (weekStart + i) % 7);
-
-export type GlanceDay = {
-  weekday: number;
-  name: string;
-  short: string;
-  /** The day's ranges, earliest first; the component words them for screen readers. */
-  ranges: Range[];
-  /** Position and width of each range as a percentage of the day. */
-  bars: { left: number; width: number }[];
-};
-
-export function weekGlance(rules: readonly Rule[], weekStart: number, locale: string): GlanceDay[] {
-  return dayOrder(weekStart).map((weekday) => {
-    const ranges = rules
-      .filter((r) => r.weekday === weekday)
-      .toSorted((a, b) => a.start.localeCompare(b.start))
-      .map(({ start, end }) => ({ start, end }));
-    const bars = ranges.map((r) => {
-      const start = toMinutes(r.start);
-      const end = Math.max(start, toMinutes(r.end, { end: true }));
-      return { left: (start / DAY_MINUTES) * 100, width: ((end - start) / DAY_MINUTES) * 100 };
-    });
-    return { weekday, name: weekdayName(weekday, locale), short: weekdayName(weekday, locale, "short"), ranges, bars };
-  });
-}
 
 /** Bookable minutes per week (overlapping ranges on a day count once). */
 export function weeklyMinutes(rules: readonly Rule[]): number {

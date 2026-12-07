@@ -68,7 +68,7 @@ export function ConfigPage({ crumbs, title, actions, tabs, footer, children }: {
       {tabs}
       <div className={cn(CONFIG_COLUMN_CLASS, footer && "flex-1 pb-0")}>
         {children}
-        {footer && <div className="mt-auto">{footer}</div>}
+        {footer && <div className="contents">{footer}</div>}
       </div>
     </div>
   );

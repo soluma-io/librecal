@@ -26,7 +26,7 @@ export default async function RoutingFormPage({ params, searchParams }: PageProp
       db={db}
       form={form}
       rows={rows}
-      place={{ icon: "event-types", title: index("title"), href: "/routing-forms", crumbs: [] }}
+      place={{ icon: "routing-forms", title: index("title"), href: "/routing-forms", crumbs: [] }}
       owner={t("ownerYou")}
       query={await searchParams}
     />

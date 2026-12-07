@@ -1,10 +1,11 @@
-import { Check, CircleCheck, Code, ExternalLink, EyeOff, Funnel, Layers, type LucideIcon, Plus, PowerOff, Search } from "lucide-react";
+import { Check, CircleCheck, EyeOff, Funnel, LayoutGrid, Layers, type LucideIcon, PowerOff, Search } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { Banner } from "@/components/banner";
-import { TopBarMenu } from "@/components/overflow-menu";
-import { BarLabel, PageHeader } from "@/components/page-header";
+import { PageHeader } from "@/components/page-header";
+import { EmptyState } from "@/components/shell/empty-state";
+import { PrimaryAction } from "@/components/shell/primary-action";
 import { ShellView } from "@/components/shell/shell-view";
 import { ViewChips, ViewRow, ViewTabs } from "@/components/shell/view-row";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,7 @@ import { getDb } from "@/db/client";
 import { EmbedSheet } from "@/features/embed/components/embed-sheet";
 import { eventTypeTarget, profileTarget } from "@/features/embed/targets";
 import { EventTypeList, type ListRow } from "@/features/event-types/components/event-type-list";
-import { CopyPageLinkItem } from "@/features/event-types/components/event-type-row-actions";
+import { BookingPageMenu } from "@/features/event-types/components/event-type-row-actions";
 import {
   durationLabel,
   EVENT_TYPE_FILTERS,
@@ -165,31 +166,10 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
         title={t("title")}
         actions={
           <>
-            <Button asChild size="bar">
-              <Link href="/event-types/new">
-                <Plus aria-hidden />
-                <BarLabel>{t("newEventType")}</BarLabel>
-              </Link>
-            </Button>
-            <TopBarMenu>
-              {pageUrl && <CopyPageLinkItem url={pageUrl} />}
-              {username && (
-                <DropdownMenuItem asChild>
-                  <a href={`/${username}`} target="_blank" rel="noopener">
-                    <ExternalLink aria-hidden />
-                    {t("previewPage")}
-                  </a>
-                </DropdownMenuItem>
-              )}
-              {pageUrl && (
-                <DropdownMenuItem asChild>
-                  <Link href={href({ ...keep, embed: "profile" })} scroll={false}>
-                    <Code aria-hidden />
-                    {t("embed")}
-                  </Link>
-                </DropdownMenuItem>
-              )}
-            </TopBarMenu>
+            <PrimaryAction href="/event-types/new" label={t("add")} />
+            {pageUrl && username && (
+              <BookingPageMenu pageUrl={pageUrl} previewHref={`/${username}`} embedHref={href({ ...keep, embed: "profile" })} />
+            )}
           </>
         }
       />
@@ -272,15 +252,9 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
             </Banner>
           )}
           {all.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t.rich("empty", {
-                link: (chunks) => (
-                  <Link href="/event-types/new" className="text-foreground underline underline-offset-4">
-                    {chunks}
-                  </Link>
-                ),
-              })}
-            </p>
+            <EmptyState icon={LayoutGrid} title={t("emptyTitle")}>
+              {t("empty")}
+            </EmptyState>
           ) : (
             <EventTypeList rows={rows} canEmbed={Boolean(pageUrl)} />
           )}

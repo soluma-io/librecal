@@ -13,18 +13,21 @@ test("webhooks: an admin makes one for a team on its own page, finds it by scope
   const teamName = `Hooks ${stamp}`;
   const teamId = await createTeamAsAdmin(page, teamName);
 
-  // Administration > Integrations, Webhooks tab.
-  await page.goto("/admin/integrations?tab=webhooks");
+  // Settings > Integrations, Webhooks tab.
+  await page.goto("/settings/integrations?tab=webhooks");
   const bar = page.locator("[data-shell=top-bar]");
   const main = page.locator("[data-shell=main]");
+  // Save (and Done after creating) sit in the page's footer, never in the top bar.
+  const foot = page.locator("[data-shell=save-footer]");
   await expect(bar.getByRole("heading", { level: 1 })).toHaveText("Integrations");
   await main.getByRole("link", { name: "Create webhook" }).click();
 
   // A new webhook is a page: Save waits for an address, a scope and one filter.
-  await expect(page).toHaveURL(/\/admin\/integrations\/webhooks\/new$/);
+  await expect(page).toHaveURL(/\/settings\/integrations\/webhooks\/new$/);
   await waitForHydration(page);
   await expect(bar.getByRole("heading", { level: 1 })).toHaveText("New webhook");
-  const save = bar.getByRole("button", { name: "Save" });
+  const save = foot.getByRole("button", { name: /^Save/ });
+  await expect(bar.getByRole("button", { name: /^Save/ })).toHaveCount(0);
   await expect(save).toBeDisabled();
   await page.getByLabel("Endpoint URL").fill(URL_ONE);
   await expect(save).toBeDisabled();
@@ -40,8 +43,8 @@ test("webhooks: an admin makes one for a team on its own page, finds it by scope
 
   // The secret is shown once; Done opens the webhook's page.
   await expect(page.getByLabel("Signing secret")).toHaveValue(/^whsec_/, { timeout: 15_000 });
-  await bar.getByRole("link", { name: "Done" }).click();
-  await expect(page).toHaveURL(/\/admin\/integrations\/webhooks\/(?!new$)[\w-]+$/);
+  await foot.getByRole("link", { name: "Done" }).click();
+  await expect(page).toHaveURL(/\/settings\/integrations\/webhooks\/(?!new$)[\w-]+$/);
   const hookId = page.url().split("/").pop()!;
   expect(await queryValue<string>(`SELECT team_id FROM webhook WHERE id = $1`, [hookId])).toBe(teamId);
   expect(await queryValue<string>(`SELECT array_to_string(triggers, ',') FROM webhook WHERE id = $1`, [hookId])).toContain("MEETING_STARTED");
@@ -60,13 +63,13 @@ test("webhooks: an admin makes one for a team on its own page, finds it by scope
   await expect(row).toHaveCount(0);
   await main.getByRole("navigation", { name: "Scopes" }).getByRole("link", { name: /^Teams/ }).click();
   await row.getByRole("link", { name: "Open 1.1.1.1/hooks/meetpad" }).click();
-  await expect(page).toHaveURL(new RegExp(`/admin/integrations/webhooks/${hookId}$`));
+  await expect(page).toHaveURL(new RegExp(`/settings/integrations/webhooks/${hookId}$`));
 
   // Changing a field enables Save; Save says so.
   await waitForHydration(page);
-  await expect(bar.getByRole("button", { name: "Save" })).toBeDisabled();
+  await expect(foot.getByRole("button", { name: /^Save/ })).toBeDisabled();
   await page.getByRole("switch", { name: "Send events to this address" }).click();
-  await bar.getByRole("button", { name: "Save" }).click();
+  await foot.getByRole("button", { name: /^Save/ }).click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   expect(await queryValue<boolean>(`SELECT active FROM webhook WHERE id = $1`, [hookId])).toBe(false);
 
@@ -95,14 +98,15 @@ test("webhooks: an admin makes one for a team on its own page, finds it by scope
   // Delete, behind a confirm, goes back to the list.
   await page.getByRole("button", { name: "Delete webhook" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete webhook" }).click();
-  await expect(page).toHaveURL(/\/admin\/integrations$/);
+  await expect(page).toHaveURL(/\/settings\/integrations$/);
   expect(await queryValue<string>(`SELECT count(*)::text FROM webhook WHERE id = $1`, [hookId])).toBe("0");
 });
 
-test("webhooks: the old personal Webhooks page opens Settings > Integrations, and a member does not get Administration > Integrations", async ({ page }) => {
+test("webhooks: the old personal Webhooks page opens Settings > Integrations, read only for a member", async ({ page }) => {
   await signUpAs(page, "user", "Nora Member", "nohooks");
   await page.goto("/settings/webhooks");
-  await expect(page).toHaveURL(/\/settings\?tab=integrations$/);
-  await page.goto("/admin/integrations");
+  await expect(page).toHaveURL(/\/settings\/integrations$/);
+  await expect(page.getByRole("link", { name: /New webhook/ })).toHaveCount(0);
+  await page.goto("/settings/integrations/webhooks/new");
   await expect(page).toHaveURL(/\/home/);
 });

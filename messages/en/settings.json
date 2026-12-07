@@ -52,7 +52,7 @@
   },
   "calendars": {
     "title": "Calendars",
-    "connectCalendar": "Connect calendar",
+    "add": "Calendar",
     "connectCaldav": "Connect with CalDAV",
     "addFeed": "Add a calendar feed",
     "attentionTitle": "{name} ({kind}) needs attention.",
@@ -73,7 +73,8 @@
       "unknownProvider": "Unknown provider.",
       "other": "Something went wrong."
     },
-    "empty": "No calendars connected yet. Use Connect calendar so its busy times block your slots.",
+    "emptyTitle": "No calendars yet",
+    "empty": "Connect one so its busy times block your slots.",
     "summary": {
       "aria": "Summary",
       "checked": "Checked for conflicts",

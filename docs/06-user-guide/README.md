@@ -13,24 +13,58 @@ Start here if you're new to Meetpad: [Getting started](./getting-started.md) cov
 
 ## Finding your way around
 
-- The **sidebar** on the left lists **Home**, **Bookings**, **Event types** (with **Routing
-  forms** under it), **Availability** (your schedules and the **Troubleshooter** under it) and
-  **Calendars**; **Teams** for people who manage a team, with the teams they manage under it; and,
-  for administrators, **Administration** (**Teams**, **Users**, **Branding**, **Integrations**).
-  On a phone it opens from the top bar.
-- Each page's address matches its name: `/home`, `/bookings`, `/event-types`, `/availability`,
-  `/calendars`, `/teams`, `/settings`. Addresses from older versions (such as `/dashboard` or
-  `/settings/profile`) still lead to the right page.
-- The **account menu** is your email address at the top of the sidebar: **Your booking page**
-  (**Copy link**, **Preview page** and **Embed**), **Settings**, **Help** and **Sign out**. The
-  theme is under **Settings**, tab **Appearance**.
-- Each page has a **top bar** with its main action (such as **New event type** or **Save**) and a
-  **⋮** menu with the others. Lists have a ⋮ menu on each row.
-- Opening an item in a list (a booking, a workflow) often shows it in a **sheet** beside
-  the list, with its action in the sheet's footer.
-- Settings pages (your **Settings**, a team's **Settings** tab, **Administration**) save each change
-  as you make it and say **Saved.**; editors (event types, schedules, routing forms) have a **Save**
-  button in the top bar.
+- The **sidebar** on the left has three parts. At the top, the app's name, and your picture,
+  which opens your **Settings**. In the middle, the places: **Home**, **Bookings**, **Event
+  types**, **Routing forms**, **Availability** and **Calendars**, plus **Teams** for
+  administrators and for people who manage a team. At the bottom, **Settings**.
+- A number next to a place counts what needs you: requests to confirm in **Bookings**, calendars
+  to reconnect in **Calendars**. Nothing is shown when there is nothing to do.
+- On screens narrower than a laptop the sidebar shrinks to its icons. On tablets and phones it
+  opens from the menu button in the top bar.
+- Each page's address matches its name: `/home`, `/bookings`, `/event-types`, `/routing-forms`,
+  `/availability`, `/calendars`, `/teams`, `/settings`. Addresses from older versions (such as
+  `/dashboard`, `/admin/users` or `/settings?tab=security`) still lead to the right page.
+- Each page has a **top bar** with its title, at most one dark button to make something new (such
+  as **+ Event type**), and a **⋮** menu with the rest. Lists have a ⋮ menu on each row.
+- Opening an item in a list (a booking, a workflow) often shows it in a **side panel** beside
+  the list, with its action at the panel's foot.
+- Settings pages (your **Settings**, a team's **Settings** tab, the **Organization** sections)
+  save each change as you make it and say **Saved.** Editors (event types, schedules, routing
+  forms, webhooks) have their **Save** button at the foot of the page.
+- Keys: **N** makes something new (the top bar's dark button), **Esc** closes a panel or menu, and
+  **⌘↵** (Ctrl+Enter) saves an editor or a panel. **Settings > Help** lists them.
+
+## Settings
+
+**Settings** has a section list on the left (a row of tabs on a phone).
+
+| Section | Who | What |
+|---|---|---|
+| **Profile** | everyone | Name, booking page address, group bookings, email, sign out, delete account |
+| **Preferences** | everyone | Language, time zone, first day of the week, clock, theme |
+| **Security** | everyone | Two-factor sign-in |
+| **Integrations** | everyone | Members: the apps that may act for you and the webhooks that get your bookings, read only. Administrators: set up webhooks and apps |
+| **Help** | everyone | This guide, reporting a problem, keys, the version |
+| **General** | administrators | The server's default language, time zone, week start and clock |
+| **Users** | administrators | Every account, invitations |
+| **Access** | administrators | Who can sign up, sign-in options, required two-factor |
+| **Branding** | administrators | Name, logo, colors, emails, landing page |
+
+See [Administration](./administration.md) for the sections only administrators see.
+
+## Who can do what
+
+| | Member | Team manager | Administrator |
+|---|---|---|---|
+| Own bookings, event types, routing forms, availability, calendars | yes | yes | yes |
+| Own Settings (Profile, Preferences, Security, Help) | yes | yes | yes |
+| See the apps and webhooks that reach them | yes | yes | yes |
+| **Teams**: the teams they manage (event types, schedules, routing forms, workflows, attributes, limits) | no | yes | every team |
+| Create and delete teams, add people, make managers | no | no | yes |
+| Set up webhooks and apps | no | no | yes |
+| Users, invitations, Access, General, Branding | no | no | yes |
+
+A page or control a person can't use is not shown to them; its address opens Home or "not found".
 
 ## Key concepts
 
@@ -52,15 +86,15 @@ Start here if you're new to Meetpad: [Getting started](./getting-started.md) cov
 - [Can multiple people be booked at once (group events)?](./event-types.md#enable-seats) — Yes, with seats.
 - [How do I require approval before bookings are confirmed?](./event-types.md#require-confirmation) — Turn on **Requires confirmation** on an event type.
 - [How do I connect my calendar?](./calendars.md#connect-a-calendar) — Click **Connect calendar** on the **Calendars** page.
-- [How do I invite a colleague to a team?](./teams.md#invite-people) — An administrator clicks **Invite** on the team's **Members** tab.
+- [How do I invite a colleague?](./administration.md#invite-people) — An administrator clicks **+ Invite** under **Settings > Users**, or **Invite** on a team's **Members** tab.
 - [How do I ask an invitee to pick a new time?](./bookings.md#manage-upcoming-bookings) — **Reschedule** in the booking's ⋮ menu.
 
 ## Integrations & references
 
 - **Embedding** - Place your booking page on your own website. See [Embedding and integrations](./embedding-and-integrations.md).
 - **Webhooks** - Notifications to other services when bookings happen, set up by administrators. See [Webhooks](./embedding-and-integrations.md#webhooks) and the [webhook reference](../03-architecture/api-and-webhooks.md#webhooks).
-- **Apps** - Services an administrator installed, such as your webmail, can read and change your bookings and event types through the REST API, never with administrator rights. **Settings**, tab **Integrations**, lists them. See [Apps](./embedding-and-integrations.md#apps).
-- **Administration** - Administrators manage teams under **Teams**, accounts and sign-ups under **Users**, the app's name, logo, colors, emails and landing page under **Branding**, and webhooks and apps under **Integrations**. See [Administration](./administration.md).
+- **Apps** - Services an administrator installed, such as your webmail, can read and change your bookings and event types through the REST API, never with administrator rights. **Settings > Integrations** lists them. See [Apps](./embedding-and-integrations.md#apps).
+- **Administration** - Administrators run every team under **Teams**, and the server under **Settings**: accounts and invitations under **Users**, sign-ups under **Access**, defaults and language under **General**, the look under **Branding**, and webhooks and apps under **Integrations**. See [Administration](./administration.md).
 - **Self-hosting** - Run Meetpad on your own infrastructure. See the [Self-hosting guide](../03-architecture/self-hosting.md).
 
 ## Need help?

@@ -137,17 +137,19 @@ describe("the Attributes tab", () => {
     expect(content.indexOf("Region")).toBeLessThan(content.indexOf("Level"));
   });
 
-  it("says so in one quiet line when the team has none", async () => {
+  it("shows the standard empty state when the team has none", async () => {
     listAttributes.mockResolvedValue([]);
     const { content } = await panelHtml();
-    expect(content).toContain("No attributes");
+    expect(content).toContain("data-empty-state");
+    expect(content).toContain(enAttributes.tab.emptyTitle);
     expect(content).not.toContain('role="row" class="relative');
   });
 
-  it("puts New attribute in the top bar, and Import CSV and Export CSV at the top of the team's ⋮", async () => {
+  it("puts \"+ Attribute\" in the top bar, and Import CSV and Export CSV at the top of the team's ⋮", async () => {
     const { actions } = await panelHtml();
     expect(actions).toContain('href="/teams/t1?tab=attributes&amp;attributes=new"');
-    expect(actions).toContain("New attribute");
+    expect(actions).toContain("data-primary-action");
+    expect(actions).toContain("Attribute</a>");
     expect(actions).not.toContain('aria-label="Import and export"');
     expect(actions).not.toContain("<button");
     const panel = await attributesTab(ctx());
@@ -194,7 +196,7 @@ describe("the Attributes tab", () => {
     expect(content).toContain("Attribute");
     expect(content).toContain("Schlüssel");
     expect(content).toContain("Mehrfachauswahl");
-    expect(actions).toContain("Neues Attribut");
+    expect(actions).toContain("Attribut</a>");
     expect(sheet).toContain("Erstellen");
   });
 });
@@ -212,10 +214,10 @@ describe("an attribute's own page", () => {
     expect(out).toContain(">Support<");
     expect(out).toMatch(/<h1[^>]*>Region<\/h1>|title="Region"/);
     const admin = await page("a1", { admin: true, manager: false, inTeam: false });
-    expect(admin).toContain('href="/admin/teams"');
+    expect(admin).toContain('href="/teams"');
   });
 
-  it("shows the fields with the attribute's values, Cancel and Save top right, and the Danger zone with Delete last", async () => {
+  it("shows the fields with the attribute's values, the Danger zone with Delete, and Cancel and Save pinned at the foot", async () => {
     const out = await page("a1");
     expect(out).toContain('value="Region"');
     expect(out).toContain('value="region"');
@@ -228,6 +230,8 @@ describe("an attribute's own page", () => {
     expect(out).toContain("Danger zone");
     expect(out).toContain("Delete attribute");
     expect(out.indexOf("Add option")).toBeLessThan(out.indexOf("Danger zone"));
+    expect(out.indexOf("Danger zone")).toBeLessThan(out.indexOf('data-shell="save-footer"'));
+    expect(out.slice(out.indexOf('data-shell="top-bar"'), out.indexOf("</header>"))).not.toContain('type="submit"');
     expect(out).not.toContain('data-shell="sheet"');
   });
 

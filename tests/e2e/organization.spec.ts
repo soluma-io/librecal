@@ -27,7 +27,7 @@ const stamp = Date.now().toString(36);
 const RUN = `Org ${stamp}`;
 const OTHER = `Other ${stamp}`;
 const ELSEWHERE = `Elsewhere ${stamp}`;
-const PERSONAL_MENU = ["Home", "Bookings", "Event types", "Availability", "Calendars"];
+const PERSONAL_MENU = ["Home", "Bookings", "Event types", "Routing forms", "Availability", "Calendars"];
 
 let admin: Page;
 let manager: Page;
@@ -62,12 +62,14 @@ test("a member's menu is only their own things, and admin and team addresses are
   await member.goto("/home");
   expect(await topLevelMenu(member)).toEqual(PERSONAL_MENU);
   const panel = member.locator("[data-shell=panel]");
-  await expect(panel.getByText("Administration", { exact: true })).toHaveCount(0);
   await expect(panel.getByRole("link", { name: /^Teams/ })).toHaveCount(0);
-  for (const path of ["/admin/teams", "/admin/integrations", "/admin/users", "/admin/branding"]) {
+  for (const path of ["/settings/users", "/settings/access", "/settings/general", "/settings/branding", "/settings/integrations/webhooks/new"]) {
     await member.goto(path);
     await expect(member).toHaveURL(/\/home$/);
   }
+  // Settings has only their own sections.
+  await member.goto("/settings");
+  await expect(member.getByRole("navigation", { name: "Settings" }).getByText("Organization")).toHaveCount(0);
   // A team that exists: the member is not in it, so it is not there for them.
   elsewhereId = await createTeamAsAdmin(admin, ELSEWHERE);
   const answer = await member.goto(`/teams/${elsewhereId}`);
@@ -78,7 +80,7 @@ test("a member's menu is only their own things, and admin and team addresses are
 test("an admin who is not in a team runs it without ever joining", async ({ browser }) => {
   runId = await createTeamAsAdmin(admin, RUN);
   const bar = admin.locator("[data-shell=top-bar]");
-  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/Administration\s*\/\s*Teams/);
+  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/^Teams/);
   await expect(bar.getByRole("heading", { level: 1 })).toHaveText(RUN);
   await expect(admin.getByText("You are not in this team.")).toBeVisible();
   await expect(admin.getByRole("button", { name: "Add me" })).toBeVisible();
@@ -97,7 +99,7 @@ test("an admin who is not in a team runs it without ever joining", async ({ brow
   await waitForHydration(admin);
   await admin.getByLabel("Title").fill("Kickoff");
   await admin.getByLabel("Minimum notice", { exact: true }).fill("0");
-  await admin.getByRole("button", { name: "Create event type" }).click();
+  await admin.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect(admin).toHaveURL(new RegExp(`/teams/${runId}/event-types/[^/?]+`));
   await admin.getByLabel("Mia Manager").check();
   await admin.getByRole("button", { name: "Save hosts" }).click();
@@ -107,7 +109,7 @@ test("an admin who is not in a team runs it without ever joining", async ({ brow
   await waitForHydration(admin);
   await admin.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Basics" }).click();
   await admin.getByLabel("Title").fill("Kickoff call");
-  await bar.getByRole("button", { name: "Save changes" }).click();
+  await admin.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect.poll(() => queryValue<string>(`SELECT title FROM event_type WHERE team_id = $1 AND slug = 'kickoff'`, [runId])).toBe("Kickoff call");
   await admin.goto(`/teams/${runId}`);
   await expect(admin.getByRole("link", { name: "Kickoff call", exact: true })).toBeVisible();
@@ -142,30 +144,26 @@ test("a manager sees Teams with only their team, and runs how it works but not w
   await manager.goto("/home");
   expect(await topLevelMenu(manager)).toEqual([...PERSONAL_MENU, "Teams"]);
   const panel = manager.locator("[data-shell=panel]");
-  await expect(panel.getByText("Administration", { exact: true })).toHaveCount(0);
   // Teams opens the list of the teams they run; a row opens the team.
   await panel.getByRole("link", { name: /^Teams/ }).click();
   await expect(manager).toHaveURL(/\/teams$/);
-  const children = panel.locator("[data-shell=nav-item].pl-8");
-  await expect(children).toHaveText([RUN]);
   await manager.locator("[data-shell=main]").getByRole("link", { name: new RegExp(RUN) }).first().click();
   await expect(manager).toHaveURL(new RegExp(`/teams/${runId}$`));
   const bar = manager.locator("[data-shell=top-bar]");
-  await expect(bar.getByRole("navigation", { name: "Path" })).not.toContainText("Administration");
   await expect(manager.getByText("You are not in this team.")).toHaveCount(0);
 
   // Event types: makes one.
   await manager.goto(`/teams/${runId}/event-types/new?type=round_robin`);
   await waitForHydration(manager);
   await manager.getByLabel("Title").fill("Manager intro");
-  await manager.getByRole("button", { name: "Create event type" }).click();
+  await manager.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect(manager).toHaveURL(new RegExp(`/teams/${runId}/event-types/[^/?]+`));
   await manager.goto(`/teams/${runId}`);
   await expect(manager.getByRole("link", { name: "Manager intro", exact: true })).toBeVisible();
 
   // Schedules: a new team schedule opens in its editor.
   await manager.goto(`/teams/${runId}?tab=schedules`);
-  await bar.getByRole("link", { name: /New schedule/ }).click();
+  await bar.getByRole("link", { name: "Schedule", exact: true }).click();
   const sheet = manager.locator("[data-shell=sheet]");
   await sheet.getByLabel("Name").fill("Support hours");
   await sheet.getByRole("button", { name: /^Create/ }).click();
@@ -183,11 +181,13 @@ test("a manager sees Teams with only their team, and runs how it works but not w
   await expectSaved(manager);
   expect(await queryValue<string>(`SELECT booking_limits::text FROM team WHERE id = $1`, [runId])).toContain('"day": 3');
 
-  // Members: the table, without Add member, Invite or a member's role menu.
+  // Members: the table, without "+ Member", Invite or a member's role menu.
   await manager.goto(`/teams/${runId}?tab=members`);
   await expect(manager.getByRole("table", { name: "Team members" }).getByRole("row").filter({ hasText: managerEmail })).toBeVisible();
-  await expect(bar.getByRole("link", { name: /Add member/ })).toHaveCount(0);
-  await expect(bar.getByRole("link", { name: /^Invite/ })).toHaveCount(0);
+  await expect(bar.locator("[data-primary-action]")).toHaveCount(0);
+  await bar.getByRole("button", { name: "More actions", exact: true }).click();
+  await expect(manager.getByRole("menuitem", { name: "Invite" })).toHaveCount(0);
+  await manager.keyboard.press("Escape");
   await expect(manager.getByRole("menuitem", { name: "Make manager" })).toHaveCount(0);
   await expectAccessible(manager);
 });
@@ -210,7 +210,7 @@ test("the admin deletes the team, still without joining it", async () => {
   const dialog = admin.getByRole("alertdialog");
   await expect(dialog.getByRole("heading", { name: `Delete ${RUN}?` })).toBeVisible();
   await dialog.getByRole("button", { name: "Delete team" }).click();
-  await expect(admin).toHaveURL(/\/admin\/teams$/);
+  await expect(admin).toHaveURL(/\/teams$/);
   await expect(admin.getByRole("link", { name: `Open ${RUN}` })).toHaveCount(0);
   expect(await queryValue<string>(`SELECT count(*)::text FROM team WHERE id = $1`, [runId])).toBe("0");
   // The former manager's menu loses Teams with it.
@@ -222,6 +222,6 @@ test("the old personal addresses for webhooks, apps and connect open Settings > 
   for (const path of ["/settings/webhooks", "/settings/apps", "/settings/connect/x"]) {
     const answer = await member.goto(path);
     expect(answer?.status(), path).toBe(200);
-    await expect(member, path).toHaveURL(/\/settings\?tab=integrations$/);
+    await expect(member, path).toHaveURL(/\/settings\/integrations$/);
   }
 });

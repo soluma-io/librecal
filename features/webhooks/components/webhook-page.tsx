@@ -412,7 +412,6 @@ export function WebhookPage({
   /** The saved webhook's delivery log, drawn by the server. */
   deliveries?: ReactNode;
 }) {
-  const t = useTranslations("integrations");
   const w = useTranslations("integrations.webhook");
   const serverText = useServerText();
   const [state, submit, saving] = useActionState<WebhookActionState, FormData>(

@@ -1,6 +1,7 @@
 export * from "./auth";
 export * from "./profile";
 export * from "./teams";
+export * from "./instance-invitations";
 export * from "./routing";
 export * from "./scheduling";
 export * from "./integrations";

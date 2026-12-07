@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Code2, Copy, ExternalLink, Pencil } from "lucide-react";
+import { CalendarDays, Code2, Copy, ExternalLink, LayoutGrid, Pencil } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -8,6 +8,7 @@ import { Fragment, type ReactNode, useEffect, useOptimistic, useRef, useState, u
 import { ConfigPage } from "@/components/config-page";
 import { type ConfigTab, ConfigTabs, useConfigTab } from "@/components/config-tabs";
 import { RowMenu, TopBarMenu } from "@/components/overflow-menu";
+import { EmptyState } from "@/components/shell/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
@@ -116,7 +117,11 @@ export function TeamTypeRows({
   const [copied, setCopied] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (rows.length === 0) {
-    return <p className="py-8 text-center text-sm text-muted-foreground">{t("empty")}</p>;
+    return (
+      <EmptyState icon={LayoutGrid} title={t("emptyTitle")}>
+        {t("empty")}
+      </EmptyState>
+    );
   }
   return (
     <section aria-label={t("aria")}>
@@ -137,23 +142,23 @@ export function TeamTypeRows({
           const bookable = et.schedulingType !== "managed";
           const url = `${appUrl}/team/${teamSlug}/${et.slug}`;
           return (
-            <li key={et.id} className={cn(TYPE_ROW, "min-h-14 gap-y-1 border-b border-border py-2 medium:gap-y-0 medium:py-0")}>
+            <li key={et.id} className={cn(TYPE_ROW, "min-h-14 gap-y-1 border-b border-border py-2 medium:gap-y-0")}>
               <div className={cn("flex min-w-0 flex-col gap-0.5", !et.enabled && "text-muted-foreground")}>
                 {canManage ? (
-                  <Link href={`/teams/${teamId}/event-types/${et.id}`} className="truncate text-sm font-medium hover:underline">
+                  <Link href={`/teams/${teamId}/event-types/${et.id}`} className="w-fit max-w-full text-sm font-medium break-words hover:underline">
                     {et.title}
                   </Link>
                 ) : (
-                  <span className="truncate text-sm font-medium">{et.title}</span>
+                  <span className="text-sm font-medium break-words">{et.title}</span>
                 )}
-                {bookable && <span className="truncate font-mono text-xs text-muted-foreground">{`/team/${teamSlug}/${et.slug}`}</span>}
+                {bookable && <span className="font-mono text-xs break-all text-muted-foreground">{`/team/${teamSlug}/${et.slug}`}</span>}
               </div>
               <div className="col-span-3 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground medium:contents medium:text-sm medium:text-foreground">
                 <span>
                   <Badge variant="chip">{tk(et.schedulingType)}</Badge>
                 </span>
                 <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-                  <span className="truncate">{et.hostsLine}</span>
+                  <span className="min-w-0 break-words">{et.hostsLine}</span>
                   {et.noHosts && (
                     // Without hosts the booking page shows no times at all.
                     <Badge variant="attention">{t("noHosts")}</Badge>

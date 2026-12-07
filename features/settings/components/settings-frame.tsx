@@ -78,7 +78,7 @@ function SettingsNav({ current }: { current: SettingsSectionId | null }) {
  * section nav, then the page's own column (760 at most). Configuration pages keep their look; this is
  * only the frame around them.
  */
-export function SettingsFrame({ crumbs = [], title, actions, tabs, footer, children }: {
+export function SettingsFrame({ crumbs = [], title, actions, tabs, footer, sectionHref: sectionLink, children }: {
   /** Levels between the section and this page (a user's page: the user). */
   crumbs?: Crumb[];
   title?: string;
@@ -87,13 +87,15 @@ export function SettingsFrame({ crumbs = [], title, actions, tabs, footer, child
   tabs?: ReactNode;
   /** An editor's SaveFooter, pinned to the foot of the column. */
   footer?: ReactNode;
+  /** Where the section's crumb leads on a sub-page, when not to the section itself (an app: its tab). */
+  sectionHref?: string;
   children: ReactNode;
 }) {
   const t = useTranslations("settings.nav");
   const pathname = usePathname();
   const current = sectionAt(pathname);
   const sectionLabel = current ? t(`sections.${current}`) : t("title");
-  const sectionHref = current ? (crumbs.length > 0 ? pathname.split("/").slice(0, current === "profile" ? 2 : 3).join("/") : undefined) : undefined;
+  const sectionHref = current ? (crumbs.length > 0 ? sectionLink ?? pathname.split("/").slice(0, current === "profile" ? 2 : 3).join("/") : undefined) : undefined;
   const path: Crumb[] = [{ label: t("title"), href: "/settings" }, { label: sectionLabel, href: sectionHref }, ...crumbs];
   return (
     <div className="flex flex-1 flex-col">
@@ -104,7 +106,7 @@ export function SettingsFrame({ crumbs = [], title, actions, tabs, footer, child
           {tabs && <div className="max-wide:[&>[data-shell=view-row]]:static">{tabs}</div>}
           <div className={cn("flex w-full max-w-[760px] min-w-0 flex-1 flex-col gap-8 px-4 pt-6 medium:px-8 wide:px-0", footer ? "pb-0" : "pb-20")}>
             {children}
-            {footer && <div className="mt-auto wide:[&>[data-shell=save-footer]]:mx-0 wide:[&>[data-shell=save-footer]]:px-0">{footer}</div>}
+            {footer && <div className="contents wide:[&>[data-shell=save-footer]]:mx-0 wide:[&>[data-shell=save-footer]]:px-0">{footer}</div>}
           </div>
         </div>
       </div>

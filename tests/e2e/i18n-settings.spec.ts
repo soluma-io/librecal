@@ -55,8 +55,9 @@ test("an English host picks Deutsch in Settings and finds settings, calendars an
   // Calendars: the empty page, then the connect sheet in each of its three ways.
   await page.goto("/calendars");
   await expect(page).toHaveTitle(new RegExp(de("settings", "meta.calendars")));
+  await expect(page.getByRole("heading", { name: de("settings", "calendars.emptyTitle") })).toBeVisible();
   await expect(page.getByText(de("settings", "calendars.empty"))).toBeVisible();
-  await expect(bar.getByRole("link", { name: de("settings", "calendars.connectCalendar") })).toBeVisible();
+  await expect(bar.getByRole("link", { name: de("settings", "calendars.add") })).toBeVisible();
   await expectNoEnglish(page, [...namespaces], fixtures);
   await page.goto("/calendars?sheet=connect&how=caldav");
   const sheet = page.getByRole("complementary", { name: de("settings", "connect.title") });
@@ -113,7 +114,7 @@ test("an English host picks Deutsch in Settings and finds settings, calendars an
     const me = await request.get("/api/v1/me", { headers: { authorization: `Bearer lc_app_${appId}_${secret}`, "meetpad-act-as": email } });
     expect(me.status()).toBe(200);
 
-    await page.goto("/settings?tab=integrations");
+    await page.goto("/settings/integrations");
     await expect(page).toHaveTitle(new RegExp(de("settings", "meta.settings")));
     await expect(page.getByRole("navigation", { name: de("settings", "profile.title") }).getByRole("link", { name: de("settings", "profile.tabs.integrations"), exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: de("apps", "settings.appsTitle") })).toBeVisible();

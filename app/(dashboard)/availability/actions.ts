@@ -13,11 +13,11 @@ import { createSchedule } from "@/features/schedules/server/service";
 import type { ActionState } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
 
-// The panel lists the schedules by name with the default marked, so every change to them
-// refreshes the layout, not only this page.
+// The list and the schedule pages show the names and the default, and other pages (event types)
+// read the schedules too, so every change refreshes the layout, not only this page.
 const refreshPanel = () => revalidatePath("/", "layout");
 
-/** "Create" in the new-schedule sheet: the name and time zone from the form, the usual weekday hours. */
+/** Save in the new-schedule panel: the name and time zone from the form, the usual weekday hours; then the new schedule's page. */
 export async function createScheduleFromSheetAction(formData: FormData): Promise<void> {
   const user = await requireUser();
   const parsed = scheduleFormSchema.safeParse({

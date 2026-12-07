@@ -1,19 +1,34 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { TimePicker } from "@/components/ui/time-picker";
+import { cn } from "@/lib/cn";
 import type { Range } from "../week";
 
-/** 84 px time buttons on the field ground. */
-const TIME_CLASS = "w-[84px] rounded-md bg-background data-[size=default]:h-8";
+/** 84 px time fields on the field fill, white while focused; 40 high on a phone. */
+const TIME_CLASS =
+  "w-[84px] rounded-md border-border bg-muted focus-visible:bg-background data-[size=default]:h-8 max-medium:data-[size=default]:h-10";
 
-/** One "start – end" range with its remove button; `label` names the controls ("Monday range 1"). */
-export function RangeRow(props: { range: Range; label: string; onChange: (r: Range) => void; onRemove: () => void }) {
+/** The schedule pages' small icon buttons: 28 px, 40 on a phone. */
+export const ICON_BUTTON_CLASS = "text-muted-foreground hover:text-foreground max-medium:size-10";
+
+/**
+ * One "09:00 – 17:00" range: two time fields and a remove (×); `label` names the controls
+ * ("Monday range 1"). `children` follow the remove (a day's add and copy buttons).
+ */
+export function RangeRow(props: {
+  range: Range;
+  label: string;
+  onChange: (r: Range) => void;
+  onRemove: () => void;
+  children?: ReactNode;
+}) {
   const t = useTranslations("availability.range");
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1.5">
       <TimePicker
         aria-label={t("start", { label: props.label })}
         value={props.range.start}
@@ -29,9 +44,17 @@ export function RangeRow(props: { range: Range; label: string; onChange: (r: Ran
         onValueChange={(end) => props.onChange({ ...props.range, end })}
         className={TIME_CLASS}
       />
-      <Button type="button" variant="ghost" size="icon-bar" aria-label={t("remove", { label: props.label })} onClick={props.onRemove}>
-        <Trash2 aria-hidden />
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-bar"
+        aria-label={t("remove", { label: props.label })}
+        onClick={props.onRemove}
+        className={cn(ICON_BUTTON_CLASS, "ml-0.5")}
+      >
+        <X aria-hidden />
       </Button>
+      {props.children}
     </div>
   );
 }

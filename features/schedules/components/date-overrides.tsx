@@ -3,12 +3,14 @@
 import { Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
+import { ConfigSection } from "@/components/config-page";
 import { RowMenu } from "@/components/overflow-menu";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/cn";
 import type { ScheduleForm } from "../schemas";
 import { nextRange, overrideDay, type Range } from "../week";
 import { RangeRow } from "./range-row";
@@ -87,7 +89,7 @@ function OverrideRow({
   );
 }
 
-/** Date overrides: the label, one row per date (edited in place from its ⋮), then "+ Add an override". */
+/** The Date overrides section: one row per date (edited in place from its ⋮), then "+ Add an override". */
 export function DateOverrides({
   overrides,
   weekStart,
@@ -103,55 +105,52 @@ export function DateOverrides({
   const taken = overrides.some((o) => o.date === newDate);
 
   return (
-    <section aria-labelledby="date-overrides">
-      <h2 id="date-overrides" className="flex h-8 items-center text-xs font-medium text-muted-foreground">
-        {t("title")}
-      </h2>
-      {overrides.length === 0 ? (
-        <p className="py-2 text-xs text-muted-foreground">{t("empty")}</p>
-      ) : (
-        <ul className="flex flex-col">
-          {overrides.map((o) => (
-            <OverrideRow
-              key={o.date}
-              override={o}
-              editing={editing === o.date}
-              onEditingChange={(on) => setEditing(on ? o.date : null)}
-              onChange={(ranges) => {
-                onOverrideChange(o.date, ranges);
-                if (ranges === null) setEditing(null);
-              }}
-            />
-          ))}
-        </ul>
-      )}
-      <div className="flex flex-wrap items-center gap-2 pt-3">
-        <DatePicker
-          id="newOverride"
-          aria-label={t("addLabel")}
-          placeholder={t("addPlaceholder")}
-          value={newDate}
-          onValueChange={setNewDate}
-          weekStartsOn={weekStart}
-          className="w-auto [&>button]:h-7 [&>button]:rounded-md [&>button]:bg-background [&>button]:px-2.5 [&>button]:text-foreground [&>button]:data-[empty=true]:text-foreground [&>button>svg]:hidden"
-        />
-        {newDate && (
-          <Button
-            type="button"
-            variant="outline"
-            size="bar"
-            disabled={taken}
-            onClick={() => {
-              onOverrideChange(newDate, [{ start: "09:00", end: "17:00" }]);
-              setEditing(newDate);
-              setNewDate("");
-            }}
-          >
-            {t("addButton")}
-          </Button>
+    <ConfigSection id="date-overrides" title={t("title")} description={overrides.length === 0 ? t("empty") : undefined}>
+      <div>
+        {overrides.length > 0 && (
+          <ul aria-labelledby="date-overrides" className="flex flex-col border-t border-border">
+            {overrides.map((o) => (
+              <OverrideRow
+                key={o.date}
+                override={o}
+                editing={editing === o.date}
+                onEditingChange={(on) => setEditing(on ? o.date : null)}
+                onChange={(ranges) => {
+                  onOverrideChange(o.date, ranges);
+                  if (ranges === null) setEditing(null);
+                }}
+              />
+            ))}
+          </ul>
         )}
-        {taken && <p className="text-xs text-muted-foreground">{t("taken")}</p>}
+        <div className={cn("flex flex-wrap items-center gap-2", overrides.length > 0 && "pt-3")}>
+          <DatePicker
+            id="newOverride"
+            aria-label={t("addLabel")}
+            placeholder={t("addPlaceholder")}
+            value={newDate}
+            onValueChange={setNewDate}
+            weekStartsOn={weekStart}
+            className="w-auto [&>button]:h-8 [&>button]:rounded-md [&>button]:bg-muted [&>button]:px-2.5 max-medium:[&>button]:h-10 [&>button]:text-foreground [&>button]:data-[empty=true]:text-foreground [&>button>svg]:hidden"
+          />
+          {newDate && (
+            <Button
+              type="button"
+              variant="outline"
+              size="bar"
+              disabled={taken}
+              onClick={() => {
+                onOverrideChange(newDate, [{ start: "09:00", end: "17:00" }]);
+                setEditing(newDate);
+                setNewDate("");
+              }}
+            >
+              {t("addButton")}
+            </Button>
+          )}
+          {taken && <p className="text-[13px] text-muted-foreground">{t("taken")}</p>}
+        </div>
       </div>
-    </section>
+    </ConfigSection>
   );
 }

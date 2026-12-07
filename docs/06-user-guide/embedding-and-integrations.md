@@ -10,7 +10,7 @@ The embed works with your profile, an event type, a team page or team event type
 
 ### Get the code from the embed builder
 
-The easiest way: open **Event types** and choose **Embed** in an event type's ⋮ menu. For your whole booking page, choose **Embed** in the account menu (your email address at the top of the sidebar). Team pages and team event types have **Embed** in their ⋮ menu, and a routing form has it on its **Share** tab.
+The easiest way: open **Event types** and choose **Embed** in an event type's ⋮ menu. For your whole booking page, choose **Embed booking page** in the ⋮ menu of **Event types**. Team pages and team event types have **Embed** in their ⋮ menu, and a routing form has it on its **Share** tab.
 
 The builder has a tab per embed type — **Inline**, **Floating button**, **Popup** and, for a single event type, **Email**. Pick the theme, brand color, layout (month, week or column), whether to hide the event details and optional prefill values; the live preview shows the real embed on a sample page. Then **Copy code** and paste it into your site. For sites that don't allow scripts, switch the inline code to **iframe** or a plain **Link**.
 
@@ -61,10 +61,10 @@ See the [Embeds reference](../03-architecture/embeds.md) for the JavaScript API,
 Meetpad sends an HTTP request to another service when bookings happen or routing forms are
 submitted. Use webhooks to, for example, sync bookings to your CRM or trigger internal workflows.
 
-Webhooks are set up by administrators, under **Administration > Integrations**, tab **Webhooks**
+Webhooks are set up by administrators, under **Settings > Integrations**, tab **Webhooks**
 (see [Administration → Webhooks](./administration.md#webhooks)). A webhook covers the whole
 organization, one team, one person's bookings or one event type. To see which webhooks receive
-your bookings, open **Settings**, tab **Integrations**: **Webhooks that receive your bookings** lists each
+your bookings, open **Settings > Integrations**: **Webhooks that receive your bookings** lists each
 one's scope and the server it sends to. Ask an administrator if one should not reach your bookings.
 
 The events a webhook can send:
@@ -91,7 +91,7 @@ See the [webhook reference](../03-architecture/api-and-webhooks.md#webhooks) for
 
 A delivery succeeds when your endpoint answers with a 2xx status within 10 seconds. Redirects are not followed. If it fails, Meetpad retries automatically up to 10 times, with growing delays (starting at about a minute, and at most 6 hours apart). Deliveries to blocked addresses fail at once without retries.
 
-Each webhook's page under **Administration > Integrations** shows its **Deliveries**, with time, trigger, status, response code, latency and number of attempts. For a delivery that finally failed, **Retry** in its ⋮ menu sends it again.
+Each webhook's page under **Settings > Integrations** shows its **Deliveries**, with time, trigger, status, response code, latency and number of attempts. For a delivery that finally failed, **Retry** in its ⋮ menu sends it again.
 
 ### Troubleshooting webhooks
 
@@ -105,12 +105,12 @@ Apps such as your webmail can show your bookings and booking links, make meeting
 and act on a booking the way you do here: accept or decline a request, cancel, ask the invitee for
 a new time, mark a no-show.
 
-An administrator installs an app once for the whole server, under **Administration >
+An administrator installs an app once for the whole server, under **Settings >
 Integrations**, tab **Apps** (see [Administration → Apps](./administration.md#apps)). You don't
 connect it or copy any key: it works for you from your first sign-in. It acts as you, with what the
 administrator allowed it to do, and never with administrator rights.
 
-Open **Settings**, tab **Integrations**, to see **Apps that may act for you** and when each last did.
+Open **Settings > Integrations** to see **Apps that may act for you** and when each last did.
 Only an administrator can install, change or remove an app; ask one if an app should not reach
 your account.
 

@@ -1,9 +1,9 @@
-import { Plus } from "lucide-react";
+import { Route } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import Link from "next/link";
-import { BarLabel, PageHeader, PAGE_CLASS } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
+import { PageHeader, PAGE_CLASS } from "@/components/page-header";
+import { EmptyState } from "@/components/shell/empty-state";
+import { PrimaryAction } from "@/components/shell/primary-action";
 import { getDb } from "@/db/client";
 import { FormsTable, formsOf } from "@/features/routing-forms/components/forms-table";
 import { loadRoutingOverview } from "@/features/routing-forms/server/overview";
@@ -29,20 +29,11 @@ export default async function RoutingFormsPage() {
 
   return (
     <div className={PAGE_CLASS}>
-      <PageHeader
-        icon="event-types"
-        title={t("title")}
-        actions={
-          <Button asChild size="bar">
-            <Link href="/routing-forms/new">
-              <Plus aria-hidden />
-              <BarLabel>{t("new")}</BarLabel>
-            </Link>
-          </Button>
-        }
-      />
+      <PageHeader icon="routing-forms" title={t("title")} actions={<PrimaryAction href="/routing-forms/new" label={t("new")} />} />
       {forms.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("empty")}</p>
+        <EmptyState icon={Route} title={t("emptyTitle")}>
+          {t("empty")}
+        </EmptyState>
       ) : (
         <FormsTable forms={forms} titles={titles} trend={trend} appUrl={appUrl} label={table("label")} />
       )}

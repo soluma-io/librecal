@@ -19,24 +19,13 @@
     "shortcutCtrlEnter": "Strg ↵",
     "profile": "Ihr Profil: {name}"
   },
-  "account": {
-    "menu": "Kontomenü",
-    "emailRole": "{email}, {role, select, admin {Administrator} other {Mitglied}}",
-    "bookingPage": "Ihre Buchungsseite",
-    "copyLink": "Link kopieren: {url}",
-    "linkCopied": "Link kopiert",
-    "previewPage": "Seite ansehen",
-    "embed": "Einbettung",
-    "settings": "Einstellungen",
-    "help": "Hilfe",
-    "signOut": "Abmelden"
-  },
   "home": {
     "title": "Übersicht",
+    "newEventType": "Terminart",
     "greeting": {
-      "morning": "Guten Morgen",
-      "afternoon": "Guten Tag",
-      "evening": "Guten Abend"
+      "morning": "Guten Morgen, {firstName}.",
+      "afternoon": "Guten Tag, {firstName}.",
+      "evening": "Guten Abend, {firstName}."
     },
     "summary": {
       "none": "Heute keine Termine.",
@@ -44,52 +33,39 @@
       "done": "{count, plural, one {Sie haben heute # Termin. Das war es für heute.} other {Sie haben heute # Termine. Das war es für heute.}}",
       "next": "{count, plural, one {Sie haben heute # Termin. Er beginnt in {wait}.} other {Sie haben heute # Termine. Der nächste beginnt in {wait}.}}"
     },
-    "startsIn": "Beginnt in {duration}",
-    "startsNow": "Jetzt",
-    "delta": {
+    "week": {
+      "bookings": "{count, plural, one {# Buchung diese Woche} other {# Buchungen diese Woche}}",
       "more": "{count} mehr als letzte Woche",
       "fewer": "{count} weniger als letzte Woche",
-      "same": "Wie letzte Woche"
+      "same": "gleich viele wie letzte Woche",
+      "noShows": "{count, plural, one {# Nichterscheinen} other {# Nichterscheinen}} in den letzten 30 Tagen"
     },
-    "stepsLeft": "{count, plural, =1 {Noch ein Schritt, und Ihre Buchungsseite ist bereit zum Teilen.} =2 {Noch zwei Schritte, und Ihre Buchungsseite ist bereit zum Teilen.} =3 {Noch drei Schritte, und Ihre Buchungsseite ist bereit zum Teilen.} =4 {Noch vier Schritte, und Ihre Buchungsseite ist bereit zum Teilen.} =5 {Noch fünf Schritte, und Ihre Buchungsseite ist bereit zum Teilen.} other {Noch # Schritte, und Ihre Buchungsseite ist bereit zum Teilen.}}",
-    "hoursVary": "Zeiten je nach Tag verschieden",
-    "noWorkingDays": "Keine Arbeitstage",
-    "location": {
-      "videoCall": "Videoanruf",
-      "phoneCall": "Telefonanruf",
-      "phoneCallValue": "Telefonanruf · {value}",
-      "inPerson": "Vor Ort",
-      "inPersonValue": "Vor Ort · {value}",
-      "meetingLink": "Meeting-Link",
-      "noLocation": "Kein Ort"
+    "needs": {
+      "title": "Für Sie zu tun",
+      "nothing": "Gerade gibt es nichts für Sie zu tun.",
+      "requests": "{count, plural, one {# Buchungsanfrage zu bestätigen} other {# Buchungsanfragen zu bestätigen}}",
+      "requestsHint": "Teilnehmer warten auf Ihre Antwort.",
+      "review": "Prüfen",
+      "reconnect": "{provider} erneut verbinden",
+      "reconnectAction": "Neu verbinden",
+      "invitation": "{team} beitreten"
     },
-    "stats": {
-      "label": "Auf einen Blick",
+    "comingUp": {
+      "title": "Demnächst",
+      "all": "Alle Buchungen",
       "today": "Heute",
-      "thisWeek": "Diese Woche",
-      "needsConfirmation": "Erfordert Bestätigung",
-      "noShows": "Nicht erschienen · 30 Tage",
-      "meetingsBooked": "{count, plural, one {# Termin} other {# Termine}} · {duration} gebucht",
-      "reviewRequests": "Anfragen prüfen",
-      "allCaughtUp": "Alles erledigt",
-      "ofMeetings": "{count, plural, one {von # Termin} other {von # Terminen}}",
-      "noPastMeetings": "Noch keine vergangenen Termine"
+      "tomorrow": "Morgen",
+      "now": "Jetzt",
+      "unconfirmed": "Unbestätigt",
+      "emptyTitle": "Nichts in den nächsten 7 Tagen",
+      "empty": "Sobald jemand einen Termin bucht, erscheint er hier."
     },
-    "upcoming": {
-      "label": "Anstehend",
-      "today": "Heute, {date}",
-      "tomorrow": "Morgen, {date}",
-      "range": "{start} bis {end}",
-      "withWho": "{title} mit {who}",
-      "anInvitee": "einem Teilnehmer",
-      "needsConfirmation": "Erfordert Bestätigung",
-      "empty": "Heute und morgen keine Buchungen. Sobald jemand einen Termin bucht, erscheint er hier."
+    "bookingPage": {
+      "title": "Ihre Buchungsseite",
+      "copy": "Link kopieren",
+      "copied": "Link zur Buchungsseite kopiert"
     },
     "setup": {
-      "welcome": "Willkommen, {firstName}",
-      "title": "Einrichtung",
-      "progress": "{done} von {total} erledigt",
-      "done": "Erledigt",
       "step": {
         "email": "E-Mail-Adresse bestätigen",
         "username": "Benutzernamen für Ihre Buchungsseite wählen",

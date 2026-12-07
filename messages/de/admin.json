@@ -4,9 +4,6 @@
     "users": "Benutzer",
     "user": "Benutzer"
   },
-  "crumbs": {
-    "administration": "Verwaltung"
-  },
   "branding": {
     "title": "Branding",
     "tabs": {
@@ -179,10 +176,6 @@
   },
   "users": {
     "title": "Benutzer",
-    "tabs": {
-      "users": "Benutzer",
-      "signups": "Registrierung"
-    },
     "accountsTitle": "Konten",
     "accountsDescription": "Alle, die sich hier anmelden können. Eine Zeile öffnet die Seite des Kontos.",
     "searchLabel": "Konten durchsuchen",
@@ -226,14 +219,39 @@
       "active": "Aktiv",
       "disabled": "Deaktiviert"
     },
-    "roleName": "{role, select, admin {Admin} other {Mitglied}}"
+    "roleName": "{role, select, admin {Admin} other {Mitglied}}",
+    "inviteShort": "Einladen",
+    "invite": {
+      "title": "Personen einladen",
+      "intro": "Jede Adresse erhält eine E-Mail mit einem Link, um hier ein Konto zu erstellen, auch wenn Registrierungen nur auf Einladung möglich sind. Einladungen laufen nach 14 Tagen ab.",
+      "emails": "E-Mail-Adressen",
+      "emailsHint": "Eine pro Zeile oder durch Kommas getrennt, bis zu {max} auf einmal.",
+      "emailsPlaceholder": "name@beispiel.de",
+      "role": "Rolle",
+      "roles": {
+        "user": "Mitglied",
+        "admin": "Admin"
+      },
+      "roleMemberHint": "Mitglieder verwalten ihre eigene Terminplanung.",
+      "roleAdminHint": "Admins verwalten zusätzlich diese Instanz: ihre Einstellungen, Konten und Teams.",
+      "send": "Einladung senden"
+    },
+    "pending": {
+      "title": "Offene Einladungen",
+      "description": "Eingeladene Adressen, für die noch kein Konto erstellt wurde.",
+      "tableLabel": "Offene Einladungen",
+      "columns": {
+        "email": "E-Mail",
+        "role": "Rolle",
+        "invited": "Eingeladen"
+      },
+      "roleName": "{role, select, admin {Admin} other {Mitglied}}",
+      "expired": "Abgelaufen",
+      "resend": "Erneut senden",
+      "revoke": "Widerrufen"
+    }
   },
   "user": {
-    "tabs": {
-      "infos": "Infos",
-      "security": "Sicherheit",
-      "teams": "Teams"
-    },
     "deleteButton": "Konto löschen",
     "deleteTitle": "Konto von {name} löschen?",
     "deleteDescription": "Anstehende Buchungen werden abgesagt (die Teilnehmer werden benachrichtigt), und das Konto, die Zeitpläne, Terminarten und Buchungen werden dauerhaft gelöscht. Das lässt sich nicht rückgängig machen.",
@@ -244,9 +262,6 @@
     "disable": "Konto deaktivieren",
     "disableTitle": "Konto von {name} deaktivieren?",
     "disableDescription": "Die Sitzungen werden überall beendet, und bis das Konto wieder aktiviert wird, ist weder eine Anmeldung noch eine Buchung möglich.",
-    "pictureTitle": "Bild",
-    "pictureProvider": "Vom Anbieter, über den die Anmeldung erfolgt.",
-    "pictureInitials": "Die Initialen; ein Bild kommt vom Anbieter, über den die Anmeldung erfolgt.",
     "nameTitle": "Name",
     "nameDescription": "So erscheint er auf Buchungsseiten und in E-Mails. Er wird in den eigenen Einstellungen geändert.",
     "nameLabel": "Name",
@@ -254,7 +269,6 @@
     "notSet": "Noch nicht festgelegt",
     "emailTitle": "E-Mail",
     "emailVerified": "Die E-Mail-Adresse, mit der sich dieses Konto anmeldet; bestätigt.",
-    "emailUnverified": "Die E-Mail-Adresse, mit der sich dieses Konto anmeldet; noch nicht bestätigt.",
     "emailLabel": "E-Mail",
     "roleTitle": "Rolle",
     "roleDescription": "Ein Admin öffnet die Verwaltung und kann jedes Team ändern. Ein Mitglied ändert nur, was ihm gehört; wer ein Team als Manager führt, wird beim Team festgelegt.",
@@ -269,7 +283,6 @@
     "twoFactorTitle": "Zwei-Faktor-Anmeldung",
     "twoFactorOn": "{name} hat eine Authenticator-App eingerichtet.",
     "twoFactorOff": "{name} hat keine Zwei-Faktor-Anmeldung eingerichtet.",
-    "sessionsTitle": "Sitzungen",
     "sessionsDescription": "Zuletzt aktiv: {lastActive}. Beigetreten: {joined}. Das Deaktivieren des Kontos beendet jede Sitzung.",
     "never": "nie",
     "teams": {
@@ -327,6 +340,15 @@
     "doesntMatch": "Stimmt nicht überein",
     "deleteFailed": "Das Konto wurde deaktiviert, das Löschen ist aber fehlgeschlagen. Versuchen Sie erneut, es zu löschen.",
     "accountDeleted": "Konto gelöscht.",
+    "onlyAdminsInvite": "Nur Admins können Personen einladen.",
+    "tooManyInvitations": "Zu viele Einladungen gesendet. Versuchen Sie es in einer Stunde erneut.",
+    "invitationGone": "Diese Einladung ist nicht mehr offen.",
+    "invitationResent": "Einladung erneut an {email} gesendet.",
+    "invitationRevoked": "Einladung widerrufen.",
+    "alreadyHasAccount": "Hat bereits ein Konto: {emails}",
+    "invalidInviteEmail": "Keine gültige E-Mail-Adresse: {emails}",
+    "noInviteEmail": "Geben Sie mindestens eine E-Mail-Adresse ein",
+    "tooManyInviteEmails": "Laden Sie höchstens {max} Adressen auf einmal ein",
     "tooCloseLightBackgroundAt45": "Zu nah am hellen Hintergrund (erforderlicher Kontrast: 4,5:1)",
     "tooCloseLightSurfaceAt45": "Zu nah an der hellen Fläche (erforderlicher Kontrast: 4,5:1)",
     "tooCloseLightSidebarAt45": "Zu nah an der hellen Seitenleiste (erforderlicher Kontrast: 4,5:1)",

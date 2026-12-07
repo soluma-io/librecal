@@ -60,22 +60,22 @@ export function teamTabHref(teamId: string, tab: TeamTabId): string {
 export type TeamAction =
   | "new-event-type"
   | "add-member"
-  | "invite"
   | "new-schedule"
   | "new-form"
   | "new-workflow"
   | "attributes-menu";
 
 /**
- * What each tab offers in the top bar. Adding people to the team (Add member, Invite) is an
- * admin's; everything else runs how the team works, so managers have it too.
+ * What each tab offers in the top bar: at most its one "+ <object>" (other actions go in the
+ * team's ⋮). Adding people to the team ("+ Member", and Invite in the ⋮) is an admin's;
+ * everything else runs how the team works, so managers have it too.
  */
 export function tabActions(viewer: TeamViewer, tab: TeamTabId): readonly TeamAction[] {
   switch (tab) {
     case "event-types":
       return ["new-event-type"];
     case "members":
-      return viewer.admin ? ["add-member", "invite"] : [];
+      return viewer.admin ? ["add-member"] : [];
     case "schedules":
       return ["new-schedule"];
     case "routing-forms":

@@ -17,7 +17,7 @@ test("keyboard focus shows a 2 px solid outline on a button, a switch and a fiel
   await page.goto("/event-types");
   await page.keyboard.press("Tab"); // the next programmatic focus counts as keyboard focus
   for (const control of [
-    page.getByRole("link", { name: "New event type" }),
+    page.locator("[data-shell=top-bar] [data-primary-action]"),
     page.getByRole("switch", { name: "Focus check can be booked" }),
     page.getByRole("button", { name: "More actions for Focus check" }),
   ]) {

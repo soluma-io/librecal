@@ -63,7 +63,6 @@ export function ScopeList({
  * secret once; Done then opens the app's page.
  */
 export function InstallAppPage({ scopes }: { scopes: readonly string[] }) {
-  const t = useTranslations("integrations");
   const a = useTranslations("integrations.app");
   const serverText = useServerText();
   const [state, install, installing] = useActionState<AppActionState, FormData>(installAppAction, idle);
@@ -87,6 +86,7 @@ export function InstallAppPage({ scopes }: { scopes: readonly string[] }) {
   return (
     <SettingsFrame
       crumbs={[{ label: a("newCrumb") }]}
+      sectionHref="/settings/integrations?tab=apps"
       title={a("newTitle")}
       footer={footer}
     >

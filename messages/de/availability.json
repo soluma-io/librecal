@@ -4,26 +4,39 @@
     "editTitle": "Zeitplan bearbeiten",
     "troubleshooterTitle": "Fehlersuche bei der Verfügbarkeit"
   },
+  "list": {
+    "newShort": "Zeitplan",
+    "troubleshooter": "Fehlersuche",
+    "label": "Zeitpläne",
+    "default": "Standard",
+    "noDays": "Keine Arbeitstage",
+    "hoursVary": "Zeiten je nach Tag verschieden",
+    "emptyTitle": "Noch keine Zeitpläne",
+    "emptyBody": "Hier erscheinen Ihre Arbeitszeiten und weitere Zeitpläne für Ihre Terminarten."
+  },
   "newSchedule": {
     "title": "Neuer Zeitplan",
-    "create": "Erstellen",
+    "save": "Speichern",
     "name": "Name",
     "namePlaceholder": "Arbeitszeiten",
     "timeZone": "Zeitzone",
     "searchTimeZones": "Zeitzonen suchen…"
   },
   "editor": {
-    "default": "Standard",
+    "defaultSchedule": "Standardzeitplan",
     "save": "Speichern",
-    "newSchedule": "Neuer Zeitplan",
+    "unsaved": "Nicht gespeicherte Änderungen",
     "setDefault": "Als Standard festlegen",
-    "discard": "Änderungen verwerfen",
+    "troubleshooter": "Fehlersuche",
+    "discard": "Verwerfen",
     "delete": "Löschen",
     "usedBy": "Verwendet von {count, plural, one {# Terminart} other {# Terminarten}}",
-    "name": "Name:",
-    "timeZone": "Zeitzone:",
+    "name": "Name",
+    "timeZone": "Zeitzone",
     "searchTimeZones": "Zeitzonen suchen…",
     "weeklyHours": "Wöchentliche Arbeitszeiten",
+    "hoursPerWeek": "{hours, plural, one {# Stunde pro Woche} other {# Stunden pro Woche}}",
+    "noHours": "Keine Wochenstunden",
     "footnote": "Änderungen gelten für Zeiten, die ab jetzt angeboten werden; bestehende Buchungen bleiben unverändert.",
     "deleteTitle": "„{name}“ löschen?",
     "deleteBody": "Terminarten, die diesen Zeitplan verwenden, wechseln zu Ihrem Standardzeitplan.",
@@ -35,13 +48,11 @@
     "copyDescription": "Wählen Sie die Tage, die dieselben Arbeitszeiten wie {day} erhalten.",
     "selectAll": "Alle auswählen",
     "apply": "Anwenden",
-    "rangeButton": "{start} bis {end}, {label}",
-    "rangeText": "{start} bis {end}",
     "rangeName": "{day}, Zeitraum {number}",
     "available": "{day} verfügbar",
     "unavailable": "Nicht verfügbar",
-    "copyToOther": "Auf andere Tage kopieren",
-    "addRange": "Zeitraum hinzufügen"
+    "addRange": "Zeitraum für {day} hinzufügen",
+    "copy": "Arbeitszeiten von {day} auf andere Tage kopieren"
   },
   "range": {
     "start": "{label}, Beginn",
@@ -66,19 +77,8 @@
     "addButton": "Ausnahme hinzufügen",
     "taken": "Für diesen Tag gibt es bereits eine Ausnahme."
   },
-  "glance": {
-    "title": "Die Woche im Überblick",
-    "ranges": "{day}, {ranges}",
-    "and": "und",
-    "unavailable": "{day}: nicht verfügbar",
-    "rangeText": "{start} bis {end}",
-    "hoursPerWeek": "{hours, plural, one {# Stunde pro Woche} other {# Stunden pro Woche}}",
-    "noHours": "Keine Wochenstunden"
-  },
   "troubleshoot": {
     "title": "Fehlersuche",
-    "newSchedule": "Neuer Zeitplan",
-    "openDefault": "Standardzeitplan öffnen",
     "createFirst": "<link>Erstellen Sie zuerst eine Terminart</link>.",
     "timesLabel": "Zeiten des Tages",
     "summary": "{date} · {zone} · {minutes} Min.",

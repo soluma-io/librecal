@@ -8,6 +8,7 @@ import {
   pickDate,
   pickFirstAvailableDay,
   signUpVerified,
+  waitForHydration,
 } from "./helpers";
 import { uniqueEmail, waitForEmail, waitForEmailLink } from "./mailpit";
 
@@ -245,10 +246,13 @@ test("schedules: date override removes a day from the booking page (AVL-002)", a
   const iso = date.toISOString().slice(0, 10);
 
   await page.goto("/availability");
+  await page.locator("[data-shell=main]").getByRole("link", { name: /Working hours/ }).click();
+  await expect(page).toHaveURL(/\/availability\/[^/?]+$/);
+  await waitForHydration(page);
   await pickDate(page, page.getByLabel("Add an override for"), iso);
   await page.getByRole("button", { name: "Add override" }).click();
   await page.getByLabel("Unavailable all day").check();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.locator("[data-shell=save-footer]").getByRole("button", { name: /^Save/ }).click();
   await expect(page.getByText("Schedule saved.")).toBeVisible();
   await expectAccessible(page);
 
@@ -267,7 +271,7 @@ test("schedules: date override removes a day from the booking page (AVL-002)", a
 
 test("account deletion removes the public page (ADM-006)", async ({ page }) => {
   const { hostEmail, username } = await setupHost(page);
-  await page.goto("/settings?tab=danger");
+  await page.goto("/settings");
   await page.getByRole("button", { name: "Delete account" }).click();
   await page.getByLabel(`Type ${hostEmail} to confirm`).fill(hostEmail);
   await page.getByRole("button", { name: "Delete my account" }).click();

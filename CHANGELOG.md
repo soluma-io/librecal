@@ -8,6 +8,85 @@ image and restart"; migrations run automatically (see
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-07
+
+**A new layout: one sidebar, one Settings, and every page framed the same way.** Home shows what
+needs you, Settings holds everyone's own sections and, for administrators, the organization's,
+people choose their language, and administrators invite people by email. Old addresses redirect,
+no data changes, and the API is unchanged.
+
+### Changed
+- **Sidebar.**
+  - The top holds the app's name and your picture, which opens your Settings. The email address and
+    the account menu are gone.
+  - The middle lists the places: Home, Bookings, Event types, Routing forms, Availability,
+    Calendars, and Teams for administrators and team managers.
+  - Settings is pinned at the foot.
+  - A number beside a place counts only what needs you: requests to confirm, calendars to
+    reconnect.
+  - From 1024 to 1279 px wide the sidebar is a rail of icons, and below that a drawer.
+  - The sidebar and page take warmer colors. A theme chosen under Branding still applies.
+- **Top bar.** The title is on the left. Next to it is at most one dark "+ object" button
+  (**+ Event type**, **+ Form**, **+ Schedule**, **+ Team**, **+ Invite**, …) that **N** presses,
+  then the ⋮.
+- **Save moved out of the top bar.** Editors (event types, routing forms, schedules, attributes,
+  webhooks, apps) have Save at the foot of the page, with **⌘↵**/**Ctrl+Enter**. Side panels
+  keep theirs in their footer.
+- **Settings** has a section list: Profile, Preferences, Security, Integrations and Help for
+  everyone. Administrators also see an Organization group:
+  - **Integrations**: webhooks and apps.
+  - **General**: the default language, time zone, week start and clock.
+  - **Users**: accounts and invitations.
+  - **Access**: sign-ups, sign-in buttons, required two-factor.
+  - **Branding**.
+
+  The Administration group in the sidebar is gone: its pages live here, and Teams is in the
+  sidebar.
+- **Profile** gathers the name, booking page address (with Copy link and Open page), group
+  bookings, sign out and account deletion on one page. **Preferences** gathers language, time
+  zone, week start, clock and theme. The account's page under Users is one page instead of three
+  tabs.
+- **Home** lists what needs you (requests to confirm, calendars to reconnect, team invitations,
+  set-up steps), your booking page link and the next 7 days of meetings. This replaces the tiles
+  and cards.
+- **Availability** opens a list of your schedules: **+ Schedule**, and the Troubleshooter in the ⋮.
+  A schedule's page shows each day's hours inline, with the time zone beside the name.
+- **Event types**' ⋮ has your booking page's Copy link, Preview and Embed.
+- Tables wrap long values (team URLs, event type paths, emails) instead of cutting them off.
+- Empty lists show one consistent empty state.
+
+### Added
+- **Language per person.** Settings > Preferences offers English and Deutsch. Administrators set
+  the server's default under Settings > General; it applies to new accounts, the sign-in pages,
+  and visitors whose browser asks for a language Meetpad lacks.
+- **Invite people.** Settings > Users > **+ Invite** emails up to 20 addresses at a time, as
+  Member or Admin. An invitation lasts 14 days, works while sign-ups are **Invite only**, and can
+  be resent or revoked from **Pending invitations**. The invitee creates their account with an
+  email sign-in link.
+- **Settings > Help**: the user guide, where to report a problem, the keyboard shortcuts and the
+  version.
+
+### Old addresses
+Every former address redirects, query string included:
+- `/admin` and `/admin/users` go to `/settings/users`, and `/admin/users/<id>` to
+  `/settings/users/<id>`.
+- `/admin/users?tab=signups|security` and `/admin/platform` go to `/settings/access`.
+- `/admin/teams` goes to `/teams`.
+- `/admin/branding`, `/admin/theme` and `/admin/emails` go to `/settings/branding` (on the right
+  tab).
+- `/admin/integrations/...` goes to `/settings/integrations/...`.
+- `/settings?tab=region|appearance` goes to `/settings/preferences`, and `?tab=security` to
+  `/settings/security`.
+- `/settings?tab=integrations` goes to `/settings/integrations`.
+
+API paths are unchanged.
+
+### For hosts: upgrading
+Pull the image and restart. Migration 0031 adds one table, `instance_invitation`, and changes
+nothing else. Rolling back to 0.13.1 needs no restore: the old version ignores the table.
+Bookmarks to `/admin/...` keep working through the redirects. To set the language for everyone,
+use Settings > General > Default language (or `DEFAULT_LOCALE`).
+
 ## [0.13.1] - 2026-12-07
 
 Dependency updates. Nothing changes in how Meetpad looks or works.

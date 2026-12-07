@@ -19,24 +19,13 @@
     "shortcutCtrlEnter": "Ctrl ↵",
     "profile": "Your profile: {name}"
   },
-  "account": {
-    "menu": "Account menu",
-    "emailRole": "{email}, {role, select, admin {Admin} other {Member}}",
-    "bookingPage": "Your booking page",
-    "copyLink": "Copy link: {url}",
-    "linkCopied": "Link copied",
-    "previewPage": "Preview page",
-    "embed": "Embed",
-    "settings": "Settings",
-    "help": "Help",
-    "signOut": "Sign out"
-  },
   "home": {
     "title": "Home",
+    "newEventType": "Event type",
     "greeting": {
-      "morning": "Good morning",
-      "afternoon": "Good afternoon",
-      "evening": "Good evening"
+      "morning": "Good morning, {firstName}.",
+      "afternoon": "Good afternoon, {firstName}.",
+      "evening": "Good evening, {firstName}."
     },
     "summary": {
       "none": "No meetings today.",
@@ -44,52 +33,39 @@
       "done": "{count, plural, one {You have # meeting today. That's all for today.} other {You have # meetings today. That's all for today.}}",
       "next": "{count, plural, one {You have # meeting today. It starts in {wait}.} other {You have # meetings today. The next one starts in {wait}.}}"
     },
-    "startsIn": "In {duration}",
-    "startsNow": "Now",
-    "delta": {
+    "week": {
+      "bookings": "{count, plural, one {# booking this week} other {# bookings this week}}",
       "more": "{count} more than last week",
       "fewer": "{count} fewer than last week",
-      "same": "Same as last week"
+      "same": "same as last week",
+      "noShows": "{count, plural, one {# no-show} other {# no-shows}} in the last 30 days"
     },
-    "stepsLeft": "{count, plural, =1 {One more step and your booking page is ready to share.} =2 {Two more steps and your booking page is ready to share.} =3 {Three more steps and your booking page is ready to share.} =4 {Four more steps and your booking page is ready to share.} =5 {Five more steps and your booking page is ready to share.} other {# more steps and your booking page is ready to share.}}",
-    "hoursVary": "Hours vary by day",
-    "noWorkingDays": "No working days",
-    "location": {
-      "videoCall": "Video call",
-      "phoneCall": "Phone call",
-      "phoneCallValue": "Phone call · {value}",
-      "inPerson": "In person",
-      "inPersonValue": "In person · {value}",
-      "meetingLink": "Meeting link",
-      "noLocation": "No location"
+    "needs": {
+      "title": "Needs you",
+      "nothing": "Nothing needs you right now.",
+      "requests": "{count, plural, one {# booking request to confirm} other {# booking requests to confirm}}",
+      "requestsHint": "Invitees are waiting for your answer.",
+      "review": "Review",
+      "reconnect": "Connect {provider} again",
+      "reconnectAction": "Reconnect",
+      "invitation": "Join {team}"
     },
-    "stats": {
-      "label": "At a glance",
+    "comingUp": {
+      "title": "Coming up",
+      "all": "All bookings",
       "today": "Today",
-      "thisWeek": "This week",
-      "needsConfirmation": "Needs confirmation",
-      "noShows": "No-shows · 30 days",
-      "meetingsBooked": "{count, plural, one {# meeting} other {# meetings}} · {duration} booked",
-      "reviewRequests": "Review requests",
-      "allCaughtUp": "All caught up",
-      "ofMeetings": "{count, plural, one {of # meeting} other {of # meetings}}",
-      "noPastMeetings": "No past meetings yet"
+      "tomorrow": "Tomorrow",
+      "now": "Now",
+      "unconfirmed": "Unconfirmed",
+      "emptyTitle": "Nothing in the next 7 days",
+      "empty": "When someone books a time, it appears here."
     },
-    "upcoming": {
-      "label": "Upcoming",
-      "today": "Today, {date}",
-      "tomorrow": "Tomorrow, {date}",
-      "range": "{start} to {end}",
-      "withWho": "{title} with {who}",
-      "anInvitee": "an invitee",
-      "needsConfirmation": "Needs confirmation",
-      "empty": "No bookings today or tomorrow. When someone books a time, it appears here."
+    "bookingPage": {
+      "title": "Your booking page",
+      "copy": "Copy link",
+      "copied": "Booking page link copied"
     },
     "setup": {
-      "welcome": "Welcome, {firstName}",
-      "title": "Get set up",
-      "progress": "{done} of {total} done",
-      "done": "Done",
       "step": {
         "email": "Verify your email address",
         "username": "Choose a username for your booking page",

@@ -7,8 +7,11 @@ import { type OverviewBooking, weekWindow } from "../overview";
 
 const DAY = 86_400_000;
 
+/** How many days Home's "Coming up" covers: today and the six after it. */
+export const COMING_UP_DAYS = 7;
+
 export type DashboardData = {
-  /** Accepted and pending bookings that haven't ended, starting before the end of tomorrow. */
+  /** Accepted and pending bookings that haven't ended, starting today or in the next six days (local). */
   upcoming: OverviewBooking[];
   /** Every active booking that starts today, including the ones already over. */
   today: OverviewBooking[];
@@ -72,8 +75,8 @@ export async function loadDashboard(
   const window = weekWindow(now, timeZone, weekStart);
   const active = inArray(booking.status, [...ACTIVE]);
 
-  const [twoDays, weekRows, pendingCount, noShowRows] = await Promise.all([
-    listWindow(db, hostId, todayStart, wallToUtc(addDays(today, 2), 0, timeZone)),
+  const [comingUp, weekRows, pendingCount, noShowRows] = await Promise.all([
+    listWindow(db, hostId, todayStart, wallToUtc(addDays(today, COMING_UP_DAYS), 0, timeZone)),
     db
       .select({ eventTypeId: booking.eventTypeId, current: sql<boolean>`${booking.startAt} >= ${new Date(window.start)}`, n: count() })
       .from(booking)
@@ -102,8 +105,8 @@ export async function loadDashboard(
 
   const tomorrowStart = wallToUtc(addDays(today, 1), 0, timeZone);
   return {
-    upcoming: twoDays.filter((b) => b.endAt >= now),
-    today: twoDays.filter((b) => b.startAt < tomorrowStart),
+    upcoming: comingUp.filter((b) => b.endAt >= now),
+    today: comingUp.filter((b) => b.startAt < tomorrowStart),
     week: { count: current, previous, byEventType },
     pendingCount,
     noShows: { count: noShowRows[0]?.noShows ?? 0, of: noShowRows[0]?.n ?? 0 },

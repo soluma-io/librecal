@@ -4,6 +4,9 @@
 :root,
 .light {
   --radius: 0.5rem;
+  /* The sidebar's current-place mark: a 3 px bar from warm yellow to coral (layout standard A2). */
+  --nav-mark-from: #f8c05f;
+  --nav-mark-to: #f04c67;
   --background: #fefdf8;
   --foreground: #1c1b17;
   --card: #fefdf8;

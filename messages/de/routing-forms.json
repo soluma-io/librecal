@@ -1,18 +1,21 @@
 {
   "index": {
     "title": "Routing-Formulare",
-    "new": "Neues Formular",
-    "empty": "Noch keine Routing-Formulare. Stellen Sie zuerst ein paar Fragen und leiten Sie die Personen dann zur passenden Terminart oder zu einer Nachricht weiter."
+    "new": "Formular",
+    "emptyTitle": "Noch keine Routing-Formulare",
+    "empty": "Ein Formular stellt ein paar Fragen und leitet die Personen dann zur passenden Terminart oder zu einer Nachricht weiter."
   },
   "team": {
     "label": "Routing-Formulare von {team}",
-    "new": "Neues Formular",
-    "empty": "Dieses Team hat noch keine Routing-Formulare. Ein Team-Formular kann Personen zu den Terminarten des Teams weiterleiten."
+    "new": "Formular",
+    "emptyTitle": "Noch keine Routing-Formulare",
+    "empty": "Ein Team-Formular kann Personen zu den Terminarten des Teams weiterleiten."
   },
   "newPage": {
     "title": "Neues Routing-Formular",
     "crumb": "Neues Formular",
-    "create": "Formular erstellen"
+    "save": "Speichern",
+    "cancel": "Abbrechen"
   },
   "form": {
     "metaTitle": "Routing-Formular",
@@ -29,7 +32,8 @@
     "tabShare": "Teilen"
   },
   "responses": {
-    "empty": "Noch keine Antworten.",
+    "emptyTitle": "Noch keine Antworten",
+    "empty": "Jedes Mal, wenn jemand dieses Formular ausfüllt, erscheinen die Antworten hier.",
     "label": "Antworten auf {name}",
     "colTime": "Uhrzeit",
     "colAnswers": "Antworten",

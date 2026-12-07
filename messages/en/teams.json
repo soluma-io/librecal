@@ -6,7 +6,6 @@
   },
   "page": {
     "crumbs": {
-      "administration": "Administration",
       "teams": "Teams"
     },
     "tabs": {
@@ -23,7 +22,7 @@
     "addMe": "Add me",
     "addMeFailed": "Couldn't add you to the team. Try again.",
     "loading": "Loading…",
-    "newWorkflow": "New workflow",
+    "addWorkflow": "Workflow",
     "forms": {
       "aria": "Team routing forms",
       "empty": "No routing forms",
@@ -83,7 +82,8 @@
     "wholeNumber": "Enter a whole number from 1 to {max}, or leave it empty."
   },
   "types": {
-    "empty": "No team event types yet.",
+    "emptyTitle": "No event types yet",
+    "empty": "A team event type is booked with the team's hosts, together or in turn.",
     "aria": "Team event types",
     "nameAndLink": "Name and link",
     "kind": "Kind",
@@ -98,7 +98,7 @@
     "linkCopied": "Link copied",
     "embed": "Embed",
     "openBookingPage": "Open booking page",
-    "newEventType": "New team event type",
+    "add": "Event type",
     "hostsAll": "All team members",
     "hostCount": "{count, plural, one {# host} other {# hosts}}",
     "hostCountWeighted": "{count, plural, one {# host, weighted} other {# hosts, weighted}}"

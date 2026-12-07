@@ -59,12 +59,13 @@ describe("the team page's tabs", () => {
 });
 
 describe("the top bar", () => {
-  it("gives an admin Add member and Invite on Members, and a manager neither", () => {
-    expect(tabActions(admin, "members")).toEqual(["add-member", "invite"]);
-    for (const tab of TEAM_TABS) {
-      expect(tabActions(manager, tab)).not.toContain("add-member");
-      expect(tabActions(manager, tab)).not.toContain("invite");
-    }
+  it("gives an admin \"+ Member\" on Members, and a manager none", () => {
+    expect(tabActions(admin, "members")).toEqual(["add-member"]);
+    for (const tab of TEAM_TABS) expect(tabActions(manager, tab)).not.toContain("add-member");
+  });
+
+  it("puts at most one action in the top bar on every tab", () => {
+    for (const viewer of [admin, adminInTeam, manager]) for (const tab of TEAM_TABS) expect(tabActions(viewer, tab).length).toBeLessThanOrEqual(1);
   });
 
   it("gives both the actions that run how the team works", () => {

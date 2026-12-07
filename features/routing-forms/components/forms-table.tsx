@@ -37,17 +37,15 @@ function FormRow({ form, titles, trend, appUrl, t, say }: { form: FormListItem; 
   return (
     <li className={cn("flex min-h-14 flex-col gap-2 border-b border-border px-2 py-2", COLS)}>
       <div className="flex min-w-0 flex-col">
-        <Link href={formHref(form)} className="w-fit text-sm font-medium text-foreground underline-offset-4 hover:underline">
+        <Link href={formHref(form)} className="w-fit max-w-full text-sm font-medium break-words text-foreground underline-offset-4 hover:underline">
           {form.name}
         </Link>
-        <span className="truncate text-xs text-muted-foreground" title={meta}>
-          {meta}
-        </span>
+        <span className="text-xs text-muted-foreground">{meta}</span>
       </div>
       <div className="flex min-w-0 flex-wrap gap-1.5">
         <span className="sr-only">{t("table.routesTo")}</span>
         {routeLabels(form, titles, say).map((label) => (
-          <span key={label} className="inline-flex h-[22px] max-w-full items-center truncate rounded-full bg-muted px-2 text-xs font-medium text-foreground">
+          <span key={label} className="inline-flex min-h-[22px] max-w-full items-center rounded-[11px] bg-muted px-2 py-0.5 text-xs font-medium break-words text-foreground">
             {label}
           </span>
         ))}

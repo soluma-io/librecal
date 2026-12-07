@@ -108,3 +108,12 @@ export function BarLabel({ children }: { children: ReactNode }) {
 
 /** The main view's body: 16 px padding, edge to edge. Reading forms put max-w-[46rem] on the body under the bars. */
 export const PAGE_CLASS = "flex w-full min-w-0 flex-1 flex-col gap-4 px-4 pb-6";
+
+/**
+ * Holds an editor's SaveFooter as the last thing in a PAGE_CLASS body: it has no box of its own,
+ * so the footer pins to the foot of the whole body, and it lines the footer's edges up with the
+ * body's 16 px sides at every width (the footer itself is made for the 32 px sides of a
+ * configuration column) and its foot with the body's.
+ */
+export const PAGE_FOOTER_CLASS =
+  "contents medium:[&>[data-shell=save-footer]]:-mx-4 medium:[&>[data-shell=save-footer]]:px-4 [&>[data-shell=save-footer]]:-mb-6";

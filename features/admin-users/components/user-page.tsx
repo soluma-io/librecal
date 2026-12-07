@@ -161,7 +161,7 @@ export function UserPage({ user, teams, self }: { user: UserPageData; teams: rea
           <span className="text-[15px] font-semibold break-words">{user.name}</span>
           <span className="text-sm break-all text-muted-foreground">
             {user.email}
-            {user.username && <> · /{user.username}</>}
+            {user.username && ` · /${user.username}`}
           </span>
           <span className={cn("text-xs", user.disabled ? "text-destructive" : "text-muted-foreground")}>
             {status} · {t("user.sessionsDescription", { lastActive: user.lastActive ?? t("user.never"), joined: user.joined })}

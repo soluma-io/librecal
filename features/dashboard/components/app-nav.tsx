@@ -30,7 +30,7 @@ function Row({ node, current }: { node: NavNode; current: boolean }) {
         current && "bg-white font-semibold shadow-[0_0_0_1px_var(--sidebar-border)] dark:bg-white/10",
       )}
     >
-      {current && <span aria-hidden className="absolute inset-y-1 left-0 w-[3px] rounded-full bg-gradient-to-b from-[#F8C05F] to-[#F04C67]" />}
+      {current && <span aria-hidden className="absolute inset-y-1 left-0 w-[3px] rounded-full bg-gradient-to-b from-[var(--nav-mark-from)] to-[var(--nav-mark-to)]" />}
       <Icon data-icon={node.icon} className="size-3.5 shrink-0 text-muted-foreground pointer-coarse:size-4" strokeWidth={1.75} aria-hidden />
       <span className="flex-1 truncate group-data-[rail]/panel:wide:max-full:sr-only">{node.label}</span>
       {node.count !== undefined && (

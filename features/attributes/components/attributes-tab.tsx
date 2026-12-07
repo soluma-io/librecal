@@ -1,8 +1,5 @@
-import { Plus } from "lucide-react";
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { BarLabel } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
+import { PrimaryAction } from "@/components/shell/primary-action";
 import { type TeamPanel, type TeamTabContext, teamTabHref } from "@/features/teams/components/team-tabs";
 import { listAttributes } from "../server/service";
 import { toDef } from "./attribute-draft";
@@ -20,7 +17,7 @@ export const attributeHref = (teamId: string, id: string) => `/teams/${teamId}/a
 /**
  * Team page > Attributes, for an admin and the team's managers alike (both may change them; the
  * service checks "manage"): the team's attributes as a table, a row opening the attribute's own
- * page. New attribute (a sheet) in the top bar; Import CSV and Export CSV at the top of the
+ * page. "+ Attribute" (a sheet) in the top bar; Import CSV and Export CSV at the top of the
  * team's ⋮. Members' values are set from the Members tab (`MemberAttributesSheet`).
  */
 export async function attributesTab({ db, actor, team, query }: TeamTabContext): Promise<TeamPanel> {
@@ -38,12 +35,7 @@ export async function attributesTab({ db, actor, team, query }: TeamTabContext):
     actions: {
       "attributes-menu": (
         <>
-          <Button size="bar" asChild>
-            <Link href={newAttributeHref(team.id)} scroll={false}>
-              <Plus aria-hidden />
-              <BarLabel>{t("newAttribute")}</BarLabel>
-            </Link>
-          </Button>
+          <PrimaryAction href={newAttributeHref(team.id)} label={t("add")} />
           <AttributesExportError />
         </>
       ),

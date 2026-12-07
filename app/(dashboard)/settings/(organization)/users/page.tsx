@@ -3,9 +3,13 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { ConfigChips, ConfigCell, ConfigSearch, ConfigTable, ConfigTableRow, Initials } from "@/components/config-list";
 import { ConfigSection } from "@/components/config-page";
+import { PrimaryAction } from "@/components/shell/primary-action";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db/client";
+import { InviteUsersSheet } from "@/features/admin-users/components/invite-users-sheet";
+import { PendingInvitations } from "@/features/admin-users/components/pending-invitations";
 import { UserFilters } from "@/features/admin-users/components/user-filters";
+import { listInstanceInvitations } from "@/features/admin-users/server/invitations";
 import { listUsers, type UserFilter, USERS_PAGE_SIZE, userCounts } from "@/features/admin-users/server/service";
 import { SettingsFrame } from "@/features/settings/components/settings-frame";
 import { requireAdmin } from "@/lib/auth/session";
@@ -41,16 +45,18 @@ function dayFormatter(locale: string, now: Date) {
 
 /**
  * Settings > Users (admins): search, Filter (role, status) and chips with counts; a row opens the
- * account's page, except your own. Who may sign up is Access; what a new account starts with is General.
+ * account's page, except your own. "+ Invite" opens the Invite sheet (`?sheet=invite`); invitations
+ * not used yet show under the accounts. Who may sign up is Access; what a new account starts with is General.
  */
 export default async function UsersAdminPage({ searchParams }: PageProps<"/settings/users">) {
   const admin = await requireAdmin();
-  const filter = parseFilter(await searchParams);
+  const params = await searchParams;
+  const filter = parseFilter(params);
   const db = getDb();
   const now = new Date();
   const [t, locale] = await Promise.all([getTranslations("admin.users"), getLocale()]);
   const day = dayFormatter(locale, now);
-  const [{ rows, total }, counts] = await Promise.all([listUsers(db, filter), userCounts(db)]);
+  const [{ rows, total }, counts, invitations] = await Promise.all([listUsers(db, filter), userCounts(db), listInstanceInvitations(db)]);
   const page = filter.page ?? 1;
   const pages = Math.max(1, Math.ceil(total / USERS_PAGE_SIZE));
   const href = (f: UserFilter) => {
@@ -134,5 +140,17 @@ export default async function UsersAdminPage({ searchParams }: PageProps<"/setti
     </ConfigSection>
   );
 
-  return <SettingsFrame>{list}</SettingsFrame>;
+  const pending = invitations.map((i) => ({ id: i.id, email: i.email, role: i.role, invited: day(i.createdAt), expired: i.expiresAt <= now }));
+  const here = href(filter);
+  const inviteHref = `${here}${here.includes("?") ? "&" : "?"}sheet=invite`;
+
+  return (
+    <>
+      <SettingsFrame actions={<PrimaryAction href={inviteHref} label={t("inviteShort")} />}>
+        {list}
+        <PendingInvitations invitations={pending} />
+      </SettingsFrame>
+      {one(params.sheet) === "invite" && <InviteUsersSheet closeHref={here} />}
+    </>
+  );
 }

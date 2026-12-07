@@ -66,7 +66,7 @@ export function SignInCalendarCard({ name, offer }: { name: string; offer: "off"
         {name.slice(0, 2)}
       </span>
       <div className="flex min-w-0 flex-1 flex-col">
-        <h2 id="sign-in-calendar" className="truncate text-sm font-semibold">
+        <h2 id="sign-in-calendar" className="text-sm font-semibold break-words">
           {t("title", { name })}
         </h2>
         <span className="text-xs text-muted-foreground">

@@ -141,11 +141,11 @@ function AccessActions({ app }: { app: AppPageData["app"] }) {
  * revoked app shows when it was revoked and no actions.
  */
 export function AppPage({ app, people, writes, shown }: AppPageData) {
-  const t = useTranslations("integrations");
   const a = useTranslations("integrations.app");
   return (
     <SettingsFrame
       crumbs={[{ label: app.name }]}
+      sectionHref="/settings/integrations?tab=apps"
     >
       <ConfigSection
         id="name-heading"

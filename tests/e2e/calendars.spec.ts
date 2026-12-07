@@ -103,10 +103,10 @@ async function hostWithCaldav(page: Page, calendarName: string) {
   return { username, calPath };
 }
 
-/** The top bar's "+ Connect calendar" opens the Connect sheet; CalDAV is its first way. */
+/** The top bar's "+ Calendar" opens the Connect sheet; CalDAV is its first way. */
 async function openConnectSheet(page: Page) {
   await page.goto("/calendars");
-  await page.getByRole("link", { name: "Connect calendar" }).click();
+  await page.locator("[data-shell=top-bar]").getByRole("link", { name: "Calendar", exact: true }).click();
   await expect(page.getByRole("complementary", { name: "Connect a calendar" })).toBeVisible();
 }
 
@@ -236,7 +236,7 @@ test("ICS feed blocks availability (INT-005)", async ({ page, browser }) => {
     await page.getByRole("button", { name: /^More actions for/ }).click();
     await page.getByRole("menuitem", { name: "Disconnect" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Disconnect" }).click();
-    await expect(page.getByText("No calendars connected yet.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "No calendars yet" })).toBeVisible();
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -257,7 +257,7 @@ test("locations: invitee picks phone or Jitsi; details show on the confirmation 
     await pickOption(page, page.getByLabel("Add a location"), kind);
     await page.getByRole("button", { name: "Add", exact: true }).click();
   }
-  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Event type saved.")).toBeVisible();
 
   const day = targetDay();
