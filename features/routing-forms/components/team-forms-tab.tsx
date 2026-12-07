@@ -7,11 +7,9 @@ import type { DbOrTx } from "@/db/client";
 import type { TeamPanel, TeamTabContext } from "@/features/teams/components/team-tabs";
 import { requireTeamFor, type TeamActor } from "@/features/teams/server/actor";
 import { requestTime } from "@/lib/clock";
+import { newFormHref } from "../paths";
 import { loadRoutingOverview } from "../server/overview";
 import { FormsTable, formsOf } from "./forms-table";
-
-/** Where a new form of this team is made: the form editor, owned by the team. */
-export const newTeamFormHref = (teamId: string) => `/routing-forms/new?team=${encodeURIComponent(teamId)}`;
 
 /**
  * A team's routing forms with their routes and 30 days of responses, for someone who runs the
@@ -22,7 +20,10 @@ export async function loadTeamForms(db: DbOrTx, actor: TeamActor, teamId: string
   return formsOf(await loadRoutingOverview(db, actor, now), teamId);
 }
 
-/** The team page's Routing forms tab: the team's forms (a row opens the form), New form in the top bar. */
+/**
+ * The team page's Routing forms tab: the team's forms, New form in the top bar. A row and New form
+ * open under the team, so a team's form never leaves it.
+ */
 export async function teamFormsTab({ db, actor, team, appUrl }: TeamTabContext): Promise<TeamPanel> {
   const [t, { forms, titles, trend }] = await Promise.all([getTranslations("routingForms.team"), loadTeamForms(db, actor, team.id, requestTime())]);
   return {
@@ -35,7 +36,7 @@ export async function teamFormsTab({ db, actor, team, appUrl }: TeamTabContext):
     actions: {
       "new-form": (
         <Button asChild size="bar">
-          <Link href={newTeamFormHref(team.id)}>
+          <Link href={newFormHref(team.id)}>
             <Plus aria-hidden />
             <BarLabel>{t("new")}</BarLabel>
           </Link>

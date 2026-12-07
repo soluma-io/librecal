@@ -22,7 +22,6 @@
     "endResponses": "Antworten, 30 Tage: {recent} · Inhaber: {owner}",
     "end": "Inhaber: {owner}",
     "ownerYou": "Sie",
-    "ownerTeam": "ein Team",
     "tabsLabel": "Routing-Formular",
     "tabQuestions": "Fragen",
     "tabRules": "Regeln",

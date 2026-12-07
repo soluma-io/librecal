@@ -24,14 +24,6 @@
     "addMeFailed": "Sie konnten dem Team nicht hinzugefügt werden. Versuchen Sie es erneut.",
     "loading": "Wird geladen …",
     "newWorkflow": "Neuer Workflow",
-    "members": {
-      "aria": "Teammitglieder",
-      "name": "Name",
-      "email": "E-Mail",
-      "manager": "Manager",
-      "managerMark": "Manager",
-      "empty": "Keine Mitglieder"
-    },
     "forms": {
       "aria": "Routing-Formulare des Teams",
       "empty": "Keine Routing-Formulare",
@@ -135,62 +127,9 @@
   "newType": {
     "hostsLater": "{description}. Die Gastgeber wählen Sie nach dem Speichern."
   },
-  "members": {
-    "aria": "Mitglieder",
-    "member": "Mitglied",
-    "role": "Rolle",
-    "today": "Heute",
-    "thisWeek": "Diese Woche",
-    "you": "(Sie)",
-    "todayCount": "{count} heute",
-    "weekCount": "{count} diese Woche",
-    "makeRole": "Zu {role, select, owner {Inhaber} admin {Administrator} other {Mitglied}} machen",
-    "leaveTeam": "Team verlassen",
-    "removeFromTeam": "Aus dem Team entfernen",
-    "pendingInvitations": "Ausstehende Einladungen",
-    "pendingUntil": "ausstehend bis {date}",
-    "invitationFor": "Einladung für {email}",
-    "cancelInvitation": "Einladung zurückziehen",
-    "leaveTitle": "Dieses Team verlassen?",
-    "removeTitle": "{name} entfernen?",
-    "removeBodySelf": "Ihre künftigen Team-Buchungen werden nach Ihrer Wahl an andere Gastgeber übergeben oder abgesagt.",
-    "removeBodyOther": "Die künftigen Team-Buchungen dieses Mitglieds werden nach Ihrer Wahl an andere Gastgeber übergeben oder abgesagt.",
-    "futureBookings": "Künftige Team-Buchungen",
-    "reassign": "Anderen Gastgebern zuweisen",
-    "cancelThem": "Absagen",
-    "cancel": "Abbrechen",
-    "remove": "Entfernen",
-    "failed": "Das hat nicht geklappt. Versuchen Sie es erneut."
-  },
-  "invite": {
-    "title": "Einladen",
-    "email": "E-Mail",
-    "role": "Rolle",
-    "send": "Einladung senden"
-  },
   "menu": {
     "embed": "Einbettung",
-    "copyPublicLink": "Öffentlichen Link kopieren",
-    "leaveTeam": "Team verlassen",
-    "leaveTitle": "{teamName} verlassen?",
-    "leaveBody": "Ihre künftigen Team-Buchungen werden den übrigen Gastgebern zugewiesen. Sie können später wieder eingeladen werden.",
-    "cancel": "Abbrechen"
-  },
-  "invitations": {
-    "title": "Einladung",
-    "heading": "Einladungen",
-    "accept": "Annehmen",
-    "decline": "Ablehnen",
-    "review": "Ansehen",
-    "invitedYouToJoin": "<strong>{inviter}</strong> hat Sie eingeladen, <strong>{team}</strong> {asRole} beizutreten.",
-    "youAreInvitedToJoin": "Sie sind eingeladen, <strong>{team}</strong> {asRole} beizutreten.",
-    "rowInvited": "{inviter} hat Sie {asRole} eingeladen",
-    "rowYoureInvited": "Sie sind {asRole} eingeladen",
-    "team": "Team",
-    "role": "Rolle",
-    "openUntil": "Offen bis",
-    "menuLabel": "Einladung zu {team}",
-    "declineFailed": "Die Einladung konnte nicht abgelehnt werden."
+    "copyPublicLink": "Öffentlichen Link kopieren"
   },
   "hosts": {
     "title": "Gastgeber",
