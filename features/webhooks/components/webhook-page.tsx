@@ -42,8 +42,8 @@ import {
   rollSecretAction,
   saveWebhookAction,
   type WebhookActionState,
-} from "./admin-actions";
-import type { WebhookScopeChoices } from "./admin-calls";
+} from "../server/actions";
+import type { WebhookScopeChoices } from "../server/service";
 import {
   ALL,
   DEFAULT_TRIGGERS,
@@ -212,6 +212,8 @@ function ScopeFields({
   error?: string;
 }) {
   const t = useTranslations("integrations.webhook");
+  /** A kind with targets shows the error under its target (missing, or gone); otherwise under the kind. */
+  const onTargetField = kind !== "" && kind !== "organization";
   const options =
     kind === "team"
       ? choices.teams.map((x) => ({ value: x.id, label: x.name }))
@@ -227,11 +229,11 @@ function ScopeFields({
           : [];
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">
-      <ConfigField name="scope-kind" label={t("scopeLabel")} error={kind ? undefined : error}>
+      <ConfigField name="scope-kind" label={t("scopeLabel")} error={onTargetField ? undefined : error}>
         <Select value={kind} onValueChange={(v) => onKind(v as WebhookScopeKind)}>
           <SelectTrigger
             id="scope-kind"
-            aria-invalid={error && !kind ? true : undefined}
+            aria-invalid={error && !onTargetField ? true : undefined}
             className={cn(CONFIG_FIELD_CLASS, "data-[size=default]:h-8 max-medium:data-[size=default]:h-10")}
           >
             <SelectValue placeholder={t("scopePlaceholder")} />
@@ -246,7 +248,7 @@ function ScopeFields({
         </Select>
       </ConfigField>
       {kind && kind !== "organization" && (
-        <ConfigField name="scope-target" label={t(`targetLabel.${kind}`)} error={target ? undefined : error}>
+        <ConfigField name="scope-target" label={t(`targetLabel.${kind}`)} error={error}>
           <Combobox
             key={kind}
             id="scope-target"
@@ -257,7 +259,7 @@ function ScopeFields({
             searchPlaceholder={t("searchPlaceholder")}
             emptyText={t("noMatch")}
             className={CONFIG_FIELD_CLASS}
-            aria-invalid={error && !target ? true : undefined}
+            aria-invalid={error ? true : undefined}
           />
         </ConfigField>
       )}
@@ -417,6 +419,8 @@ export function WebhookPage({
   const [target, setTarget] = useState(hook ? (scopeId(hook.scope) ?? "") : "");
   const [rows, setRows] = useState<FilterRow[]>(() => rowsFromTriggers(hook ? hook.triggers : DEFAULT_TRIGGERS));
   const [active, setActive] = useState(hook ? hook.active : true);
+  /** The scope last sent: its error (none picked, or no longer there) shows until another is picked. */
+  const [sentToken, setSentToken] = useState<string | null>(null);
 
   const triggers = triggersFromRows(rows);
   const scope = targetFromFields(kind, target);
@@ -466,7 +470,10 @@ export function WebhookPage({
           id="webhook-form"
           action={submit}
           noValidate
-          onSubmit={(e) => (saving || !valid || !dirty) && e.preventDefault()}
+          onSubmit={(e) => {
+            if (saving || !valid || !dirty) e.preventDefault();
+            else setSentToken(token);
+          }}
           className="flex min-w-0 flex-col gap-8"
         >
           {triggers.map((tr) => (
@@ -506,7 +513,7 @@ export function WebhookPage({
                 setTarget("");
               }}
               onTarget={setTarget}
-              error={serverText(errors.scope)}
+              error={sentToken === token ? serverText(errors.scope) : undefined}
             />
           </ConfigSection>
           <ConfigSection id="filters-heading" title={w("filtersTitle")} description={w("filtersDescription")}>
@@ -536,7 +543,11 @@ export function WebhookPage({
               </div>
             </SwitchList>
           </ConfigSection>
-          <Note state={state} success={hook ? w("saved") : undefined} />
+          {/* A scope that is gone is said once, under the Scope field. */}
+          <Note
+            state={state.message && state.message === errors.scope ? idle : state}
+            success={hook ? w("saved") : undefined}
+          />
         </form>
       )}
       {!created && (

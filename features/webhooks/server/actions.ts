@@ -64,7 +64,6 @@ async function actor(): Promise<TeamActor> {
 
 function revalidate(): void {
   revalidatePath("/admin/integrations", "layout");
-  revalidatePath("/settings/webhooks");
 }
 
 const formSchema = z.object({ url: z.string().trim().url("Enter a valid URL").max(2048), triggers: triggersSchema });
@@ -105,19 +104,6 @@ export async function saveWebhookAction(id: string | null, _prev: WebhookActionS
   }
   revalidate();
   return { status: "success", message: "Saved." };
-}
-
-/**
- * Create from a form without a scope field (the old settings page): the event type it names, or
- * else the signed-in admin's own bookings.
- */
-export async function createWebhookAction(prev: WebhookActionState, formData: FormData): Promise<WebhookActionState> {
-  const user = await requireUser();
-  if (!formData.get("scope")) {
-    const eventTypeId = String(formData.get("eventTypeId") ?? "");
-    formData.set("scope", eventTypeId ? `event-type:${eventTypeId}` : `person:${user.id}`);
-  }
-  return saveWebhookAction(null, prev, formData);
 }
 
 export async function setWebhookOptionsAction(id: string, _prev: WebhookActionState, formData: FormData): Promise<WebhookActionState> {

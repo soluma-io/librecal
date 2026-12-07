@@ -19,13 +19,13 @@
       "organization": "Organisation",
       "team": "Teams",
       "person": "Personen",
-      "eventType": "Ereignistypen"
+      "eventType": "Terminarten"
     },
     "scope": {
       "organization": "Organisation",
       "team": "Team „{name}“",
       "person": "Buchungen von {name}",
-      "eventType": "Ereignistyp {title}"
+      "eventType": "Terminart {title}"
     },
     "tableLabel": "Webhooks",
     "columns": {
@@ -66,17 +66,17 @@
       "organization": "Jede Buchung auf diesem Server",
       "team": "Die Buchungen eines Teams",
       "person": "Die Buchungen einer Person",
-      "eventType": "Die Buchungen eines Ereignistyps"
+      "eventType": "Die Buchungen einer Terminart"
     },
     "targetLabel": {
       "team": "Team",
       "person": "Person",
-      "eventType": "Ereignistyp"
+      "eventType": "Terminart"
     },
     "targetPlaceholder": {
       "team": "Team wählen",
       "person": "Person wählen",
-      "eventType": "Ereignistyp wählen"
+      "eventType": "Terminart wählen"
     },
     "eventTypeOption": "{title} (von {owner})",
     "eventTypeTeamOption": "{title} (Team „{team}“)",
@@ -190,8 +190,5 @@
     "copy": "Kopieren",
     "copied": "Kopiert",
     "once": "Wird einmal angezeigt. Kopieren Sie es jetzt: Es kann nicht noch einmal angezeigt werden."
-  },
-  "server": {
-    "chooseScope": "Wählen Sie einen Bereich."
   }
 }

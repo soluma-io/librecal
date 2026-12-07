@@ -11,7 +11,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/admin/integrations/webhooks/new",
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("./admin-actions", () => ({
+vi.mock("../server/actions", () => ({
   saveWebhookAction: vi.fn(),
   deleteWebhookAction: vi.fn(),
   rollSecretAction: vi.fn(),

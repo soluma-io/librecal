@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useTransition } from "react";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { redeliverAction } from "./admin-actions";
+import { redeliverAction } from "../server/actions";
 
 /** A finally failed delivery's ⋮ item: puts it back in the queue. */
 export function RetryDelivery({ deliveryId }: { deliveryId: string }) {

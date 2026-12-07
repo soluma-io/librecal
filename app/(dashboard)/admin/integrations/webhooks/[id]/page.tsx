@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { getDb } from "@/db/client";
 import { viewerPrefs } from "@/features/apps/components/viewer-time";
 import { sessionActor } from "@/features/teams/server/actor";
-import { adminGetWebhook, adminListDeliveries, webhookScopeChoices } from "@/features/webhooks/components/admin-calls";
+import { adminGetWebhook, adminListDeliveries, webhookScopeChoices } from "@/features/webhooks/server/service";
 import { WebhookDeliveries } from "@/features/webhooks/components/webhook-deliveries";
 import { WebhookPage } from "@/features/webhooks/components/webhook-page";
 import { requireAdmin } from "@/lib/auth/session";

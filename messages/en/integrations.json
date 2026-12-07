@@ -190,8 +190,5 @@
     "copy": "Copy",
     "copied": "Copied",
     "once": "Shown once. Copy it now: it cannot be shown again."
-  },
-  "server": {
-    "chooseScope": "Choose a scope."
   }
 }

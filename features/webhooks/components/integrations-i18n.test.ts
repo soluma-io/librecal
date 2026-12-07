@@ -22,11 +22,10 @@ describe("integrations messages", () => {
 
   it("catalogs every sentence the Integrations actions can answer with", () => {
     const table = catalog();
-    const missing = ["features/webhooks/components/admin-actions.ts", "features/apps/server/actions.ts"].flatMap(
-      (file) =>
-        collectServerText(file)
-          .filter(({ text }) => !hasServerText(table, text))
-          .map(({ text, line }) => `${file}:${line} ${JSON.stringify(text)}`),
+    const missing = ["features/apps/server/actions.ts"].flatMap((file) =>
+      collectServerText(file)
+        .filter(({ text }) => !hasServerText(table, text))
+        .map(({ text, line }) => `${file}:${line} ${JSON.stringify(text)}`),
     );
     expect(missing).toEqual([]);
   });

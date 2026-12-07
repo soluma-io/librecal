@@ -6,7 +6,7 @@ import { ConfigSection } from "@/components/config-page";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { type DeliveryFacts, timeAgo, webhookHealth } from "../overview";
-import type { WebhookSummary } from "./admin-calls";
+import type { WebhookScopeChoices, WebhookSummary } from "../server/service";
 import { ScopeFilter, type ScopeFilterOption } from "./scope-filter";
 import {
   countByKind,
@@ -40,12 +40,15 @@ export async function WebhooksTab({
   hooks,
   latest,
   filter,
+  choices,
   query,
   now,
 }: {
   hooks: readonly WebhookSummary[];
   latest: Readonly<Record<string, DeliveryFacts[]>>;
   filter: Filter | null;
+  /** Names a filter's one target when no webhook has it. */
+  choices?: WebhookScopeChoices;
   query?: string;
   now: number;
 }) {
@@ -94,6 +97,7 @@ export async function WebhooksTab({
               hooks.map((h) => h.scope),
               scopeT,
               kinds,
+              choices,
             ),
             count: shown.length,
             href: withQuery(filter),

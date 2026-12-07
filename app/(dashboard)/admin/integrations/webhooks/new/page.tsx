@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { sessionActor } from "@/features/teams/server/actor";
-import { webhookScopeChoices } from "@/features/webhooks/components/admin-calls";
+import { webhookScopeChoices } from "@/features/webhooks/server/service";
 import { WebhookPage } from "@/features/webhooks/components/webhook-page";
 import { requireAdmin } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
