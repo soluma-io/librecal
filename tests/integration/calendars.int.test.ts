@@ -112,7 +112,9 @@ describe("connecting accounts (INT-006, INT-007)", () => {
   it("stores an encrypted credential, lists calendars and picks defaults", async () => {
     const { credentialId } = await setup();
     const [row] = await db.select().from(credential).where(eq(credential.id, credentialId));
-    expect(row.encryptedPayload).not.toContain("rt"); // tokens never stored in clear
+    // Tokens never stored in clear. Look for the JSON, not a bare "rt": base64 has no quotes, but it can hold "rt" by chance.
+    for (const clear of ['"rt"', '"at"', "refreshToken"]) expect(row.encryptedPayload).not.toContain(clear);
+    expect(row.encryptedPayload).toMatch(/^v1:/);
     const [conn] = await listConnections(db, "h1");
     expect(conn).toMatchObject({ provider: "google", label: "hana@example.com", invalid: false });
     expect(conn.calendars.map((c) => [c.name, c.readOnly, c.checkConflicts, c.isDestination])).toEqual([
