@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { connectAccount } from "@/features/calendars/server/connections";
 import { getIntegrationDeps } from "@/features/calendars/server/runtime";
 import { TWO_FACTOR_SETUP_PATH } from "@/features/account/two-factor-policy";
-import { getSession, twoFactorSetupPending } from "@/lib/auth/session";
+import { IMPERSONATION_PARAM } from "@/lib/auth/impersonation-policy";
+import { getSession, impersonationRefusal, twoFactorSetupPending } from "@/lib/auth/session";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
 import { IntegrationError } from "@/lib/integrations/errors";
@@ -56,6 +57,8 @@ export async function GET(request: Request, ctx: RouteContext<"/api/integrations
   });
   const code = params.get("code");
   if (!check.ok || !code || !session) return done("error=state");
+  // An administrator viewing as the member (ADM-016) connects nothing.
+  if (await impersonationRefusal(session, "/api/integrations/callback")) return done(`${IMPERSONATION_PARAM}=read-only`);
 
   const provider = getProvider(id);
   const oauth = resolveOAuthUrls(provider, env);

@@ -1,0 +1,53 @@
+{
+  "banner": {
+    "title": "You’re signed in as {name} ({mode, select, write {Changes allowed} other {View only}}). Ends at {time}.",
+    "detail": "Signed in by {admin}. Everything you do is recorded.",
+    "refusedReadOnly": "You’re viewing as {name}; changes are off.",
+    "refusedAccount": "Signed in as {name}, you can’t change how they sign in.",
+    "stop": "Stop",
+    "stopping": "Stopping…"
+  },
+  "start": {
+    "button": "Sign in as {name}",
+    "title": "Sign in as {name}",
+    "description": "You see Meetpad as {name} does, for up to an hour. They allowed this in their settings and can see each time you do it.",
+    "modeLabel": "Access",
+    "modeRead": "View only",
+    "modeWrite": "Allow changes",
+    "modeHintRead": "{name} allows viewing only.",
+    "modeHintWrite": "Changes are recorded in the audit log. Passwords, two-factor sign-in and sessions stay off limits.",
+    "reasonLabel": "Reason",
+    "reasonHint": "Recorded in the audit log and shown to {name}.",
+    "cancel": "Cancel",
+    "submitting": "Signing in…"
+  },
+  "consent": {
+    "title": "Let admins sign in as you to help",
+    "description": "An administrator can see Meetpad as you do to help with a problem. Each time is recorded and listed below. They can never change your password, two-factor sign-in or sessions.",
+    "label": "Admin access",
+    "none": "Off",
+    "read": "View only",
+    "write": "View and make changes",
+    "historyTitle": "Recent admin sign-ins",
+    "historyDescription": "When an administrator signed in as you, how, and why.",
+    "historyEmpty": "No administrator has signed in as you.",
+    "historyEntry": "{admin}, {mode, select, write {changes allowed} other {view only}}",
+    "historyReason": "Reason: {reason}"
+  },
+  "server": {
+    "choose": "Choose whether admins may sign in as you.",
+    "saved": "Saved.",
+    "notAdmin": "Only instance administrators can sign in as a member.",
+    "twoFactorFirst": "Set up two-factor sign-in first.",
+    "noSuchAccount": "This account no longer exists.",
+    "notSelf": "You can't sign in as yourself.",
+    "notAdmins": "Administrators can't be signed in as.",
+    "disabled": "This account is disabled.",
+    "noConsent": "This member hasn't allowed administrators to sign in as them.",
+    "viewOnly": "This member allows viewing only.",
+    "giveReason": "Say why you need to sign in as them.",
+    "reasonTooLong": "Keep the reason under 500 characters.",
+    "fixFields": "Please fix the highlighted fields.",
+    "failed": "That didn't work. Please try again."
+  }
+}

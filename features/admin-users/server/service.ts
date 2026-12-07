@@ -41,6 +41,8 @@ export async function listUsers(db: Database, filter: UserFilter): Promise<{ row
   const lastSeen = db
     .select({ userId: session.userId, lastSeenAt: max(session.updatedAt).as("last_seen_at") })
     .from(session)
+    // An admin signed in as the member (ADM-016) is not the member being active.
+    .where(isNull(session.impersonatedBy))
     .groupBy(session.userId)
     .as("last_seen");
   const condition = where(filter);
@@ -69,7 +71,7 @@ export async function listUsers(db: Database, filter: UserFilter): Promise<{ row
 }
 
 /** One account's page (ADM-009): what the list shows, plus its picture and two-factor state. */
-export type AdminUserDetail = AdminUserRow & { image: string | null; twoFactorEnabled: boolean };
+export type AdminUserDetail = AdminUserRow & { image: string | null; twoFactorEnabled: boolean; impersonationConsent: "none" | "read" | "write" };
 
 export async function getAdminUser(db: Database, id: string): Promise<AdminUserDetail | null> {
   const [[row], [seen]] = await Promise.all([
@@ -85,10 +87,11 @@ export async function getAdminUser(db: Database, id: string): Promise<AdminUserD
         createdAt: user.createdAt,
         image: user.image,
         twoFactorEnabled: user.twoFactorEnabled,
+        impersonationConsent: user.impersonationConsent,
       })
       .from(user)
       .where(eq(user.id, id)),
-    db.select({ lastSeenAt: max(session.updatedAt) }).from(session).where(eq(session.userId, id)),
+    db.select({ lastSeenAt: max(session.updatedAt) }).from(session).where(and(eq(session.userId, id), isNull(session.impersonatedBy))),
   ]);
   return row ? { ...row, lastSeenAt: seen?.lastSeenAt ?? null } : null;
 }

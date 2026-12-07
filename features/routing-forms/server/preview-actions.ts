@@ -12,7 +12,7 @@ export type PreviewState = ActionState & { preview?: RoutingPreview };
 
 /** The builder's "Test Preview": routes sample answers without storing anything. */
 export async function previewRoutingAction(formId: string, answers: unknown): Promise<PreviewState> {
-  const user = await requireUser();
+  const user = await requireUser({ access: "read" });
   try {
     const preview = await previewRouting(getDb(), sessionActor(user), formId, answers);
     return { status: "success", preview };
