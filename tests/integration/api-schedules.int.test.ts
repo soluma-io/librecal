@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { booking, eventType, outOfOffice, webhookDelivery } from "@/db/schema";
+import { booking, eventType, membership, outOfOffice, webhookDelivery } from "@/db/schema";
 import { createBooking } from "@/features/bookings/server/service";
 import { resolveBookingTarget } from "@/features/bookings/server/targets";
 import { createEventType } from "@/features/event-types/server/service";
@@ -8,7 +8,7 @@ import { createWebhook } from "@/features/webhooks/server/service";
 import { resetApiRates } from "@/lib/api/auth";
 import { createCipher } from "@/lib/crypto/encryption";
 import { testDatabase } from "./helpers";
-import { apiAuth, type ApiAuth, booker, form, MON, NOW, world } from "./team-fixtures";
+import { adminActor, apiAuth, type ApiAuth, booker, form, manager, MON, NOW, world } from "./team-fixtures";
 
 /** Schedules, out-of-office entries and booking limits through the REST API (API-009). */
 
@@ -47,8 +47,10 @@ const json = async (res: Response) => (await res.json()) as { data: any; error: 
 
 const week = (weekday: number, start = "09:00", end = "17:00") => ({ weekday, start, end });
 
+let teamId = "";
+
 beforeEach(async () => {
-  await world(db);
+  teamId = await world(db);
   resetApiRates();
   queued.jobs.length = 0;
   // The OOO list hides entries that have ended, relative to the clock.
@@ -121,6 +123,8 @@ describe("out of office (API-009)", () => {
   const entry = (patch: Record<string, unknown> = {}) => ({ startDate: "2026-10-05", endDate: "2026-10-06", reason: "vacation", ...patch });
 
   it("creates an entry that forwards to bob and queues an OOO_CREATED delivery; an overlap is 409", async () => {
+    // Forwarding goes to someone who shares a team.
+    await db.insert(membership).values({ teamId, userId: "ada", role: "member" });
     await createWebhook(db, cipher, "ada", { url: "https://hooks.example.com/x", eventTypeId: null, triggers: ["OOO_CREATED"] });
     const key = await apiAuth(db, "ada", ["schedules:read", "schedules:write"]);
     const res = await oooList.POST(req(key, "POST", "/api/v1/ooo", entry({ forwardToUserId: "bob", notes: "Back soon" })));
@@ -145,7 +149,8 @@ describe("out of office (API-009)", () => {
     expect(await db.select().from(outOfOffice)).toHaveLength(0);
   });
 
-  it("lets admin bob create for member cy and list cy's entries; cy cannot touch bob's", async () => {
+  it("lets bob, who manages cy's team, create for cy and list cy's entries; cy cannot touch bob's", async () => {
+    await manager(db, teamId, "bob");
     const bob = await apiAuth(db, "bob", ["schedules:read", "schedules:write"]);
     const cy = await apiAuth(db, "cy", ["schedules:read", "schedules:write"]);
     const res = await oooList.POST(req(bob, "POST", "/api/v1/ooo", { ...entry(), subjectId: "cy" }));
@@ -162,6 +167,15 @@ describe("out of office (API-009)", () => {
 
     const [row] = await db.select().from(outOfOffice);
     expect((await oooOne.DELETE(req(cy, "DELETE", `/api/v1/ooo/${row.id}`), idCtx(row.id))).status).toBe(200);
+  });
+
+  it("gives an admin no out of office for someone else: in cy's team but not its manager, 403", async () => {
+    await adminActor(db, "ada");
+    await db.insert(membership).values({ teamId, userId: "ada", role: "member" });
+    const ada = await apiAuth(db, "ada", ["schedules:read", "schedules:write"]);
+    expect((await oooList.POST(req(ada, "POST", "/api/v1/ooo", { ...entry(), subjectId: "cy" }))).status).toBe(403);
+    expect((await oooList.GET(req(ada, "GET", "/api/v1/ooo?subjectId=cy"))).status).toBe(403);
+    expect(await db.select().from(outOfOffice)).toHaveLength(0);
   });
 
   it("filters the list by from and to", async () => {

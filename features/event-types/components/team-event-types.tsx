@@ -6,13 +6,7 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { RowMenu } from "@/components/overflow-menu";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
 import { minutesText } from "@/features/dashboard/overview";
 import { toggleTeamEventTypeAction } from "@/features/teams/server/actions";
@@ -118,35 +112,5 @@ export function TeamEventTypeRow({
         )}
       </div>
     </li>
-  );
-}
-
-/** "Owner: …" in the view row: me, or one of my teams (the choice lives in `?owner=`). */
-export function OwnerFilter({
-  current,
-  options,
-}: {
-  current: string | null;
-  options: { value: string | null; label: string; href: string }[];
-}) {
-  const t = useTranslations("eventTypes.list");
-  const selected = options.find((o) => o.value === current) ?? options[0];
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="bar" className="shrink-0 font-normal text-muted-foreground">
-          {t("ownerFilter", { label: selected.label })}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-44">
-        {options.map((o) => (
-          <DropdownMenuItem key={o.value ?? ""} asChild>
-            <Link href={o.href} scroll={false}>
-              {o.label}
-            </Link>
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

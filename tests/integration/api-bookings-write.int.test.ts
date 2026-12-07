@@ -4,10 +4,9 @@ import { apiIdempotency, attendee, booking } from "@/db/schema";
 import { holdSlot } from "@/features/bookings/server/service";
 import { createEventType, findPublicEventType, findPublicHost } from "@/features/event-types/server/service";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
-import { listMyTeams } from "@/features/teams/server/service";
 import { resetApiRates } from "@/lib/api/auth";
 import { testDatabase } from "./helpers";
-import { apiAuth, type ApiAuth, booker, form, MON, NOW, world } from "./team-fixtures";
+import { adminActor, apiAuth, type ApiAuth, booker, form, manager, MON, NOW, world } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** The person acting, as a signed-in session would carry them. */
@@ -71,10 +70,11 @@ async function personal(slug: string, patch: Record<string, unknown> = {}) {
   return ids[slug];
 }
 
+let teamId = "";
+
 async function teamType(slug: string, hostId: string) {
-  const teamId = (await listMyTeams(db, "ada"))[0].id;
-  const et = await createTeamEventType(db, who("ada"), teamId, "round_robin", form({ slug, title: slug }));
-  await setHosts(db, who("ada"), teamId, et, {
+  const et = await createTeamEventType(db, who("bob"), teamId, "round_robin", form({ slug, title: slug }));
+  await setHosts(db, who("bob"), teamId, et, {
     hosts: [{ userId: hostId, isFixed: false, weight: 100, priority: 2 }],
     roundRobinWindowDays: 30,
   });
@@ -86,7 +86,9 @@ const bookingCount = async () => (await db.select().from(booking)).length;
 
 describe("POST /api/v1/bookings and /reschedule (API-009, API-011)", () => {
   beforeEach(async () => {
-    await world(db);
+    teamId = await world(db);
+    // bob manages the team; cy and dee are members; ada and eve are not in it.
+    await manager(db, teamId, "bob");
     resetApiRates();
     queued.jobs.length = 0;
     counter = 0;
@@ -160,6 +162,10 @@ describe("POST /api/v1/bookings and /reschedule (API-009, API-011)", () => {
     expect((await post(await apiAuth(db, "cy", ["bookings:create"]), team(ids.elsewhere, "10:00"))).status).toBe(404);
     expect((await post(await apiAuth(db, "bob", ["bookings:create"]), team(ids.elsewhere, "10:00"))).status).toBe(201);
     expect((await post(await apiAuth(db, "eve", ["bookings:create"]), team(ids.demo, "11:00"))).status).toBe(404);
+    // A member of the team who does not host it, and an admin acting through an app, get nothing.
+    expect((await post(await apiAuth(db, "dee", ["bookings:create"]), team(ids.demo, "12:00"))).status).toBe(404);
+    await adminActor(db, "eve");
+    expect((await post(await apiAuth(db, "eve", ["bookings:create"]), team(ids.demo, "13:00"))).status).toBe(404);
   });
 
   it("books a link-only event type without a link, and refuses a blocked domain or an unoffered duration", async () => {
