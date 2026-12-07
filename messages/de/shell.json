@@ -11,20 +11,15 @@
     "default": "Standard",
     "troubleshooter": "Fehlersuche",
     "teams": "Teams",
-    "invitations": "Einladungen",
     "routingForms": "Routing-Formulare",
     "integrations": "Integrationen",
     "calendars": "Kalender",
-    "webhooks": "Webhooks",
-    "connectedApps": "Verbundene Apps",
     "administration": "Verwaltung",
     "users": "Benutzer",
     "branding": "Branding",
     "calendarNeedsAttention": "Ein Kalender benötigt Aufmerksamkeit",
     "countBookings": "Buchungen",
-    "countAwaitingConfirmation": "warten auf Bestätigung",
-    "countWaiting": "wartend",
-    "countResponses": "Antworten"
+    "countAwaitingConfirmation": "warten auf Bestätigung"
   },
   "chrome": {
     "main": "Hauptmenü",
