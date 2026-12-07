@@ -1,6 +1,6 @@
 "use client";
 
-import { Info, Lock, Trash2 } from "lucide-react";
+import { Info, Lock, Trash2, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState, useTransition } from "react";
@@ -31,6 +31,7 @@ import { useServerText } from "@/lib/i18n/server-text-client";
 import { useAutosave } from "@/lib/use-autosave";
 import { deleteUserAction, setUserDisabledAction, setUserRoleAction } from "../server/actions";
 import { ResetTwoFactor } from "./reset-two-factor";
+import { type UserTeam, UserTeamsTab } from "./user-teams-tab";
 
 /** What the page shows of one account; dates are already written out by the server, in the page's language. */
 export type UserPageData = {
@@ -39,7 +40,7 @@ export type UserPageData = {
   joined: string; lastActive: string | null;
 };
 
-type UserTab = "infos" | "security";
+type UserTab = "infos" | "security" | "teams";
 /** 28 high; on a phone each takes the row, 44 high (the board's UserPhone). */
 const ACTION_BUTTON = "h-7 font-normal max-medium:h-11 max-medium:w-full";
 
@@ -141,17 +142,19 @@ function AdminActions({ user }: { user: UserPageData }) {
 }
 
 /**
- * One account's page (rule 14): Administration / Users / <name>, the name centred, tabs Infos and
- * Security. Infos: picture, name and username, email (read only, as they are the account's own),
- * the role (saved on change), then the admin actions, Delete last and red. Security: two-factor
- * and sign-in activity. Your own account shows no role control and no actions: another
- * administrator changes those, so nobody locks themselves out.
+ * One account's page (rule 14): Administration / Users / <name>, the name centred, tabs Infos,
+ * Security and Teams. Infos: picture, name and username, email (read only, as they are the
+ * account's own), the role, Admin or Member (saved on change), then the admin actions, Delete last
+ * and red. Security: two-factor and sign-in activity. Teams: the teams they are in, the ones they
+ * manage marked, each opening the team. Your own account shows no role control and no actions:
+ * another admin changes those, so nobody locks themselves out.
  */
-export function UserPage({ user, self }: { user: UserPageData; self: boolean }) {
+export function UserPage({ user, teams, self }: { user: UserPageData; teams: readonly UserTeam[]; self: boolean }) {
   const t = useTranslations("admin");
   const tabs: ConfigTab<UserTab>[] = [
     { id: "infos", label: t("user.tabs.infos"), icon: Info },
     { id: "security", label: t("user.tabs.security"), icon: Lock },
+    { id: "teams", label: t("user.tabs.teams"), icon: Users },
   ];
   const tab = useConfigTab(tabs);
   const roleName = (role: "user" | "admin") => t("users.roleName", { role });
@@ -196,7 +199,7 @@ export function UserPage({ user, self }: { user: UserPageData; self: boolean }) 
             {!self && <AdminActions user={user} />}
           </ConfigSection>
         </>
-      ) : (
+      ) : tab === "security" ? (
         <>
           <ConfigSection
             id="two-factor-heading"
@@ -207,6 +210,8 @@ export function UserPage({ user, self }: { user: UserPageData; self: boolean }) 
           </ConfigSection>
           <ConfigSection id="sessions-heading" title={t("user.sessionsTitle")} description={t("user.sessionsDescription", { lastActive: user.lastActive ?? t("user.never"), joined: user.joined })} />
         </>
+      ) : (
+        <UserTeamsTab name={user.name} teams={teams} />
       )}
     </ConfigPage>
   );

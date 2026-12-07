@@ -1,6 +1,6 @@
 import { and, count, desc, eq, gte, ilike, isNotNull, isNull, max, or, type SQL } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
-import { session, user } from "@/db/schema";
+import { membership, session, team, user } from "@/db/schema";
 import { ADMIN_ROLE_LOCK } from "@/lib/auth/admin";
 import { type AdminActionDecision, type AdminUserAction, checkAdminAction, type UserRole } from "@/lib/auth/policy";
 
@@ -91,6 +91,19 @@ export async function getAdminUser(db: Database, id: string): Promise<AdminUserD
     db.select({ lastSeenAt: max(session.updatedAt) }).from(session).where(eq(session.userId, id)),
   ]);
   return row ? { ...row, lastSeenAt: seen?.lastSeenAt ?? null } : null;
+}
+
+/** One team a person is in, for the Teams tab of their page; `isManager` is the membership's manager mark. */
+export type AdminUserTeam = { id: string; name: string; isManager: boolean };
+
+/** The teams a person is in, by name, each with whether they manage it. */
+export function listUserTeams(db: Database, userId: string): Promise<AdminUserTeam[]> {
+  return db
+    .select({ id: team.id, name: team.name, isManager: membership.isManager })
+    .from(membership)
+    .innerJoin(team, eq(team.id, membership.teamId))
+    .where(eq(membership.userId, userId))
+    .orderBy(team.name, team.id);
 }
 
 /** Accounts made since `from`: the sign-ups count on Users > Sign-ups. */
