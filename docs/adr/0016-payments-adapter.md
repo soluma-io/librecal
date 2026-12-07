@@ -135,7 +135,7 @@ outlive the hold.
 - We track Stripe's API ourselves instead of getting typed updates from an SDK. Reading only
   stable fields and the contract tests keep that small, but a Stripe change can still need a fix.
 - A hold blocks the slot for up to `PAYMENT_HOLD_MINUTES` even when the booker abandons the
-  checkout at once.
+  checkout at once (unless they cancel from the booking page).
 - In a rare race a booker pays just as the hold ends and the slot is released; that payment is
   refunded in full instead of confirming a booking whose time may be gone.
 

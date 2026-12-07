@@ -160,8 +160,9 @@ sheet and on the booker's booking page.
 checkout page until the payment is confirmed. It already holds its time, so nobody else can book
 it. If the booker closes the checkout page or comes back without paying, their booking page says
 **Complete your payment**, marked **Awaiting payment**, with the time it is held until and a
-**Pay now** link back to the checkout. A booking awaiting payment can't be rescheduled. When the hold ends (15
-minutes unless the server's administrator set another time) the booking is released: the time is
+**Pay now** link back to the checkout; they can also cancel it there, but not reschedule it.
+When the hold ends (15 minutes unless the server's administrator set another time) the booking is
+released: the time is
 free again, it shows as cancelled by the system, and the booker's page says **Payment not
 completed** and that they can book again. Nobody gets an email about it, because nothing was
 confirmed. If the money still arrives after that, it is refunded in
