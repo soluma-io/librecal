@@ -36,6 +36,8 @@ const cipher = createCipher({ current: Buffer.alloc(32, 7).toString("base64") })
 
 let signedIn = { id: "ada", role: "admin" as "admin" | "user" };
 vi.mock("@/db/client", async (orig) => ({ ...(await orig<typeof import("@/db/client")>()), getDb: () => db }));
+// These suites are not about the audit log (see audit-*.int.test.ts): the actions' audit source is the bare actor.
+vi.mock("@/features/audit/server/request", () => ({ requestAuditSource: async (u: { id: string }) => ({ actor: { id: u.id } }) }));
 vi.mock("@/lib/auth/session", () => ({ requireUser: async () => signedIn }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/env", () => ({ getEnv: () => ({ APP_URL: "https://cal.test", WEBHOOK_ALLOW_PRIVATE: true }) }));

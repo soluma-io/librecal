@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { outOfOffice, user } from "@/db/schema";
 import { type ApiResult, bad, good, invalid } from "@/features/api/server/event-types";
+import type { AuditSource } from "@/features/audit/server/source";
 import { oooFormSchema } from "@/features/out-of-office/schemas";
 import { createOoo, deleteOoo, listOoo, OooError, type OutOfOfficeView, updateOoo } from "@/features/out-of-office/server/service";
 import { formatDate, localDateOf } from "@/lib/availability/tz";
@@ -67,6 +68,9 @@ export async function listApiOoo(db: Database, userId: string, query: OooQuery =
   }
 }
 
+/** Every API caller is an installed app acting for the person (API-013): the audit log says so. */
+const viaApp = (actorId: string): AuditSource => ({ actor: { id: actorId }, viaApp: true });
+
 async function viewOf(db: Database, actorId: string, subjectId: string, id: string): Promise<OooView> {
   // `now` of 0 lists past entries too, and the listing runs the service's access check.
   const entry = (await listOoo(db, actorId, subjectId, 0)).find((e) => e.id === id);
@@ -79,7 +83,7 @@ export async function createApiOoo(db: Database, actorId: string, subjectId: str
   if (!parsed.success) return invalid(parsed.error);
   const subject = subjectId ?? actorId;
   try {
-    const id = await createOoo(db, actorId, subject, parsed.data);
+    const id = await createOoo(db, actorId, subject, parsed.data, {}, viaApp(actorId));
     return good(await viewOf(db, actorId, subject, id));
   } catch (error) {
     return oooFailure(error);
@@ -96,7 +100,7 @@ export async function patchApiOoo(db: Database, actorId: string, id: string, bod
     const { startDate, endDate, reason, notes, forwardToUserId } = current;
     const parsed = oooFormSchema.safeParse({ startDate, endDate, reason, notes, forwardToUserId, ...body });
     if (!parsed.success) return invalid(parsed.error);
-    await updateOoo(db, actorId, id, parsed.data);
+    await updateOoo(db, actorId, id, parsed.data, viaApp(actorId));
     return good(await viewOf(db, actorId, current.userId, id));
   } catch (error) {
     return oooFailure(error);
@@ -106,7 +110,7 @@ export async function patchApiOoo(db: Database, actorId: string, id: string, bod
 export async function deleteApiOoo(db: Database, actorId: string, id: string): Promise<ApiResult<null>> {
   if (!id || id.length > 64) return bad("not_found", NO_ENTRY);
   try {
-    await deleteOoo(db, actorId, id);
+    await deleteOoo(db, actorId, id, viaApp(actorId));
     return good(null);
   } catch (error) {
     return oooFailure(error);

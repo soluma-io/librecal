@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db/client";
+import { requestAuditSource } from "@/features/audit/server/request";
 import { type ActionState, fieldErrors } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
 import { oooFormSchema } from "../schemas";
@@ -45,7 +46,8 @@ export async function createOooAction(_prev: ActionState, formData: FormData): P
   const parsed = readForm(formData);
   if (!parsed.success) return { status: "error", message: "Please fix the highlighted fields.", fieldErrors: fieldErrors(parsed.error) };
   const subjectId = text(formData, "subjectId") || actor.id;
-  return run(async () => void (await createOoo(getDb(), actor.id, subjectId, parsed.data)), "Out of office saved.");
+  const source = await requestAuditSource(actor);
+  return run(async () => void (await createOoo(getDb(), actor.id, subjectId, parsed.data, {}, source)), "Out of office saved.");
 }
 
 export async function updateOooAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -54,12 +56,14 @@ export async function updateOooAction(_prev: ActionState, formData: FormData): P
   if (!id) return MESSAGES.NOT_FOUND;
   const parsed = readForm(formData);
   if (!parsed.success) return { status: "error", message: "Please fix the highlighted fields.", fieldErrors: fieldErrors(parsed.error) };
-  return run(() => updateOoo(getDb(), actor.id, id, parsed.data), "Out of office updated.");
+  const source = await requestAuditSource(actor);
+  return run(() => updateOoo(getDb(), actor.id, id, parsed.data, source), "Out of office updated.");
 }
 
 export async function deleteOooAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const actor = await requireUser();
   const id = text(formData, "id");
   if (!id) return MESSAGES.NOT_FOUND;
-  return run(() => deleteOoo(getDb(), actor.id, id), "Out of office removed.");
+  const source = await requestAuditSource(actor);
+  return run(() => deleteOoo(getDb(), actor.id, id, source), "Out of office removed.");
 }

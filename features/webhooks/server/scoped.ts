@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import type { Database } from "@/db/client";
+import type { Database, DbOrTx } from "@/db/client";
 import { eventType, team, user, webhook, webhookDelivery } from "@/db/schema";
 import type { Cipher } from "@/lib/crypto/encryption";
 import { SUBSCRIBABLE_TRIGGERS } from "../payload";
@@ -206,7 +206,7 @@ export async function deleteIn(db: Database, scope: WebhookScope, id: string): P
   if (deleted.length === 0) throw new WebhookError("NOT_FOUND");
 }
 
-export async function rollSecretIn(db: Database, cipher: Cipher, scope: WebhookScope, id: string): Promise<string> {
+export async function rollSecretIn(db: DbOrTx, cipher: Cipher, scope: WebhookScope, id: string): Promise<string> {
   const secret = generateWebhookSecret();
   const updated = await db
     .update(webhook)
