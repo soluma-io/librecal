@@ -1,1 +1,29 @@
-{}
+{
+  "settings": {
+    "appsTitle": "Apps that may act for you",
+    "appsDescription": "An administrator installed these apps. Each can use LibreCal's API as you, with the scopes shown, never with administrator rights. Last used is the last time it acted for you.",
+    "appsTable": "Apps that may act for you",
+    "appsEmpty": "No apps are installed.",
+    "appColumns": {
+      "name": "App",
+      "scopes": "Scopes",
+      "lastUsed": "Last used"
+    },
+    "never": "Never",
+    "webhooksTitle": "Webhooks that receive your bookings",
+    "webhooksDescription": "An administrator set up these webhooks. Each sends the details of your bookings to the server shown when they change.",
+    "webhooksTable": "Webhooks that receive your bookings",
+    "webhooksEmpty": "No webhook receives your bookings.",
+    "webhookColumns": {
+      "scope": "Scope",
+      "host": "Sends to"
+    },
+    "scope": {
+      "organization": "Organization",
+      "person": "Your bookings",
+      "team": "Team {name}",
+      "eventType": "Event type {title}"
+    },
+    "readOnly": "Only an administrator can install, change or remove these. Ask one if something here should not reach your account."
+  }
+}

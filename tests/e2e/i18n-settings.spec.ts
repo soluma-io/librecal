@@ -1,11 +1,12 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { expect, test } from "@playwright/test";
-import { configureProfile, pickOption, signUpVerified } from "./helpers";
+import { configureProfile, execSql, pickOption, queryValue, signUpVerified } from "./helpers";
 import { de, expectNoEnglish } from "./i18n";
 
 test.describe.configure({ timeout: 180_000 });
 
-test("an English host picks Deutsch in Settings and finds settings, calendars, apps and the consent page in German", async ({ page, request }) => {
+test("an English host picks Deutsch in Settings and finds settings, calendars and the apps acting for them in German", async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const email = await signUpVerified(page, "Erika Mustermann", "i18nsettings");
   const username = `tse${Date.now().toString(36)}`;
@@ -89,30 +90,45 @@ test("an English host picks Deutsch in Settings and finds settings, calendars, a
     await new Promise<void>((resolve) => feedServer.close(() => resolve()));
   }
 
-  // Connected apps, empty.
-  await page.goto("/settings/apps");
-  await expect(page).toHaveTitle(new RegExp(de("settings", "meta.connectedApps")));
-  await expect(page.getByText(de("settings", "apps.empty"))).toBeVisible();
-  await expect(page.getByText(de("settings", "apps.footnote"))).toBeVisible();
-  await expectNoEnglish(page, [...namespaces], fixtures);
+  // Settings > Apps: an app an admin installed has acted for this person, and a webhook covers their bookings.
+  const userId = await queryValue<string>('select id from "user" where email = $1', [email]);
+  const appId = randomUUID();
+  const secret = randomBytes(32).toString("base64url");
+  const hookId = randomUUID();
+  const appName = `Planer ${appId.slice(0, 6)}`;
+  await execSql("insert into app (id, name, secret_hash, scopes) values ($1, $2, $3, $4)", [
+    appId,
+    appName,
+    createHash("sha256").update(secret).digest("hex"),
+    ["profile:read", "bookings:read"],
+  ]);
+  await execSql("insert into webhook (id, owner_user_id, url, encrypted_secret, triggers) values ($1, $2, $3, $4, $5)", [
+    hookId,
+    userId,
+    "https://hooks.example.org/librecal/secret-path?token=abc",
+    "sealed",
+    ["BOOKING_CREATED"],
+  ]);
+  try {
+    const me = await request.get("/api/v1/me", { headers: { authorization: `Bearer lc_app_${appId}_${secret}`, "librecal-act-as": email } });
+    expect(me.status()).toBe(200);
 
-  // The consent page an app sends someone to, and the answer.
-  const response = await request.post("/api/v1/connect", { data: { name: "Planer", scopes: ["profile:read", "bookings:read"] } });
-  expect(response.status()).toBe(201);
-  const { data } = (await response.json()) as { data: { login: string } };
-  await page.goto(new URL(data.login).pathname);
-  await expect(page.getByRole("heading", { name: de("settings", "connect.page.title").replace("{app}", "Planer") })).toBeVisible();
-  await expect(page.getByText(de("settings", "connect.page.willBeAble"))).toBeVisible();
-  await expect(page.getByText(de("settings", "scopes.profileRead"))).toBeVisible();
-  await expect(page.getByText(de("settings", "scopes.bookingsRead"))).toBeVisible();
-  await expect(page.getByText(de("settings", "connect.page.warning").replace("{app}", "Planer"))).toBeVisible();
-  await expectNoEnglish(page, [...namespaces], [...fixtures, "Planer"]);
-  await page.getByRole("button", { name: de("settings", "connect.consent.deny") }).click();
-  await expect(page.getByText(de("settings", "connect.consent.denied").replace("{app}", "Planer"))).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("button", { name: de("settings", "connect.consent.close") })).toBeVisible();
-
-  // The same link again: used already.
-  await page.goto(new URL(data.login).pathname);
-  await expect(page.getByText(de("settings", "connect.page.expired"))).toBeVisible();
-  await expect(page.getByRole("main").getByRole("link", { name: de("settings", "meta.connectedApps") })).toBeVisible();
+    await page.goto("/settings/profile?tab=apps");
+    await expect(page).toHaveTitle(new RegExp(de("settings", "meta.settings")));
+    await expect(page.getByRole("navigation", { name: de("settings", "profile.title") }).getByRole("link", { name: de("settings", "profile.tabs.apps"), exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { name: de("apps", "settings.appsTitle") })).toBeVisible();
+    await expect(page.getByText(de("apps", "settings.appsDescription"))).toBeVisible();
+    const app = page.getByRole("table", { name: de("apps", "settings.appsTable") }).getByRole("row").filter({ hasText: appName });
+    await expect(app).toContainText("profile:read, bookings:read");
+    // Last used: a date and time, not "Nie".
+    await expect(app).not.toContainText(de("apps", "settings.never"));
+    const hook = page.getByRole("table", { name: de("apps", "settings.webhooksTable") }).getByRole("row").filter({ hasText: "hooks.example.org" });
+    await expect(hook).toContainText(de("apps", "settings.scope.person"));
+    await expect(page.getByRole("main")).not.toContainText("secret-path");
+    await expect(page.getByText(de("apps", "settings.readOnly"))).toBeVisible();
+    await expectNoEnglish(page, [...namespaces, "apps"], [...fixtures, appName, "profile:read", "bookings:read", "hooks.example.org"]);
+  } finally {
+    await execSql("update app set revoked_at = now() where id = $1", [appId]);
+    await execSql("delete from webhook where id = $1", [hookId]);
+  }
 });
