@@ -38,6 +38,7 @@ export const NAMESPACES = [
   "attributes",
   "blocklist",
   "impersonation",
+  "sso",
 ] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 
@@ -68,6 +69,7 @@ export const NAMESPACE_FILES: Record<Namespace, string> = {
   attributes: "attributes",
   blocklist: "blocklist",
   impersonation: "impersonation",
+  sso: "sso",
 };
 
 export const AUTH_NAMESPACES: readonly Namespace[] = ["common", "ui", "auth", "twoFactor"];

@@ -143,7 +143,7 @@ with a readable error listing missing/invalid values.
 | `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | no | | The client registered at the provider |
 | `OIDC_NAME` | no | `Single sign-on` | Button label: "Sign in with {OIDC_NAME}" |
 | `OIDC_SCOPES` | no | `openid email profile` | Space-separated scopes to request; must include `openid` (and `offline_access` with `OIDC_CALDAV_URL`) |
-| `OIDC_ONLY` | no | `false` | `true`: only the OIDC provider signs people in (no passwords, email links, Google or Microsoft sign-in); needs the provider configured |
+| `OIDC_ONLY` | no | `false` | `true`: only the OIDC provider signs people in (no passwords, email links, Google, Microsoft or SAML sign-in); needs the provider configured |
 | `OIDC_CALDAV_URL` | no | `https://mail.example.com/dav/cal` | The provider's own CalDAV server (its root, or a base that answers `/.well-known/caldav`). Set, every OIDC sign-in also connects the person's calendars there with the sign-in's OAuth tokens ([below](#calendars-from-the-sign-in-provider)). Needs the `OIDC_*` provider and `offline_access` in `OIDC_SCOPES`; https in production unless `ALLOW_PRIVATE_NETWORK_INTEGRATIONS=true` |
 | `ZOOM_CLIENT_ID` / `ZOOM_CLIENT_SECRET` | no | | Zoom meetings |
 | `JITSI_BASE_URL` | no | `https://meet.jit.si` | Own Jitsi server |
@@ -216,6 +216,64 @@ How it behaves:
   Verification links still mark an address verified but no longer sign anyone in. Existing
   password accounts are reached through the provider once linked as above. Google and Microsoft
   credentials stay usable for calendar connections.
+
+## Single sign-on (SAML)
+
+Administrators add SAML 2.0 identity providers (Entra ID, Okta, ADFS, Keycloak, Shibboleth and
+similar) under **Administration > Security**, tab **Single sign-on**, with no restart (AUTH-007,
+[ADR-0020](../adr/0020-saml-single-sign-on.md)). Each provider signs in the email domains it is
+given; the sign-in page then shows **Sign in with SSO**, which asks for the work email and sends
+the browser to that domain's provider. Steps for admins:
+[Administration](../06-user-guide/administration.md#single-sign-on).
+
+At the identity provider, create a SAML app with the values the provider's sheet shows:
+
+- **Entity ID (audience)**: `{APP_URL}/api/auth/sso/saml2/sp/metadata?providerId={id}`, one per provider.
+- **ACS URL (reply URL)**: `{APP_URL}/api/auth/sso/saml2/sp/acs/{id}`, HTTP-POST binding.
+- **Metadata URL**: the entity ID, readable once the provider is saved.
+- **NameID**: a stable identifier for the person (it joins the account). Send the address as an
+  attribute named `email` (else the NameID is used as the address) and the name as `givenName`
+  and `surname`, or `displayName`.
+- **Signing**: sign the response, the assertion, or both, with SHA-256 or stronger. Unsigned
+  responses and SHA-1 are refused. Meetpad's requests are not signed, and assertions must not be
+  encrypted.
+
+Then paste the provider's metadata XML into Meetpad, or its entity ID, sign-in URL (HTTP-Redirect
+binding) and signing certificate (PEM).
+
+How it behaves:
+
+- A response must be signed by the provider's certificate, come from its entity ID, name this
+  provider's entity ID as audience and its ACS URL as recipient, and answer a sign-in Meetpad
+  started in the last 5 minutes. Sign-ins started at the provider (IdP-initiated) are refused,
+  and each assertion is accepted once. Assertions need `NotBefore`/`NotOnOrAfter`; clocks may
+  differ by up to 5 minutes, so keep the server's clock synchronised.
+- **Sign-up mode does not apply**: whoever the provider signs in, with an address in the
+  provider's domains, gets an account here; an address outside them is refused. The first account
+  still becomes the administrator, and disabled accounts stay locked out. New accounts count as
+  verified (no verification email).
+- **Linking**: a SAML sign-in never joins an existing account by its email. If the address already
+  has an account, the sign-in is refused with "An account with this email address already
+  exists…". To join them, an administrator adds the link in the database, with the provider's id
+  (shown in its URLs, `saml-…`) and the person's NameID:
+
+  ```sql
+  INSERT INTO account (id, account_id, provider_id, user_id, created_at, updated_at)
+  SELECT gen_random_uuid()::text, 'NAMEID-FROM-THE-IDP', 'saml-0123456789ab', id, now(), now()
+  FROM "user" WHERE email = 'person@example.com';
+  ```
+
+  While accounts are linked, the provider's entity ID can't change; certificates and the sign-in
+  URL can (for a rotation, paste the new metadata or certificate).
+- Removing a provider removes its links; the accounts stay and sign in another way. Sessions
+  already open run out normally. Signing out ends the Meetpad session only (no single logout).
+- **`OIDC_ONLY=true`** refuses SAML too: the variable means the OIDC provider is the only way in,
+  and the admin page can't reopen that. Providers can still be prepared.
+- Known limit: like any SAML sign-in posted back across sites, a sign-in can't be bound to the
+  browser that started it, so someone could sign a victim's browser into the attacker's own
+  account (login CSRF). It gains no access to the victim's account.
+- Several organisations on one OIDC-only setup? Brokering SAML through Keycloak or Authentik
+  into the OIDC provider (ADR-0008) also works.
 
 ## Calendars from the sign-in provider
 

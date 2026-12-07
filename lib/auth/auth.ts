@@ -1,3 +1,4 @@
+import { sso } from "@better-auth/sso";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
@@ -9,6 +10,7 @@ import { and, count, eq, gt } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { resolveSignupMode } from "@/features/instance/defaults";
 import { loadInstanceSettings } from "@/features/instance/server/service";
+import { findSamlProviderForDomain, samlProviderDomains } from "@/features/sso/server/lookup";
 import * as schema from "@/db/schema";
 import type { Env, OidcProvider } from "@/lib/env";
 import type { EmailRequest } from "@/lib/jobs/queues";
@@ -20,6 +22,7 @@ import { impersonation } from "./impersonation";
 import { clearFailedLogins, hitAccountLimit, releaseLatestAttempt, reserveSignInAttempt } from "./lockout";
 import { isOidcCallback, isOidcIdTokenSignIn, OIDC_PROVIDER_ID, oidcProfileToUser, refusedWhenOidcOnly } from "./oidc";
 import { type OidcSignIn, takeOidcTokens, withholdOidcTokens } from "./oidc-tokens";
+import { domainCovers, emailDomain, isSamlSignIn, isSsoEndpointRefused, samlAcsProviderId, SSO_SIGN_IN_PATH } from "./saml";
 import { challengeLinkSignIn, isLinkSignIn } from "./two-factor-challenge";
 import { decideSignup } from "./policy";
 
@@ -89,6 +92,53 @@ function oidcProviderConfig(oidc: OidcProvider): GenericOAuthConfig {
   };
 }
 
+const ssoRejected = (status: "BAD_REQUEST" | "FORBIDDEN" | "NOT_FOUND", code: string, message: string) => new APIError(status, { message, code });
+
+/**
+ * "Sign in with SSO" (ADR-0020): the sign-in page sends the work email; the provider is chosen
+ * here from the email's domain, never by the client, and only SAML is offered.
+ */
+async function routeSamlSignIn(db: Database, body: unknown): Promise<{ providerId: string; providerType: "saml" }> {
+  const fields = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
+  if (fields.providerType !== "saml" || fields.providerId !== undefined || fields.domain !== undefined || fields.organizationSlug !== undefined) {
+    throw ssoRejected("BAD_REQUEST", "SSO_REQUEST_INVALID", "Sign in with SSO takes a work email only.");
+  }
+  const domain = typeof fields.email === "string" ? emailDomain(fields.email) : null;
+  if (!domain) throw ssoRejected("BAD_REQUEST", "SSO_REQUEST_INVALID", "Enter your work email.");
+  const providerId = await findSamlProviderForDomain(db, domain);
+  if (!providerId) throw ssoRejected("NOT_FOUND", "SSO_PROVIDER_NOT_FOUND", "Single sign-on isn't set up for this email domain.");
+  return { providerId, providerType: "saml" };
+}
+
+/**
+ * The plugin doesn't check the asserted email against the provider's domains; an identity
+ * provider may only create accounts inside the domains an admin assigned to it.
+ */
+async function assertSamlDomain(db: Database, email: string, providerId: string | null): Promise<void> {
+  const domains = providerId ? await samlProviderDomains(db, providerId) : null;
+  const domain = emailDomain(email);
+  if (!domains || !domain || !domains.some((claimed) => domainCovers(claimed, domain))) {
+    throw ssoRejected("FORBIDDEN", "SSO_DOMAIN_MISMATCH", "This identity provider can't sign in this email address.");
+  }
+}
+
+/**
+ * Where a failed SAML sign-in ends: the plugin sends some failures (e.g. "account not linked") to
+ * the success URL with `?error=`. Every failure goes to the sign-in page, which explains the code.
+ */
+export function samlFailureRedirect(location: string | null | undefined, appUrl: string): string | null {
+  if (!location) return null;
+  let url: URL;
+  try {
+    url = new URL(location, appUrl);
+  } catch {
+    return null;
+  }
+  const error = url.searchParams.get("error");
+  if (!error || url.pathname === "/login") return null;
+  return `${appUrl}/login?error=${encodeURIComponent(error)}`;
+}
+
 const acceptLanguageOf = (context: { headers?: Headers; request?: Request } | null | undefined): string | null =>
   context?.request?.headers.get("accept-language") ?? context?.headers?.get("accept-language") ?? null;
 
@@ -145,6 +195,7 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
         verification: schema.verification,
         rateLimit: schema.rateLimit,
         twoFactor: schema.twoFactor,
+        ssoProvider: schema.ssoProvider,
       },
     }),
     advanced: {
@@ -221,6 +272,7 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
         "/sign-in/magic-link": { window: 60, max: 5 },
         "/request-password-reset": { window: 60, max: 5 },
         "/sign-up/email": { window: 60, max: 5 },
+        "/sign-in/sso": { window: 60, max: 10 }, // only starts a redirect; a typo shouldn't lock someone out
       },
     },
     databaseHooks: {
@@ -228,12 +280,23 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
         create: {
           // Covers every creation path (email, magic link, OAuth). Everyone starts as "user".
           before: async (user, context) => {
+            // SAML (ADR-0020): only inside the provider's domains; the address is then as proven
+            // as the identity provider the admin assigned to that domain, so no verification email.
+            const saml = isSamlSignIn(context);
+            if (saml) await assertSamlDomain(db, user.email, samlAcsProviderId(context));
             const decision = await currentSignupDecision(user.email, {
               passwordSignup: context?.path === "/sign-up/email",
-              singleSignOn: env.oidc !== null && isOidcCallback(context),
+              singleSignOn: (env.oidc !== null && isOidcCallback(context)) || saml,
             });
             if (!decision.allowed) throw signupRejected(decision.reason);
-            return { data: { ...user, ...(await newUserDefaults(db, acceptLanguageOf(context), env.DEFAULT_LOCALE)), role: "user" } };
+            return {
+              data: {
+                ...user,
+                ...(await newUserDefaults(db, acceptLanguageOf(context), env.DEFAULT_LOCALE)),
+                ...(saml && { emailVerified: true }),
+                role: "user",
+              },
+            };
           },
           // First-run bootstrap happens after commit, under a lock: exactly one admin (AUTH-005).
           after: async (user) => {
@@ -277,6 +340,9 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
         // OIDC_ONLY (AUTH-007): no passwords, email links or other providers; the setting is
         // instance-wide, not secret.
         if (env.OIDC_ONLY && refusedWhenOidcOnly(ctx)) throw oidcOnlyRejected();
+        // SAML (ADR-0020): providers are managed through the admin service only.
+        if (isSsoEndpointRefused(ctx.path)) throw new APIError("NOT_FOUND");
+        if (ctx.path === SSO_SIGN_IN_PATH) return { context: { body: await routeSamlSignIn(db, ctx.body) } };
         if (isOidcIdTokenSignIn(ctx)) {
           throw new APIError("BAD_REQUEST", { message: "Sign in through the provider's sign-in page.", code: "ID_TOKEN_NOT_SUPPORTED" });
         }
@@ -304,6 +370,11 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
       }),
       after: createAuthMiddleware(async (ctx) => {
         if (isLinkSignIn(ctx.path)) return challengeLinkSignIn(ctx);
+        if (isSamlSignIn(ctx)) {
+          const redirect = samlFailureRedirect(ctx.context.responseHeaders?.get("location"), env.APP_URL);
+          if (redirect) throw ctx.redirect(redirect);
+          return;
+        }
         if (isOidcCallback(ctx)) {
           // Only a completed sign-in has a new session; failed ones drop the withheld tokens.
           const tokens = takeOidcTokens(ctx.context);
@@ -341,6 +412,14 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
       twoFactor({ issuer: "Meetpad", allowPasswordless: true }),
       // ADM-016: admins sign in as members who allowed it; see lib/auth/impersonation.ts.
       impersonation({ db, twoFactorPending: (person) => mustSetUpTwoFactor(db, person, { oidcOnly: env.OIDC_ONLY }) }),
+      // SAML 2.0 (AUTH-007, ADR-0020). Providers come from the admin UI; the plugin's own
+      // management endpoints are refused above (and `providersLimit: 0` refuses registration too).
+      // Responses must be signed (Response or Assertion), answer a request we sent (no
+      // IdP-initiated sign-in), carry validity timestamps and use no deprecated algorithm.
+      sso({
+        providersLimit: 0,
+        saml: { requireTimestamps: true, algorithms: { onDeprecated: "reject" } },
+      }),
       nextCookies(), // must stay last
     ],
   });

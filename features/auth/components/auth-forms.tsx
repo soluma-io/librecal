@@ -51,6 +51,7 @@ const ERROR_KEYS = {
   PASSWORD_TOO_LONG: "passwordTooLong",
   INVALID_TOKEN: "invalidToken",
   INVALID_EMAIL: "invalidEmail",
+  SSO_PROVIDER_NOT_FOUND: "ssoNotFound",
 } as const;
 
 type AuthError = { status?: number; message?: string; code?: string } | null;
@@ -103,15 +104,59 @@ export type SingleSignOn = { name: string };
 type SignInOptions = {
   providers: SocialProvider[];
   sso?: SingleSignOn | null;
+  /** At least one SAML identity provider exists (ADR-0020): "Sign in with SSO" asks for the work email. */
+  saml?: boolean;
   /** False with OIDC_ONLY: only the provider buttons are shown. */
   emailSignIn?: boolean;
 };
 
-function SocialButtons({ providers, sso, emailSignIn = true, next = "/home" }: SignInOptions & { next?: string }) {
+/**
+ * SAML sign-in (ADR-0020): the work email picks the identity provider by its domain; the browser
+ * then goes to that provider, which posts back to Meetpad. Failures return to /login with a code.
+ */
+function SamlSignIn({ next, onBack }: { next: string; onBack: () => void }) {
+  const t = useTranslations("auth");
+  const errorMessage = useErrorMessage();
+  const { pending, status, run } = useSubmit();
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const email = formValue(event, "email");
+    return run(async () => {
+      const { data, error } = await authClient.$fetch<{ url: string }>("/sign-in/sso", {
+        method: "POST",
+        body: { email, providerType: "saml", callbackURL: next, errorCallbackURL: "/login" },
+      });
+      if (error || !data?.url) return { tone: "error", message: errorMessage(error) };
+      window.location.href = data.url;
+      return null;
+    });
+  };
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-3" data-testid="sso-form">
+      <FormField label={t("login.sso.email")} htmlFor="sso-email">
+        <Input id="sso-email" name="email" type="email" autoComplete="email" required autoFocus aria-describedby="sso-email-hint" />
+      </FormField>
+      <p id="sso-email-hint" className="-mt-1 text-xs text-muted-foreground">{t("login.sso.hint")}</p>
+      {status && <StatusAlert status={status} />}
+      <div className="flex gap-2">
+        <Button type="button" variant="ghost" onClick={onBack} disabled={pending}>
+          {t("login.sso.back")}
+        </Button>
+        <Button type="submit" disabled={pending} className="flex-1">
+          {pending && <Spinner />}
+          {t("login.sso.continue")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function SocialButtons({ providers, sso, saml = false, emailSignIn = true, next = "/home" }: SignInOptions & { next?: string }) {
   const t = useTranslations("auth.providers");
   const errorMessage = useErrorMessage();
   const { pending, status, run } = useSubmit();
-  if (providers.length === 0 && !sso) return null;
+  const [samlOpen, setSamlOpen] = useState(false);
+  if (providers.length === 0 && !sso && !saml) return null;
   // Errors from the provider's callback come back to the sign-in page (see app/(auth)/login).
   const signIn = (provider: string) =>
     run(async () => {
@@ -130,6 +175,14 @@ function SocialButtons({ providers, sso, emailSignIn = true, next = "/home" }: S
           {t("social", { provider: PROVIDER_LABELS[provider] })}
         </Button>
       ))}
+      {saml &&
+        (samlOpen ? (
+          <SamlSignIn next={next} onBack={() => setSamlOpen(false)} />
+        ) : (
+          <Button type="button" variant="outline" disabled={pending} onClick={() => setSamlOpen(true)}>
+            {t("saml")}
+          </Button>
+        ))}
       {status && <StatusAlert status={status} />}
       {emailSignIn && (
         <div className="my-2 flex items-center gap-3 text-xs text-muted-foreground">
@@ -140,7 +193,7 @@ function SocialButtons({ providers, sso, emailSignIn = true, next = "/home" }: S
   );
 }
 
-export function LoginForm({ providers, sso, emailSignIn = true, next = "/home" }: SignInOptions & { next?: string }) {
+export function LoginForm({ providers, sso, saml, emailSignIn = true, next = "/home" }: SignInOptions & { next?: string }) {
   const router = useRouter();
   const t = useTranslations("auth");
   const errorMessage = useErrorMessage();
@@ -177,7 +230,7 @@ export function LoginForm({ providers, sso, emailSignIn = true, next = "/home" }
     <Card>
       <AuthCardHeader title={t("login.title")} description={t("login.description")} />
       <CardContent className="flex flex-col gap-5">
-        <SocialButtons providers={providers} sso={sso} emailSignIn={emailSignIn} next={next} />
+        <SocialButtons providers={providers} sso={sso} saml={saml} emailSignIn={emailSignIn} next={next} />
         {emailSignIn && (
           <>
             <form onSubmit={onSubmit} className="flex flex-col gap-4">

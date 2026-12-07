@@ -32,7 +32,8 @@ compromised end-user devices.
 
 - Better Auth ([ADR-0004](../adr/0004-auth-better-auth.md)): email + password (min 10 chars;
   no breached-password check yet), magic link, Google/Microsoft OAuth, and single sign-on through
-  one OpenID Connect provider ([ADR-0008](../adr/0008-single-sign-on-generic-oidc.md)); SAML in M6.
+  one OpenID Connect provider ([ADR-0008](../adr/0008-single-sign-on-generic-oidc.md)), and SAML
+  2.0 identity providers added by admins ([ADR-0020](../adr/0020-saml-single-sign-on.md)).
 - OIDC sign-in (AUTH-007): authorization code flow with PKCE (S256), `state` and a nonce; the ID
   token's signature (provider JWKS from discovery), issuer and audience are verified, and the
   provider is not offered until discovery yields them. ID tokens posted directly to
@@ -42,6 +43,15 @@ compromised end-user devices.
   verified; no provider is "trusted" to skip that. With `OIDC_ONLY`, every password, email-link
   and other-provider endpoint answers `403 OIDC_ONLY` and verification links no longer sign in
   (`tests/integration/oidc.int.test.ts`).
+- SAML sign-in (AUTH-007, `@better-auth/sso` with samlify): the Response or the Assertion must be
+  signed by the provider's configured certificate (SHA-1 refused), from its entity ID, for this
+  provider's audience and ACS, with validity timestamps, in answer to a request Meetpad sent in
+  the last 5 minutes (no IdP-initiated sign-in); each assertion ID is accepted once. The provider
+  is chosen by the email's domain on the server; the plugin's own provider-management, OIDC and
+  logout endpoints answer 404, so only admins add providers (audited). New accounts must be in
+  the provider's domains; existing accounts are joined only by an admin's link row, never by
+  email. Login CSRF is a known limit of SAML's cross-site POST (ADR-0020)
+  (`tests/integration/saml.int.test.ts`).
 - Database sessions, cookie `HttpOnly; Secure; SameSite=Lax`; a session ends after 7 days
   without use (each day of use extends it). All sessions are revoked on password reset; a
   session list with "sign out everywhere" in settings is planned (not in 1.0).
