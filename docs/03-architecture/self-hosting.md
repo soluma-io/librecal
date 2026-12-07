@@ -360,6 +360,33 @@ changes: same database, volumes and environment variables. Run Compose from the 
 before: it names the database volume after the folder. If you move to a new folder (for example a
 fresh `meetpad` clone), set `COMPOSE_PROJECT_NAME` to the old folder's name first.
 
+### Renamed internal names
+
+The project was called OpenCalendar, then LibreCal, now Meetpad. Names that still said OpenCalendar
+now say Meetpad where that is safe; wherever outside code, stored data or an earlier version of a
+running process uses the old name, the old name is still accepted or kept. Nothing needs to change
+on your side when you upgrade.
+
+| Name | New name | Old still accepted? | Why |
+|---|---|---|---|
+| `window.OpenCalendar` (embed API) | `window.Meetpad` | Yes, the same object | Partner sites call the old name |
+| `data-opencalendar-inline`, `-link`, `-config`, `-ready` | `data-meetpad-*` | Yes, read when the new attribute is absent | Partner sites' HTML; the embed builder now generates the new names |
+| `opencalendar:<event>` DOM events | `meetpad:<event>` | Yes, both dispatched | Partner sites listen to the old names |
+| Embed postMessage `source: "opencalendar"` | unchanged | Kept | Part of embed protocol v1; pages that listen to the frame directly check it ([embeds](./embeds.md#names-from-before-the-rename)) |
+| `X-OpenCalendar-Event`, `-Delivery`, `-Signature` (webhooks) | `X-Meetpad-*` | Yes, both sent with the same values (old ones deprecated) | Receivers verify the old signature header |
+| Webhook User-Agent `OpenCalendar-Webhooks/1` | `Meetpad-Webhooks/1 OpenCalendar-Webhooks/1` | Yes, both product tokens | Receivers may match on the old token |
+| Custom webhook header prefix `X-OpenCalendar-` (refused) | `X-Meetpad-` also refused | Yes | Both prefixes belong to the fixed headers |
+| `X-OpenCalendar-Booking` (email header, INT-019) | `X-Meetpad-Booking` | Yes, both sent (old one deprecated) | Mail add-ons read the old header |
+| `WWW-Authenticate: Bearer realm="opencalendar"` | `realm="meetpad"` | No | Informational; clients do not match on it |
+| Signed email links (accept/reject), key label `opencalendar:signed-link:v1` | `meetpad:signed-link:v1` | Yes, verified with either | Links in emails sent before the upgrade must keep working until they expire |
+| OAuth connect state cookie, encryption label `opencalendar:oauth-state` | `meetpad:oauth-state` | Yes, opened with either | A connection started just before the upgrade can finish |
+| Booking captcha key label `opencalendar:captcha:v1` | `meetpad:captcha:v1` | Yes, verified with either | A challenge issued just before the upgrade can be solved |
+| Advisory lock `opencalendar:first-admin` | unchanged | Kept | Old and new processes overlapping during an upgrade must take the same lock |
+| Prometheus metrics `opencalendar_*` | unchanged | Kept | Dashboards and alerts query these names; duplicating every series is not worth it |
+| Calendar file `PRODID:-//OpenCalendar//EN` | `-//Meetpad//EN` | No | Names the producing software only; event UIDs are unchanged |
+| Database name and user, Compose volume, `OPENCALENDAR_IMAGE`, Coolify service `opencalendar` | unchanged (`MEETPAD_IMAGE` is read first) | Kept | Existing installs keep their data, secrets and settings |
+| In-process globals (`__opencalDb`, `__ocInstanceSettingsCache`, …), the proxy's `x-opencal-embed` request header | `__meetpad*`, `x-meetpad-embed` | No | Internal to one process; never stored or seen outside |
+
 ### Upgrading to 0.11: the organization model
 
 0.11 makes a server one organization with two roles, **Admin** and **Member**, and per-team

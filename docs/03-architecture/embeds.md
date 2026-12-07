@@ -5,16 +5,31 @@ script: `public/embed.js`, served at `https://<your-instance>/embed.js`. The scr
 hand-written, dependency-free ES2019 with no build step, and stays under **15 KB gzipped** (it is about 4 KB today).
 `lib/embed/embed-size.test.ts` enforces that budget.
 
-The script keeps the names it had before the project was renamed (to LibreCal, then Meetpad):
-`window.OpenCalendar`, `data-opencalendar-*` attributes, `opencalendar:*` events and the
-`"opencalendar"` message source. Embeds written for OpenCalendar keep working.
-
 ```
-host page ──<script src=instance/embed.js>──► window.OpenCalendar
+host page ──<script src=instance/embed.js>──► window.Meetpad (also window.OpenCalendar)
     │ creates <iframe src="instance/user/event?embed=1&…">
     ▼
 booking page (embed mode) ──postMessage {source:"opencalendar",version:1,type,data}──► host page
 ```
+
+## Names from before the rename
+
+The project was called OpenCalendar, then LibreCal, now Meetpad. Embeds written under the old
+name keep working without changes; new embeds and the snippets the embed builder generates use the
+Meetpad names.
+
+| Meetpad name | Older name, still accepted | How |
+|---|---|---|
+| `window.Meetpad` | `window.OpenCalendar` | The same object under both names |
+| `data-meetpad-inline`, `data-meetpad-link`, `data-meetpad-config` | `data-opencalendar-*` | The loader reads the `data-meetpad-*` attribute, and the `data-opencalendar-*` one when the new one is absent |
+| `data-meetpad-ready` (set by the loader) | `data-opencalendar-ready` | Set with the same prefix as the element's inline attribute; either one stops a second render |
+| `meetpad:<type>` DOM events | `opencalendar:<type>` | Both are dispatched for every event, with the same `detail` |
+
+The postMessage protocol keeps its original value, `source: "opencalendar"`. It is part of protocol
+version 1: pages that listen to the booking frame directly, without the loader, check it (see
+[Origin check](#origin-check)). Posting every message twice under two sources would make listeners
+that skip the source check handle each event twice, so the source changes only with a protocol
+version 2.
 
 ## Snippets
 
@@ -24,7 +39,7 @@ Replace `https://cal.example.com` with your instance URL and `ada/intro` with `u
 ### Inline (EMB-001)
 
 ```html
-<div data-opencalendar-inline="ada/intro" data-opencalendar-config='{"theme":"light"}'></div>
+<div data-meetpad-inline="ada/intro" data-meetpad-config='{"theme":"light"}'></div>
 <script src="https://cal.example.com/embed.js" defer></script>
 ```
 
@@ -34,7 +49,7 @@ Or with the JS API:
 <div id="booking"></div>
 <script src="https://cal.example.com/embed.js"></script>
 <script>
-  OpenCalendar.inline({
+  Meetpad.inline({
     calLink: "ada/intro",
     elementOrSelector: "#booking",
     config: { name: "Eve", email: "eve@example.com", theme: "auto", brand: "#0f766e", layout: "month" },
@@ -48,15 +63,15 @@ height (default 640 px).
 ### Popup from any element (EMB-002)
 
 ```html
-<button type="button" data-opencalendar-link="ada/intro" data-opencalendar-config='{"theme":"dark"}'>
+<button type="button" data-meetpad-link="ada/intro" data-meetpad-config='{"theme":"dark"}'>
   Book a call
 </button>
 <script src="https://cal.example.com/embed.js" defer></script>
 ```
 
 Clicks are delegated from `document`, so elements added later also work. From JS:
-`OpenCalendar.popup({ calLink: "ada/intro", config: {...} })` returns `{ iframe, close }`, and
-`OpenCalendar.closePopup()` closes whichever popup is open.
+`Meetpad.popup({ calLink: "ada/intro", config: {...} })` returns `{ iframe, close }`, and
+`Meetpad.closePopup()` closes whichever popup is open.
 
 The popup is as tall as the booking page needs (up to 760px, within the screen) and follows it as
 the visitor moves from the calendar to the form. On phones (narrower than 640px) it opens full
@@ -64,7 +79,7 @@ screen with the close button inside the screen.
 
 Opening the popup from your own dialog is fine: the popup always receives taps and clicks, even
 while a modal library (Radix, Headless UI…) still has `body { pointer-events: none }` set. For a
-smooth hand-over, close your dialog first and then call `OpenCalendar.popup(…)`.
+smooth hand-over, close your dialog first and then call `Meetpad.popup(…)`.
 
 The modal is accessible:
 
@@ -82,7 +97,7 @@ document, so use the close button.
 ```html
 <script src="https://cal.example.com/embed.js"></script>
 <script>
-  OpenCalendar.floatingButton({
+  Meetpad.floatingButton({
     calLink: "ada/intro",
     text: "Book a meeting",   // default "Book a meeting"
     color: "#0f766e",         // 3- or 6-digit hex; text color is picked for contrast
@@ -96,7 +111,7 @@ It returns `{ button, remove }`.
 
 ## Config (EMB-004)
 
-`config` (or the `data-opencalendar-config` JSON) is turned into query parameters on the iframe URL. Every URL
+`config` (or the `data-meetpad-config` JSON) is turned into query parameters on the iframe URL. Every URL
 also gets `embed=1`.
 
 | Key | Values | Effect |
@@ -128,7 +143,7 @@ made of letters, digits, `_` and `-`:
 Anything else throws, so a link can never point outside the booking pages. Embedded routing forms post
 `ready` and `dimensionsChanged` like booking pages, so inline frames resize automatically.
 
-`OpenCalendar.buildUrl(calLink, config)` returns the URL the loader would use. It is handy for a
+`Meetpad.buildUrl(calLink, config)` returns the URL the loader would use. It is handy for a
 plain `<iframe>` or a no-JS link.
 
 ## Booking links
@@ -169,6 +184,8 @@ The booking page (`lib/embed/bridge.ts`) posts messages to `window.parent`:
 { source: "opencalendar", version: 1, type: EmbedEvent, data: {...} } // lib/embed/protocol.ts
 ```
 
+The source keeps the project's original name; see [Names from before the rename](#names-from-before-the-rename).
+
 | `type` | `data` | When |
 |---|---|---|
 | `ready` | `{}` | Booking page mounted |
@@ -182,15 +199,18 @@ Subscribe with the JS API, where `"*"` receives every event:
 
 ```js
 function onBooked(e) { /* e = { type, data, version, iframe } */ analytics.track("booked", e.data); }
-OpenCalendar.on("bookingSuccessful", onBooked);
-OpenCalendar.off("bookingSuccessful", onBooked);
+Meetpad.on("bookingSuccessful", onBooked);
+Meetpad.off("bookingSuccessful", onBooked);
 ```
 
 Or listen for DOM events on `window` without touching the API object, for example from a tag manager:
 
 ```js
-window.addEventListener("opencalendar:bookingSuccessful", (e) => console.info(e.detail.data));
+window.addEventListener("meetpad:bookingSuccessful", (e) => console.info(e.detail.data));
 ```
+
+The same event is also dispatched as `opencalendar:bookingSuccessful` for listeners written before the rename.
+Listen to one of the two names, not both.
 
 Messages never contain secrets. Manage tokens and attendee data beyond the booking times are not sent.
 The page posts with target origin `*` because it cannot know the embedding site.
@@ -200,7 +220,7 @@ The page posts with target origin `*` because it cannot know the embedding site.
 The loader records the instance origin from its own `<script src>` (`document.currentScript`). It dispatches a
 message only when all of these hold:
 
-1. `event.origin === OpenCalendar.origin` (the instance origin);
+1. `event.origin === Meetpad.origin` (the instance origin);
 2. `data.source === "opencalendar"` and `data.version === 1`, and `type` is a known event;
 3. `event.source` is one of the iframes this loader created.
 
@@ -208,7 +228,7 @@ If you write your own listener without the loader, apply at least checks 1 and 2
 
 ### Versioning
 
-- `version` is the protocol version, exposed as `OpenCalendar.protocolVersion`.
+- `version` is the protocol version, exposed as `Meetpad.protocolVersion`.
 - Additive changes keep version 1: new event types, or new fields in `data`. Consumers must ignore unknown types
   and fields.
 - Renaming or removing an event or field, or changing a field's type, requires `version: 2`. The page would then

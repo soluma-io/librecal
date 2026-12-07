@@ -125,7 +125,7 @@ Related: [Vision](./vision.md) · [User flows](./user-flows.md) · [Glossary](./
 | INT-014 | Zapier and n8n integrations (triggers built on webhooks, actions built on the REST API). | Could | Post-1.0 |
 | INT-015 | CRM adapters (HubSpot, Salesforce, Pipedrive) that create contacts and activities from bookings. | Could | Post-1.0 |
 | INT-018 | With the own meeting server configured, a person can make rooms through the API outside bookings (an instant meeting, a room for an event in their own calendar), move and cancel them. | Should | M5 |
-| INT-019 | Emails about a booking carry its uid in an `X-OpenCalendar-Booking` header. | Should | M5 |
+| INT-019 | Emails about a booking carry its uid in an `X-Meetpad-Booking` header (also sent as the deprecated `X-OpenCalendar-Booking`). | Should | M5 |
 
 ## EMB: Embeds
 

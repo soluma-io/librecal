@@ -25,25 +25,25 @@ The email is a snapshot: it lists the times free when you copied it.
 Add the embed script to your website HTML and a placeholder where the booking page should appear. Replace `https://cal.example.com` with your Meetpad address and `ada/intro` with `{username}/{event-slug}`:
 
 ```html
-<div data-opencalendar-inline="ada/intro"></div>
+<div data-meetpad-inline="ada/intro"></div>
 <script src="https://cal.example.com/embed.js" defer></script>
 ```
 
 The frame's height follows the booking page automatically.
 
 **Embed modes:**
-- **Inline** — `<div data-opencalendar-inline="ada/intro"></div>` shows the booking page inside your page.
-- **Popup** — any element with `data-opencalendar-link="ada/intro"` (e.g., a button) opens the booking page in a dialog when clicked.
-- **Floating button** — call `OpenCalendar.floatingButton({ calLink: "ada/intro" })` to show a "Book a meeting" button in the bottom-right corner (or `position: "bottom-left"`).
+- **Inline** — `<div data-meetpad-inline="ada/intro"></div>` shows the booking page inside your page.
+- **Popup** — any element with `data-meetpad-link="ada/intro"` (e.g., a button) opens the booking page in a dialog when clicked.
+- **Floating button** — call `Meetpad.floatingButton({ calLink: "ada/intro" })` to show a "Book a meeting" button in the bottom-right corner (or `position: "bottom-left"`).
 
 The link (`calLink`) can be `username`, `username/event-slug`, `team/team-slug` or `team/team-slug/event-slug`, `user1+user2/event-slug`, or `forms/form-id`.
 
 ### Customize the embed
 
-Add a `data-opencalendar-config` attribute with JSON (or pass `config` in JavaScript), for example:
+Add a `data-meetpad-config` attribute with JSON (or pass `config` in JavaScript), for example:
 
 ```html
-<div data-opencalendar-inline="ada/intro" data-opencalendar-config='{"theme":"dark","brand":"#0f766e"}'></div>
+<div data-meetpad-inline="ada/intro" data-meetpad-config='{"theme":"dark","brand":"#0f766e"}'></div>
 ```
 
 Options include `theme` (`light`, `dark` or `auto`), `brand` (a hex color), `layout` (`month`, `week` or `column`), `hideDetails` (hides the event details column), prefill values such as `name`, `email`, `notes`, `duration`, `date` and booking question answers, and `utm_*` parameters.
@@ -52,7 +52,9 @@ Options include `theme` (`light`, `dark` or `auto`), `brand` (a hex color), `lay
 
 Any booking link accepts `?layout=week` (or `month`, `column`), `?date=2026-10-02`, `?month=2026-10`, `?duration=45` and `?slot=` with an exact start time in UTC (for example `2026-10-02T07:00:00.000Z`), which opens the booking form on that time. Visitors can also switch between the month, week and column layouts themselves; on phones the page always uses the column layout.
 
-Your website can also listen for events from the booking page, such as `bookingSuccessful`, with `OpenCalendar.on("bookingSuccessful", handler)`.
+Your website can also listen for events from the booking page, such as `bookingSuccessful`, with `Meetpad.on("bookingSuccessful", handler)`.
+
+Embeds copied before the rename to Meetpad, with `data-opencalendar-*` attributes or `OpenCalendar.…` calls, keep working unchanged.
 
 See the [Embeds reference](../03-architecture/embeds.md) for the JavaScript API, all options and events, auto-resize, and the framing policy.
 
@@ -81,9 +83,11 @@ When an event happens, Meetpad sends a POST request with a JSON body to your URL
 - `payload` — for bookings, the booking details (title, status, start and end, time zone, location, event type, organizer, attendees, answers to booking questions, UTM parameters, no-show flags). A rescheduled booking's payload is the new booking and includes `rescheduledFromUid`, the uid of the original booking.
 
 Each request has these headers:
-- `X-OpenCalendar-Event` — the trigger.
-- `X-OpenCalendar-Delivery` — the delivery id.
-- `X-OpenCalendar-Signature` — `t=<unix seconds>,v1=<signature>`, where the signature is the hex HMAC-SHA256 of `<t>.<raw body>` with your signing secret.
+- `X-Meetpad-Event` — the trigger.
+- `X-Meetpad-Delivery` — the delivery id.
+- `X-Meetpad-Signature` — `t=<unix seconds>,v1=<signature>`, where the signature is the hex HMAC-SHA256 of `<t>.<raw body>` with your signing secret.
+
+The same three headers are also sent as `X-OpenCalendar-Event`, `X-OpenCalendar-Delivery` and `X-OpenCalendar-Signature`, so a receiver set up before the rename to Meetpad keeps working. These older names are deprecated; use the `X-Meetpad-*` headers for new receivers.
 
 See the [webhook reference](../03-architecture/api-and-webhooks.md#webhooks) for payload schemas and signature verification.
 
