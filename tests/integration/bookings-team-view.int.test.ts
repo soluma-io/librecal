@@ -101,6 +101,17 @@ describe("a team's bookings in Bookings", () => {
     expect(team.bookings.map((b) => b.id)).toEqual([ids.cy, ids.dee]);
   });
 
+  it("offers in a person's own view their personal types and the team types they host, and narrows by one", async () => {
+    const [rrCy] = await db.select({ id: eventType.id }).from(eventType).where(eq(eventType.slug, "rr-cy"));
+    const result = await loadBookingsView(db, PEOPLE.cy, { tab: "upcoming", eventTypeId: rrCy.id, now: NOW });
+    expect(result.eventTypes.map((et) => et.title)).toEqual(["Own", "Intro"]);
+    expect(result.eventTypeId).toBe(rrCy.id);
+    expect(result.bookings.map((b) => b.id)).toEqual([ids.cy]);
+    // A team type someone else hosts is not offered to a member, and so does not narrow.
+    const [rrDee] = await db.select({ id: eventType.id }).from(eventType).where(eq(eventType.slug, "rr-dee"));
+    expect((await loadBookingsView(db, PEOPLE.cy, { tab: "upcoming", eventTypeId: rrDee.id, now: NOW })).eventTypeId).toBeUndefined();
+  });
+
   it("shows the team's manager every host's bookings, though they host none", async () => {
     const result = await view("bob", teamId);
     expect(result.allHosts).toBe(true);
