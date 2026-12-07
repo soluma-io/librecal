@@ -8,6 +8,139 @@ image and restart"; migrations run automatically (see
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-07
+
+One server is one organization: admins run teams, webhooks and apps, each team has managers, and
+apps installed by an admin replace personal API keys. Bookings, Event types and routing forms get
+view tabs. **This release drops data on upgrade; read "For hosts: upgrading" first.**
+
+### Added
+- **Admins and members.** A server has two roles, **Admin** and **Member** (the Users list, its
+  filters and an account's page use these words). Admins create and delete teams, decide who is in
+  each team and who manages it, and own branding, users, sign-ups, security and integrations. An
+  admin opens and changes any team without being in it.
+- **Team managers.** Each team has zero or more managers, people in the team an admin marks with
+  **Make manager**. A manager runs how the team works: event types and hosts, schedules, routing
+  forms, workflows, attributes and limits, and out of office for the team's members. Managers find
+  their teams under **Teams** in the sidebar.
+- **Administration > Teams**: every team with its members, managers, event types and whether it is
+  private; search; **New team** (name, URL, private). A new team starts with nobody in it.
+- **The team page** in eight tabs: Event types, Members, Availability, Schedules, Routing forms,
+  Workflows, Attributes and Settings. An admin who is not in the team sees "You are not in this
+  team." with **Add me**.
+- **Members tab**: **Add member** (an existing account, optionally as manager), **Invite** by email,
+  by link (expiry 1 to 30 days, default 7; optional max uses) or by CSV file, the pending
+  invitations and invite links (Copy, Revoke), and **Remove** with the choice to hand upcoming team
+  bookings to other hosts or cancel them.
+- **Join page** for invite links: it names the team and offers **Join**; signed out, it goes to
+  sign-in and back.
+- **Team invitations on Home**: a card with **Accept** and **Decline** for each pending email
+  invitation, once the person's address is verified.
+- **Schedules tab**: the team's own schedules, created from a sheet and edited in the schedule
+  editor.
+- **Attributes tab**: attributes with their own page each, **New attribute**, and **Import CSV** /
+  **Export CSV** of members' values in the team's ⋮ menu. Members' values are set from the Members
+  tab.
+- **Team limits** (Settings > Limits): bookings and booked minutes per host, per day, week, month
+  and year, across all of the team's event types.
+- **A user's Teams tab** in Administration > Users: the teams they are in, with a check where they
+  manage.
+- **Administration > Integrations** with **Webhooks** and **Apps**:
+  - Every webhook in one list with its **Scope** (Organization, a team, a person's bookings, or an
+    event type), status and last delivery, with search and a scope filter. A webhook opens on its own
+    page with its filters, signing secret, test, delivery log (retry a failed one) and delete.
+  - **Organization webhooks** receive every booking, routing form response and out-of-office entry
+    on the server.
+  - **Apps**: install an app with its scopes and get its secret once. An app acts for one person per
+    request and never with admin rights. Its page shows whom it acted for and when, its latest 100
+    writes (kept 90 days), **Rotate secret** and **Revoke**.
+- **A team's bookings in Bookings.** **Filter > Team** offers every team to an admin and a person's
+  own teams to everyone else. For a team you run (an admin runs every team, a manager the teams they
+  manage) the list shows every host's bookings, each with "Hosted by …", under the chip
+  **Team: <name>, all hosts**, and the tabs count the team's bookings. From the booking's sheet you
+  cancel, mark no-shows and **Reassign** a round-robin booking to another host of its event type in
+  the team (pick one, or **Pick automatically**; busy hosts can't be picked).
+- **Settings > Apps** for everyone, read only: the apps that may act for you with when each last
+  did, and the webhooks that receive your bookings (scope and server).
+- **View tabs**: Bookings is one menu item whose views (Upcoming, Unconfirmed, Past, Cancelled) are
+  tabs with counts; one **Filter** button holds Event type, Team and Date, with each filter in use
+  as a chip (**Reset** clears them). The Event types and routing form tabs have icons, and Event
+  types' owner filter and search sit in its tab row.
+
+### Changed
+- **Routing forms**: your own forms are under **Event types > Routing forms**; a team's forms are on
+  its team page's **Routing forms** tab and open under the team. A new form's owner follows where you
+  create it; there is no owner picker.
+- **Event types**: team event types you host but don't manage are listed read only ("You host
+  this"); a copy of a managed event type is marked "Managed by team".
+- **Webhooks are admin-only.** The webhooks people made for their own bookings and the team
+  webhooks are kept and listed under Administration > Integrations; only admins change them.
+- **Workflow webhook steps** are for admins only.
+- **Team settings**: an admin sets the name and URL, logo and color, private, limits and deletes the
+  team; a manager sees Limits only. **Webhooks for this team** links to Integrations.
+- The sidebar: Home, Bookings, Event types (Routing forms), Availability, Calendars; **Teams** for
+  managers; **Administration** (Teams, Users, Branding, Integrations) for admins. The
+  **Integrations** section with Webhooks and Connected apps is gone.
+
+### Removed
+- **Team roles** (owner, admin, member) and everything built on them: choosing a role when
+  inviting, changing a member's role, **Leave team** (an admin removes people), and members
+  creating teams.
+- **Personal API keys and the connect flow**: `POST /api/v1/connect`, `POST /api/v1/connect/poll`,
+  `DELETE /api/v1/me/key`, and the pages `/settings/connect/...` and `/settings/apps`
+  (**Connected apps**).
+- **Personal webhook pages**: `/settings/webhooks` and the team page's Webhooks tab.
+- The old addresses `/teams`, `/settings/webhooks`, `/settings/apps` and `/settings/connect/...`
+  answer 404; there are no redirects.
+
+### API
+- **Apps replace personal keys.** Send `Authorization: Bearer lc_app_<appId>_<secret>` (the secret
+  an admin got when installing the app) and `LibreCal-Act-As: <OIDC subject or verified email>` on
+  every request. Without the header: 400 `validation_failed` with reason `act_as_required`. An
+  unknown, ambiguous or disabled person: 403 `forbidden` with reason `not_in_app_audience`. A
+  revoked or rotated secret: 401. Rate limits count per app and person (120 a minute).
+- A request through an app has the person's member and manager rights, never admin rights. Creating,
+  changing the identity of or deleting a team, memberships and invitations need an admin and so
+  answer 403 through an app; so does reading a team's pending invitations.
+- Removed: the scopes `teams:write`, `webhooks:read` and `webhooks:write`, and every
+  `/api/v1/webhooks` route.
+- Memberships and invitations lose `role`; memberships gain `isManager`. `GET /api/v1/teams` lists
+  the teams the person manages. Team event types, team bookings and out of office for someone else
+  need a manager of that team. `PATCH /api/v1/teams/{id}` takes the team's limits from a manager
+  (`schedules:write`).
+- See [API and webhooks](docs/03-architecture/api-and-webhooks.md#apps-and-acting-for-a-person) for
+  what an integrator changes.
+
+### For hosts: upgrading
+Pull `ghcr.io/soluma-io/librecal:0.11.0`. If you follow the minor tag, change `0.10` to `0.11`.
+No new environment variables.
+
+**Do not roll this upgrade replica by replica.** Migration 0029 drops columns the previous
+version reads. Stop the old version first (`docker compose stop app worker`), then
+`docker compose pull && docker compose up -d`. Back up the database right before: a rollback means
+restoring that dump.
+
+Migrations 0028 (manager flag, organization-wide webhooks, apps and their audit tables) and 0029
+run on start. **0029 drops, with nothing mapped across:**
+- **Every team role.** After the upgrade no team has a manager: former team owners and team admins
+  are plain team members and can no longer change their teams. Only admins run teams until an
+  admin assigns managers. Note who should manage each team before you upgrade.
+- **The role on pending invitations and invite links.** They stay valid; everyone joins as a team
+  member.
+- **Workflow webhook steps on workflows whose owner is not an admin.** Their workflows keep their
+  other steps.
+- **Every personal API key and pending connect request.** Every connected app stops working until
+  an admin installs it under Administration > Integrations > Apps and its integrator switches to
+  the app secret and the `LibreCal-Act-As` header.
+
+Kept: teams with their URLs and public pages, who is in each team, event types with their hosts and
+managed copies, bookings, schedules, routing forms, workflows (minus the steps above), every webhook
+(now admin-managed), settings, branding, users and two-factor.
+
+After the upgrade, as an admin: make managers on each team's Members tab (Administration > Teams),
+install the apps people used, and check the webhooks under Administration > Integrations. See
+[self-hosting](docs/03-architecture/self-hosting.md#upgrading-to-011-the-organization-model).
+
 ## [0.10.0] - 2026-12-07
 
 LibreCal in German, two-factor sign-in, and a Help link to the guide for the release you run.

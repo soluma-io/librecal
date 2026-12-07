@@ -26,10 +26,10 @@ referenced here: [security.md](./security.md).
   `cli.js` (`migrate`, `rotate-keys`, `create-admin`, `reset-two-factor`).
 - Default command: `node server.js`; migrations run on boot from `instrumentation.ts` (`MIGRATE_ON_START=true`), and `node cli.js migrate` is available for operators who disable that. `PORT` (default 3000) and
   `HOSTNAME=0.0.0.0` are honored by the standalone server.
-- Published to `ghcr.io/soluma-io/librecal` as `:<version>` (`0.10.0`), `:<major>.<minor>`
-  (`0.10`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
-  tag `0.10`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
-  version (`0.10.0`) if you want to choose every upgrade yourself; you need one for a rollback.
+- Published to `ghcr.io/soluma-io/librecal` as `:<version>` (`0.11.0`), `:<major>.<minor>`
+  (`0.11`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
+  tag `0.11`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
+  version (`0.11.0`) if you want to choose every upgrade yourself; you need one for a rollback.
 
 ## Quick start (one command)
 
@@ -40,7 +40,7 @@ git clone https://github.com/soluma-io/librecal.git && cd librecal
 cp .env.example .env
 # edit .env: APP_URL=https://cal.example.com, AUTH_SECRET and ENCRYPTION_KEY (openssl rand -base64 32),
 #   POSTGRES_PASSWORD (openssl rand -hex 24 — it goes into a URL), and your SMTP settings
-OPENCALENDAR_IMAGE=ghcr.io/soluma-io/librecal:0.10 docker compose up -d --no-build
+OPENCALENDAR_IMAGE=ghcr.io/soluma-io/librecal:0.11 docker compose up -d --no-build
 ```
 
 Without `OPENCALENDAR_IMAGE` the stack builds the image from the checkout instead (`docker compose
@@ -69,7 +69,7 @@ services:
       retries: 10
 
   app:
-    image: ghcr.io/soluma-io/librecal:0.10
+    image: ghcr.io/soluma-io/librecal:0.11
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -85,7 +85,7 @@ services:
       retries: 5
 
   worker:
-    image: ghcr.io/soluma-io/librecal:0.10
+    image: ghcr.io/soluma-io/librecal:0.11
     restart: unless-stopped
     command: ["node", "worker.js"]
     depends_on:
@@ -405,7 +405,7 @@ accounts, settings) is lost; export or note it first if you need it.
    `docker compose exec -T postgres pg_restore -U opencalendar -d opencalendar --clean --if-exists < backup-before-upgrade.dump`.
 3. Set the image back to the version you ran before, as a full version: for example
    `OPENCALENDAR_IMAGE=ghcr.io/soluma-io/librecal:0.9.2` in `.env`, or `image:` in your compose
-   file. A minor tag such as `0.10` would pull the newer patch again.
+   file. A minor tag such as `0.11` would pull the newer patch again.
 4. Start the previous version: `docker compose up -d app worker`. The migrations in the dump match
    that version, so it starts without migrating.
 5. Check `GET /api/health/live` shows the old version and `GET /api/health/worker` answers 200.
