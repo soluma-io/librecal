@@ -40,6 +40,7 @@ import { isValidTimeZone } from "@/lib/availability/tz";
 import { requestTime } from "@/lib/clock";
 import { cn } from "@/lib/cn";
 import { getEnv } from "@/lib/env";
+import { sessionActor } from "@/features/teams/server/actor";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("teams.meta");
@@ -62,7 +63,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
   const t = await getTranslations("teams");
   const user = await requireUser();
   const db = getDb();
-  const team = await orNotFound(getTeam(db, user.id, id));
+  const team = await orNotFound(getTeam(db, sessionActor(user), id));
   const admin = atLeast(team.role, "admin");
   const requested = TABS.find((tabName) => tabName === first(query.tab)) ?? "types";
   if (requested === "availability") redirect(`/teams/${id}/availability`);
@@ -74,7 +75,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
   const withParam = (key: string, value: string) => `${base}?${new URLSearchParams({ ...(tab === "types" ? {} : { tab }), [key]: value })}`;
   const teamEmbed = teamTarget({ slug: team.slug, name: team.name });
 
-  const eventTypes = tab === "types" ? await listTeamEventTypes(db, user.id, id) : [];
+  const eventTypes = tab === "types" ? await listTeamEventTypes(db, sessionActor(user), id) : [];
   const embeds = new Map(
     eventTypes.map((et) => [
       et.id,
@@ -111,9 +112,14 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
     const now = requestTime();
     const timeZone = user.timeZone && isValidTimeZone(user.timeZone) ? user.timeZone : "UTC";
     const [members, invitations, activity] = await Promise.all([
-      listMembers(db, user.id, id),
-      admin ? listInvitations(db, user.id, id) : [],
-      admin ? loadMemberActivity(db, user.id, id, { today: todayWindow(now, timeZone), week: weekWindow(now, timeZone, user.weekStart ?? 1) }) : [],
+      listMembers(db, sessionActor(user), id),
+      admin ? listInvitations(db, sessionActor(user), id) : [],
+      admin
+        ? loadMemberActivity(db, sessionActor(user), id, {
+            today: todayWindow(now, timeZone),
+            week: weekWindow(now, timeZone, user.weekStart ?? 1),
+          })
+        : [],
     ]);
     const counts = new Map(activity.map((a) => [a.userId, a]));
     membersTab = (
@@ -127,7 +133,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
     );
   }
 
-  const workflows = tab === "workflows" ? await listTeamWorkflows(db, user.id, id) : [];
+  const workflows = tab === "workflows" ? await listTeamWorkflows(db, sessionActor(user), id) : [];
 
   const primary =
     tab === "types" && admin ? (

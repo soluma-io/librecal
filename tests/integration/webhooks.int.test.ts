@@ -27,6 +27,10 @@ import { verifySignature } from "@/features/webhooks/signature";
 import { createCipher } from "@/lib/crypto/encryption";
 import { resetDatabase, testDatabase } from "./helpers";
 import { code, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 const cipher = createCipher({ current: Buffer.alloc(32, 7).toString("base64") });
@@ -432,7 +436,7 @@ describe("team webhooks (API-001)", () => {
       await hook("dee", `${base}/dee`, null, ["FORM_SUBMITTED"]);
       await hook("cy", `${base}/created`, null, ["BOOKING_CREATED"]);
       await teamHook("bob", acme);
-      const formId = await createForm(db, "cy", null, formInput());
+      const formId = await createForm(db, who("cy"), null, formInput());
       const { ids, enqueue } = collector();
       const { responseId } = await submitResponse(db, formId, { company: "Acme" }, { enqueueDelivery: enqueue });
 
@@ -452,7 +456,7 @@ describe("team webhooks (API-001)", () => {
       const t = await teamHook("bob", acme);
       await teamHook("eve", other);
       await hook("bob", `${base}/personal`, null, ["FORM_SUBMITTED"]);
-      const formId = await createForm(db, "bob", acme, formInput());
+      const formId = await createForm(db, who("bob"), acme, formInput());
       const { enqueue } = collector();
       await submitResponse(db, formId, { company: "Acme" }, { enqueueDelivery: enqueue });
       const rows = await db.select().from(webhookDelivery);
@@ -462,7 +466,7 @@ describe("team webhooks (API-001)", () => {
 
     it("never fails the visitor when enqueueing fails", async () => {
       await hook("cy", `${base}/f`, null, ["FORM_SUBMITTED"]);
-      const formId = await createForm(db, "cy", null, formInput());
+      const formId = await createForm(db, who("cy"), null, formInput());
       const { target } = await submitResponse(db, formId, {}, { enqueueDelivery: async () => Promise.reject(new Error("queue down")) });
       expect(target).toEqual({ kind: "message", message: "Thanks" });
     });

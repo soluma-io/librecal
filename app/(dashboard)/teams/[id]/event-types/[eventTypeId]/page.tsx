@@ -31,6 +31,7 @@ import { orNotFound } from "@/features/teams/server/load";
 import { getTeam, listMembers } from "@/features/teams/server/service";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
+import { sessionActor } from "@/features/teams/server/actor";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("teams.meta");
@@ -47,9 +48,9 @@ export default async function TeamEventTypePage({ params, searchParams }: PagePr
   const ts = await getTranslations("eventTypes.sections");
   const user = await requireUser();
   const db = getDb();
-  const team = await orNotFound(getTeam(db, user.id, id));
-  const et = await orNotFound(getTeamEventType(db, user.id, id, eventTypeId));
-  const members = (await listMembers(db, user.id, id)).map((m) => ({ userId: m.userId, name: m.name }));
+  const team = await orNotFound(getTeam(db, sessionActor(user), id));
+  const et = await orNotFound(getTeamEventType(db, sessionActor(user), id, eventTypeId));
+  const members = (await listMembers(db, sessionActor(user), id)).map((m) => ({ userId: m.userId, name: m.name }));
   const appUrl = getEnv().APP_URL;
   const teamUrl = `${appUrl}/team/${team.slug}`;
   const managed = et.schedulingType === "managed";

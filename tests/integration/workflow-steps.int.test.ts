@@ -20,6 +20,10 @@ import { stableJobId } from "@/lib/jobs/job-id";
 import type { EmailRequest } from "@/lib/jobs/queues";
 import { resetDatabase, testDatabase } from "./helpers";
 import { booker, code, form, MON, NOW, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -87,7 +91,13 @@ describe("workflow steps (NTF-011)", () => {
 
   it("a three-step chain waits in its delay and stops when the booking is cancelled", async () => {
     const { id, created } = await setup();
-    const wf = await createWorkflow(db, "ada", id, input([email("First"), { kind: "delay", minutes: 60 }, email("Second")]), cipher);
+    const wf = await createWorkflow(
+      db,
+      who("ada"),
+      id,
+      input([email("First"), { kind: "delay", minutes: 60 }, email("Second")]),
+      cipher,
+    );
     const [s0, s1, s2] = await stepsOf(wf);
     const h = harness();
     const base = { workflowId: wf, bookingId: created.booking.id, expectedStart: START };
@@ -113,7 +123,7 @@ describe("workflow steps (NTF-011)", () => {
     const { id, created } = await setup();
     const wf = await createWorkflow(
       db,
-      "ada",
+      who("ada"),
       id,
       input([email("First"), { kind: "filter", match: "all", conditions: [{ field: "topic", operator: "equals", value: ["sales"] }] }, email("Second")]),
       cipher,
@@ -128,7 +138,7 @@ describe("workflow steps (NTF-011)", () => {
 
   it("retrying the same job enqueues the next position once", async () => {
     const { id, created } = await setup();
-    const wf = await createWorkflow(db, "ada", id, input([email("First"), email("Second")]), cipher);
+    const wf = await createWorkflow(db, who("ada"), id, input([email("First"), email("Second")]), cipher);
     const h = harness();
     const payload = { workflowId: wf, position: 0, bookingId: created.booking.id, expectedStart: START };
     await h.run("job-0", payload);
@@ -140,7 +150,13 @@ describe("workflow steps (NTF-011)", () => {
 
   it("a chain waiting in a delay stops when its next step was replaced", async () => {
     const { id, created } = await setup();
-    const wf = await createWorkflow(db, "ada", id, input([email("First"), { kind: "delay", minutes: 5 }, email("Second")]), cipher);
+    const wf = await createWorkflow(
+      db,
+      who("ada"),
+      id,
+      input([email("First"), { kind: "delay", minutes: 5 }, email("Second")]),
+      cipher,
+    );
     const h = harness();
     const base = { workflowId: wf, bookingId: created.booking.id, expectedStart: START };
     await h.run("job-0", { ...base, position: 0 });
@@ -148,7 +164,14 @@ describe("workflow steps (NTF-011)", () => {
     await h.run(delayJob.options.id, delayJob.payload);
     const lastJob = h.jobs("workflowRun")[1];
     // The host replaces the last step (no step id sent) while the chain waits.
-    await saveWorkflowSteps(db, cipher, "ada", eventScope(id), wf, input([email("First"), { kind: "delay", minutes: 5 }, email("Replaced")]));
+    await saveWorkflowSteps(
+      db,
+      cipher,
+      who("ada"),
+      eventScope(id),
+      wf,
+      input([email("First"), { kind: "delay", minutes: 5 }, email("Replaced")]),
+    );
     await h.run(lastJob.options.id, lastJob.payload);
     expect(h.emails).toHaveLength(1);
   });
@@ -170,7 +193,7 @@ describe("sms steps (NTF-009, NTF-011)", () => {
   async function queueSms(sms: SmsSender, phones: string[]) {
     const { id, created } = await setup();
     await db.update(attendee).set({ phone: phones[0] }).where(eq(attendee.bookingId, created.booking.id));
-    const wf = await createWorkflow(db, "ada", id, input([smsStep]), cipher);
+    const wf = await createWorkflow(db, who("ada"), id, input([smsStep]), cipher);
     const h = harness({ sms });
     await h.run("job-0", { workflowId: wf, position: 0, bookingId: created.booking.id, expectedStart: START });
     return h;
@@ -233,13 +256,13 @@ describe("saving steps (NTF-011)", () => {
 
   it("editing an email step leaves the webhook step's id and secret alone", async () => {
     const { id } = await setup();
-    const first = await saveWorkflowSteps(db, cipher, "ada", eventScope(id), null, withWebhook());
+    const first = await saveWorkflowSteps(db, cipher, who("ada"), eventScope(id), null, withWebhook());
     expect(first.secrets).toHaveLength(1);
     expect(first.secrets[0]).toMatchObject({ position: 1, secret: expect.stringMatching(/^whsec_/) });
     const before = await stepsOf(first.id);
 
     const edited = input([email("New subject", { id: before[0].id }), { kind: "webhook", id: before[1].id, url: "https://hooks.example.com/other" }]);
-    const second = await saveWorkflowSteps(db, cipher, "ada", eventScope(id), first.id, edited);
+    const second = await saveWorkflowSteps(db, cipher, who("ada"), eventScope(id), first.id, edited);
     expect(second.secrets).toEqual([]);
     const after = await stepsOf(first.id);
     expect(after.map((s) => s.id)).toEqual(before.map((s) => s.id));
@@ -248,23 +271,37 @@ describe("saving steps (NTF-011)", () => {
     expect(after[0].config).toMatchObject({ subject: "New subject" });
 
     // Removing the webhook step and adding another gives a new secret.
-    const swapped = await saveWorkflowSteps(db, cipher, "ada", eventScope(id), first.id, input([email("New subject", { id: before[0].id }), { kind: "webhook", url: "https://hooks.example.com/new" }]));
+    const swapped = await saveWorkflowSteps(
+      db,
+      cipher,
+      who("ada"),
+      eventScope(id),
+      first.id,
+      input([email("New subject", { id: before[0].id }), { kind: "webhook", url: "https://hooks.example.com/new" }]),
+    );
     expect(swapped.secrets).toHaveLength(1);
     expect((await stepsOf(first.id))[1].id).not.toBe(before[1].id);
   });
 
   it("keeps the old single-email columns as a mirror of the first email step", async () => {
     const { id } = await setup();
-    const saved = await saveWorkflowSteps(db, cipher, "ada", eventScope(id), null, input([email("Mirror me"), { kind: "delay", minutes: 5 }]));
+    const saved = await saveWorkflowSteps(
+      db,
+      cipher,
+      who("ada"),
+      eventScope(id),
+      null,
+      input([email("Mirror me"), { kind: "delay", minutes: 5 }]),
+    );
     const [row] = await db.select().from(workflow).where(eq(workflow.id, saved.id));
     expect(row).toMatchObject({ recipient: "attendees", subject: "Mirror me", body: "Hello {attendee_name}" });
   });
 
   it("a legacy form update edits the first email step and keeps the others", async () => {
     const { id } = await setup();
-    const saved = await saveWorkflowSteps(db, cipher, "ada", eventScope(id), null, withWebhook());
+    const saved = await saveWorkflowSteps(db, cipher, who("ada"), eventScope(id), null, withWebhook());
     const before = await stepsOf(saved.id);
-    await updateWorkflow(db, "ada", saved.id, {
+    await updateWorkflow(db, who("ada"), saved.id, {
       name: "Legacy edit",
       trigger: "booking_created",
       offsetMinutes: 0,
@@ -282,7 +319,7 @@ describe("saving steps (NTF-011)", () => {
 
   it("lists never carry a sealed secret", async () => {
     const { id } = await setup();
-    await saveWorkflowSteps(db, cipher, "ada", eventScope(id), null, withWebhook());
+    await saveWorkflowSteps(db, cipher, who("ada"), eventScope(id), null, withWebhook());
     const listed = await listWorkflows(db, "ada", id);
     expect(JSON.stringify(listed)).not.toContain("sealedSecret");
     expect(listed.flatMap((w) => w.steps).find((s) => s.kind === "webhook")?.config).toEqual({ url: "https://hooks.example.com/in" });
@@ -291,16 +328,33 @@ describe("saving steps (NTF-011)", () => {
   it("only the owner saves steps on an event type; team workflows need an admin", async () => {
     const teamId = await world(db);
     const id = await createEventType(db, "ada", form(), { defaultReminder: true });
-    expect(await code(saveWorkflowSteps(db, cipher, "eve", eventScope(id), null, withWebhook()))).toBe("NOT_FOUND");
-    expect(await code(saveWorkflowSteps(db, cipher, "cy", { kind: "team", id: teamId }, null, withWebhook()))).toBe("NOT_FOUND");
-    expect(await code(saveWorkflowSteps(db, cipher, "bob", { kind: "team", id: teamId }, null, withWebhook()))).toBe("OK");
+    expect(await code(saveWorkflowSteps(db, cipher, who("eve"), eventScope(id), null, withWebhook()))).toBe(
+      "NOT_FOUND",
+    );
+    expect(
+      await code(saveWorkflowSteps(db, cipher, who("cy"), { kind: "team", id: teamId }, null, withWebhook())),
+    ).toBe("NOT_FOUND");
+    expect(
+      await code(saveWorkflowSteps(db, cipher, who("bob"), { kind: "team", id: teamId }, null, withWebhook())),
+    ).toBe("OK");
     // A form trigger does not belong on an event type.
-    expect(await code(saveWorkflowSteps(db, cipher, "ada", eventScope(id), null, input([email("x")], { trigger: "form_submitted" })))).toBe("INVALID_SCOPE");
+    expect(
+      await code(
+        saveWorkflowSteps(
+          db,
+          cipher,
+          who("ada"),
+          eventScope(id),
+          null,
+          input([email("x")], { trigger: "form_submitted" }),
+        ),
+      ),
+    ).toBe("INVALID_SCOPE");
   });
 
   it("a new team gets its default reminder as one email step", async () => {
     const teamId = await world(db);
-    const [reminder] = await listTeamWorkflows(db, "ada", teamId);
+    const [reminder] = await listTeamWorkflows(db, who("ada"), teamId);
     expect(reminder).toMatchObject({ isDefault: true });
     expect(reminder.steps).toHaveLength(1);
     expect(reminder.steps[0]).toMatchObject({ kind: "email", position: 0 });

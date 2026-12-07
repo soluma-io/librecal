@@ -3,6 +3,10 @@ import { bookingReassignment, eventType, holidaySetting, outOfOffice } from "@/d
 import { createTeamEventType } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
 import { form, NOW, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -28,7 +32,7 @@ describe("v0.3.0 schema", () => {
   });
 
   it("defaults reschedule_with_same_host to false", async () => {
-    const id = await createTeamEventType(db, "ada", teamId, "round_robin", form());
+    const id = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
     const [et] = await db.select().from(eventType);
     expect(et).toMatchObject({ id, rescheduleWithSameHost: false });
   });

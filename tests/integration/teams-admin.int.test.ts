@@ -23,7 +23,6 @@ import { removeMember } from "@/features/teams/server/removal";
 import {
   acceptInvitation,
   cancelInvitation,
-  changeRole,
   createTeam,
   deleteTeam,
   getTeam,
@@ -32,114 +31,158 @@ import {
   listMembers,
   listMyInvitations,
   listMyTeams,
+  setManager,
   updateTeam,
+  updateTeamLimits,
 } from "@/features/teams/server/service";
 import { createTeamWorkflow, createWorkflow, deleteWorkflow, listTeamWorkflows, setWorkflowEnabled, updateWorkflow } from "@/features/workflows/server/service";
 import { DEFAULT_REMINDER } from "@/features/workflows/schemas";
 import { testDatabase } from "./helpers";
-import { booker, code, form, MON, NOW, world } from "./team-fixtures";
+import { adminActor, booker, code, form, manager, MON, NOW, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+const ADMINS = new Set(["ada"]);
+/** The person acting, as a signed-in session would carry them (the server admins among them as admins). */
+const who = (id: string): TeamActor => ({ id, role: ADMINS.has(id) ? "admin" : "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
+
+/** "ada" is a server admin who is not in the team, "bob" its manager, "cy" and "dee" members. */
+let teamId = "";
+async function setup() {
+  teamId = await world(db);
+  await adminActor(db, "ada");
+  await manager(db, teamId, "bob");
+}
 
 const noHooks = { onCancelled: async () => {}, onReassigned: async () => {} };
 const rrHosts = (ids: string[]) => ({ hosts: ids.map((userId) => ({ userId, isFixed: false, weight: 100, priority: 2 })), roundRobinWindowDays: 30 });
 
 async function bookTeam(slug: string, start: number, n = 1) {
   const target = (await resolveBookingTarget(db, { team: "acme", slug }))!;
-  return createBooking(db, { host: target.host, hosts: target.hosts, hostsLabel: target.displayName, eventType: target.eventType, start, durationMin: 30, booker: booker(n), guests: [], now: NOW });
+  return createBooking(db, {
+    host: target.host,
+    hosts: target.hosts,
+    hostsLabel: target.displayName,
+    eventType: target.eventType,
+    start,
+    durationMin: 30,
+    booker: booker(n),
+    guests: [],
+    now: NOW,
+  });
 }
 
 describe("team settings and members (TEAM-001…003)", () => {
-  beforeEach(async () => {
-    await world(db);
-  });
+  beforeEach(setup);
 
-  it("admins edit the team, members read it, owners delete it", async () => {
+  it("admins edit and delete the team, its manager reads it, members don't see it", async () => {
     const [acme] = await listMyTeams(db, "cy");
-    expect(acme).toMatchObject({ name: "Acme", role: "member" });
-    expect((await getTeam(db, "cy", acme.id)).role).toBe("member");
-    expect(await code(getTeam(db, "eve", acme.id))).toBe("NOT_FOUND");
-    expect((await listMembers(db, "cy", acme.id)).map((m) => m.userId).toSorted()).toEqual(["ada", "bob", "cy", "dee"]);
-    expect(await code(listInvitations(db, "cy", acme.id))).toBe("FORBIDDEN");
+    expect(acme).toMatchObject({ name: "Acme", isManager: false });
+    expect(await listMyTeams(db, "ada")).toEqual([]);
+    expect(await code(getTeam(db, who("cy"), teamId))).toBe("FORBIDDEN");
+    expect(await code(getTeam(db, who("eve"), teamId))).toBe("NOT_FOUND");
+    expect(await getTeam(db, who("bob"), teamId)).toMatchObject({ isManager: true, inTeam: true });
+    expect(await getTeam(db, who("ada"), teamId)).toMatchObject({ isManager: false, inTeam: false });
+    expect((await listMembers(db, who("bob"), teamId)).map((m) => [m.userId, m.isManager]).toSorted()).toEqual([
+      ["bob", true],
+      ["cy", false],
+      ["dee", false],
+    ]);
+    expect(await code(listMembers(db, who("cy"), teamId))).toBe("FORBIDDEN");
+    expect(await code(listInvitations(db, who("bob"), teamId))).toBe("FORBIDDEN");
 
     const values = { name: "Acme Inc", slug: "acme-inc", logoUrl: null, brandColor: "#2563eb" };
-    expect(await code(updateTeam(db, "cy", acme.id, values))).toBe("FORBIDDEN");
-    expect(await code(updateTeam(db, "bob", acme.id, values))).toBe("OK");
-    await createTeam(db, "eve", { name: "Other", slug: "other", logoUrl: null, brandColor: null });
-    expect(await code(updateTeam(db, "bob", acme.id, { ...values, slug: "other" }))).toBe("SLUG_TAKEN");
+    expect(await code(updateTeam(db, who("cy"), teamId, values))).toBe("FORBIDDEN");
+    expect(await code(updateTeam(db, who("bob"), teamId, values))).toBe("FORBIDDEN");
+    expect(await code(updateTeam(db, who("ada"), teamId, values))).toBe("OK");
+    await createTeam(db, "ada", { name: "Other", slug: "other", logoUrl: null, brandColor: null });
+    expect(await code(updateTeam(db, who("ada"), teamId, { ...values, slug: "other" }))).toBe("SLUG_TAKEN");
 
-    expect(await code(deleteTeam(db, "bob", acme.id, NOW))).toBe("FORBIDDEN");
-    expect(await code(deleteTeam(db, "ada", acme.id, NOW))).toBe("OK");
+    expect(await code(deleteTeam(db, who("bob"), teamId, NOW))).toBe("FORBIDDEN");
+    expect(await code(deleteTeam(db, who("ada"), teamId, NOW))).toBe("OK");
     expect(await listMyTeams(db, "cy")).toEqual([]);
   });
 
-  it("team creation and invitations need a verified email; invitations can be cancelled", async () => {
-    const teamId = (await listMyTeams(db, "ada"))[0].id;
-    await db.update(user).set({ emailVerified: false }).where(eq(user.id, "eve"));
-    expect(await code(createTeam(db, "eve", { name: "Spam", slug: "spam", logoUrl: null, brandColor: null }))).toBe("EMAIL_NOT_VERIFIED");
-    await db.update(user).set({ emailVerified: false }).where(eq(user.id, "bob"));
-    expect(await code(inviteMember(db, "bob", teamId, { email: "x@example.com", role: "member" }, NOW))).toBe("EMAIL_NOT_VERIFIED");
-    const { invitationId } = await inviteMember(db, "ada", teamId, { email: "x@example.com", role: "member" }, NOW);
-    expect(await code(cancelInvitation(db, "cy", teamId, invitationId))).toBe("FORBIDDEN");
-    await cancelInvitation(db, "ada", teamId, invitationId);
-    expect(await listInvitations(db, "ada", teamId)).toEqual([]);
-    expect(await code(cancelInvitation(db, "ada", teamId, invitationId))).toBe("INVITATION_NOT_FOUND");
+  it("a new team has nobody in it, not even its creator", async () => {
+    const other = await createTeam(db, "ada", { name: "Other", slug: "other", logoUrl: null, brandColor: null });
+    expect(await db.select().from(membership).where(eq(membership.teamId, other))).toEqual([]);
+    expect(await getTeam(db, who("ada"), other)).toMatchObject({ name: "Other", inTeam: false });
   });
 
-  it("an invitation grants no more than its sender still holds", async () => {
-    const teamId = (await listMyTeams(db, "ada"))[0].id;
-    await inviteMember(db, "bob", teamId, { email: "eve@example.com", role: "admin" }, NOW);
-    await changeRole(db, "ada", teamId, "bob", "member");
-    const [invite] = await listMyInvitations(db, { id: "eve", email: "eve@example.com", emailVerified: true }, NOW);
-    await acceptInvitation(db, { id: "eve", email: "eve@example.com", emailVerified: true }, invite.id, NOW);
+  it("team creation and invitations need a verified email; invitations can be cancelled", async () => {
+    await db.update(user).set({ emailVerified: false }).where(eq(user.id, "eve"));
+    expect(await code(createTeam(db, "eve", { name: "Spam", slug: "spam", logoUrl: null, brandColor: null }))).toBe("EMAIL_NOT_VERIFIED");
+    await db.update(user).set({ emailVerified: false }).where(eq(user.id, "ada"));
+    expect(await code(inviteMember(db, who("ada"), teamId, { email: "x@example.com" }, NOW))).toBe(
+      "EMAIL_NOT_VERIFIED",
+    );
+    await db.update(user).set({ emailVerified: true }).where(eq(user.id, "ada"));
+    const { invitationId } = await inviteMember(db, who("ada"), teamId, { email: "x@example.com" }, NOW);
+    expect(await code(cancelInvitation(db, who("cy"), teamId, invitationId))).toBe("FORBIDDEN");
+    expect(await code(cancelInvitation(db, who("bob"), teamId, invitationId))).toBe("FORBIDDEN");
+    await cancelInvitation(db, who("ada"), teamId, invitationId);
+    expect(await listInvitations(db, who("ada"), teamId)).toEqual([]);
+    expect(await code(cancelInvitation(db, who("ada"), teamId, invitationId))).toBe("INVITATION_NOT_FOUND");
+  });
+
+  it("an invitation always makes a plain team member", async () => {
+    await inviteMember(db, who("ada"), teamId, { email: "eve@example.com", role: "admin" }, NOW);
+    const eve = { id: "eve", email: "eve@example.com", emailVerified: true };
+    const [invite] = await listMyInvitations(db, eve, NOW);
+    await acceptInvitation(db, eve, invite.id, NOW);
     const [row] = await db.select().from(membership).where(eq(membership.userId, "eve"));
-    expect(row.role).toBe("member");
+    expect(row.isManager).toBe(false);
   });
 });
 
 describe("team event types (TEAM-001/004/008)", () => {
-  beforeEach(async () => {
-    await world(db);
-  });
+  beforeEach(setup);
 
   it("lists, toggles and deletes; public pages skip templates, hidden and unbookable ones", async () => {
-    const teamId = (await listMyTeams(db, "ada"))[0].id;
-    const rr = await createTeamEventType(db, "ada", teamId, "round_robin", form());
-    await createTeamEventType(db, "ada", teamId, "managed", form({ slug: "demo" }));
-    await createTeamEventType(db, "ada", teamId, "collective", form({ slug: "secret", hidden: true }));
-    expect((await listTeamEventTypes(db, "cy", teamId)).length).toBe(3);
+    const rr = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
+    await createTeamEventType(db, who("ada"), teamId, "managed", form({ slug: "demo" }));
+    await createTeamEventType(db, who("ada"), teamId, "collective", form({ slug: "secret", hidden: true }));
+    expect((await listTeamEventTypes(db, who("bob"), teamId)).length).toBe(3);
+    expect(await listTeamEventTypes(db, who("cy"), teamId)).toEqual([]);
     expect((await listPublicTeamEventTypes(db, teamId)).map((e) => e.slug)).toEqual(["intro"]);
-    await setHosts(db, "ada", teamId, rr, rrHosts(["cy", "dee"]));
+    await setHosts(db, who("ada"), teamId, rr, rrHosts(["cy", "dee"]));
     expect((await findPublicTeamEventType(db, teamId, "intro"))?.hosts.map((h) => h.host.id)).toEqual(["cy", "dee"]);
+    // A member sees the team event types they host, read only.
+    expect((await listTeamEventTypes(db, who("cy"), teamId)).map((e) => e.id)).toEqual([rr]);
     // An unverified pool host is skipped; an unverified fixed host makes it unbookable.
     await db.update(user).set({ emailVerified: false }).where(eq(user.id, "dee"));
     expect((await findPublicTeamEventType(db, teamId, "intro"))?.hosts.map((h) => h.host.id)).toEqual(["cy"]);
-    await setHosts(db, "ada", teamId, rr, { hosts: [{ userId: "dee", isFixed: true, weight: 100, priority: 2 }], roundRobinWindowDays: 30 });
+    await setHosts(db, who("ada"), teamId, rr, {
+      hosts: [{ userId: "dee", isFixed: true, weight: 100, priority: 2 }],
+      roundRobinWindowDays: 30,
+    });
     expect(await findPublicTeamEventType(db, teamId, "intro")).toBeNull();
 
-    expect(await code(setTeamEventTypeEnabled(db, "cy", teamId, rr, false))).toBe("FORBIDDEN");
-    await setTeamEventTypeEnabled(db, "bob", teamId, rr, false);
+    expect(await code(setTeamEventTypeEnabled(db, who("cy"), teamId, rr, false))).toBe("FORBIDDEN");
+    await setTeamEventTypeEnabled(db, who("bob"), teamId, rr, false);
     expect(await listPublicTeamEventTypes(db, teamId)).toEqual([]);
-    expect(await code(deleteTeamEventType(db, "bob", teamId, rr, NOW))).toBe("OK");
-    expect(await code(deleteTeamEventType(db, "bob", teamId, rr, NOW))).toBe("NOT_FOUND");
+    expect(await code(deleteTeamEventType(db, who("bob"), teamId, rr, NOW))).toBe("OK");
+    expect(await code(deleteTeamEventType(db, who("bob"), teamId, rr, NOW))).toBe("NOT_FOUND");
   });
 
   it("deleting the team or its event type is refused with upcoming bookings; member copies survive the team", async () => {
-    const teamId = (await listMyTeams(db, "ada"))[0].id;
-    const template = await createTeamEventType(db, "ada", teamId, "managed", form({ slug: "demo" }));
-    await setManaged(db, "ada", teamId, template, { lockedFields: ["title"], assignees: ["cy"], now: NOW });
+    const template = await createTeamEventType(db, who("ada"), teamId, "managed", form({ slug: "demo" }));
+    await setManaged(db, who("ada"), teamId, template, { lockedFields: ["title"], assignees: ["cy"], now: NOW });
     const [copy] = await db.select().from(eventType).where(eq(eventType.parentId, template));
     const cy = (await resolveBookingTarget(db, { username: "cy", slug: "demo" }))!;
     await createBooking(db, { host: cy.host, eventType: cy.eventType, start: MON("10:00"), durationMin: 30, booker: booker(), guests: [], now: NOW });
-    expect(await code(deleteTeamEventType(db, "ada", teamId, template, NOW))).toBe("FORBIDDEN:has_upcoming_bookings");
+    expect(await code(deleteTeamEventType(db, who("ada"), teamId, template, NOW))).toBe(
+      "FORBIDDEN:has_upcoming_bookings",
+    );
 
-    const rr = await createTeamEventType(db, "ada", teamId, "round_robin", form());
-    await setHosts(db, "ada", teamId, rr, rrHosts(["dee"]));
+    const rr = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
+    await setHosts(db, who("ada"), teamId, rr, rrHosts(["dee"]));
     await bookTeam("intro", MON("10:00"));
-    expect(await code(deleteTeam(db, "ada", teamId, NOW))).toBe("FORBIDDEN:has_upcoming_bookings");
+    expect(await code(deleteTeam(db, who("ada"), teamId, NOW))).toBe("FORBIDDEN:has_upcoming_bookings");
     await db.update(booking).set({ status: "cancelled" }).where(eq(booking.eventTypeId, rr));
-    expect(await code(deleteTeam(db, "ada", teamId, NOW))).toBe("OK");
+    expect(await code(deleteTeam(db, who("ada"), teamId, NOW))).toBe("OK");
     // cy's copy (and its booking) is still there, detached and switched off.
     const [kept] = await db.select().from(eventType).where(eq(eventType.id, copy.id));
     expect(kept).toMatchObject({ parentId: null, enabled: false });
@@ -147,53 +190,63 @@ describe("team event types (TEAM-001/004/008)", () => {
   });
 
   it("a duplicated managed copy is a plain event type, and copies get no extra reminder", async () => {
-    const teamId = (await listMyTeams(db, "ada"))[0].id;
-    const template = await createTeamEventType(db, "ada", teamId, "managed", form({ slug: "demo" }));
-    await setManaged(db, "ada", teamId, template, { lockedFields: ["title"], assignees: ["cy", "cy"], now: NOW });
+    const template = await createTeamEventType(db, who("ada"), teamId, "managed", form({ slug: "demo" }));
+    await setManaged(db, who("ada"), teamId, template, { lockedFields: ["title"], assignees: ["cy", "cy"], now: NOW });
     const [copy] = await db.select().from(eventType).where(eq(eventType.parentId, template));
     expect(await db.select().from(workflow).where(eq(workflow.eventTypeId, copy.id))).toEqual([]);
     const dup = await duplicateEventType(db, "cy", copy.id);
     const [row] = await db.select().from(eventType).where(eq(eventType.id, dup));
     expect(row).toMatchObject({ parentId: null, teamId: null, slug: "demo-copy" });
     // Template edits still reach the copy (no slug clash with the duplicate).
-    expect(await code(setManaged(db, "ada", teamId, template, { lockedFields: ["title", "durations"], assignees: ["cy"], now: NOW }))).toBe("OK");
+    expect(
+      await code(
+        setManaged(db, who("ada"), teamId, template, {
+          lockedFields: ["title", "durations"],
+          assignees: ["cy"],
+          now: NOW,
+        }),
+      ),
+    ).toBe("OK");
   });
 
   it("assigning a member whose URL is taken fails without saving anything", async () => {
-    const teamId = (await listMyTeams(db, "ada"))[0].id;
     await createEventType(db, "dee", form({ slug: "demo" }));
-    const template = await createTeamEventType(db, "ada", teamId, "managed", form({ slug: "demo" }));
-    expect(await code(setManaged(db, "ada", teamId, template, { lockedFields: ["title"], assignees: ["dee"], now: NOW }))).toBe("SLUG_TAKEN:dee");
+    const template = await createTeamEventType(db, who("ada"), teamId, "managed", form({ slug: "demo" }));
+    expect(
+      await code(
+        setManaged(db, who("ada"), teamId, template, { lockedFields: ["title"], assignees: ["dee"], now: NOW }),
+      ),
+    ).toBe("SLUG_TAKEN:dee");
     const [row] = await db.select().from(eventType).where(eq(eventType.id, template));
     expect(row.lockedFields).toEqual([]);
   });
 });
 
 describe("workflows and team resources are safe when people leave (NTF-007, ADM-006)", () => {
-  beforeEach(async () => {
-    await world(db);
-  });
+  beforeEach(setup);
 
-  it("team event types only take team workflows, managed by current admins", async () => {
-    const teamId = (await listMyTeams(db, "ada"))[0].id;
-    const et = await createTeamEventType(db, "bob", teamId, "collective", form());
+  it("team event types only take team workflows, managed by the team's current managers", async () => {
+    const et = await createTeamEventType(db, who("bob"), teamId, "collective", form());
     // The creator's personal workflow API can't attach to a team event type.
-    expect(await code(createWorkflow(db, "bob", et, { ...DEFAULT_REMINDER, recipient: "address", address: "spy@example.com" }))).toBe("NOT_FOUND");
-    const wf = await createTeamWorkflow(db, "bob", teamId, { ...DEFAULT_REMINDER, name: "Follow-up" });
-    expect(await code(updateWorkflow(db, "ada", wf, { ...DEFAULT_REMINDER, name: "Renamed" }))).toBe("OK");
-    expect(await code(setWorkflowEnabled(db, "cy", wf, false))).toBe("NOT_FOUND");
-    await changeRole(db, "ada", teamId, "bob", "member");
-    expect(await code(deleteWorkflow(db, "bob", wf))).toBe("NOT_FOUND");
-    expect(await code(listTeamWorkflows(db, "bob", teamId))).toBe("FORBIDDEN");
-    expect(await code(deleteWorkflow(db, "ada", wf))).toBe("OK");
+    expect(
+      await code(
+        createWorkflow(db, who("bob"), et, { ...DEFAULT_REMINDER, recipient: "address", address: "spy@example.com" }),
+      ),
+    ).toBe("NOT_FOUND");
+    const wf = await createTeamWorkflow(db, who("bob"), teamId, { ...DEFAULT_REMINDER, name: "Follow-up" });
+    expect(await code(updateWorkflow(db, who("ada"), wf, { ...DEFAULT_REMINDER, name: "Renamed" }))).toBe("OK");
+    expect(await code(setWorkflowEnabled(db, who("cy"), wf, false))).toBe("NOT_FOUND");
+    await setManager(db, who("ada"), teamId, "bob", false);
+    expect(await code(deleteWorkflow(db, who("bob"), wf))).toBe("NOT_FOUND");
+    expect(await code(listTeamWorkflows(db, who("bob"), teamId))).toBe("FORBIDDEN");
+    expect(await code(deleteWorkflow(db, who("ada"), wf))).toBe("OK");
   });
 
-  it("deleting an account hands the team's event types, workflows and forms to the team", async () => {
-    const teamId = (await listMyTeams(db, "ada"))[0].id;
-    const et = await createTeamEventType(db, "bob", teamId, "round_robin", form());
-    await setHosts(db, "bob", teamId, et, rrHosts(["cy", "dee"]));
+  it("deleting an account keeps the team's event types, workflows and forms, recorded against an admin", async () => {
+    const et = await createTeamEventType(db, who("bob"), teamId, "round_robin", form());
+    await setHosts(db, who("bob"), teamId, et, rrHosts(["cy", "dee"]));
     const created = await bookTeam("intro", MON("10:00"));
-    await createTeamWorkflow(db, "bob", teamId, { ...DEFAULT_REMINDER, name: "Bob's" });
+    await createTeamWorkflow(db, who("bob"), teamId, { ...DEFAULT_REMINDER, name: "Bob's" });
     await db.insert(routingForm).values({ id: "rf1", ownerUserId: "bob", teamId, name: "Qualify", fallback: { kind: "message", message: "Hi" } });
 
     await deleteAccount(db, "bob", NOW);
@@ -202,32 +255,28 @@ describe("workflows and team resources are safe when people leave (NTF-007, ADM-
     expect((await db.select().from(booking).where(eq(booking.id, created.booking.id)))[0].status).toBe("accepted");
     expect((await db.select().from(workflow).where(eq(workflow.teamId, teamId))).map((w) => w.ownerUserId)).toEqual(["ada", "ada"]);
     expect((await db.select().from(routingForm).where(eq(routingForm.id, "rf1")))[0].ownerUserId).toBe("ada");
+    // Nothing changes hands inside the team: nobody is made a manager.
+    expect((await db.select().from(membership).where(eq(membership.teamId, teamId))).map((m) => [m.userId, m.isManager]).toSorted()).toEqual([["cy", false], ["dee", false]]);
   });
 
-  it("the last owner deleting their account promotes the next member; an empty team goes", async () => {
-    const teamId = (await listMyTeams(db, "ada"))[0].id;
-    await deleteAccount(db, "ada", NOW);
-    const [bob] = await db.select().from(membership).where(eq(membership.userId, "bob"));
-    expect(bob.role).toBe("owner");
-    const solo = await createTeam(db, "eve", { name: "Solo", slug: "solo", logoUrl: null, brandColor: null });
-    await deleteAccount(db, "eve", NOW);
-    expect(await listMyTeams(db, "cy")).toMatchObject([{ id: teamId }]);
-    expect(await code(getTeam(db, "cy", solo))).toBe("NOT_FOUND");
+  it("deleting an account only removes its memberships; a team left with nobody stays", async () => {
+    await deleteAccount(db, "cy", NOW);
+    await deleteAccount(db, "dee", NOW);
+    await deleteAccount(db, "bob", NOW);
+    expect(await db.select().from(membership).where(eq(membership.teamId, teamId))).toEqual([]);
+    expect(await getTeam(db, who("ada"), teamId)).toMatchObject({ name: "Acme" });
   });
 });
 
 describe("team booking limits (TEAM-017)", () => {
-  beforeEach(async () => {
-    await world(db);
-  });
+  beforeEach(setup);
 
-  it("an admin saves the team limits, a member gets FORBIDDEN", async () => {
-    const [acme] = await listMyTeams(db, "ada");
-    const values = { name: "Acme", slug: "acme", logoUrl: null, brandColor: null, bookingLimits: { day: 3 }, durationLimits: { week: 600 } };
-    expect(await code(updateTeam(db, "cy", acme.id, values))).toBe("FORBIDDEN");
-    expect((await getTeam(db, "ada", acme.id)).bookingLimits).toEqual({});
-    expect(await code(updateTeam(db, "bob", acme.id, values))).toBe("OK");
-    const saved = await getTeam(db, "cy", acme.id);
+  it("a manager saves the team limits, a member gets FORBIDDEN", async () => {
+    const limits = { bookingLimits: { day: 3 }, durationLimits: { week: 600 } };
+    expect(await code(updateTeamLimits(db, who("cy"), teamId, limits))).toBe("FORBIDDEN");
+    expect((await getTeam(db, who("bob"), teamId)).bookingLimits).toEqual({});
+    expect(await code(updateTeamLimits(db, who("bob"), teamId, limits))).toBe("OK");
+    const saved = await getTeam(db, who("ada"), teamId);
     expect([saved.bookingLimits, saved.durationLimits]).toEqual([{ day: 3 }, { week: 600 }]);
   });
 
@@ -240,61 +289,80 @@ describe("team booking limits (TEAM-017)", () => {
 });
 
 describe("member removal edge cases (TEAM-002)", () => {
-  beforeEach(async () => {
-    await world(db);
-  });
+  beforeEach(setup);
 
   it("a booking at its event type's daily limit can still move to another host", async () => {
-    const teamId = (await listMyTeams(db, "ada"))[0].id;
-    const et = await createTeamEventType(db, "ada", teamId, "round_robin", form({ bookingLimits: { day: 1 } }));
-    await setHosts(db, "ada", teamId, et, { hosts: [{ userId: "cy", isFixed: false, weight: 100, priority: 4 }, { userId: "dee", isFixed: false, weight: 100, priority: 2 }], roundRobinWindowDays: 30 });
+    const et = await createTeamEventType(db, who("ada"), teamId, "round_robin", form({ bookingLimits: { day: 1 } }));
+    await setHosts(db, who("ada"), teamId, et, {
+      hosts: [
+        { userId: "cy", isFixed: false, weight: 100, priority: 4 },
+        { userId: "dee", isFixed: false, weight: 100, priority: 2 },
+      ],
+      roundRobinWindowDays: 30,
+    });
     const created = await bookTeam("intro", MON("10:00"));
     expect(created.booking.organizerId).toBe("cy");
-    const result = await removeMember(db, { actorId: "ada", teamId, userId: "cy", futureBookings: "reassign", now: NOW }, noHooks);
+    const result = await removeMember(
+      db,
+      { actorId: who("ada"), teamId, userId: "cy", futureBookings: "reassign", now: NOW },
+      noHooks,
+    );
     expect(result).toEqual({ cancelled: 0, reassigned: 1 });
     expect((await db.select().from(booking).where(eq(booking.id, created.booking.id)))[0].organizerId).toBe("dee");
   });
 
   it("pending requests change hands quietly (no confirmation email for an unconfirmed booking)", async () => {
-    const teamId = (await listMyTeams(db, "ada"))[0].id;
-    const et = await createTeamEventType(db, "ada", teamId, "round_robin", form({ requiresConfirmation: true }));
-    await setHosts(db, "ada", teamId, et, { hosts: [{ userId: "cy", isFixed: false, weight: 100, priority: 4 }, { userId: "dee", isFixed: false, weight: 100, priority: 2 }], roundRobinWindowDays: 30 });
+    const et = await createTeamEventType(db, who("ada"), teamId, "round_robin", form({ requiresConfirmation: true }));
+    await setHosts(db, who("ada"), teamId, et, {
+      hosts: [
+        { userId: "cy", isFixed: false, weight: 100, priority: 4 },
+        { userId: "dee", isFixed: false, weight: 100, priority: 2 },
+      ],
+      roundRobinWindowDays: 30,
+    });
     const created = await bookTeam("intro", MON("10:00"));
     expect(created.booking.status).toBe("pending");
     const reassigned: string[] = [];
-    await removeMember(db, { actorId: "ada", teamId, userId: "cy", futureBookings: "reassign", now: NOW }, { ...noHooks, onReassigned: async (_tx, row) => void reassigned.push(row.id) });
+    await removeMember(
+      db,
+      { actorId: who("ada"), teamId, userId: "cy", futureBookings: "reassign", now: NOW },
+      { ...noHooks, onReassigned: async (_tx, row) => void reassigned.push(row.id) },
+    );
     expect(reassigned).toEqual([]);
     expect((await db.select().from(booking).where(eq(booking.id, created.booking.id)))[0]).toMatchObject({ organizerId: "dee", status: "pending" });
   });
 
+  it("a removed member's own workflows on the team's event types go with them", async () => {
+    const et = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
+    await db.insert(workflow).values({ id: "legacy", ownerUserId: "cy", eventTypeId: et, name: "W", subject: "S", body: "B", recipient: "attendees", trigger: "booking_created" });
+    await removeMember(db, { actorId: who("ada"), teamId, userId: "cy", futureBookings: "cancel", now: NOW }, noHooks);
+    expect(await db.select().from(workflow).where(eq(workflow.id, "legacy"))).toEqual([]);
+  });
+
   it("a removed host can't be booked anymore, even by a stale page", async () => {
-    const teamId = (await listMyTeams(db, "ada"))[0].id;
-    const et = await createTeamEventType(db, "ada", teamId, "round_robin", form());
-    await setHosts(db, "ada", teamId, et, rrHosts(["cy"]));
+    const et = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
+    await setHosts(db, who("ada"), teamId, et, rrHosts(["cy"]));
     const stale = (await resolveBookingTarget(db, { team: "acme", slug: "intro" }))!;
-    await removeMember(db, { actorId: "ada", teamId, userId: "cy", futureBookings: "cancel", now: NOW }, noHooks);
+    await removeMember(db, { actorId: who("ada"), teamId, userId: "cy", futureBookings: "cancel", now: NOW }, noHooks);
     await expect(
       createBooking(db, { host: stale.host, hosts: stale.hosts, eventType: stale.eventType, start: MON("10:00"), durationMin: 30, booker: booker(), guests: [], now: NOW }),
     ).rejects.toMatchObject({ code: "SLOT_UNAVAILABLE" });
   });
 });
 
-describe("troubleshooter for team admins (AVL-008)", () => {
-  beforeEach(async () => {
-    await world(db);
-  });
+describe("troubleshooter for team managers (AVL-008)", () => {
+  beforeEach(setup);
 
-  it("admins see their teams' event types; a member's other meetings show without titles", async () => {
-    const teamId = (await listMyTeams(db, "ada"))[0].id;
-    const et = await createTeamEventType(db, "ada", teamId, "round_robin", form());
-    await setHosts(db, "ada", teamId, et, rrHosts(["cy"]));
-    expect((await troubleshootableTeamEventTypes(db, "bob")).map((e) => e.id)).toEqual([et]);
-    expect(await troubleshootableTeamEventTypes(db, "cy")).toEqual([]);
+  it("managers see their teams' event types; a member's other meetings show without titles", async () => {
+    const et = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
+    await setHosts(db, who("ada"), teamId, et, rrHosts(["cy"]));
+    expect((await troubleshootableTeamEventTypes(db, who("bob"))).map((e) => e.id)).toEqual([et]);
+    expect(await troubleshootableTeamEventTypes(db, who("cy"))).toEqual([]);
     // cy has a private meeting at 10:00.
     await createEventType(db, "cy", form({ title: "Therapy", slug: "own" }));
     const own = (await resolveBookingTarget(db, { username: "cy", slug: "own" }))!;
     await createBooking(db, { host: own.host, eventType: own.eventType, start: MON("10:00"), durationMin: 30, booker: booker(), guests: [], now: NOW });
-    const [teamType] = await troubleshootableTeamEventTypes(db, "bob");
+    const [teamType] = await troubleshootableTeamEventTypes(db, who("bob"));
     const result = await explainDay(db, { host: own.host, eventType: teamType, date: "2026-10-05", now: NOW, scheduleId: null, revealSources: false });
     const ten = result.slots.find((s) => s.start === MON("10:00"))!;
     expect(ten).toMatchObject({ status: "booking_conflict" });
@@ -304,18 +372,22 @@ describe("troubleshooter for team admins (AVL-008)", () => {
 });
 
 describe("team availability view (TEAM-010)", () => {
-  beforeEach(async () => {
-    await world(db);
-  });
+  beforeEach(setup);
 
   it("shows members' working hours and busy blocks, without meeting details", async () => {
-    const teamId = (await listMyTeams(db, "ada"))[0].id;
-    const et = await createTeamEventType(db, "ada", teamId, "collective", form());
-    await setHosts(db, "ada", teamId, et, { hosts: [{ userId: "cy", isFixed: true, weight: 100, priority: 2 }], roundRobinWindowDays: 30 });
+    const et = await createTeamEventType(db, who("ada"), teamId, "collective", form());
+    await setHosts(db, who("ada"), teamId, et, {
+      hosts: [{ userId: "cy", isFixed: true, weight: 100, priority: 2 }],
+      roundRobinWindowDays: 30,
+    });
     await bookTeam("intro", MON("10:00"));
     const day = { start: MON("00:00"), end: MON("00:00") + 86_400_000 };
-    expect(await code(teamAvailability(db, "eve", teamId, day))).toBe("NOT_FOUND");
-    const view = await teamAvailability(db, "dee", teamId, day, () => async () => [{ start: MON("15:00"), end: MON("16:00"), ref: "secret-calendar" }]);
+    expect(await code(teamAvailability(db, who("eve"), teamId, day))).toBe("NOT_FOUND");
+    expect(await code(teamAvailability(db, who("dee"), teamId, day))).toBe("FORBIDDEN");
+    expect((await teamAvailability(db, who("ada"), teamId, day)).length).toBe(3);
+    const view = await teamAvailability(db, who("bob"), teamId, day, () => async () => [
+      { start: MON("15:00"), end: MON("16:00"), ref: "secret-calendar" },
+    ]);
     const cy = view.find((m) => m.userId === "cy")!;
     expect(cy.working).toEqual([{ start: MON("09:00"), end: MON("17:00") }]);
     expect(cy.busy).toEqual([
@@ -323,34 +395,39 @@ describe("team availability view (TEAM-010)", () => {
       { start: MON("15:00"), end: MON("16:00") },
     ]);
     expect(Object.keys(cy.busy[0])).toEqual(["start", "end"]);
-    expect(view.map((m) => m.name).toSorted()).toEqual(["Ada", "Bob", "Cy", "Dee"]);
+    expect(view.map((m) => m.name).toSorted()).toEqual(["Bob", "Cy", "Dee"]);
   });
 });
 
 describe("round-robin groups and distribution options (TEAM-014, TEAM-015)", () => {
-  beforeEach(async () => {
-    await world(db);
-  });
+  beforeEach(setup);
   const h = (userId: string, groupIndex: number | null = null) => ({ userId, isFixed: false, weight: 100, priority: 2, groupIndex });
-  const setup = async () => {
-    const teamId = (await listMyTeams(db, "ada"))[0].id;
-    const rr = await createTeamEventType(db, "ada", teamId, "round_robin", form());
-    return { teamId, rr };
+  const make = async () => {
+    const rr = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
+    return { rr };
   };
 
-  it("an admin saves two groups and the hosts land in them; a member is forbidden", async () => {
-    const { teamId, rr } = await setup();
-    await setHosts(db, "ada", teamId, rr, { hosts: [h("cy", 0), h("dee", 1), h("bob")], groups: [{ name: "AE" }, { name: "SE" }], roundRobinWindowDays: 30 });
+  it("a manager saves two groups and the hosts land in them; a member is forbidden", async () => {
+    const { rr } = await make();
+    await setHosts(db, who("ada"), teamId, rr, {
+      hosts: [h("cy", 0), h("dee", 1), h("bob")],
+      groups: [{ name: "AE" }, { name: "SE" }],
+      roundRobinWindowDays: 30,
+    });
     const groups = await db.select().from(eventTypeHostGroup).where(eq(eventTypeHostGroup.eventTypeId, rr));
     expect(groups.toSorted((a, b) => a.position - b.position).map((g) => g.name)).toEqual(["AE", "SE"]);
     const byUser = Object.fromEntries((await db.select().from(eventTypeHost).where(eq(eventTypeHost.eventTypeId, rr))).map((r) => [r.userId, r.groupId]));
     const id = (n: string) => groups.find((g) => g.name === n)!.id;
     expect(byUser).toEqual({ cy: id("AE"), dee: id("SE"), bob: null });
     // Saving again with ids keeps the group; dropping one deletes it.
-    await setHosts(db, "ada", teamId, rr, { hosts: [h("cy", 0)], groups: [{ id: id("AE"), name: "Sales" }], roundRobinWindowDays: 30 });
+    await setHosts(db, who("ada"), teamId, rr, {
+      hosts: [h("cy", 0)],
+      groups: [{ id: id("AE"), name: "Sales" }],
+      roundRobinWindowDays: 30,
+    });
     const after = await db.select().from(eventTypeHostGroup).where(eq(eventTypeHostGroup.eventTypeId, rr));
     expect(after.map((g) => [g.id, g.name])).toEqual([[id("AE"), "Sales"]]);
-    expect(await code(setHosts(db, "cy", teamId, rr, rrHosts(["cy"])))).toBe("FORBIDDEN");
+    expect(await code(setHosts(db, who("cy"), teamId, rr, rrHosts(["cy"])))).toBe("FORBIDDEN");
   });
 
   it("rejects more than 10 groups and a host pointing at a missing group", () => {
@@ -365,22 +442,36 @@ describe("round-robin groups and distribution options (TEAM-014, TEAM-015)", () 
   });
 
   it("all the distribution options round-trip", async () => {
-    const { teamId, rr } = await setup();
+    const { rr } = await make();
     const opts = { ordering: "priority_first", weightsEnabled: false, reset: "week", basis: "created", includeNoShows: false, adjustNewHosts: true, maxLead: 7 } as const;
-    await setHosts(db, "ada", teamId, rr, { ...rrHosts(["cy"]), ...opts });
+    await setHosts(db, who("ada"), teamId, rr, { ...rrHosts(["cy"]), ...opts });
     const [row] = await db.select().from(eventType).where(eq(eventType.id, rr));
-    expect([row.roundRobinOrdering, row.roundRobinWeightsEnabled, row.roundRobinReset, row.roundRobinBasis, row.roundRobinIncludeNoShows, row.roundRobinAdjustNewHosts, row.roundRobinMaxLead]).toEqual([
-      "priority_first", false, "week", "created", false, true, 7,
-    ]);
-    await setHosts(db, "ada", teamId, rr, { ...rrHosts(["cy"]), ...hostsSchema.parse({ hosts: [] }), roundRobinWindowDays: 30 });
+    expect([
+      row.roundRobinOrdering,
+      row.roundRobinWeightsEnabled,
+      row.roundRobinReset,
+      row.roundRobinBasis,
+      row.roundRobinIncludeNoShows,
+      row.roundRobinAdjustNewHosts,
+      row.roundRobinMaxLead,
+    ]).toEqual(["priority_first", false, "week", "created", false, true, 7]);
+    await setHosts(db, who("ada"), teamId, rr, {
+      ...rrHosts(["cy"]),
+      ...hostsSchema.parse({ hosts: [] }),
+      roundRobinWindowDays: 30,
+    });
     const [reset] = await db.select().from(eventType).where(eq(eventType.id, rr));
-    expect([reset.roundRobinOrdering, reset.roundRobinReset, reset.roundRobinMaxLead]).toEqual(["weighted_load", "rolling", null]);
+    expect([reset.roundRobinOrdering, reset.roundRobinReset, reset.roundRobinMaxLead]).toEqual([
+      "weighted_load",
+      "rolling",
+      null,
+    ]);
   });
 
   it("saving the hosts again keeps every existing host's addedAt", async () => {
-    const { teamId, rr } = await setup();
-    await setHosts(db, "ada", teamId, rr, { ...rrHosts(["cy"]), now: 1_000_000 });
-    await setHosts(db, "ada", teamId, rr, { ...rrHosts(["cy", "dee"]), now: 2_000_000 });
+    const { rr } = await make();
+    await setHosts(db, who("ada"), teamId, rr, { ...rrHosts(["cy"]), now: 1_000_000 });
+    await setHosts(db, who("ada"), teamId, rr, { ...rrHosts(["cy", "dee"]), now: 2_000_000 });
     const rows = await db.select().from(eventTypeHost).where(eq(eventTypeHost.eventTypeId, rr));
     const at = Object.fromEntries(rows.map((r) => [r.userId, r.addedAt.getTime()]));
     expect(at).toEqual({ cy: 1_000_000, dee: 2_000_000 });

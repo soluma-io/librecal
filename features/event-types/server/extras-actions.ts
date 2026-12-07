@@ -12,6 +12,7 @@ import { getEnv } from "@/lib/env";
 import { invalidatePublicContext } from "@/features/bookings/server/public-context";
 import { createPrivateLink, deletePrivateLink } from "./private-links";
 import { EventTypeError } from "./service";
+import { sessionActor } from "@/features/teams/server/actor";
 
 /** Event-type extras edited outside the main form: private links (EVT-015) and workflows (NTF-005). */
 
@@ -49,8 +50,8 @@ export async function saveWorkflowAction(eventTypeId: string, workflowId: string
   const parsed = parsePayload(formData, workflowFormSchema);
   if (!parsed.ok) return parsed.state;
   try {
-    if (workflowId) await updateWorkflow(getDb(), user.id, workflowId, fromLegacyForm(parsed.data));
-    else await createWorkflow(getDb(), user.id, eventTypeId, fromLegacyForm(parsed.data));
+    if (workflowId) await updateWorkflow(getDb(), sessionActor(user), workflowId, fromLegacyForm(parsed.data));
+    else await createWorkflow(getDb(), sessionActor(user), eventTypeId, fromLegacyForm(parsed.data));
   } catch (error) {
     if (error instanceof WorkflowError) return { status: "error", message: "This workflow no longer exists." };
     throw error;
@@ -61,7 +62,7 @@ export async function saveWorkflowAction(eventTypeId: string, workflowId: string
 
 export async function toggleWorkflowAction(eventTypeId: string, workflowId: string, enabled: boolean): Promise<void> {
   const user = await requireUser();
-  await setWorkflowEnabled(getDb(), user.id, workflowId, enabled).catch((e) => {
+  await setWorkflowEnabled(getDb(), sessionActor(user), workflowId, enabled).catch((e) => {
     if (!(e instanceof WorkflowError)) throw e;
   });
   revalidatePath(path(eventTypeId));
@@ -69,7 +70,7 @@ export async function toggleWorkflowAction(eventTypeId: string, workflowId: stri
 
 export async function deleteWorkflowAction(eventTypeId: string, workflowId: string): Promise<void> {
   const user = await requireUser();
-  await deleteWorkflow(getDb(), user.id, workflowId).catch((e) => {
+  await deleteWorkflow(getDb(), sessionActor(user), workflowId).catch((e) => {
     if (!(e instanceof WorkflowError)) throw e;
   });
   revalidatePath(path(eventTypeId));

@@ -3,7 +3,7 @@ import type { Database, DbOrTx, Tx } from "@/db/client";
 import { attendee, booking, eventType } from "@/db/schema";
 import { LocationChoiceError, resolveLocation } from "@/features/bookings/location";
 import { loadEventTypeViews } from "@/features/event-types/server/service";
-import { atLeast, roleIn } from "@/features/teams/server/access";
+import { type TeamActor, mayTeam } from "@/features/teams/server/actor";
 import { newId } from "@/lib/ids";
 import { ACTIVE, type AttendeeRow, BookingFailure, type BookingRow, isHostOf } from "./core";
 import { refreshDisplay } from "./host-data";
@@ -31,22 +31,24 @@ export type EditHook<T> = (tx: Tx, row: BookingRow, extra: T) => Promise<void>;
 type Context = { row: BookingRow; et: typeof eventType.$inferSelect };
 
 /** Reads the booking and checks the actor may edit it; the row is locked later, in the transaction. */
-async function authorize(db: DbOrTx, actorId: string, bookingId: string): Promise<Context> {
+async function authorize(db: DbOrTx, actor: TeamActor, bookingId: string): Promise<Context> {
   const [found] = await db
     .select({ row: booking, et: eventType })
     .from(booking)
     .innerJoin(eventType, eq(eventType.id, booking.eventTypeId))
     .where(and(eq(booking.id, bookingId)));
   if (!found) throw new BookingFailure("NOT_FOUND");
-  const [hosted] = await db.select({ id: booking.id }).from(booking).where(and(eq(booking.id, bookingId), isHostOf(actorId)));
+  const [hosted] = await db
+    .select({ id: booking.id })
+    .from(booking)
+    .where(and(eq(booking.id, bookingId), isHostOf(actor.id)));
   if (!hosted) {
     let teamId = found.et.teamId;
     if (!teamId && found.et.parentId) {
       const [parent] = await db.select({ teamId: eventType.teamId }).from(eventType).where(eq(eventType.id, found.et.parentId));
       teamId = parent?.teamId ?? null;
     }
-    const role = teamId ? await roleIn(db, actorId, teamId) : null;
-    if (!role || !atLeast(role, "admin")) throw new BookingFailure("NOT_FOUND");
+    if (!teamId || !(await mayTeam(db, actor, teamId, "manage"))) throw new BookingFailure("NOT_FOUND");
   }
   return found;
 }
@@ -83,7 +85,14 @@ function chosenLocation(change: LocationChange, et: Context["et"], locations: Aw
  */
 export async function changeLocation(
   db: Database,
-  input: { actorId: string; bookingId: string; location: LocationChange; now: number; jitsiBaseUrl?: string; onCommit: EditHook<StoredLocation | null> },
+  input: {
+    actorId: TeamActor;
+    bookingId: string;
+    location: LocationChange;
+    now: number;
+    jitsiBaseUrl?: string;
+    onCommit: EditHook<StoredLocation | null>;
+  },
 ): Promise<BookingRow> {
   const first = await authorize(db, input.actorId, input.bookingId);
   assertEditable(first.row, first.et, input.now);
@@ -112,7 +121,7 @@ export async function changeLocation(
  */
 export async function addGuests(
   db: Database,
-  input: { actorId: string; bookingId: string; emails: string[]; now: number; onCommit: EditHook<AttendeeRow[]> },
+  input: { actorId: TeamActor; bookingId: string; emails: string[]; now: number; onCommit: EditHook<AttendeeRow[]> },
 ): Promise<AttendeeRow[]> {
   const first = await authorize(db, input.actorId, input.bookingId);
   assertEditable(first.row, first.et, input.now);

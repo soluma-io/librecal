@@ -7,6 +7,10 @@ import { createTeamEventType, setHosts } from "@/features/teams/server/event-typ
 import { createTeam } from "@/features/teams/server/service";
 import { testDatabase } from "./helpers";
 import { booker, form, MON, NOW, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -15,8 +19,8 @@ let teamId: string;
 beforeEach(async () => {
   teamId = await world(db);
   // A collective team event type with Ada and Cy, and a personal one of Ada's.
-  const et = await createTeamEventType(db, "ada", teamId, "collective", form({ slug: "demo" }));
-  await setHosts(db, "ada", teamId, et, {
+  const et = await createTeamEventType(db, who("ada"), teamId, "collective", form({ slug: "demo" }));
+  await setHosts(db, who("ada"), teamId, et, {
     hosts: ["ada", "cy"].map((userId) => ({ userId, isFixed: true, weight: 100, priority: 2 })),
     roundRobinWindowDays: 30,
   });

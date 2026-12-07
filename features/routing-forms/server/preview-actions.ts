@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth/session";
 import { TeamError } from "@/features/teams/server/access";
 import { previewRouting, type RoutingPreview } from "./preview";
 import { RoutingError } from "./service";
+import { sessionActor } from "@/features/teams/server/actor";
 
 export type PreviewState = ActionState & { preview?: RoutingPreview };
 
@@ -13,7 +14,7 @@ export type PreviewState = ActionState & { preview?: RoutingPreview };
 export async function previewRoutingAction(formId: string, answers: unknown): Promise<PreviewState> {
   const user = await requireUser();
   try {
-    const preview = await previewRouting(getDb(), user.id, formId, answers);
+    const preview = await previewRouting(getDb(), sessionActor(user), formId, answers);
     return { status: "success", preview };
   } catch (error) {
     if (error instanceof RoutingError && error.code === "INVALID_ANSWERS") {

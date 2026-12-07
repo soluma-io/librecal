@@ -22,7 +22,7 @@ import type { enqueue } from "@/lib/jobs/enqueue";
 import { isValidTimeZone } from "@/lib/availability/tz";
 import { overLimit } from "@/lib/security/public-limits";
 import { type ApiBooking, getApiBooking } from "./bookings";
-import { apiContext } from "./route-kit";
+import { actorOf, apiContext } from "./route-kit";
 
 /** Create and reschedule bookings through the REST API (API-009, API-011). */
 
@@ -232,7 +232,7 @@ export async function createApiBooking(db: Database, caller: ApiCaller, input: A
       responses: answers.data,
       location,
       holdToken: input.reservationUid,
-      ...(input.anyTime && { anyTime: { actorId: caller.user.id } }),
+      ...(input.anyTime && { anyTime: { actor: actorOf(caller) } }),
     },
     idem ? hashToken(`${caller.user.id}:${idem.key}:${idem.hash}`) : undefined,
     deps,
