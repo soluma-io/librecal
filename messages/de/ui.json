@@ -10,6 +10,6 @@
   "viewRow": { "more": "+{count} weitere", "clear": "{name} zurücksetzen", "reset": "Zurücksetzen" },
   "configFields": { "colorPicker": "{label}: Farbwähler", "reset": "Zurücksetzen", "dangerZone": "Gefahrenbereich" },
   "sectionLayout": { "hasErrors": "(enthält Fehler)" },
-  "sourceFooter": { "poweredBy": "Bereitgestellt von LibreCal", "sourceCode": "Quellcode (AGPL-3.0)", "about": "Über" },
+  "sourceFooter": { "poweredBy": "Bereitgestellt von Meetpad", "sourceCode": "Quellcode (AGPL-3.0)", "about": "Über" },
   "copyButton": { "copiedToClipboard": "In die Zwischenablage kopiert" }
 }

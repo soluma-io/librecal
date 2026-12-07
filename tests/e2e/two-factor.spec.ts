@@ -89,7 +89,7 @@ test("the account menu's Help opens the user guide", async ({ page }) => {
   await signUpVerified(page, "Hal Help", "help");
   await page.getByRole("button", { name: "Account menu" }).first().click();
   const help = page.getByRole("menuitem", { name: "Help" });
-  await expect(help).toHaveAttribute("href", /^https:\/\/github\.com\/soluma-io\/librecal\/blob\/(v\d+\.\d+\.\d+|main)\/docs\/06-user-guide\/README\.md$/);
+  await expect(help).toHaveAttribute("href", /^https:\/\/github\.com\/soluma-io\/meetpad\/blob\/(v\d+\.\d+\.\d+|main)\/docs\/06-user-guide\/README\.md$/);
   await expect(help).toHaveAttribute("target", "_blank");
 });
 

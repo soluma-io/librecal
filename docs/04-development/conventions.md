@@ -1,6 +1,6 @@
 # Coding Conventions
 
-The rules every contribution to LibreCal follows.
+The rules every contribution to Meetpad follows.
 
 Last updated: 2026-09-28
 

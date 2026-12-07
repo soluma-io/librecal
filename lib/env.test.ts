@@ -39,7 +39,7 @@ describe("parseEnv", () => {
     expect(env.SIGNUP_MODE).toBe("open");
     expect(env.WORKER_MODE).toBe("external");
     expect(env.MIGRATE_ON_START).toBe(true);
-    expect(env.SOURCE_URL).toBe("https://github.com/soluma-io/librecal");
+    expect(env.SOURCE_URL).toBe("https://github.com/soluma-io/meetpad");
     expect(env.ALLOW_PRIVATE_NETWORK_INTEGRATIONS).toBe(false);
     expect(env.WEBHOOK_ALLOW_PRIVATE).toBe(false);
   });

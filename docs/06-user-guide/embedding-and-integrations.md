@@ -4,7 +4,7 @@ Embed your booking page on other websites and get notified of bookings via webho
 
 ## Embed your booking page
 
-Place your LibreCal booking page on your own website inline, as a popup, or behind a floating button.
+Place your Meetpad booking page on your own website inline, as a popup, or behind a floating button.
 
 The embed works with your profile, an event type, a team page or team event type, a dynamic group link, or a routing form. Visitors can see your availability and book you without leaving your site.
 
@@ -22,7 +22,7 @@ The email is a snapshot: it lists the times free when you copied it.
 
 ### How to embed by hand
 
-Add the embed script to your website HTML and a placeholder where the booking page should appear. Replace `https://cal.example.com` with your LibreCal address and `ada/intro` with `{username}/{event-slug}`:
+Add the embed script to your website HTML and a placeholder where the booking page should appear. Replace `https://cal.example.com` with your Meetpad address and `ada/intro` with `{username}/{event-slug}`:
 
 ```html
 <div data-opencalendar-inline="ada/intro"></div>
@@ -58,7 +58,7 @@ See the [Embeds reference](../03-architecture/embeds.md) for the JavaScript API,
 
 ## Webhooks
 
-LibreCal sends an HTTP request to another service when bookings happen or routing forms are
+Meetpad sends an HTTP request to another service when bookings happen or routing forms are
 submitted. Use webhooks to, for example, sync bookings to your CRM or trigger internal workflows.
 
 Webhooks are set up by administrators, under **Administration > Integrations**, tab **Webhooks**
@@ -76,7 +76,7 @@ The events a webhook can send:
 
 ### Webhook payloads
 
-When an event happens, LibreCal sends a POST request with a JSON body to your URL. The body contains:
+When an event happens, Meetpad sends a POST request with a JSON body to your URL. The body contains:
 - `version` (currently `1`), a delivery `id`, the `trigger` (e.g., `BOOKING_CREATED`) and `createdAt`.
 - `payload` — for bookings, the booking details (title, status, start and end, time zone, location, event type, organizer, attendees, answers to booking questions, UTM parameters, no-show flags). A rescheduled booking's payload is the new booking and includes `rescheduledFromUid`, the uid of the original booking.
 
@@ -89,7 +89,7 @@ See the [webhook reference](../03-architecture/api-and-webhooks.md#webhooks) for
 
 ### Retry and delivery log
 
-A delivery succeeds when your endpoint answers with a 2xx status within 10 seconds. Redirects are not followed. If it fails, LibreCal retries automatically up to 10 times, with growing delays (starting at about a minute, and at most 6 hours apart). Deliveries to blocked addresses fail at once without retries.
+A delivery succeeds when your endpoint answers with a 2xx status within 10 seconds. Redirects are not followed. If it fails, Meetpad retries automatically up to 10 times, with growing delays (starting at about a minute, and at most 6 hours apart). Deliveries to blocked addresses fail at once without retries.
 
 Each webhook's page under **Administration > Integrations** shows its **Deliveries**, with time, trigger, status, response code, latency and number of attempts. For a delivery that finally failed, **Retry** in its ⋮ menu sends it again.
 
@@ -124,7 +124,7 @@ There are no personal API keys.
 
 ## Third-party integrations
 
-Currently, LibreCal integrates with:
+Currently, Meetpad integrates with:
 
 - **Google Calendar** — Read busy times, add bookings, Google Meet links.
 - **Microsoft 365 / Outlook** — Read busy times, add bookings, Microsoft Teams links.
@@ -137,7 +137,7 @@ Google, Microsoft and Zoom are available when your administrator has set them up
 
 ## Build custom integrations
 
-Use webhooks, which an administrator adds, to connect LibreCal to other systems. Example use cases:
+Use webhooks, which an administrator adds, to connect Meetpad to other systems. Example use cases:
 
 - Sync bookings to a CRM.
 - Create a ticket in your support tool when a booking is made.

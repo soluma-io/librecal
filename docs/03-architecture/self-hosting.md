@@ -1,6 +1,6 @@
 # Self-hosting
 
-How LibreCal is packaged and run by operators: one image, one command, runtime configuration.
+How Meetpad is packaged and run by operators: one image, one command, runtime configuration.
 
 Last updated: 2026-12-07
 
@@ -26,28 +26,31 @@ referenced here: [security.md](./security.md).
   `cli.js` (`migrate`, `rotate-keys`, `create-admin`, `reset-two-factor`).
 - Default command: `node server.js`; migrations run on boot from `instrumentation.ts` (`MIGRATE_ON_START=true`), and `node cli.js migrate` is available for operators who disable that. `PORT` (default 3000) and
   `HOSTNAME=0.0.0.0` are honored by the standalone server.
-- Published to `ghcr.io/soluma-io/librecal` as `:<version>` (`0.11.0`), `:<major>.<minor>`
-  (`0.11`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
-  tag `0.11`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
-  version (`0.11.0`) if you want to choose every upgrade yourself; you need one for a rollback.
+- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.12.0`), `:<major>.<minor>`
+  (`0.12`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
+  tag `0.12`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
+  version (`0.12.0`) if you want to choose every upgrade yourself; you need one for a rollback.
+- Releases up to 0.11 were published as LibreCal under `ghcr.io/soluma-io/librecal`. That image
+  stays available but gets no new versions (see [Upgrading from LibreCal](#upgrading-from-librecal)).
 
 ## Quick start (one command)
 
 On a server with Docker and a DNS name pointing at it:
 
 ```bash
-git clone https://github.com/soluma-io/librecal.git && cd librecal
+git clone https://github.com/soluma-io/meetpad.git && cd meetpad
 cp .env.example .env
 # edit .env: APP_URL=https://cal.example.com, AUTH_SECRET and ENCRYPTION_KEY (openssl rand -base64 32),
 #   POSTGRES_PASSWORD (openssl rand -hex 24 — it goes into a URL), and your SMTP settings
-OPENCALENDAR_IMAGE=ghcr.io/soluma-io/librecal:0.11 docker compose up -d --no-build
+MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.12 docker compose up -d --no-build
 ```
 
-Without `OPENCALENDAR_IMAGE` the stack builds the image from the checkout instead (`docker compose
-up -d --build`). The app listens on `127.0.0.1:3000`; put a TLS reverse proxy in front (see
-[Reverse proxy](#reverse-proxy)) and **sign up immediately**: the first account becomes the
-instance administrator. `node cli.js create-admin <email>` (`docker compose exec app node cli.js
-create-admin you@example.com`) promotes another existing account later.
+Without `MEETPAD_IMAGE` (the older name `OPENCALENDAR_IMAGE` still works) the stack builds the
+image from the checkout instead (`docker compose up -d --build`). The app listens on
+`127.0.0.1:3000`; put a TLS reverse proxy in front (see [Reverse proxy](#reverse-proxy)) and
+**sign up immediately**: the first account becomes the instance administrator. `node cli.js
+create-admin <email>` (`docker compose exec app node cli.js create-admin you@example.com`)
+promotes another existing account later.
 
 ## docker-compose example
 
@@ -69,7 +72,7 @@ services:
       retries: 10
 
   app:
-    image: ghcr.io/soluma-io/librecal:0.11
+    image: ghcr.io/soluma-io/meetpad:0.12
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -85,7 +88,7 @@ services:
       retries: 5
 
   worker:
-    image: ghcr.io/soluma-io/librecal:0.11
+    image: ghcr.io/soluma-io/meetpad:0.12
     restart: unless-stopped
     command: ["node", "worker.js"]
     depends_on:
@@ -132,7 +135,7 @@ with a readable error listing missing/invalid values.
 | `SMTP_PORT` | no | `587` | |
 | `SMTP_USER` / `SMTP_PASSWORD` | no | | SMTP auth |
 | `SMTP_SECURE` | no | `false` | `true` for implicit TLS (465) |
-| `SMTP_FROM` | yes* | `LibreCal <no-reply@example.com>` | Sender address |
+| `SMTP_FROM` | yes* | `Meetpad <no-reply@example.com>` | Sender address |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | no | | Google login + Calendar/Meet (provider hidden if unset) |
 | `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` | no | | Microsoft login + Outlook/Teams |
 | `MICROSOFT_TENANT_ID` | no | `common` | Restrict to one tenant |
@@ -147,7 +150,7 @@ with a readable error listing missing/invalid values.
 | `MEETING_SERVER_URL` | no | `http://meet:3000/call/api` | Own meeting server's rooms API (e.g. LiveKit Meet with a rooms API): one room per booking; see [integrations](./integrations.md#own-meeting-server-int-016). Off unless the secret is set too |
 | `MEETING_SERVER_SECRET` | no | 32+ random characters | Sent as `Authorization: Bearer` to the meeting server |
 | `MEETING_SERVER_NAME` | no | `Video call` | The location's name in the event type form, booking pages and emails |
-| `DEFAULT_LOCALE` | no | `en` | Default UI and email language (`en`, `de`) for visitors whose browser asks for none LibreCal has, and for new accounts. An admin can override it under Administration → Users → Sign-ups |
+| `DEFAULT_LOCALE` | no | `en` | Default UI and email language (`en`, `de`) for visitors whose browser asks for none Meetpad has, and for new accounts. An admin can override it under Administration → Users → Sign-ups |
 | `SIGNUP_MODE` | no | `open` | `open`, `invite_only` (new people join only when a team invites their address; they create the account with an email sign-in link, not a password), `disabled`. Doesn't apply to people from the OIDC provider |
 | `CAPTCHA` | no | `off` | `altcha` adds an invisible, self-hosted proof-of-work check (ALTCHA) to public booking; no third-party service (ADM-007) |
 | `WEBHOOK_ALLOW_PRIVATE` | no | `false` | Allow webhook targets on private, loopback or link-local addresses and plain `http` (e.g. a LAN n8n) |
@@ -161,12 +164,12 @@ with a readable error listing missing/invalid values.
 | `SMS_PROVIDER` | no | `none` | SMS for workflow steps: `none`, `twilio` or `http` (your own gateway) |
 | `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` | with `twilio` | | Twilio account; the token also verifies inbound STOP replies at `/api/sms/inbound/twilio` |
 | `TWILIO_FROM` / `TWILIO_MESSAGING_SERVICE_SID` | with `twilio` | `+14155550100` | Sender number in E.164, or a messaging service used instead |
-| `SMS_HTTP_URL` / `SMS_HTTP_TOKEN` | with `http` | `https://sms.example.com/send` | LibreCal POSTs JSON `{to, from, body}` with `Authorization: Bearer <token>` (https in production unless `WEBHOOK_ALLOW_PRIVATE`) |
+| `SMS_HTTP_URL` / `SMS_HTTP_TOKEN` | with `http` | `https://sms.example.com/send` | Meetpad POSTs JSON `{to, from, body}` with `Authorization: Bearer <token>` (https in production unless `WEBHOOK_ALLOW_PRIVATE`) |
 | `SMS_HTTP_FROM` | no | | Sender id or number passed to the gateway as `from` |
 | `SMS_INBOUND_SECRET` | with `http` | 32+ random characters | Bearer secret the gateway sends when it POSTs replies (STOP) to `/api/sms/inbound/http` |
 | `SMS_PER_NUMBER_DAILY` / `SMS_DAILY_LIMIT` | no | `5` / `500` | Most SMS per number per day, and in total per day |
 | `DATABASE_POOL_MAX` | no | `20` | Postgres connections per app process; keep replicas × this + worker below `max_connections` |
-| `SOURCE_URL` | no | `https://github.com/soluma-io/librecal` | Target of the "Source code" link in every page footer (AGPL-3.0 §13). **Point it at your fork if you modify LibreCal** ([below](#modified-builds-agpl)). |
+| `SOURCE_URL` | no | `https://github.com/soluma-io/meetpad` | Target of the "Source code" link in every page footer (AGPL-3.0 §13). **Point it at your fork if you modify Meetpad** ([below](#modified-builds-agpl)). |
 | `PORT` / `HOSTNAME` | no | `3000` / `0.0.0.0` | Standalone server bind |
 
 Not yet available (later milestones): Stripe payments (`STRIPE_*`, M5), third-party CAPTCHA
@@ -179,7 +182,7 @@ frozen into prerendered HTML.
 
 ## Single sign-on (OIDC)
 
-LibreCal can sign people in through one OpenID Connect provider (Keycloak, Authentik,
+Meetpad can sign people in through one OpenID Connect provider (Keycloak, Authentik,
 Zitadel, Authelia and similar), configured with the `OIDC_*` variables above (AUTH-007,
 [ADR-0008](../adr/0008-single-sign-on-generic-oidc.md)).
 
@@ -206,7 +209,7 @@ How it behaves:
   account only when the provider sends `email_verified: true` and the existing account's address
   is verified as well. Otherwise the sign-in is refused with a message; nothing is linked. A
   provider that never sends `email_verified` never joins existing accounts.
-- Signing out ends the LibreCal session only, not the session at the provider.
+- Signing out ends the Meetpad session only, not the session at the provider.
 - **`OIDC_ONLY=true`**: the sign-in and sign-up pages show only the provider's button, and the
   server refuses password sign-in and sign-up, email sign-in links, password resets and changes,
   and Google/Microsoft sign-in. Team invitations tell people to sign in through the provider.
@@ -218,7 +221,7 @@ How it behaves:
 
 When the identity provider also serves people's calendars over CalDAV (a mail and groupware
 server that is its own OIDC provider, for example), signing in can connect those calendars too,
-without anyone typing a password into LibreCal (INT-017,
+without anyone typing a password into Meetpad (INT-017,
 [ADR-0009](../adr/0009-calendars-from-the-sign-in-provider.md)).
 
 1. Set up single sign-on as above.
@@ -257,7 +260,7 @@ How it behaves:
 
 ## Coolify
 
-[`deploy/coolify/opencalendar.yaml`](../../deploy/coolify/opencalendar.yaml) is a ready-made
+[`deploy/coolify/meetpad.yaml`](../../deploy/coolify/meetpad.yaml) is a ready-made
 [Coolify](https://coolify.io) template (web, worker and PostgreSQL):
 
 1. In Coolify: **New Resource → Docker Compose Empty**, paste the file and save.
@@ -274,7 +277,7 @@ account becomes the administrator.
 
 ## Modified builds (AGPL)
 
-LibreCal is AGPL-3.0. If you run a modified build, people who use it over the network are owed
+Meetpad is AGPL-3.0. If you run a modified build, people who use it over the network are owed
 the source of what you run: publish your changes (a public fork is enough) and set `SOURCE_URL` to
 it, so the "Source code" link in every page footer points at your code, not at this repository.
 An unmodified image needs nothing: the default already points here.
@@ -309,7 +312,7 @@ sending IP matters only if you run the SMTP server yourself.
 
 ## Reverse proxy and client IPs
 
-Run LibreCal behind a reverse proxy (Caddy, nginx, Traefik, a load balancer) that **appends** the client address to `X-Forwarded-For`. Per-IP rate limits use the right-most hop that is not in `TRUSTED_PROXIES`, so values a client puts in the header itself are ignored. If the app port is exposed directly to the internet, clients can choose their apparent IP; per-account lockout still applies, but per-IP limits become weak. Set `TRUSTED_PROXIES` to your proxy's address range if it is not on a private network.
+Run Meetpad behind a reverse proxy (Caddy, nginx, Traefik, a load balancer) that **appends** the client address to `X-Forwarded-For`. Per-IP rate limits use the right-most hop that is not in `TRUSTED_PROXIES`, so values a client puts in the header itself are ignored. If the app port is exposed directly to the internet, clients can choose their apparent IP; per-account lockout still applies, but per-IP limits become weak. Set `TRUSTED_PROXIES` to your proxy's address range if it is not on a private network.
 
 ## First run
 
@@ -347,10 +350,20 @@ It turns two-factor off for that account, removes its secret, backup codes and r
    stay on the new version.
 4. `docker compose pull && docker compose up -d`. The app migrates, then the worker starts.
 
+### Upgrading from LibreCal
+
+LibreCal is now Meetpad. Releases from 0.12 on are published as `ghcr.io/soluma-io/meetpad`; the
+old image `ghcr.io/soluma-io/librecal` stays available but gets no new versions. To upgrade a
+LibreCal install, change the image name to `ghcr.io/soluma-io/meetpad` (in `.env` as
+`MEETPAD_IMAGE`, or `image:` in your compose file) and follow the steps above. Nothing else
+changes: same database, volumes and environment variables. Run Compose from the same folder as
+before: it names the database volume after the folder. If you move to a new folder (for example a
+fresh `meetpad` clone), set `COMPOSE_PROJECT_NAME` to the old folder's name first.
+
 ### Upgrading to 0.11: the organization model
 
 0.11 makes a server one organization with two roles, **Admin** and **Member**, and per-team
-**managers**. Its migrations drop data that has no place in the new model. LibreCal follows the
+**managers**. Its migrations drop data that has no place in the new model. Meetpad follows the
 "no migration paths" rule for this change: nothing is mapped across.
 
 Migration `0028_organization` only adds: the manager flag on team memberships, organization-wide
@@ -404,8 +417,9 @@ accounts, settings) is lost; export or note it first if you need it.
 2. Restore the dump taken right before the upgrade (Postgres keeps running):
    `docker compose exec -T postgres pg_restore -U opencalendar -d opencalendar --clean --if-exists < backup-before-upgrade.dump`.
 3. Set the image back to the version you ran before, as a full version: for example
-   `OPENCALENDAR_IMAGE=ghcr.io/soluma-io/librecal:0.9.2` in `.env`, or `image:` in your compose
-   file. A minor tag such as `0.11` would pull the newer patch again.
+   `MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.12.0` in `.env`, or `image:` in your compose
+   file. A minor tag such as `0.12` would pull the newer patch again. Versions up to 0.11 exist
+   only under the old name, for example `ghcr.io/soluma-io/librecal:0.11.0`.
 4. Start the previous version: `docker compose up -d app worker`. The migrations in the dump match
    that version, so it starts without migrating.
 5. Check `GET /api/health/live` shows the old version and `GET /api/health/worker` answers 200.

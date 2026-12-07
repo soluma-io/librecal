@@ -16,7 +16,7 @@ import { newId } from "@/lib/ids";
 
 const HOUR = 3_600_000;
 const FORM_NAME = "Project intake";
-const HOOK_URL = "https://example.com/hooks/librecal";
+const HOOK_URL = "https://example.com/hooks/meetpad";
 const CALENDAR_LABEL = "Design seed feed";
 const SCHEDULE_NAME = "Support hours";
 const TEAMMATE = "demo-teammate-olga";

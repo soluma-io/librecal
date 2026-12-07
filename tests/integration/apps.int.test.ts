@@ -41,7 +41,7 @@ const memberships = await import("@/app/api/v1/teams/[id]/memberships/[userId]/r
 
 let teamId: string;
 
-const headers = (secret: string, actAs?: string) => ({ authorization: `Bearer ${secret}`, "content-type": "application/json", ...(actAs === undefined ? {} : { "librecal-act-as": actAs }) });
+const headers = (secret: string, actAs?: string) => ({ authorization: `Bearer ${secret}`, "content-type": "application/json", ...(actAs === undefined ? {} : { "meetpad-act-as": actAs }) });
 const get = (path: string, secret: string, actAs?: string) => new Request(`https://cal.test${path}`, { headers: headers(secret, actAs) });
 const send = (method: string, path: string, secret: string, actAs: string, body: unknown) =>
   new Request(`https://cal.test${path}`, { method, headers: headers(secret, actAs), body: JSON.stringify(body) });
@@ -82,6 +82,13 @@ describe("acting for a person", () => {
     expect((await json(res)).data.email).toBe("dee@example.com");
   });
 
+  it("still accepts the LibreCal-Act-As header of LibreCal 0.11 clients", async () => {
+    const { secret } = await install();
+    const res = await me.GET(new Request("https://cal.test/api/v1/me", { headers: { authorization: `Bearer ${secret}`, "LibreCal-Act-As": "dee@example.com" } }));
+    expect(res.status).toBe(200);
+    expect((await json(res)).data.email).toBe("dee@example.com");
+  });
+
   it("gives the same 403 for an unverified address, an unknown person and a subject of two accounts", async () => {
     const { secret } = await install();
     await db.update(user).set({ emailVerified: false }).where(eq(user.id, "dee"));
@@ -117,7 +124,7 @@ describe("acting for a person", () => {
 
   it("refuses a missing, malformed or unknown secret with 401", async () => {
     const { secret } = await install();
-    expect((await me.GET(new Request("https://cal.test/api/v1/me", { headers: { "librecal-act-as": "cy@example.com" } }))).status).toBe(401);
+    expect((await me.GET(new Request("https://cal.test/api/v1/me", { headers: { "meetpad-act-as": "cy@example.com" } }))).status).toBe(401);
     expect((await me.GET(get("/api/v1/me", "oc_live_abcdefgh_" + "x".repeat(43), "cy@example.com"))).status).toBe(401);
     const forged = secret.slice(0, -4) + (secret.endsWith("AAAA") ? "BBBB" : "AAAA");
     expect((await me.GET(get("/api/v1/me", forged, "cy@example.com"))).status).toBe(401);

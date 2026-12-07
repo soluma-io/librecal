@@ -1,6 +1,6 @@
 # Glossary
 
-Definitions of the scheduling terms used across LibreCal's documentation, code and UI.
+Definitions of the scheduling terms used across Meetpad's documentation, code and UI.
 
 Last updated: 2026-12-07
 
@@ -14,7 +14,7 @@ Terms are listed alphabetically. Where the code uses a different identifier from
 : The two server roles. An *admin* sets the organization up: teams and who manages them, users, sign-ups, security, branding and integrations. A *member* (stored as `user.role = 'user'`) controls what is theirs. `user.role`.
 
 **App**
-: An integration an admin installed. It calls the REST API with a secret shown once (stored hashed) and acts for one person per request, named in the `LibreCal-Act-As` header, with that person's member and manager rights and never admin rights (API-007, API-013). It replaced personal API keys in 0.11.
+: An integration an admin installed. It calls the REST API with a secret shown once (stored hashed) and acts for one person per request, named in the `Meetpad-Act-As` header, with that person's member and manager rights and never admin rights (API-007, API-013). It replaced personal API keys in 0.11.
 
 **Attendee / Booker**
 : The person who books a meeting. *Booker* means the person using the booking page. *Attendee* means every non-host participant stored on a booking, including the booker and any guests they add. Attendees don't need an account. `Attendee`.
@@ -59,13 +59,13 @@ Terms are listed alphabetically. Where the code uses a different identifier from
 : A replacement for a schedule's weekly hours on one specific date, either with custom ranges or as unavailable all day (AVL-002).
 
 **Destination calendar**
-: The calendar where LibreCal writes events for new bookings. Each user sets a default, and an event type can override it (INT-007).
+: The calendar where Meetpad writes events for new bookings. Each user sets a default, and an event type can override it (INT-007).
 
 **Dynamic group link**
 : An ad-hoc URL that combines usernames, such as `/alice+bob`. It creates a collective booking among those users without a predefined team event type (TEAM-009).
 
 **Embed**
-: LibreCal booking UI placed on a third-party website as an inline iframe, a popup or a floating button. It communicates with the host page through `postMessage` (EMB-001–005).
+: Meetpad booking UI placed on a third-party website as an inline iframe, a popup or a floating button. It communicates with the host page through `postMessage` (EMB-001–005).
 
 **Event type**
 : A bookable meeting template with its own URL, such as "30 min intro". It defines duration(s), location(s), schedule, buffers, notice, horizon, limits, questions and policies (EVT-*). `EventType`.
@@ -86,7 +86,7 @@ Terms are listed alphabetically. Where the code uses a different identifier from
 : A user who owns or attends a booking on the provider side. A personal event type has one host. A team event type has several, and each host can have a weight, a priority and a schedule. `Host`.
 
 **ICS / iCalendar**
-: The calendar data format defined in RFC 5545. LibreCal attaches ICS files (`METHOD:REQUEST` or `CANCEL`) to emails and can subscribe to read-only ICS feeds (NTF-002, INT-005).
+: The calendar data format defined in RFC 5545. Meetpad attaches ICS files (`METHOD:REQUEST` or `CANCEL`) to emails and can subscribe to read-only ICS feeds (NTF-002, INT-005).
 
 **Location**
 : Where a meeting takes place: a video provider (Google Meet, Teams, Zoom, Jitsi), a static link, an in-person address or a phone call. An event type can offer several locations (EVT-007, EVT-008).
@@ -155,7 +155,7 @@ Terms are listed alphabetically. Where the code uses a different identifier from
 : A temporary timezone override for a date range. A host who travels keeps the same local working hours in the new timezone (AVL-011).
 
 **Webhook**
-: An HTTP POST that LibreCal sends to a subscriber URL when a booking or form event happens. Each request is signed with HMAC-SHA256, and failed deliveries are retried (API-001–005). Only admins set webhooks up; each covers the whole organization, a team, one person's bookings or one event type.
+: An HTTP POST that Meetpad sends to a subscriber URL when a booking or form event happens. Each request is signed with HMAC-SHA256, and failed deliveries are retried (API-001–005). Only admins set webhooks up; each covers the whole organization, a team, one person's bookings or one event type.
 
 **Weight / Priority**
 : Round-robin tuning. *Weight* sets a host's proportional share of bookings. *Priority* breaks ties between equally loaded hosts (TEAM-006).

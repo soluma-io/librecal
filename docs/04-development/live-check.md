@@ -1,6 +1,6 @@
 # Live check
 
-A short Playwright run that proves a running LibreCal works end to end: the health endpoints
+A short Playwright run that proves a running Meetpad works end to end: the health endpoints
 answer, a test account signs in, a guest books on its booking page, the booking shows up under
 Bookings and is cancelled again. It needs only the instance's URL and the test account: no
 database access, no Mailpit, nothing started locally. Run it after every deploy and on a
@@ -73,7 +73,7 @@ Every 15 minutes is enough to catch an outage before people do, and adds at most
 a day to the account (each one cancelled). A cron entry on a machine other than the server:
 
 ```cron
-*/15 * * * * cd /opt/librecal && set -a && . ./live-check.env && set +a && npm run live-check > /var/log/librecal-live-check.log 2>&1 || curl -fsS -m 10 --data-binary @/var/log/librecal-live-check.log https://alerts.example.com/librecal
+*/15 * * * * cd /opt/meetpad && set -a && . ./live-check.env && set +a && npm run live-check > /var/log/meetpad-live-check.log 2>&1 || curl -fsS -m 10 --data-binary @/var/log/meetpad-live-check.log https://alerts.example.com/meetpad
 ```
 
 Replace the `curl` with whatever raises an alert for you (an uptime service's heartbeat URL, a

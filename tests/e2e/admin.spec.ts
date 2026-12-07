@@ -120,7 +120,7 @@ test("branding renames the app and controls the footer (ADM-011)", async ({ brow
   await expect(admin.getByText("App name is required")).toBeVisible();
   await admin.getByLabel("App name").fill(APP_NAME);
   await save(admin);
-  await admin.getByRole("switch", { name: /Hide “Powered by LibreCal”/ }).click();
+  await admin.getByRole("switch", { name: /Hide “Powered by Meetpad”/ }).click();
   await save(admin);
 
   await admin.goto("/dashboard");
@@ -281,7 +281,7 @@ test("emails carry the instance name and footer (ADM-011)", async ({ browser }) 
   const message = await waitForEmail(email, /sign in/i);
   // Plain-text rendering upper-cases headings.
   expect(message.text.toLowerCase()).toContain(`sign in to ${APP_NAME}`.toLowerCase());
-  expect(message.text).not.toMatch(/librecal/i);
+  expect(message.text).not.toMatch(/meetpad/i);
   expect(message.text).toContain("Acme Inc., 1 Main Street");
   await visitor.context().close();
 });
@@ -392,8 +392,8 @@ test("Sign-ups and Pages control sign-ups and the sign-in notice (ADM-009)", asy
 test("restores the default branding", async () => {
   for (const [path, fill] of [
     ["/admin/branding", async () => {
-      await admin.getByLabel("App name").fill("LibreCal");
-      await admin.getByRole("switch", { name: /Hide “Powered by LibreCal”/ }).click();
+      await admin.getByLabel("App name").fill("Meetpad");
+      await admin.getByRole("switch", { name: /Hide “Powered by Meetpad”/ }).click();
       await admin.getByRole("switch", { name: "Hide the source code link" }).click();
     }],
     ["/admin/branding?tab=theme", async () => {
@@ -418,5 +418,5 @@ test("restores the default branding", async () => {
   await admin.getByRole("button", { name: "Use the default favicon" }).click();
   await expect(admin.getByRole("img", { name: "Current favicon" })).toHaveCount(0);
   await admin.goto("/dashboard");
-  await expect(admin.locator("footer").last()).toContainText("Powered by LibreCal");
+  await expect(admin.locator("footer").last()).toContainText("Powered by Meetpad");
 });

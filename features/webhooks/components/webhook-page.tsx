@@ -65,7 +65,7 @@ import {
 } from "./webhook-scope";
 
 const LIST_HREF = "/admin/integrations";
-const URL_EXAMPLE = "https://example.com/hooks/librecal";
+const URL_EXAMPLE = "https://example.com/hooks/meetpad";
 const idle: WebhookActionState = { status: "idle" };
 const shortUrl = (url: string) => url.replace(/^https?:\/\//, "");
 

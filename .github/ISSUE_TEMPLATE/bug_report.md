@@ -13,7 +13,7 @@ labels: bug
 2.
 
 **Environment**
-- LibreCal version / image tag:
+- Meetpad version / image tag:
 - Deployment (Docker Compose, other):
 - Browser (if UI):
 

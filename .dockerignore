@@ -10,5 +10,4 @@ playwright-report
 !.env.example
 *.log
 docs
-.superteam
 .claude

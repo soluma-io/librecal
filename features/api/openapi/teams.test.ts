@@ -40,11 +40,11 @@ describe("teams OpenAPI fragment", () => {
     }
   });
 
-  it("documents the app secret, the LibreCal-Act-As header and what authentication answers", () => {
+  it("documents the app secret, the Meetpad-Act-As header and what authentication answers", () => {
     expect(doc.components.securitySchemes.bearerAuth.description).toContain("lc_app_");
-    expect(doc.components.securitySchemes.bearerAuth.description).toContain("LibreCal-Act-As");
+    expect(doc.components.securitySchemes.bearerAuth.description).toContain("Meetpad-Act-As");
     const get = doc.paths["/api/v1/teams"].get;
-    expect(get.parameters?.find((p) => p.name === "LibreCal-Act-As")).toMatchObject({ in: "header", required: true });
+    expect(get.parameters?.find((p) => p.name === "Meetpad-Act-As")).toMatchObject({ in: "header", required: true });
     expect(get.responses["400"].description).toContain("act_as_required");
     expect(get.responses["401"].description).toContain("revoked");
     expect(get.responses["403"].description).toContain("not_in_app_audience");

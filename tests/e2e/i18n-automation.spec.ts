@@ -4,7 +4,7 @@ import { de, expectNoEnglish, makeGerman } from "./i18n";
 
 test.describe.configure({ timeout: 150_000 });
 
-const URL_ONE = "https://1.1.1.1/hooks/librecal";
+const URL_ONE = "https://1.1.1.1/hooks/meetpad";
 
 test("a German admin sees routing forms, webhooks and workflows in German", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -44,7 +44,7 @@ test("a German admin sees routing forms, webhooks and workflows in German", asyn
   await expect.poll(() => queryValue<string>(pings, [hookPath.split("/").at(-1)!, "PING"]), { timeout: 15_000 }).toBe("1");
 
   await makeGerman(email);
-  const fixtures = ["Anfragen", "Firma", "firma", "Wir melden uns.", "Erstgespräch", "erstgespraech", "Gerda Gastgeber", email, username, "localhost", "1.1.1.1/hooks/librecal", URL_ONE, "24-hour reminder", "whsec_"];
+  const fixtures = ["Anfragen", "Firma", "firma", "Wir melden uns.", "Erstgespräch", "erstgespraech", "Gerda Gastgeber", email, username, "localhost", "1.1.1.1/hooks/meetpad", URL_ONE, "24-hour reminder", "whsec_"];
   const namespaces = ["routingForms", "automation", "integrations", "shell", "ui", "common"] as const;
   const main = page.locator('[data-shell="main"]');
   const bar = page.locator('[data-shell="top-bar"]');
@@ -90,7 +90,7 @@ test("a German admin sees routing forms, webhooks and workflows in German", asyn
   await page.goto("/admin/integrations");
   await expect(bar.getByRole("heading", { name: de("integrations", "title"), level: 1 })).toBeVisible();
   await expect(main.getByText(de("integrations", "webhooks.description"))).toBeVisible();
-  await expect(main.locator(`a[href="${hookPath}"]`)).toHaveAccessibleName(de("integrations", "webhooks.open").replace("{url}", "1.1.1.1/hooks/librecal"));
+  await expect(main.locator(`a[href="${hookPath}"]`)).toHaveAccessibleName(de("integrations", "webhooks.open").replace("{url}", "1.1.1.1/hooks/meetpad"));
   await expect(main.getByText(de("integrations", "webhooks.scope.organization"), { exact: true }).first()).toBeVisible();
   await expect(main.getByRole("link", { name: de("integrations", "webhooks.create") })).toBeVisible();
   await expectNoEnglish(page, [...namespaces], fixtures);

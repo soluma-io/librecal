@@ -39,9 +39,9 @@ export type ResolvedSettings = {
   assets: Partial<Record<AssetKind, AssetRef>>;
 };
 
-/** Today's built-in branding: an uncustomized instance is branded LibreCal. */
+/** Today's built-in branding: an uncustomized instance is branded Meetpad. */
 export const DEFAULT_SETTINGS: ResolvedSettings = {
-  appName: "LibreCal",
+  appName: "Meetpad",
   description: "Open-source scheduling you can host yourself.",
   hidePoweredBy: false,
   hideSourceLink: false,
@@ -53,7 +53,7 @@ export const DEFAULT_SETTINGS: ResolvedSettings = {
   signupMode: null,
   landingHeadline: "Scheduling you can host yourself",
   landingBody:
-    "LibreCal is open-source scheduling with everything Cal.com does for scheduling, with no team or paid restrictions. Share a link, let people book time with you, and keep your data on your own server.",
+    "Meetpad is open-source scheduling with everything Cal.com does for scheduling, with no team or paid restrictions. Share a link, let people book time with you, and keep your data on your own server.",
   loginMessage: null,
   oauthGoogleHidden: false,
   oauthMicrosoftHidden: false,

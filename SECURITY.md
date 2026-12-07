@@ -16,10 +16,11 @@ We aim to acknowledge reports within **3 business days** and to ship a fix or mi
 
 | Version | Supported |
 |---|---|
-| 0.x (latest minor) | ✅ security fixes |
-| OpenCalendar 1.x | ❌ switch to the latest LibreCal image (see the changelog) |
+| Meetpad 0.x (latest minor) | ✅ security fixes |
+| LibreCal 0.11.x | ❌ no further 0.11 releases; fixes ship as Meetpad releases. Change the image name to `ghcr.io/soluma-io/meetpad` (same database, volumes and env vars) |
+| OpenCalendar 1.x | ❌ switch to the latest Meetpad image (see the changelog) |
 
-Security fixes are released as patch versions of the latest LibreCal minor. Upgrading within a
+Security fixes are released as patch versions of the latest Meetpad minor. Upgrading within a
 minor version is "pull the new image and restart" (migrations run automatically, see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 

@@ -3,9 +3,9 @@ import { DEFAULT_SETTINGS } from "./defaults";
 import { DEFAULT_EMAIL_BRANDING, emailBranding, emailFooter } from "./email-branding";
 
 describe("emailBranding", () => {
-  it("uses the LibreCal name by default", () => {
+  it("uses the Meetpad name by default", () => {
     expect(DEFAULT_EMAIL_BRANDING).toMatchObject({
-      appName: "LibreCal",
+      appName: "Meetpad",
       logoUrl: null,
       buttonColor: "#111827",
       buttonTextColor: "#ffffff",

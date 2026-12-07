@@ -3,7 +3,7 @@ import { createTeamAsAdmin, execSql, guardBrowserErrors, pickOption, queryValue,
 
 guardBrowserErrors();
 
-const URL_ONE = "https://1.1.1.1/hooks/librecal";
+const URL_ONE = "https://1.1.1.1/hooks/meetpad";
 
 test("webhooks: an admin makes one for a team on its own page, finds it by scope, reads and retries its deliveries", async ({ page }) => {
   test.setTimeout(120_000);
@@ -59,7 +59,7 @@ test("webhooks: an admin makes one for a team on its own page, finds it by scope
   await expect(page).toHaveURL(/scope=organization/);
   await expect(row).toHaveCount(0);
   await main.getByRole("navigation", { name: "Scopes" }).getByRole("link", { name: /^Teams/ }).click();
-  await row.getByRole("link", { name: "Open 1.1.1.1/hooks/librecal" }).click();
+  await row.getByRole("link", { name: "Open 1.1.1.1/hooks/meetpad" }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/integrations/webhooks/${hookId}$`));
 
   // Changing a field enables Save; Save says so.

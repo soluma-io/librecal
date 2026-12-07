@@ -24,15 +24,15 @@
     "descriptionHint": "For search engines and link previews. Leave blank for the default.",
     "creditsTitle": "Credits",
     "creditsDescription": "What the footer of booking, sign-in and dashboard pages says.",
-    "hidePoweredByTitle": "Hide “Powered by LibreCal”",
+    "hidePoweredByTitle": "Hide “Powered by Meetpad”",
     "hidePoweredByDescription": "Removes the attribution text from the footer.",
     "hideSourceTitle": "Hide the source code link",
     "hideSourceDescription": "The footer links to an About page instead, which always offers the source code.",
-    "licenseNotice": "If this server runs a modified version of LibreCal, the AGPL-3.0 (section 13) requires you to offer its source code to everyone who uses it. The link stays on <about>/about</about>; make sure SOURCE_URL points to your fork (currently {sourceUrl})."
+    "licenseNotice": "If this server runs a modified version of Meetpad, the AGPL-3.0 (section 13) requires you to offer its source code to everyone who uses it. The link stays on <about>/about</about>; make sure SOURCE_URL points to your fork (currently {sourceUrl})."
   },
   "assets": {
     "title": "Logos and icons",
-    "description": "Leave one on its default to use LibreCal's. The logo is fitted into 30 by 128 px in headers: crop it tight. The dark logo is optional; the home screen icon is a 180 by 180 PNG.",
+    "description": "Leave one on its default to use Meetpad's. The logo is fitted into 30 by 128 px in headers: crop it tight. The dark logo is optional; the home screen icon is a 180 by 180 PNG.",
     "default": "Default",
     "upload": "Upload",
     "useDefault": "Use default",
@@ -142,7 +142,7 @@
   },
   "platform": {
     "defaultLanguage": "Language",
-    "defaultLanguageHint": "Used for visitors whose browser asks for a language LibreCal does not have, and for new accounts.",
+    "defaultLanguageHint": "Used for visitors whose browser asks for a language Meetpad does not have, and for new accounts.",
     "serverDefault": "Server default ({language})"
   },
   "signups": {

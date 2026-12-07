@@ -1,6 +1,6 @@
 # ADR-0019: One server is one organization, with admins, members and team managers
 
-A LibreCal server is one organization with two roles, admin and member. Teams have managers instead of
+A Meetpad server is one organization with two roles, admin and member. Teams have managers instead of
 owner, admin and member roles, and integrations (webhooks and apps) belong to admins. Personal API keys
 and the connect flow are replaced by apps that admins install and that act for a person below admin.
 
@@ -15,7 +15,7 @@ Last updated: 2026-12-07
 
 ## Context
 
-LibreCal runs as one server per organization (ADR-0003). Before 0.11 it carried two permission models
+Meetpad runs as one server per organization (ADR-0003). Before 0.11 it carried two permission models
 on top of each other:
 
 - **Server roles**: `user.role` is `admin` or `user`. Admins ran accounts, sign-ups and branding.
@@ -25,11 +25,11 @@ on top of each other:
   login flow that captured a key per person.
 
 That gave an organization's admins no say over which teams exist, who runs them, or where booking data
-is sent. A suite that integrates LibreCal (a webmail showing bookings, for example) needed every person
+is sent. A suite that integrates Meetpad (a webmail showing bookings, for example) needed every person
 to open a link and approve it before it worked for them. A leaked key carried its owner's full rights,
 admin included. And a team's "admin" and the server's "admin" were two different things with one name.
 
-LibreCal is not released as 1.0, so the change can drop what doesn't fit instead of carrying migration
+Meetpad is not released as 1.0, so the change can drop what doesn't fit instead of carrying migration
 paths.
 
 ## Decision
@@ -52,7 +52,7 @@ paths.
    so only admins make them.
 5. **Apps replace personal keys and the connect flow.** An admin installs an app with its scopes and
    gets a secret once (`lc_app_<appId>_<secret>`; only the SHA-256 is stored). The app sends
-   `LibreCal-Act-As` with a person's OIDC subject or verified email and acts as that person, as a
+   `Meetpad-Act-As` with a person's OIDC subject or verified email and acts as that person, as a
    member and as the manager of the teams they manage, **never with admin rights**. Its last use per
    person and each write it makes are recorded; rotate and revoke take effect at once.
 6. **Members see what reaches them.** Settings > Apps lists, read only, the apps that may act for the
