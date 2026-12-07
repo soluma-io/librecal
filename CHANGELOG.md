@@ -8,6 +8,47 @@ image and restart"; migrations run automatically (see
 
 ## [Unreleased]
 
+**Paid event types**: bookers pay a fixed price on Stripe Checkout before their booking is
+confirmed, and get money back automatically when a booking is cancelled.
+
+### Added
+- **Price on an event type**: the editor's new **Payment** section takes a price, a currency (18
+  of Stripe's currencies) and a refund policy: full refund, no refund, or a full refund up to a
+  number of hours before the start and a percentage after. One price applies to every duration.
+  Paid event types can't have seats or be recurring.
+- **Paying**: the booking form's button reads **Continue to payment** and leads to Stripe
+  Checkout. The booking is **awaiting payment** and holds its time meanwhile (15 minutes by
+  default); its page offers **Pay now** until it is paid. Only Stripe's signed webhook confirms
+  it, and only then do emails, calendar events, workflows and webhooks go out. An unpaid hold is
+  released without emails; a payment that arrives after that is refunded in full.
+- **Refunds**: cancelling a paid booking refunds what the policy says; cancellations by the host,
+  declined requests and released holds are always refunded in full. Refunds made in the Stripe
+  dashboard show in Meetpad too.
+- **Payment status** on the booking page, in Bookings and in the emails. Rescheduling keeps the
+  payment, and bookings a host makes for someone (REST API, booking any time) are not charged.
+- **Settings > Payments** (administrators): enter the server's Stripe secret key and webhook
+  signing secret, stored encrypted with `ENCRYPTION_KEY`. The page shows test or live mode.
+- **Webhooks**: the `BOOKING_PAID` trigger can now be subscribed to; it fires next to
+  `BOOKING_CREATED` (or `BOOKING_REQUESTED`). Booking payloads of paid event types carry a
+  `payment` object (`amount`, `currency`, `status`, `refundedAmount`, amounts in minor units).
+
+### For hosts: upgrading
+Migration 0031 (the `payment` and `payment_settings` tables, and `price_amount`, `price_currency`
+and `refund_policy` on event types) runs automatically on start; existing event types stay free.
+Payments stay off until you configure them. New, optional environment variables:
+
+- `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`: the server's Stripe account (set both or
+  neither). They win over keys an administrator saves under Settings > Payments.
+- `PAYMENT_HOLD_MINUTES`: how long an unpaid booking holds its time (5–1440, default 15).
+- `STRIPE_API_BASE`: for tests and local mocks only.
+
+To take payments, create a Stripe webhook endpoint at `{APP_URL}/api/payments/stripe/webhook` for
+`checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+`checkout.session.async_payment_failed`, `checkout.session.expired` and `charge.refunded`; start
+with test-mode keys. One Stripe account takes the payments for the whole server; Stripe Connect
+(an account per person or team) is not supported. See
+[self-hosting](docs/03-architecture/self-hosting.md#taking-payments).
+
 ## [0.13.1] - 2026-12-07
 
 Dependency updates. Nothing changes in how Meetpad looks or works.

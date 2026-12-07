@@ -18,6 +18,11 @@ A person visiting your booking page goes through this flow:
 
 The booker, their guests and you receive a confirmation email with a calendar invitation (.ics). The booker's email contains their personal manage link.
 
+For a [paid event type](./event-types.md#payment), the button in step 5 reads **Continue to
+payment**. The booker pays on Stripe's checkout page and comes back to their booking's page, which
+shows the booking confirmed (or waiting for you, if you confirm bookings) and a **Payment** row with
+the amount paid. Emails go out only once the payment is confirmed.
+
 ## Your booking dashboard
 
 View, manage, and respond to all bookings.
@@ -145,6 +150,43 @@ If you turned on seats for an event type:
 - **Cancel my seat** frees the seat for others; the event goes on for everyone else.
 
 **Limitation:** Seated bookings can't be rescheduled; the booker must cancel their seat and book again.
+
+## Paid bookings
+
+Bookings of [paid event types](./event-types.md#payment) have a payment, shown in the booking's
+sheet and on the booker's booking page.
+
+**Awaiting payment.** A booking is awaiting payment from the moment the booker leaves for Stripe's
+checkout page until the payment is confirmed. It already holds its time, so nobody else can book
+it. If the booker closes the checkout page or comes back without paying, their booking page says
+**Complete your payment**, marked **Awaiting payment**, with the time it is held until and a
+**Pay now** link back to the checkout; they can also cancel it there. When the hold ends (15
+minutes unless the server's administrator set another time) the booking is released: the time is
+free again, it shows as cancelled by the system, and the booker's page says **Payment not
+completed** and that they can book again. Nobody gets an email about it, because nothing was
+confirmed. If the money still arrives after that, it is refunded in
+full automatically.
+
+**Paid.** Once Stripe confirms the payment, the booking is confirmed (or waits for your decision,
+if the event type requires confirmation) and the usual emails and calendar invitations go out. The
+confirmation email says it was paid. The booker's page shows, for example, **€50.00 paid**.
+
+**Refunds.** Refunds are sent automatically:
+
+| What happens | Refund |
+|---|---|
+| The booker cancels | What the event type's refund policy says: the full price, nothing, or the full price up to a number of hours before the start and a percentage after |
+| You cancel | The full price |
+| You decline a request | The full price |
+| The hold ends unpaid, then the payment arrives | The full price |
+
+Before a booker cancels, the cancel form tells them what they get back. The payment then shows as
+refunded, for example **€50.00 paid, refunded**, or **€50.00 paid, €25.00 refunded** when only part
+went back. A refund you make yourself in the Stripe dashboard shows here too. It
+takes a few days to reach the booker's card or account.
+
+**Rescheduling** a paid booking keeps its payment: the new booking shows as paid and nothing is
+charged again. The cancellation emails say what is refunded.
 
 ## Calendar sync
 

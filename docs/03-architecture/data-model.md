@@ -40,7 +40,7 @@ erDiagram
   credential ||--o{ connected_calendar : exposes
   user ||--o{ webhook : defines
   webhook ||--o{ webhook_delivery : logs
-  booking ||--o| payment : has
+  booking ||--o{ payment : has
 ```
 
 ## Auth (Better Auth) — M0
@@ -107,7 +107,8 @@ Index: `schedule_rule(schedule_id, weekday)`, `date_override(schedule_id, date)`
 | lock_time_zone | text null | force booker tz |
 | scheduling_type | enum(`personal`,`collective`,`round_robin`,`managed`) | M4 for non-personal |
 | rr_reset_period | enum(`never`,`day`,`week`,`month`) default `month` | fairness window (M4) |
-| price_amount integer null, price_currency char(3) null | | M5 |
+| price_amount integer null, price_currency text null | minor units (cents) and ISO 4217 upper case; both null = free, both set and `price_amount > 0` (check `event_type_price_pair`). One price for every duration (PAY-002) | M5 (migration 0031) |
+| refund_policy | jsonb default `{"kind":"full"}` | what the booker gets back when they cancel a paid booking: `{kind:"full"}`, `{kind:"none"}` or `{kind:"notice", hours, latePercent}` (full up to `hours` before the start, `latePercent` % after). Hosts, declines and released holds always refund in full (PAY-004) | M5 (migration 0031) |
 | success_redirect_url | text null | M3 |
 | event_name_template | text null | e.g. `{EVENT} with {ATTENDEE}` |
 | position | integer | ordering on profile page |
@@ -137,7 +138,7 @@ Child tables:
 | buffer_before_minutes, buffer_after_minutes | int | buffers in effect when booked (they are part of the host's blocked range) |
 | event_type_id | text FK | |
 | organizer_id | text FK user | primary host (chosen RR host, or owner) |
-| status | enum(`accepted`,`pending`,`awaiting_payment`,`cancelled`,`rejected`) | |
+| status | enum(`accepted`,`pending`,`awaiting_payment`,`cancelled`,`rejected`) | `awaiting_payment`: a paid booking whose payment hasn't been confirmed; it holds the slot (PAY-003) |
 | start_at, end_at | timestamptz | check `end_at > start_at` |
 | time_zone | text | booker's tz at booking time (emails) |
 | title | text | rendered from template |
@@ -146,7 +147,7 @@ Child tables:
 | rescheduled_from_id | text FK null | previous booking (old one gets `cancelled` + `rescheduled=true`) |
 | rescheduled | bool default false | |
 | cancellation_reason, rejection_reason | text null | |
-| cancelled_by | enum(`attendee`,`host`,`system`) null | |
+| cancelled_by | enum(`attendee`,`host`,`system`) null | `system`: e.g. an unpaid hold that was released |
 | no_show_host | bool default false | M3 |
 | idempotency_key | text null | unique (event_type_id, idempotency_key) |
 | routing_form_response_id | text FK null | M4 |
@@ -248,7 +249,6 @@ bookkeeping. Team-scoped workflows arrived in M4 (`workflow.team_id`). Workflow 
 
 | Table | Columns | M |
 |---|---|---|
-| `payment` | id, booking_id FK unique, provider text, external_id text (Checkout session / PaymentIntent), amount int, currency char(3), status enum(`pending`,`paid`,`refunded`,`failed`,`expired`), refunded_amount int | M5 |
 | `app` | id, name, secret_hash (SHA-256), scopes text[], created_by FK null, created_at, rotated_at, revoked_at. An admin-installed app that acts for a person (`Meetpad-Act-As`); replaces the dropped `api_key` and `api_connect` tables (0.11) | M5 |
 | `app_usage` | app_id FK, user_id FK, last_used_at; PK(app_id, user_id); written at most once a minute | M5 |
 | `app_request` | id, app_id FK, user_id FK, method, path, status, at; one row per write through an app, pruned after 90 days | M5 |
@@ -257,6 +257,22 @@ bookkeeping. Team-scoped workflows arrived in M4 (`workflow.team_id`). Workflow 
 | `audit_log` | id bigserial, actor_user_id FK null, actor_app_id FK null, team_id null, action text (`booking.cancel`, `member.role_change` ...), target_type, target_id, ip inet, user_agent text, metadata jsonb, created_at; append-only (no UPDATE/DELETE grants) | M6 |
 | `instance_settings` (as built) | id smallint PK = 1 (CHECK, single row), app_name, description, hide_powered_by, hide_source_link, theme jsonb (`{light,dark}` × `{primary,highlight,background,surface,sidebar}` hex, plus `neutral`: `slate`, `gray`, `zinc`, `neutral` or `stone`), radius, default_theme, email_footer_text, email_button_color, signup_mode enum null (null = `SIGNUP_MODE`), landing_headline, landing_body, login_message, oauth_google_hidden, oauth_microsoft_hidden, default_time_zone, default_week_start, default_time_format, updated_at, updated_by FK null; null columns mean "built-in default" ([ADR-0007](../adr/0007-instance-settings-in-db.md)) | M6 |
 | `instance_asset` (as built) | kind enum(`logo`,`logo_dark`,`favicon`,`apple_icon`) PK, bytes bytea, mime_type, sha256, size_bytes, updated_at; served by `/api/branding/[kind]` | M6 |
+
+## Payments (M5, as built)
+
+Migration `0031_payments.sql`, `db/schema/payments.ts` ([ADR-0016](../adr/0016-payments-adapter.md)).
+One provider account per instance; amounts are integers in minor units, currencies ISO 4217 upper case.
+
+| Table | Columns |
+|---|---|
+| `payment` | id text PK (also the provider's idempotency key and reference), booking_id FK cascade (not unique: the latest row wins; a reschedule moves the paid row to the new booking), provider enum(`stripe`), external_id text null (Stripe Checkout Session id; null until the checkout opened, since the row and the hold are written with the booking), external_payment_id text null (Stripe PaymentIntent; refunds go against it), amount int (> 0), currency text, status enum(`pending`,`paid`,`partially_refunded`,`refunded`,`expired`,`failed`) default `pending`, refunded_amount int default 0 (what goes back in total: written when the refund is decided, before it is sent, or raised by a refund made at the provider), provider_refunded_amount int default 0 (what the provider has refunded so far; the refund job sends the difference). Both 0 ≤ … ≤ amount. checkout_url text null (only while `pending`), hold_until timestamptz, paid_at, refunded_at, created_at, updated_at. Unique (provider, external_id); index (booking_id) |
+| `payment_settings` | id smallint PK = 1 (CHECK, single row), provider enum default `stripe`, secret_key_sealed text null, webhook_secret_sealed text null (AES-256-GCM with `ENCRYPTION_KEY`, fixed AAD per field), updated_at, updated_by FK user null. Keys an administrator saved under Settings > Payments; `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` override them |
+
+Status flow: `pending` → `paid` (signed webhook, or the expiry job finding the session paid) →
+`partially_refunded` / `refunded`; or `pending` → `expired` (hold over, or the booking was cancelled
+unpaid) / `failed` (a declined delayed payment). The booking goes `awaiting_payment` → `accepted`
+or `pending` when paid, and `awaiting_payment` → `cancelled` (`cancelled_by = system`) when the
+hold is released.
 
 ## Double-booking protection
 
@@ -284,7 +300,8 @@ ALTER TABLE booking_host
   its own buffers may not overlap an existing booking plus its buffers), so EVT-003 ("buffers
   block the host's time for every event type") and NFR-004 are enforced by the database too.
   *(Changed during M1: the original draft kept buffers out of the constraint.)*
-- `active` is true for `accepted`, `pending` and `awaiting_payment` bookings and false for
+- `active` is true for `accepted`, `pending` and `awaiting_payment` bookings (an unpaid booking
+  holds its slot until it is paid or released) and false for
   cancelled/rejected ones. Status changes update `active` in the same transaction; a reschedule
   deactivates the old row **before** inserting the new one, so a booking can move into its own
   former slot.

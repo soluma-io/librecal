@@ -1,0 +1,156 @@
+# ADR-0016: Payments through one instance account, a small adapter and Stripe Checkout over plain fetch
+
+Paid event types charge through one Stripe account per Meetpad server. Core code talks to the
+provider only through the adapter contract in `lib/payments/types.ts`; the Stripe adapter calls the
+REST API with plain `fetch`. The signed webhook is the source of truth, and an expiry job asks the
+provider before it releases an unpaid hold. Refunds are decided once and sent with idempotency keys.
+
+Last updated: 2026-12-07
+
+- **Status:** Accepted
+- **Date:** 2026-12-07
+- **Related:** [requirements PAY-001…005](../02-product/requirements.md#pay-payments),
+  [integrations: Stripe Checkout](../03-architecture/integrations.md#stripe-checkout-pay-001005),
+  [self-hosting: taking payments](../03-architecture/self-hosting.md#taking-payments),
+  [ADR-0003](./0003-self-host-first-single-app.md), [ADR-0005](./0005-jobs-pg-boss-no-redis.md),
+  [ADR-0006](./0006-caldav-first-calendar-strategy.md), [ADR-0019](./0019-organization-model.md)
+
+## Context
+
+Hosts want to take payment up front for a consultation or a session (PAY-001…005). The forces:
+
+- **One server is one organization** (ADR-0019). The people who run the server also own the
+  business that gets paid. The requirement's second clause, "users or teams connect their own
+  Stripe account through Stripe Connect", comes from the hosted, multi-tenant model that
+  ADR-0019 set aside.
+- **Money must never be lost or taken twice.** A booker may pay in the last second of a hold, a
+  webhook may arrive twice or late, a worker may crash between "decide the refund" and "send it",
+  and a job may be retried.
+- **Slots are scarce.** A booking that waits for payment must hold its slot (PAY-003), but an
+  abandoned checkout must not block it for long.
+- **Self-hosters configure at runtime** (ADR-0003). Keys come from the environment or from
+  Administration, never from the build.
+- The calendar and video adapters already use plain `fetch` with no provider SDKs (ADR-0006), with
+  contract tests and in-memory fakes. Payments should be testable the same way, without a live
+  Stripe account in CI.
+- Until now `lib/integrations/types.ts` held a draft `PaymentAdapter` tied to per-user credentials
+  (`ProviderContext<C>`), which no longer fits a single instance account.
+
+## Decision
+
+We will take payments through **one provider account per instance**, behind a **small adapter
+contract**, with **Stripe Checkout** as the only implementation, called over **plain fetch**.
+
+**Account.** `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (both or neither) configure the
+account. When they are not set, an administrator can enter both keys under **Settings > Payments**;
+they are stored in the single-row `payment_settings` table, sealed with `ENCRYPTION_KEY` (AES-256-GCM,
+a fixed AAD per field). The environment wins over saved keys. The account is read per request and
+per job, so a key change applies at once. Without an account, paid event types can't be booked.
+
+**Adapter contract** (`lib/payments/types.ts`, `PaymentAdapter`):
+
+| Method | Purpose |
+|---|---|
+| `createCheckout(ctx, input)` | Opens a hosted checkout for one booking; returns `redirectUrl` and the provider's `externalId`. Our payment row id is the idempotency key. |
+| `getCheckout(ctx, externalId)` | `open`, `paid` (with the captured payment id, amount, currency) or `expired`. |
+| `expireCheckout(ctx, externalId)` | Stops a checkout from being paid; a finished checkout is left alone. |
+| `parseWebhook(rawBody, headers, secret, now)` | Verifies the signature over the raw body, then reduces the event to `paid`, `failed`, `expired` or `refunded` (or `null` for events Meetpad ignores). Throws `WebhookSignatureError`. |
+| `refund(ctx, { externalPaymentId, amount, idempotencyKey })` | Refunds an amount in minor units; the same key never refunds twice. |
+| `keyMode(secretKey)` | `test` or `live`, for the admin screen. |
+
+Errors are `PaymentProviderError` with `retryable` (network, 5xx, 429) so jobs know whether to
+retry. A second provider (PAY-006, PayPal) is one more implementation of this interface plus a
+value in the `payment_provider` enum. The old draft interface in `lib/integrations/types.ts` is
+removed.
+
+**Stripe over plain fetch** (`lib/payments/stripe.ts`). Form-encoded requests to
+`/v1/checkout/sessions`, `/v1/checkout/sessions/{id}`, `/v1/checkout/sessions/{id}/expire` and
+`/v1/refunds`, and an HMAC-SHA256 check of `Stripe-Signature` (`t=…,v1=…`, 300 s tolerance, constant-time
+compare). Only fields that are stable across Stripe API versions are read, so the account's default
+API version applies and webhook endpoints may use any version. `STRIPE_API_BASE` points the adapter
+at stripe-mock or a local fake; it is for tests only.
+
+**The webhook is the source of truth.** `POST /api/payments/stripe/webhook` acts only on a correctly
+signed body. `checkout.session.completed` (when `payment_status` is `paid`) and
+`checkout.session.async_payment_succeeded` confirm the booking: `accepted`, or `pending` when the
+host confirms bookings. Only then do the usual emails, calendar events, workflows and webhooks run,
+and `BOOKING_PAID` fires next to `BOOKING_CREATED` or `BOOKING_REQUESTED`.
+`checkout.session.async_payment_failed` and `checkout.session.expired` release the slot.
+`charge.refunded` mirrors refunds made in the Stripe dashboard. Redirects back from Checkout
+(`success_url`) only show a page; they never confirm anything.
+
+**The hold and the expiry job ask the provider.** A paid booking is created `awaiting_payment`; its
+`booking_host` rows are active, so the slot is held by the same exclusion constraint as any booking.
+The pending payment row and its `payment.expire` job are written in the booking's own transaction,
+so every hold ends even if the checkout never opens. `payment.expire` runs at the end of the hold (`PAYMENT_HOLD_MINUTES`, default 15). It asks Stripe
+for the session first, so a payment that was made but whose webhook is late or lost still confirms
+the booking. Otherwise it expires the session and asks once more (closing the race with a payment in
+flight), and only then releases the booking: cancelled by the system, with no emails, since the
+booker never had a confirmation. The session's own `expires_at` is a minute after the hold (within
+the 30 minutes to 24 hours Stripe accepts), so Meetpad, not Stripe, decides when it ends. A
+payment that still arrives for a released or cancelled booking is refunded in full.
+
+**Refunds are decided once and sent with idempotency keys.** Cancelling or declining a paid
+booking runs `decideRefund` in one transaction: it locks the payment row, computes the amount from
+the event type's refund policy (`full`, `none`, or `notice`: full up to N hours before the start,
+`latePercent` after; hosts, declines and released holds always refund in full), writes
+`refunded_amount` and the new status, and enqueues `payment.refund` in the same transaction. The
+same inputs give the same amount, so a retried job queues nothing new. `payment.refund` sends what
+the provider hasn't refunded yet (`refunded_amount` − `provider_refunded_amount`) with the
+idempotency key `refund:<paymentId>:<refunded_amount>`, so a retry after a timeout cannot refund
+twice, and a refund already made in the Stripe dashboard counts towards the decision.
+
+**Scope cuts.** One price per event type for all durations. Paid event types can't have seats or
+be recurring. Bookings a host makes for someone (REST API, booking any time) are not charged. A
+reschedule moves the payment to the new booking; nobody pays twice.
+
+## Consequences
+
+### Positive
+
+- One account and two environment variables: the common self-hosted case (one business, one
+  Stripe account) is set up in minutes, with test keys for a dry run.
+- No Stripe SDK in the image or the dependency audit; the adapter is about 200 lines and its
+  requests are checked against Stripe's OpenAPI description by stripe-mock
+  (`tests/integration/stripe-contract.int.test.ts`).
+- Paying, expiry, late payments, duplicate webhooks and refunds are tested end to end against an
+  in-memory fake (`tests/integration/payments.int.test.ts`), and the E2E suite drives the booking
+  page against the same fake served over HTTP (`tests/e2e/fake-stripe-server.ts`).
+- Lost or late webhooks don't lose money: the expiry job confirms paid sessions, and a payment
+  for a released slot goes back automatically.
+- Core booking code knows nothing about Stripe; a second provider is an adapter.
+
+### Negative
+
+- People in a team can't be paid into their own Stripe accounts (no Stripe Connect). A server
+  that needs that is one organization per payee, or waits for a follow-up.
+- We track Stripe's API ourselves instead of getting typed updates from an SDK. Reading only
+  stable fields and the contract tests keep that small, but a Stripe change can still need a fix.
+- A hold blocks the slot for up to `PAYMENT_HOLD_MINUTES` even when the booker abandons the
+  checkout at once (unless they cancel from the booking page).
+- In a rare race a booker pays just as the hold ends and the slot is released; that payment is
+  refunded in full instead of confirming a booking whose time may be gone.
+
+### Follow-ups
+
+- Stripe Connect per user or team, if hosted multi-organization mode ever comes back (ADR-0019).
+- `PAYMENT_*` webhook triggers beyond `BOOKING_PAID` (refunds) if receivers ask for them
+  (PAY-005).
+- PayPal as a second adapter (PAY-006).
+
+## Alternatives considered
+
+| Option | Pros | Cons | Why not chosen |
+|---|---|---|---|
+| Official Stripe SDK (`stripe` npm package) | Typed requests, built-in signature check and retries | A large dependency for five endpoints; pins an API version; breaks the "no provider SDKs" rule of the other adapters; harder to point at a fake | Plain fetch plus contract tests against stripe-mock cover the same ground |
+| Stripe Payment Links | No API calls to create a payment | One link per price, not per booking: no per-booking metadata, no expiry tied to the hold, no idempotent creation; a link can be paid twice | Can't tie a payment to exactly one held booking |
+| Stripe Connect (per user or team accounts) | Each host is paid directly; platform fees possible | OAuth onboarding, per-account webhooks and keys, platform account requirements; only makes sense for a multi-tenant hosted service | One server is one organization (ADR-0019); left as a follow-up |
+| Trust the success redirect instead of the webhook | Simpler, no public webhook endpoint | The redirect can be forged or never happen (closed tab); no signature | Money state must come from a signed source |
+| Poll the provider on a schedule instead of webhooks | Works without a public URL | Slow confirmation, many API calls | Kept only as the safety net at the end of each hold |
+
+## References
+
+- Stripe Checkout Sessions: <https://docs.stripe.com/api/checkout/sessions>
+- Stripe webhook signatures: <https://docs.stripe.com/webhooks#verify-events>
+- Stripe idempotent requests: <https://docs.stripe.com/api/idempotent_requests>
+- stripe-mock: <https://github.com/stripe/stripe-mock>

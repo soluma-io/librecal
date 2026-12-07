@@ -19,8 +19,8 @@ New event types start with these defaults: 2 hours minimum notice, bookable up t
 
 Click an event type in the list to open its editor. Its settings are grouped in sections, listed
 beside the form (or as tabs above it on a narrow screen): **Basics**, **Duration**, **Limits**,
-**Locations**, **Booking questions**, **Advanced**, **Policies**, **Calendars**, **Workflows** and
-**Single-use links**. A section with a refused value is marked.
+**Locations**, **Booking questions**, **Advanced**, **Policies**, **Payment**, **Calendars**,
+**Workflows** and **Single-use links**. A section with a refused value is marked.
 
 - **Basics**: the **Title** and **URL** (the path of the booking page, e.g. `/{username}/intro`),
   the **Description** shown on your booking page, and whether it is shown on your page.
@@ -220,6 +220,46 @@ Change the booking's title, used in calendars and emails.
 2. Use variables: `{event}` (event type title), `{host}` (host name), `{attendee}` (booker name), `{location}`. When empty, the name is `{event} between {host} and {attendee}`.
 3. Example: `{attendee}'s {event} with {host}`.
 4. Click **Save**.
+
+## Payment
+
+Ask bookers to pay a fixed price before their booking is confirmed. They pay on Stripe's checkout
+page; the money goes to the server's Stripe account.
+
+Payments must be set up for the server first: an administrator connects Stripe under
+**Settings > Payments** (see [Administration](./administration.md#payments)). Until then, an
+event type can't ask for a price.
+
+1. In the editor, open the **Payment** section and turn on **Require payment**.
+2. Enter the **Price** and choose its **Currency**. The price applies to every duration of the event
+   type. Each currency has a smallest amount Stripe can charge (for example €0.50 or $0.50).
+3. Under **Refund when the booker cancels**, choose:
+   - **Full refund** (the default).
+   - **No refund**.
+   - **Depends on notice**: a full refund up to a number of hours before the start, and a
+     percentage of the price after that (for example: full refund up to 24 hours before, 50 % after).
+4. Click **Save**.
+
+To make the event type free again, turn off **Require payment** and save. Bookings that were already paid keep
+their payment.
+
+**What bookers see.** The booking page shows the price, and the form's button reads **Continue to
+payment**. After paying on Stripe they come back to their booking's page. Their booking holds the
+time while they pay: 15 minutes unless the server's administrator set another hold time. If they
+don't pay in time, the time is released and nobody gets an email about it. Until then their
+booking page says the booking is awaiting payment, with a **Pay now** link.
+
+**How it works with other settings.**
+
+- **Requires confirmation**: the booker pays first; then the request waits for you. If you decline
+  it, the booker gets the full price back.
+- **Refunds**: your refund policy applies only when the booker cancels. When you cancel a paid
+  booking, the booker always gets the full price back. Refunds are sent automatically to the card
+  or account they paid with.
+- **Rescheduling** keeps the payment; nobody pays twice.
+- **Bookings you make for someone** (for example through the REST API) are not charged.
+- **Limitations:** a paid event type can't have seats and can't be recurring. People and teams
+  can't connect their own Stripe accounts: one account takes the payments for the whole server.
 
 ## Single-use links
 

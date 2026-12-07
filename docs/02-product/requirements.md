@@ -178,6 +178,26 @@ Related: [Vision](./vision.md) · [User flows](./user-flows.md) · [Glossary](./
 | PAY-005 | Payment status appears in the dashboard and in the booking webhook payloads, and triggers `PAYMENT_*` webhook events. | Must | M5 |
 | PAY-006 | PayPal payments. | Could | Post-1.0 |
 
+State after the payments release (unreleased, [ADR-0016](../adr/0016-payments-adapter.md)):
+
+- **PAY-001: shipped, except Stripe Connect.** One Stripe account per server, from
+  `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` or from keys an administrator enters under
+  Settings > Payments. Connecting a Stripe account per user or team (Stripe Connect) is not built:
+  a server is one organization ([ADR-0019](../adr/0019-organization-model.md)).
+- **PAY-002: shipped.** A price in minor units and one of 18 currencies, one price for every
+  duration. Paid event types can't have seats or be recurring.
+- **PAY-003: shipped.** Paid bookings are `awaiting_payment` and hold the slot; only Stripe's signed
+  webhook (or the hold's expiry job asking Stripe) confirms them. The hold is 15 minutes,
+  configurable with `PAYMENT_HOLD_MINUTES` (5–1440). A payment that arrives after the release is
+  refunded in full.
+- **PAY-004: shipped.** Refund policy per event type: full, none, or full up to N hours before the
+  start and a percentage after. Host cancellations, declines and released holds always refund in
+  full. Refunds are sent automatically.
+- **PAY-005: shipped with a deviation.** The payment status shows in Bookings and on the booking
+  page, and booking webhook payloads carry a `payment` object. The only new trigger is
+  `BOOKING_PAID`; there are no separate `PAYMENT_*` triggers (refunds show in the `payment` object
+  of later deliveries).
+
 ## API: REST API and webhooks
 
 | ID | Requirement | Priority | Milestone |
