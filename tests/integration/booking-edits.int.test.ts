@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { attendee, booking, bookingReference, webhookDelivery } from "@/db/schema";
-import { answerConnect, pollConnect, startConnect } from "@/features/api/server/connect";
 import { addGuests, changeLocation, type EditHook } from "@/features/bookings/server/edit";
 import { cancelByHost, createBooking } from "@/features/bookings/server/service";
 import { resolveBookingTarget } from "@/features/bookings/server/targets";
@@ -17,7 +16,11 @@ import { parseEnv } from "@/lib/env";
 import { getProvider } from "@/lib/integrations/registry";
 import { createFakeGoogle } from "./fakes/providers";
 import { testDatabase } from "./helpers";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { apiAuth, type ApiAuth, booker, form, manager, MON, NOW, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 /** Changing the location of, and adding guests to, an existing booking (BKG-016). */
 
@@ -104,13 +107,18 @@ beforeEach(async () => {
   n = 0;
   google = createFakeGoogle();
   const teamId = await world(db);
+  await manager(db, teamId, "ada");
+  await manager(db, teamId, "bob");
   await createEventType(db, "ada", form({ title: "Ada", slug: "ada-ev", maxGuests: 2, locations: LOCATIONS }));
   await createEventType(db, "ada", form({ title: "Seats", slug: "seats", seatsPerSlot: 3 }));
   await connectAccount(integrations(), { userId: "ada", provider: getProvider("google"), label: "ada@example.com", payload: { accessToken: "at", refreshToken: "rt", expiresAt: NOW + 3_600_000 } });
   adas = await bookOn({ username: "ada", slug: "ada-ev" }, MON("09:00"), ["g@example.com"]);
   seated = await bookOn({ username: "ada", slug: "seats" }, MON("11:00"), [], null);
-  const rr = await createTeamEventType(db, "ada", teamId, "round_robin", form({ slug: "rr-cy" }));
-  await setHosts(db, "ada", teamId, rr, { hosts: [{ userId: "cy", isFixed: false, weight: 100, priority: 2 }], roundRobinWindowDays: 30 });
+  const rr = await createTeamEventType(db, who("ada"), teamId, "round_robin", form({ slug: "rr-cy" }));
+  await setHosts(db, who("ada"), teamId, rr, {
+    hosts: [{ userId: "cy", isFixed: false, weight: 100, priority: 2 }],
+    roundRobinWindowDays: 30,
+  });
   teamCy = await bookOn({ team: "acme", slug: "rr-cy" }, MON("13:00"));
   await process({ bookingId: adas.id, event: "created" });
 });
@@ -124,7 +132,13 @@ describe("changing a location (BKG-016)", () => {
   it("bumps the sequence, queues one update job, and the job updates the calendar event in place and fires LOCATION_UPDATED", async () => {
     const hook = await createWebhook(db, cipher, "ada", { url: "https://hooks.example.com/a", eventTypeId: null, triggers: ["LOCATION_UPDATED"] as never });
     expect(googleEvents()).toHaveLength(1);
-    const out = await changeLocation(db, { actorId: "ada", bookingId: adas.id, location: LINK, now: NOW, onCommit: locationHook });
+    const out = await changeLocation(db, {
+      actorId: who("ada"),
+      bookingId: adas.id,
+      location: LINK,
+      now: NOW,
+      onCommit: locationHook,
+    });
     expect(out).toMatchObject({ locationKind: "link", locationValue: LINK.value, sequence: adas.sequence + 1, uid: adas.uid });
     expect(processed).toEqual([{ bookingId: adas.id, event: "updated", change: "location", previousLocation: { kind: "in_person", value: "1 Main St" } }]);
 
@@ -147,16 +161,50 @@ describe("changing a location (BKG-016)", () => {
   });
 
   it("picks one of the event type's own locations by index", async () => {
-    const out = await changeLocation(db, { actorId: "ada", bookingId: adas.id, location: { index: 1 }, now: NOW, onCommit: locationHook });
+    const out = await changeLocation(db, {
+      actorId: who("ada"),
+      bookingId: adas.id,
+      location: { index: 1 },
+      now: NOW,
+      onCommit: locationHook,
+    });
     expect(out).toMatchObject({ locationKind: "link", locationValue: "https://meet.example.com/x" });
-    await expect(changeLocation(db, { actorId: "ada", bookingId: adas.id, location: { index: 7 }, now: NOW, onCommit: locationHook })).rejects.toMatchObject({ field: "location" });
-    await expect(changeLocation(db, { actorId: "ada", bookingId: adas.id, location: { kind: "link", value: "http://insecure.example.com" }, now: NOW, onCommit: locationHook })).rejects.toMatchObject({ field: "location" });
+    await expect(
+      changeLocation(db, {
+        actorId: who("ada"),
+        bookingId: adas.id,
+        location: { index: 7 },
+        now: NOW,
+        onCommit: locationHook,
+      }),
+    ).rejects.toMatchObject({ field: "location" });
+    await expect(
+      changeLocation(db, {
+        actorId: who("ada"),
+        bookingId: adas.id,
+        location: { kind: "link", value: "http://insecure.example.com" },
+        now: NOW,
+        onCommit: locationHook,
+      }),
+    ).rejects.toMatchObject({ field: "location" });
   });
 
   it("two changes queue two update emails for the attendee, with different job ids", async () => {
-    await changeLocation(db, { actorId: "ada", bookingId: adas.id, location: LINK, now: NOW, onCommit: locationHook });
+    await changeLocation(db, {
+      actorId: who("ada"),
+      bookingId: adas.id,
+      location: LINK,
+      now: NOW,
+      onCommit: locationHook,
+    });
     const first = await process(processed[0]);
-    await changeLocation(db, { actorId: "ada", bookingId: adas.id, location: { kind: "in_person", value: "2 Side St" }, now: NOW, onCommit: locationHook });
+    await changeLocation(db, {
+      actorId: who("ada"),
+      bookingId: adas.id,
+      location: { kind: "in_person", value: "2 Side St" },
+      now: NOW,
+      onCommit: locationHook,
+    });
     const second = await process(processed[1]);
     expect(await row(adas.id)).toMatchObject({ sequence: adas.sequence + 2 });
     const toBooker = (r: Awaited<ReturnType<typeof process>>) => r.emails.map((e, i) => ({ to: e.to, id: r.ids[i] })).filter((e) => e.to === "b1@example.com");
@@ -165,38 +213,110 @@ describe("changing a location (BKG-016)", () => {
     expect(toBooker(first)[0].id).not.toBe(toBooker(second)[0].id);
   });
 
-  it("lets only hosts and team admins change it, and refuses a past, cancelled or seated booking", async () => {
-    await expect(changeLocation(db, { actorId: "bob", bookingId: adas.id, location: LINK, now: NOW, onCommit: locationHook })).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(changeLocation(db, { actorId: "bob", bookingId: teamCy.id, location: LINK, now: NOW, onCommit: locationHook })).resolves.toMatchObject({ locationValue: LINK.value });
-    await expect(changeLocation(db, { actorId: "dee", bookingId: teamCy.id, location: LINK, now: NOW, onCommit: locationHook })).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(changeLocation(db, { actorId: "cy", bookingId: teamCy.id, location: { kind: "phone_host", value: "+14155550100" }, now: NOW, onCommit: locationHook })).resolves.toMatchObject({ locationKind: "phone_host" });
+  it("lets only hosts and team managers change it, and refuses a past, cancelled or seated booking", async () => {
+    await expect(
+      changeLocation(db, { actorId: who("bob"), bookingId: adas.id, location: LINK, now: NOW, onCommit: locationHook }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(
+      changeLocation(db, {
+        actorId: who("bob"),
+        bookingId: teamCy.id,
+        location: LINK,
+        now: NOW,
+        onCommit: locationHook,
+      }),
+    ).resolves.toMatchObject({ locationValue: LINK.value });
+    await expect(
+      changeLocation(db, {
+        actorId: who("dee"),
+        bookingId: teamCy.id,
+        location: LINK,
+        now: NOW,
+        onCommit: locationHook,
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(
+      changeLocation(db, {
+        actorId: who("cy"),
+        bookingId: teamCy.id,
+        location: { kind: "phone_host", value: "+14155550100" },
+        now: NOW,
+        onCommit: locationHook,
+      }),
+    ).resolves.toMatchObject({ locationKind: "phone_host" });
 
-    await expect(changeLocation(db, { actorId: "ada", bookingId: adas.id, location: LINK, now: MON("20:00"), onCommit: locationHook })).rejects.toMatchObject({ code: "IN_PAST" });
-    await expect(changeLocation(db, { actorId: "ada", bookingId: seated.id, location: LINK, now: NOW, onCommit: locationHook })).rejects.toMatchObject({ code: "NOT_ALLOWED" });
+    await expect(
+      changeLocation(db, {
+        actorId: who("ada"),
+        bookingId: adas.id,
+        location: LINK,
+        now: MON("20:00"),
+        onCommit: locationHook,
+      }),
+    ).rejects.toMatchObject({ code: "IN_PAST" });
+    await expect(
+      changeLocation(db, {
+        actorId: who("ada"),
+        bookingId: seated.id,
+        location: LINK,
+        now: NOW,
+        onCommit: locationHook,
+      }),
+    ).rejects.toMatchObject({ code: "NOT_ALLOWED" });
     await cancelByHost(db, { hostId: "ada", bookingId: adas.id, now: NOW });
-    await expect(changeLocation(db, { actorId: "ada", bookingId: adas.id, location: LINK, now: NOW, onCommit: locationHook })).rejects.toMatchObject({ code: "ALREADY_CANCELLED" });
+    await expect(
+      changeLocation(db, { actorId: who("ada"), bookingId: adas.id, location: LINK, now: NOW, onCommit: locationHook }),
+    ).rejects.toMatchObject({ code: "ALREADY_CANCELLED" });
     expect(processed.map((p) => p.bookingId)).toEqual([teamCy.id, teamCy.id]);
   });
 });
 
 describe("adding guests (BKG-016)", () => {
   it("adds only the new addresses, lower-cased, and refuses going over maxGuests", async () => {
-    const added = await addGuests(db, { actorId: "ada", bookingId: adas.id, emails: ["G@example.com", "New@Example.com", "new@example.com"], now: NOW, onCommit: guestsHook });
+    const added = await addGuests(db, {
+      actorId: who("ada"),
+      bookingId: adas.id,
+      emails: ["G@example.com", "New@Example.com", "new@example.com"],
+      now: NOW,
+      onCommit: guestsHook,
+    });
     expect(added.map((a) => [a.email, a.isGuest, a.timeZone, a.locale])).toEqual([["new@example.com", true, "UTC", "en"]]);
     expect(await guestsOf(adas.id)).toEqual(["g@example.com", "new@example.com"]);
     expect(await row(adas.id)).toMatchObject({ sequence: adas.sequence + 1 });
     expect(processed).toEqual([{ bookingId: adas.id, event: "updated", change: "guests", addedAttendeeIds: [added[0].id] }]);
 
-    await expect(addGuests(db, { actorId: "ada", bookingId: adas.id, emails: ["third@example.com"], now: NOW, onCommit: guestsHook })).rejects.toMatchObject({ code: "TOO_MANY_GUESTS" });
+    await expect(
+      addGuests(db, {
+        actorId: who("ada"),
+        bookingId: adas.id,
+        emails: ["third@example.com"],
+        now: NOW,
+        onCommit: guestsHook,
+      }),
+    ).rejects.toMatchObject({ code: "TOO_MANY_GUESTS" });
     expect(await guestsOf(adas.id)).toEqual(["g@example.com", "new@example.com"]);
     // Nothing new: nothing changes and no job is queued.
-    expect(await addGuests(db, { actorId: "ada", bookingId: adas.id, emails: ["g@example.com"], now: NOW, onCommit: guestsHook })).toEqual([]);
+    expect(
+      await addGuests(db, {
+        actorId: who("ada"),
+        bookingId: adas.id,
+        emails: ["g@example.com"],
+        now: NOW,
+        onCommit: guestsHook,
+      }),
+    ).toEqual([]);
     expect(processed).toHaveLength(1);
   });
 
   it("the job confirms the added guest, updates the others, and emits no webhook", async () => {
     await createWebhook(db, cipher, "ada", { url: "https://hooks.example.com/a", eventTypeId: null, triggers: ["LOCATION_UPDATED", "BOOKING_CREATED"] as never });
-    await addGuests(db, { actorId: "ada", bookingId: adas.id, emails: ["new@example.com"], now: NOW, onCommit: guestsHook });
+    await addGuests(db, {
+      actorId: who("ada"),
+      bookingId: adas.id,
+      emails: ["new@example.com"],
+      now: NOW,
+      onCommit: guestsHook,
+    });
     const out = await process(processed[0]);
     expect(Object.fromEntries(out.emails.map((e) => [e.to, e.template]))).toEqual({
       "b1@example.com": "workflow",
@@ -210,24 +330,49 @@ describe("adding guests (BKG-016)", () => {
   });
 
   it("is refused for outsiders, members who aren't hosts, and seated bookings", async () => {
-    await expect(addGuests(db, { actorId: "eve", bookingId: adas.id, emails: ["x@example.com"], now: NOW, onCommit: guestsHook })).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(addGuests(db, { actorId: "dee", bookingId: teamCy.id, emails: ["x@example.com"], now: NOW, onCommit: guestsHook })).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(addGuests(db, { actorId: "ada", bookingId: seated.id, emails: ["x@example.com"], now: NOW, onCommit: guestsHook })).rejects.toMatchObject({ code: "NOT_ALLOWED" });
-    await expect(addGuests(db, { actorId: "bob", bookingId: teamCy.id, emails: ["x@example.com"], now: NOW, onCommit: guestsHook })).resolves.toHaveLength(1);
+    await expect(
+      addGuests(db, {
+        actorId: who("eve"),
+        bookingId: adas.id,
+        emails: ["x@example.com"],
+        now: NOW,
+        onCommit: guestsHook,
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(
+      addGuests(db, {
+        actorId: who("dee"),
+        bookingId: teamCy.id,
+        emails: ["x@example.com"],
+        now: NOW,
+        onCommit: guestsHook,
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(
+      addGuests(db, {
+        actorId: who("ada"),
+        bookingId: seated.id,
+        emails: ["x@example.com"],
+        now: NOW,
+        onCommit: guestsHook,
+      }),
+    ).rejects.toMatchObject({ code: "NOT_ALLOWED" });
+    await expect(
+      addGuests(db, {
+        actorId: who("bob"),
+        bookingId: teamCy.id,
+        emails: ["x@example.com"],
+        now: NOW,
+        onCommit: guestsHook,
+      }),
+    ).resolves.toHaveLength(1);
   });
 });
 
 describe("the REST API (BKG-016)", () => {
-  async function keyFor(userId: string, scopes: string[] = ["bookings:create"]) {
-    const flow = await startConnect(db, { appName: "Test app", scopes, now: NOW });
-    expect(await answerConnect(db, { loginToken: flow.loginToken, userId, allow: true, now: NOW })).toBe(true);
-    const polled = await pollConnect(db, { pollToken: flow.pollToken, now: NOW });
-    if (polled.state !== "approved") throw new Error(polled.state);
-    return polled.key;
-  }
-  const send = (handler: typeof patchLocation | typeof postGuests, method: string, key: string, uid: string, body: unknown) =>
+  const send = (handler: typeof patchLocation | typeof postGuests, method: string, key: ApiAuth, uid: string, body: unknown) =>
     handler(
-      new Request(`https://cal.test/api/v1/bookings/${uid}`, { method, headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify(body) }),
+      new Request(`https://cal.test/api/v1/bookings/${uid}`, { method, headers: { ...key, "content-type": "application/json" }, body: JSON.stringify(body) }),
       { params: Promise.resolve({ uid }) } as never,
     );
 
@@ -238,7 +383,7 @@ describe("the REST API (BKG-016)", () => {
   afterEach(() => vi.useRealTimers());
 
   it("answers 200 with the new location and guests, and queues the update jobs", async () => {
-    const key = await keyFor("ada");
+    const key = await apiAuth(db, "ada", ["bookings:create"]);
     const loc = await send(patchLocation, "PATCH", key, adas.uid, { kind: "link", value: "https://meet.example.com/api" });
     expect(loc.status).toBe(200);
     expect((await loc.json()).data.location).toMatchObject({ kind: "link", value: "https://meet.example.com/api" });
@@ -249,18 +394,18 @@ describe("the REST API (BKG-016)", () => {
     expect(queued.jobs[0].payload.previousLocation).toEqual({ kind: "in_person", value: "1 Main St" });
   });
 
-  it("lets a team admin edit a teammate's booking and answers with it", async () => {
-    const res = await send(patchLocation, "PATCH", await keyFor("bob"), teamCy.uid, { kind: "in_person", value: "Team HQ" });
+  it("lets a team manager edit a teammate's booking and answers with it", async () => {
+    const res = await send(patchLocation, "PATCH", await apiAuth(db, "bob", ["bookings:create"]), teamCy.uid, { kind: "in_person", value: "Team HQ" });
     expect(res.status).toBe(200);
     expect((await res.json()).data.location).toMatchObject({ value: "Team HQ" });
   });
 
   it("answers 404 for another user's booking, 403 for a key without bookings:create, 400 for a bad body, 409 when seated", async () => {
-    expect((await send(patchLocation, "PATCH", await keyFor("eve"), adas.uid, LINK)).status).toBe(404);
-    expect((await send(postGuests, "POST", await keyFor("dee"), teamCy.uid, { emails: ["x@example.com"] })).status).toBe(404);
-    expect((await send(patchLocation, "PATCH", await keyFor("ada", ["bookings:write"]), adas.uid, LINK)).status).toBe(403);
-    expect((await send(postGuests, "POST", await keyFor("ada", ["bookings:write"]), adas.uid, { emails: ["x@example.com"] })).status).toBe(403);
-    const key = await keyFor("ada");
+    expect((await send(patchLocation, "PATCH", await apiAuth(db, "eve", ["bookings:create"]), adas.uid, LINK)).status).toBe(404);
+    expect((await send(postGuests, "POST", await apiAuth(db, "dee", ["bookings:create"]), teamCy.uid, { emails: ["x@example.com"] })).status).toBe(404);
+    expect((await send(patchLocation, "PATCH", await apiAuth(db, "ada", ["bookings:write"]), adas.uid, LINK)).status).toBe(403);
+    expect((await send(postGuests, "POST", await apiAuth(db, "ada", ["bookings:write"]), adas.uid, { emails: ["x@example.com"] })).status).toBe(403);
+    const key = await apiAuth(db, "ada", ["bookings:create"]);
     expect((await send(patchLocation, "PATCH", key, adas.uid, { kind: "link", value: "http://nope.example.com" })).status).toBe(400);
     expect((await send(postGuests, "POST", key, adas.uid, { emails: [] })).status).toBe(400);
     expect((await send(postGuests, "POST", key, seated.uid, { emails: ["x@example.com"] })).status).toBe(409);
@@ -269,7 +414,7 @@ describe("the REST API (BKG-016)", () => {
   });
 
   it("counts each guest address against the guest limit", async () => {
-    const key = await keyFor("ada");
+    const key = await apiAuth(db, "ada", ["bookings:create"]);
     let last = 200;
     for (let i = 0; i < 12 && last === 200; i += 1) {
       last = (await send(postGuests, "POST", key, adas.uid, { emails: ["same@example.com"] })).status;

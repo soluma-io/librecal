@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Database } from "@/db/client";
 import { eventTypeFormSchema } from "@/features/event-types/schemas";
 import { hostsSchema, SCHEDULING_TYPES } from "@/features/teams/schemas";
-import { requireTeamRole, TeamError } from "@/features/teams/server/access";
+import { requireTeam, TeamError, type TeamActor } from "@/features/teams/server/access";
 import {
   createTeamEventType,
   deleteTeamEventType,
@@ -15,7 +15,7 @@ import {
 } from "@/features/teams/server/event-types";
 import { type ApiResult, bad, createForm, currentForm, eventTypeView, good, invalid, splitBody } from "./event-types";
 
-/** Team event types through the REST API (API-009): the editor's schemas, the team's role checks. */
+/** Team event types through the REST API (API-009): the editor's schemas; writes need the team's "manage". */
 
 /** The body of `POST /api/v1/teams/{id}/event-types`: the editor's fields and the kind of team event type. */
 export const createTeamEventTypeInput = z.object({ schedulingType: z.enum(SCHEDULING_TYPES) });
@@ -44,7 +44,7 @@ export function teamEventTypeView(et: TeamEventTypeView) {
   };
 }
 
-/** `FORBIDDEN` without a detail after the role check is the schedule: it is not one of the team's. */
+/** `FORBIDDEN` without a detail after the access check is the schedule: it is not one of the team's. */
 function teamFailure(error: unknown): ApiResult<never> {
   if (!(error instanceof TeamError)) throw error;
   switch (error.code) {
@@ -53,7 +53,7 @@ function teamFailure(error: unknown): ApiResult<never> {
     case "FORBIDDEN":
       if (error.detail === "has_upcoming_bookings") return bad("conflict", "This event type has upcoming bookings. Cancel them or turn it off instead.");
       if (error.detail === "managed") return bad("validation_failed", "Use the managed assignees for managed event types.");
-      return bad("forbidden", "Only team admins can change team event types.");
+      return bad("forbidden", "Your role in this team doesn't allow that.");
     case "SLUG_TAKEN":
       return bad("conflict", "The team already has an event type with that slug.");
     case "NOT_A_HOST":
@@ -71,10 +71,15 @@ async function guarded<T>(run: () => Promise<ApiResult<T>>): Promise<ApiResult<T
   }
 }
 
-/** A schedule that is not the team's surfaces as a bare FORBIDDEN once the caller is known to be an admin. */
-async function writing<T>(db: Database, actorId: string, teamId: string, run: () => Promise<ApiResult<T>>): Promise<ApiResult<T>> {
+/** A schedule that is not the team's surfaces as a bare FORBIDDEN once the caller is known to manage the team. */
+async function writing<T>(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  run: () => Promise<ApiResult<T>>,
+): Promise<ApiResult<T>> {
   return guarded(async () => {
-    await requireTeamRole(db, actorId, teamId, "admin");
+    await requireTeam(db, actor, teamId, "manage");
     try {
       return await run();
     } catch (error) {
@@ -84,24 +89,28 @@ async function writing<T>(db: Database, actorId: string, teamId: string, run: ()
   });
 }
 
-export async function listApiTeamEventTypes(db: Database, actorId: string, teamId: string): Promise<ApiResult<ReturnType<typeof teamEventTypeView>[]>> {
-  return guarded(async () => good((await listTeamEventTypes(db, actorId, teamId)).map(teamEventTypeView)));
+export async function listApiTeamEventTypes(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+): Promise<ApiResult<ReturnType<typeof teamEventTypeView>[]>> {
+  return guarded(async () => good((await listTeamEventTypes(db, actor, teamId)).map(teamEventTypeView)));
 }
 
-/** From the member-level list, so a private team's other hosts stay hidden (not from `getTeamEventType`, which is admin-only). */
-export async function getApiTeamEventType(db: Database, actorId: string, teamId: string, id: string) {
+/** From the member-level list, so a private team's other hosts stay hidden (not from `getTeamEventType`, which needs "manage"). */
+export async function getApiTeamEventType(db: Database, actor: TeamActor, teamId: string, id: string) {
   return guarded(async () => {
-    const found = (await listTeamEventTypes(db, actorId, teamId)).find((v) => v.id === id);
+    const found = (await listTeamEventTypes(db, actor, teamId)).find((v) => v.id === id);
     return found ? good(teamEventTypeView(found)) : bad("not_found", "No such team or event type.");
   });
 }
 
-/** What the admin sees after a write: every host. */
-async function adminView(db: Database, actorId: string, teamId: string, id: string) {
-  return good(teamEventTypeView(await getTeamEventType(db, actorId, teamId, id)));
+/** What a manager sees after a write: every host. */
+async function managerView(db: Database, actor: TeamActor, teamId: string, id: string) {
+  return good(teamEventTypeView(await getTeamEventType(db, actor, teamId, id)));
 }
 
-export async function createApiTeamEventType(db: Database, actorId: string, teamId: string, body: unknown) {
+export async function createApiTeamEventType(db: Database, actor: TeamActor, teamId: string, body: unknown) {
   const split = splitBody(body);
   if (!split.ok) return split;
   const { schedulingType: kind, ...form } = split.data.form;
@@ -109,38 +118,57 @@ export async function createApiTeamEventType(db: Database, actorId: string, team
   if (!type.success) return invalid(type.error);
   const parsed = createForm(form);
   if (!parsed.success) return invalid(parsed.error);
-  return writing(db, actorId, teamId, async () => {
-    const id = await createTeamEventType(db, actorId, teamId, type.data.schedulingType, parsed.data);
-    if (split.data.enabled === false) await setTeamEventTypeEnabled(db, actorId, teamId, id, false);
-    return adminView(db, actorId, teamId, id);
+  return writing(db, actor, teamId, async () => {
+    const id = await createTeamEventType(db, actor, teamId, type.data.schedulingType, parsed.data);
+    if (split.data.enabled === false) await setTeamEventTypeEnabled(db, actor, teamId, id, false);
+    return managerView(db, actor, teamId, id);
   });
 }
 
-export async function patchApiTeamEventType(db: Database, actorId: string, teamId: string, id: string, body: unknown) {
+export async function patchApiTeamEventType(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  id: string,
+  body: unknown,
+) {
   const split = splitBody(body);
   if (!split.ok) return split;
-  return writing(db, actorId, teamId, async () => {
-    const current = await getTeamEventType(db, actorId, teamId, id);
+  return writing(db, actor, teamId, async () => {
+    const current = await getTeamEventType(db, actor, teamId, id);
     const parsed = eventTypeFormSchema.safeParse({ ...currentForm(current), ...split.data.form });
     if (!parsed.success) return invalid(parsed.error);
-    await updateTeamEventType(db, actorId, teamId, id, parsed.data);
-    if (split.data.enabled !== undefined) await setTeamEventTypeEnabled(db, actorId, teamId, id, split.data.enabled);
-    return adminView(db, actorId, teamId, id);
+    await updateTeamEventType(db, actor, teamId, id, parsed.data);
+    if (split.data.enabled !== undefined) await setTeamEventTypeEnabled(db, actor, teamId, id, split.data.enabled);
+    return managerView(db, actor, teamId, id);
   });
 }
 
-export async function deleteApiTeamEventType(db: Database, actorId: string, teamId: string, id: string, now: number) {
-  return writing(db, actorId, teamId, async () => {
-    await deleteTeamEventType(db, actorId, teamId, id, now);
+export async function deleteApiTeamEventType(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  id: string,
+  now: number,
+) {
+  return writing(db, actor, teamId, async () => {
+    await deleteTeamEventType(db, actor, teamId, id, now);
     return good(null);
   });
 }
 
-export async function putApiHosts(db: Database, actorId: string, teamId: string, id: string, body: unknown, now: number) {
+export async function putApiHosts(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  id: string,
+  body: unknown,
+  now: number,
+) {
   const parsed = hostsSchema.safeParse(body);
   if (!parsed.success) return invalid(parsed.error);
-  return writing(db, actorId, teamId, async () => {
-    await setHosts(db, actorId, teamId, id, { ...parsed.data, now });
-    return adminView(db, actorId, teamId, id);
+  return writing(db, actor, teamId, async () => {
+    await setHosts(db, actor, teamId, id, { ...parsed.data, now });
+    return managerView(db, actor, teamId, id);
   });
 }

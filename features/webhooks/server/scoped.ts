@@ -1,20 +1,107 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db/client";
-import { eventType, webhook, webhookDelivery } from "@/db/schema";
+import { eventType, team, user, webhook, webhookDelivery } from "@/db/schema";
 import type { Cipher } from "@/lib/crypto/encryption";
 import { SUBSCRIBABLE_TRIGGERS } from "../payload";
 import { WebhookError } from "./errors";
 
 /**
- * Scope-generic webhook queries (API-001). A subscription is either personal (`team_id IS NULL`,
- * owned by a user) or belongs to a team. Every statement here filters by the scope, so an id from
- * the other scope is simply NOT_FOUND. Authorization (who may act on a scope) is the caller's job:
- * `service.ts` for the personal scope, `team-service.ts` for teams.
+ * Scope-generic webhook queries (API-001). A webhook has one of four scopes: the whole
+ * organization (`instance_wide`), a team (`team_id`), one event type (`event_type_id`), or else a
+ * person's bookings (`owner_user_id`). Every statement here filters by a `WebhookScope`, so an id
+ * outside it is simply NOT_FOUND. Authorization is the caller's job: `service.ts` lets admins
+ * reach every webhook (`{ kind: "all" }`).
  */
 
-export type WebhookScope = { kind: "user"; userId: string } | { kind: "team"; teamId: string };
+export type WebhookScopeKind = "organization" | "team" | "person" | "eventType";
+
+/** Where a webhook applies: what an admin picks in its Scope field. */
+export type WebhookTarget =
+  | { kind: "organization" }
+  | { kind: "team"; teamId: string }
+  | { kind: "person"; userId: string }
+  | { kind: "eventType"; eventTypeId: string };
+
+/** A webhook's scope with the names a list shows. */
+export type WebhookScopeInfo =
+  | { kind: "organization" }
+  | { kind: "team"; teamId: string; teamName: string }
+  | { kind: "person"; userId: string; name: string }
+  | { kind: "eventType"; eventTypeId: string; title: string; teamId: string | null };
+
+/** A list's scope filter: every webhook of a kind, or those of one team, person or event type. */
+export type WebhookFilter = { kind: WebhookScopeKind; id?: string };
+
+/**
+ * Which webhooks a statement may touch: all of them (admins), a person's own (`owner_user_id`, no
+ * team, not organization-wide; their event-type ones included), one team's, a filter's, or those
+ * any of several filters pick.
+ */
+export type WebhookScope =
+  | { kind: "all" }
+  | { kind: "user"; userId: string }
+  | { kind: "team"; teamId: string }
+  | { kind: "filter"; filter: WebhookFilter }
+  | { kind: "anyOf"; filters: readonly WebhookFilter[] };
+
+const TOKEN_OF: Record<WebhookScopeKind, string> = { organization: "organization", team: "team", person: "person", eventType: "event-type" };
+const KIND_OF: Record<string, WebhookScopeKind> = { organization: "organization", team: "team", person: "person", "event-type": "eventType" };
+const MAX_ID = 64;
+
+function idOf(scope: WebhookTarget | WebhookFilter): string | undefined {
+  if ("id" in scope) return scope.id;
+  if (scope.kind === "team" && "teamId" in scope) return scope.teamId;
+  if (scope.kind === "person" && "userId" in scope) return scope.userId;
+  if (scope.kind === "eventType" && "eventTypeId" in scope) return scope.eventTypeId;
+  return undefined;
+}
+
+/** The URL and form token of a scope: "organization", "team", "team:<id>", "person:<id>", "event-type:<id>" … */
+export function scopeToken(scope: WebhookTarget | WebhookFilter): string {
+  const id = scope.kind === "organization" ? undefined : idOf(scope);
+  return id ? `${TOKEN_OF[scope.kind]}:${id}` : TOKEN_OF[scope.kind];
+}
+
+function parseToken(token: string | null | undefined): WebhookFilter | null {
+  if (!token) return null;
+  const at = token.indexOf(":");
+  const kind = KIND_OF[at < 0 ? token : token.slice(0, at)];
+  const id = at < 0 ? undefined : token.slice(at + 1);
+  if (!kind || id === "" || (id !== undefined && (id.length > MAX_ID || kind === "organization"))) return null;
+  return id === undefined ? { kind } : { kind, id };
+}
+
+/** `?scope=` as a filter; null (every webhook) when it is missing or not a scope token. */
+export const parseWebhookFilter = (token: string | null | undefined): WebhookFilter | null => parseToken(token);
+
+/** The Scope field as a target; null unless it is "organization" or a kind with an id. */
+export function parseWebhookTarget(token: string | null | undefined): WebhookTarget | null {
+  const parsed = parseToken(token);
+  if (!parsed) return null;
+  if (parsed.kind === "organization") return { kind: "organization" };
+  if (!parsed.id) return null;
+  if (parsed.kind === "team") return { kind: "team", teamId: parsed.id };
+  if (parsed.kind === "person") return { kind: "person", userId: parsed.id };
+  return { kind: "eventType", eventTypeId: parsed.id };
+}
+
+/** Person scope: neither organization-wide nor a team's nor one event type's. */
+export const personScope = (): SQL => and(eq(webhook.instanceWide, false), isNull(webhook.teamId), isNull(webhook.eventTypeId))!;
+
+function filterWhere(filter: WebhookFilter): SQL {
+  switch (filter.kind) {
+    case "organization":
+      return eq(webhook.instanceWide, true);
+    case "team":
+      return filter.id ? eq(webhook.teamId, filter.id) : isNotNull(webhook.teamId);
+    case "person":
+      return filter.id ? and(personScope(), eq(webhook.ownerUserId, filter.id))! : personScope();
+    case "eventType":
+      return filter.id ? eq(webhook.eventTypeId, filter.id) : isNotNull(webhook.eventTypeId);
+  }
+}
 
 export const RECENT_DELIVERIES = 20;
 
@@ -31,15 +118,46 @@ export const sealSecret = (cipher: Cipher, webhookId: string, secret: string): s
 export const openSecret = (cipher: Cipher, webhookId: string, sealed: string): string => cipher.decrypt(sealed, webhookId);
 
 export function inScope(scope: WebhookScope): SQL {
-  return scope.kind === "user" ? and(eq(webhook.ownerUserId, scope.userId), isNull(webhook.teamId))! : eq(webhook.teamId, scope.teamId);
+  switch (scope.kind) {
+    case "all":
+      return sql`true`;
+    case "user":
+      return and(eq(webhook.ownerUserId, scope.userId), isNull(webhook.teamId), eq(webhook.instanceWide, false))!;
+    case "team":
+      return eq(webhook.teamId, scope.teamId);
+    case "filter":
+      return filterWhere(scope.filter);
+    case "anyOf":
+      return scope.filters.length ? or(...scope.filters.map(filterWhere))! : sql`false`;
+  }
+}
+
+type ScopeColumns = {
+  instanceWide: boolean;
+  teamId: string | null;
+  teamName: string | null;
+  ownerUserId: string;
+  ownerName: string;
+  eventTypeId: string | null;
+  eventTypeTitle: string | null;
+  eventTypeTeamId: string | null;
+};
+
+/** The scope of a stored row, with its names. */
+export function scopeInfo(row: ScopeColumns): WebhookScopeInfo {
+  if (row.instanceWide) return { kind: "organization" };
+  if (row.teamId) return { kind: "team", teamId: row.teamId, teamName: row.teamName ?? "" };
+  if (row.eventTypeId) return { kind: "eventType", eventTypeId: row.eventTypeId, title: row.eventTypeTitle ?? "", teamId: row.eventTypeTeamId };
+  return { kind: "person", userId: row.ownerUserId, name: row.ownerName };
 }
 
 export async function countIn(db: Database, scope: WebhookScope): Promise<number> {
   return db.$count(webhook, inScope(scope));
 }
 
-export async function listIn(db: Database, scope: WebhookScope) {
-  return db
+/** The webhooks of a scope (or the one with `id` in it), oldest first, each with its scope's names. */
+export async function listIn(db: Database, scope: WebhookScope, id?: string) {
+  const rows = await db
     .select({
       id: webhook.id,
       url: webhook.url,
@@ -52,11 +170,23 @@ export async function listIn(db: Database, scope: WebhookScope) {
       hasHeaders: isNotNull(webhook.customHeadersSealed).mapWith(Boolean),
       payloadTemplate: webhook.payloadTemplate,
       createdAt: webhook.createdAt,
+      instanceWide: webhook.instanceWide,
+      teamId: webhook.teamId,
+      teamName: team.name,
+      ownerUserId: webhook.ownerUserId,
+      ownerName: user.name,
+      eventTypeTeamId: eventType.teamId,
     })
     .from(webhook)
+    .innerJoin(user, eq(user.id, webhook.ownerUserId))
     .leftJoin(eventType, eq(eventType.id, webhook.eventTypeId))
-    .where(inScope(scope))
-    .orderBy(asc(webhook.createdAt));
+    .leftJoin(team, eq(team.id, webhook.teamId))
+    .where(and(inScope(scope), id === undefined ? undefined : eq(webhook.id, id)))
+    .orderBy(asc(webhook.createdAt), asc(webhook.id));
+  return rows.map(({ instanceWide, teamId, teamName, ownerUserId, ownerName, eventTypeTeamId, ...row }) => ({
+    ...row,
+    scope: scopeInfo({ instanceWide, teamId, teamName, ownerUserId, ownerName, eventTypeId: row.eventTypeId, eventTypeTitle: row.eventTypeTitle, eventTypeTeamId }),
+  }));
 }
 
 export type WebhookSummary = Awaited<ReturnType<typeof listIn>>[number];

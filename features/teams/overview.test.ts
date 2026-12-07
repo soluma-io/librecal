@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avatarStack, firstManagedTeam, hostsSummary, initials, plural, ROLE_KEYS, todayWindow } from "./overview";
+import { avatarStack, firstManagedTeam, hostsSummary, initials, plural, todayWindow } from "./overview";
 
 describe("initials", () => {
   it("takes the first and last name's first letters", () => {
@@ -46,14 +46,14 @@ describe("todayWindow", () => {
 });
 
 describe("firstManagedTeam", () => {
-  it("prefers a team the viewer owns, then one they administer", () => {
+  it("picks the first team the viewer manages, or none", () => {
     const teams = [
-      { id: "a", role: "member" as const },
-      { id: "b", role: "admin" as const },
-      { id: "c", role: "owner" as const },
+      { id: "a", isManager: false },
+      { id: "b", isManager: true },
+      { id: "c", isManager: true },
     ];
-    expect(firstManagedTeam(teams)?.id).toBe("c");
-    expect(firstManagedTeam(teams.slice(0, 2))?.id).toBe("b");
+    expect(firstManagedTeam(teams)?.id).toBe("b");
+    expect(firstManagedTeam(teams.slice(2))?.id).toBe("c");
     expect(firstManagedTeam(teams.slice(0, 1))).toBeNull();
   });
 });
@@ -70,8 +70,3 @@ describe("hostsSummary", () => {
   });
 });
 
-describe("ROLE_KEYS", () => {
-  it("has a label and a name key per role", () => {
-    expect(ROLE_KEYS.owner).toEqual({ label: "roles.owner", name: "roleNames.owner" });
-  });
-});

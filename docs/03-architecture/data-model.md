@@ -2,7 +2,7 @@
 
 Drizzle/PostgreSQL table design for LibreCal, with milestones, indexes and double-booking protection.
 
-Last updated: 2026-09-28
+Last updated: 2026-12-07
 
 Principles ([ADR-0002](../adr/0002-postgres-drizzle.md)):
 
@@ -179,9 +179,10 @@ GiST `booking_host(user_id, during)`.
 
 | Table | Columns |
 |---|---|
-| `team` | id, name, slug unique (public page `/team/{slug}`), logo_url (https only), brand_color |
-| `membership` | team_id FK cascade, user_id FK cascade, role enum(`owner`,`admin`,`member`), created_at; PK(team_id, user_id). Accepted members only |
-| `team_invitation` | id, team_id FK cascade, email (lower-case), role, invited_by FK null, expires_at (14 days); unique(team_id, email) |
+| `team` | id, name, slug unique (public page `/team/{slug}`), logo_url (https only), brand_color, is_private, booking_limits and duration_limits (per host, across the team's event types) |
+| `membership` | team_id FK cascade, user_id FK cascade, is_manager bool default false, created_at; PK(team_id, user_id). Accepted members only. Team roles were dropped in 0.11 (`0029_organization_drop`); server roles live in `user.role` |
+| `team_invitation` | id, team_id FK cascade, email (lower-case), invited_by FK null, expires_at (14 days); unique(team_id, email). Every invitation joins as a team member |
+| `team_invite_link` | id, team_id FK cascade, token_hash unique, encrypted_token (so admins can copy the link again), created_by FK null, expires_at (1–30 days), max_uses null, uses. Joins as a team member |
 | `event_type` (team columns) | team_id FK null cascade, scheduling_type enum(`collective`,`round_robin`,`managed`) — set exactly when team_id is; parent_id FK null cascade (a member's managed copy → template); locked_fields jsonb string[] (template only); round_robin_window_days (1–365, default 30). `owner_user_id` of a team event type is its creator; slugs are unique per owner for personal types and per team for team types (partial unique indexes) |
 | `event_type_host` | event_type_id FK cascade, user_id FK cascade, is_fixed, weight (1–1000, default 100), priority (0–4, default 2), schedule_id FK null (null = the host's default schedule), position; PK(event_type_id, user_id) |
 | `booking` (M4 columns) | assignment_reason text null (round-robin "why this host"), routing_form_response_id FK null |
@@ -234,23 +235,26 @@ Simpler than the original draft: one email step per workflow, attached to one ev
 | Table | Columns |
 |---|---|
 | `workflow` | id, owner_user_id FK, event_type_id FK cascade, name, trigger enum(`booking_created`,`booking_cancelled`,`booking_rescheduled`,`before_start`,`after_end`), offset_minutes (0–43200), recipient enum(`host`,`attendees`,`address`), address, subject, body, enabled, is_default |
-| `webhook` | id, owner_user_id FK, event_type_id FK null (null = all), url, encrypted_secret (row id as AAD), triggers text[], active, payload_version |
+| `webhook` | id, owner_user_id FK, instance_wide bool, team_id FK null, event_type_id FK null, url, encrypted_secret (row id as AAD), triggers text[], active, payload_version. One scope: `webhook_one_scope` allows at most one of instance_wide, team_id, event_type_id; none set = the owner's bookings. Admin-managed |
 | `webhook_delivery` | id, webhook_id FK cascade, trigger, payload jsonb, status enum(`pending`,`success`,`failed`), attempts, response_status, latency_ms, error |
 
 Timed workflow steps are pg-boss jobs with `startAfter` and a deterministic id per (workflow,
 booking, start). When they fire they re-check that the workflow is enabled and that the booking is
 still active and still starts at the expected time, so reschedules and cancellations need no
-bookkeeping. Team-scoped workflows arrived in M4 (`workflow.team_id`); team-scoped webhooks,
-`booking_requested`/`no_show` workflow triggers and SMS steps are later milestones.
+bookkeeping. Team-scoped workflows arrived in M4 (`workflow.team_id`). Workflow steps of kind
+`webhook` are admin-only; 0.11 deleted those on workflows of non-admins.
 
 ## Platform and enterprise-lite
 
 | Table | Columns | M |
 |---|---|---|
 | `payment` | id, booking_id FK unique, provider text, external_id text (Checkout session / PaymentIntent), amount int, currency char(3), status enum(`pending`,`paid`,`refunded`,`failed`,`expired`), refunded_amount int | M5 |
-| `api_key` | id, user_id FK, team_id FK null, name, prefix text (first 8 chars, shown), key_hash text unique (SHA-256 of full key), scopes text[], last_used_at, expires_at null, revoked_at null | M5 |
+| `app` | id, name, secret_hash (SHA-256), scopes text[], created_by FK null, created_at, rotated_at, revoked_at. An admin-installed app that acts for a person (`LibreCal-Act-As`); replaces the dropped `api_key` and `api_connect` tables (0.11) | M5 |
+| `app_usage` | app_id FK, user_id FK, last_used_at; PK(app_id, user_id); written at most once a minute | M5 |
+| `app_request` | id, app_id FK, user_id FK, method, path, status, at; one row per write through an app, pruned after 90 days | M5 |
+| `api_idempotency` (app column) | app_id FK null, part of the unique key with user, route and key | M5 |
 | `rate_limit_bucket` | key text PK (`ip:...`, `key:...`), tokens real, refilled_at timestamptz; `UNLOGGED` table, custom migration | M3 |
-| `audit_log` | id bigserial, actor_user_id FK null, actor_api_key_id FK null, team_id null, action text (`booking.cancel`, `member.role_change` ...), target_type, target_id, ip inet, user_agent text, metadata jsonb, created_at; append-only (no UPDATE/DELETE grants) | M6 |
+| `audit_log` | id bigserial, actor_user_id FK null, actor_app_id FK null, team_id null, action text (`booking.cancel`, `member.role_change` ...), target_type, target_id, ip inet, user_agent text, metadata jsonb, created_at; append-only (no UPDATE/DELETE grants) | M6 |
 | `instance_settings` (as built) | id smallint PK = 1 (CHECK, single row), app_name, description, hide_powered_by, hide_source_link, theme jsonb (`{light,dark}` × `{primary,highlight,background,surface,sidebar}` hex, plus `neutral`: `slate`, `gray`, `zinc`, `neutral` or `stone`), radius, default_theme, email_footer_text, email_button_color, signup_mode enum null (null = `SIGNUP_MODE`), landing_headline, landing_body, login_message, oauth_google_hidden, oauth_microsoft_hidden, default_time_zone, default_week_start, default_time_format, updated_at, updated_by FK null; null columns mean "built-in default" ([ADR-0007](../adr/0007-instance-settings-in-db.md)) | M6 |
 | `instance_asset` (as built) | kind enum(`logo`,`logo_dark`,`favicon`,`apple_icon`) PK, bytes bytea, mime_type, sha256, size_bytes, updated_at; served by `/api/branding/[kind]` | M6 |
 

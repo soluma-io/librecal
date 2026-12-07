@@ -1,59 +1,69 @@
 {
-  "index": {
-    "title": "Teams",
-    "invitations": "Invitations",
-    "newTeam": "New team",
-    "empty": "You’re not in a team yet.",
-    "noInvitations": "No invitations waiting."
-  },
   "meta": {
     "team": "Team",
-    "availability": "Team availability",
     "editEventType": "Edit team event type",
     "newEventType": "New team event type"
   },
-  "roles": {
-    "owner": "Owner",
-    "admin": "Admin",
-    "member": "Member"
+  "page": {
+    "crumbs": {
+      "administration": "Administration",
+      "teams": "Teams"
+    },
+    "tabs": {
+      "eventTypes": "Event types",
+      "members": "Members",
+      "availability": "Availability",
+      "schedules": "Schedules",
+      "routingForms": "Routing forms",
+      "workflows": "Workflows",
+      "attributes": "Attributes",
+      "settings": "Settings"
+    },
+    "notInTeam": "You are not in this team.",
+    "addMe": "Add me",
+    "addMeFailed": "Couldn't add you to the team. Try again.",
+    "loading": "Loading…",
+    "newWorkflow": "New workflow",
+    "forms": {
+      "aria": "Team routing forms",
+      "empty": "No routing forms",
+      "off": "Off"
+    },
+    "attributes": {
+      "aria": "Team attributes",
+      "empty": "No attributes",
+      "types": {
+        "text": "Text",
+        "number": "Number",
+        "single_select": "Single select",
+        "multi_select": "Multiple select"
+      }
+    }
   },
-  "roleNames": {
-    "owner": "owner",
-    "admin": "admin",
-    "member": "member"
-  },
-  "asRole": "as {role, select, owner {an owner} admin {an admin} other {a member}}",
   "badge": {
     "team": "Team:"
-  },
-  "newTeam": {
-    "title": "New team",
-    "intro": "Invite people by email, then share event types that book whoever is free.",
-    "create": "Create team"
-  },
-  "form": {
-    "teamName": "Team name",
-    "teamUrl": "Team URL"
   },
   "payload": {
     "saving": "Saving…",
     "cancel": "Cancel"
   },
   "settings": {
-    "nameTitle": "Name",
-    "nameDescription": "How the team shows on its booking page and in emails.",
+    "nameUrlTitle": "Name and URL",
+    "nameUrlDescription": "How the team shows on its booking page and in emails, and the address of that page. Links shared with the old address stop working when it changes.",
+    "logoColourTitle": "Logo and color",
+    "logoColourDescription": "Shown beside the team's name on its pages; the color is used for buttons and highlights there.",
+    "privateTitle": "Private",
+    "privateSwitch": "Private team",
+    "privateDescription": "Hides who is in the team: hosts see only themselves on its event types, and people booking cannot pick a host.",
+    "webhooksTitle": "Webhooks",
+    "webhooksDescription": "Webhooks that send this team's bookings to other services are kept in Administration > Integrations.",
+    "webhooksLink": "Webhooks for this team",
     "teamName": "Team name",
-    "urlTitle": "Team URL",
-    "urlDescription": "The team's booking page. Links shared with the old address stop working when it changes.",
     "teamUrl": "Team URL",
-    "logoTitle": "Logo",
-    "logoDescription": "Shown beside the team's name on its pages.",
     "currentLogo": "Current team logo",
     "none": "None",
     "logoUrl": "Logo URL",
     "logoHint": "Optional, https:// only. A square picture works best.",
-    "colorTitle": "Brand color",
-    "colorDescription": "Buttons and highlights on the team's booking pages.",
     "brandColor": "Brand color",
     "colorBlank": "None, e.g. #2563eb",
     "dangerDescription": "Deletes the team, its event types and routing forms. Not possible while there are upcoming bookings.",
@@ -61,19 +71,16 @@
     "deleteTitle": "Delete {name}?",
     "deleteBody": "The team, its event types and routing forms are removed. This can't be undone."
   },
-  "cards": {
-    "yourTeams": "Your teams",
-    "team": "Team",
-    "role": "Role",
-    "members": "Members",
-    "eventTypes": "Event types",
-    "thisWeek": "This week",
-    "memberCount": "{count, plural, one {# member} other {# members}}",
-    "eventTypeCount": "{count, plural, one {# event type} other {# event types}}",
-    "weekBookings": "{count} this week",
-    "openTeam": "Open team",
-    "availability": "Availability",
-    "copyPublicLink": "Copy public link"
+  "limits": {
+    "title": "Limits",
+    "description": "Caps for each host across all of this team's event types, on top of each event type's own. Leave a field empty for no limit.",
+    "bookings": "Bookings per host",
+    "minutes": "Booked minutes per host",
+    "day": "Per day",
+    "week": "Per week",
+    "month": "Per month",
+    "year": "Per year",
+    "wholeNumber": "Enter a whole number from 1 to {max}, or leave it empty."
   },
   "types": {
     "empty": "No team event types yet.",
@@ -109,76 +116,9 @@
   "newType": {
     "hostsLater": "{description}. You choose the hosts after saving."
   },
-  "tabs": {
-    "aria": "Team",
-    "types": "Event types",
-    "members": "Members",
-    "availability": "Availability",
-    "workflows": "Workflows",
-    "webhooks": "Webhooks",
-    "settings": "Settings",
-    "admin": "admin",
-    "yourRole": "Your role: {role}",
-    "newWorkflow": "New workflow",
-    "newWebhook": "New webhook",
-    "invite": "Invite"
-  },
-  "members": {
-    "aria": "Members",
-    "member": "Member",
-    "role": "Role",
-    "today": "Today",
-    "thisWeek": "This week",
-    "you": "(you)",
-    "todayCount": "{count} today",
-    "weekCount": "{count} this week",
-    "makeRole": "Make {role, select, owner {owner} admin {admin} other {member}}",
-    "leaveTeam": "Leave team",
-    "removeFromTeam": "Remove from team",
-    "pendingInvitations": "Pending invitations",
-    "pendingUntil": "pending until {date}",
-    "invitationFor": "invitation for {email}",
-    "cancelInvitation": "Cancel invitation",
-    "leaveTitle": "Leave this team?",
-    "removeTitle": "Remove {name}?",
-    "removeBodySelf": "Your future team bookings are handed to other hosts or cancelled, as you choose.",
-    "removeBodyOther": "Their future team bookings are handed to other hosts or cancelled, as you choose.",
-    "futureBookings": "Future team bookings",
-    "reassign": "Reassign to other hosts",
-    "cancelThem": "Cancel them",
-    "cancel": "Cancel",
-    "remove": "Remove",
-    "failed": "That didn’t work. Try again."
-  },
-  "invite": {
-    "title": "Invite",
-    "email": "Email",
-    "role": "Role",
-    "send": "Send invite"
-  },
   "menu": {
     "embed": "Embed",
-    "copyPublicLink": "Copy public link",
-    "leaveTeam": "Leave team",
-    "leaveTitle": "Leave {teamName}?",
-    "leaveBody": "Your future team bookings are reassigned to the other hosts. You can be invited back.",
-    "cancel": "Cancel"
-  },
-  "invitations": {
-    "title": "Invitation",
-    "heading": "Invitations",
-    "accept": "Accept",
-    "decline": "Decline",
-    "review": "Review",
-    "invitedYouToJoin": "<strong>{inviter}</strong> invited you to join <strong>{team}</strong> {asRole}.",
-    "youAreInvitedToJoin": "You’re invited to join <strong>{team}</strong> {asRole}.",
-    "rowInvited": "{inviter} invited you {asRole}",
-    "rowYoureInvited": "You’re invited {asRole}",
-    "team": "Team",
-    "role": "Role",
-    "openUntil": "Open until",
-    "menuLabel": "invitation to {team}",
-    "declineFailed": "Couldn’t decline the invitation."
+    "copyPublicLink": "Copy public link"
   },
   "hosts": {
     "title": "Hosts",

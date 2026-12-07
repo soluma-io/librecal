@@ -6,9 +6,10 @@
     "embed": "Einbetten",
     "copyPageLink": "Seitenlink kopieren",
     "statusLabel": "Status der Terminart",
-    "ownerAll": "ich und meine Teams",
+    "ownerAll": "Ich und meine Teams",
     "ownerMe": "Ich",
-    "ownerFilter": "Inhaber: {label}",
+    "filter": "Filter",
+    "filterApplied": "Filter, {count} aktiv",
     "search": "Terminarten suchen",
     "verifyTitle": "Bestätigen Sie Ihre E-Mail-Adresse",
     "verifyBody": "Bestätigen Sie Ihre E-Mail-Adresse, um Ihre Buchungsseite zu veröffentlichen.",
@@ -39,6 +40,7 @@
     "badgeMonthly": "Monatlich",
     "badgeRecurring": "Wiederkehrend",
     "badgeSeats": "{count, plural, one {# Platz} other {# Plätze}}",
+    "badgeManaged": "Vom Team verwaltet",
     "weekNotBookable": "nicht buchbar",
     "weekByLink": "per Link",
     "weekThisWeek": "diese Woche",
@@ -46,10 +48,10 @@
     "teamRoundRobin": "Round Robin",
     "teamManaged": "verwaltet",
     "teamOwner": "{team} · {kind}",
+    "teamYouHost": "Sie sind Gastgeber",
     "teamOn": "An",
     "teamOff": "Aus",
-    "teamEdit": "Bearbeiten",
-    "teamOpen": "Team öffnen"
+    "teamEdit": "Bearbeiten"
   },
   "rowActions": {
     "switchLabel": "{title} kann gebucht werden",

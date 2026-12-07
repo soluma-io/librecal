@@ -1,0 +1,102 @@
+{
+  "types": {
+    "text": "Text",
+    "number": "Zahl",
+    "single_select": "Einfachauswahl",
+    "multi_select": "Mehrfachauswahl"
+  },
+  "tab": {
+    "title": "Attribute",
+    "description": "Was die Mitglieder Ihres Teams unterscheidet, etwa Region, Sprachen oder Erfahrung. Routing-Formulare und verwaltete Terminarten wählen damit Gastgeber aus. Die Werte jedes Mitglieds legen Sie im Tab Mitglieder fest.",
+    "tableLabel": "Attribute des Teams",
+    "columns": {
+      "name": "Name",
+      "key": "Schlüssel",
+      "type": "Typ",
+      "options": "Optionen"
+    },
+    "empty": "Keine Attribute",
+    "open": "{name} öffnen",
+    "newAttribute": "Neues Attribut"
+  },
+  "menu": {
+    "import": "CSV importieren",
+    "export": "CSV exportieren",
+    "exportFailed": "Der Export hat nicht funktioniert. Bitte versuchen Sie es erneut."
+  },
+  "sheet": {
+    "newTitle": "Neues Attribut",
+    "create": "Erstellen",
+    "name": "Name",
+    "key": "Schlüssel",
+    "keyHint": "Der Spaltenname in CSV-Dateien. Kleinbuchstaben, Ziffern und _, beginnend mit einem Buchstaben.",
+    "type": "Typ",
+    "options": "Optionen",
+    "optionsHint": "Die Auswahlmöglichkeiten eines Mitglieds, jede nur einmal.",
+    "option": "Option Nr. {number}",
+    "removeOption": "Option Nr. {number} entfernen",
+    "addOption": "Option hinzufügen",
+    "delete": "Attribut löschen",
+    "deleteTitle": "{name} löschen?",
+    "deleteBody": "Alle Werte der Mitglieder dafür werden ebenfalls gelöscht, und Routing-Formulare und verwaltete Terminarten können nicht mehr danach filtern. Dies kann nicht rückgängig gemacht werden.",
+    "cancel": "Abbrechen",
+    "failed": "Es wurde nicht gespeichert. Bitte versuchen Sie es erneut.",
+    "errors": {
+      "nameRequired": "Geben Sie einen Namen ein.",
+      "nameTooLong": "Verwenden Sie höchstens 60 Zeichen.",
+      "keyFormat": "Verwenden Sie Kleinbuchstaben, Ziffern und _, beginnend mit einem Buchstaben (höchstens 40).",
+      "optionsRequired": "Fügen Sie mindestens eine Option hinzu.",
+      "optionsTooMany": "Verwenden Sie höchstens 100 Optionen.",
+      "optionEmpty": "Geben Sie die Option ein oder entfernen Sie sie.",
+      "optionTooLong": "Verwenden Sie höchstens 100 Zeichen.",
+      "optionReserved": "Eine Option darf weder | noch * enthalten.",
+      "optionTwice": "Diese Option steht bereits in der Liste."
+    }
+  },
+  "page": {
+    "metaTitle": "Attribut",
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "deleteDescription": "Löscht das Attribut und alle Werte der Mitglieder dafür."
+  },
+  "import": {
+    "title": "Attribute importieren",
+    "intro": "Setzt die Werte von Mitgliedern aus einer CSV-Datei. Die erste Zeile nennt die Spalten: email, dann den Schlüssel jedes Attributs. Jede weitere Zeile ist ein Mitglied dieses Teams; eine leere Zelle entfernt diesen Wert.",
+    "selectHint": "Trennen Sie bei einem Auswahlattribut die Optionen mit | und geben Sie eine Gewichtung mit * an, etwa EMEA*200|APAC.",
+    "columns": "Die Spalten dieses Teams",
+    "exportTip": "CSV exportieren liefert Ihnen eine Datei in dieser Form, mit den aktuellen Werten.",
+    "file": "CSV-Datei",
+    "fileHint": "Höchstens 500 Zeilen und 256 KB.",
+    "submit": "Importieren",
+    "updated": "{count, plural, =0 {Kein Mitglied wurde aktualisiert.} one {# Mitglied aktualisiert.} other {# Mitglieder aktualisiert.}}",
+    "failedTitle": "{count, plural, one {# Zeile wurde nicht importiert} other {# Zeilen wurden nicht importiert}}",
+    "line": "Zeile {line}: {message}"
+  },
+  "member": {
+    "title": "Attribute von {name}",
+    "intro": "Diese Werte entscheiden, welche Routing-Formulare und verwalteten Terminarten {name} auswählen.",
+    "none": "Dieses Team hat noch keine Attribute. Legen Sie sie im Tab Attribute an.",
+    "noneOption": "Keine",
+    "weight": "Gewichtung",
+    "weightFor": "Gewichtung für {option}",
+    "weightHint": "Die Gewichtung ist optional, 1 bis 1000. Routen, die nach diesem Attribut gewichten, geben einer höheren Gewichtung mehr Buchungen.",
+    "save": "Speichern",
+    "failed": "Es wurde nicht gespeichert. Bitte versuchen Sie es erneut.",
+    "summaryLabel": "Attributwerte: {values}",
+    "errors": {
+      "notANumber": "Geben Sie eine Zahl ein.",
+      "valueTooLong": "Verwenden Sie höchstens 200 Zeichen.",
+      "weightRange": "Eine ganze Zahl von 1 bis 1000."
+    }
+  },
+  "server": {
+    "unknownColumn": "Unbekannte Spalte: {columns}.",
+    "emailTwice": "Diese E-Mail-Adresse steht zweimal in der Datei.",
+    "textTooLong": "{key}: höchstens 200 Zeichen.",
+    "notANumber": "{key}: „{value}“ ist keine Zahl.",
+    "unknownOption": "{key}: unbekannte Option „{option}“.",
+    "weightRange": "{key}: Die Gewichtung muss eine ganze Zahl von 1 bis 1000 sein.",
+    "listedTwice": "{key}: „{option}“ steht zweimal in der Liste.",
+    "onlyOne": "{key}: Wählen Sie nur eine Option."
+  }
+}

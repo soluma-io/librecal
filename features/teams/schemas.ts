@@ -2,7 +2,6 @@ import { z } from "zod";
 import { attributeFilterSchema } from "@/features/attributes/schemas";
 import { periodLimitsSchema } from "@/features/settings/schemas";
 import { slugSchema } from "@/features/event-types/schemas";
-import { TEAM_ROLES } from "./roles";
 
 /** Team forms (TEAM-001…003, TEAM-005…008). Shared by server actions and client editors. */
 
@@ -34,10 +33,7 @@ export type TeamForm = z.infer<typeof teamFormSchema>;
 
 export const inviteSchema = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email").max(254),
-  role: z.enum(TEAM_ROLES),
 });
-
-export const roleChangeSchema = z.object({ userId: z.string().min(1).max(64), role: z.enum(TEAM_ROLES) });
 
 /** TEAM-002: what happens to the member's future team bookings when they are removed. */
 export const removeMemberSchema = z.object({

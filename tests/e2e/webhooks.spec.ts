@@ -1,108 +1,107 @@
 import { expect, test } from "@playwright/test";
-import { execSql, guardBrowserErrors, queryValue, signUpVerified } from "./helpers";
+import { createTeamAsAdmin, execSql, guardBrowserErrors, pickOption, queryValue, signUpAs, waitForHydration } from "./helpers";
 
 guardBrowserErrors();
 
-const TRIGGERS = ["Booking created", "Booking requested (needs confirmation)", "Booking cancelled", "Booking rescheduled", "Booking rejected", "No-show updated", "Meeting ended", "Routing form submitted"];
 const URL_ONE = "https://1.1.1.1/hooks/librecal";
 
-test("webhooks: a hook is made in the sheet, opens from its row, and its deliveries are a tab", async ({ page }) => {
-  test.setTimeout(90_000);
+test("webhooks: an admin makes one for a team on its own page, finds it by scope, reads and retries its deliveries", async ({ page }) => {
+  test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  const email = await signUpVerified(page, "Wes Hook", "hooks");
-  await page.goto("/settings/webhooks");
+  await signUpAs(page, "admin", "Wes Hook", "hooks");
+  const stamp = Date.now().toString(36);
+  const teamName = `Hooks ${stamp}`;
+  const teamId = await createTeamAsAdmin(page, teamName);
+
+  // Administration > Integrations, Webhooks tab.
+  await page.goto("/admin/integrations?tab=webhooks");
   const bar = page.locator("[data-shell=top-bar]");
-  await expect(bar.locator("h1")).toHaveText("Webhooks");
-  await expect(page.locator("[data-shell=view-row]").getByRole("link", { name: /^Webhooks/ })).toHaveAttribute("aria-current", "page");
-
-  // "+ New webhook" opens the sheet: its fields, its footer action.
-  await bar.getByRole("link", { name: "New webhook" }).click();
-  await expect(page).toHaveURL(/webhook=new/);
-  const sheet = page.locator("[data-shell=sheet]");
-  await expect(sheet.getByLabel("Endpoint URL")).toBeVisible();
-  await expect(sheet.getByText("Event types", { exact: true })).toBeVisible();
-  for (const label of TRIGGERS) await expect(sheet.getByRole("checkbox", { name: label, exact: true })).toBeVisible();
-  await expect(sheet.getByText("Signing secret", { exact: true })).toBeVisible();
-  const foot = sheet.locator("[data-shell=sheet-foot]");
-  await expect(foot.getByRole("button", { name: /^Save/ })).toBeVisible();
-  // No action buttons in the sheet body.
-  await expect(sheet.locator("div.overflow-y-auto [data-slot=button][data-variant=default]")).toHaveCount(0);
-
-  // Save with the keyboard shortcut; the secret is shown once.
-  await sheet.getByLabel("Endpoint URL").fill(URL_ONE);
-  await sheet.getByRole("checkbox", { name: "Meeting ended" }).check();
-  await sheet.getByLabel("Endpoint URL").press("ControlOrMeta+Enter");
-  await sheet.getByLabel("Endpoint URL").press("ControlOrMeta+Enter").catch(() => {});
-  await expect(sheet.getByLabel("Signing secret")).toContainText("whsec_", { timeout: 15_000 });
-  // A second press while the first save is pending does not make a second webhook.
-  // Counted for this user only: a retried run leaves the earlier attempt's hook in the database.
-  const mine = `SELECT count(*)::text FROM webhook w JOIN "user" u ON u.id = w.owner_user_id WHERE w.url = $1 AND u.email = $2`;
-  expect(await queryValue<string>(mine, [URL_ONE, email])).toBe("1");
   const main = page.locator("[data-shell=main]");
-  const row = main.getByRole("link", { name: new RegExp("1.1.1.1/hooks/librecal") });
+  await expect(bar.getByRole("heading", { level: 1 })).toHaveText("Integrations");
+  await main.getByRole("link", { name: "Create webhook" }).click();
+
+  // A new webhook is a page: Save waits for an address, a scope and one filter.
+  await expect(page).toHaveURL(/\/admin\/integrations\/webhooks\/new$/);
+  await waitForHydration(page);
+  await expect(bar.getByRole("heading", { level: 1 })).toHaveText("New webhook");
+  const save = bar.getByRole("button", { name: "Save" });
+  await expect(save).toBeDisabled();
+  await page.getByLabel("Endpoint URL").fill(URL_ONE);
+  await expect(save).toBeDisabled();
+  await pickOption(page, page.getByLabel("Covers"), "A team's bookings");
+  await page.locator("#scope-target").click();
+  await page.getByRole("option", { name: teamName }).click();
+  // A new webhook starts with bookings created, cancelled and moved; add every Meetings event.
+  await expect(page.getByLabel("Event of filter 1")).toHaveText("Created");
+  await pickOption(page, page.getByLabel("Subject of filter 4"), "Meetings");
+  await expect(page.getByLabel("Event of filter 4")).toHaveText("All");
+  await expect(save).toBeEnabled();
+  await save.click();
+
+  // The secret is shown once; Done opens the webhook's page.
+  await expect(page.getByLabel("Signing secret")).toHaveValue(/^whsec_/, { timeout: 15_000 });
+  await bar.getByRole("link", { name: "Done" }).click();
+  await expect(page).toHaveURL(/\/admin\/integrations\/webhooks\/(?!new$)[\w-]+$/);
+  const hookId = page.url().split("/").pop()!;
+  expect(await queryValue<string>(`SELECT team_id FROM webhook WHERE id = $1`, [hookId])).toBe(teamId);
+  expect(await queryValue<string>(`SELECT array_to_string(triggers, ',') FROM webhook WHERE id = $1`, [hookId])).toContain("MEETING_STARTED");
+
+  // The team's Settings link opens the list filtered to that team's webhooks.
+  await page.goto(`/teams/${teamId}?tab=settings`);
+  await page.getByRole("link", { name: "Webhooks for this team" }).click();
+  await expect(page).toHaveURL(new RegExp(`scope=team(:|%3A)${teamId}`));
+  const table = main.getByRole("table", { name: "Webhooks" });
+  // Other runs leave webhooks to the same address, so the row is found by its id.
+  const row = table.getByTestId(`webhook-row-${hookId}`);
   await expect(row).toBeVisible();
-  // The second press can land after the save, when the same shortcut is Done and closes the sheet.
-  const done = sheet.getByRole("button", { name: /^Done/ });
-  if (await done.isVisible()) await done.click({ timeout: 5_000 }).catch(() => {});
-  await expect(page).not.toHaveURL(/webhook=/);
-  await expect(sheet).toHaveCount(0);
+  await expect(table).toContainText(`Team ${teamName}`);
+  await main.getByRole("navigation", { name: "Scopes" }).getByRole("link", { name: /^Organization/ }).click();
+  await expect(page).toHaveURL(/scope=organization/);
+  await expect(row).toHaveCount(0);
+  await main.getByRole("navigation", { name: "Scopes" }).getByRole("link", { name: /^Teams/ }).click();
+  await row.getByRole("link", { name: "Open 1.1.1.1/hooks/librecal" }).click();
+  await expect(page).toHaveURL(new RegExp(`/admin/integrations/webhooks/${hookId}$`));
 
-  // The row opens the sheet by id; its footer menu has Send test, Roll secret, Delete.
-  await row.click();
-  await expect(page).toHaveURL(/webhook=[\w-]+/);
-  await expect(page).not.toHaveURL(/webhook=new/);
-  const hookId = new URL(page.url()).searchParams.get("webhook")!;
-  await expect(sheet.getByLabel("Endpoint URL")).toHaveValue(URL_ONE);
-  await expect(sheet.getByRole("checkbox", { name: "Meeting ended" })).toBeChecked();
-  await sheet.locator("[data-shell=sheet-foot]").getByRole("button", { name: "More actions" }).click();
-  await expect(page.getByRole("menuitem", { name: "Send test" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Roll secret" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Delete" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Changing a field enables Save; Save says so.
+  await waitForHydration(page);
+  await expect(bar.getByRole("button", { name: "Save" })).toBeDisabled();
+  await page.getByRole("switch", { name: "Send events to this address" }).click();
+  await bar.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  expect(await queryValue<boolean>(`SELECT active FROM webhook WHERE id = $1`, [hookId])).toBe(false);
 
-  // Save changes the triggers.
-  await sheet.getByRole("checkbox", { name: "Rejected" }).check();
-  await sheet.locator("[data-shell=sheet-foot]").getByRole("button", { name: /^Save/ }).click();
-  await expect(sheet.getByText("Triggers saved.")).toBeVisible();
-  expect(await queryValue<string>(`SELECT array_to_string(triggers, ',') FROM webhook WHERE id = $1`, [hookId])).toContain("BOOKING_REJECTED");
-
-  // The Active switch sits at the row's end.
-  await page.goto("/settings/webhooks");
-  const active = main.getByRole("switch", { name: `Send to ${URL_ONE}` });
-  await expect(active).toBeChecked();
-
-  // Deliveries: two rows, one failed; Show narrows to failed; a row's menu has Retry.
-  
+  // Deliveries: two rows, one failed; Failed narrows the log; a failed row's menu has Retry.
   const mk = (id: string, status: string, code: number, attempts: number, trigger: string) =>
     execSql(
       `INSERT INTO webhook_delivery (id, webhook_id, trigger, payload, status, attempts, response_status, latency_ms, error) VALUES ($1, $2, $3, '{}', $4, $5, $6, 180, $7)`,
-      [id, hookId, trigger, status, attempts, code, status === "failed" ? "HTTP 500" : null],
+      [`${id}-${stamp}`, hookId, trigger, status, attempts, code, status === "failed" ? "HTTP 500" : null],
     );
-  await mk("d-e2e-ok", "success", 200, 1, "BOOKING_CREATED");
-  await mk("d-e2e-bad", "failed", 500, 3, "BOOKING_REQUESTED");
-  await page.getByRole("link", { name: /^Deliveries/ }).click();
-  await expect(page).toHaveURL(/tab=deliveries/);
-  await expect(page.locator("[data-shell=view-row]")).toContainText("50% delivered · 7 days");
-  const table = main.getByRole("table", { name: "Deliveries" });
-  await expect(table.getByRole("row")).toHaveCount(3);
-  await expect(table.getByRole("row", { name: /Booking requested/ })).toContainText("500");
-  await page.locator("[data-shell=view-row]").getByRole("link", { name: "failed", exact: true }).click();
+  await mk("d-ok", "success", 200, 1, "BOOKING_CREATED");
+  await mk("d-bad", "failed", 500, 3, "BOOKING_REQUESTED");
+  await page.reload();
+  const log = main.getByRole("table", { name: "Deliveries" });
+  await expect(log.getByRole("row")).toHaveCount(3);
+  await page.getByRole("navigation", { name: "Deliveries shown" }).getByRole("link", { name: /^Failed/ }).click();
   await expect(page).toHaveURL(/show=failed/);
-  await expect(table.getByRole("row")).toHaveCount(2);
-  await table.getByRole("button", { name: /More actions for/ }).click();
+  await expect(log.getByRole("row")).toHaveCount(2);
+  await log.getByRole("button", { name: /^More actions for Booking requested at/ }).click();
   await page.getByRole("menuitem", { name: "Retry" }).click();
-  // Retry clears the seeded error; the new attempt may fail again (the URL is unreachable) before
-  // a poll sees "pending", so compare against the seeded state rather than the status alone.
+  // Retry clears the seeded error; the new attempt may fail again (the address is unreachable)
+  // before a poll sees "pending", so compare against the seeded state.
   await expect
-    .poll(() => queryValue<string>(`SELECT status || ':' || coalesce(error, '') FROM webhook_delivery WHERE id = 'd-e2e-bad'`, []), { timeout: 15_000 })
+    .poll(() => queryValue<string>(`SELECT status || ':' || coalesce(error, '') FROM webhook_delivery WHERE id = $1`, [`d-bad-${stamp}`]), { timeout: 15_000 })
     .not.toBe("failed:HTTP 500");
 
-  // Delete from the sheet's menu.
-  await page.goto(`/settings/webhooks?webhook=${hookId}`);
-  await sheet.locator("[data-shell=sheet-foot]").getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("menuitem", { name: "Delete" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-  await expect(page).not.toHaveURL(/webhook=/);
-  await expect(main.getByText("No webhooks yet")).toBeVisible();
-  expect(email).toContain("@");
+  // Delete, behind a confirm, goes back to the list.
+  await page.getByRole("button", { name: "Delete webhook" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete webhook" }).click();
+  await expect(page).toHaveURL(/\/admin\/integrations$/);
+  expect(await queryValue<string>(`SELECT count(*)::text FROM webhook WHERE id = $1`, [hookId])).toBe("0");
+});
+
+test("webhooks: the old personal Webhooks page is gone, and a member does not get Integrations", async ({ page }) => {
+  await signUpAs(page, "user", "Nora Member", "nohooks");
+  expect((await page.goto("/settings/webhooks"))?.status()).toBe(404);
+  await page.goto("/admin/integrations");
+  await expect(page).toHaveURL(/\/dashboard/);
 });

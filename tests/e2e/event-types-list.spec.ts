@@ -38,11 +38,13 @@ test("event types: one table with tabs and search in the view row, row menu, and
     ["Hidden", "1"],
     ["Off", "0"],
   ]) {
-    await expect(tabs.getByRole("link", { name: `${label} ${count}` })).toBeVisible();
+    // A zero count is not drawn: the tab reads its word alone.
+    const name = count === "0" ? label : `${label} ${count}`;
+    await expect(tabs.getByRole("link", { name, exact: true })).toBeVisible();
   }
   const search = row.getByRole("searchbox", { name: "Search event types" });
   await expect(search).toBeVisible();
-  expect((await search.boundingBox())?.height).toBe(32);
+  expect((await search.boundingBox())?.height).toBe(28); // as tall as the row's other controls (Filter)
 
   // ?tab=hidden lists one row.
   await page.goto("/event-types?tab=hidden");

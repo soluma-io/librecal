@@ -1,0 +1,39 @@
+{
+  "title": "Teams",
+  "newTeam": "New team",
+  "list": {
+    "title": "All teams",
+    "description": "Every team on this server. A row opens the team, where you change its event types, members, managers and settings without joining it.",
+    "searchLabel": "Search teams",
+    "searchPlaceholder": "Search a team name or URL…",
+    "tableLabel": "Teams",
+    "columns": {
+      "name": "Name",
+      "members": "Members",
+      "managers": "Managers",
+      "eventTypes": "Event types",
+      "private": "Private"
+    },
+    "empty": "No teams yet.",
+    "emptyFiltered": "No teams match your search.",
+    "open": "Open {name}",
+    "noManagers": "None",
+    "yes": "Yes",
+    "no": "No"
+  },
+  "sheet": {
+    "title": "New team",
+    "intro": "A team starts with nobody in it. Add its members and managers on the team's page.",
+    "name": "Name",
+    "url": "URL",
+    "private": "Private",
+    "privateDescription": "Only admins and the team's managers see who is in the team.",
+    "create": "Create team"
+  },
+  "server": {
+    "forbidden": "Only administrators can create teams.",
+    "fixFields": "Please fix the highlighted fields.",
+    "urlTaken": "This URL is already taken",
+    "verifyEmail": "Verify your email address first."
+  }
+}

@@ -3,7 +3,8 @@ import type { Database, DbOrTx } from "@/db/client";
 import { attribute, attributeOption, eventType, eventTypeQuestion, membership, routingForm, routingFormResponse, team, user } from "@/db/schema";
 import type { RoutingAction, RoutingAnswers, RoutingField } from "@/db/schema/routing";
 import { startFormWorkflows } from "@/features/workflows/server/start";
-import { requireTeamRole, TeamError } from "@/features/teams/server/access";
+import { TeamError } from "@/features/teams/server/access";
+import { type TeamActor, isAdmin, requireTeamFor } from "@/features/teams/server/actor";
 import { emitFormSubmitted } from "@/features/webhooks/server/emit-form";
 import { newId } from "@/lib/ids";
 import { enqueue } from "@/lib/jobs/enqueue";
@@ -18,7 +19,7 @@ import { type CsvResponse, responsesCsv } from "./csv";
 
 /**
  * Routing forms service (RTE-001…006). Authorization lives here, not in the UI: a personal form
- * is managed by its owner, a team form by team admins and owners. Everyone else gets NOT_FOUND so
+ * is managed by its owner, a team form by admins and the team's managers. Everyone else gets NOT_FOUND so
  * the existence of a form is never revealed (ADR-0004).
  */
 
@@ -42,50 +43,59 @@ export type Owner = { userId: string; teamId: string | null };
 
 // --- authorization --------------------------------------------------------------------------
 
-async function assertCanManage(db: DbOrTx, userId: string, form: Pick<RoutingFormRow, "ownerUserId" | "teamId">): Promise<void> {
+async function assertCanManage(
+  db: DbOrTx,
+  actor: TeamActor,
+  form: Pick<RoutingFormRow, "ownerUserId" | "teamId">,
+): Promise<void> {
   if (form.teamId === null) {
-    if (form.ownerUserId !== userId) throw new RoutingError("NOT_FOUND");
+    if (form.ownerUserId !== actor.id) throw new RoutingError("NOT_FOUND");
     return;
   }
   try {
-    await requireTeamRole(db, userId, form.teamId, "admin");
+    await requireTeamFor(db, actor, form.teamId, "manage");
   } catch (error) {
     if (error instanceof TeamError) throw new RoutingError("NOT_FOUND");
     throw error;
   }
 }
 
-/** The form if the user may manage it, otherwise throws NOT_FOUND. */
-export async function getManagedForm(db: DbOrTx, userId: string, formId: string): Promise<RoutingFormRow> {
+/** The form if the person may manage it, otherwise throws NOT_FOUND. */
+export async function getManagedForm(db: DbOrTx, actor: TeamActor, formId: string): Promise<RoutingFormRow> {
   const [form] = await db.select().from(routingForm).where(eq(routingForm.id, formId));
   if (!form) throw new RoutingError("NOT_FOUND");
-  await assertCanManage(db, userId, form);
+  await assertCanManage(db, actor, form);
   return form;
 }
 
-/** Teams in which the user may own routing forms (admin or owner). */
-export async function listManageableTeams(db: DbOrTx, userId: string): Promise<{ id: string; name: string }[]> {
+/** Teams whose routing forms the person runs: every team for an admin, else the teams they manage. */
+export async function listManageableTeams(db: DbOrTx, actor: TeamActor): Promise<{ id: string; name: string }[]> {
+  if (isAdmin(actor)) return db.select({ id: team.id, name: team.name }).from(team).orderBy(asc(team.name));
   return db
     .select({ id: team.id, name: team.name })
     .from(membership)
     .innerJoin(team, eq(team.id, membership.teamId))
-    .where(and(eq(membership.userId, userId), inArray(membership.role, ["owner", "admin"])))
+    .where(and(eq(membership.userId, actor.id), eq(membership.isManager, true)))
     .orderBy(asc(team.name));
 }
 
 export type FormListItem = RoutingFormRow & { teamName: string | null };
 
-export async function listForms(db: DbOrTx, userId: string): Promise<FormListItem[]> {
+/** The person's own forms and the forms of the teams they run. */
+export async function listForms(db: DbOrTx, actor: TeamActor): Promise<FormListItem[]> {
+  const userId = actor.id;
   const personal = await db
     .select()
     .from(routingForm)
     .where(and(eq(routingForm.ownerUserId, userId), isNull(routingForm.teamId)));
-  const shared = await db
-    .select({ form: routingForm, teamName: team.name })
-    .from(routingForm)
-    .innerJoin(membership, and(eq(membership.teamId, routingForm.teamId), eq(membership.userId, userId)))
-    .innerJoin(team, eq(team.id, routingForm.teamId))
-    .where(inArray(membership.role, ["owner", "admin"]));
+  const teams = (await listManageableTeams(db, actor)).map((t) => t.id);
+  const shared = teams.length
+    ? await db
+        .select({ form: routingForm, teamName: team.name })
+        .from(routingForm)
+        .innerJoin(team, eq(team.id, routingForm.teamId))
+        .where(inArray(routingForm.teamId, teams))
+    : [];
   return [...personal.map((form) => ({ ...form, teamName: null })), ...shared.map((r) => ({ ...r.form, teamName: r.teamName }))].sort(
     (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
   );
@@ -177,8 +187,14 @@ async function assertHostFiltersAllowed(db: DbOrTx, owner: Owner, input: Pick<Ro
 
 // --- CRUD -----------------------------------------------------------------------------------
 
-export async function createForm(db: Database, userId: string, teamId: string | null, input: RoutingFormInput): Promise<string> {
-  if (teamId !== null) await assertCanManage(db, userId, { ownerUserId: userId, teamId });
+export async function createForm(
+  db: Database,
+  actor: TeamActor,
+  teamId: string | null,
+  input: RoutingFormInput,
+): Promise<string> {
+  const userId = actor.id;
+  if (teamId !== null) await assertCanManage(db, actor, { ownerUserId: userId, teamId });
   await assertTargetsAllowed(db, { userId, teamId }, input);
   await assertHostFiltersAllowed(db, { userId, teamId }, input);
   const id = newId();
@@ -186,21 +202,31 @@ export async function createForm(db: Database, userId: string, teamId: string | 
   return id;
 }
 
-export async function updateForm(db: Database, userId: string, formId: string, input: RoutingFormInput): Promise<void> {
-  const form = await getManagedForm(db, userId, formId);
+export async function updateForm(
+  db: Database,
+  actor: TeamActor,
+  formId: string,
+  input: RoutingFormInput,
+): Promise<void> {
+  const form = await getManagedForm(db, actor, formId);
   await assertTargetsAllowed(db, { userId: form.ownerUserId, teamId: form.teamId }, input);
   await assertHostFiltersAllowed(db, { userId: form.ownerUserId, teamId: form.teamId }, input);
   await db.update(routingForm).set(input).where(eq(routingForm.id, formId));
 }
 
 /** Opens or closes a form for new responses (the builder's "Accepting responses" switch). */
-export async function setFormDisabled(db: Database, userId: string, formId: string, disabled: boolean): Promise<void> {
-  await getManagedForm(db, userId, formId);
+export async function setFormDisabled(
+  db: Database,
+  actor: TeamActor,
+  formId: string,
+  disabled: boolean,
+): Promise<void> {
+  await getManagedForm(db, actor, formId);
   await db.update(routingForm).set({ disabled }).where(eq(routingForm.id, formId));
 }
 
-export async function deleteForm(db: Database, userId: string, formId: string): Promise<void> {
-  await getManagedForm(db, userId, formId);
+export async function deleteForm(db: Database, actor: TeamActor, formId: string): Promise<void> {
+  await getManagedForm(db, actor, formId);
   await db.delete(routingForm).where(eq(routingForm.id, formId));
 }
 
@@ -208,11 +234,11 @@ export async function deleteForm(db: Database, userId: string, formId: string): 
 
 export async function listResponses(
   db: DbOrTx,
-  userId: string,
+  actor: TeamActor,
   formId: string,
   limit = 200,
 ): Promise<{ form: RoutingFormRow; rows: CsvResponse[] }> {
-  const form = await getManagedForm(db, userId, formId);
+  const form = await getManagedForm(db, actor, formId);
   const rows = await db
     .select()
     .from(routingFormResponse)
@@ -223,8 +249,12 @@ export async function listResponses(
 }
 
 /** RTE-005: CSV of all responses (capped) for a form the user manages. */
-export async function exportResponsesCsv(db: DbOrTx, userId: string, formId: string): Promise<{ filename: string; csv: string }> {
-  const { form, rows } = await listResponses(db, userId, formId, 10_000);
+export async function exportResponsesCsv(
+  db: DbOrTx,
+  actor: TeamActor,
+  formId: string,
+): Promise<{ filename: string; csv: string }> {
+  const { form, rows } = await listResponses(db, actor, formId, 10_000);
   // The target column is in the exporter's language; English outside a request (tests).
   // Loaded here, not at the top: request.ts reads the session, which needs a Next server context.
   const locale = await import("@/lib/i18n/request").then((m) => m.requestLocale()).catch(() => "en" as const);

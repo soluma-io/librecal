@@ -1,5 +1,19 @@
 import { expect, test } from "@playwright/test";
-import { configureProfile, createEventType, expectAccessible, firstSlotButton, guardBrowserErrors, pickFirstAvailableDay, queryValue, pickOption, signUpVerified } from "./helpers";
+import {
+  addMemberAsAdmin,
+  configureProfile,
+  createEventType,
+  createTeamAsAdmin,
+  expectAccessible,
+  firstSlotButton,
+  guardBrowserErrors,
+  pickFirstAvailableDay,
+  queryValue,
+  pickOption,
+  signUpAs,
+  signUpVerified,
+  waitForHydration,
+} from "./helpers";
 import { uniqueEmail } from "./mailpit";
 
 /**
@@ -87,8 +101,11 @@ test("routing form: rule to a prefilled booking page, fallback message, headless
   expect(body).toContain("ACME Corp");
   expect(body).toContain("fallback");
 
-  // The form page: top bar names the form, tabs carry counts, Share offers the three ways to use it.
-  await expect(page.locator("[data-shell=top-bar] h1")).toHaveText("Qualify");
+  // The form page: the top bar names Routing forms with the form in its path, tabs carry counts, Share offers the three ways to use it.
+  const bar = page.locator("[data-shell=top-bar]");
+  await expect(bar.locator("h1")).toHaveText("Routing forms");
+  await expect(bar.locator('[data-icon="event-types"]')).toBeVisible();
+  await expect(bar).toContainText("Qualify");
   await expect(page.getByRole("link", { name: /^Questions 1$/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Rules 1$/ })).toBeVisible();
   await page.getByRole("link", { name: /^Rules/ }).click();
@@ -111,4 +128,48 @@ test("routing form: rule to a prefilled booking page, fallback message, headless
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete form" }).click();
   await expect(page).toHaveURL(/\/routing-forms$/);
   await visitor.context().close();
+});
+
+test("a team's routing form opens under its team, for its manager", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const stamp = Date.now().toString(36);
+  const manager = await (await browser.newContext()).newPage();
+  const managerEmail = await signUpAs(manager, "user", "Mara Manager", "teamforms");
+  const admin = await (await browser.newContext()).newPage();
+  await signUpAs(admin, "admin", "Adam Admin", "teamformsadmin");
+  const teamId = await createTeamAsAdmin(admin, `Forms ${stamp}`);
+  await addMemberAsAdmin(admin, teamId, managerEmail, { manager: true });
+
+  // The team page's Routing forms tab: New form opens under the team.
+  await manager.goto(`/teams/${teamId}?tab=routing-forms`);
+  await manager.locator("[data-shell=top-bar]").getByRole("link", { name: "New form" }).click();
+  await expect(manager).toHaveURL(`/teams/${teamId}/routing-forms/new`);
+  await waitForHydration(manager);
+  await manager.getByLabel("Name", { exact: true }).fill("Team intake");
+  await pickOption(manager, manager.locator("#newFieldType"), "Text");
+  await manager.getByRole("button", { name: "Add question" }).click();
+  await manager.locator("#f-label-0").fill("Topic");
+  await manager.locator("#f-key-0").fill("topic");
+  await pickOption(manager, manager.locator("#fallback-kind"), "A custom message");
+  await manager.locator("#fallback-message").fill("The team will reply.");
+  await manager.getByRole("button", { name: "Create form" }).click();
+  await expect(manager).toHaveURL(new RegExp(`/teams/${teamId}/routing-forms/(?!new$)[^/]+$`));
+  const formId = new URL(manager.url()).pathname.split("/").at(-1)!;
+  expect(await queryValue<string>("SELECT team_id FROM routing_form WHERE id = $1", [formId])).toBe(teamId);
+  // The path leads back to the team's Routing forms tab.
+  await expect(manager.getByRole("main").getByRole("link", { name: `Forms ${stamp}` })).toHaveAttribute("href", `/teams/${teamId}?tab=routing-forms`);
+
+  // Its tabs stay under the team; the personal address does not show it.
+  await manager.getByRole("link", { name: /^Responses/ }).first().click();
+  await expect(manager).toHaveURL(new RegExp(`/teams/${teamId}/routing-forms/${formId}\\?tab=responses`));
+  expect((await manager.goto(`/routing-forms/${formId}`))?.status()).toBe(404);
+  await manager.goto(`/teams/${teamId}?tab=routing-forms`);
+  await expect(manager.getByRole("link", { name: "Team intake" })).toHaveAttribute("href", `/teams/${teamId}/routing-forms/${formId}`);
+
+  // The public form works like a personal one.
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(`/forms/${formId}`);
+  await visitor.getByLabel("Topic").fill("Pricing");
+  await visitor.getByRole("button", { name: "Continue" }).click();
+  await expect(visitor.getByText("The team will reply.")).toBeVisible();
 });

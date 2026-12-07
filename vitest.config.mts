@@ -11,7 +11,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: "unit",
-          include: ["{lib,features,jobs,db}/**/*.test.{ts,tsx}"],
+          include: ["{lib,features,jobs,db,components}/**/*.test.{ts,tsx}"],
           exclude: ["**/*.int.test.{ts,tsx}"],
           environment: "node",
           // Property-based and budget tests are CPU-heavy; shared CI runners with coverage

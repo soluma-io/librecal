@@ -15,14 +15,17 @@ import { getEnv } from "@/lib/env";
 import { enqueue } from "@/lib/jobs/enqueue";
 import { sealEmail } from "@/lib/jobs/queues";
 import { logger } from "@/lib/logger";
-import { hostsSchema, inviteSchema, managedSchema, removeMemberSchema, roleChangeSchema, SCHEDULING_TYPES, type SchedulingType, teamFormSchema } from "../schemas";
+import { z } from "zod";
+import { periodLimitsSchema } from "@/features/settings/schemas";
+import { hostsSchema, managedSchema, removeMemberSchema, SCHEDULING_TYPES, type SchedulingType, teamFormSchema } from "../schemas";
 import { TeamError } from "./access";
+import { isAdmin, sessionActor } from "./actor";
 import { createTeamEventType, type TakenOver, deleteTeamEventType, setHosts, setManaged, setTeamEventTypeEnabled, updateTeamEventType } from "./event-types";
 import { invitationEmail } from "./invitation-email";
 import { removeMember } from "./removal";
-import { acceptInvitation, cancelInvitation, changeRole, createTeam, declineInvitation, deleteTeam, inviteMember, updateTeam } from "./service";
+import { acceptInvitation, addMember, cancelInvitation, createTeam, declineInvitation, deleteTeam, inviteMember, setManager, updateTeam, updateTeamLimits } from "./service";
 
-/** Team server actions (TEAM-001…008). Authentication here; roles are checked in the services. */
+/** Team server actions (TEAM-001…008). Authentication here; who may do what is checked in the services. */
 
 const FAILED = "Please fix the highlighted fields.";
 
@@ -30,8 +33,7 @@ const MESSAGES: Record<TeamError["code"], ActionState> = {
   NOT_FOUND: { status: "error", message: "This team or item no longer exists." },
   FORBIDDEN: { status: "error", message: "Your role in this team doesn't allow that." },
   SLUG_TAKEN: { status: "error", message: FAILED, fieldErrors: { slug: "This URL is already taken" } },
-  LAST_OWNER: { status: "error", message: "A team needs at least one owner. Make someone else an owner first." },
-  ALREADY_MEMBER: { status: "error", message: FAILED, fieldErrors: { email: "Already a member of this team" } },
+  ALREADY_MEMBER: { status: "error", message: FAILED, fieldErrors: { email: "Already a member of this team", userId: "Already a member of this team" } },
   INVITATION_NOT_FOUND: { status: "error", message: "This invitation is no longer valid." },
   MEMBER_NOT_FOUND: { status: "error", message: "This person is no longer a member." },
   NOT_A_HOST: { status: "error", message: "Hosts must be members of the team." },
@@ -58,15 +60,23 @@ async function run(fn: () => Promise<void>, success?: string): Promise<ActionSta
 
 const teamPath = (teamId: string) => `/teams/${teamId}`;
 
+const inviteInput = z.object({ email: z.string().trim().toLowerCase().email("Enter a valid email").max(254) });
+const addMemberInput = z.object({ userId: z.string().min(1).max(64), isManager: z.boolean().default(false) });
+const managerInput = z.object({ userId: z.string().min(1).max(64), isManager: z.boolean() });
+const limitsInput = z.object({ bookingLimits: periodLimitsSchema, durationLimits: periodLimitsSchema });
+
 // ---------------------------------------------------------------------------- teams
 
+/** Admins only: teams are part of how the organization is set up. */
 export async function createTeamAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const parsed = parsePayload(formData, teamFormSchema);
   if (!parsed.ok) return parsed.state;
+  const actor = sessionActor(user);
+  if (!isAdmin(actor)) return MESSAGES.FORBIDDEN;
   let id = "";
   const state = await run(async () => {
-    id = await createTeam(getDb(), user.id, parsed.data);
+    id = await createTeam(getDb(), actor.id, parsed.data);
   });
   if (state.status === "error") return state;
   redirect(teamPath(id));
@@ -76,7 +86,18 @@ export async function updateTeamAction(teamId: string, _prev: ActionState, formD
   const user = await requireUser();
   const parsed = parsePayload(formData, teamFormSchema);
   if (!parsed.ok) return parsed.state;
-  const state = await run(() => updateTeam(getDb(), user.id, teamId, parsed.data), "Team saved.");
+  const state = await run(() => updateTeam(getDb(), sessionActor(user), teamId, parsed.data), "Team saved.");
+  invalidatePublicContext();
+  revalidatePath(teamPath(teamId));
+  return state;
+}
+
+/** TEAM-017: the per-host limits, for the team's admins and managers. */
+export async function saveTeamLimitsAction(teamId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  const parsed = parsePayload(formData, limitsInput);
+  if (!parsed.ok) return parsed.state;
+  const state = await run(() => updateTeamLimits(getDb(), sessionActor(user), teamId, parsed.data), "Saved.");
   invalidatePublicContext();
   revalidatePath(teamPath(teamId));
   return state;
@@ -84,22 +105,22 @@ export async function updateTeamAction(teamId: string, _prev: ActionState, formD
 
 export async function deleteTeamAction(teamId: string, _prev: ActionState): Promise<ActionState> {
   const user = await requireUser();
-  const state = await run(() => deleteTeam(getDb(), user.id, teamId, Date.now()));
+  const state = await run(() => deleteTeam(getDb(), sessionActor(user), teamId, Date.now()));
   if (state.status === "error") return state;
   invalidatePublicContext();
-  redirect("/teams");
+  redirect("/admin/teams");
 }
 
 // ---------------------------------------------------------------------------- members
 
 export async function inviteMemberAction(teamId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
-  const parsed = parsePayload(formData, inviteSchema);
+  const parsed = parsePayload(formData, inviteInput);
   if (!parsed.ok) return parsed.state;
   const state = await run(async () => {
-    const invite = await inviteMember(getDb(), user.id, teamId, parsed.data, Date.now());
+    const invite = await inviteMember(getDb(), sessionActor(user), teamId, parsed.data, Date.now());
     const env = getEnv();
-    await enqueue("emailSend", sealEmail(cipherFromEnv(env), invitationEmail(env, invite, parsed.data.email, parsed.data.role)));
+    await enqueue("emailSend", sealEmail(cipherFromEnv(env), invitationEmail(env, invite, parsed.data.email)));
   }, `Invitation sent to ${parsed.data.email}.`);
   revalidatePath(teamPath(teamId));
   return state;
@@ -107,29 +128,40 @@ export async function inviteMemberAction(teamId: string, _prev: ActionState, for
 
 export async function cancelInvitationAction(teamId: string, invitationId: string): Promise<void> {
   const user = await requireUser();
-  await run(() => cancelInvitation(getDb(), user.id, teamId, invitationId));
+  await run(() => cancelInvitation(getDb(), sessionActor(user), teamId, invitationId));
   revalidatePath(teamPath(teamId));
 }
 
 export async function respondToInvitationAction(invitationId: string, accept: boolean, _prev: ActionState): Promise<ActionState> {
   const user = await requireUser();
   const invitee = { id: user.id, email: user.email, emailVerified: user.emailVerified };
-  let teamId = "";
   const state = await run(async () => {
-    if (accept) teamId = await acceptInvitation(getDb(), invitee, invitationId, Date.now());
+    if (accept) await acceptInvitation(getDb(), invitee, invitationId, Date.now());
     else await declineInvitation(getDb(), invitee, invitationId, Date.now());
   });
   if (state.status === "error") return state;
-  if (accept) redirect(teamPath(teamId));
-  revalidatePath("/teams");
-  return { status: "success", message: "Invitation declined." };
+  // A team member does not open the team's page (only its admins and managers do): stay where they are.
+  revalidatePath("/", "layout");
+  return { status: "success", message: accept ? "You joined the team." : "Invitation declined." };
 }
 
-export async function changeRoleAction(teamId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+/** Admins add an existing account to the team; it joins at once. */
+export async function addMemberAction(teamId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
-  const parsed = parsePayload(formData, roleChangeSchema);
+  const parsed = parsePayload(formData, addMemberInput);
   if (!parsed.ok) return parsed.state;
-  const state = await run(() => changeRole(getDb(), user.id, teamId, parsed.data.userId, parsed.data.role), "Role updated.");
+  const state = await run(() => addMember(getDb(), sessionActor(user), teamId, parsed.data.userId, { isManager: parsed.data.isManager }), "Saved.");
+  invalidatePublicContext();
+  revalidatePath(teamPath(teamId));
+  return state;
+}
+
+/** Admins mark a team member as a manager of the team, or not (themselves included). */
+export async function setManagerAction(teamId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  const parsed = parsePayload(formData, managerInput);
+  if (!parsed.ok) return parsed.state;
+  const state = await run(() => setManager(getDb(), sessionActor(user), teamId, parsed.data.userId, parsed.data.isManager), "Saved.");
   revalidatePath(teamPath(teamId));
   return state;
 }
@@ -147,7 +179,7 @@ export async function removeMemberAction(teamId: string, _prev: ActionState, for
   const state = await run(async () => {
     const result = await removeMember(
       getDb(),
-      { actorId: user.id, teamId, userId: parsed.data.userId, futureBookings: parsed.data.futureBookings, now: Date.now() },
+      { actorId: sessionActor(user), teamId, userId: parsed.data.userId, futureBookings: parsed.data.futureBookings, now: Date.now() },
       { onCancelled: bookingJob("cancelled"), onReassigned: bookingJob("reassigned") },
     );
     logger.info("team.member_removed", { teamId, ...result });
@@ -155,7 +187,6 @@ export async function removeMemberAction(teamId: string, _prev: ActionState, for
   });
   if (state.status === "error") return state;
   invalidatePublicContext();
-  if (parsed.data.userId === user.id) redirect("/teams");
   revalidatePath(teamPath(teamId));
   return { status: "success", message: summary };
 }
@@ -169,7 +200,7 @@ export async function createTeamEventTypeAction(teamId: string, type: Scheduling
   if (!parsed.ok) return parsed.state;
   let id = "";
   const state = await run(async () => {
-    id = await createTeamEventType(getDb(), user.id, teamId, type, parsed.data);
+    id = await createTeamEventType(getDb(), sessionActor(user), teamId, type, parsed.data);
   });
   if (state.status === "error") return state;
   invalidatePublicContext();
@@ -180,7 +211,7 @@ export async function saveTeamEventTypeAction(teamId: string, id: string, _prev:
   const user = await requireUser();
   const parsed = parsePayload(formData, eventTypeFormSchema);
   if (!parsed.ok) return parsed.state;
-  const state = await run(() => updateTeamEventType(getDb(), user.id, teamId, id, parsed.data), "Saved.");
+  const state = await run(() => updateTeamEventType(getDb(), sessionActor(user), teamId, id, parsed.data), "Saved.");
   invalidatePublicContext();
   revalidatePath(`${teamPath(teamId)}/event-types/${id}`);
   return state;
@@ -188,7 +219,7 @@ export async function saveTeamEventTypeAction(teamId: string, id: string, _prev:
 
 export async function toggleTeamEventTypeAction(teamId: string, id: string, enabled: boolean): Promise<ActionState> {
   const user = await requireUser();
-  const state = await run(() => setTeamEventTypeEnabled(getDb(), user.id, teamId, id, enabled));
+  const state = await run(() => setTeamEventTypeEnabled(getDb(), sessionActor(user), teamId, id, enabled));
   invalidatePublicContext();
   revalidatePath(teamPath(teamId));
   return state;
@@ -196,7 +227,7 @@ export async function toggleTeamEventTypeAction(teamId: string, id: string, enab
 
 export async function deleteTeamEventTypeAction(teamId: string, id: string, _prev: ActionState): Promise<ActionState> {
   const user = await requireUser();
-  const state = await run(() => deleteTeamEventType(getDb(), user.id, teamId, id, Date.now()));
+  const state = await run(() => deleteTeamEventType(getDb(), sessionActor(user), teamId, id, Date.now()));
   if (state.status === "error") return state;
   invalidatePublicContext();
   redirect(teamPath(teamId));
@@ -206,7 +237,7 @@ export async function saveHostsAction(teamId: string, id: string, _prev: ActionS
   const user = await requireUser();
   const parsed = parsePayload(formData, hostsSchema);
   if (!parsed.ok) return parsed.state;
-  const state = await run(() => setHosts(getDb(), user.id, teamId, id, { ...parsed.data, now: Date.now() }), "Hosts saved.");
+  const state = await run(() => setHosts(getDb(), sessionActor(user), teamId, id, { ...parsed.data, now: Date.now() }), "Hosts saved.");
   invalidatePublicContext();
   revalidatePath(`${teamPath(teamId)}/event-types/${id}`);
   return state;
@@ -220,7 +251,7 @@ export async function saveManagedAction(teamId: string, id: string, _prev: Actio
   let takenOver: TakenOver[] = [];
   let matched = 0;
   const state = await run(async () => {
-    ({ detached, takenOver, matched } = await setManaged(getDb(), user.id, teamId, id, { ...parsed.data, now: Date.now() }));
+    ({ detached, takenOver, matched } = await setManaged(getDb(), sessionActor(user), teamId, id, { ...parsed.data, now: Date.now() }));
   }, "Assignments saved.");
   if (state.status === "success") await emailTakeovers(takenOver);
   invalidatePublicContext();

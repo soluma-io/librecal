@@ -8,8 +8,7 @@ import { createForm, submitResponse } from "@/features/routing-forms/server/serv
 import { webhookEnvelopeSchema } from "@/features/webhooks/payload";
 import { createWebhookDeliverHandler } from "@/features/webhooks/server/deliver";
 import { headerNamesIn } from "@/features/webhooks/server/options";
-import { createWebhook, listWebhooks, setWebhookOptions } from "@/features/webhooks/server/service";
-import { createTeamWebhook, setTeamWebhookOptions } from "@/features/webhooks/server/team-service";
+import { adminCreateWebhook, adminUpdateWebhook, createWebhook, listWebhooks, setWebhookOptions } from "@/features/webhooks/server/service";
 import { verifySignature } from "@/features/webhooks/signature";
 import { createCipher } from "@/lib/crypto/encryption";
 import { stableJobId } from "@/lib/jobs/job-id";
@@ -17,7 +16,11 @@ import { createBookingStartedHandler } from "../../jobs/booking-started";
 import { createFormNoBookingHandler } from "../../jobs/form-no-booking";
 import { scheduleEffects, type EnqueueJob } from "../../jobs/booking-effects";
 import { testDatabase } from "./helpers";
-import { code, world } from "./team-fixtures";
+import { adminActor, code, manager, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -30,6 +33,9 @@ let acme = "";
 const sub = (owner: string, triggers: string[], eventTypeId: string | null = null) =>
   createWebhook(db, cipher, owner, { url: "https://hooks.example.com/x", eventTypeId, triggers: triggers as never });
 const deliveries = () => db.select().from(webhookDelivery);
+/** A team webhook, made by the server admin "bob". */
+const teamSub = async (triggers: string[]) =>
+  adminCreateWebhook(db, cipher, await adminActor(db, "bob"), { url: "https://hooks.example.com/t", triggers: triggers as never, scope: { kind: "team", teamId: acme } });
 
 beforeEach(async () => {
   acme = await world(db);
@@ -119,10 +125,10 @@ describe("custom headers and payload template (API-014)", () => {
     const mine = await sub("ada", ["BOOKING_CREATED"]);
     const input = { headers: { "X-A": "1" }, payloadTemplate: null };
     expect(await code(setWebhookOptions(db, cipher, "cy", mine.id, input))).toBe("NOT_FOUND");
-    const team = await createTeamWebhook(db, cipher, "bob", acme, { url: "https://hooks.example.com/t", triggers: ["BOOKING_CREATED"] });
-    expect(await code(setTeamWebhookOptions(db, cipher, "cy", acme, team.id, input))).toBe("FORBIDDEN");
-    expect(await code(setTeamWebhookOptions(db, cipher, "eve", acme, team.id, input))).toBe("NOT_FOUND");
-    expect(await code(setTeamWebhookOptions(db, cipher, "bob", acme, team.id, input))).toBe("OK");
+    const team = await teamSub(["BOOKING_CREATED"]);
+    expect(await code(adminUpdateWebhook(db, cipher, who("cy"), team.id, input))).toBe("FORBIDDEN");
+    expect(await code(adminUpdateWebhook(db, cipher, { id: "bob", role: "admin", viaApp: true }, team.id, input))).toBe("FORBIDDEN");
+    expect(await code(adminUpdateWebhook(db, cipher, { id: "bob", role: "admin" }, team.id, input))).toBe("OK");
     expect(await code(setWebhookOptions(db, cipher, "bob", team.id, input))).toBe("NOT_FOUND");
   });
 });
@@ -169,11 +175,11 @@ describe("MEETING_STARTED", () => {
 
 describe("OOO_CREATED", () => {
   it("reaches the subject's personal hook and their teams' hooks, not other people's", async () => {
-    const mine = await sub("ada", ["OOO_CREATED"]);
+    const mine = await sub("cy", ["OOO_CREATED"]);
     await sub("bob", ["OOO_CREATED"]);
-    const team = await createTeamWebhook(db, cipher, "bob", acme, { url: "https://hooks.example.com/t", triggers: ["OOO_CREATED"] });
+    const team = await teamSub(["OOO_CREATED"]);
     const queued: string[] = [];
-    const id = await createOoo(db, "ada", "ada", oooFormSchema.parse({ startDate: "2026-10-05", endDate: "2026-10-06", reason: "vacation" }), {
+    const id = await createOoo(db, "cy", "cy", oooFormSchema.parse({ startDate: "2026-10-05", endDate: "2026-10-06", reason: "vacation" }), {
       enqueueDelivery: async (d) => void queued.push(d),
     });
     const rows = await deliveries();
@@ -181,10 +187,11 @@ describe("OOO_CREATED", () => {
     expect(queued.sort()).toEqual(rows.map((r) => r.id).sort());
     const envelope = webhookEnvelopeSchema.parse(rows[0].payload);
     expect(envelope.trigger).toBe("OOO_CREATED");
-    expect(envelope.payload).toMatchObject({ ooo: { id, user: { id: "ada", name: "Ada", username: "ada" }, reason: "vacation", notes: null, forwardTo: null, createdBy: null } });
+    expect(envelope.payload).toMatchObject({ ooo: { id, user: { id: "cy", name: "Cy", username: "cy" }, reason: "vacation", notes: null, forwardTo: null, createdBy: null } });
   });
 
-  it("names the creator when an admin creates it for a member", async () => {
+  it("names the creator when a manager creates it for a member", async () => {
+    await manager(db, acme, "bob");
     await sub("cy", ["OOO_CREATED"]);
     await createOoo(db, "bob", "cy", oooFormSchema.parse({ startDate: "2026-10-05", endDate: "2026-10-05" }), { enqueueDelivery: async () => {} });
     expect((await deliveries())[0].payload).toMatchObject({ payload: { ooo: { createdBy: { name: "Bob" } } } });
@@ -203,7 +210,7 @@ describe("routing form triggers", () => {
   it("queues the fallback trigger only when no rule matched", async () => {
     await sub("cy", ["FORM_SUBMITTED", "ROUTING_FORM_FALLBACK_HIT"]);
     const rule = { id: "r1", match: "all", conditions: [{ field: "company", operator: "equals", value: ["Acme"] }], action: { kind: "message", message: "Hi" } };
-    const formId = await createForm(db, "cy", null, input([rule]));
+    const formId = await createForm(db, who("cy"), null, input([rule]));
     const deps = { enqueueDelivery: async () => {}, enqueueJob: async () => {} };
 
     await submitResponse(db, formId, { company: "Acme" }, deps);
@@ -216,7 +223,7 @@ describe("routing form triggers", () => {
   async function routedResponse() {
     const formId = await createForm(
       db,
-      "cy",
+      who("cy"),
       null,
       routingFormSchema.parse({ name: "Go", fields: [], rules: [], fallback: { kind: "event_type", eventTypeId: "et-own" } }),
     );
@@ -239,7 +246,7 @@ describe("routing form triggers", () => {
     expect(jobs).toHaveLength(1);
     expect(jobs[0]).toMatchObject({ key: "formNoBooking", payload: { responseId }, options: { id: stableJobId(`form-no-booking:${responseId}`), startAfter: new Date(NOW + 15 * 60_000) } });
 
-    const messageForm = await createForm(db, "cy", null, input());
+    const messageForm = await createForm(db, who("cy"), null, input());
     const other: string[] = [];
     await submitResponse(db, messageForm, {}, { enqueueDelivery: async () => {}, enqueueJob: (async (k: string) => void other.push(k)) as never });
     expect(other).toEqual([]);

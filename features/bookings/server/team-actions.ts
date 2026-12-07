@@ -11,6 +11,7 @@ import type { ActionState } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
 import { enqueue } from "@/lib/jobs/enqueue";
 import { BookingFailure, cancelByTeamAdmin } from "./service";
+import { sessionActor } from "@/features/teams/server/actor";
 
 const schema = z.object({
   teamId: z.string().min(1).max(64),
@@ -18,14 +19,14 @@ const schema = z.object({
   reason: z.string().trim().max(500).optional(),
 });
 
-/** A team admin or owner cancels any booking of the team's event types (TEAM-013). */
+/** An admin or the team's manager cancels any booking of the team's event types (TEAM-013). */
 export async function teamAdminCancelAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const parsed = schema.safeParse({ teamId: formData.get("teamId"), bookingId: formData.get("bookingId"), reason: formData.get("reason") || undefined });
   if (!parsed.success) return { status: "error", message: "Invalid request." };
   try {
     await cancelByTeamAdmin(getDb(), {
-      actorId: user.id,
+      actorId: sessionActor(user),
       teamId: parsed.data.teamId,
       bookingId: parsed.data.bookingId,
       reason: parsed.data.reason,
@@ -36,10 +37,11 @@ export async function teamAdminCancelAction(_prev: ActionState, formData: FormDa
       },
     });
   } catch (error) {
-    if (error instanceof TeamError) return { status: "error", message: "Only team admins can cancel team bookings." };
+    if (error instanceof TeamError) return { status: "error", message: "Only an admin or the team's manager can do that." };
     if (error instanceof BookingFailure) return { status: "error", message: "This booking can't be cancelled anymore." };
     throw error;
   }
   revalidatePath("/bookings");
-  redirect("/bookings?notice=cancelled");
+  // Back to the team's list, where the confirmation is shown.
+  redirect(`/bookings?${new URLSearchParams({ team: parsed.data.teamId, notice: "cancelled" })}`);
 }

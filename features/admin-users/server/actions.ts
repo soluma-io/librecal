@@ -15,11 +15,11 @@ import { requireAdminAction } from "@/lib/auth/session";
 import { errorSummary, logger } from "@/lib/logger";
 import { type AdminActionResult, prepareUserDeletion, setUserDisabled, setUserRole } from "./service";
 
-const FORBIDDEN: ActionState = { status: "error", message: "Only instance administrators can manage accounts." };
+const FORBIDDEN: ActionState = { status: "error", message: "Only admins can manage accounts." };
 
 const REFUSALS = {
-  SELF: "You can't remove your own access. Ask another administrator.",
-  LAST_ADMIN: "This is the last active administrator. Make someone else an administrator first.",
+  SELF: "You can't remove your own access. Ask another admin.",
+  LAST_ADMIN: "This is the last active admin. Make someone else an admin first.",
   NOT_FOUND: "This account no longer exists.",
 } as const;
 
@@ -43,7 +43,7 @@ export async function setUserRoleAction(_prev: ActionState, formData: FormData):
   if (!parsed.success) return { status: "error", message: "Invalid request." };
   const { userId: target, role } = parsed.data;
   const result = await setUserRole(getDb(), admin.id, target, role);
-  return done(result, role === "admin" ? "Now an administrator." : "No longer an administrator.", { action: role === "admin" ? "promote" : "demote", targetId: target, actorId: admin.id });
+  return done(result, role === "admin" ? "Now an admin." : "Now a member.", { action: role === "admin" ? "promote" : "demote", targetId: target, actorId: admin.id });
 }
 
 export async function setUserDisabledAction(_prev: ActionState, formData: FormData): Promise<ActionState> {

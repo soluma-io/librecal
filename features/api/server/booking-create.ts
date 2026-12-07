@@ -10,8 +10,8 @@ import { LocationChoiceError, resolveLocation } from "@/features/bookings/locati
 import { answersSchema } from "@/features/bookings/responses";
 import { externalBusyFor } from "@/features/calendars/server/runtime";
 import { loadEventTypeViews } from "@/features/event-types/server/service";
-import { roleIn } from "@/features/teams/server/access";
-import { atLeast } from "@/features/teams/roles";
+import { requireMembership, TeamError, type TeamActor } from "@/features/teams/server/access";
+import { mayTeam } from "@/features/teams/server/actor";
 import type { ApiCaller } from "@/lib/api/auth";
 import type { ApiErrorCode } from "@/lib/api/respond";
 import { fail, issues, ok } from "@/lib/api/respond";
@@ -22,7 +22,7 @@ import type { enqueue } from "@/lib/jobs/enqueue";
 import { isValidTimeZone } from "@/lib/availability/tz";
 import { overLimit } from "@/lib/security/public-limits";
 import { type ApiBooking, getApiBooking } from "./bookings";
-import { apiContext } from "./route-kit";
+import { actorOf, apiContext } from "./route-kit";
 
 /** Create and reschedule bookings through the REST API (API-009, API-011). */
 
@@ -93,11 +93,24 @@ const FAILURE: Partial<Record<BookingFailure["code"], [ApiErrorCode, string]>> =
   LINK_INVALID: ["not_found", "No such booking or event type."],
 };
 
+/** Whether `userId` is in the team. */
+async function inTeam(db: Database, userId: string, teamId: string): Promise<boolean> {
+  try {
+    await requireMembership(db, userId, teamId);
+    return true;
+  } catch (error) {
+    if (error instanceof TeamError) return false;
+    throw error;
+  }
+}
+
 /**
  * The event type the caller may book, as the booking page would resolve it: their own personal
- * event type, or a team event type of a team they administer or host. Disabled ones give null.
+ * event type, a team event type of a team they may manage (an admin any team, unless through an
+ * app), or one they host in a team they are in. Disabled ones give null.
  */
-export async function apiBookingTarget(db: Database, callerId: string, eventTypeId: string): Promise<BookingTarget | null> {
+export async function apiBookingTarget(db: Database, actor: TeamActor, eventTypeId: string): Promise<BookingTarget | null> {
+  const callerId = actor.id;
   if (!eventTypeId || eventTypeId.length > 64) return null;
   const [row] = await db.select().from(eventType).where(and(eq(eventType.id, eventTypeId), eq(eventType.enabled, true)));
   if (!row) return null;
@@ -114,9 +127,8 @@ export async function apiBookingTarget(db: Database, callerId: string, eventType
       basePath: `/${host.username ?? ""}`,
     };
   }
-  const role = await roleIn(db, callerId, row.teamId);
-  if (!role) return null;
-  if (!atLeast(role, "admin")) {
+  if (!(await mayTeam(db, actor, row.teamId, "manage"))) {
+    if (!(await inTeam(db, callerId, row.teamId))) return null;
     const [hosts] = await db
       .select({ id: eventTypeHost.userId })
       .from(eventTypeHost)
@@ -127,7 +139,7 @@ export async function apiBookingTarget(db: Database, callerId: string, eventType
   return owner ? resolveBookingTarget(db, { team: owner.slug, slug: row.slug }) : null;
 }
 
-/** The booking view for a uid, whoever is its host (the caller may be a team admin who isn't). */
+/** The booking view for a uid, whoever is its host (the caller may be a team manager who isn't). */
 async function viewByUid(db: Database, caller: ApiCaller, uid: string, now: number): Promise<ApiBooking> {
   const [row] = await db.select({ organizerId: booking.organizerId }).from(booking).where(eq(booking.uid, uid));
   const found = row ? await getApiBooking(db, row.organizerId, uid, { ...apiContext(caller), now }) : null;
@@ -196,7 +208,7 @@ export async function createApiBooking(db: Database, caller: ApiCaller, input: A
   for (const guest of new Set(input.guests)) {
     if (await overLimit("bookAsGuest", guest)) throw new ApiWriteError("rate_limited", "Too many bookings list this guest. Try again later.");
   }
-  const target = await apiBookingTarget(db, caller.user.id, input.eventTypeId);
+  const target = await apiBookingTarget(db, actorOf(caller), input.eventTypeId);
   if (!target) throw new ApiWriteError("not_found", "No such event type of yours.");
   const et = target.eventType;
 
@@ -232,7 +244,7 @@ export async function createApiBooking(db: Database, caller: ApiCaller, input: A
       responses: answers.data,
       location,
       holdToken: input.reservationUid,
-      ...(input.anyTime && { anyTime: { actorId: caller.user.id } }),
+      ...(input.anyTime && { anyTime: { actor: actorOf(caller) } }),
     },
     idem ? hashToken(`${caller.user.id}:${idem.key}:${idem.hash}`) : undefined,
     deps,
@@ -245,7 +257,7 @@ export async function rescheduleApiBooking(db: Database, caller: ApiCaller, uid:
   const [old] = await db.select().from(booking).where(eq(booking.id, found.id));
   const people = await db.select().from(attendee).where(eq(attendee.bookingId, found.id));
   const booker = people.find((p) => !p.isGuest);
-  const target = await apiBookingTarget(db, caller.user.id, old.eventTypeId);
+  const target = await apiBookingTarget(db, actorOf(caller), old.eventTypeId);
   if (!booker || !target) throw new ApiWriteError("not_found", "No such booking of yours.");
   const start = Date.parse(input.start);
   return book(

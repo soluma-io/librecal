@@ -2,7 +2,7 @@ import { and, asc, count, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm"
 import type { Database } from "@/db/client";
 import { booking, bookingHost, eventType, membership, user, webhook } from "@/db/schema";
 import { ACTIVE } from "@/features/bookings/server/core";
-import { atLeast, requireTeamRole, type TeamRole } from "./access";
+import { type TeamActor, isAdmin, requireTeamFor } from "./actor";
 import { listMyTeams, membersOf } from "./service";
 
 /** Read-only numbers for the Teams overview page: team cards and the members table. */
@@ -14,24 +14,25 @@ export type TeamCard = {
   name: string;
   slug: string;
   logoUrl: string | null;
-  role: TeamRole;
+  isManager: boolean;
   /** Member names, alphabetical (for the avatar stack and the count). */
   memberNames: string[];
   eventTypes: number;
   /** Active bookings of the team's event types starting in the week window. */
   weekBookings: number;
-  /** Team webhooks; null for plain members, who can't see them. */
+  /** Team webhooks; null for everyone but admins, who alone can see them. */
   webhooks: number | null;
 };
 
 const byTeam = (rows: { teamId: string | null; n: number }[]) => new Map(rows.map((r) => [r.teamId, r.n]));
 
-/** Every team the user belongs to, with its card numbers. */
-export async function loadTeamCards(db: Database, userId: string, week: Window): Promise<TeamCard[]> {
-  const teams = await listMyTeams(db, userId);
+/** Every team the person belongs to, with its card numbers. */
+export async function loadTeamCards(db: Database, viewer: TeamActor, week: Window): Promise<TeamCard[]> {
+  const actor = viewer;
+  const admin = isAdmin(actor);
+  const teams = await listMyTeams(db, viewer.id);
   if (teams.length === 0) return [];
   const ids = teams.map((t) => t.id);
-  const managed = teams.filter((t) => atLeast(t.role, "admin")).map((t) => t.id);
   const [members, types, bookings, hooks] = await Promise.all([
     db
       .select({ teamId: membership.teamId, name: user.name })
@@ -57,9 +58,7 @@ export async function loadTeamCards(db: Database, userId: string, week: Window):
         ),
       )
       .groupBy(eventType.teamId),
-    managed.length
-      ? db.select({ teamId: webhook.teamId, n: count() }).from(webhook).where(inArray(webhook.teamId, managed)).groupBy(webhook.teamId)
-      : Promise.resolve([]),
+    admin ? db.select({ teamId: webhook.teamId, n: count() }).from(webhook).where(inArray(webhook.teamId, ids)).groupBy(webhook.teamId) : Promise.resolve([]),
   ]);
   const typeCounts = byTeam(types);
   const bookingCounts = byTeam(bookings);
@@ -69,11 +68,11 @@ export async function loadTeamCards(db: Database, userId: string, week: Window):
     name: t.name,
     slug: t.slug,
     logoUrl: t.logoUrl,
-    role: t.role,
+    isManager: t.isManager,
     memberNames: members.filter((m) => m.teamId === t.id).map((m) => m.name),
     eventTypes: typeCounts.get(t.id) ?? 0,
     weekBookings: bookingCounts.get(t.id) ?? 0,
-    webhooks: atLeast(t.role, "admin") ? (hookCounts.get(t.id) ?? 0) : null,
+    webhooks: admin ? (hookCounts.get(t.id) ?? 0) : null,
   }));
 }
 
@@ -81,23 +80,23 @@ export type MemberActivity = {
   userId: string;
   name: string;
   email: string;
-  role: TeamRole;
+  isManager: boolean;
   /** Accepted bookings the member hosts (any event type) starting today / this week. */
   today: number;
   week: number;
 };
 
 /**
- * The members table (admins and owners only): each member's accepted bookings today and this
+ * The members table (admins and the team's managers): each member's accepted bookings today and this
  * week, in the viewer's time zone. A simple count; free/busy is on the availability page.
  */
 export async function loadMemberActivity(
   db: Database,
-  actorId: string,
+  actor: TeamActor,
   teamId: string,
   windows: { today: Window; week: Window },
 ): Promise<MemberActivity[]> {
-  await requireTeamRole(db, actorId, teamId, "admin");
+  await requireTeamFor(db, actor, teamId, "manage");
   const members = await membersOf(db, teamId);
   if (members.length === 0) return [];
   const { today, week } = windows;
@@ -127,7 +126,7 @@ export async function loadMemberActivity(
     userId: m.userId,
     name: m.name,
     email: m.email,
-    role: m.role,
+    isManager: m.isManager,
     today: counts.get(m.userId)?.today ?? 0,
     week: counts.get(m.userId)?.week ?? 0,
   }));

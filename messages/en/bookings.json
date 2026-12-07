@@ -21,24 +21,34 @@
       "unconfirmed": "No unconfirmed bookings.",
       "past": "No past bookings.",
       "cancelled": "No cancelled bookings."
+    },
+    "emptyFiltered": {
+      "upcoming": "No upcoming bookings match these filters.",
+      "unconfirmed": "No unconfirmed bookings match these filters.",
+      "past": "No past bookings match these filters.",
+      "cancelled": "No cancelled bookings match these filters."
     }
   },
   "filters": {
+    "filter": "Filter",
+    "filterApplied": "Filter, {count} applied",
     "eventType": "Event type",
     "team": "Team",
     "date": "Date",
-    "all": "All",
     "allEventTypes": "All event types",
     "personalOnly": "Personal only",
     "personalAndTeam": "Personal and team",
     "any": "Any",
     "reset": "Reset",
     "apply": "Apply",
-    "clear": "Clear",
     "singleDay": "{date}",
     "range": "{start} – {end}",
     "from": "From {date}",
-    "until": "Until {date}"
+    "until": "Until {date}",
+    "addFilter": "Add filter",
+    "back": "Back",
+    "unknown": "Unknown",
+    "teamAllHosts": "{team}, all hosts"
   },
   "row": {
     "timeRange": "{start} to {end}",
@@ -49,7 +59,8 @@
     "newTimeRequested": "New time requested",
     "recurring": "Recurring",
     "guests": "{count, plural, one {+# guest} other {+# guests}}",
-    "syncFailed": "Calendar sync failed"
+    "syncFailed": "Calendar sync failed",
+    "hostedBy": "Hosted by {names}"
   },
   "location": {
     "videoCall": "Video call",
@@ -92,7 +103,8 @@
       "embed": "Embed",
       "api": "API",
       "reschedule": "Rescheduled booking"
-    }
+    },
+    "hosts": "{count, plural, one {Host} other {Hosts}}"
   },
   "sheet": {
     "joinCall": "Join the call"
@@ -100,7 +112,8 @@
   "menu": {
     "decline": "Decline",
     "reschedule": "Reschedule",
-    "cancel": "Cancel booking"
+    "cancel": "Cancel booking",
+    "reassign": "Reassign"
   },
   "rescheduleDialog": {
     "title": "Email {name} to pick a new time?",
@@ -118,11 +131,23 @@
     "back": "Back",
     "submit": "Cancel booking"
   },
+  "reassignDialog": {
+    "title": "Give this booking to another host?",
+    "body": "It moves to a host of this event type in the team who is free at its time.",
+    "hostLabel": "New host",
+    "auto": "Pick automatically",
+    "busy": "{name} (busy)",
+    "noOthers": "No other host of this event type is in the team.",
+    "reasonLabel": "Reason (optional)",
+    "back": "Back",
+    "submit": "Reassign"
+  },
   "noShow": {
     "mark": "Mark no-show",
     "host": "You (host)",
     "person": "No-show: {label}",
-    "failed": "That didn't work."
+    "failed": "That didn't work.",
+    "namedHost": "{name} (host)"
   },
   "server": {
     "invalidRequest": "Invalid request.",
@@ -164,6 +189,13 @@
     "alreadySubmitted": "This booking was already submitted.",
     "namesRequired": "First and last name are required",
     "bookingNotCreated": "This booking could not be created.",
-    "teamAdminsCancel": "Only team admins can cancel team bookings."
+    "teamManagersOnly": "Only an admin or the team's manager can do that.",
+    "cannotReassign": "This booking can't be reassigned anymore.",
+    "reassignForbidden": "Only the organizer, an admin or the team's manager can reassign this booking.",
+    "onlyRoundRobin": "Only round-robin bookings can be reassigned.",
+    "startedOrOver": "This booking has already started or is over.",
+    "notAnotherHost": "That person isn't another host of this event type.",
+    "hostBusy": "That host is busy at this time.",
+    "noFreeHost": "No other host is free at this time."
   }
 }

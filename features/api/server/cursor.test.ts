@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { bookingListQuery, decodeCursor, encodeCursor, locationOf } from "./bookings";
-import { cleanAppName } from "./connect";
 
 describe("booking list query (API-009)", () => {
   it("round-trips cursors and refuses junk", () => {
@@ -25,14 +24,5 @@ describe("booking list query (API-009)", () => {
     expect(locationOf("zoom", null, null)?.label).toBe("Zoom");
     expect(locationOf("phone", "+1", null)?.label).toBe("Phone call");
     expect(locationOf(null, null, null)).toBeNull();
-  });
-});
-
-describe("app names (API-013)", () => {
-  it("keeps one printable line of at most 60 characters", () => {
-    expect(cleanAppName("  Soluma\nMail \u0007 ")).toBe("Soluma Mail");
-    expect(cleanAppName("x".repeat(80))).toHaveLength(60);
-    expect(cleanAppName(42)).toBe("An app");
-    expect(cleanAppName("   ")).toBe("An app");
   });
 });

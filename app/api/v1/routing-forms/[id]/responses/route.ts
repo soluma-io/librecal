@@ -1,7 +1,7 @@
 import { getDb } from "@/db/client";
-import { responsesQuery } from "@/features/api/openapi/webhooks";
+import { responsesQuery } from "@/features/api/openapi/routing-forms";
 import { listApiResponses } from "@/features/api/server/routing-forms";
-import { fail, ok, withCaller } from "@/features/api/server/route-kit";
+import { actorOf, fail, ok, withCaller } from "@/features/api/server/route-kit";
 import { respond } from "@/features/api/server/event-types";
 import { issues } from "@/lib/api/respond";
 
@@ -18,7 +18,12 @@ export async function GET(request: Request, ctx: RouteContext<"/api/v1/routing-f
     const parsed = responsesQuery.strict().safeParse(Object.fromEntries(new URL(request.url).searchParams));
     if (!parsed.success) return fail(request, "validation_failed", "Invalid query.", { details: issues(parsed.error) });
     const { from, to, limit, cursor } = parsed.data;
-    const page = await listApiResponses(getDb(), caller.user.id, id, { from: from ? new Date(from) : undefined, to: to ? new Date(to) : undefined, limit, cursor });
+    const page = await listApiResponses(getDb(), actorOf(caller), id, {
+      from: from ? new Date(from) : undefined,
+      to: to ? new Date(to) : undefined,
+      limit,
+      cursor,
+    });
     if (!page.ok) return respond(request, page);
     return ok(request, page.data.responses, { meta: { nextCursor: page.data.nextCursor, limit } });
   });

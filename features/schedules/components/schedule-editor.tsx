@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
 import { TopBarMenu } from "@/components/overflow-menu";
+import type { Crumb } from "@/components/config-page";
 import { BarLabel, PageHeader } from "@/components/page-header";
 import { ViewRow } from "@/components/shell/view-row";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -37,6 +38,9 @@ import { WeeklyHours } from "./weekly-hours";
  * default, delete, discard); the view row holds the name, the time zone and how many event types
  * use it. The weekly hours and the date overrides are on the left, the week at a glance beside them.
  * Everything is saved at once.
+ *
+ * A team's schedule uses the same editor in its team mode (`team`): the top bar leads through the
+ * team's path to the schedule's name as its title, New schedule makes a team schedule, and there is no default to set.
  */
 export function ScheduleEditor(props: {
   initial: ScheduleForm;
@@ -46,8 +50,11 @@ export function ScheduleEditor(props: {
   /** Event types booking against this schedule. */
   eventTypeCount: number;
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
-  setDefault: () => Promise<void>;
+  /** Absent for a team schedule: a team has no default schedule. */
+  setDefault?: () => Promise<void>;
   remove: () => Promise<void>;
+  /** A team's schedule: the top bar's path (the schedule's name is the title), New schedule's address, the delete confirmation's text. */
+  team?: { path: Crumb[]; newHref: string; deleteBody: string };
 }) {
   const t = useTranslations("availability.editor");
   const st = useServerText();
@@ -74,11 +81,13 @@ export function ScheduleEditor(props: {
             ),
     }));
   const usage = t("usedBy", { count: props.eventTypeCount });
+  const { setDefault, team } = props;
 
   return (
     <>
       <PageHeader
-        icon="availability"
+        icon={team ? undefined : "availability"}
+        path={team?.path}
         title={saved.name}
         status={props.isDefault && <Badge variant="chip">{t("default")}</Badge>}
         actions={
@@ -87,15 +96,17 @@ export function ScheduleEditor(props: {
               {t("save")}
             </Button>
             <Button size="bar" variant="outline" asChild>
-              <Link href="/availability?sheet=new">
+              <Link href={team?.newHref ?? "/availability?sheet=new"}>
                 <Plus aria-hidden />
                 <BarLabel>{t("newSchedule")}</BarLabel>
               </Link>
             </Button>
             <TopBarMenu>
-              <DropdownMenuItem disabled={props.isDefault || busy} onSelect={() => startTransition(() => props.setDefault())}>
-                {t("setDefault")}
-              </DropdownMenuItem>
+              {setDefault && (
+                <DropdownMenuItem disabled={props.isDefault || busy} onSelect={() => startTransition(() => setDefault())}>
+                  {t("setDefault")}
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem disabled={!dirty || pending} onSelect={() => setForm(saved)}>
                 {t("discard")}
               </DropdownMenuItem>
@@ -184,7 +195,7 @@ export function ScheduleEditor(props: {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("deleteTitle", { name: saved.name })}</AlertDialogTitle>
-            <AlertDialogDescription>{t("deleteBody")}</AlertDialogDescription>
+            <AlertDialogDescription>{team?.deleteBody ?? t("deleteBody")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>

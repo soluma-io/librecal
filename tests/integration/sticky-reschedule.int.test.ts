@@ -5,7 +5,11 @@ import { invalidatePublicContext } from "@/features/bookings/server/public-conte
 import { resolveBookingTarget } from "@/features/bookings/server/targets";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
-import { booker, code, form, MON, NOW, world } from "./team-fixtures";
+import { booker, code, form, MON, NOW, managedWorld } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -40,13 +44,17 @@ const window = { start: MON("00:00"), end: MON("23:59") };
  * Fresh assignment now prefers dee (load 0 against 2), although cy has the higher priority.
  */
 async function setup(sameHost: boolean) {
-  teamId = await world(db);
-  etId = await createTeamEventType(db, "ada", teamId, "round_robin", form());
-  await setHosts(db, "ada", teamId, etId, { hosts: [cyHost], roundRobinWindowDays: 30 });
+  teamId = await managedWorld(db);
+  etId = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
+  await setHosts(db, who("ada"), teamId, etId, { hosts: [cyHost], roundRobinWindowDays: 30 });
   const first = await book(MON("09:00"), 1);
   await book(MON("10:00"), 2);
   const third = await book(MON("11:00"), 3);
-  await setHosts(db, "ada", teamId, etId, { hosts: [cyHost, deeHost], roundRobinWindowDays: 30, rescheduleWithSameHost: sameHost });
+  await setHosts(db, who("ada"), teamId, etId, {
+    hosts: [cyHost, deeHost],
+    roundRobinWindowDays: 30,
+    rescheduleWithSameHost: sameHost,
+  });
   invalidatePublicContext();
   return { first, third };
 }
@@ -69,7 +77,11 @@ describe("same host on reschedule (TEAM-012)", () => {
 
   it("falls back to the whole pool when the organizer is no longer a host", async () => {
     const { third } = await setup(true);
-    await setHosts(db, "ada", teamId, etId, { hosts: [deeHost], roundRobinWindowDays: 30, rescheduleWithSameHost: true });
+    await setHosts(db, who("ada"), teamId, etId, {
+      hosts: [deeHost],
+      roundRobinWindowDays: 30,
+      rescheduleWithSameHost: true,
+    });
     const moved = await book(MON("14:00"), 3, { uid: third.booking.uid, token: third.token });
     expect(moved.booking.organizerId).toBe("dee");
   });
@@ -105,8 +117,8 @@ describe("same host on reschedule (TEAM-012)", () => {
   it("lets only a team admin set the flag", async () => {
     await setup(false);
     const input = { hosts: [cyHost, deeHost], roundRobinWindowDays: 30, rescheduleWithSameHost: true };
-    expect(await code(setHosts(db, "cy", teamId, etId, input))).toBe("FORBIDDEN");
-    expect(await code(setHosts(db, "bob", teamId, etId, input))).toBe("OK");
+    expect(await code(setHosts(db, who("cy"), teamId, etId, input))).toBe("FORBIDDEN");
+    expect(await code(setHosts(db, who("bob"), teamId, etId, input))).toBe("OK");
     expect((await target()).eventType.rescheduleWithSameHost).toBe(true);
   });
 });

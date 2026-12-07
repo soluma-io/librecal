@@ -1,15 +1,18 @@
 import { and, asc, desc, eq, gt, gte, inArray, lt, or, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db/client";
-import { booking, eventType, team, user } from "@/db/schema";
+import { booking, bookingHost, eventType, team, user } from "@/db/schema";
 import { bookingListQuery, decodeCursor, encodeCursor, serializeBooking } from "@/features/api/server/bookings";
-import { requireTeamRole, TeamError } from "@/features/teams/server/access";
+import { TeamError } from "@/features/teams/server/access";
+import { actorOf } from "@/features/api/server/route-kit";
+import { type TeamActor, requireTeamFor } from "@/features/teams/server/actor";
 import type { ApiCaller } from "@/lib/api/auth";
 import { fail, issues, ok } from "@/lib/api/respond";
 import { isHostOf } from "./core";
+import { markNoShow, type NoShowInput } from "./decisions";
 import { enrichBookingRows, type HostBooking, type HostBookingFilter, tabWhere } from "./service";
 
-/** Team bookings for admins and owners (TEAM-013): every booking of the team's event types. */
+/** Team bookings for admins and the team's managers (TEAM-013): every booking of the team's event types. */
 
 /** The team's own event types, and managed copies whose template belongs to the team. */
 export function teamBookingWhere(teamId: string): SQL {
@@ -38,13 +41,51 @@ const selection = {
   organizerName: user.name,
 };
 
-export type TeamBooking = HostBooking & { organizerName: string; canReassign: boolean };
+/** A host of a team booking, for the row's quiet line and the sheet. */
+export type BookingHostName = { id: string; name: string };
 
-export async function listTeamBookings(db: Database, actorId: string, teamId: string, filter: TeamBookingFilter): Promise<TeamBooking[]> {
-  await requireTeamRole(db, actorId, teamId, "admin");
+export type TeamBooking = HostBooking & {
+  organizerName: string;
+  /** Every host, the organizer first, then co-hosts by name. */
+  hosts: BookingHostName[];
+  canReassign: boolean;
+};
+
+/** The hosts of each booking, the organizer first (collective co-hosts after, by name). */
+async function hostsOf(db: Database, rows: { id: string; organizerId: string; organizerName: string }[]): Promise<Map<string, BookingHostName[]>> {
+  const ids = rows.map((r) => r.id);
+  const found = ids.length
+    ? await db
+        .select({ bookingId: bookingHost.bookingId, id: user.id, name: user.name })
+        .from(bookingHost)
+        .innerJoin(user, eq(user.id, bookingHost.userId))
+        .where(inArray(bookingHost.bookingId, ids))
+    : [];
+  return new Map(
+    rows.map((r) => {
+      const others = found
+        .filter((h) => h.bookingId === r.id && h.id !== r.organizerId)
+        .map((h) => ({ id: h.id, name: h.name }))
+        .toSorted((a, b) => a.name.localeCompare(b.name));
+      return [r.id, [{ id: r.organizerId, name: r.organizerName }, ...others]];
+    }),
+  );
+}
+
+/** The event type has a non-fixed host besides the organizer who is in its team: someone to reassign to. */
+const otherPoolHost = () =>
+  sql<boolean>`exists (select 1 from event_type_host eth join membership m on m.user_id = eth.user_id and m.team_id = ${eventType.teamId} where eth.event_type_id = ${booking.eventTypeId} and not eth.is_fixed and eth.user_id <> ${booking.organizerId})`;
+
+export async function listTeamBookings(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  filter: TeamBookingFilter,
+): Promise<TeamBooking[]> {
+  await requireTeamFor(db, actor, teamId, "manage");
   const now = new Date(filter.now);
   const rows = await db
-    .select(selection)
+    .select({ ...selection, otherPoolHost: otherPoolHost() })
     .from(booking)
     .innerJoin(eventType, eq(eventType.id, booking.eventTypeId))
     .innerJoin(user, eq(user.id, booking.organizerId))
@@ -52,22 +93,36 @@ export async function listTeamBookings(db: Database, actorId: string, teamId: st
     .where(and(filterWhere(teamId, filter), tabWhere(filter.tab, now)))
     .orderBy(filter.tab === "upcoming" || filter.tab === "unconfirmed" ? asc(booking.startAt) : desc(booking.startAt))
     .limit(200);
-  const enriched = await enrichBookingRows(db, rows);
+  const [enriched, hosts] = await Promise.all([
+    enrichBookingRows(db, rows),
+    hostsOf(db, rows.map((r) => ({ id: r.booking.id, organizerId: r.booking.organizerId, organizerName: r.organizerName }))),
+  ]);
   return enriched.map((b, i) => ({
     ...b,
     organizerName: rows[i].organizerName,
-    // ceiling: a round-robin booking that is still ahead; the reassignment service owns the exact rule.
-    canReassign: rows[i].schedulingType === "round_robin" && (b.status === "accepted" || b.status === "pending") && b.endAt.getTime() > filter.now,
+    hosts: hosts.get(b.id) ?? [],
+    // ceiling: a round-robin booking that has not started; the reassignment service owns the exact rule.
+    canReassign:
+      rows[i].schedulingType === "round_robin" &&
+      rows[i].otherPoolHost &&
+      (b.status === "accepted" || b.status === "pending") &&
+      b.startAt.getTime() > filter.now,
   }));
+}
+
+/** BKG-013 for whoever runs the team (TEAM-013): a no-show mark on any booking of the team's event types. */
+export async function setTeamNoShow(db: Database, input: NoShowInput & { actor: TeamActor; teamId: string }): Promise<void> {
+  await requireTeamFor(db, input.actor, input.teamId, "manage");
+  await markNoShow(db, teamBookingWhere(input.teamId), input);
 }
 
 export async function countTeamBookings(
   db: Database,
-  actorId: string,
+  actor: TeamActor,
   teamId: string,
   filter: Omit<TeamBookingFilter, "tab">,
 ): Promise<{ upcoming: number; unconfirmed: number }> {
-  await requireTeamRole(db, actorId, teamId, "admin");
+  await requireTeamFor(db, actor, teamId, "manage");
   const now = new Date(filter.now);
   const [row] = await db
     .select({
@@ -83,7 +138,7 @@ export async function countTeamBookings(
 
 export const teamBookingQuery = bookingListQuery.extend({ member: z.string().min(1).max(64).optional() }).strict();
 
-/** GET /api/v1/teams/{id}/bookings: the team's bookings in start order with a cursor (admins and owners). */
+/** GET /api/v1/teams/{id}/bookings: the team's bookings in start order with a cursor (the team's managers). */
 export async function handleTeamBookings(
   request: Request,
   db: Database,
@@ -97,10 +152,10 @@ export async function handleTeamBookings(
   const after = query.cursor ? decodeCursor(query.cursor) : null;
   if (query.cursor && !after) return fail(request, "validation_failed", "Invalid cursor.");
   try {
-    await requireTeamRole(db, caller.user.id, teamId, "admin");
+    await requireTeamFor(db, actorOf(caller), teamId, "manage");
   } catch (error) {
     if (error instanceof TeamError) {
-      return error.code === "FORBIDDEN" ? fail(request, "forbidden", "Only team admins and owners can list the team's bookings.") : fail(request, "not_found", "No such team.");
+      return error.code === "FORBIDDEN" ? fail(request, "forbidden", "Your role in this team doesn't allow that.") : fail(request, "not_found", "No such team.");
     }
     throw error;
   }

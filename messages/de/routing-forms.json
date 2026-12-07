@@ -4,11 +4,15 @@
     "new": "Neues Formular",
     "empty": "Noch keine Routing-Formulare. Stellen Sie zuerst ein paar Fragen und leiten Sie die Personen dann zur passenden Terminart oder zu einer Nachricht weiter."
   },
+  "team": {
+    "label": "Routing-Formulare von {team}",
+    "new": "Neues Formular",
+    "empty": "Dieses Team hat noch keine Routing-Formulare. Ein Team-Formular kann Personen zu den Terminarten des Teams weiterleiten."
+  },
   "newPage": {
     "title": "Neues Routing-Formular",
     "crumb": "Neues Formular",
-    "create": "Formular erstellen",
-    "ownerMe": "Ich"
+    "create": "Formular erstellen"
   },
   "form": {
     "metaTitle": "Routing-Formular",
@@ -18,7 +22,6 @@
     "endResponses": "Antworten, 30 Tage: {recent} · Inhaber: {owner}",
     "end": "Inhaber: {owner}",
     "ownerYou": "Sie",
-    "ownerTeam": "ein Team",
     "tabsLabel": "Routing-Formular",
     "tabQuestions": "Fragen",
     "tabRules": "Regeln",

@@ -1,9 +1,7 @@
 {
   "meta": {
     "settings": "Settings",
-    "calendars": "Calendars",
-    "connectedApps": "Connected apps",
-    "connectApp": "Connect an app"
+    "calendars": "Calendars"
   },
   "profile": {
     "account": "Account",
@@ -14,6 +12,7 @@
       "appearance": "Appearance",
       "booking": "Booking",
       "security": "Security",
+      "apps": "Apps",
       "danger": "Danger zone"
     },
     "dangerDescription": "Deletes your account, its schedules, event types and bookings. Upcoming bookings are cancelled and invitees told. You type your email to confirm.",
@@ -154,23 +153,7 @@
     "feedHint": "Read-only: its events block your availability, nothing is written back.",
     "feedPlaceholder": "https://… or webcal://…",
     "adding": "Adding…",
-    "done": "Connected.",
-    "page": {
-      "expiredTitle": "Connect an app",
-      "expired": "This link has expired or was used already. Start again from the app.",
-      "yourApps": "Your connected apps are in <link>Connected apps</link>.",
-      "title": "Connect {app}?",
-      "description": "{app} asks to use your account, {email}.",
-      "willBeAble": "It will be able to",
-      "warning": "Only allow this if you just asked for it in {app} yourself. You can disconnect it at any time in Settings, Connected apps. It can't change your password, settings or event types."
-    },
-    "consent": {
-      "allowed": "{app} is connected. You can close this tab and go back to it.",
-      "denied": "You denied {app}. Nothing was shared.",
-      "close": "Close this tab",
-      "allow": "Allow",
-      "deny": "Deny"
-    }
+    "done": "Connected."
   },
   "signInCalendar": {
     "title": "{name} calendar",
@@ -182,26 +165,6 @@
     "connected": "Your {name} calendar is connected.",
     "connecting": "Signed in. Your {name} calendar connects in a moment; reload this page if it doesn't appear."
   },
-  "apps": {
-    "title": "Connected apps",
-    "empty": "No apps are connected.",
-    "aria": "Connected apps",
-    "columns": {
-      "app": "App",
-      "connected": "Connected",
-      "lastUsed": "Last used",
-      "key": "Key",
-      "mayDo": "What it may do"
-    },
-    "notUsedYet": "Not used yet",
-    "connectedLastUsed": "Connected {connected}. Last used {lastUsed}.",
-    "connectedNeverUsed": "Connected {connected}. Not used yet.",
-    "footnote": "Apps ask on their own consent page (Allow or Deny); disconnecting here ends their key.",
-    "disconnect": "Disconnect",
-    "disconnectTitle": "Disconnect {name}?",
-    "disconnectBody": "Its key stops working at once. It can ask again on the consent page.",
-    "cancel": "Cancel"
-  },
   "scopes": {
     "profileRead": "See your name, email address, username and time zone",
     "eventTypesRead": "See your event types and their booking links",
@@ -209,16 +172,13 @@
     "bookingsRead": "See your bookings and who booked them",
     "bookingsWrite": "Accept, decline and cancel bookings, ask for a new time, mark no-shows",
     "meetingsWrite": "Create, move and cancel meeting rooms for you",
-    "teamsRead": "See the bookings of teams you administer",
-    "teamsMembersRead": "See your teams, their members' names and email addresses, team event types with their hosts, and pending invitations",
-    "teamsWrite": "Create, change and delete teams, members and invitations",
-    "bookingsCreate": "Book, reschedule and reserve times on your event types and the team event types you host or administer, change locations and add guests (sends email to attendees)",
-    "eventTypesWrite": "Create, change and delete your event types and your teams' event types",
+    "teamsRead": "See the teams you manage and their bookings",
+    "teamsMembersRead": "See your teams, their members' names and email addresses, and team event types with their hosts",
+    "bookingsCreate": "Book, reschedule and reserve times on your event types and the team event types you host or manage, change locations and add guests (sends email to attendees)",
+    "eventTypesWrite": "Create, change and delete your event types and the event types of teams you manage",
     "schedulesRead": "See your schedules, out-of-office entries and booking limits",
-    "schedulesWrite": "Change your schedules, out-of-office entries and booking limits",
+    "schedulesWrite": "Change your schedules, out-of-office entries and booking limits, and the limits of teams you manage",
     "slotsRead": "See open times on event types you can book",
-    "webhooksRead": "See your webhooks and their deliveries",
-    "webhooksWrite": "Create, change, test and delete webhooks",
     "routingFormsRead": "See your routing forms and their responses",
     "workflowsRead": "See your workflows"
   },
@@ -259,11 +219,7 @@
     "calendarConnected": "Calendar connected.",
     "enterFeedUrl": "Enter the feed URL",
     "feedAdded": "Feed added.",
-    "requestUnreadable": "This request could not be read. Start again from the app.",
-    "requestExpired": "This request has expired or was answered already. Start again from the app.",
     "invalidRequest": "Invalid request.",
-    "appDisconnected": "Disconnected. The app can no longer reach your account.",
-    "appAlreadyDisconnected": "This app was disconnected already.",
     "confirmEmail": "Type your email address exactly to confirm.",
     "accountDeleted": "Your account was deleted.",
     "doesntMatch": "Doesn't match"

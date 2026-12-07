@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, type SQL } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
 import { attendee, booking, eventType } from "@/db/schema";
 import { hashToken, tokenMatches } from "@/lib/ids";
@@ -61,15 +61,19 @@ export function rejectBooking(db: Database, input: { bookingId: string; hostId: 
   );
 }
 
+export type NoShowInput = { bookingId: string; target: { attendeeId: string } | "host"; noShow: boolean; now: number };
+
 /** BKG-013: no-show marks on a booking that has started, for the host or one attendee. */
-export async function setNoShow(
-  db: Database,
-  input: { bookingId: string; hostId: string; target: { attendeeId: string } | "host"; noShow: boolean; now: number },
-): Promise<void> {
+export function setNoShow(db: Database, input: NoShowInput & { hostId: string }): Promise<void> {
+  return markNoShow(db, isHostOf(input.hostId), input);
+}
+
+/** The no-show mark on a booking within `scope` (the caller's right to it); NOT_FOUND outside it. */
+export async function markNoShow(db: Database, scope: SQL, input: NoShowInput): Promise<void> {
   const [row] = await db
     .select({ id: booking.id, startAt: booking.startAt, status: booking.status })
     .from(booking)
-    .where(and(eq(booking.id, input.bookingId), isHostOf(input.hostId)));
+    .where(and(eq(booking.id, input.bookingId), scope));
   if (!row || row.status !== "accepted") throw new BookingFailure("NOT_FOUND");
   if (row.startAt.getTime() > input.now) throw new BookingFailure("NOT_ALLOWED");
   if (input.target === "host") {

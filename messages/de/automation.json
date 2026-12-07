@@ -246,6 +246,10 @@
     "workflowSaved": "Workflow gespeichert.",
     "copyForbidden": "Sie dürfen diesen Workflow nicht kopieren.",
     "workflowCopied": "Workflow kopiert. Er ist ausgeschaltet, bis Sie ihn einschalten.",
-    "checkHeaders": "Prüfen Sie die Header und die Vorlage."
+    "checkHeaders": "Prüfen Sie die Header und die Vorlage.",
+    "saved": "Gespeichert.",
+    "adminsOnly": "Nur Administratoren der Instanz können diese Einstellungen ändern.",
+    "pickOption": "Wählen Sie eine der Optionen",
+    "scopeGone": "Das gewählte Team, die gewählte Person oder die gewählte Terminart existiert nicht mehr."
   }
 }

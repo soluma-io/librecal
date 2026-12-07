@@ -21,8 +21,10 @@ import { Spinner } from "@/components/ui/spinner";
 import { type ActionState, idle } from "@/lib/actions";
 import { useServerText } from "@/lib/i18n/server-text-client";
 import { hostCancelAction, requestRescheduleAction } from "../server/host-actions";
+import { teamAdminCancelAction } from "../server/team-actions";
 import { DeclineDialog } from "./decision-form";
 import { NoShowItems, type NoShowPerson } from "./no-show-controls";
+import { ReassignDialog } from "./reassign-dialog";
 
 type Invitee = { name: string; email: string };
 
@@ -87,11 +89,26 @@ function RescheduleDialog({
   );
 }
 
-/** Cancelling an upcoming booking, with a reason that goes to the invitee (BKG-010). */
-function CancelDialog({ bookingId, invitee, open, onOpenChange }: { bookingId: string; invitee: Invitee; open: boolean; onOpenChange: (open: boolean) => void }) {
+/**
+ * Cancelling an upcoming booking, with a reason that goes to the invitee (BKG-010). With `teamId` it goes
+ * through the team's right (an admin or its manager, TEAM-013) instead of the host's own.
+ */
+function CancelDialog({
+  bookingId,
+  teamId,
+  invitee,
+  open,
+  onOpenChange,
+}: {
+  bookingId: string;
+  teamId?: string;
+  invitee: Invitee;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const t = useTranslations("bookings.cancelDialog");
   const st = useServerText();
-  const [state, action, pending] = useActionState<ActionState, FormData>(hostCancelAction, idle);
+  const [state, action, pending] = useActionState<ActionState, FormData>(teamId ? teamAdminCancelAction : hostCancelAction, idle);
   const inputId = `reason-${bookingId}`;
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -102,6 +119,7 @@ function CancelDialog({ bookingId, invitee, open, onOpenChange }: { bookingId: s
         </AlertDialogHeader>
         <form action={action} className="flex flex-col gap-4">
           <input type="hidden" name="bookingId" value={bookingId} />
+          {teamId && <input type="hidden" name="teamId" value={teamId} />}
           <div className="flex flex-col gap-2">
             <Label htmlFor={inputId}>{t("reasonLabel", { name: invitee.name })}</Label>
             <Input id={inputId} name="reason" maxLength={500} />
@@ -125,44 +143,51 @@ function CancelDialog({ bookingId, invitee, open, onOpenChange }: { bookingId: s
 }
 
 /**
- * The booking sheet footer's ⋮: Decline a request, Reschedule, Cancel booking and, once it is
- * over, Mark no-show. Each opens today's dialog; the dialogs live beside the menu, not in it.
+ * The booking sheet footer's ⋮: Decline a request, Reschedule, Reassign, Cancel booking and, once it is
+ * over, Mark no-show. Each opens today's dialog; the dialogs live beside the menu, not in it. `teamId`:
+ * Cancel and the no-show marks go through the team's right (a team's view of every host).
  */
 export function BookingMenu({
   bookingId,
+  teamId,
   invitee,
   decline,
   reschedule,
+  reassign = false,
   cancel,
   noShow,
   onSent,
 }: {
   bookingId: string;
+  teamId?: string;
   invitee: Invitee;
   decline: boolean;
   reschedule: boolean;
+  reassign?: boolean;
   cancel: boolean;
-  noShow?: { host: { noShow: boolean }; attendees: NoShowPerson[] };
+  noShow?: { host: { noShow: boolean; name?: string }; attendees: NoShowPerson[] };
   onSent: (message: string) => void;
 }) {
   const t = useTranslations("bookings.menu");
-  const [dialog, setDialog] = useState<"decline" | "reschedule" | "cancel" | null>(null);
+  const [dialog, setDialog] = useState<"decline" | "reschedule" | "reassign" | "cancel" | null>(null);
   const close = (next: boolean) => !next && setDialog(null);
   return (
     <>
       <TopBarMenu>
         {decline && <DropdownMenuItem onSelect={() => setDialog("decline")}>{t("decline")}</DropdownMenuItem>}
         {reschedule && <DropdownMenuItem onSelect={() => setDialog("reschedule")}>{t("reschedule")}</DropdownMenuItem>}
+        {reassign && <DropdownMenuItem onSelect={() => setDialog("reassign")}>{t("reassign")}</DropdownMenuItem>}
         {cancel && (
           <DropdownMenuItem variant="destructive" onSelect={() => setDialog("cancel")}>
             {t("cancel")}
           </DropdownMenuItem>
         )}
-        {noShow && <NoShowItems bookingId={bookingId} host={noShow.host} attendees={noShow.attendees} />}
+        {noShow && <NoShowItems bookingId={bookingId} host={noShow.host} attendees={noShow.attendees} teamId={teamId} />}
       </TopBarMenu>
       {decline && <DeclineDialog bookingId={bookingId} name={invitee.name} open={dialog === "decline"} onOpenChange={close} />}
       {reschedule && <RescheduleDialog bookingId={bookingId} invitee={invitee} open={dialog === "reschedule"} onOpenChange={close} onSent={onSent} />}
-      {cancel && <CancelDialog bookingId={bookingId} invitee={invitee} open={dialog === "cancel"} onOpenChange={close} />}
+      {reassign && <ReassignDialog bookingId={bookingId} open={dialog === "reassign"} onOpenChange={close} onSent={onSent} />}
+      {cancel && <CancelDialog bookingId={bookingId} teamId={teamId} invitee={invitee} open={dialog === "cancel"} onOpenChange={close} />}
     </>
   );
 }

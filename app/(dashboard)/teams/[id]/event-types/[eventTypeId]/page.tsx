@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/page-header";
+import { headerFor, PageHeader } from "@/components/page-header";
 import { ShellView } from "@/components/shell/shell-view";
 import { getDb } from "@/db/client";
 import { EmbedSheet } from "@/features/embed/components/embed-sheet";
@@ -28,9 +28,12 @@ import {
 } from "@/features/teams/server/actions";
 import { getTeamEventType } from "@/features/teams/server/event-types";
 import { orNotFound } from "@/features/teams/server/load";
-import { getTeam, listMembers } from "@/features/teams/server/service";
+import { listMembers } from "@/features/teams/server/service";
+import { teamEditorPlace } from "@/features/schedules/components/team-schedules-tab";
+import { loadTeamPage } from "../../load";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
+import { sessionActor } from "@/features/teams/server/actor";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("teams.meta");
@@ -47,9 +50,10 @@ export default async function TeamEventTypePage({ params, searchParams }: PagePr
   const ts = await getTranslations("eventTypes.sections");
   const user = await requireUser();
   const db = getDb();
-  const team = await orNotFound(getTeam(db, user.id, id));
-  const et = await orNotFound(getTeamEventType(db, user.id, id, eventTypeId));
-  const members = (await listMembers(db, user.id, id)).map((m) => ({ userId: m.userId, name: m.name }));
+  const { team, viewer } = await orNotFound(loadTeamPage(db, sessionActor(user), id));
+  const et = await orNotFound(getTeamEventType(db, sessionActor(user), id, eventTypeId));
+  const place = await teamEditorPlace(viewer, team, "event-types");
+  const members = (await listMembers(db, sessionActor(user), id)).map((m) => ({ userId: m.userId, name: m.name }));
   const appUrl = getEnv().APP_URL;
   const teamUrl = `${appUrl}/team/${team.slug}`;
   const managed = et.schedulingType === "managed";
@@ -78,9 +82,7 @@ export default async function TeamEventTypePage({ params, searchParams }: PagePr
       >
         <PageHeader
           className="-mb-4"
-          icon="teams"
-          title={t("index.title")}
-          crumbs={[{ label: team.name, href: `/teams/${id}` }, { label: et.title }]}
+          {...headerFor(place, et.title)}
           status={<UnsavedStatus />}
           actions={
             <>

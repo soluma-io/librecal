@@ -11,9 +11,11 @@ import { enqueue } from "@/lib/jobs/enqueue";
 import { sealEmail } from "@/lib/jobs/queues";
 import { MAX_CSV_BYTES } from "../invites";
 import { TeamError } from "./access";
-import { createInviteLink, importInvitesCsv, joinByLink, revokeInviteLink } from "./invites";
+import { sessionActor } from "./actor";
+import { invitationEmail } from "./invitation-email";
+import { ALREADY_MEMBER_ROW, type CsvInviteOutcome, createInviteLink, importInvitesCsv, revokeInviteLink } from "./invites";
 
-/** TEAM-019 server actions. Authentication here; roles are checked in the services. */
+/** TEAM-019 server actions. Authentication here; who may do what is checked in the services. */
 
 const teamPath = (teamId: string) => `/teams/${teamId}`;
 
@@ -21,7 +23,6 @@ const MESSAGES: Record<TeamError["code"], string> = {
   NOT_FOUND: "This team or item no longer exists.",
   FORBIDDEN: "Your role in this team doesn't allow that.",
   SLUG_TAKEN: "This URL is already taken.",
-  LAST_OWNER: "A team needs at least one owner.",
   ALREADY_MEMBER: "You are already a member of this team.",
   INVITATION_NOT_FOUND: "This invite link is no longer valid.",
   MEMBER_NOT_FOUND: "This person is no longer a member.",
@@ -40,46 +41,46 @@ async function guard<T extends ActionState>(fn: () => Promise<T>): Promise<T | A
 }
 
 const linkSchema = z.object({
-  role: z.enum(["member", "admin"]),
   expiresInDays: z.coerce.number().int().min(1).max(30),
   maxUses: z.number().int().min(1).max(1000).nullable(),
 });
 
-export async function importInvitesCsvAction(teamId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+const UPLOAD_ERRORS: Partial<Record<TeamError["code"], NonNullable<CsvInviteOutcome["error"]>>> = {
+  FORBIDDEN: "forbidden",
+  NOT_FOUND: "gone",
+  EMAIL_NOT_VERIFIED: "notVerified",
+};
+
+/**
+ * Invites everyone in an uploaded CSV file and emails each invitation. Says what happened to each
+ * row: invited, skipped (already in the team) or an error, with its line.
+ */
+export async function importInvitesCsvAction(teamId: string, _prev: CsvInviteOutcome, formData: FormData): Promise<CsvInviteOutcome> {
   const user = await requireUser();
+  const none = { invited: [], skipped: [], errors: [] };
   const file = formData.get("file");
-  if (!(file instanceof File) || file.size === 0) return { status: "error", message: "Choose a CSV file to upload." };
-  if (file.size > MAX_CSV_BYTES) return { status: "error", message: "The file is larger than 64 KB." };
+  if (!(file instanceof File) || file.size === 0) return { status: "error", error: "noFile", ...none };
+  if (file.size > MAX_CSV_BYTES) return { status: "error", error: "tooLarge", ...none };
   const text = await file.text();
-  const state = await guard(async (): Promise<ActionState> => {
-    const { invited, failed } = await importInvitesCsv(getDb(), user.id, teamId, text, Date.now());
-    const env = getEnv();
-    const cipher = cipherFromEnv(env);
-    for (const invite of invited) {
-      const email = sealEmail(cipher, {
-        to: invite.email,
-        template: "team-invitation",
-        props: {
-          teamName: invite.teamName,
-          inviterName: invite.inviterName,
-          role: invite.role,
-          url: `${env.APP_URL}/teams`,
-          // OIDC_ONLY: invited people join through the identity provider, not an email link.
-          ...(env.OIDC_ONLY && env.oidc && { signInWith: env.oidc.name }),
-        },
-      });
-      await enqueue("emailSend", email);
-    }
-    const sent = `${invited.length} ${invited.length === 1 ? "invitation" : "invitations"} sent.`;
-    if (!failed.length) return { status: "success", message: sent };
-    const detail = failed
-      .slice(0, 5)
-      .map((f) => (f.line ? `line ${f.line}: ${f.message}` : f.message))
-      .join(" ");
-    return { status: invited.length ? "success" : "error", message: `${sent} ${failed.length} could not be sent. ${detail}` };
-  });
+  let result: Awaited<ReturnType<typeof importInvitesCsv>>;
+  try {
+    result = await importInvitesCsv(getDb(), sessionActor(user), teamId, text, Date.now());
+  } catch (error) {
+    const known = error instanceof TeamError ? UPLOAD_ERRORS[error.code] : undefined;
+    if (known) return { status: "error", error: known, ...none };
+    throw error;
+  }
+  const env = getEnv();
+  const cipher = cipherFromEnv(env);
+  for (const invite of result.invited) await enqueue("emailSend", sealEmail(cipher, invitationEmail(env, invite, invite.email)));
   revalidatePath(teamPath(teamId));
-  return state;
+  const skipped = result.failed.filter((f) => f.message === ALREADY_MEMBER_ROW && f.email);
+  return {
+    status: "done",
+    invited: result.invited.map((i) => i.email),
+    skipped: skipped.map((f) => ({ line: f.line, email: f.email ?? "", reason: f.message })),
+    errors: result.failed.filter((f) => !skipped.includes(f)).map((f) => ({ line: f.line, email: f.email, message: f.message })),
+  };
 }
 
 export async function createInviteLinkAction(teamId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -87,7 +88,7 @@ export async function createInviteLinkAction(teamId: string, _prev: ActionState,
   const parsed = parsePayload(formData, linkSchema);
   if (!parsed.ok) return parsed.state;
   const state = await guard(async (): Promise<ActionState> => {
-    await createInviteLink(getDb(), cipherFromEnv(getEnv()), user.id, teamId, parsed.data, Date.now());
+    await createInviteLink(getDb(), cipherFromEnv(getEnv()), sessionActor(user), teamId, { expiresInDays: parsed.data.expiresInDays, maxUses: parsed.data.maxUses }, Date.now());
     return { status: "success", message: "Invite link created." };
   });
   revalidatePath(teamPath(teamId));
@@ -97,17 +98,8 @@ export async function createInviteLinkAction(teamId: string, _prev: ActionState,
 export async function revokeInviteLinkAction(teamId: string, linkId: string): Promise<void> {
   const user = await requireUser();
   await guard(async () => {
-    await revokeInviteLink(getDb(), user.id, teamId, linkId);
+    await revokeInviteLink(getDb(), sessionActor(user), teamId, linkId);
     return { status: "idle" } as ActionState;
   });
   revalidatePath(teamPath(teamId));
-}
-
-export async function joinByLinkAction(token: string): Promise<ActionState & { teamId?: string }> {
-  const user = await requireUser();
-  return guard(async () => {
-    const { teamId } = await joinByLink(getDb(), { id: user.id, emailVerified: user.emailVerified }, token, Date.now());
-    revalidatePath("/teams");
-    return { status: "success", message: "You joined the team.", teamId } as ActionState & { teamId?: string };
-  });
 }

@@ -6,7 +6,11 @@ import { invalidatePublicContext } from "@/features/bookings/server/public-conte
 import { resolveBookingTarget } from "@/features/bookings/server/targets";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
-import { booker, code, form, MON, NOW, world } from "./team-fixtures";
+import { booker, code, form, MON, NOW, managedWorld } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -22,11 +26,15 @@ let etId: string;
 
 /** Collective "intro" with cy and dee; dee is busy at 09:00 through a second collective type. */
 async function setup(selective: boolean, type: "collective" | "round_robin" = "collective") {
-  teamId = await world(db);
-  etId = await createTeamEventType(db, "ada", teamId, type, form());
-  await setHosts(db, "ada", teamId, etId, { hosts: [host("cy"), host("dee")], roundRobinWindowDays: 30, allowSelectiveHosts: selective });
-  const solo = await createTeamEventType(db, "ada", teamId, "collective", form({ slug: "solo", title: "Solo" }));
-  await setHosts(db, "ada", teamId, solo, { hosts: [host("dee")], roundRobinWindowDays: 30 });
+  teamId = await managedWorld(db);
+  etId = await createTeamEventType(db, who("ada"), teamId, type, form());
+  await setHosts(db, who("ada"), teamId, etId, {
+    hosts: [host("cy"), host("dee")],
+    roundRobinWindowDays: 30,
+    allowSelectiveHosts: selective,
+  });
+  const solo = await createTeamEventType(db, who("ada"), teamId, "collective", form({ slug: "solo", title: "Solo" }));
+  await setHosts(db, who("ada"), teamId, solo, { hosts: [host("dee")], roundRobinWindowDays: 30 });
   const t = await resolveBookingTarget(db, { team: "acme", slug: "solo" });
   await createBooking(db, { host: t!.host, hosts: t!.hosts, hostsLabel: t!.displayName, eventType: t!.eventType, start: MON("09:00"), durationMin: 30, booker: booker(9), guests: [], now: NOW });
   invalidatePublicContext();
@@ -82,9 +90,9 @@ describe("selective collective hosts (TEAM-018)", () => {
   it("lets only a team admin turn the flag on", async () => {
     await setup(false);
     const input = { hosts: [host("cy"), host("dee")], roundRobinWindowDays: 30, allowSelectiveHosts: true };
-    expect(await code(setHosts(db, "cy", teamId, etId, input))).toBe("FORBIDDEN");
+    expect(await code(setHosts(db, who("cy"), teamId, etId, input))).toBe("FORBIDDEN");
     expect((await resolveBookingTarget(db, { team: "acme", slug: "intro" }))?.eventType.allowSelectiveHosts).toBe(false);
-    expect(await code(setHosts(db, "bob", teamId, etId, input))).toBe("OK");
+    expect(await code(setHosts(db, who("bob"), teamId, etId, input))).toBe("OK");
     expect((await resolveBookingTarget(db, { team: "acme", slug: "intro" }))?.eventType.allowSelectiveHosts).toBe(true);
   });
 });

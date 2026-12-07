@@ -1,14 +1,16 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiIdempotency, attendee, booking } from "@/db/schema";
-import { answerConnect, pollConnect, startConnect } from "@/features/api/server/connect";
 import { holdSlot } from "@/features/bookings/server/service";
 import { createEventType, findPublicEventType, findPublicHost } from "@/features/event-types/server/service";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
-import { listMyTeams } from "@/features/teams/server/service";
 import { resetApiRates } from "@/lib/api/auth";
 import { testDatabase } from "./helpers";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { adminActor, apiAuth, type ApiAuth, booker, form, manager, MON, NOW, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 /** Booking and rescheduling through the REST API (API-009, API-011). */
 
@@ -35,33 +37,26 @@ const { POST: create } = await import("@/app/api/v1/bookings/route");
 const { POST: reschedule } = await import("@/app/api/v1/bookings/[uid]/reschedule/route");
 const { createBookingAction } = await import("@/features/bookings/server/public-actions");
 
-async function keyFor(userId: string, scopes: string[] = ["bookings:create"]) {
-  const flow = await startConnect(db, { appName: "Test app", scopes, now: NOW });
-  expect(await answerConnect(db, { loginToken: flow.loginToken, userId, allow: true, now: NOW })).toBe(true);
-  const polled = await pollConnect(db, { pollToken: flow.pollToken, now: NOW });
-  if (polled.state !== "approved") throw new Error(polled.state);
-  return polled.key;
-}
 
 let counter = 0;
 const startIso = (hhmm: string) => new Date(MON(hhmm)).toISOString();
 const attendeeBody = (email = "grace@example.com") => ({ name: "Grace", email, timeZone: "UTC" });
 
-function post(key: string, body: unknown, idem: string | null = `k${++counter}`) {
+function post(key: ApiAuth, body: unknown, idem: string | null = `k${++counter}`) {
   return create(
     new Request("https://cal.test/api/v1/bookings", {
       method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json", ...(idem ? { "idempotency-key": idem } : {}) },
+      headers: { ...key, "content-type": "application/json", ...(idem ? { "idempotency-key": idem } : {}) },
       body: JSON.stringify(body),
     }),
   );
 }
 
-function move(key: string, uid: string, body: unknown, idem: string | null = null) {
+function move(key: ApiAuth, uid: string, body: unknown, idem: string | null = null) {
   return reschedule(
     new Request(`https://cal.test/api/v1/bookings/${uid}/reschedule`, {
       method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json", ...(idem ? { "idempotency-key": idem } : {}) },
+      headers: { ...key, "content-type": "application/json", ...(idem ? { "idempotency-key": idem } : {}) },
       body: JSON.stringify(body),
     }),
     { params: Promise.resolve({ uid }) } as never,
@@ -75,10 +70,14 @@ async function personal(slug: string, patch: Record<string, unknown> = {}) {
   return ids[slug];
 }
 
+let teamId = "";
+
 async function teamType(slug: string, hostId: string) {
-  const teamId = (await listMyTeams(db, "ada"))[0].id;
-  const et = await createTeamEventType(db, "ada", teamId, "round_robin", form({ slug, title: slug }));
-  await setHosts(db, "ada", teamId, et, { hosts: [{ userId: hostId, isFixed: false, weight: 100, priority: 2 }], roundRobinWindowDays: 30 });
+  const et = await createTeamEventType(db, who("bob"), teamId, "round_robin", form({ slug, title: slug }));
+  await setHosts(db, who("bob"), teamId, et, {
+    hosts: [{ userId: hostId, isFixed: false, weight: 100, priority: 2 }],
+    roundRobinWindowDays: 30,
+  });
   ids[slug] = et;
   return et;
 }
@@ -87,7 +86,9 @@ const bookingCount = async () => (await db.select().from(booking)).length;
 
 describe("POST /api/v1/bookings and /reschedule (API-009, API-011)", () => {
   beforeEach(async () => {
-    await world(db);
+    teamId = await world(db);
+    // bob manages the team; cy and dee are members; ada and eve are not in it.
+    await manager(db, teamId, "bob");
     resetApiRates();
     queued.jobs.length = 0;
     counter = 0;
@@ -100,7 +101,7 @@ describe("POST /api/v1/bookings and /reschedule (API-009, API-011)", () => {
   });
 
   it("books the caller's own event type, marks the source and queues one job", async () => {
-    const res = await post(await keyFor("ada"), { eventTypeId: ids.intro, start: startIso("09:00"), attendee: attendeeBody(), notes: "hi" });
+    const res = await post(await apiAuth(db, "ada", ["bookings:create"]), { eventTypeId: ids.intro, start: startIso("09:00"), attendee: attendeeBody(), notes: "hi" });
     expect(res.status).toBe(201);
     const { data } = await res.json();
     expect(data).toMatchObject({ status: "accepted", notes: "hi", attendees: [{ email: "grace@example.com" }] });
@@ -111,7 +112,7 @@ describe("POST /api/v1/bookings and /reschedule (API-009, API-011)", () => {
   });
 
   it("replays the same key and body, refuses another body and a missing header", async () => {
-    const key = await keyFor("ada");
+    const key = await apiAuth(db, "ada", ["bookings:create"]);
     const body = { eventTypeId: ids.intro, start: startIso("09:00"), attendee: attendeeBody() };
     const first = await post(key, body, "same");
     const again = await post(key, body, "same");
@@ -128,7 +129,7 @@ describe("POST /api/v1/bookings and /reschedule (API-009, API-011)", () => {
   });
 
   it("recovers when the idempotency row is gone: same booking, replayed, still one", async () => {
-    const key = await keyFor("ada");
+    const key = await apiAuth(db, "ada", ["bookings:create"]);
     const body = { eventTypeId: ids.intro, start: startIso("09:00"), attendee: attendeeBody() };
     const first = await post(key, body, "crash");
     await db.delete(apiIdempotency);
@@ -141,7 +142,7 @@ describe("POST /api/v1/bookings and /reschedule (API-009, API-011)", () => {
   });
 
   it("two keys racing for one free slot give one 201 and one 409 slot_unavailable", async () => {
-    const key = await keyFor("ada");
+    const key = await apiAuth(db, "ada", ["bookings:create"]);
     const body = (email: string) => ({ eventTypeId: ids.intro, start: startIso("09:00"), attendee: attendeeBody(email) });
     const results = await Promise.all([post(key, body("a@example.com")), post(key, body("b@example.com"))]);
     expect(results.map((r) => r.status).toSorted()).toEqual([201, 409]);
@@ -152,21 +153,25 @@ describe("POST /api/v1/bookings and /reschedule (API-009, API-011)", () => {
 
   it("needs bookings:create and stays inside the caller's own event types and teams", async () => {
     const body = { eventTypeId: ids.intro, start: startIso("09:00"), attendee: attendeeBody() };
-    expect((await post(await keyFor("ada", ["bookings:write"]), body)).status).toBe(403);
-    expect((await post(await keyFor("bob"), body)).status).toBe(404);
+    expect((await post(await apiAuth(db, "ada", ["bookings:write"]), body)).status).toBe(403);
+    expect((await post(await apiAuth(db, "bob", ["bookings:create"]), body)).status).toBe(404);
     await teamType("demo", "cy");
     await teamType("elsewhere", "dee");
     const team = (id: string, hhmm: string) => ({ eventTypeId: id, start: startIso(hhmm), attendee: attendeeBody() });
-    expect((await post(await keyFor("cy"), team(ids.demo, "09:00"))).status).toBe(201);
-    expect((await post(await keyFor("cy"), team(ids.elsewhere, "10:00"))).status).toBe(404);
-    expect((await post(await keyFor("bob"), team(ids.elsewhere, "10:00"))).status).toBe(201);
-    expect((await post(await keyFor("eve"), team(ids.demo, "11:00"))).status).toBe(404);
+    expect((await post(await apiAuth(db, "cy", ["bookings:create"]), team(ids.demo, "09:00"))).status).toBe(201);
+    expect((await post(await apiAuth(db, "cy", ["bookings:create"]), team(ids.elsewhere, "10:00"))).status).toBe(404);
+    expect((await post(await apiAuth(db, "bob", ["bookings:create"]), team(ids.elsewhere, "10:00"))).status).toBe(201);
+    expect((await post(await apiAuth(db, "eve", ["bookings:create"]), team(ids.demo, "11:00"))).status).toBe(404);
+    // A member of the team who does not host it, and an admin acting through an app, get nothing.
+    expect((await post(await apiAuth(db, "dee", ["bookings:create"]), team(ids.demo, "12:00"))).status).toBe(404);
+    await adminActor(db, "eve");
+    expect((await post(await apiAuth(db, "eve", ["bookings:create"]), team(ids.demo, "13:00"))).status).toBe(404);
   });
 
   it("books a link-only event type without a link, and refuses a blocked domain or an unoffered duration", async () => {
     await personal("private", { linkOnly: true });
     await personal("closed", { emailDomainRule: { mode: "block", domains: ["evil.com"] } });
-    const key = await keyFor("ada");
+    const key = await apiAuth(db, "ada", ["bookings:create"]);
     expect((await post(key, { eventTypeId: ids.private, start: startIso("09:00"), attendee: attendeeBody() })).status).toBe(201);
     const blocked = await post(key, { eventTypeId: ids.closed, start: startIso("10:00"), attendee: attendeeBody("x@evil.com") });
     expect(blocked.status).toBe(400);
@@ -177,7 +182,7 @@ describe("POST /api/v1/bookings and /reschedule (API-009, API-011)", () => {
   });
 
   it("limits bookings per attendee email and per guest address to ten an hour", async () => {
-    const key = await keyFor("ada");
+    const key = await apiAuth(db, "ada", ["bookings:create"]);
     const slot = (n: number) => startIso(`${String(9 + Math.floor(n / 2)).padStart(2, "0")}:${n % 2 ? "30" : "00"}`);
     for (let n = 0; n < 10; n++) expect((await post(key, { eventTypeId: ids.intro, start: slot(n), attendee: attendeeBody() })).status).toBe(201);
     const limited = await post(key, { eventTypeId: ids.intro, start: slot(10), attendee: attendeeBody() });
@@ -195,7 +200,7 @@ describe("POST /api/v1/bookings and /reschedule (API-009, API-011)", () => {
     const host = (await findPublicHost(db, "ada"))!;
     const eventType = (await findPublicEventType(db, host.id, "intro"))!;
     await holdSlot(db, { host, eventType, start: MON("09:00"), durationMin: 30, token: "hold-token-hold-token-1", now: NOW });
-    const key = await keyFor("ada");
+    const key = await apiAuth(db, "ada", ["bookings:create"]);
     const body = { eventTypeId: ids.intro, start: startIso("09:00"), attendee: attendeeBody() };
     const blocked = await post(key, body);
     expect(blocked.status).toBe(409);
@@ -205,10 +210,10 @@ describe("POST /api/v1/bookings and /reschedule (API-009, API-011)", () => {
 
   it("the host moves a booking two hours later: old one cancelled by the host, attendee kept, strangers get 404", async () => {
     await personal("tight", { cancelCutoffMinutes: 10_000 });
-    const key = await keyFor("ada");
+    const key = await apiAuth(db, "ada", ["bookings:create"]);
     const made = await post(key, { eventTypeId: ids.tight, start: startIso("09:00"), attendee: attendeeBody(), guests: ["g@example.com"], notes: "keep" });
     const { uid } = (await made.json()).data;
-    expect((await move(await keyFor("bob"), uid, { start: startIso("11:00") })).status).toBe(404);
+    expect((await move(await apiAuth(db, "bob", ["bookings:create"]), uid, { start: startIso("11:00") })).status).toBe(404);
 
     const res = await move(key, uid, { start: startIso("11:00"), reason: "conflict" });
     expect(res.status).toBe(201);
@@ -226,7 +231,7 @@ describe("POST /api/v1/bookings and /reschedule (API-009, API-011)", () => {
   });
 
   it("the same key and body on two bookings moves both", async () => {
-    const key = await keyFor("ada");
+    const key = await apiAuth(db, "ada", ["bookings:create"]);
     const a = (await (await post(key, { eventTypeId: ids.intro, start: startIso("09:00"), attendee: attendeeBody("a@example.com") })).json()).data.uid;
     const b = (await (await post(key, { eventTypeId: ids.intro, start: startIso("10:00"), attendee: attendeeBody("b@example.com") })).json()).data.uid;
     const first = await move(key, a, { start: startIso("13:00") }, "same");

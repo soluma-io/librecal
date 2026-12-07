@@ -3,6 +3,7 @@ import type { DbOrTx } from "@/db/client";
 import { booking, eventType, routingFormResponse } from "@/db/schema";
 import type { RoutingAction, RoutingAnswers } from "@/db/schema/routing";
 import { referencedEventTypeIds, trendBuckets, trendWindow } from "../overview";
+import type { TeamActor } from "@/features/teams/server/actor";
 import { type FormListItem, listForms } from "./service";
 
 /**
@@ -79,8 +80,8 @@ async function latestResponses(db: DbOrTx, formIds: string[]): Promise<LatestRes
   return rows.map((r) => ({ ...r, bookedEventTitle: titleOf.get(r.id) ?? null }));
 }
 
-export async function loadRoutingOverview(db: DbOrTx, userId: string, now: number): Promise<RoutingOverview> {
-  const forms = await listForms(db, userId);
+export async function loadRoutingOverview(db: DbOrTx, viewer: TeamActor, now: number): Promise<RoutingOverview> {
+  const forms = await listForms(db, viewer);
   if (forms.length === 0) return { forms, titles: {}, trend: {}, latest: [] };
   const formIds = forms.map((f) => f.id);
   const [titles, trend, latest] = await Promise.all([

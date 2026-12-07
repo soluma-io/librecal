@@ -9,7 +9,11 @@ import { attributeInputSchema } from "@/features/attributes/schemas";
 import { listAttributes, saveAttribute, setMemberAttributes } from "@/features/attributes/server/service";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
-import { code, form, world } from "./team-fixtures";
+import { code, form, managedWorld } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -86,9 +90,12 @@ async function book(responseId: string, organizer: string, status: "accepted" | 
 }
 
 beforeEach(async () => {
-  teamId = await world(db);
-  rr = await createTeamEventType(db, "ada", teamId, "round_robin", form({ slug: "rr", title: "Round robin" }));
-  await setHosts(db, "ada", teamId, rr, { hosts: [host("bob"), host("cy"), host("dee")], roundRobinWindowDays: 30 });
+  teamId = await managedWorld(db);
+  rr = await createTeamEventType(db, who("ada"), teamId, "round_robin", form({ slug: "rr", title: "Round robin" }));
+  await setHosts(db, who("ada"), teamId, rr, {
+    hosts: [host("bob"), host("cy"), host("dee")],
+    roundRobinWindowDays: 30,
+  });
   await putForm("f1", "ada", teamId, [rule("r1", "EMEA"), rule("r2", "APAC")]);
   const a = await respond({ form: "f1", rule: "r1", hosts: ["bob", "cy"] });
   const b = await respond({ form: "f1", rule: "r1", hosts: ["bob", "cy"] });
@@ -153,13 +160,28 @@ describe("previewRouting", () => {
   const answers = { region: "EMEA" };
 
   it("returns the route's outcome and stores nothing", async () => {
-    const regionId = await saveAttribute(db, "ada", teamId, null, attributeInputSchema.parse({ name: "Region", slug: "region", type: "multi_select", options: [{ value: "EMEA" }, { value: "APAC" }] }));
-    const emea = (await listAttributes(db, "ada", teamId)).find((a) => a.id === regionId)!.options.find((o) => o.value === "EMEA")!.id;
-    await setMemberAttributes(db, "ada", teamId, "bob", [{ attributeId: regionId, optionId: emea, value: null, weight: null }]);
+    const regionId = await saveAttribute(
+      db,
+      who("ada"),
+      teamId,
+      null,
+      attributeInputSchema.parse({
+        name: "Region",
+        slug: "region",
+        type: "multi_select",
+        options: [{ value: "EMEA" }, { value: "APAC" }],
+      }),
+    );
+    const emea = (await listAttributes(db, who("ada"), teamId))
+      .find((a) => a.id === regionId)!
+      .options.find((o) => o.value === "EMEA")!.id;
+    await setMemberAttributes(db, who("ada"), teamId, "bob", [
+      { attributeId: regionId, optionId: emea, value: null, weight: null },
+    ]);
     const filter = { match: "all" as const, conditions: [{ attributeId: regionId, operator: "in" as const, value: { kind: "field" as const, fieldKey: "region" } }] };
     await putForm("hf", "ada", teamId, [{ ...rule("h1", "EMEA"), hostFilter: { filter, fallback: null, weightAttributeId: null } }]);
     const before = await db.select({ n: count() }).from(routingFormResponse);
-    const out = await previewRouting(db, "bob", "hf", answers);
+    const out = await previewRouting(db, who("bob"), "hf", answers);
     expect(out.matchedRuleId).toBe("h1");
     expect(out.action).toEqual({ kind: "event_type", eventTypeId: rr });
     expect(out.trace).toEqual([{ ruleId: "h1", matched: true }]);
@@ -170,21 +192,21 @@ describe("previewRouting", () => {
   });
 
   it("has no hosts for a route without a host filter, and the fallback for no match", async () => {
-    expect((await previewRouting(db, "ada", "f1", answers)).hosts).toBeNull();
-    const miss = await previewRouting(db, "ada", "f1", { region: "AMER" });
+    expect((await previewRouting(db, who("ada"), "f1", answers)).hosts).toBeNull();
+    const miss = await previewRouting(db, who("ada"), "f1", { region: "AMER" });
     expect(miss.matchedRuleId).toBeNull();
     expect(miss.action.kind).toBe("message");
   });
 
   it("reports invalid answers", async () => {
-    expect(await code(previewRouting(db, "ada", "f1", { region: "MARS" }))).toBe("INVALID_ANSWERS");
+    expect(await code(previewRouting(db, who("ada"), "f1", { region: "MARS" }))).toBe("INVALID_ANSWERS");
   });
 
   it("refuses non-admins, outsiders and other users' personal forms", async () => {
-    expect(await code(previewRouting(db, "cy", "f1", answers))).toBe("FORBIDDEN");
-    expect(await code(previewRouting(db, "eve", "f1", answers))).toBe("NOT_FOUND");
+    expect(await code(previewRouting(db, who("cy"), "f1", answers))).toBe("FORBIDDEN");
+    expect(await code(previewRouting(db, who("eve"), "f1", answers))).toBe("NOT_FOUND");
     await putForm("mine", "bob", null, []);
-    expect(await code(previewRouting(db, "ada", "mine", answers))).toBe("NOT_FOUND");
+    expect(await code(previewRouting(db, who("ada"), "mine", answers))).toBe("NOT_FOUND");
   });
 });
 

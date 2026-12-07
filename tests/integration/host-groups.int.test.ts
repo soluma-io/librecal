@@ -8,7 +8,11 @@ import { resolveBookingTarget } from "@/features/bookings/server/targets";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { removeMember } from "@/features/teams/server/removal";
 import { testDatabase } from "./helpers";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { booker, form, MON, NOW, adminWorld } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them ("ada" is a server admin). */
+const who = (id: string): TeamActor => ({ id, role: id === "ada" ? "admin" : "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -21,9 +25,14 @@ let etId: string;
 
 /** Hosts per group, e.g. `{ ae: ["ada"], se: ["cy", "dee"] }`; groups are positioned in key order. */
 async function setup(groups: Record<string, string[]>, patch: Record<string, unknown> = {}) {
-  teamId = await world(db);
-  etId = await createTeamEventType(db, "ada", teamId, "round_robin", form(patch));
-  await setHosts(db, "ada", teamId, etId, { hosts: Object.values(groups).flat().map((u) => host(u)), roundRobinWindowDays: 30 });
+  teamId = await adminWorld(db);
+  etId = await createTeamEventType(db, who("ada"), teamId, "round_robin", form(patch));
+  await setHosts(db, who("ada"), teamId, etId, {
+    hosts: Object.values(groups)
+      .flat()
+      .map((u) => host(u)),
+    roundRobinWindowDays: 30,
+  });
   await placeGroups(groups);
 }
 
@@ -87,7 +96,11 @@ describe("round-robin host groups (TEAM-014)", () => {
     const { booking: b } = await book(MON("09:00"));
     const from = b.organizerId;
     const before = await activeHosts(b.id);
-    const { toUserId } = await reassignBooking(db, { actorId: "ada", bookingId: b.id, now: NOW }, { onReassigned: async () => {} });
+    const { toUserId } = await reassignBooking(
+      db,
+      { actorId: who("ada"), bookingId: b.id, now: NOW },
+      { onReassigned: async () => {} },
+    );
     expect(toUserId).toBe(from === "ada" ? "bob" : "ada");
     const after = await activeHosts(b.id);
     expect(after.filter((u) => u === "cy" || u === "dee")).toEqual(before.filter((u) => u === "cy" || u === "dee"));
@@ -130,7 +143,11 @@ describe("round-robin host groups (TEAM-014)", () => {
       const { booking: b } = await book(MON("09:00"));
       const leaving = (await activeHosts(b.id)).find((u) => u === "cy" || u === "dee")!;
       const stays = leaving === "cy" ? "dee" : "cy";
-      await removeMember(db, { actorId: "ada", teamId, userId: leaving, futureBookings: "reassign", now: NOW }, noHooks);
+      await removeMember(
+        db,
+        { actorId: who("ada"), teamId, userId: leaving, futureBookings: "reassign", now: NOW },
+        noHooks,
+      );
       const [row] = await db.select().from(booking).where(eq(booking.id, b.id));
       expect(row.organizerId).toBe("ada");
       expect(row.status).toBe("accepted");
@@ -140,7 +157,11 @@ describe("round-robin host groups (TEAM-014)", () => {
     it("drops them when nobody in the group is free; the meeting stays with the organizer", async () => {
       await setup({ ae: ["ada"], se: ["cy"] });
       const { booking: b } = await book(MON("09:00"));
-      await removeMember(db, { actorId: "ada", teamId, userId: "cy", futureBookings: "reassign", now: NOW }, noHooks);
+      await removeMember(
+        db,
+        { actorId: who("ada"), teamId, userId: "cy", futureBookings: "reassign", now: NOW },
+        noHooks,
+      );
       const [row] = await db.select().from(booking).where(eq(booking.id, b.id));
       expect(row.status).toBe("accepted");
       expect(row.organizerId).toBe("ada");

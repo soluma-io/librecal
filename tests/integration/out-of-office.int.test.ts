@@ -10,7 +10,11 @@ import { activeOooFor, createOoo, deleteOoo, forwardCandidates, listOoo, OooErro
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { removeMember } from "@/features/teams/server/removal";
 import { testDatabase } from "./helpers";
-import { booker, code, form, MON, NOW, person, world } from "./team-fixtures";
+import { booker, code, form, MON, NOW, person, adminWorld } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them ("ada" is a server admin). */
+const who = (id: string): TeamActor => ({ id, role: id === "ada" ? "admin" : "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -36,7 +40,7 @@ async function bookTeam(slug: string, start: number, n = 1) {
 
 let teamId: string;
 beforeEach(async () => {
-  teamId = await world(db);
+  teamId = await adminWorld(db);
 });
 
 describe("out of office blocks slots (AVL-009)", () => {
@@ -53,8 +57,17 @@ describe("out of office blocks slots (AVL-009)", () => {
   });
 
   it("round robin skips the away host: every booking in the window goes to the other", async () => {
-    const et = await createTeamEventType(db, "ada", teamId, "round_robin", form());
-    await setHosts(db, "ada", teamId, et, pool([["cy", 4], ["dee", 2]]));
+    const et = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
+    await setHosts(
+      db,
+      who("ada"),
+      teamId,
+      et,
+      pool([
+        ["cy", 4],
+        ["dee", 2],
+      ]),
+    );
     await createOoo(db, "cy", "cy", ooo());
     const slots = await teamSlots("intro");
     expect(slots.length).toBeGreaterThan(0);
@@ -65,8 +78,14 @@ describe("out of office blocks slots (AVL-009)", () => {
   });
 
   it("a collective event type has no slots while one host is away", async () => {
-    const et = await createTeamEventType(db, "ada", teamId, "collective", form({ slug: "all" }));
-    await setHosts(db, "ada", teamId, et, { hosts: [{ userId: "cy", isFixed: true, weight: 100, priority: 2 }, { userId: "dee", isFixed: true, weight: 100, priority: 2 }], roundRobinWindowDays: 30 });
+    const et = await createTeamEventType(db, who("ada"), teamId, "collective", form({ slug: "all" }));
+    await setHosts(db, who("ada"), teamId, et, {
+      hosts: [
+        { userId: "cy", isFixed: true, weight: 100, priority: 2 },
+        { userId: "dee", isFixed: true, weight: 100, priority: 2 },
+      ],
+      roundRobinWindowDays: 30,
+    });
     expect((await teamSlots("all")).length).toBeGreaterThan(0);
     await createOoo(db, "cy", "cy", ooo());
     expect(await teamSlots("all")).toEqual([]);
@@ -84,12 +103,26 @@ describe("out of office blocks slots (AVL-009)", () => {
   });
 
   it("member removal with reassign never hands a booking to an away host", async () => {
-    const et = await createTeamEventType(db, "ada", teamId, "round_robin", form());
-    await setHosts(db, "ada", teamId, et, pool([["cy", 4], ["dee", 3], ["ada", 2]]));
+    const et = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
+    await setHosts(
+      db,
+      who("ada"),
+      teamId,
+      et,
+      pool([
+        ["cy", 4],
+        ["dee", 3],
+        ["ada", 2],
+      ]),
+    );
     await createOoo(db, "dee", "dee", ooo());
     const created = await bookTeam("intro", MON("10:00"));
     expect(created.booking.organizerId).toBe("cy");
-    const result = await removeMember(db, { actorId: "ada", teamId, userId: "cy", futureBookings: "reassign", now: NOW }, noHooks);
+    const result = await removeMember(
+      db,
+      { actorId: who("ada"), teamId, userId: "cy", futureBookings: "reassign", now: NOW },
+      noHooks,
+    );
     expect(result).toEqual({ cancelled: 0, reassigned: 1 });
     expect((await db.select().from(booking).where(eq(booking.id, created.booking.id)))[0].organizerId).toBe("ada");
   });

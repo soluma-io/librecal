@@ -1,5 +1,5 @@
-# LibreCal. To run the published image instead of building, set OPENCALENDAR_IMAGE=ghcr.io/soluma-io/librecal:0.10
-# (the current minor: it follows patch releases; pin a full version such as 0.10.0 to choose upgrades yourself).
+# LibreCal. To run the published image instead of building, set OPENCALENDAR_IMAGE=ghcr.io/soluma-io/librecal:0.11
+# (the current minor: it follows patch releases; pin a full version such as 0.11.0 to choose upgrades yourself).
 # Production-style stack: `cp .env.example .env`, fill in the secrets (incl. POSTGRES_PASSWORD),
 # then `docker compose up -d`. Add `--profile dev` to also start Mailpit (email at :8025).
 #

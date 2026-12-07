@@ -7,7 +7,11 @@ import { resolveBookingTarget } from "@/features/bookings/server/targets";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { newId } from "@/lib/ids";
 import { testDatabase } from "./helpers";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { booker, form, MON, NOW, managedWorld } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -16,9 +20,9 @@ const host = (userId: string) => ({ userId, isFixed: false, weight: 100, priorit
 let etId: string;
 
 async function setup(hosts: string[], maxLead: number | null) {
-  const teamId = await world(db);
-  etId = await createTeamEventType(db, "ada", teamId, "round_robin", form());
-  await setHosts(db, "ada", teamId, etId, { hosts: hosts.map(host), roundRobinWindowDays: 30 });
+  const teamId = await managedWorld(db);
+  etId = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
+  await setHosts(db, who("ada"), teamId, etId, { hosts: hosts.map(host), roundRobinWindowDays: 30 });
   await db.update(eventType).set({ roundRobinMaxLead: maxLead }).where(eq(eventType.id, etId));
   invalidatePublicContext();
 }

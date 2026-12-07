@@ -7,7 +7,11 @@ import { resolveScope } from "@/features/insights/server/scope";
 import { createEventType } from "@/features/event-types/server/service";
 import { createTeamEventType, setManaged } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
-import { code, form, NOW, world } from "./team-fixtures";
+import { code, form, NOW, managedWorld } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -67,10 +71,16 @@ async function put(s: Seed): Promise<string> {
 }
 
 beforeEach(async () => {
-  teamId = await world(db);
-  rr = await createTeamEventType(db, "ada", teamId, "round_robin", form({ slug: "rr", title: "Round robin" }));
-  const managed = await createTeamEventType(db, "ada", teamId, "managed", form({ slug: "managed", title: "Managed" }));
-  await setManaged(db, "ada", teamId, managed, { lockedFields: [], assignees: ["cy"], now: NOW });
+  teamId = await managedWorld(db);
+  rr = await createTeamEventType(db, who("ada"), teamId, "round_robin", form({ slug: "rr", title: "Round robin" }));
+  const managed = await createTeamEventType(
+    db,
+    who("ada"),
+    teamId,
+    "managed",
+    form({ slug: "managed", title: "Managed" }),
+  );
+  await setManaged(db, who("ada"), teamId, managed, { lockedFields: [], assignees: ["cy"], now: NOW });
   const [copy] = await db.select({ id: eventType.id }).from(eventType).where(eq(eventType.parentId, managed));
   managedCopy = copy.id;
   own = await createEventType(db, "cy", form({ title: "Own", slug: "own" }));
@@ -100,16 +110,16 @@ describe("scope (INS-002)", () => {
   const filter = (patch: Record<string, unknown>) => insightsFilterSchema.parse({ from: "2026-10-05", to: "2026-10-11", ...patch });
 
   it("gives everyone their own scope without a team", async () => {
-    expect(await resolveScope(db, "cy", filter({}))).toEqual({ kind: "self", userId: "cy" });
+    expect(await resolveScope(db, who("cy"), filter({}))).toEqual({ kind: "self", userId: "cy" });
   });
   it("lets owners and admins into team scope, refuses members and hides the team from outsiders", async () => {
-    expect(await resolveScope(db, "bob", filter({ teamId }))).toEqual({ kind: "team", teamId, memberId: null });
-    expect(await code(resolveScope(db, "ada", filter({ teamId, memberId: "cy" })))).toBe("OK");
-    expect(await code(resolveScope(db, "cy", filter({ teamId })))).toBe("FORBIDDEN");
-    expect(await code(resolveScope(db, "eve", filter({ teamId })))).toBe("NOT_FOUND");
+    expect(await resolveScope(db, who("bob"), filter({ teamId }))).toEqual({ kind: "team", teamId, memberId: null });
+    expect(await code(resolveScope(db, who("ada"), filter({ teamId, memberId: "cy" })))).toBe("OK");
+    expect(await code(resolveScope(db, who("cy"), filter({ teamId })))).toBe("FORBIDDEN");
+    expect(await code(resolveScope(db, who("eve"), filter({ teamId })))).toBe("NOT_FOUND");
   });
   it("rejects a member filter that is not on the team", async () => {
-    expect(await code(resolveScope(db, "bob", filter({ teamId, memberId: "eve" })))).toBe("MEMBER_NOT_FOUND");
+    expect(await code(resolveScope(db, who("bob"), filter({ teamId, memberId: "eve" })))).toBe("MEMBER_NOT_FOUND");
   });
   it("validates the dates", () => {
     expect(insightsFilterSchema.safeParse({ from: "2026-10-11", to: "2026-10-05" }).success).toBe(false);

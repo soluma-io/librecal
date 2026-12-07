@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { booking } from "@/db/schema";
-import { answerConnect, pollConnect, startConnect } from "@/features/api/server/connect";
+import { booking, membership } from "@/db/schema";
 import { apiBookingTarget } from "@/features/api/server/booking-create";
 import { BookingFailure } from "@/features/bookings/server/core";
 import { createBooking } from "@/features/bookings/server/create";
@@ -9,10 +8,14 @@ import { hostCreateBooking } from "@/features/bookings/server/host-booking";
 import { createEventType } from "@/features/event-types/server/service";
 import { saveUserLimits } from "@/features/settings/server/service";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
-import { listMyTeams } from "@/features/teams/server/service";
 import { resetApiRates } from "@/lib/api/auth";
 import { testDatabase } from "./helpers";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { adminActor, apiAuth, type ApiAuth, booker, form, manager, MON, NOW, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+const ADMINS = new Set(["ada"]);
+/** The person acting, as a signed-in session would carry them (the server admins among them as admins). */
+const who = (id: string): TeamActor => ({ id, role: ADMINS.has(id) ? "admin" : "user" });
 
 /** A host books any time, outside their availability (BKG-017). */
 
@@ -34,20 +37,13 @@ const { POST: create } = await import("@/app/api/v1/bookings/route");
 const SAT = (hhmm: string) => Date.parse(`2026-10-10T${hhmm}:00Z`);
 const deps = { cipher: { encrypt: (s: string) => s, decrypt: (s: string) => s } as never, enqueue: (async () => "job") as never, now: NOW };
 
-async function keyFor(userId: string) {
-  const flow = await startConnect(db, { appName: "Test app", scopes: ["bookings:create"], now: NOW });
-  expect(await answerConnect(db, { loginToken: flow.loginToken, userId, allow: true, now: NOW })).toBe(true);
-  const polled = await pollConnect(db, { pollToken: flow.pollToken, now: NOW });
-  if (polled.state !== "approved") throw new Error(polled.state);
-  return polled.key;
-}
 
 let counter = 0;
-function post(key: string, body: unknown) {
+function post(key: ApiAuth, body: unknown) {
   return create(
     new Request("https://cal.test/api/v1/bookings", {
       method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json", "idempotency-key": `k${++counter}` },
+      headers: { ...key, "content-type": "application/json", "idempotency-key": `k${++counter}` },
       body: JSON.stringify(body),
     }),
   );
@@ -59,7 +55,8 @@ const ids: Record<string, string> = {};
 
 /** Books through the service as `actor`, the way the API does for a personal or team type. */
 async function bookAs(actorId: string, eventTypeId: string, start: number, anyTime: boolean, email = "grace@example.com") {
-  const target = (await apiBookingTarget(db, "ada", eventTypeId))!;
+  // ada's own event types, or the team's (looked up as bob, who is in the team).
+  const target = ((await apiBookingTarget(db, { id: "ada", role: "admin" }, eventTypeId)) ?? (await apiBookingTarget(db, { id: "bob", role: "user" }, eventTypeId)))!;
   return createBooking(db, {
     host: target.host,
     eventType: target.eventType,
@@ -69,7 +66,7 @@ async function bookAs(actorId: string, eventTypeId: string, start: number, anyTi
     guests: [],
     now: NOW,
     actor: { userId: actorId },
-    ...(anyTime && { anyTime: { actorId } }),
+    ...(anyTime && { anyTime: { actor: who(actorId) } }),
     ...(target.hosts && { hosts: target.hosts, hostsLabel: target.displayName }),
   });
 }
@@ -85,8 +82,11 @@ const failure = async (p: Promise<unknown>) => {
 };
 
 describe("host books any time (BKG-017)", () => {
+  let teamId = "";
   beforeEach(async () => {
-    await world(db);
+    teamId = await world(db); // ada is a server admin outside the team, bob its manager
+    await adminActor(db, "ada");
+    await manager(db, teamId, "bob");
     resetApiRates();
     counter = 0;
     vi.useFakeTimers({ toFake: ["Date"], now: NOW });
@@ -126,35 +126,41 @@ describe("host books any time (BKG-017)", () => {
     expect(await failure(bookAs("ada", ids.capped, MON("10:00"), true, "x@example.com"))).toBe("OK");
   });
 
-  it("only the owner, a host or a team admin may use anyTime", async () => {
+  it("only the owner, a host, a team manager or an admin may use anyTime", async () => {
     expect(await failure(bookAs("bob", ids.intro, SAT("21:00"), true))).toBe("NOT_FOUND");
     expect(await db.select().from(booking)).toHaveLength(0);
 
-    const teamId = (await listMyTeams(db, "ada"))[0].id;
-    const et = await createTeamEventType(db, "ada", teamId, "round_robin", form({ slug: "demo", title: "demo" }));
-    await setHosts(db, "ada", teamId, et, { hosts: [{ userId: "cy", isFixed: false, weight: 100, priority: 2 }], roundRobinWindowDays: 30 });
+    const et = await createTeamEventType(db, who("bob"), teamId, "round_robin", form({ slug: "demo", title: "demo" }));
+    await setHosts(db, who("bob"), teamId, et, {
+      hosts: [{ userId: "cy", isFixed: false, weight: 100, priority: 2 }],
+      roundRobinWindowDays: 30,
+    });
     expect(await failure(bookAs("dee", et, SAT("21:00"), true))).toBe("NOT_FOUND"); // a member who is not a host
     expect(await failure(bookAs("eve", et, SAT("21:00"), true))).toBe("NOT_FOUND");
     expect(await failure(bookAs("cy", et, SAT("21:00"), true))).toBe("OK"); // a host
-    expect(await failure(bookAs("bob", et, SAT("22:00"), true, "z@example.com"))).toBe("OK"); // an admin
+    expect(await failure(bookAs("bob", et, SAT("22:00"), true, "z@example.com"))).toBe("OK"); // the team's manager
+    expect(await failure(bookAs("ada", et, SAT("23:00"), true, "y@example.com"))).toBe("OK"); // an admin outside the team
+    // Having created a team event type grants nothing once the person no longer manages the team.
+    await db.update(membership).set({ isManager: false }).where(eq(membership.userId, "bob"));
+    expect(await failure(bookAs("bob", et, SAT("20:00"), true, "w@example.com"))).toBe("NOT_FOUND");
   });
 
   it("without an actor anyTime is refused", async () => {
-    const target = (await apiBookingTarget(db, "ada", ids.intro))!;
+    const target = (await apiBookingTarget(db, { id: "ada", role: "user" }, ids.intro))!;
     const input = { host: target.host, eventType: target.eventType, start: SAT("21:00"), durationMin: 30, booker: booker(), guests: [], now: NOW };
-    expect(await failure(createBooking(db, { ...input, anyTime: { actorId: "" } }))).toBe("NOT_FOUND");
+    expect(await failure(createBooking(db, { ...input, anyTime: { actor: who("") } }))).toBe("NOT_FOUND");
   });
 
   it("through the API, ada's key books outside hours with anyTime, and a non-host's key gets 404", async () => {
     const body = { eventTypeId: ids.intro, start: iso(SAT("21:00")), attendee: attendee() };
-    const refused = await post(await keyFor("ada"), body);
+    const refused = await post(await apiAuth(db, "ada", ["bookings:create"]), body);
     expect(refused.status).toBe(409);
     expect((await refused.json()).error.code).toBe("slot_unavailable");
-    const ok = await post(await keyFor("ada"), { ...body, anyTime: true });
+    const ok = await post(await apiAuth(db, "ada", ["bookings:create"]), { ...body, anyTime: true });
     expect(ok.status).toBe(201);
     const [row] = await db.select().from(booking).where(eq(booking.source, "api"));
     expect(row.startAt.getTime()).toBe(SAT("21:00"));
-    const notHost = await post(await keyFor("bob"), { ...body, start: iso(SAT("22:00")), anyTime: true });
+    const notHost = await post(await apiAuth(db, "bob", ["bookings:create"]), { ...body, start: iso(SAT("22:00")), anyTime: true });
     expect(notHost.status).toBe(404);
     expect(await db.select().from(booking)).toHaveLength(1);
   });

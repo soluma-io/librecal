@@ -8,6 +8,7 @@ import { bookingsOverTime, busiest, byEventType, byMember, cancellationReasons, 
 import { routingByHost, routingByRoute, routingFunnel } from "@/features/insights/server/routing";
 import { resolveScope } from "@/features/insights/server/scope";
 import { TeamError } from "@/features/teams/server/access";
+import { sessionActor } from "@/features/teams/server/actor";
 import { requireUser } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/insights/[ki
   const filter = parsed.data;
   const db = getDb();
   try {
-    const scope = await resolveScope(db, actor.id, filter);
+    const scope = await resolveScope(db, sessionActor(actor), filter);
     const [row] = await db.select({ tz: userTable.timeZone }).from(userTable).where(eq(userTable.id, actor.id));
     const range = { ...rangeOf(filter.from, filter.to, row?.tz ?? "UTC"), now: Date.now() };
     const rows = await tableFor(kind as InsightsKind, db, scope, range, filter.eventTypeId, filter.formId, bucketFor(dayCount(filter.from, filter.to)));

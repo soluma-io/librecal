@@ -100,8 +100,8 @@ describe("sign-up (AUTH-001, AUTH-005)", () => {
     const { auth, sent } = testAuth(db, { signupMode: "invite_only" });
     await signUp(auth, "admin@example.com");
     await db.insert(team).values({ id: "t1", name: "Acme", slug: "acme" });
-    await db.insert(teamInvitation).values({ id: "i1", teamId: "t1", email: "invited@example.com", role: "member", expiresAt: new Date(Date.now() + 86_400_000) });
-    await db.insert(teamInvitation).values({ id: "i2", teamId: "t1", email: "expired@example.com", role: "member", expiresAt: new Date(Date.now() - 1000) });
+    await db.insert(teamInvitation).values({ id: "i1", teamId: "t1", email: "invited@example.com", expiresAt: new Date(Date.now() + 86_400_000) });
+    await db.insert(teamInvitation).values({ id: "i2", teamId: "t1", email: "expired@example.com", expiresAt: new Date(Date.now() - 1000) });
     // Password sign-up answers the same for invited and uninvited addresses (no probe).
     expect((await signUp(auth, "invited@example.com", "203.0.113.14")).status).toBe(403);
     expect(await db.select().from(user).where(eq(user.email, "invited@example.com"))).toHaveLength(0);

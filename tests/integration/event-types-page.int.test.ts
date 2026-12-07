@@ -5,7 +5,11 @@ import { countWeekBookings, listMyTeamEventTypes } from "@/features/event-types/
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { createTeam } from "@/features/teams/server/service";
 import { testDatabase } from "./helpers";
-import { form, world } from "./team-fixtures";
+import { form, managedWorld, manager } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -20,7 +24,7 @@ let demoId = "";
 let roundRobinId = "";
 
 beforeAll(async () => {
-  teamId = await world(db); // ada owner, bob admin, cy + dee members, eve outsider
+  teamId = await managedWorld(db); // ada and bob manage, cy + dee members, eve outsider
   introId = await createEventType(db, "ada", form({ title: "Intro", slug: "intro" }));
   demoId = await createEventType(db, "ada", form({ title: "Demo", slug: "demo" }));
 
@@ -45,12 +49,12 @@ beforeAll(async () => {
 
   roundRobinId = await createTeamEventType(
     db,
-    "ada",
+    who("ada"),
     teamId,
     "round_robin",
     form({ title: "Discovery", slug: "discovery" }),
   );
-  await setHosts(db, "ada", teamId, roundRobinId, {
+  await setHosts(db, who("ada"), teamId, roundRobinId, {
     hosts: [
       { userId: "ada", isFixed: false, weight: 100, priority: 2 },
       { userId: "cy", isFixed: false, weight: 100, priority: 2 },
@@ -59,13 +63,14 @@ beforeAll(async () => {
   });
   await createTeamEventType(
     db,
-    "ada",
+    who("ada"),
     teamId,
     "collective",
     form({ title: "Review", slug: "review", durationMinutes: 45 }),
   );
   const other = await createTeam(db, "eve", { name: "Zeta", slug: "zeta", logoUrl: null, brandColor: null });
-  await createTeamEventType(db, "eve", other, "collective", form({ title: "Secret", slug: "secret" }));
+  await manager(db, other, "eve");
+  await createTeamEventType(db, who("eve"), other, "collective", form({ title: "Secret", slug: "secret" }));
 });
 
 describe("countWeekBookings", () => {
@@ -90,9 +95,9 @@ describe("countWeekBookings", () => {
 });
 
 describe("listMyTeamEventTypes", () => {
-  it("lists the event types of the user's teams with hosts and edit rights", async () => {
-    const list = await listMyTeamEventTypes(db, "cy");
-    expect(list.map((t) => t.title)).toEqual(["Discovery", "Review"]);
+  it("lists a member the team event types they host, read only", async () => {
+    const list = await listMyTeamEventTypes(db, who("cy"));
+    expect(list.map((t) => t.title)).toEqual(["Discovery"]);
     expect(list[0]).toMatchObject({
       id: roundRobinId,
       teamId,
@@ -102,17 +107,19 @@ describe("listMyTeamEventTypes", () => {
       isHost: true,
       hosts: ["Ada", "Cy"],
     });
-    expect(list[1]).toMatchObject({ schedulingType: "collective", durationMinutes: 45, isHost: false, hosts: [] });
+    expect(await listMyTeamEventTypes(db, who("dee"))).toEqual([]);
   });
 
-  it("lets admins edit", async () => {
-    const list = await listMyTeamEventTypes(db, "bob");
+  it("lists a manager every team event type with edit rights", async () => {
+    const list = await listMyTeamEventTypes(db, who("bob"));
+    expect(list.map((t) => t.title)).toEqual(["Discovery", "Review"]);
+    expect(list[1]).toMatchObject({ schedulingType: "collective", durationMinutes: 45, isHost: false, hosts: [] });
     expect(list.every((t) => t.canEdit)).toBe(true);
   });
 
   it("never shows another team's event types", async () => {
-    expect((await listMyTeamEventTypes(db, "ada")).map((t) => t.title)).toEqual(["Discovery", "Review"]);
-    expect((await listMyTeamEventTypes(db, "eve")).map((t) => t.title)).toEqual(["Secret"]);
-    expect(await listMyTeamEventTypes(db, "dee")).toHaveLength(2);
+    expect((await listMyTeamEventTypes(db, who("ada"))).map((t) => t.title)).toEqual(["Discovery", "Review"]);
+    expect((await listMyTeamEventTypes(db, who("eve"))).map((t) => t.title)).toEqual(["Secret"]);
+    expect(await listMyTeamEventTypes(db, who("bob"))).toHaveLength(2);
   });
 });

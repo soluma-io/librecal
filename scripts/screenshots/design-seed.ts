@@ -57,7 +57,7 @@ async function main(): Promise<void> {
     ],
     fallback: { kind: "external_url", url: "https://example.com/contact" },
   });
-  const formId = await createForm(db, host.id, null, form);
+  const formId = await createForm(db, { id: host.id, role: "user" }, null, form);
   const now = Date.now();
   await db.insert(routingFormResponse).values([
     { id: newId(), formId, answers: { need: "Migration", size: 14, notes: "" }, trace: [{ ruleId: "r1", matched: true }], matchedRuleId: "r1", action: form.rules[0].action, createdAt: new Date(now - 2 * HOUR) },
@@ -84,7 +84,7 @@ async function main(): Promise<void> {
 
   // A pending invitation from a team the host does not belong to.
   const teamId = await createTeam(db, teammate.id, { name: INVITING_TEAM, slug, logoUrl: null, brandColor: null });
-  await db.insert(teamInvitation).values({ id: newId(), teamId, email: email.toLowerCase(), role: "member", invitedBy: teammate.id, expiresAt: new Date(now + 14 * 24 * HOUR) });
+  await db.insert(teamInvitation).values({ id: newId(), teamId, email: email.toLowerCase(), invitedBy: teammate.id, expiresAt: new Date(now + 14 * 24 * HOUR) });
 }
 
 main().then(

@@ -56,7 +56,7 @@ test("members can't reach the admin area", async ({ browser }) => {
   }
 });
 
-test("Administration is two menu items, Users and Branding, each with tabs (rule 15)", async ({ browser }) => {
+test("Administration holds Teams, Users, Branding and Integrations; Users and Branding have tabs (rule 15)", async ({ browser }) => {
   admin = await freshPage(browser);
   adminEmail = await signUpVerified(admin, "Admin Ada", "admin");
   await execSql(`UPDATE "user" SET role = 'admin' WHERE email = $1`, [adminEmail]);
@@ -74,7 +74,7 @@ test("Administration is two menu items, Users and Branding, each with tabs (rule
   // The Overview's counts sit on the list's quick filters.
   const chips = admin.getByRole("navigation", { name: "Quick filters" });
   await expect(chips.getByRole("link", { name: /^All \d+$/ })).toBeVisible();
-  await expect(chips.getByRole("link", { name: /^Administrators \d+$/ })).toBeVisible();
+  await expect(chips.getByRole("link", { name: /^Admins \d+$/ })).toBeVisible();
   await expect(chips.getByRole("link", { name: /^Disabled \d+$/ })).toBeVisible();
   await expectAccessible(admin);
   // Security: requiring two-factor is off until an administrator turns it on.
@@ -296,11 +296,11 @@ test("a row opens the account's page, where an admin disables and promotes it (A
   await expect(admin).toHaveURL(/\/admin\/users\/[^/?]+$/);
   const userPage = admin.url();
   await waitForHydration(admin);
-  // Administration / Users / Member Mo, the name centred, tabs Infos and Security.
+  // Administration / Users / Member Mo, the name centred, tabs Infos, Security and Teams.
   const bar = admin.locator("[data-shell=top-bar]");
   await expect(bar.locator("h1")).toHaveText("Member Mo");
   await expect(bar.getByRole("navigation", { name: "Path" }).getByRole("link", { name: "Users" })).toHaveAttribute("href", "/admin/users");
-  await expect(admin.getByRole("navigation", { name: "Member Mo" }).getByRole("link")).toHaveText(["Infos", "Security"]);
+  await expect(admin.getByRole("navigation", { name: "Member Mo" }).getByRole("link")).toHaveText(["Infos", "Security", "Teams"]);
   await expect(admin.getByLabel("Email", { exact: true })).toHaveValue(memberEmail);
   await expect(admin.getByLabel("Email", { exact: true })).toHaveAttribute("readonly", "");
   await expectAccessible(admin);
@@ -315,10 +315,10 @@ test("a row opens the account's page, where an admin disables and promotes it (A
   await expect(admin.getByRole("button", { name: "Disable account" })).toBeVisible();
 
   // The role saves as it changes.
-  await pickOption(admin, admin.getByLabel("Role", { exact: true }), "Administrator");
+  await pickOption(admin, admin.getByLabel("Role", { exact: true }), "Admin");
   await save(admin);
   await admin.goto(`/admin/users?q=${encodeURIComponent(memberEmail)}`);
-  await expect(row.getByRole("cell").nth(1)).toHaveText("Administrator");
+  await expect(row.getByRole("cell").nth(1)).toHaveText("Admin");
 
   // Security: their two-factor state and activity.
   await admin.goto(`${userPage}?tab=security`);

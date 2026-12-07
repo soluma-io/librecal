@@ -6,7 +6,11 @@ import { createBooking } from "@/features/bookings/server/service";
 import { resolveBookingTarget } from "@/features/bookings/server/targets";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { booker, form, MON, NOW, managedWorld } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -16,9 +20,9 @@ const DAY = 86_400_000;
 const SLOTS = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00"];
 
 async function setup(hosts = ["cy", "dee"]) {
-  const teamId = await world(db);
-  const id = await createTeamEventType(db, "ada", teamId, "round_robin", form());
-  await setHosts(db, "ada", teamId, id, { hosts: hosts.map(host), roundRobinWindowDays: 30 });
+  const teamId = await managedWorld(db);
+  const id = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
+  await setHosts(db, who("ada"), teamId, id, { hosts: hosts.map(host), roundRobinWindowDays: 30 });
   return { teamId, id };
 }
 
@@ -164,7 +168,7 @@ describe("round-robin counts (TEAM-015)", () => {
     async function withNewHost(adjust: boolean) {
       const { teamId, id } = await setup();
       for (const [i, s] of SLOTS.slice(0, 6).entries()) await book(MON(s), i + 1);
-      await setHosts(db, "ada", teamId, id, {
+      await setHosts(db, who("ada"), teamId, id, {
         hosts: [host("cy"), host("dee"), host("bob")],
         roundRobinWindowDays: 30,
       });

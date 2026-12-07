@@ -8,7 +8,11 @@ import { createTeamSchedule, deleteTeamSchedule, listTeamSchedules, updateTeamSc
 import { createTeamEventType, setHosts, updateTeamEventType } from "@/features/teams/server/event-types";
 import { newId } from "@/lib/ids";
 import { testDatabase } from "./helpers";
-import { booker, code, form, MON, NOW, world } from "./team-fixtures";
+import { booker, code, form, MON, NOW, adminWorld } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them ("ada" is a server admin). */
+const who = (id: string): TeamActor => ({ id, role: id === "ada" ? "admin" : "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -20,10 +24,13 @@ let etId: string;
 let commonId: string;
 
 async function setup() {
-  teamId = await world(db);
-  commonId = await createTeamSchedule(db, "bob", teamId, HOURS);
-  etId = await createTeamEventType(db, "ada", teamId, "collective", form({ scheduleId: commonId }));
-  await setHosts(db, "ada", teamId, etId, { hosts: ["cy", "dee"].map((userId) => ({ userId, isFixed: true, weight: 100, priority: 2 })), roundRobinWindowDays: 30 });
+  teamId = await adminWorld(db);
+  commonId = await createTeamSchedule(db, who("bob"), teamId, HOURS);
+  etId = await createTeamEventType(db, who("ada"), teamId, "collective", form({ scheduleId: commonId }));
+  await setHosts(db, who("ada"), teamId, etId, {
+    hosts: ["cy", "dee"].map((userId) => ({ userId, isFixed: true, weight: 100, priority: 2 })),
+    roundRobinWindowDays: 30,
+  });
   invalidatePublicContext();
 }
 
@@ -67,39 +74,48 @@ describe("common team schedule (TEAM-016)", () => {
   it("closes a day for every host with a date override on the common schedule", async () => {
     const nextMon = MON("00:00") + 7 * DAY;
     expect((await slots(nextMon)).length).toBeGreaterThan(0);
-    await updateTeamSchedule(db, "bob", teamId, commonId, { ...HOURS, overrides: [{ date: "2026-10-12", ranges: [] }] });
+    await updateTeamSchedule(db, who("bob"), teamId, commonId, {
+      ...HOURS,
+      overrides: [{ date: "2026-10-12", ranges: [] }],
+    });
     invalidatePublicContext();
     expect(await slots(nextMon)).toEqual([]);
     expect((await slots(MON("00:00"))).length).toBeGreaterThan(0);
   });
 
   it("refuses a schedule from another team or a personal one", async () => {
-    const other = await createTeamSchedule(db, "ada", await otherTeam(), HOURS);
-    await expect(code(updateTeamEventType(db, "ada", teamId, etId, form({ scheduleId: other })))).resolves.toBe("FORBIDDEN");
+    const other = await createTeamSchedule(db, who("ada"), await otherTeam(), HOURS);
+    await expect(code(updateTeamEventType(db, who("ada"), teamId, etId, form({ scheduleId: other })))).resolves.toBe(
+      "FORBIDDEN",
+    );
     const [personal] = await db.select().from(schedule).where(eq(schedule.userId, "cy"));
-    await expect(code(updateTeamEventType(db, "ada", teamId, etId, form({ scheduleId: personal.id })))).resolves.toBe("FORBIDDEN");
-    await expect(code(createTeamEventType(db, "ada", teamId, "collective", form({ slug: "x", scheduleId: other })))).resolves.toBe("FORBIDDEN");
+    await expect(
+      code(updateTeamEventType(db, who("ada"), teamId, etId, form({ scheduleId: personal.id }))),
+    ).resolves.toBe("FORBIDDEN");
+    await expect(
+      code(createTeamEventType(db, who("ada"), teamId, "collective", form({ slug: "x", scheduleId: other }))),
+    ).resolves.toBe("FORBIDDEN");
   });
 
-  it("lets only admins manage team schedules", async () => {
-    expect(await code(createTeamSchedule(db, "cy", teamId, HOURS))).toBe("FORBIDDEN");
-    expect(await code(updateTeamSchedule(db, "cy", teamId, commonId, HOURS))).toBe("FORBIDDEN");
-    expect(await code(deleteTeamSchedule(db, "cy", teamId, commonId))).toBe("FORBIDDEN");
-    expect(await code(listTeamSchedules(db, "cy", teamId))).toBe("FORBIDDEN");
-    expect(await code(createTeamSchedule(db, "eve", teamId, HOURS))).toBe("NOT_FOUND");
-    expect(await code(deleteTeamSchedule(db, "eve", teamId, commonId))).toBe("NOT_FOUND");
-    expect(await listTeamSchedules(db, "bob", teamId)).toHaveLength(1);
+  it("lets only managers and admins manage team schedules", async () => {
+    expect(await code(createTeamSchedule(db, who("cy"), teamId, HOURS))).toBe("FORBIDDEN");
+    expect(await code(updateTeamSchedule(db, who("cy"), teamId, commonId, HOURS))).toBe("FORBIDDEN");
+    expect(await code(deleteTeamSchedule(db, who("cy"), teamId, commonId))).toBe("FORBIDDEN");
+    expect(await code(listTeamSchedules(db, who("cy"), teamId))).toBe("FORBIDDEN");
+    expect(await code(createTeamSchedule(db, who("eve"), teamId, HOURS))).toBe("NOT_FOUND");
+    expect(await code(deleteTeamSchedule(db, who("eve"), teamId, commonId))).toBe("NOT_FOUND");
+    expect(await listTeamSchedules(db, who("bob"), teamId)).toHaveLength(1);
   });
 
   it("will not touch a schedule of another team through your own team", async () => {
     const otherTeamId = await otherTeam();
-    const other = await createTeamSchedule(db, "ada", otherTeamId, HOURS);
-    expect(await code(updateTeamSchedule(db, "bob", teamId, other, HOURS))).toBe("NOT_FOUND");
-    expect(await code(deleteTeamSchedule(db, "bob", teamId, other))).toBe("NOT_FOUND");
+    const other = await createTeamSchedule(db, who("ada"), otherTeamId, HOURS);
+    expect(await code(updateTeamSchedule(db, who("bob"), teamId, other, HOURS))).toBe("NOT_FOUND");
+    expect(await code(deleteTeamSchedule(db, who("bob"), teamId, other))).toBe("NOT_FOUND");
   });
 
   it("returns the event type to each host's own hours when the schedule is deleted", async () => {
-    await deleteTeamSchedule(db, "bob", teamId, commonId);
+    await deleteTeamSchedule(db, who("bob"), teamId, commonId);
     invalidatePublicContext();
     const [et] = await db.select().from(eventType).where(eq(eventType.id, etId));
     expect(et.scheduleId).toBeNull();

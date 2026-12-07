@@ -11,7 +11,11 @@ import { forwardFor } from "@/features/out-of-office/server/forward";
 import { createOoo } from "@/features/out-of-office/server/service";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { booker, form, MON, NOW, managedWorld } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -33,7 +37,7 @@ const during = MON("12:00");
 
 let teamId: string;
 beforeEach(async () => {
-  teamId = await world(db);
+  teamId = await managedWorld(db);
   session.userId = "cy";
 });
 
@@ -117,8 +121,8 @@ describe("reassignment honours out of office", () => {
   const hooks = { onReassigned: async () => {} };
 
   async function bookedPool() {
-    const et = await createTeamEventType(db, "ada", teamId, "round_robin", form());
-    await setHosts(db, "ada", teamId, et, {
+    const et = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
+    await setHosts(db, who("ada"), teamId, et, {
       hosts: ["cy", "dee", "ada"].map((userId) => ({ userId, isFixed: false, weight: 100, priority: 2 })),
       roundRobinWindowDays: 30,
     });
@@ -131,13 +135,15 @@ describe("reassignment honours out of office", () => {
   it("never picks a host who is away", async () => {
     const { b, away, free } = await bookedPool();
     await createOoo(db, away, away, ooo());
-    const out = await reassignBooking(db, { actorId: "bob", bookingId: b.id, now: NOW }, hooks);
+    const out = await reassignBooking(db, { actorId: who("bob"), bookingId: b.id, now: NOW }, hooks);
     expect(out.toUserId).toBe(free);
   });
 
   it("naming an away host gives HOST_BUSY", async () => {
     const { b, away } = await bookedPool();
     await createOoo(db, away, away, ooo());
-    await expect(reassignBooking(db, { actorId: "bob", bookingId: b.id, toUserId: away, now: NOW }, hooks)).rejects.toMatchObject({ code: "HOST_BUSY" });
+    await expect(
+      reassignBooking(db, { actorId: who("bob"), bookingId: b.id, toUserId: away, now: NOW }, hooks),
+    ).rejects.toMatchObject({ code: "HOST_BUSY" });
   });
 });

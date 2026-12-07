@@ -9,7 +9,11 @@ import { createWorkflowRunHandler } from "@/jobs/workflow-run";
 import { createCipher } from "@/lib/crypto/encryption";
 import { emailJobPayload, openEmail, sealEmail, type EmailRequest } from "@/lib/jobs/queues";
 import { resetDatabase, testDatabase } from "./helpers";
-import { booker, code, form, MON, NOW, world } from "./team-fixtures";
+import { booker, code, form, MON, NOW, adminWorld } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them ("ada" is a server admin). */
+const who = (id: string): TeamActor => ({ id, role: id === "ada" ? "admin" : "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -21,7 +25,7 @@ const appUrl = "https://cal.example.com";
 const QUESTIONS = [{ key: "company", type: "short_text", label: "Company", placeholder: null, required: false, hidden: false, options: [] }];
 
 async function setup() {
-  await world(db);
+  await adminWorld(db);
   const id = await createEventType(db, "ada", form({ questions: QUESTIONS }));
   const host = (await findPublicHost(db, "ada"))!;
   const eventType = (await findPublicEventType(db, host.id, "intro"))!;
@@ -44,7 +48,13 @@ describe("workflow email extras (NTF-012)", () => {
 
   it("an attachIcs step with a sender name enqueues mail whose sealed payload carries both", async () => {
     const { id, created } = await setup();
-    const wf = await createWorkflow(db, "ada", id, input([email({ senderName: "Acme Support", attachIcs: true })]), cipher);
+    const wf = await createWorkflow(
+      db,
+      who("ada"),
+      id,
+      input([email({ senderName: "Acme Support", attachIcs: true })]),
+      cipher,
+    );
     const [request] = await runFirstStep(wf, created.booking.id);
     expect(request).toMatchObject({ to: "b1@example.com", fromName: "Acme Support", template: "workflow" });
     const sealed = sealEmail(cipher, request);
@@ -56,7 +66,7 @@ describe("workflow email extras (NTF-012)", () => {
 
   it("sends no .ics and no sender name unless the step asks for them", async () => {
     const { id, created } = await setup();
-    const wf = await createWorkflow(db, "ada", id, input([email()]), cipher);
+    const wf = await createWorkflow(db, who("ada"), id, input([email()]), cipher);
     const [request] = await runFirstStep(wf, created.booking.id);
     expect("fromName" in request).toBe(false);
     expect(request.template === "workflow" && "ics" in request.props).toBe(false);
@@ -68,16 +78,32 @@ describe("workflow email extras (NTF-012)", () => {
 
   it("renders the first name and a booking answer in the subject", async () => {
     const { id, created } = await setup();
-    const wf = await createWorkflow(db, "ada", id, input([email({ subject: "{attendee_first_name}, {answer:company} / {answer:nope} ({event_slug})" })]), cipher);
+    const wf = await createWorkflow(
+      db,
+      who("ada"),
+      id,
+      input([email({ subject: "{attendee_first_name}, {answer:company} / {answer:nope} ({event_slug})" })]),
+      cipher,
+    );
     const [request] = await runFirstStep(wf, created.booking.id);
     expect(request.template === "workflow" && request.props.subject).toBe("Ada, ACME / — (intro)");
   });
 
   it("duplicates every step into the same scope, disabled, with a new webhook secret", async () => {
     const { id } = await setup();
-    const wf = await createWorkflow(db, "ada", id, input([email({ senderName: "Acme" }), { kind: "delay", minutes: 5 }, { kind: "webhook", url: "https://hooks.example.com/x" }]), cipher);
+    const wf = await createWorkflow(
+      db,
+      who("ada"),
+      id,
+      input([
+        email({ senderName: "Acme" }),
+        { kind: "delay", minutes: 5 },
+        { kind: "webhook", url: "https://hooks.example.com/x" },
+      ]),
+      cipher,
+    );
     const [original] = await listWorkflows(db, "ada", id);
-    const copy = await duplicateWorkflow(db, "ada", wf, cipher);
+    const copy = await duplicateWorkflow(db, who("ada"), wf, cipher);
     expect(copy.secrets).toHaveLength(1);
     expect(copy.secrets[0].position).toBe(2);
     const [row] = await db.select().from(workflow).where(eq(workflow.id, copy.id));
@@ -93,18 +119,18 @@ describe("workflow email extras (NTF-012)", () => {
 
   it("only a manager can duplicate: another user and a plain team member get NOT_FOUND", async () => {
     const { id } = await setup();
-    const wf = await createWorkflow(db, "ada", id, input([email()]), cipher);
-    expect(await code(duplicateWorkflow(db, "eve", wf, cipher))).toBe("NOT_FOUND");
-    expect(await code(duplicateWorkflow(db, "ada", "missing", cipher))).toBe("NOT_FOUND");
+    const wf = await createWorkflow(db, who("ada"), id, input([email()]), cipher);
+    expect(await code(duplicateWorkflow(db, who("eve"), wf, cipher))).toBe("NOT_FOUND");
+    expect(await code(duplicateWorkflow(db, who("ada"), "missing", cipher))).toBe("NOT_FOUND");
   });
 
   it("member cy cannot duplicate a team workflow, admin bob can", async () => {
     await setup();
     const { team } = await import("@/db/schema");
     const [{ id: teamId }] = await db.select({ id: team.id }).from(team);
-    const wf = await createTeamWorkflow(db, "ada", teamId, input([email()]), cipher);
-    expect(await code(duplicateWorkflow(db, "cy", wf, cipher))).toBe("NOT_FOUND");
-    const copy = await duplicateWorkflow(db, "bob", wf, cipher);
+    const wf = await createTeamWorkflow(db, who("ada"), teamId, input([email()]), cipher);
+    expect(await code(duplicateWorkflow(db, who("cy"), wf, cipher))).toBe("NOT_FOUND");
+    const copy = await duplicateWorkflow(db, who("bob"), wf, cipher);
     const [row] = await db.select().from(workflow).where(eq(workflow.id, copy.id));
     expect(row).toMatchObject({ teamId, enabled: false, name: "Copy of Extras" });
   });

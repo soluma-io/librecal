@@ -165,11 +165,6 @@
     "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
   },
   {
-    "file": "features/api/server/connect.ts",
-    "text": "An app",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
     "file": "features/api/server/event-types.ts",
     "text": "Invalid body.",
     "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
@@ -301,11 +296,6 @@
   },
   {
     "file": "features/api/server/slots.ts",
-    "text": "Only the event type's owner or a team admin can ask for reasons.",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/slots.ts",
     "text": "Team event types can't be reserved",
     "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
   },
@@ -327,11 +317,6 @@
   {
     "file": "features/api/server/team-event-types.ts",
     "text": "Use the managed assignees for managed event types.",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/team-event-types.ts",
-    "text": "Only team admins can change team event types.",
     "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
   },
   {
@@ -410,53 +395,13 @@
     "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
   },
   {
-    "file": "features/api/server/webhooks.ts",
-    "text": "No such webhook.",
+    "file": "features/api/server/teams.ts",
+    "text": "futureBookings must be reassign or cancel.",
     "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
   },
   {
-    "file": "features/api/server/webhooks.ts",
-    "text": "Invalid body.",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/webhooks.ts",
-    "text": "Not one of your event types",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/webhooks.ts",
-    "text": "Only team admins can manage team webhooks.",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/webhooks.ts",
-    "text": "No such team.",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/webhooks.ts",
-    "text": "Invalid query.",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/webhooks.ts",
-    "text": "Expected a team id",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/webhooks.ts",
-    "text": "A team webhook covers all of the team's event types",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/webhooks.ts",
-    "text": "Invalid cursor.",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/webhooks.ts",
-    "text": "No such delivery.",
+    "file": "features/api/server/teams.ts",
+    "text": "Use reassign or cancel",
     "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
   },
   {

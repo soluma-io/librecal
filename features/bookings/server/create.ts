@@ -24,6 +24,7 @@ import { stickyHosts } from "../sticky";
 import { type Assignment, assign, loadPlans, type Occurrence } from "./assign";
 import { loadReschedulable } from "./reschedule";
 import { refreshDisplay } from "./host-data";
+import type { TeamActor } from "@/features/teams/server/access";
 
 export type BookerInput = { name: string; firstName?: string; lastName?: string; email: string; timeZone: string; locale: string; phone?: string };
 
@@ -71,8 +72,8 @@ export type CreateBookingInput = {
   source?: "web" | "embed" | "api";
   /** A trusted caller (the REST API), who already manages the event type: skips the private-link check. */
   actor?: { userId: string };
-  /** BKG-017: a host books outside their availability. The actor must be the owner, a host or a team admin. */
-  anyTime?: { actorId: string };
+  /** BKG-017: a host books outside their availability. The actor must be the owner, a host, a manager of the team or an admin. */
+  anyTime?: { actor: TeamActor };
   /** Single-use link token (EVT-015). */
   privateLinkToken?: string;
   /** Recurring event types: how many occurrences to book (EVT-013). */
@@ -208,7 +209,7 @@ export async function createBooking(db: Database, input: CreateBookingInput): Pr
   }
   if (!emailAllowed(et.emailDomainRule, input.booker.email)) throw new BookingFailure("EMAIL_DOMAIN");
   assertPlausibleStart(input.start, input.now);
-  if (input.anyTime && !(await mayBookAnyTime(db, et, input.anyTime.actorId))) throw new BookingFailure("NOT_FOUND");
+  if (input.anyTime && !(await mayBookAnyTime(db, et, input.anyTime.actor))) throw new BookingFailure("NOT_FOUND");
   const plans = input.hosts ?? [{ host: input.host, fixed: true, weight: 100, priority: 2, scheduleId: et.scheduleId, groupId: null }];
   const { loaded, occurrences } = await loadPlans(db, input, plans, (tz) => planOccurrences(input, tz));
   const token = randomToken();

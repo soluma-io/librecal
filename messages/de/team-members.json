@@ -1,0 +1,147 @@
+{
+  "tab": {
+    "title": "Mitglieder",
+    "descriptionAdmin": "Wer im Team ist und wer es als Manager führt. Fügen Sie jemanden mit einem Konto hinzu, oder laden Sie Personen per E-Mail, Link oder Datei ein.",
+    "descriptionManager": "Wer im Team ist und wer es als Manager führt. Personen fügt ein Admin hinzu oder entfernt sie; Sie legen ihre Attributwerte fest.",
+    "tableLabel": "Teammitglieder",
+    "columns": {
+      "name": "Name",
+      "email": "E-Mail",
+      "manager": "Manager",
+      "attributes": "Attribute"
+    },
+    "you": "(Sie)",
+    "managerMark": "Manager",
+    "empty": "Keine Mitglieder",
+    "addMember": "Mitglied hinzufügen",
+    "invite": "Einladen"
+  },
+  "row": {
+    "makeManager": "Zum Manager machen",
+    "notManager": "Kein Manager mehr",
+    "setAttributes": "Attribute festlegen",
+    "remove": "Entfernen",
+    "failed": "Das hat nicht geklappt. Bitte versuchen Sie es erneut."
+  },
+  "remove": {
+    "title": "{name} aus {team} entfernen?",
+    "body": "Die Person verlässt das Team sofort und ist nicht mehr Gastgeber seiner Terminarten. Wählen Sie, was mit ihren anstehenden Buchungen der Terminarten des Teams geschieht.",
+    "futureBookings": "Ihre anstehenden Teambuchungen",
+    "reassign": "An andere Gastgeber übergeben",
+    "cancel": "Absagen",
+    "keep": "Behalten",
+    "confirm": "Entfernen"
+  },
+  "add": {
+    "title": "Mitglied hinzufügen",
+    "intro": "Wer bereits ein Konto hat, kommt sofort ins Team. Für jemand Neues nutzen Sie Einladen.",
+    "person": "Person",
+    "find": "Personen suchen",
+    "findSubmit": "Suchen",
+    "capped": "Nur die ersten {max} Personen werden angezeigt. Suchen Sie nach Name oder E-Mail, um weitere zu finden.",
+    "found": "{count, plural, =0 {Niemand passt.} one {# Person passt.} other {# Personen passen.}}",
+    "pick": "Person auswählen",
+    "search": "Nach Name oder E-Mail suchen",
+    "noResults": "Niemand gefunden",
+    "noCandidates": "Alle mit einem Konto sind bereits in diesem Team. Für jemand Neues nutzen Sie Einladen.",
+    "manager": "Manager",
+    "managerDescription": "Bestimmt, wie das Team arbeitet: seine Terminarten, Zeitpläne, Routing-Formulare, Workflows, Attribute und Limits.",
+    "submit": "Mitglied hinzufügen"
+  },
+  "invite": {
+    "title": "Einladen",
+    "how": "Einladen per",
+    "email": "E-Mail",
+    "link": "Link",
+    "csv": "CSV-Datei",
+    "asMember": "Alle Eingeladenen treten als Teammitglied bei. Zum Manager können Sie sie danach machen.",
+    "emailIntro": "Wir senden eine Einladung per E-Mail. Sie erscheint in der Übersicht, sobald sich die Person mit dieser Adresse anmeldet, und bleibt 14 Tage offen.",
+    "emailField": "E-Mail-Adresse",
+    "send": "Einladung senden",
+    "linkIntro": "Jeder mit dem Link und einem bestätigten Konto kann beitreten. Teilen Sie ihn nur dort, wo ihn die Richtigen sehen.",
+    "expires": "Läuft ab nach",
+    "expiresHint": "Tage, von 1 bis 30.",
+    "maxUses": "Höchstens nutzbar",
+    "maxUsesHint": "Leer lassen für unbegrenzt, oder 1 bis 1.000.",
+    "noLimit": "Unbegrenzt",
+    "createLink": "Link erstellen",
+    "linkCreated": "Link erstellt. Kopieren Sie ihn unter Einladungslinks, unter den Mitgliedern.",
+    "csvIntro": "Eine Spalte wird gelesen: email. Die Kopfzeile benennt sie; andere Spalten werden ignoriert. Bis zu 100 Zeilen, 64 KB.",
+    "file": "CSV-Datei",
+    "sendAll": "Einladungen senden"
+  },
+  "csv": {
+    "noFile": "Wählen Sie eine CSV-Datei zum Hochladen.",
+    "tooLarge": "Die Datei ist größer als 64 KB.",
+    "forbidden": "Nur ein Admin kann Personen einladen.",
+    "notVerified": "Bestätigen Sie zuerst Ihre E-Mail-Adresse.",
+    "gone": "Dieses Team gibt es nicht mehr.",
+    "invited": "{count, plural, one {# eingeladen} other {# eingeladen}}",
+    "skipped": "{count, plural, one {# übersprungen} other {# übersprungen}}",
+    "errors": "{count, plural, one {# Fehler} other {# Fehler}}",
+    "line": "Zeile {line}",
+    "file": "Datei",
+    "nothing": "Die Datei enthält keine Zeilen zum Einladen."
+  },
+  "links": {
+    "title": "Einladungslinks",
+    "description": "Wer einen Link hat, tritt als Teammitglied bei, bis er abläuft, aufgebraucht ist oder widerrufen wird.",
+    "tableLabel": "Einladungslinks",
+    "columns": {
+      "link": "Link",
+      "expires": "Läuft ab",
+      "uses": "Genutzt"
+    },
+    "uses": "{uses} von {max}",
+    "usesNoLimit": "{uses}, unbegrenzt",
+    "expired": "Abgelaufen",
+    "usedUp": "Aufgebraucht",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "revoke": "Widerrufen",
+    "menuLabel": "Einladungslink vom {date}",
+    "revokeTitle": "Diesen Link widerrufen?",
+    "revokeBody": "Niemand kann mehr damit beitreten. Wer bereits beigetreten ist, bleibt im Team.",
+    "keep": "Behalten"
+  },
+  "pending": {
+    "title": "Offene Einladungen",
+    "description": "Per E-Mail gesendet und noch nicht beantwortet.",
+    "tableLabel": "Offene Einladungen",
+    "columns": {
+      "email": "E-Mail",
+      "until": "Offen bis"
+    },
+    "cancel": "Einladung zurückziehen",
+    "menuLabel": "Einladung für {email}"
+  },
+  "home": {
+    "title": "Team-Einladungen",
+    "description": "{count, plural, one {Sie sind eingeladen, einem Team beizutreten.} other {Sie sind eingeladen, # Teams beizutreten.}}",
+    "verifyFirst": "{count, plural, one {Für Ihre E-Mail-Adresse liegt eine Team-Einladung vor.} other {Für Ihre E-Mail-Adresse liegen # Team-Einladungen vor.}} Bestätigen Sie Ihre E-Mail-Adresse, um sie zu sehen und zu beantworten.",
+    "invitedBy": "Eingeladen von {inviter} · offen bis {date}",
+    "openUntil": "Offen bis {date}",
+    "accept": "Annehmen",
+    "decline": "Ablehnen",
+    "acceptFor": "Einladung zu {team} annehmen",
+    "declineFor": "Einladung zu {team} ablehnen",
+    "joined": "Sie sind {team} beigetreten.",
+    "declined": "Sie haben die Einladung zu {team} abgelehnt.",
+    "failed": "Das hat nicht geklappt. Bitte versuchen Sie es erneut."
+  },
+  "join": {
+    "metaTitle": "Einem Team beitreten",
+    "title": "{team} beitreten",
+    "intro": "Sie haben einen Link erhalten, um {team} auf {appName} beizutreten. Sie treten als Teammitglied bei.",
+    "signedInAs": "Angemeldet als {email}.",
+    "join": "{team} beitreten",
+    "joined": "Sie sind {team} beigetreten.",
+    "already": "Sie sind bereits in {team}.",
+    "next": "Team-Terminarten, die Sie ausrichten, finden Sie unter Terminarten.",
+    "invalid": "Dieser Einladungslink ist nicht mehr gültig. Bitten Sie die Person, die ihn gesendet hat, um einen neuen.",
+    "verify": "Bestätigen Sie zuerst Ihre E-Mail-Adresse und öffnen Sie diesen Link dann erneut.",
+    "rateLimited": "Zu viele Versuche. Bitte warten Sie eine Weile und versuchen Sie es erneut.",
+    "failed": "Dem Team konnte nicht beigetreten werden. Bitte versuchen Sie es erneut.",
+    "home": "Zur Übersicht"
+  }
+}

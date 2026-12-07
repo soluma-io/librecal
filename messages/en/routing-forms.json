@@ -4,11 +4,15 @@
     "new": "New form",
     "empty": "No routing forms yet. Ask a few questions first, then send people to the right event type or a message."
   },
+  "team": {
+    "label": "Routing forms of {team}",
+    "new": "New form",
+    "empty": "This team has no routing forms yet. A team form can send people to the team's event types."
+  },
   "newPage": {
     "title": "New routing form",
     "crumb": "New form",
-    "create": "Create form",
-    "ownerMe": "Me"
+    "create": "Create form"
   },
   "form": {
     "metaTitle": "Routing form",
@@ -18,7 +22,6 @@
     "endResponses": "Responses, 30 days: {recent} · Owner: {owner}",
     "end": "Owner: {owner}",
     "ownerYou": "you",
-    "ownerTeam": "a team",
     "tabsLabel": "Routing form",
     "tabQuestions": "Questions",
     "tabRules": "Rules",

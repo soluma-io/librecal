@@ -1,41 +1,61 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { membership, teamInviteLink, user } from "@/db/schema";
+import { membership, team, teamInviteLink, user } from "@/db/schema";
 import type { Cipher } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
 import { hashToken, newId, randomToken } from "@/lib/ids";
 import { hitAccountLimit } from "@/lib/auth/lockout";
 import { parseInviteCsv } from "../invites";
-import { atLeast, requireTeamRole, roleIn, TeamError, type TeamRole } from "./access";
+import { TeamError } from "./access";
+import { type TeamActor, requireTeamFor } from "./actor";
 import { createInvitation, ensureScheduleFor, joinTeam } from "./service";
 
-/** TEAM-019: invitations from a CSV file and team invite links. Roles are checked here. */
+/**
+ * TEAM-019: invitations from a CSV file and team invite links, both for admins. Whoever joins
+ * through either is a team member; an admin marks managers afterwards.
+ */
 
 /** Rows a single admin can import per hour, across all their teams. */
 export const BULK_INVITE_LIMIT = { windowMs: 3_600_000, max: 100 };
 export const JOIN_LINK_LIMIT = { windowMs: 3_600_000, max: 10 };
 
-export type ImportedInvite = { email: string; role: TeamRole; invitationId: string; teamName: string; inviterName: string };
+export type ImportedInvite = { email: string; invitationId: string; teamName: string; inviterName: string };
 export type FailedInvite = { line: number; email?: string; message: string };
+
+/** A failed row's message when the person is in the team already: such a row is skipped, not an error. */
+export const ALREADY_MEMBER_ROW = "Already a member";
+
+/**
+ * What a CSV upload did, for the Invite sheet: who was invited, which rows were skipped because
+ * the person is already in the team, and which failed, each with its line; or why nothing was read.
+ */
+export type CsvInviteOutcome = {
+  status: "idle" | "done" | "error";
+  error?: "noFile" | "tooLarge" | "forbidden" | "notVerified" | "gone";
+  invited: string[];
+  skipped: { line: number; email: string; reason: string }[];
+  errors: { line: number; email?: string; message: string }[];
+};
 
 export async function importInvitesCsv(
   db: Database,
-  actorId: string,
+  actor: TeamActor,
   teamId: string,
   csv: string,
   now: number,
 ): Promise<{ invited: ImportedInvite[]; failed: FailedInvite[] }> {
-  await requireTeamRole(db, actorId, teamId, "admin");
+  await requireTeamFor(db, actor, teamId, "admin");
+  const actorId = actor.id;
   const parsed = parseInviteCsv(csv);
   const invited: ImportedInvite[] = [];
   const failed: FailedInvite[] = [...parsed.errors];
   for (const row of parsed.rows) {
     try {
-      const out = await createInvitation(db, actorId, teamId, row, now, async () => {
+      const out = await createInvitation(db, actor, teamId, row, now, async () => {
         const limited = await hitAccountLimit(db, { key: `team-invite-bulk:${actorId}`, ...BULK_INVITE_LIMIT, now: new Date(now) });
         if (limited) throw new TeamError("RATE_LIMITED", "bulk");
       });
-      invited.push({ email: row.email, role: row.role, ...out });
+      invited.push({ email: row.email, ...out });
     } catch (error) {
       if (!(error instanceof TeamError)) throw error;
       const message = rowMessage(error);
@@ -48,16 +68,15 @@ export async function importInvitesCsv(
 }
 
 function rowMessage(error: TeamError): string | null {
-  if (error.code === "ALREADY_MEMBER") return "Already a member";
-  if (error.code === "FORBIDDEN") return "Only owners can invite owners";
+  if (error.code === "ALREADY_MEMBER") return ALREADY_MEMBER_ROW;
   if (error.code === "RATE_LIMITED") return error.detail === "bulk" ? "Too many invitations, try again later" : "Too many pending invitations";
   return null;
 }
 
 // ---------------------------------------------------------------------------- invite links
 
-export type InviteLinkInput = { role: "member" | "admin"; expiresInDays: number; maxUses: number | null };
-export type InviteLinkRow = { id: string; url: string; role: TeamRole; expiresAt: Date; maxUses: number | null; uses: number; createdAt: Date };
+export type InviteLinkInput = { expiresInDays: number; maxUses: number | null };
+export type InviteLinkRow = { id: string; url: string; expiresAt: Date; maxUses: number | null; uses: number; createdAt: Date };
 
 /** `appUrl` defaults to APP_URL; callers without a configured environment (tests) pass it. */
 const linkUrl = (token: string, appUrl?: string) => `${appUrl ?? getEnv().APP_URL}/join/${token}`;
@@ -67,15 +86,15 @@ const aad = (id: string) => `team-invite-link:${id}`;
 export async function createInviteLink(
   db: Database,
   cipher: Cipher,
-  actorId: string,
+  actor: TeamActor,
   teamId: string,
   input: InviteLinkInput,
   now: number,
   appUrl?: string,
 ): Promise<{ id: string; url: string }> {
-  await requireTeamRole(db, actorId, teamId, "admin");
-  const [actor] = await db.select({ verified: user.emailVerified }).from(user).where(eq(user.id, actorId));
-  if (!actor?.verified) throw new TeamError("EMAIL_NOT_VERIFIED");
+  const { id: actorId } = await requireTeamFor(db, actor, teamId, "admin");
+  const [creator] = await db.select({ verified: user.emailVerified }).from(user).where(eq(user.id, actorId));
+  if (!creator?.verified) throw new TeamError("EMAIL_NOT_VERIFIED");
   const id = newId();
   const token = randomToken(32);
   await db.insert(teamInviteLink).values({
@@ -83,7 +102,6 @@ export async function createInviteLink(
     teamId,
     tokenHash: hashToken(token),
     encryptedToken: cipher.encrypt(token, aad(id)),
-    role: input.role,
     createdBy: actorId,
     expiresAt: new Date(now + input.expiresInDays * 86_400_000),
     maxUses: input.maxUses,
@@ -91,13 +109,18 @@ export async function createInviteLink(
   return { id, url: linkUrl(token, appUrl) };
 }
 
-export async function listInviteLinks(db: Database, cipher: Cipher, actorId: string, teamId: string, appUrl?: string): Promise<InviteLinkRow[]> {
-  await requireTeamRole(db, actorId, teamId, "admin");
+export async function listInviteLinks(
+  db: Database,
+  cipher: Cipher,
+  actor: TeamActor,
+  teamId: string,
+  appUrl?: string,
+): Promise<InviteLinkRow[]> {
+  await requireTeamFor(db, actor, teamId, "admin");
   const rows = await db.select().from(teamInviteLink).where(eq(teamInviteLink.teamId, teamId)).orderBy(asc(teamInviteLink.createdAt));
   return rows.map((r) => ({
     id: r.id,
     url: linkUrl(cipher.decrypt(r.encryptedToken, aad(r.id)), appUrl),
-    role: r.role,
     expiresAt: r.expiresAt,
     maxUses: r.maxUses,
     uses: r.uses,
@@ -105,8 +128,8 @@ export async function listInviteLinks(db: Database, cipher: Cipher, actorId: str
   }));
 }
 
-export async function revokeInviteLink(db: Database, actorId: string, teamId: string, id: string): Promise<void> {
-  await requireTeamRole(db, actorId, teamId, "admin");
+export async function revokeInviteLink(db: Database, actor: TeamActor, teamId: string, id: string): Promise<void> {
+  await requireTeamFor(db, actor, teamId, "admin");
   const deleted = await db
     .delete(teamInviteLink)
     .where(and(eq(teamInviteLink.id, id), eq(teamInviteLink.teamId, teamId)))
@@ -115,8 +138,8 @@ export async function revokeInviteLink(db: Database, actorId: string, teamId: st
 }
 
 /**
- * A bearer link: whoever holds it and has a verified email joins. Time-limited, optionally capped
- * in uses, and the role never exceeds what the link's creator still holds.
+ * A bearer link: whoever holds it and has a verified email joins, as a team member. Time-limited
+ * and optionally capped in uses.
  */
 export async function joinByLink(db: Database, joiner: { id: string; emailVerified: boolean }, token: string, now: number): Promise<{ teamId: string }> {
   if (await hitAccountLimit(db, { key: `team-join-link:${joiner.id}`, ...JOIN_LINK_LIMIT, now: new Date(now) })) throw new TeamError("RATE_LIMITED");
@@ -129,12 +152,40 @@ export async function joinByLink(db: Database, joiner: { id: string; emailVerifi
       .from(membership)
       .where(and(eq(membership.teamId, link.teamId), eq(membership.userId, joiner.id)));
     if (existing) throw new TeamError("ALREADY_MEMBER");
-    const creatorRole = link.createdBy ? await roleIn(tx, link.createdBy, link.teamId) : null;
-    const role = creatorRole && atLeast(creatorRole, link.role) ? link.role : "member";
-    await joinTeam(tx, link.teamId, joiner.id, role);
+    await joinTeam(tx, link.teamId, joiner.id);
     await tx.update(teamInviteLink).set({ uses: link.uses + 1 }).where(eq(teamInviteLink.id, link.id));
     return link.teamId;
   });
   await ensureScheduleFor(db, joiner.id);
   return { teamId };
+}
+
+/** A token as invite links carry it (base64url); anything else is not looked up. */
+const LINK_TOKEN = /^[A-Za-z0-9_-]{16,128}$/;
+
+/**
+ * What the join page shows for a link: its team, whether the link still lets people in, and
+ * whether the person is in the team already. A link that is used up or expired still names its
+ * team, so the person whose join took its last use is told they joined; the page names the team to
+ * anyone else only while the link is open. Null for a token that matches no link.
+ */
+export async function inviteLinkForJoin(
+  db: Database,
+  userId: string,
+  token: string,
+  now: number,
+): Promise<{ teamId: string; teamName: string; open: boolean; member: boolean } | null> {
+  if (!LINK_TOKEN.test(token)) return null;
+  const [link] = await db
+    .select({ teamId: team.id, teamName: team.name, expiresAt: teamInviteLink.expiresAt, maxUses: teamInviteLink.maxUses, uses: teamInviteLink.uses })
+    .from(teamInviteLink)
+    .innerJoin(team, eq(team.id, teamInviteLink.teamId))
+    .where(eq(teamInviteLink.tokenHash, hashToken(token)));
+  if (!link) return null;
+  const [mine] = await db
+    .select({ userId: membership.userId })
+    .from(membership)
+    .where(and(eq(membership.teamId, link.teamId), eq(membership.userId, userId)));
+  const open = link.expiresAt.getTime() > now && (link.maxUses === null || link.uses < link.maxUses);
+  return { teamId: link.teamId, teamName: link.teamName, open, member: Boolean(mine) };
 }

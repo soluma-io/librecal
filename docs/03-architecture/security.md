@@ -2,7 +2,7 @@
 
 Threat model, authentication and authorization rules, and the controls LibreCal relies on.
 
-Last updated: 2026-11-29
+Last updated: 2026-12-07
 
 Motivation: in January 2026 an AI-driven scanner found three chained **access-control bugs** in
 Cal.com Cloud, and Cal.com cited AI-accelerated vulnerability discovery when it closed its source
@@ -22,6 +22,7 @@ permission has an automated test that proves a different user **cannot** access 
 | Embeds | Clickjacking of dashboard, postMessage data leaks | `frame-ancestors` per route, origin-validated messages |
 | Supply chain | Malicious dependency | Lockfile, pinned versions, audit and scanning in CI |
 | Admin | Privilege escalation | Separate `role=admin`, audit log, re-auth for sensitive actions |
+| Apps (REST API) | Leaked app secret | Only the hash stored, rotate and revoke at once, never admin rights, writes logged |
 | Availability explanation | Leak of calendar event titles | Owner-only; never for anonymous bookers |
 
 Out of scope for v1: malicious instance operators (they own the database and key), and
@@ -60,40 +61,49 @@ compromised end-user devices.
 Rules (also in [system-overview.md](./system-overview.md#module-boundaries-and-dependency-rules)):
 
 1. **Every** Server Action and Route Handler begins with `const actor = await requireActor()`
-   (session user or API key) unless explicitly listed as public in `lib/auth/public-routes.ts`.
+   (session user, or an app acting for a person) unless explicitly listed as public in `lib/auth/public-routes.ts`.
    Next.js docs are explicit that a Server Action "runs as a POST request" reachable by anyone
    and that render-time gating "is not a security boundary"
    (`node_modules/next/dist/docs/01-app/02-guides/server-actions.md`, Security section).
 2. Resource access goes through `authorize(actor, action, resource)` in `lib/auth/permissions.ts`,
    which loads the resource **with its owner/team** and checks:
    - personal resources: `resource.owner_user_id === actor.userId`;
-   - team resources: membership exists, `accepted`, and role allows the action.
+   - team resources: `requireTeam` (below).
 3. Repositories take an `actor`-scoped filter (`where owner_user_id = $actor or team_id in $actorTeams`)
    so a missing check fails closed (returns not found) rather than open.
 4. IDs from the client are never trusted to imply ownership (e.g. `eventTypeId` in a
    create-host action must be re-checked against the actor's teams).
 5. Return `404` (not `403`) for resources in other tenants to avoid existence leaks.
 
-Team role matrix (M4, as built — `features/teams/server/access.ts` `requireTeamRole`):
+Organization model (as built in 0.11, [ADR-0019](../adr/0019-organization-model.md)): two server
+roles, `admin` and member (`user.role = 'user'`), and a manager flag per team membership
+(`membership.is_manager`). `features/teams/server/access.ts` has two checks:
 
-| Action | member | admin | owner |
+- `requireTeam(db, actor, teamId, need)` with `need` `"admin"` or `"manage"`. An admin passes both
+  without being in the team; a manager of that team passes `"manage"`.
+- `requireMembership(db, userId, teamId)`: "is in this team", for hosting, slots, booking creation
+  and reassignment (a reassignment target must be in the team).
+
+| Action | Admin | Manager (own team) | Team member |
 |---|---|---|---|
-| See the team, its members, event types and the availability view (busy blocks only, no titles) | yes | yes | yes |
-| See and manage bookings they host (organizer or collective co-host) | yes | yes | yes |
-| Create/edit team event types, hosts, managed assignments, routing forms, team workflows | no | yes | yes |
-| Invite members/admins, cancel invitations, change member ↔ admin, remove members/admins | no | yes | yes |
-| Invite or appoint owners, remove/demote owners, delete the team | no | no | yes |
+| Create and delete teams; team name, URL, logo, color, private | yes | no | no |
+| Add and remove members, make managers, invitations (email, link, CSV) | yes | no | no |
+| Team event types, hosts, managed assignments, schedules, routing forms, workflows, attributes, limits | yes | yes | no |
+| A team's bookings (all hosts) | yes | yes | no |
+| Out of office for a member of the team | no | yes | no |
+| Bookings they host; the team event types they host (read only) | yes | yes | yes |
+| Webhooks of any scope; workflow webhook steps; apps | yes | no | no |
 
-- Non-members get **NOT_FOUND**, members below the needed role **FORBIDDEN** (pages show 404).
-  Ids from forms are always re-scoped (`and(id, team_id)`), including workflows and routing forms.
-- The last owner can't be demoted or removed; roles are read under a row lock on the team's
-  memberships, so concurrent changes can't race past the check.
+- Someone not in the team gets **NOT_FOUND**, a team member without the need **FORBIDDEN** (pages
+  show 404). Ids from forms are always re-scoped (`and(id, team_id)`), including workflows and
+  routing forms.
+- A team needs no manager. Deleting an account removes its memberships.
 - A team event type's `owner_user_id` is only its creator and grants nothing: personal workflow
   APIs refuse team event types, so a demoted or removed creator can't attach a workflow that
   mails booking data out. Their personal workflows on team types are deleted when they leave.
 - Invitations: creating teams and sending invitations needs a verified email and is rate-limited
   (30 invitations/hour per sender, ≤ 100 pending per team). Accepting needs the signed-in user's
-  *verified* email to match; the invitation grants at most the sender's current role. Account
+  *verified* email to match; every invitation joins as a team member. Account
   pre-hijack (sign up first with someone else's address) is covered by Better Auth: OAuth never
   links to an unverified local account, and magic-link/OTP verification deletes the unproven
   password (regression test in `tests/integration/auth.int.test.ts`).
@@ -105,10 +115,22 @@ Team role matrix (M4, as built — `features/teams/server/access.ts` `requireTea
   at most one booking. `external_url` targets are https only but not allow-listed (a form owner
   can send visitors to any https site — see "known gaps").
 
+**Apps** ([api-and-webhooks.md](./api-and-webhooks.md#apps-and-acting-for-a-person)): an
+admin-installed app authenticates with `lc_app_<appId>_<secret>` (hash compared in constant time,
+revoked or rotated secrets refused) and names the person in `LibreCal-Act-As` (an OIDC subject of
+the sign-on provider, or a verified email; ambiguous, unknown and disabled people get one 403). The
+caller carries `viaApp`, and every admin check treats it as a member who manages their teams, so a
+leaked secret never has admin rights. Writes through an app are logged in `app_request` (90 days).
+
+**Webhooks** are admin-only: every service call refuses a non-admin and an admin acting through an
+app. Workflow webhook steps are refused for non-admins for the same reason (they post booking data
+to a URL).
+
 **Authorization test suite:** `tests/integration/teams.int.test.ts` and
-`teams-admin.int.test.ts` exercise every team service (settings, members, invitations, roles,
-event types, hosts, managed types, workflows, availability view, removal) for owner, admin,
-member and outsider; `routing-forms.int.test.ts` does the same for routing forms and the CSV
+`teams-admin.int.test.ts` exercise every team service (settings, members, invitations, managers,
+event types, hosts, managed types, workflows, availability view, removal) for admin, manager,
+member and outsider, and `org-team-services.int.test.ts` checks that a manager is refused every
+admin-only action; `routing-forms.int.test.ts` does the same for routing forms and the CSV
 export. (The generated matrix over every Server Action described in the original plan is not
 built; the service-level suites cover the same checks.)
 
@@ -149,7 +171,7 @@ are published on members' pages without an explicit acceptance step (as in Cal.c
   restart, run `node cli.js rotate-keys` (re-encrypts credentials, webhook secrets, private-link
   tokens and sealed booking tokens; idempotent), wait a few minutes for queued jobs, then remove
   the previous key.
-- API keys and single-use link tokens are stored as SHA-256 hashes; passwords via Better Auth's
+- App secrets and single-use link tokens are stored as SHA-256 hashes; passwords via Better Auth's
   hashing (scrypt).
 - **Calendars from the sign-in provider** (INT-017, [ADR-0009](../adr/0009-calendars-from-the-sign-in-provider.md)):
   the OIDC sign-in's access and refresh token become the person's `oidc_caldav` credential,

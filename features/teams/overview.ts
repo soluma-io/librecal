@@ -1,5 +1,4 @@
 import { addDays, localDateOf, wallToUtc } from "@/lib/availability/tz";
-import type { TeamRole } from "./roles";
 
 /** Pure helpers for the Teams overview page (cards, avatar stacks, the members table). */
 
@@ -23,13 +22,6 @@ export function avatarStack(names: string[], max = 4): { shown: string[]; extra:
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** Message keys (namespace `teams`) of a role: its label in a chip, and its lower-case name in a menu. */
-export const ROLE_KEYS = {
-  owner: { label: "roles.owner", name: "roleNames.owner" },
-  admin: { label: "roles.admin", name: "roleNames.admin" },
-  member: { label: "roles.member", name: "roleNames.member" },
-} as const satisfies Record<TeamRole, { label: string; name: string }>;
-
 /** The "Hosts" cell of a team event type, as a message key and its values. */
 export function hostsSummary(input: { assignAll: boolean; hosts: { weight: number }[]; roundRobin: boolean }):
   | { key: "types.hostsAll"; values?: undefined }
@@ -45,7 +37,7 @@ export function todayWindow(now: number, timeZone: string): { start: number; end
   return { start: wallToUtc(today, 0, timeZone), end: wallToUtc(addDays(today, 1), 0, timeZone) };
 }
 
-/** The first team the viewer can manage, for the members table (owners before admins, by name). */
-export function firstManagedTeam<T extends { role: TeamRole }>(teams: T[]): T | null {
-  return teams.find((t) => t.role === "owner") ?? teams.find((t) => t.role === "admin") ?? null;
+/** The first team the viewer manages, in the order given (by name), for the members table. */
+export function firstManagedTeam<T extends { isManager: boolean }>(teams: T[]): T | null {
+  return teams.find((t) => t.isManager) ?? null;
 }
