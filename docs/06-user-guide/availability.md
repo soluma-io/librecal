@@ -76,7 +76,7 @@ If a month has no available times, the booking page says "No times available thi
 
 If no times are showing for an event type, use the troubleshooter to see why: click **Availability** → **Troubleshooter** in the sidebar.
 
-1. Pick an **Event type** and a **Date** in the row under the top bar. Team admins can also pick their teams' event types and a **Host**.
+1. Pick an **Event type** and a **Date** in the row under the top bar. Team managers can also pick the event types of the teams they manage and a **Host**.
 2. The table updates as soon as you change one.
 
 The table lists every possible start time on that day, its **Status**, and what it's **Because of** (for example the schedule, or the booking that blocks it).

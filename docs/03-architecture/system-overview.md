@@ -2,7 +2,7 @@
 
 Components, request flows, background jobs, folder layout and module boundaries of LibreCal.
 
-Last updated: 2026-09-28
+Last updated: 2026-12-07
 
 LibreCal is a single Next.js 16 App Router application backed by PostgreSQL, with a
 pg-boss worker running from the same Docker image ([ADR-0003](../adr/0003-self-host-first-single-app.md)).
@@ -179,7 +179,7 @@ are idempotent.
 │       └── health/route.ts
 ├── features/                    # Vertical slices by domain
 │   └── <domain>/                # bookings, event-types, schedules, slots, teams, routing,
-│       ├── server/              #   workflows, webhooks, payments, api-keys, admin ...
+│       ├── server/              #   workflows, webhooks, payments, apps, admin ...
 │       │   ├── actions.ts       # 'use server' Server Actions (auth + validation + call service)
 │       │   ├── service.ts       # domain logic, transactions
 │       │   └── repository.ts    # Drizzle queries for this domain
@@ -235,7 +235,7 @@ Rules (enforced with `eslint-plugin-boundaries` or `dependency-cruiser` in CI):
 5. `db/schema` has no business logic. Row types are inferred (`typeof table.$inferSelect`).
 6. Server-only modules start with `import 'server-only'` to prevent leaking into client bundles.
 7. Every Server Action and Route Handler: authenticate, validate with Zod, authorize (ownership
-   or team role), then call a service. See [security.md](./security.md).
+   or `requireTeam` with `"admin"` or `"manage"`), then call a service. See [security.md](./security.md).
 8. Jobs call the same services as actions; no duplicated business logic in `jobs/`.
 
 ## Related documents

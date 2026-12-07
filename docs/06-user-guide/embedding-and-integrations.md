@@ -58,33 +58,21 @@ See the [Embeds reference](../03-architecture/embeds.md) for the JavaScript API,
 
 ## Webhooks
 
-Receive HTTP notifications when bookings happen or routing forms are submitted. Use webhooks to, for example, sync bookings to your CRM or trigger internal workflows.
+LibreCal sends an HTTP request to another service when bookings happen or routing forms are
+submitted. Use webhooks to, for example, sync bookings to your CRM or trigger internal workflows.
 
-### Create a webhook
+Webhooks are set up by administrators, under **Administration > Integrations**, tab **Webhooks**
+(see [Administration → Webhooks](./administration.md#webhooks)). A webhook covers the whole
+organization, one team, one person's bookings or one event type. To see which webhooks receive
+your bookings, open **Settings**, tab **Apps**: **Webhooks that receive your bookings** lists each
+one's scope and the server it sends to. Ask an administrator if one should not reach your bookings.
 
-1. Click **Webhooks** in the sidebar (under **Integrations**), then **New webhook** in the top bar. A sheet opens.
-2. Enter the **Endpoint URL** where you want to receive notifications. It must be a public https:// address (unless your administrator allows private addresses).
-3. Under **Event types**, keep **All my event types** or choose one event type.
-4. Choose the **Triggers**:
-   - Booking created
-   - Booking requested (needs confirmation)
-   - Booking cancelled
-   - Booking rescheduled
-   - Booking rejected
-   - No-show updated
-   - Meeting ended
-   - Routing form submitted
-5. Click **Save**.
-6. The sheet now shows the **Signing secret (shown once)**. Copy it with **Copy secret**; you need it to verify requests.
-
-These webhooks cover your personal event types and routing forms. For team event types and team routing forms, team admins add webhooks on the team page under **Webhooks** → **New webhook**.
-
-### Manage a webhook
-
-The list shows each webhook with its triggers, its last delivery and an **Active** switch: turn it
-off to pause deliveries, on to resume. Click a webhook to open its sheet, where you can:
-- Change the endpoint, event types or triggers and click **Save**.
-- In the ⋮ menu of the sheet's footer: **Send test** sends a test request; **Roll secret…** creates a new signing secret (the old one stops working immediately); **Delete…** removes the webhook.
+The events a webhook can send:
+- **Bookings**: created, requested (needs confirmation), cancelled, rescheduled, rejected,
+  reassigned, no-show updated, location changed.
+- **Meetings**: started, ended.
+- **Routing forms**: submitted, submitted with no booking, fallback used.
+- **Out of office**: created.
 
 ### Webhook payloads
 
@@ -103,7 +91,7 @@ See the [webhook reference](../03-architecture/api-and-webhooks.md#webhooks) for
 
 A delivery succeeds when your endpoint answers with a 2xx status within 10 seconds. Redirects are not followed. If it fails, LibreCal retries automatically up to 10 times, with growing delays (starting at about a minute, and at most 6 hours apart). Deliveries to blocked addresses fail at once without retries.
 
-Each webhook's sheet shows its **Recent deliveries**, and the **Deliveries** tab of the Webhooks page lists them for all your webhooks, with time, trigger, status, response code, latency and number of attempts. For a delivery that finally failed, **Retry** in its ⋮ menu sends it again.
+Each webhook's page under **Administration > Integrations** shows its **Deliveries**, with time, trigger, status, response code, latency and number of attempts. For a delivery that finally failed, **Retry** in its ⋮ menu sends it again.
 
 ### Troubleshooting webhooks
 
@@ -111,23 +99,28 @@ Each webhook's sheet shows its **Recent deliveries**, and the **Deliveries** tab
 - **Timeout** — Make sure your endpoint responds within 10 seconds.
 - **Delivery log shows errors** — Check the response code and your endpoint's logs.
 
-## Connected apps
+## Apps
 
-Apps such as your mail can show your bookings and booking links, make meeting rooms for you, and
-act on a booking the way you do here: accept or decline a request, cancel, ask the invitee for a
-new time, mark a no-show.
-You connect one from the app itself: it opens a page here that names the app and lists what it
-will be able to do. Check that you just asked for it, then click **Allow**. You don't copy any key.
+Apps such as your webmail can show your bookings and booking links, make meeting rooms for you,
+and act on a booking the way you do here: accept or decline a request, cancel, ask the invitee for
+a new time, mark a no-show.
 
-**Connected apps** in the sidebar (under **Integrations**) lists the apps you connected, when, what
-each may do and when it was last used. **Disconnect** stops an app at once; it can ask again later.
+An administrator installs an app once for the whole server, under **Administration >
+Integrations**, tab **Apps** (see [Administration → Apps](./administration.md#apps)). You don't
+connect it or copy any key: it works for you from your first sign-in. It acts as you, with what the
+administrator allowed it to do, and never with administrator rights.
+
+Open **Settings**, tab **Apps**, to see **Apps that may act for you** and when each last did.
+Only an administrator can install, change or remove an app; ask one if an app should not reach
+your account.
 
 ## API access
 
-Connected apps use the REST API at `/api/v1`: they can read and change bookings, event types,
-schedules, teams and webhooks, within what you allowed when you connected them. The API describes
-itself in an OpenAPI document at `/api/v1/openapi.json` (see the
-[API reference](../03-architecture/api-and-webhooks.md#openapi)). Webhooks and embeds work as before.
+Apps use the REST API at `/api/v1`. They can read and change bookings, event types, schedules and
+out-of-office entries, and read teams, routing forms and workflows, within the scopes the
+administrator gave them and your own rights. The API describes itself in an OpenAPI document at
+`/api/v1/openapi.json` (see the [API reference](../03-architecture/api-and-webhooks.md#openapi)).
+There are no personal API keys.
 
 ## Third-party integrations
 
@@ -144,10 +137,13 @@ Google, Microsoft and Zoom are available when your administrator has set them up
 
 ## Build custom integrations
 
-Use webhooks to connect LibreCal to other systems. Example use cases:
+Use webhooks, which an administrator adds, to connect LibreCal to other systems. Example use cases:
 
 - Sync bookings to a CRM.
 - Create a ticket in your support tool when a booking is made.
 - Post a message to your team chat when a routing form is submitted.
 
 See the [webhook reference](../03-architecture/api-and-webhooks.md#webhooks) for payloads and signature verification.
+
+A service that should act for people (read and change their bookings) is installed as an app; see
+[Apps and acting for a person](../03-architecture/api-and-webhooks.md#apps-and-acting-for-a-person).
