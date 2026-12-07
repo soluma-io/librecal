@@ -32,10 +32,6 @@
       "managerMark": "Manager",
       "empty": "No members"
     },
-    "schedules": {
-      "aria": "Team schedules",
-      "empty": "No team schedules"
-    },
     "forms": {
       "aria": "Team routing forms",
       "empty": "No routing forms",

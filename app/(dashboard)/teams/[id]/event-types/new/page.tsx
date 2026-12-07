@@ -17,7 +17,8 @@ import { DEFAULT_EVENT_TYPE } from "@/features/event-types/schemas";
 import { SCHEDULING_TYPES, type SchedulingType } from "@/features/teams/schemas";
 import { createTeamEventTypeAction } from "@/features/teams/server/actions";
 import { orNotFound } from "@/features/teams/server/load";
-import { getTeam } from "@/features/teams/server/service";
+import { teamEditorPlace } from "@/features/schedules/components/team-schedules-tab";
+import { loadTeamPage } from "../../load";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 import { sessionActor } from "@/features/teams/server/actor";
@@ -34,18 +35,17 @@ export default async function NewTeamEventTypePage({ params, searchParams }: Pag
   const ts = await getTranslations("eventTypes.sections");
   const user = await requireUser();
   // An admin or one of the team's managers; anyone else gets the 404 page.
-  const team = await orNotFound(getTeam(getDb(), sessionActor(user), id));
+  const { team, viewer } = await orNotFound(loadTeamPage(getDb(), sessionActor(user), id));
   const kind = SCHEDULING_TYPES.find((t) => t === type) as SchedulingType | undefined;
   if (!kind) notFound();
+  const place = await teamEditorPlace(viewer, team, "event-types", t("meta.newEventType"));
   const sections = editorSections({ team: true, isNew: true }, (key) => ts(key));
   return (
     <EditorProvider>
       <ShellView>
         <PageHeader
           className="-mb-4"
-          icon="teams"
-          title={t("page.crumbs.teams")}
-          crumbs={[{ label: team.name, href: `/teams/${id}` }, { label: t("meta.newEventType") }]}
+          {...place}
           status={<UnsavedStatus />}
           actions={<SaveButton isNew />}
         />
