@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { account, auditEvent, ssoProvider, user } from "@/db/schema";
 import { providerInputSchema, type ProviderDraft } from "@/features/sso/schemas";
 import { findSamlProviderForDomain, hasSamlProvider } from "@/features/sso/server/lookup";
-import { addSsoProvider, listSsoProviders, removeSsoProvider, SsoError, updateSsoProvider } from "@/features/sso/server/service";
+import { addSsoProvider, listSsoProviders, newSamlProviderId, removeSsoProvider, SsoError, updateSsoProvider } from "@/features/sso/server/service";
 import { createTestIdp } from "./fakes/saml-idp";
 import { selfSignedCertificate } from "./fakes/x509";
 import { clearAuditLog, resetDatabase, testDatabase } from "./helpers";
@@ -180,15 +180,19 @@ describe("SSO provider service", () => {
 });
 
 describe("SSO provider actions", () => {
-  const draft = { name: "Example IdP", domains: "example.com", source: "metadata", metadataXml: idp.metadataXml };
+  const base = { name: "Example IdP", domains: "example.com", source: "metadata", metadataXml: idp.metadataXml };
+  let draft = { ...base, providerId: "", isNew: true };
+  beforeEach(() => {
+    draft = { ...base, providerId: newSamlProviderId(), isNew: true };
+  });
 
   it("lets an admin add, change and remove a provider, with the request's address in the audit log", async () => {
-    const added = await saveSsoProviderAction(idle, form(draft));
-    expect(added).toMatchObject({ status: "success" });
-    const providerId = added.providerId ?? "";
+    const providerId = draft.providerId;
+    expect(await saveSsoProviderAction(idle, form(draft))).toMatchObject({ status: "success", providerId });
+    expect(await saveSsoProviderAction(idle, form(draft))).toMatchObject({ status: "error", message: "This provider has been saved already. Reload the page." });
     expect((await db.select().from(auditEvent))[0]).toMatchObject({ action: "sso.provider_added", ip: "198.51.100.7", userAgent: "Test browser" });
 
-    expect(await saveSsoProviderAction(idle, form({ ...draft, providerId, name: "Renamed" }))).toMatchObject({ status: "success", providerId });
+    expect(await saveSsoProviderAction(idle, form({ ...draft, isNew: false, name: "Renamed" }))).toMatchObject({ status: "success", providerId });
     expect((await listSsoProviders(db, ADMIN, APP_URL))[0].name).toBe("Renamed");
 
     const removal = new FormData();
@@ -200,8 +204,9 @@ describe("SSO provider actions", () => {
   it("reports field errors from validation and from the service", async () => {
     expect(await saveSsoProviderAction(idle, form({ ...draft, domains: "" }))).toMatchObject({ status: "error", fieldErrors: { domains: expect.any(String) } });
     await saveSsoProviderAction(idle, form(draft));
-    expect(await saveSsoProviderAction(idle, form(draft))).toMatchObject({ status: "error", fieldErrors: { domains: "Another provider already signs in example.com" } });
-    expect(await saveSsoProviderAction(idle, form({ ...draft, domains: "example.org", metadataXml: "<x/>" }))).toMatchObject({
+    const another = { ...draft, providerId: newSamlProviderId() };
+    expect(await saveSsoProviderAction(idle, form(another))).toMatchObject({ status: "error", fieldErrors: { domains: "Another provider already signs in example.com" } });
+    expect(await saveSsoProviderAction(idle, form({ ...another, domains: "example.org", metadataXml: "<x/>" }))).toMatchObject({
       status: "error",
       fieldErrors: { metadataXml: expect.any(String) },
     });
@@ -213,7 +218,7 @@ describe("SSO provider actions", () => {
     signedIn = MEMBER;
     const forbidden = { status: "error", message: "Only instance administrators can change single sign-on." };
     expect(await saveSsoProviderAction(idle, form({ ...draft, domains: "example.org" }))).toEqual(forbidden);
-    expect(await saveSsoProviderAction(idle, form({ ...draft, providerId, name: "Mine" }))).toEqual(forbidden);
+    expect(await saveSsoProviderAction(idle, form({ ...draft, providerId, isNew: false, name: "Mine" }))).toEqual(forbidden);
     const removal = new FormData();
     removal.set("providerId", providerId);
     expect(await removeSsoProviderAction(idle, removal)).toEqual(forbidden);

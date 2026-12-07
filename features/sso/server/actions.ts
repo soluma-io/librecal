@@ -11,7 +11,7 @@ import { getEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { clientIp } from "@/lib/security/public-limits";
 import { providerInputSchema } from "../schemas";
-import { addSsoProvider, removeSsoProvider, SsoError, type SsoActor, updateSsoProvider } from "./service";
+import { addSsoProvider, removeSsoProvider, SAML_PROVIDER_ID, SsoError, type SsoActor, updateSsoProvider } from "./service";
 
 /**
  * Single sign-on providers (AUTH-007): add, change, remove. Admins only: authenticate, validate,
@@ -23,8 +23,9 @@ export type SsoActionState = ActionState & { providerId?: string };
 const FORBIDDEN: SsoActionState = { status: "error", message: "Only instance administrators can change single sign-on." };
 const INVALID: SsoActionState = { status: "error", message: "Invalid request." };
 
-const providerIdSchema = z.string().regex(/^saml-[a-f0-9]{12}$/);
-const saveInput = providerInputSchema.and(z.object({ providerId: providerIdSchema.optional() }));
+const providerIdSchema = z.string().regex(SAML_PROVIDER_ID);
+/** `isNew`: the sheet's id was made for a provider not saved yet (see `newSamlProviderId`). */
+const saveInput = providerInputSchema.and(z.object({ providerId: providerIdSchema, isNew: z.boolean() }));
 
 const refresh = () => {
   revalidatePath("/admin/security", "layout");
@@ -54,14 +55,14 @@ export async function saveSsoProviderAction(_prev: SsoActionState, formData: For
   if (!admin) return FORBIDDEN;
   const parsed = parsePayload(formData, saveInput);
   if (!parsed.ok) return parsed.state;
-  const { providerId, ...input } = parsed.data;
-  const options = { appUrl: getEnv().APP_URL, now: new Date(requestTime()), ...(await requestMeta()) };
+  const { providerId, isNew, ...input } = parsed.data;
+  const options = { appUrl: getEnv().APP_URL, now: new Date(requestTime()), providerId, ...(await requestMeta()) };
   try {
-    const id = providerId ?? (await addSsoProvider(getDb(), actorOf(admin), input, options));
-    if (providerId) await updateSsoProvider(getDb(), actorOf(admin), providerId, input, options);
-    logger.info(providerId ? "sso.provider_updated" : "sso.provider_added", { providerId: id, actorId: admin.id });
+    if (isNew) await addSsoProvider(getDb(), actorOf(admin), input, options);
+    else await updateSsoProvider(getDb(), actorOf(admin), providerId, input, options);
+    logger.info(isNew ? "sso.provider_added" : "sso.provider_updated", { providerId, actorId: admin.id });
     refresh();
-    return { status: "success", providerId: id };
+    return { status: "success", providerId };
   } catch (error) {
     return failure(error);
   }

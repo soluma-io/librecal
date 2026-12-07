@@ -19,7 +19,7 @@ import { splitDomains } from "./lookup";
 export type SsoActor = { id: string; role: string; name?: string | null; email?: string | null; impersonatorId?: string | null };
 export type RequestMeta = { ip?: string | null; userAgent?: string | null };
 
-export type SsoErrorCode = "FORBIDDEN" | "NOT_FOUND" | "DOMAIN_TAKEN" | "INVALID_IDP" | "ENTITY_ID_LOCKED";
+export type SsoErrorCode = "FORBIDDEN" | "NOT_FOUND" | "DUPLICATE" | "DOMAIN_TAKEN" | "INVALID_IDP" | "ENTITY_ID_LOCKED";
 
 export class SsoError extends Error {
   constructor(
@@ -45,8 +45,17 @@ export type SsoProviderView = {
   sp: { entityId: string; acsUrl: string; metadataUrl: string };
 };
 
+/** Provider ids are also the last part of the ACS URL: `saml-` and 12 hex digits. */
+export const SAML_PROVIDER_ID = /^saml-[a-f0-9]{12}$/;
+
+/**
+ * A fresh provider id. The add sheet gets one before saving, so it can show the entity ID and ACS
+ * URL the identity provider asks for while the admin sets that side up.
+ */
+export const newSamlProviderId = (): string => `saml-${randomBytes(6).toString("hex")}`;
+
 /** Serializes every change to which domains are claimed, so two admins can't claim one domain at once. */
-const DOMAIN_LOCK = sql`SELECT pg_advisory_xact_lock(hashtext('meetpad:sso-domains'))`;
+const DOMAIN_LOCK = sql`select pg_advisory_xact_lock(hashtext('meetpad:sso-domains'))`;
 
 function requireAdmin(actor: SsoActor): void {
   if (actor.role !== "admin" || actor.impersonatorId) throw new SsoError("FORBIDDEN", "Only instance administrators can change single sign-on.");
@@ -106,14 +115,23 @@ function readIdp(input: ProviderInput, spEntityId: string) {
   return parsed;
 }
 
-/** Adds a provider. Returns its id, which is also the last part of its ACS URL. */
-export async function addSsoProvider(db: Database, actor: SsoActor, input: ProviderInput, options: { appUrl: string; now: Date } & RequestMeta): Promise<string> {
+/** Adds a provider, under `options.providerId` when the sheet chose one. Returns its id. */
+export async function addSsoProvider(
+  db: Database,
+  actor: SsoActor,
+  input: ProviderInput,
+  options: { appUrl: string; now: Date; providerId?: string } & RequestMeta,
+): Promise<string> {
   requireAdmin(actor);
-  const providerId = `saml-${randomBytes(6).toString("hex")}`;
+  const providerId = options.providerId ?? newSamlProviderId();
+  if (!SAML_PROVIDER_ID.test(providerId)) throw new SsoError("NOT_FOUND", "This provider no longer exists.");
   const sp = serviceProviderValues(options.appUrl, providerId);
   const idp = readIdp(input, sp.entityId);
   await db.transaction(async (tx) => {
     await tx.execute(DOMAIN_LOCK);
+    if ((await tx.$count(ssoProvider, eq(ssoProvider.providerId, providerId))) > 0) {
+      throw new SsoError("DUPLICATE", "This provider has been saved already. Reload the page.");
+    }
     await assertDomainsFree(tx, input.domains, null);
     await tx.insert(ssoProvider).values({
       id: newId(),
