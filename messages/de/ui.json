@@ -7,7 +7,7 @@
   "configPage": { "backTo": "Zurück zu {name}", "path": "Pfad" },
   "configList": { "open": "Öffnen" },
   "configTabs": { "more": "+{count} weitere" },
-  "viewRow": { "more": "+{count} weitere", "clear": "{name} zurücksetzen", "clearAll": "Alle zurücksetzen" },
+  "viewRow": { "more": "+{count} weitere", "clear": "{name} zurücksetzen", "reset": "Zurücksetzen" },
   "configFields": { "colorPicker": "{label}: Farbwähler", "reset": "Zurücksetzen", "dangerZone": "Gefahrenbereich" },
   "sectionLayout": { "hasErrors": "(enthält Fehler)" },
   "sourceFooter": { "poweredBy": "Bereitgestellt von LibreCal", "sourceCode": "Quellcode (AGPL-3.0)", "about": "Über" },

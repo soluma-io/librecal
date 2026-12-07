@@ -21,13 +21,14 @@ export function splitTabs<T>(items: readonly T[], fit: number, currentIndex: num
 /**
  * How many tabs fit in `box`, measured from `measure`, a hidden copy of every tab at its own width. From 600 px up the
  * rest fold into "+N More"; below it the row scrolls sideways and every tab shows. `gutter` is the room `box` keeps
- * for its own padding.
+ * for its own padding. The fit is measured again when the box or any tab changes size (a font arriving), and when
+ * `key` changes: pass the tabs' words and counts, so a new label or count refolds without waiting for a resize.
  */
 export function useTabFit(
   box: RefObject<HTMLElement | null>,
   measure: RefObject<HTMLElement | null>,
   count: number,
-  { gutter = 0, moreWidth = 96 } = {},
+  { gutter = 0, moreWidth = 96, key = "" }: { gutter?: number; moreWidth?: number; key?: string } = {},
 ): number {
   const [fit, setFit] = useState(count);
   useLayoutEffect(() => {
@@ -42,7 +43,8 @@ export function useTabFit(
     update();
     const observer = new ResizeObserver(update);
     observer.observe(el);
+    for (const child of hidden.children) observer.observe(child);
     return () => observer.disconnect();
-  }, [box, measure, count, gutter, moreWidth]);
+  }, [box, measure, count, gutter, moreWidth, key]);
   return fit;
 }

@@ -34,7 +34,11 @@ export function ConfigTabs<T extends string>({ label, tabs, current }: { label: 
   const params = useSearchParams();
   const rowRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
-  const fit = useTabFit(rowRef, measureRef, tabs.length, { gutter: 24, moreWidth: MORE_WIDTH });
+  const fit = useTabFit(rowRef, measureRef, tabs.length, {
+    gutter: 24,
+    moreWidth: MORE_WIDTH,
+    key: tabs.map((t) => `${t.label}\u0000${t.invalid ? 1 : 0}`).join("\u0001"),
+  });
 
   if (tabs.length < 2) return null;
 

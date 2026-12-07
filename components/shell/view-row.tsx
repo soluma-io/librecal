@@ -7,21 +7,24 @@ import { type ReactNode, useRef } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { splitTabs, useTabFit } from "./use-tab-fit";
 
+/** Padding 0 12, 16 on a phone; the negative margin cancels the page column's own padding. */
+const LINE_CLASS = "-mx-4 flex h-[var(--shell-row)] items-center border-b border-border bg-background px-4 medium:px-3";
+
 /**
  * The 40 px row under the top bar: the page's views at the start (`children`, usually a `ViewTabs`), and at the end
  * the controls the page really has (`end`: filter, sort, options, search, or a quiet note). The end slot stays pinned
- * while the start scrolls sideways on a phone.
+ * while the start scrolls sideways, as one, on a phone. Controls in the end slot style themselves; a bare string is
+ * drawn as a quiet note.
  */
 export function ViewRow({ children, end }: { children?: ReactNode; end?: ReactNode }) {
   return (
-    <div
-      data-shell="view-row"
-      className="sticky top-[calc(var(--shell-bar)+1px)] z-10 -mx-4 flex h-[var(--shell-row)] items-center gap-2 border-b border-border bg-background px-4"
-    >
-      <div className="flex h-full min-w-0 flex-1 items-center gap-2 overflow-x-auto">{children}</div>
+    <div data-shell="view-row" className={`sticky top-[calc(var(--shell-bar)+1px)] z-10 gap-2 ${LINE_CLASS}`}>
+      <div data-shell="view-row-start" className="flex h-full min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none]">
+        {children}
+      </div>
       {end && (
-        <div data-shell="view-row-end" className="flex h-full shrink-0 items-center gap-1 text-xs whitespace-nowrap text-muted-foreground">
-          {end}
+        <div data-shell="view-row-end" className="flex h-full shrink-0 items-center gap-1 whitespace-nowrap">
+          {typeof end === "string" ? <span className="text-xs text-muted-foreground">{end}</span> : end}
         </div>
       )}
     </div>
@@ -42,27 +45,32 @@ function TabBody({ tab }: { tab: ViewTab }) {
         </span>
       )}
       {tab.label}
-      {tab.count !== undefined && tab.count > 0 && <span className="text-muted-foreground tabular-nums">{tab.count}</span>}
+      {tab.count !== undefined && tab.count > 0 && <span className="text-xs text-muted-foreground tabular-nums">{tab.count}</span>}
     </>
   );
 }
 
 /**
  * Tabs as links: the view is in the address. Each has an optional icon (a node, so a server page can pass one) and a
- * count after the word; the current one is in the primary ink, underlined on the row's line. From 600 px up, tabs
- * that do not fit fold into "+N More", the picked one kept; on a phone they scroll. One tab: no tabs.
+ * count after the word; the current one is in the primary ink, underlined on the row's line. From 600 px up the tabs
+ * take the room the end slot leaves, and those that do not fit fold into "+N More", the picked one kept. On a phone
+ * they keep their own width and scroll with the rest of the row's start. One tab: no tabs.
  */
 export function ViewTabs({ label, tabs }: { label: string; tabs: ViewTab[] }) {
   const t = useTranslations("ui.viewRow");
   const boxRef = useRef<HTMLElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
-  const fit = useTabFit(boxRef, measureRef, tabs.length);
+  const fit = useTabFit(boxRef, measureRef, tabs.length, { key: tabs.map((x) => `${x.label}\u0000${x.count ?? ""}`).join("\u0001") });
 
   if (tabs.length < 2) return null;
 
   const { shown, folded } = splitTabs(tabs, fit, tabs.findIndex((x) => x.current));
   return (
-    <nav ref={boxRef} aria-label={label} className="relative flex h-full min-w-0 flex-1 items-stretch gap-1 overflow-x-auto">
+    <nav
+      ref={boxRef}
+      aria-label={label}
+      className="relative flex h-full flex-none items-stretch gap-1 medium:min-w-0 medium:flex-1 medium:overflow-x-auto medium:[scrollbar-width:none]"
+    >
       {shown.map((tab) => (
         <Link key={tab.href} href={tab.href} scroll={false} aria-current={tab.current ? "page" : undefined} className={TAB_CLASS}>
           <TabBody tab={tab} />
@@ -99,31 +107,39 @@ export function ViewTabs({ label, tabs }: { label: string; tabs: ViewTab[] }) {
 
 export type ViewChip = { id: string; name: string; value: string; clearHref: string };
 
+/** The quiet 24 px text buttons of the chips line ("+ Add filter", Reset), for a page's own add control to match. */
+export const VIEW_CHIPS_ACTION_CLASS =
+  "flex h-6 shrink-0 items-center gap-1 rounded-md px-2 whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground";
+
 /**
- * The second line, 32 high, for filters in use: each chip reads "Name: value" with an X that clears it, then
- * "Clear all". Drawn only while a filter is applied, so it never shows empty.
+ * The second line, 40 high and sticky under the view row, for the filters in use: each chip reads "Name: value" with
+ * an X that clears it, then the page's own add control (`add`, e.g. "+ Add filter", only when it has one), and Reset
+ * at the line's end. Drawn only while a filter is applied, so it never shows empty.
  */
-export function ViewChips({ chips, clearAllHref }: { chips: ViewChip[]; clearAllHref: string }) {
+export function ViewChips({ chips, resetHref, add }: { chips: ViewChip[]; resetHref: string; add?: ReactNode }) {
   const t = useTranslations("ui.viewRow");
   if (chips.length === 0) return null;
   return (
-    <div data-shell="view-chips" className="-mx-4 flex h-8 items-center gap-2 overflow-x-auto border-b border-border px-4 text-xs">
+    <div
+      data-shell="view-chips"
+      className={`sticky top-[calc(var(--shell-bar)+1px+var(--shell-row))] z-10 gap-1.5 overflow-x-auto text-sm [scrollbar-width:none] ${LINE_CLASS}`}
+    >
       {chips.map((chip) => (
-        <span key={chip.id} className="flex h-6 shrink-0 items-center gap-1 rounded-full border border-border bg-muted/50 pr-1 pl-2.5 whitespace-nowrap">
-          <span className="text-muted-foreground">{chip.name}:</span>
-          {chip.value}
+        <span key={chip.id} data-shell="view-chip" className="flex h-6 shrink-0 items-center gap-1 rounded-md bg-muted pr-1 pl-2 whitespace-nowrap">
+          {`${chip.name}: ${chip.value}`}
           <Link
             href={chip.clearHref}
             scroll={false}
             aria-label={t("clear", { name: chip.name })}
-            className="flex size-4 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             <X className="size-3" aria-hidden />
           </Link>
         </span>
       ))}
-      <Link href={clearAllHref} scroll={false} className="shrink-0 px-1 whitespace-nowrap text-muted-foreground hover:text-foreground">
-        {t("clearAll")}
+      {add}
+      <Link href={resetHref} scroll={false} className={`ml-auto ${VIEW_CHIPS_ACTION_CLASS}`}>
+        {t("reset")}
       </Link>
     </div>
   );
