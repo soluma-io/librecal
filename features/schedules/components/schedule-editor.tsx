@@ -23,7 +23,6 @@ import { Button } from "@/components/ui/button";
 import { Combobox, timeZoneOptions } from "@/components/ui/combobox";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import type { NavIcon } from "@/features/dashboard/nav";
 import { type ActionState, idle } from "@/lib/actions";
 import { useServerText } from "@/lib/i18n/server-text-client";
 import { submitWithoutReset } from "@/lib/submit-without-reset";
@@ -40,8 +39,8 @@ import { WeeklyHours } from "./weekly-hours";
  * use it. The weekly hours and the date overrides are on the left, the week at a glance beside them.
  * Everything is saved at once.
  *
- * A team's schedule uses the same editor in its team mode (`team`): the top bar names the team's
- * path with the schedule last, New schedule makes a team schedule, and there is no default to set.
+ * A team's schedule uses the same editor in its team mode (`team`): the top bar leads through the
+ * team's path to the schedule's name as its title, New schedule makes a team schedule, and there is no default to set.
  */
 export function ScheduleEditor(props: {
   initial: ScheduleForm;
@@ -54,8 +53,8 @@ export function ScheduleEditor(props: {
   /** Absent for a team schedule: a team has no default schedule. */
   setDefault?: () => Promise<void>;
   remove: () => Promise<void>;
-  /** A team's schedule: the top bar's place and path (the schedule's name follows it), New schedule's address, the delete confirmation's text. */
-  team?: { icon: NavIcon; title: string; crumbs: Crumb[]; newHref: string; deleteBody: string };
+  /** A team's schedule: the top bar's path (the schedule's name is the title), New schedule's address, the delete confirmation's text. */
+  team?: { path: Crumb[]; newHref: string; deleteBody: string };
 }) {
   const t = useTranslations("availability.editor");
   const st = useServerText();
@@ -87,9 +86,9 @@ export function ScheduleEditor(props: {
   return (
     <>
       <PageHeader
-        icon={team?.icon ?? "availability"}
-        title={team ? team.title : saved.name}
-        crumbs={team && [...team.crumbs, { label: saved.name }]}
+        icon={team ? undefined : "availability"}
+        path={team?.path}
+        title={saved.name}
         status={props.isDefault && <Badge variant="chip">{t("default")}</Badge>}
         actions={
           <>

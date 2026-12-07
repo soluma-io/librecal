@@ -36,24 +36,16 @@ export const teamScheduleHref = (teamId: string, id: string) => `/teams/${teamId
 export const newTeamScheduleHref = (teamId: string) => `${teamTabHref(teamId, "schedules")}&schedule=new`;
 
 /**
- * The top bar of a page under a team's page (a team schedule, a team event type), as PageHeader
- * takes it: the viewer's way to the team (Administration / Teams for an admin, Teams for a
- * manager), the team linking back to the tab the item lives on, then the item when given. The
- * first level names the place (the title); the icon is the Teams item's, the panel item picked.
+ * Where a page under a team's page stands (a team schedule, event type or routing form), as
+ * PageHeader's `path`: the viewer's way to the team (Administration / Teams for an admin, Teams for
+ * a manager), then the team, linking back to the tab the item lives on. The item's own name is the
+ * title, as on the team's page and an attribute's page.
  */
-export async function teamEditorPlace(
-  viewer: TeamViewer,
-  team: { id: string; name: string },
-  tab: TeamTabId,
-  item?: string,
-): Promise<{ icon: "teams"; title: string; crumbs: Crumb[] }> {
+export async function teamEditorPlace(viewer: TeamViewer, team: { id: string; name: string }, tab: TeamTabId): Promise<{ path: Crumb[] }> {
   const t = await getTranslations("teams.page");
-  const [first, ...rest]: Crumb[] = [
-    ...teamCrumbs(viewer).map((c) => ({ label: t(`crumbs.${c.key}`), href: c.href })),
-    { label: team.name, href: teamTabHref(team.id, tab) },
-    ...(item === undefined ? [] : [{ label: item }]),
-  ];
-  return { icon: "teams", title: first!.label, crumbs: rest };
+  return {
+    path: [...teamCrumbs(viewer).map((c) => ({ label: t(`crumbs.${c.key}`), href: c.href })), { label: team.name, href: teamTabHref(team.id, tab) }],
+  };
 }
 
 export type TeamScheduleRow = { id: string; name: string; timeZone: string; hours: string };

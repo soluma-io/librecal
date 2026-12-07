@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/page-header";
+import { headerFor, PageHeader } from "@/components/page-header";
 import { ShellView } from "@/components/shell/shell-view";
 import { getDb } from "@/db/client";
 import { SectionLayout } from "@/components/section-layout";
@@ -38,14 +38,14 @@ export default async function NewTeamEventTypePage({ params, searchParams }: Pag
   const { team, viewer } = await orNotFound(loadTeamPage(getDb(), sessionActor(user), id));
   const kind = SCHEDULING_TYPES.find((t) => t === type) as SchedulingType | undefined;
   if (!kind) notFound();
-  const place = await teamEditorPlace(viewer, team, "event-types", t("meta.newEventType"));
+  const place = await teamEditorPlace(viewer, team, "event-types");
   const sections = editorSections({ team: true, isNew: true }, (key) => ts(key));
   return (
     <EditorProvider>
       <ShellView>
         <PageHeader
           className="-mb-4"
-          {...place}
+          {...headerFor(place, t("meta.newEventType"))}
           status={<UnsavedStatus />}
           actions={<SaveButton isNew />}
         />

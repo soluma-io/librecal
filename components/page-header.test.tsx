@@ -8,7 +8,7 @@ import enUi from "@/messages/en/ui.json";
 // The hamburger needs the shell around it; it plays no part here.
 vi.mock("@/components/shell/menu-button", () => ({ MenuButton: () => null }));
 
-const { PageHeader } = await import("./page-header");
+const { headerFor, PageHeader } = await import("./page-header");
 
 const render = (node: ReactNode, locale: "en" | "de" = "en") =>
   renderToStaticMarkup(
@@ -53,5 +53,32 @@ describe("PageHeader", () => {
     expect(html.match(/>Support</g)).toHaveLength(2);
     expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key/);
     errors.mockRestore();
+  });
+
+  it("on a path, leads through it to the page's own name as the title, with no icon", () => {
+    const html = render(
+      <PageHeader
+        title="Office hours"
+        path={[{ label: "Administration" }, { label: "Teams", href: "/admin/teams" }, { label: "Support", href: "/teams/t1?tab=schedules" }]}
+      />,
+    );
+    expect(html).not.toContain("data-icon=");
+    expect(html).toMatch(/<nav aria-label="Path" class="hidden[^"]*medium:flex[^"]*">.*Administration.*Teams.*Support.*<\/nav><h1[^>]*>Office hours<\/h1>/);
+    expect(back(html)).toContain('href="/teams/t1?tab=schedules"');
+  });
+});
+
+describe("headerFor", () => {
+  it("puts the item after a panel place's name", () => {
+    expect(headerFor({ icon: "event-types", title: "Routing forms", crumbs: [] }, "Qualify")).toEqual({
+      icon: "event-types",
+      title: "Routing forms",
+      crumbs: [{ label: "Qualify" }],
+    });
+  });
+
+  it("makes the item the title at the end of a path", () => {
+    const path = [{ label: "Teams" }, { label: "Support", href: "/teams/t1?tab=routing-forms" }];
+    expect(headerFor({ path }, "Qualify")).toEqual({ path, title: "Qualify" });
   });
 });

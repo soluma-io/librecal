@@ -194,20 +194,17 @@ describe("the schedule editor", () => {
       />,
     );
   const team = {
-    icon: "teams" as const,
-    title: "Administration",
-    crumbs: [{ label: "Teams", href: "/admin/teams" }, { label: "Support", href: "/teams/t1?tab=schedules" }],
+    path: [{ label: "Administration" }, { label: "Teams", href: "/admin/teams" }, { label: "Support", href: "/teams/t1?tab=schedules" }],
     newHref: "/teams/t1?tab=schedules&schedule=new",
     deleteBody: "Team event types that use this schedule go back to each host's own hours.",
   };
 
-  it("on a team schedule: the team's path with the schedule last, a team New schedule, no default to set", () => {
+  it("on a team schedule: the team's path, the schedule's name as the title, a team New schedule, no default to set", () => {
     const html = editor(team);
-    expect(html).toContain('data-icon="teams"');
-    expect(html).toMatch(/<h1[^>]*>Administration<\/h1>/);
-    expect(html).toContain('href="/admin/teams"');
-    expect(html).toContain('href="/teams/t1?tab=schedules"');
-    expect(html).toMatch(/\/ <\/span>Support hours/);
+    expect(html).not.toContain("data-icon=");
+    expect(html).toMatch(/<h1[^>]*>Support hours<\/h1>/);
+    expect(html).toMatch(/<nav aria-label="Path"[^>]*><span[^>]*>Administration<\/span>.*href="\/admin\/teams".*href="\/teams\/t1\?tab=schedules"[^>]*>Support<\/a><span aria-hidden="true">\/<\/span><\/nav><h1/);
+    expect(html).toMatch(/aria-label="Back to Support"[^>]*href="\/teams\/t1\?tab=schedules"|href="\/teams\/t1\?tab=schedules"[^>]*aria-label="Back to Support"/);
     expect(html).toContain('href="/teams/t1?tab=schedules&amp;schedule=new"');
     expect(html).not.toContain("/availability?sheet=new");
     expect(html).not.toContain("Set as default");
@@ -229,26 +226,21 @@ describe("the schedule editor", () => {
 describe("the path of a page under a team's page", () => {
   const team = { id: "t1", name: "Support" };
 
-  it("reads Administration / Teams / <team> / <item> for an admin, the team leading back to the item's tab", async () => {
-    expect(await teamEditorPlace({ admin: true, manager: false, inTeam: false }, team, "event-types", "30 min")).toEqual({
-      icon: "teams",
-      title: "Administration",
-      crumbs: [{ label: "Teams", href: "/admin/teams" }, { label: "Support", href: "/teams/t1" }, { label: "30 min" }],
+  it("leads an admin through Administration / Teams / <team>, the team back to the item's tab", async () => {
+    expect(await teamEditorPlace({ admin: true, manager: false, inTeam: false }, team, "event-types")).toEqual({
+      path: [{ label: "Administration" }, { label: "Teams", href: "/admin/teams" }, { label: "Support", href: "/teams/t1" }],
     });
   });
 
-  it("reads Teams / <team> for a manager, the item left to the editor", async () => {
+  it("leads a manager through Teams / <team>", async () => {
     expect(await teamEditorPlace({ admin: false, manager: true, inTeam: true }, team, "schedules")).toEqual({
-      icon: "teams",
-      title: "Teams",
-      crumbs: [{ label: "Support", href: "/teams/t1?tab=schedules" }],
+      path: [{ label: "Teams" }, { label: "Support", href: "/teams/t1?tab=schedules" }],
     });
   });
 
   it("reads in German", async () => {
     state.locale = "de";
-    const place = await teamEditorPlace({ admin: true, manager: true, inTeam: true }, team, "schedules");
-    expect(place.title).toBe("Verwaltung");
-    expect(place.crumbs[0]).toEqual({ label: "Teams", href: "/admin/teams" });
+    const { path } = await teamEditorPlace({ admin: true, manager: true, inTeam: true }, team, "schedules");
+    expect(path.slice(0, 2)).toEqual([{ label: "Verwaltung" }, { label: "Teams", href: "/admin/teams" }]);
   });
 });
