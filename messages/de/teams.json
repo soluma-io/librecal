@@ -40,17 +40,6 @@
       }
     }
   },
-  "roles": {
-    "owner": "Inhaber",
-    "admin": "Administrator",
-    "member": "Mitglied"
-  },
-  "roleNames": {
-    "owner": "Inhaber",
-    "admin": "Administrator",
-    "member": "Mitglied"
-  },
-  "asRole": "als {role, select, owner {Inhaber} admin {Administrator} other {Mitglied}}",
   "badge": {
     "team": "Team:"
   },
