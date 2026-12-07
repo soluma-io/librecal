@@ -1,0 +1,205 @@
+import { randomBytes } from "node:crypto";
+import type { SAMLConfig } from "@better-auth/sso";
+import { asc, count, eq, isNotNull, ne, sql } from "drizzle-orm";
+import type { Database, Tx } from "@/db/client";
+import { account, ssoProvider } from "@/db/schema";
+import { actorLabel, type AuditActor, recordAudit } from "@/features/audit/server/record";
+import { domainsOverlap, serviceProviderValues } from "@/lib/auth/saml";
+import { newId } from "@/lib/ids";
+import type { ProviderInput } from "../schemas";
+import { type IdpField, type IdpSummary, readIdentityProvider, summarizeConfig } from "./idp-config";
+import { splitDomains } from "./lookup";
+
+/**
+ * SAML identity providers (AUTH-007, ADR-0020), managed by instance admins only. Rows live in the
+ * `@better-auth/sso` plugin's `sso_provider` table; the plugin reads them at sign-in. Its own
+ * management endpoints are refused (lib/auth/saml.ts), so this service is the only writer.
+ */
+
+export type SsoActor = { id: string; role: string; name?: string | null; email?: string | null; impersonatorId?: string | null };
+export type RequestMeta = { ip?: string | null; userAgent?: string | null };
+
+export type SsoErrorCode = "FORBIDDEN" | "NOT_FOUND" | "DOMAIN_TAKEN" | "INVALID_IDP" | "ENTITY_ID_LOCKED";
+
+export class SsoError extends Error {
+  constructor(
+    readonly code: SsoErrorCode,
+    message: string,
+    readonly field?: IdpField | "domains",
+  ) {
+    super(message);
+    this.name = "SsoError";
+  }
+}
+
+export type SsoProviderView = {
+  providerId: string;
+  name: string;
+  domains: string[];
+  createdAt: Date;
+  idp: IdpSummary;
+  /** How the admin entered the identity provider, and what they entered, for the edit form. */
+  source: "metadata" | "manual";
+  metadataXml: string;
+  certificate: string;
+  sp: { entityId: string; acsUrl: string; metadataUrl: string };
+};
+
+/** Serializes every change to which domains are claimed, so two admins can't claim one domain at once. */
+const DOMAIN_LOCK = sql`SELECT pg_advisory_xact_lock(hashtext('meetpad:sso-domains'))`;
+
+function requireAdmin(actor: SsoActor): void {
+  if (actor.role !== "admin" || actor.impersonatorId) throw new SsoError("FORBIDDEN", "Only instance administrators can change single sign-on.");
+}
+
+const auditActor = (actor: SsoActor): AuditActor => ({ id: actor.id, label: actorLabel(actor), impersonatorId: actor.impersonatorId ?? null });
+
+function parseConfig(raw: string | null): SAMLConfig | null {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as SAMLConfig;
+  } catch {
+    return null;
+  }
+}
+
+function toView(row: typeof ssoProvider.$inferSelect, appUrl: string): SsoProviderView | null {
+  const config = parseConfig(row.samlConfig);
+  if (!config) return null;
+  const cert = config.idpMetadata?.cert ?? config.cert;
+  return {
+    providerId: row.providerId,
+    name: row.name ?? row.providerId,
+    domains: splitDomains(row.domain),
+    createdAt: row.createdAt,
+    idp: summarizeConfig(config),
+    source: config.idpMetadata?.metadata ? "metadata" : "manual",
+    metadataXml: config.idpMetadata?.metadata ?? "",
+    certificate: Array.isArray(cert) ? (cert[0] ?? "") : (cert ?? ""),
+    sp: serviceProviderValues(appUrl, row.providerId),
+  };
+}
+
+/** Every SAML provider, oldest first. Admins only. */
+export async function listSsoProviders(db: Database, actor: SsoActor, appUrl: string): Promise<SsoProviderView[]> {
+  requireAdmin(actor);
+  const rows = await db.select().from(ssoProvider).where(isNotNull(ssoProvider.samlConfig)).orderBy(asc(ssoProvider.createdAt), asc(ssoProvider.providerId));
+  return rows.flatMap((row) => toView(row, appUrl) ?? []);
+}
+
+/** Refuses a domain another provider already covers (the same domain, or one inside the other). */
+async function assertDomainsFree(tx: Tx, domains: readonly string[], exceptProviderId: string | null): Promise<void> {
+  const others = await tx
+    .select({ providerId: ssoProvider.providerId, domain: ssoProvider.domain })
+    .from(ssoProvider)
+    .where(exceptProviderId ? ne(ssoProvider.providerId, exceptProviderId) : undefined);
+  for (const domain of domains) {
+    if (others.some((other) => splitDomains(other.domain).some((claimed) => domainsOverlap(claimed, domain)))) {
+      throw new SsoError("DOMAIN_TAKEN", `Another provider already signs in ${domain}`, "domains");
+    }
+  }
+}
+
+function readIdp(input: ProviderInput, spEntityId: string) {
+  const parsed = readIdentityProvider(input, spEntityId);
+  if (!parsed.ok) throw new SsoError("INVALID_IDP", parsed.problem.message, parsed.problem.field);
+  return parsed;
+}
+
+/** Adds a provider. Returns its id, which is also the last part of its ACS URL. */
+export async function addSsoProvider(db: Database, actor: SsoActor, input: ProviderInput, options: { appUrl: string; now: Date } & RequestMeta): Promise<string> {
+  requireAdmin(actor);
+  const providerId = `saml-${randomBytes(6).toString("hex")}`;
+  const sp = serviceProviderValues(options.appUrl, providerId);
+  const idp = readIdp(input, sp.entityId);
+  await db.transaction(async (tx) => {
+    await tx.execute(DOMAIN_LOCK);
+    await assertDomainsFree(tx, input.domains, null);
+    await tx.insert(ssoProvider).values({
+      id: newId(),
+      providerId,
+      issuer: sp.entityId,
+      domain: input.domains.join(","),
+      samlConfig: JSON.stringify(idp.config),
+      name: input.name,
+      userId: actor.id,
+      createdAt: options.now,
+    });
+    await recordAudit(tx, {
+      action: "sso.provider_added",
+      actor: auditActor(actor),
+      target: { type: "sso_provider", id: providerId, label: input.name },
+      data: { domains: input.domains, idpEntityId: idp.summary.entityId, source: input.source },
+      ip: options.ip,
+      userAgent: options.userAgent,
+    });
+  });
+  return providerId;
+}
+
+/**
+ * Replaces a provider's name, domains and identity provider. The identity provider's entity ID
+ * can't change while accounts are linked to the provider: their NameIDs belong to that identity
+ * provider, and another one could assert the same values for other people.
+ */
+export async function updateSsoProvider(
+  db: Database,
+  actor: SsoActor,
+  providerId: string,
+  input: ProviderInput,
+  options: { appUrl: string } & RequestMeta,
+): Promise<void> {
+  requireAdmin(actor);
+  await db.transaction(async (tx) => {
+    await tx.execute(DOMAIN_LOCK);
+    const [row] = await tx.select().from(ssoProvider).where(eq(ssoProvider.providerId, providerId)).for("update");
+    const current = row ? parseConfig(row.samlConfig) : null;
+    if (!row || !current) throw new SsoError("NOT_FOUND", "This provider no longer exists.");
+    const idp = readIdp(input, row.issuer);
+    const before = summarizeConfig(current);
+    if (idp.summary.entityId !== before.entityId) {
+      const [{ linked }] = await tx.select({ linked: count() }).from(account).where(eq(account.providerId, providerId));
+      if (linked > 0) throw new SsoError("ENTITY_ID_LOCKED", "The entity ID can't change while people sign in through this provider. Add a new provider instead.", input.source === "metadata" ? "metadataXml" : "entityId");
+    }
+    await assertDomainsFree(tx, input.domains, providerId);
+    await tx
+      .update(ssoProvider)
+      .set({ name: input.name, domain: input.domains.join(","), samlConfig: JSON.stringify(idp.config) })
+      .where(eq(ssoProvider.providerId, providerId));
+    const changed = [
+      row.name !== input.name && "name",
+      row.domain !== input.domains.join(",") && "domains",
+      row.samlConfig !== JSON.stringify(idp.config) && "identityProvider",
+    ].filter(Boolean);
+    await recordAudit(tx, {
+      action: "sso.provider_updated",
+      actor: auditActor(actor),
+      target: { type: "sso_provider", id: providerId, label: input.name },
+      data: { changed, domains: input.domains, idpEntityId: idp.summary.entityId },
+      ip: options.ip,
+      userAgent: options.userAgent,
+    });
+  });
+}
+
+/**
+ * Removes a provider and the links between it and accounts (as the plugin's own delete does). The
+ * accounts stay; their people sign in another way. Sessions already open are not ended.
+ */
+export async function removeSsoProvider(db: Database, actor: SsoActor, providerId: string, options: RequestMeta = {}): Promise<void> {
+  requireAdmin(actor);
+  await db.transaction(async (tx) => {
+    const [row] = await tx.select().from(ssoProvider).where(eq(ssoProvider.providerId, providerId)).for("update");
+    if (!row) throw new SsoError("NOT_FOUND", "This provider no longer exists.");
+    const unlinked = await tx.delete(account).where(eq(account.providerId, providerId)).returning({ id: account.id });
+    await tx.delete(ssoProvider).where(eq(ssoProvider.providerId, providerId));
+    await recordAudit(tx, {
+      action: "sso.provider_removed",
+      actor: auditActor(actor),
+      target: { type: "sso_provider", id: providerId, label: row.name },
+      data: { domains: splitDomains(row.domain), unlinkedAccounts: unlinked.length },
+      ip: options.ip,
+      userAgent: options.userAgent,
+    });
+  });
+}
