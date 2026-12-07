@@ -30,6 +30,12 @@ export const NAMESPACES = [
   "embed",
   "email",
   "twoFactor",
+  "adminTeams",
+  "integrations",
+  "apps",
+  "teamMembers",
+  "teamSchedules",
+  "attributes",
 ] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 
@@ -52,6 +58,12 @@ export const NAMESPACE_FILES: Record<Namespace, string> = {
   embed: "embed",
   email: "email",
   twoFactor: "two-factor",
+  adminTeams: "admin-teams",
+  integrations: "integrations",
+  apps: "apps",
+  teamMembers: "team-members",
+  teamSchedules: "team-schedules",
+  attributes: "attributes",
 };
 
 export const AUTH_NAMESPACES: readonly Namespace[] = ["common", "ui", "auth", "twoFactor"];

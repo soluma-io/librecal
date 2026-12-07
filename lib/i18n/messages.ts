@@ -77,13 +77,7 @@ const EN = {
   attributes: enAttributes,
 };
 
-/**
- * Namespaces the organization model adds. They are registered here with their files; the
- * `NAMESPACES` list in `config.ts` takes them in when the pages that read them land.
- */
-type OrganizationNamespace = "adminTeams" | "integrations" | "apps" | "teamMembers" | "teamSchedules" | "attributes";
-
-const DE: Record<Namespace | OrganizationNamespace, unknown> = {
+const DE: Record<Namespace, unknown> = {
   common: deCommon,
   ui: deUi,
   shell: deShell,
@@ -113,7 +107,7 @@ const DE: Record<Namespace | OrganizationNamespace, unknown> = {
 export type Messages = typeof EN;
 
 /** The two sources as written: `en` is the type source, `de` may have gaps (the parity test fails on them). */
-export const SOURCE: { en: Messages; de: Record<Namespace | OrganizationNamespace, unknown> } = { en: EN, de: DE };
+export const SOURCE: { en: Messages; de: Record<Namespace, unknown> } = { en: EN, de: DE };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
