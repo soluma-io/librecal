@@ -39,10 +39,30 @@ import { type TeamPanel, type TeamTabContext, teamTabHref, type TeamViewer } fro
  * invitations and the invite links. Every action is checked again on the server.
  */
 
+/** The team's attributes, as the Members tab shows and edits them. */
+export type AttributeDef = AttributeField & { slug: string };
+
+/**
+ * The team's attributes in their order and each member's values by user id (a member without
+ * values is absent). Needs "manage" on the team, which both viewers of the tab have.
+ */
+export async function memberAttributeData(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+): Promise<{ attributes: AttributeDef[]; valuesByMember: Record<string, MemberValue[]> }> {
+  const [attributes, members] = await Promise.all([listAttributes(db, actor, teamId), listMemberAttributes(db, actor, teamId)]);
+  return {
+    attributes: attributes.map((a) => ({ id: a.id, name: a.name, slug: a.slug, type: a.type, options: a.options })),
+    valuesByMember: Object.fromEntries(members.filter((m) => m.values.length > 0).map((m) => [m.userId, m.values])),
+  };
+}
+
 /** What the tab shows a viewer; the admin's parts are empty for a manager and never loaded for one. */
 export type MembersData = {
-  members: (MemberView & { values: MemberValue[] })[];
-  attributes: AttributeField[];
+  members: Omit<MemberView, "attributes">[];
+  attributes: AttributeDef[];
+  valuesByMember: Record<string, MemberValue[]>;
   invitations: { id: string; email: string; expiresAt: Date }[];
   links: { id: string; url: string; expiresAt: Date; createdAt: Date; uses: number; maxUses: number | null }[];
   /** Accounts an admin can add: active, not in the team, by name. Only loaded while Add member is open. */
@@ -73,18 +93,9 @@ export async function loadMembers(
   teamId: string,
   options: { cipher: Cipher; appUrl: string; candidates?: boolean },
 ): Promise<MembersData> {
-  const [people, attributes, withValues] = await Promise.all([
-    listMembers(db, actor, teamId),
-    listAttributes(db, actor, teamId),
-    listMemberAttributes(db, actor, teamId),
-  ]);
-  const fields: AttributeField[] = attributes.map((a) => ({ id: a.id, name: a.name, type: a.type, options: a.options }));
-  const valuesOf = new Map(withValues.map((m) => [m.userId, m.values]));
-  const members = people.map((p) => {
-    const values = valuesOf.get(p.userId) ?? [];
-    return { userId: p.userId, name: p.name, email: p.email, isManager: p.isManager, values, attributes: shownValues(fields, values) };
-  });
-  if (!viewer.admin) return { members, attributes: fields, invitations: [], links: [], candidates: [] };
+  const [people, { attributes, valuesByMember }] = await Promise.all([listMembers(db, actor, teamId), memberAttributeData(db, actor, teamId)]);
+  const members = people.map((p) => ({ userId: p.userId, name: p.name, email: p.email, isManager: p.isManager }));
+  if (!viewer.admin) return { members, attributes, valuesByMember, invitations: [], links: [], candidates: [] };
   const [invitations, links, candidates] = await Promise.all([
     listInvitations(db, actor, teamId),
     listInviteLinks(db, options.cipher, actor, teamId, options.appUrl),
@@ -92,20 +103,30 @@ export async function loadMembers(
   ]);
   return {
     members,
-    attributes: fields,
+    attributes,
+    valuesByMember,
     invitations: invitations.map((i) => ({ id: i.id, email: i.email, expiresAt: i.expiresAt })),
     links: links.map((l) => ({ id: l.id, url: l.url, expiresAt: l.expiresAt, createdAt: l.createdAt, uses: l.uses, maxUses: l.maxUses })),
     candidates,
   };
 }
 
-/** A member's values as the table shows them: per attribute, its value or its picked options. */
-export function shownValues(attributes: AttributeField[], values: MemberValue[]): MemberView["attributes"] {
-  return attributes.flatMap((a) => {
+/**
+ * A member's values in the table's cell: per attribute its value or picked options, the
+ * attributes apart by "·", and each attribute's name with its values in the tooltip.
+ */
+function AttributeValues({ attributes, values }: { attributes: readonly AttributeDef[]; values: readonly MemberValue[] }) {
+  const shown = attributes.flatMap((a) => {
     const mine = values.filter((v) => v.attributeId === a.id);
-    const shown = mine.flatMap((v) => (v.optionId ? (a.options.find((o) => o.id === v.optionId)?.value ?? []) : v.value ? [v.value] : []));
-    return shown.length ? [{ name: a.name, value: shown.join(", ") }] : [];
+    const text = mine.flatMap((v) => (v.optionId ? (a.options.find((o) => o.id === v.optionId)?.value ?? []) : v.value ? [v.value] : []));
+    return text.length ? [{ name: a.name, text: text.join(", ") }] : [];
   });
+  if (!shown.length) return null;
+  return (
+    <span className="min-w-0 truncate" title={shown.map((s) => `${s.name}: ${s.text}`).join("\n")}>
+      {shown.map((s) => s.text).join(" · ")}
+    </span>
+  );
 }
 
 /** A link's state: open, past its expiry, or out of uses. */
@@ -141,9 +162,12 @@ export async function membersTab({ db, actor, viewer, team, user, query, appUrl 
         </div>
         <MembersPanel
           teamName={team.name}
-          members={data.members.map(({ values: _values, ...m }) => m)}
+          members={data.members.map((m) => ({
+            ...m,
+            attributes: <AttributeValues attributes={data.attributes} values={data.valuesByMember[m.userId] ?? []} />,
+          }))}
           selfId={user.id}
-          attributesHref={hasAttributes ? `${tabHref}&member=` : undefined}
+          attributesHref={hasAttributes ? `${tabHref}&memberAttributes=` : undefined}
           actions={viewer.admin ? { setManager: setManagerAction.bind(null, team.id), remove: removeMemberAction.bind(null, team.id) } : undefined}
         />
       </section>
@@ -192,7 +216,7 @@ export async function membersTab({ db, actor, viewer, team, user, query, appUrl 
     : undefined;
 
   let sheet: TeamPanel["sheet"];
-  const editing = hasAttributes && query.member ? data.members.find((m) => m.userId === query.member) : undefined;
+  const editing = hasAttributes && query.memberAttributes ? data.members.find((m) => m.userId === query.memberAttributes) : undefined;
   if (addOpen) {
     sheet = <AddMemberSheet candidates={data.candidates} add={addMemberAction.bind(null, team.id)} closeHref={tabHref} />;
   } else if (viewer.admin && query.sheet === "invite") {
@@ -214,7 +238,7 @@ export async function membersTab({ db, actor, viewer, team, user, query, appUrl 
         key={editing.userId}
         name={editing.name}
         attributes={data.attributes}
-        values={editing.values}
+        values={data.valuesByMember[editing.userId] ?? []}
         save={setMemberAttributesAction.bind(null, team.id, editing.userId)}
         closeHref={tabHref}
       />

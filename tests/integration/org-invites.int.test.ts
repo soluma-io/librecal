@@ -42,7 +42,7 @@ vi.mock("@/lib/jobs/enqueue", () => ({
 }));
 vi.mock("next-intl/server", () => ({ getTranslations: async () => (key: string) => key, getLocale: async () => "en" }));
 
-const { importCsvInvitesAction, linkState, loadMembers, shownValues } = await import("@/features/teams/components/members-tab");
+const { importCsvInvitesAction, linkState, loadMembers } = await import("@/features/teams/components/members-tab");
 const { addMemberAction, respondToInvitationAction, setManagerAction, inviteMemberAction } = await import("@/features/teams/server/actions");
 const { createInviteLinkAction } = await import("@/features/teams/server/invite-actions");
 
@@ -104,8 +104,8 @@ describe("the Members tab's data", () => {
     expect(data.invitations).toEqual([]);
     expect(data.links).toEqual([]);
     expect(data.candidates).toEqual([]);
-    expect(data.members.find((m) => m.userId === "cy")?.attributes).toEqual([{ name: "Region", value: "EU" }]);
-    expect(shownValues(data.attributes, [{ attributeId, optionId: null, value: null, weight: null }])).toEqual([]);
+    expect(data.attributes.map((a) => [a.slug, a.options.map((o) => o.value)])).toEqual([["region", ["EU", "US"]]]);
+    expect(data.valuesByMember).toEqual({ cy: [expect.objectContaining({ attributeId, optionId: eu.id })] });
   });
 
   it("is refused to a plain team member and to an outsider", async () => {

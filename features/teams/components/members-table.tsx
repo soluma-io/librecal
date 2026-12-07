@@ -10,8 +10,8 @@ export type MemberView = {
   name: string;
   email: string;
   isManager: boolean;
-  /** Their attribute values, in the team's attribute order: each attribute they have a value for. */
-  attributes: { name: string; value: string }[];
+  /** The cell with their attribute values (it brings its own tooltip); nothing when they have none. */
+  attributes?: ReactNode;
 };
 
 /**
@@ -19,7 +19,8 @@ export type MemberView = {
  * attributes are left to their sheet.
  */
 const GRID = "grid-cols-[minmax(0,1fr)_auto_28px] medium:grid-cols-[150px_minmax(0,1fr)_72px_28px]";
-const GRID_ATTRIBUTES = "grid-cols-[minmax(0,1fr)_auto_28px] medium:grid-cols-[150px_minmax(0,1fr)_72px_minmax(0,1fr)_28px]";
+const GRID_ATTRIBUTES =
+  "grid-cols-[minmax(0,1fr)_auto_28px] medium:grid-cols-[150px_minmax(0,1fr)_72px_minmax(0,1fr)_28px]";
 const WIDE = "max-medium:hidden";
 
 /**
@@ -54,42 +55,42 @@ export function MembersTable({
       ]}
       empty={members.length ? undefined : t("empty")}
     >
-      {members.map((m) => {
-        const values = m.attributes.map((a) => `${a.name}: ${a.value}`).join("; ");
-        return (
-          <div
-            key={m.userId}
-            role="row"
-            data-testid={`member-${m.userId}`}
-            className={cn("grid min-h-8 items-center gap-3 border-b border-border px-2 py-1 pointer-coarse:min-h-11", grid)}
-          >
-            <span role="cell" className="flex min-w-0 items-center gap-2">
-              <Initials name={m.name} />
-              <span className="flex min-w-0 flex-col">
-                <span className="truncate" title={m.name}>
-                  {m.name}
-                  {m.userId === selfId && <span className="text-muted-foreground"> {t("you")}</span>}
-                </span>
-                <span className="truncate text-xs text-muted-foreground medium:hidden" title={m.email}>
-                  {m.email}
-                </span>
+      {members.map((m) => (
+        <div
+          key={m.userId}
+          role="row"
+          data-testid={`member-${m.userId}`}
+          className={cn(
+            "grid min-h-8 items-center gap-3 border-b border-border px-2 py-1 pointer-coarse:min-h-11",
+            grid,
+          )}
+        >
+          <span role="cell" className="flex min-w-0 items-center gap-2">
+            <Initials name={m.name} />
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate" title={m.name}>
+                {m.name}
+                {m.userId === selfId && <span className="text-muted-foreground"> {t("you")}</span>}
+              </span>
+              <span className="truncate text-xs text-muted-foreground medium:hidden" title={m.email}>
+                {m.email}
               </span>
             </span>
-            <span role="cell" className={cn("min-w-0 truncate text-muted-foreground", WIDE)} title={m.email}>
-              {m.email}
+          </span>
+          <span role="cell" className={cn("min-w-0 truncate text-muted-foreground", WIDE)} title={m.email}>
+            {m.email}
+          </span>
+          <span role="cell">{m.isManager && <Badge variant="chip">{t("managerMark")}</Badge>}</span>
+          {showAttributes && (
+            <span role="cell" className={cn("flex min-w-0", WIDE)}>
+              {m.attributes}
             </span>
-            <span role="cell">{m.isManager && <Badge variant="chip">{t("managerMark")}</Badge>}</span>
-            {showAttributes && (
-              <span role="cell" className={cn("min-w-0 truncate", WIDE)} title={values || undefined}>
-                {values}
-              </span>
-            )}
-            <span role="cell" className="flex justify-end">
-              {menu(m)}
-            </span>
-          </div>
-        );
-      })}
+          )}
+          <span role="cell" className="flex justify-end">
+            {menu(m)}
+          </span>
+        </div>
+      ))}
     </ConfigTable>
   );
 }
