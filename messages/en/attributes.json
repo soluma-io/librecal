@@ -1,1 +1,98 @@
-{}
+{
+  "types": {
+    "text": "Text",
+    "number": "Number",
+    "single_select": "Single select",
+    "multi_select": "Multiple select"
+  },
+  "tab": {
+    "title": "Attributes",
+    "description": "What sets your team's members apart, such as region, languages or seniority. Routing forms and managed event types use them to choose hosts. Each member's values are set on the Members tab.",
+    "tableLabel": "Team attributes",
+    "columns": {
+      "name": "Name",
+      "key": "Key",
+      "type": "Type",
+      "options": "Options"
+    },
+    "empty": "No attributes",
+    "open": "Open {name}",
+    "newAttribute": "New attribute"
+  },
+  "menu": {
+    "label": "Import and export",
+    "import": "Import CSV",
+    "export": "Export CSV",
+    "exportFailed": "The export did not work. Please try again."
+  },
+  "sheet": {
+    "newTitle": "New attribute",
+    "name": "Name",
+    "key": "Key",
+    "keyHint": "The column name in CSV files. Lowercase letters, digits and _, starting with a letter.",
+    "type": "Type",
+    "options": "Options",
+    "optionsHint": "The choices a member can have, each once.",
+    "option": "Option {number}",
+    "removeOption": "Remove option {number}",
+    "addOption": "Add option",
+    "save": "Save",
+    "moreActions": "More actions for this attribute",
+    "delete": "Delete attribute",
+    "deleteTitle": "Delete {name}?",
+    "deleteBody": "Every member's values for it are deleted too, and routing forms and managed event types can no longer filter on it. This cannot be undone.",
+    "cancel": "Cancel",
+    "failed": "It was not saved. Please try again.",
+    "errors": {
+      "nameRequired": "Enter a name.",
+      "nameTooLong": "Use at most 60 characters.",
+      "keyFormat": "Use lowercase letters, digits and _, starting with a letter (at most 40).",
+      "optionsRequired": "Add at least one option.",
+      "optionsTooMany": "Use at most 100 options.",
+      "optionEmpty": "Enter the option, or remove it.",
+      "optionTooLong": "Use at most 100 characters.",
+      "optionReserved": "An option cannot contain | or *.",
+      "optionTwice": "This option is already in the list."
+    }
+  },
+  "import": {
+    "title": "Import attributes",
+    "intro": "Sets members' values from a CSV file. The first row names the columns: email, then the key of each attribute. Each further row is one member of this team; an empty cell removes that value.",
+    "selectHint": "For a select attribute, separate options with | and add a weight with *, as in EMEA*200|APAC.",
+    "columns": "This team's columns",
+    "exportTip": "Export CSV gives you a file in this shape, with the current values.",
+    "file": "CSV file",
+    "fileHint": "At most 500 rows and 256 KB.",
+    "submit": "Import",
+    "updated": "{count, plural, =0 {No member was updated.} one {# member updated.} other {# members updated.}}",
+    "failedTitle": "{count, plural, one {# line was not imported} other {# lines were not imported}}",
+    "line": "Line {line}: {message}"
+  },
+  "member": {
+    "title": "Attributes of {name}",
+    "intro": "These values decide which routing forms and managed event types pick {name}.",
+    "none": "This team has no attributes yet. Add them on the Attributes tab.",
+    "noneOption": "None",
+    "weight": "Weight",
+    "weightFor": "Weight for {option}",
+    "weightHint": "Weight is optional, 1 to 1000. Routes weighted by this attribute give a higher weight more bookings.",
+    "save": "Save",
+    "failed": "It was not saved. Please try again.",
+    "summaryLabel": "Attribute values: {values}",
+    "errors": {
+      "notANumber": "Enter a number.",
+      "valueTooLong": "Use at most 200 characters.",
+      "weightRange": "A whole number from 1 to 1000."
+    }
+  },
+  "server": {
+    "unknownColumn": "Unknown column: {columns}.",
+    "emailTwice": "This email appears twice in the file.",
+    "textTooLong": "{key}: at most 200 characters.",
+    "notANumber": "{key}: \"{value}\" is not a number.",
+    "unknownOption": "{key}: unknown option \"{option}\".",
+    "weightRange": "{key}: weight must be a whole number from 1 to 1000.",
+    "listedTwice": "{key}: \"{option}\" is listed twice.",
+    "onlyOne": "{key}: choose only one option."
+  }
+}
