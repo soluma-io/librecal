@@ -20,6 +20,7 @@ export type ListKey =
   | "filterAll" | "filterActive" | "filterHidden" | "filterOff"
   | "locationInPerson" | "locationVideoCall" | "locationPhone" | "locationLink" | "locationNone"
   | "badgeOff" | "badgeHidden" | "badgeConfirmation" | "badgeLinkOnly" | "badgeWeekly" | "badgeMonthly" | "badgeRecurring" | "badgeSeats"
+  | "badgeManaged"
   | "weekNotBookable" | "weekByLink" | "weekThisWeek";
 export type ListText = { key: ListKey; values?: Record<string, string | number> } | { text: string };
 
@@ -31,7 +32,7 @@ export const FILTER_KEYS: Record<EventTypeFilter, ListKey> = {
 };
 
 export type BadgeTone = "warning" | "outline" | "muted";
-export type BadgeId = "off" | "hidden" | "confirmation" | "linkOnly" | "recurring" | "seats";
+export type BadgeId = "off" | "hidden" | "confirmation" | "linkOnly" | "recurring" | "seats" | "managed";
 export type RowBadge = { id: BadgeId; label: ListText; tone: BadgeTone };
 /** A badge once translated, as the list shows it. */
 export type ShownBadge = { id: BadgeId; label: string; tone: BadgeTone };
@@ -85,6 +86,8 @@ export function rowBadges(et: {
   recurringFrequency: string | null;
   seatsPerSlot: number | null;
   linkOnly: boolean;
+  /** Set on a member's copy of a team's managed event type: the team locks some of its fields. */
+  parentId?: string | null;
 }): RowBadge[] {
   const badges: RowBadge[] = [];
   if (!et.enabled) badges.push({ id: "off", label: { key: "badgeOff" }, tone: "outline" });
@@ -95,6 +98,7 @@ export function rowBadges(et: {
     badges.push({ id: "recurring", label: { key: RECURRING[et.recurringFrequency] ?? "badgeRecurring" }, tone: "muted" });
   }
   if (et.seatsPerSlot) badges.push({ id: "seats", label: { key: "badgeSeats", values: { count: et.seatsPerSlot } }, tone: "muted" });
+  if (et.parentId) badges.push({ id: "managed", label: { key: "badgeManaged" }, tone: "muted" });
   return badges;
 }
 
@@ -122,6 +126,33 @@ export function filterRows<T extends { status: EventTypeStatus; title: string; s
       (filter === "all" || r.status === filter) &&
       (!q || r.title.toLocaleLowerCase().includes(q) || r.slug.toLocaleLowerCase().includes(q)),
   );
+}
+
+/**
+ * What the viewer may do with a team's event type here. Admins and the team's managers get the row's
+ * controls ("manage"); a team member who only hosts it sees it read only, with no control to press.
+ * The server checks again on every write.
+ */
+export type TeamTypeAccess = "manage" | "read";
+export const teamAccess = (item: { canEdit: boolean }): TeamTypeAccess => (item.canEdit ? "manage" : "read");
+
+/** A team's event type under the status tabs: bookable, or switched off. */
+export const teamStatus = (item: { enabled: boolean }): EventTypeStatus => (item.enabled ? "active" : "off");
+
+/**
+ * The team event types the list shows. Everything in the teams the viewer runs; elsewhere the ones
+ * they host, except a managed template: assigning a member gives them their own copy, which is
+ * listed with their event types, so the template would show the same thing twice.
+ */
+export function visibleTeamTypes<T extends { canEdit: boolean; schedulingType: string }>(items: readonly T[]): T[] {
+  return items.filter((item) => item.canEdit || item.schedulingType !== "managed");
+}
+
+/** The teams the owner filter offers: each team with a listed event type, once, in list order. */
+export function ownerTeams(items: readonly { teamId: string; teamName: string }[]): [id: string, name: string][] {
+  const teams = new Map<string, string>();
+  for (const item of items) if (!teams.has(item.teamId)) teams.set(item.teamId, item.teamName);
+  return [...teams];
 }
 
 /** Up to two initials for an avatar. */
