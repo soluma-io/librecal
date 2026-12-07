@@ -2,6 +2,8 @@ import { and, asc, eq, gt, inArray, lt, ne } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Database, DbOrTx } from "@/db/client";
 import { membership, outOfOffice, type OutOfOfficeRow, user } from "@/db/schema";
+import { type AuditAction, recordAudit } from "@/features/audit/server/record";
+import { type AuditSource, sourceFields } from "@/features/audit/server/source";
 import { invalidateHostDisplayCache } from "@/features/bookings/server/host-data";
 import { emitOooCreated } from "@/features/webhooks/server/emit-ooo";
 import { newId } from "@/lib/ids";
@@ -86,6 +88,28 @@ async function requireNoOverlap(db: DbOrTx, subjectId: string, span: Interval, e
   if (clash.length) throw new OooError("OVERLAPS");
 }
 
+/**
+ * ADM-010: an entry made, changed or removed by someone other than its person (a team manager) is
+ * in the audit log, in the same transaction. Notes are left out; the dates and the entry id are kept.
+ */
+async function recordForSomeoneElse(
+  tx: DbOrTx,
+  action: AuditAction,
+  actorId: string,
+  entry: { id: string; userId: string; startAt: Date; endAt: Date },
+  source: AuditSource | undefined,
+): Promise<void> {
+  if (actorId === entry.userId) return;
+  const [person] = await tx.select({ email: user.email }).from(user).where(eq(user.id, entry.userId));
+  const from = source ?? { actor: { id: actorId } };
+  await recordAudit(tx, {
+    action,
+    ...sourceFields(from),
+    target: { type: "user", id: entry.userId, label: person?.email ?? null },
+    data: { oooId: entry.id, startAt: entry.startAt.toISOString(), endAt: entry.endAt.toISOString(), ...(from.viaApp && { viaApp: true }) },
+  });
+}
+
 /** Entries that have not ended yet, soonest first. */
 export async function listOoo(db: Database, actorId: string, subjectId: string, now: number): Promise<OutOfOfficeView[]> {
   await requireManage(db, actorId, subjectId);
@@ -107,7 +131,14 @@ const enqueueDeliveryJob = async (deliveryId: string): Promise<void> => {
   await enqueue("webhookDeliver", { deliveryId });
 };
 
-export async function createOoo(db: Database, actorId: string, subjectId: string, input: OooForm, deps: CreateOooDeps = {}): Promise<string> {
+export async function createOoo(
+  db: Database,
+  actorId: string,
+  subjectId: string,
+  input: OooForm,
+  deps: CreateOooDeps = {},
+  source?: AuditSource,
+): Promise<string> {
   await requireManage(db, actorId, subjectId);
   const span = toInterval(input, await subjectZone(db, subjectId));
   await requireForwardTarget(db, subjectId, input.forwardToUserId);
@@ -124,6 +155,7 @@ export async function createOoo(db: Database, actorId: string, subjectId: string
       forwardToUserId: input.forwardToUserId,
       createdById: actorId === subjectId ? null : actorId,
     });
+    await recordForSomeoneElse(tx, "ooo.created_by_admin", actorId, { id, userId: subjectId, startAt: new Date(span.start), endAt: new Date(span.end) }, source);
   });
   invalidateHostDisplayCache();
   // API-014: OOO_CREATED webhooks. A failing subscriber setup must never fail the entry itself.
@@ -140,7 +172,7 @@ async function findEntry(db: DbOrTx, actorId: string, id: string): Promise<OutOf
   return row;
 }
 
-export async function updateOoo(db: Database, actorId: string, id: string, input: OooForm): Promise<void> {
+export async function updateOoo(db: Database, actorId: string, id: string, input: OooForm, source?: AuditSource): Promise<void> {
   const row = await findEntry(db, actorId, id);
   const span = toInterval(input, await subjectZone(db, row.userId));
   await requireForwardTarget(db, row.userId, input.forwardToUserId);
@@ -150,13 +182,17 @@ export async function updateOoo(db: Database, actorId: string, id: string, input
       .update(outOfOffice)
       .set({ startAt: new Date(span.start), endAt: new Date(span.end), reason: input.reason, notes: input.notes, forwardToUserId: input.forwardToUserId })
       .where(eq(outOfOffice.id, id));
+    await recordForSomeoneElse(tx, "ooo.updated_by_admin", actorId, { id, userId: row.userId, startAt: new Date(span.start), endAt: new Date(span.end) }, source);
   });
   invalidateHostDisplayCache();
 }
 
-export async function deleteOoo(db: Database, actorId: string, id: string): Promise<void> {
+export async function deleteOoo(db: Database, actorId: string, id: string, source?: AuditSource): Promise<void> {
   await findEntry(db, actorId, id);
-  await db.delete(outOfOffice).where(eq(outOfOffice.id, id));
+  await db.transaction(async (tx) => {
+    const [gone] = await tx.delete(outOfOffice).where(eq(outOfOffice.id, id)).returning();
+    if (gone) await recordForSomeoneElse(tx, "ooo.deleted_by_admin", actorId, gone, source);
+  });
   invalidateHostDisplayCache();
 }
 

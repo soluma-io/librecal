@@ -1,8 +1,11 @@
 import { and, asc, eq, gt, gte, inArray, sql } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
+import type { AuditSource } from "@/features/audit/server/source";
+import { teamAuditSource } from "@/features/audit/server/source";
 import { booking, eventType, membership, team, teamInvitation, user } from "@/db/schema";
 import { createTeamDefaultReminder } from "@/features/workflows/server/service";
 import { ensureDefaultSchedule } from "@/features/schedules/server/service";
+import { actorLabel } from "@/features/audit/server/record";
 import { newId } from "@/lib/ids";
 import type { PeriodLimits } from "@/db/schema/scheduling";
 import type { TeamForm } from "../schemas";
@@ -10,6 +13,7 @@ import { TeamError } from "./access";
 import { type TeamActor, requireTeamFor } from "./actor";
 import { hitAccountLimit } from "@/lib/auth/lockout";
 import { addToAssignAllEventTypes, detachCopies } from "./event-types";
+import { changedKeys, personLabel, recordTeamEvent } from "./audit";
 
 /**
  * Teams, members and invitations (TEAM-001…003). Every function checks the caller: admins decide
@@ -39,7 +43,7 @@ const isUniqueViolation = (error: unknown) =>
  * Creates a team with no members (admins run teams without being in them). Only admins create
  * teams: the dashboard action and the API check the caller before calling this.
  */
-export async function createTeam(db: Database, creatorId: string, input: TeamForm): Promise<string> {
+export async function createTeam(db: Database, creatorId: string, input: TeamForm, source?: AuditSource): Promise<string> {
   await assertVerified(db, creatorId);
   const id = newId();
   try {
@@ -47,6 +51,7 @@ export async function createTeam(db: Database, creatorId: string, input: TeamFor
       await tx.insert(team).values({ id, ...input });
       // NTF-006/007: teams start with the 24-hour reminder for all their event types.
       await createTeamDefaultReminder(tx, creatorId, id);
+      await recordTeamEvent(tx, source ?? { actor: { id: creatorId } }, "team.created", { id, name: input.name }, { slug: input.slug });
     });
   } catch (error) {
     if (isUniqueViolation(error)) throw new TeamError("SLUG_TAKEN");
@@ -59,7 +64,13 @@ export async function createTeam(db: Database, creatorId: string, input: TeamFor
 export async function updateTeam(db: Database, actor: TeamActor, teamId: string, input: TeamForm): Promise<void> {
   await requireTeamFor(db, actor, teamId, "admin");
   try {
-    await db.update(team).set(input).where(eq(team.id, teamId));
+    await db.transaction(async (tx) => {
+      const [before] = await tx.select().from(team).where(eq(team.id, teamId)).for("update");
+      if (!before) throw new TeamError("NOT_FOUND");
+      await tx.update(team).set(input).where(eq(team.id, teamId));
+      const keys = changedKeys(before, input);
+      if (keys.length) await recordTeamEvent(tx, teamAuditSource(actor), "team.updated", { id: teamId, name: input.name }, { keys });
+    });
   } catch (error) {
     if (isUniqueViolation(error)) throw new TeamError("SLUG_TAKEN");
     throw error;
@@ -74,7 +85,14 @@ export async function updateTeamLimits(
   input: { bookingLimits: PeriodLimits; durationLimits: PeriodLimits },
 ): Promise<void> {
   await requireTeamFor(db, actor, teamId, "manage");
-  await db.update(team).set({ bookingLimits: input.bookingLimits, durationLimits: input.durationLimits }).where(eq(team.id, teamId));
+  await db.transaction(async (tx) => {
+    const [before] = await tx.select().from(team).where(eq(team.id, teamId)).for("update");
+    if (!before) throw new TeamError("NOT_FOUND");
+    const next = { bookingLimits: input.bookingLimits, durationLimits: input.durationLimits };
+    await tx.update(team).set(next).where(eq(team.id, teamId));
+    const keys = changedKeys(before, next);
+    if (keys.length) await recordTeamEvent(tx, teamAuditSource(actor), "team.updated", { id: teamId, name: before.name }, { keys });
+  });
 }
 
 /**
@@ -96,7 +114,8 @@ export async function deleteTeam(db: Database, actor: TeamActor, teamId: string,
       if (upcoming) throw new TeamError("FORBIDDEN", "has_upcoming_bookings");
       await detachCopies(tx, inArray(eventType.parentId, ids));
     }
-    await tx.delete(team).where(eq(team.id, teamId));
+    const [gone] = await tx.delete(team).where(eq(team.id, teamId)).returning({ name: team.name, slug: team.slug });
+    if (gone) await recordTeamEvent(tx, teamAuditSource(actor), "team.deleted", { id: teamId, name: gone.name }, { slug: gone.slug });
   });
 }
 
@@ -158,17 +177,19 @@ export async function addMember(
   options: { isManager?: boolean } = {},
 ): Promise<void> {
   await requireTeamFor(db, actor, teamId, "admin");
-  const [person] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
+  const [person] = await db.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, userId));
   if (!person) throw new TeamError("NOT_FOUND", "user");
+  const isManager = Boolean(options.isManager);
   await db.transaction(async (tx) => {
     const [existing] = await tx
       .select({ userId: membership.userId })
       .from(membership)
       .where(and(eq(membership.teamId, teamId), eq(membership.userId, userId)));
     if (existing) throw new TeamError("ALREADY_MEMBER");
-    await joinTeam(tx, teamId, userId, { isManager: Boolean(options.isManager) });
+    await joinTeam(tx, teamId, userId, { isManager });
     // A pending email invitation for them is used up.
     await tx.delete(teamInvitation).where(and(eq(teamInvitation.teamId, teamId), eq(teamInvitation.email, person.email.toLowerCase())));
+    await recordTeamEvent(tx, teamAuditSource(actor), "team.member_added", { id: teamId }, { userId, label: actorLabel(person), isManager });
   });
   await ensureScheduleFor(db, userId);
 }
@@ -182,12 +203,15 @@ export async function setManager(
   isManager: boolean,
 ): Promise<void> {
   await requireTeamFor(db, actor, teamId, "admin");
-  const updated = await db
-    .update(membership)
-    .set({ isManager })
-    .where(and(eq(membership.teamId, teamId), eq(membership.userId, userId)))
-    .returning({ userId: membership.userId });
-  if (!updated.length) throw new TeamError("MEMBER_NOT_FOUND");
+  await db.transaction(async (tx) => {
+    const updated = await tx
+      .update(membership)
+      .set({ isManager })
+      .where(and(eq(membership.teamId, teamId), eq(membership.userId, userId)))
+      .returning({ userId: membership.userId });
+    if (!updated.length) throw new TeamError("MEMBER_NOT_FOUND");
+    await recordTeamEvent(tx, teamAuditSource(actor), "team.manager_changed", { id: teamId }, { userId, label: await personLabel(tx, userId), isManager });
+  });
 }
 
 /** Pending invitations, for admins. */
@@ -241,14 +265,18 @@ export async function createInvitation(
     .innerJoin(user, eq(user.id, membership.userId))
     .where(and(eq(membership.teamId, teamId), sql`lower(${user.email}) = ${email}`));
   if (existing) throw new TeamError("ALREADY_MEMBER");
-  const [row] = await db
-    .insert(teamInvitation)
-    .values({ id: newId(), teamId, email, invitedBy: inviterId, expiresAt: new Date(now + INVITATION_TTL_MS) })
-    .onConflictDoUpdate({
-      target: [teamInvitation.teamId, teamInvitation.email],
-      set: { invitedBy: inviterId, expiresAt: new Date(now + INVITATION_TTL_MS) },
-    })
-    .returning({ id: teamInvitation.id });
+  const row = await db.transaction(async (tx) => {
+    const [made] = await tx
+      .insert(teamInvitation)
+      .values({ id: newId(), teamId, email, invitedBy: inviterId, expiresAt: new Date(now + INVITATION_TTL_MS) })
+      .onConflictDoUpdate({
+        target: [teamInvitation.teamId, teamInvitation.email],
+        set: { invitedBy: inviterId, expiresAt: new Date(now + INVITATION_TTL_MS) },
+      })
+      .returning({ id: teamInvitation.id });
+    await recordTeamEvent(tx, teamAuditSource(actor), "user.invited", { id: teamId }, { email, invitationId: made.id });
+    return made;
+  });
   const [[t], [inviter]] = await Promise.all([
     db.select({ name: team.name }).from(team).where(eq(team.id, teamId)),
     db.select({ name: user.name }).from(user).where(eq(user.id, inviterId)),
@@ -303,12 +331,18 @@ async function ownInvitation(tx: Database | Tx, invitee: Invitee, invitationId: 
 }
 
 /** Only a verified owner of the invited address can accept: nobody can claim someone else's invite. */
-export async function acceptInvitation(db: Database, invitee: Invitee, invitationId: string, now: number): Promise<string> {
+export async function acceptInvitation(db: Database, invitee: Invitee, invitationId: string, now: number, source?: AuditSource): Promise<string> {
   if (!invitee.emailVerified) throw new TeamError("EMAIL_NOT_VERIFIED");
   const teamId = await db.transaction(async (tx) => {
     const invite = await ownInvitation(tx, invitee, invitationId, now);
     await joinTeam(tx, invite.teamId, invitee.id);
     await tx.delete(teamInvitation).where(eq(teamInvitation.id, invite.id));
+    await recordTeamEvent(tx, source ?? { actor: { id: invitee.id } }, "team.member_added", { id: invite.teamId }, {
+      userId: invitee.id,
+      label: await personLabel(tx, invitee.id),
+      isManager: false,
+      via: "invitation",
+    });
     return invite.teamId;
   });
   await ensureScheduleFor(db, invitee.id);

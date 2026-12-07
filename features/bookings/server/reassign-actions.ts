@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { fromDrizzle } from "pg-boss";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requestAuditSource } from "@/features/audit/server/request";
 import type { ActionState } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
 import { enqueue } from "@/lib/jobs/enqueue";
@@ -40,7 +41,7 @@ export async function reassignAction(_prev: ActionState, formData: FormData): Pr
     await reassignBooking(
       getDb(),
       {
-        actorId: sessionActor(user),
+        actorId: { ...sessionActor(user), source: await requestAuditSource(user) },
         bookingId: parsed.data.bookingId,
         toUserId: parsed.data.toUserId === AUTO ? undefined : parsed.data.toUserId,
         reason: parsed.data.reason,

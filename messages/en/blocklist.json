@@ -13,7 +13,10 @@
     "addedOn": "Added on",
     "actions": "Actions"
   },
-  "kind": { "email": "Email", "domain": "Domain" },
+  "kind": {
+    "email": "Email",
+    "domain": "Domain"
+  },
   "removedAccount": "Deleted account",
   "empty": "Nothing is blocked. Add an email address or a domain to stop it from booking.",
   "noMatches": "No entry matches this search.",
@@ -42,9 +45,9 @@
     "reasonHint": "Only administrators see it."
   },
   "securityPage": {
-    "title": "Security",
-    "tabs": { "audit": "Audit log", "blocklist": "Blocklist" },
-    "auditPlaceholder": "The audit log is not available yet."
+    "tabs": {
+      "blocklist": "Blocklist"
+    }
   },
   "server": {
     "forbidden": "Only admins can manage the blocklist.",

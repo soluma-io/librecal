@@ -10,6 +10,7 @@ import type { ActionState } from "@/lib/actions";
 import { fieldErrors } from "@/lib/actions";
 import { getAuth } from "@/lib/auth/server";
 import { requireAdminAction, requireSignedIn } from "@/lib/auth/session";
+import { requestAuditSource } from "@/features/audit/server/request";
 import { logger } from "@/lib/logger";
 import { isAPIError } from "better-auth/api";
 import { confirmTwoFactor, disableTwoFactor, hasPassword, regenerateBackupCodes, resetTwoFactor, startTwoFactorSetup } from "./two-factor";
@@ -119,7 +120,7 @@ export async function resetTwoFactorAction(_prev: ActionState, formData: FormDat
   const db = getDb();
   const [row] = await db.select({ id: user.id }).from(user).where(eq(user.id, target));
   if (!row) return { status: "error", message: "This account no longer exists." };
-  await resetTwoFactor(db, target);
+  await resetTwoFactor(db, target, await requestAuditSource(admin));
   logger.info("admin.user_updated", { action: "reset_two_factor", targetId: target, actorId: admin.id });
   revalidatePath("/admin", "layout");
   return { status: "success", message: "Two-factor sign-in reset. They are signed out everywhere." };

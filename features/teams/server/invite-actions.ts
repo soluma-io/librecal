@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requestAuditSource } from "@/features/audit/server/request";
 import { type ActionState, parsePayload } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
@@ -64,7 +65,7 @@ export async function importInvitesCsvAction(teamId: string, _prev: CsvInviteOut
   const text = await file.text();
   let result: Awaited<ReturnType<typeof importInvitesCsv>>;
   try {
-    result = await importInvitesCsv(getDb(), sessionActor(user), teamId, text, Date.now());
+    result = await importInvitesCsv(getDb(), { ...sessionActor(user), source: await requestAuditSource(user) }, teamId, text, Date.now());
   } catch (error) {
     const known = error instanceof TeamError ? UPLOAD_ERRORS[error.code] : undefined;
     if (known) return { status: "error", error: known, ...none };

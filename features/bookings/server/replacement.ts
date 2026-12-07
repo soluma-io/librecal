@@ -1,6 +1,8 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Tx } from "@/db/client";
 import { booking, bookingHost, bookingReassignment, eventType, eventTypeHost, user } from "@/db/schema";
+import { recordAudit } from "@/features/audit/server/record";
+import { type AuditSource, sourceFields } from "@/features/audit/server/source";
 import { type BookingRow, MIN } from "@/features/bookings/server/core";
 import { toEngineEvent } from "@/features/event-types/server/service";
 import { scheduleForEventType, toScheduleInput } from "@/features/schedules/server/service";
@@ -53,11 +55,13 @@ export async function findReplacement(tx: Tx, row: BookingRow, opts: { exclude: 
   );
 }
 
-export type ReassignmentHistory = { kind: "manual" | "automatic" | "member_removed"; actorId: string | null; reason: string | null };
+/** `source` is the request's audit source (ADM-010); without it the audit event names the bare actor id. */
+export type ReassignmentHistory = { kind: "manual" | "automatic" | "member_removed"; actorId: string | null; reason: string | null; source?: AuditSource };
 
 /**
  * Hands a booking from one host to another: the new host blocks the same range, the organizer
- * changes (unless `keepOrganizer`: a non-organizer group host was swapped), the sequence goes up and a `booking_reassignment` row records it. It calls no hooks.
+ * changes (unless `keepOrganizer`: a non-organizer group host was swapped), the sequence goes up and a `booking_reassignment` row records it,
+ * with its `booking.reassigned` audit event (ADM-010). It calls no hooks.
  */
 export async function swapOrganizer(
   tx: Tx,
@@ -74,5 +78,12 @@ export async function swapOrganizer(
   await tx.insert(bookingHost).values({ bookingId: row.id, userId: to, blockedStart: mine.blockedStart, blockedEnd: mine.blockedEnd, active: true });
   const [next] = await tx.update(booking).set(opts.keepOrganizer ? { sequence: row.sequence + 1 } : { organizerId: to, sequence: row.sequence + 1, assignmentReason }).where(eq(booking.id, row.id)).returning();
   await tx.insert(bookingReassignment).values({ id: newId(), bookingId: row.id, fromUserId: from, toUserId: to, actorId: history.actorId, kind: history.kind, reason: history.reason });
+  const source = history.source ?? { actor: history.actorId ? { id: history.actorId } : null };
+  await recordAudit(tx, {
+    action: "booking.reassigned",
+    ...sourceFields(source),
+    target: { type: "booking", id: row.id, label: row.title },
+    data: { fromUserId: from, toUserId: to, kind: history.kind, reason: history.reason, ...(source.viaApp && { viaApp: true }) },
+  });
   return next;
 }

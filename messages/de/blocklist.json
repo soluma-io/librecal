@@ -13,7 +13,10 @@
     "addedOn": "Hinzugefügt am",
     "actions": "Aktionen"
   },
-  "kind": { "email": "E-Mail", "domain": "Domain" },
+  "kind": {
+    "email": "E-Mail",
+    "domain": "Domain"
+  },
   "removedAccount": "Gelöschtes Konto",
   "empty": "Nichts ist gesperrt. Fügen Sie eine E-Mail-Adresse oder eine Domain hinzu, um Buchungen von ihr zu verhindern.",
   "noMatches": "Kein Eintrag passt zu dieser Suche.",
@@ -42,9 +45,9 @@
     "reasonHint": "Nur Administratoren sehen ihn."
   },
   "securityPage": {
-    "title": "Sicherheit",
-    "tabs": { "audit": "Audit-Protokoll", "blocklist": "Sperrliste" },
-    "auditPlaceholder": "Das Audit-Protokoll ist noch nicht verfügbar."
+    "tabs": {
+      "blocklist": "Sperrliste"
+    }
   },
   "server": {
     "forbidden": "Nur Administratoren können die Sperrliste verwalten.",

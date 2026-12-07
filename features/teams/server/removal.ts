@@ -5,7 +5,9 @@ import { ACTIVE, type BookingRow, deactivate, lockHosts } from "@/features/booki
 import { refreshDisplay } from "@/features/bookings/server/host-data";
 import { findReplacement, swapOrganizer } from "@/features/bookings/server/replacement";
 import { requireTeam, TeamError } from "./access";
+import { type AuditSource, teamAuditSource } from "@/features/audit/server/source";
 import { type TeamActor } from "./actor";
+import { personLabel, recordTeamEvent } from "./audit";
 import { detachCopies } from "./event-types";
 
 /**
@@ -59,7 +61,7 @@ async function dropHostPromote(tx: Tx, row: BookingRow, leaving: string, organiz
   return next;
 }
 
-async function reassignOne(tx: Tx, row: BookingRow, leaving: string, actorId: string, now: number, hooks: RemovalHooks): Promise<boolean> {
+async function reassignOne(tx: Tx, row: BookingRow, leaving: string, actorId: string, now: number, hooks: RemovalHooks, source: AuditSource): Promise<boolean> {
   const hosts = await tx.select().from(bookingHost).where(eq(bookingHost.bookingId, row.id));
   const others = hosts.filter((h) => h.userId !== leaving);
   if (row.organizerId !== leaving) {
@@ -72,7 +74,7 @@ async function reassignOne(tx: Tx, row: BookingRow, leaving: string, actorId: st
     if (slot?.schedulingType === "round_robin" && !slot.isFixed) {
       const stepIn = await findReplacement(tx, row, { exclude: [leaving, ...others.map((o) => o.userId)], now, groupOf: slot.groupId ?? "" });
       if (stepIn) {
-        const next = await swapOrganizer(tx, row, leaving, stepIn.userId, null, { kind: "member_removed", actorId, reason: null }, { keepOrganizer: true });
+        const next = await swapOrganizer(tx, row, leaving, stepIn.userId, null, { kind: "member_removed", actorId, reason: null, source }, { keepOrganizer: true });
         if (next.status === "accepted") await hooks.onReassigned(tx, next, leaving);
         return true;
       }
@@ -85,7 +87,7 @@ async function reassignOne(tx: Tx, row: BookingRow, leaving: string, actorId: st
   const organizer = replacement?.userId ?? (others.length ? others[0].userId : null);
   if (!organizer) return false;
   const next = replacement
-    ? await swapOrganizer(tx, row, leaving, replacement.userId, `Reassigned after the previous host left the team. ${replacement.reason}`, { kind: "member_removed", actorId, reason: null })
+    ? await swapOrganizer(tx, row, leaving, replacement.userId, `Reassigned after the previous host left the team. ${replacement.reason}`, { kind: "member_removed", actorId, reason: null, source })
     : await dropHostPromote(tx, row, leaving, organizer);
   // Pending requests just change hands: the new host finds them under "Unconfirmed" and the
   // attendee's request stands; confirmed meetings get emails and move calendars.
@@ -100,6 +102,7 @@ export async function removeMember(
 ): Promise<RemovalResult> {
   const actor = input.actorId;
   const by = input.actorId.id;
+  const source = teamAuditSource(actor);
   return refreshDisplay(db.transaction(async (tx) => {
     await requireTeam(tx, actor, input.teamId, "admin");
     // The membership row is locked, so two removals of the same person can't both run.
@@ -120,7 +123,7 @@ export async function removeMember(
     await lockHosts(tx, [input.userId, ...teamHosts.map((h) => h.userId)]);
     const result = { cancelled: 0, reassigned: 0 };
     for (const { booking: row } of await futureTeamBookings(tx, input.teamId, input.userId, input.now)) {
-      if (input.futureBookings === "reassign" && (await reassignOne(tx, row, input.userId, by, input.now, hooks))) result.reassigned += 1;
+      if (input.futureBookings === "reassign" && (await reassignOne(tx, row, input.userId, by, input.now, hooks, source))) result.reassigned += 1;
       else {
         await cancelOne(tx, row, input.now, hooks);
         result.cancelled += 1;
@@ -133,6 +136,12 @@ export async function removeMember(
     // Their copies of managed event types stay as plain personal event types.
     await detachCopies(tx, and(eq(eventType.ownerUserId, input.userId), inArray(eventType.parentId, teamTypes)));
     await tx.delete(membership).where(and(eq(membership.teamId, input.teamId), eq(membership.userId, input.userId)));
+    await recordTeamEvent(tx, source, "team.member_removed", { id: input.teamId }, {
+      userId: input.userId,
+      label: await personLabel(tx, input.userId),
+      futureBookings: input.futureBookings,
+      ...result,
+    });
     return result;
   }));
 }

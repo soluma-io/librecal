@@ -1,6 +1,8 @@
 import { and, eq, isNotNull, like, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { account, session, twoFactor, user, verification } from "@/db/schema";
+import { recordAudit } from "@/features/audit/server/record";
+import { type AuditSource, sourceFields } from "@/features/audit/server/source";
 import { getInstanceSettings } from "@/features/instance/server/service";
 import type { Auth } from "@/lib/auth/auth";
 import { needsTwoFactorSetup } from "../two-factor-policy";
@@ -63,12 +65,16 @@ export async function mustSetUpTwoFactor(
  * Better Auth has no endpoint that acts on another user's two-factor, so this writes the plugin's
  * own rows directly, in one transaction.
  */
-export async function resetTwoFactor(db: Database, userId: string): Promise<void> {
+export async function resetTwoFactor(db: Database, userId: string, source?: AuditSource, data?: Record<string, unknown>): Promise<void> {
   await db.transaction(async (tx) => {
-    await tx.update(user).set({ twoFactorEnabled: false, updatedAt: new Date() }).where(eq(user.id, userId));
+    const [target] = await tx.update(user).set({ twoFactorEnabled: false, updatedAt: new Date() }).where(eq(user.id, userId)).returning({ email: user.email });
     await tx.delete(twoFactor).where(eq(twoFactor.userId, userId));
     await tx.delete(verification).where(and(like(verification.identifier, "trust-device-%"), eq(verification.value, userId)));
     await tx.delete(session).where(eq(session.userId, userId));
+    // ADM-010: in the same transaction, so the reset and its record commit together.
+    if (target) {
+      await recordAudit(tx, { action: "auth.two_factor_reset", ...sourceFields(source), target: { type: "user", id: userId, label: target.email }, ...(data && { data }) });
+    }
   });
 }
 
@@ -80,6 +86,6 @@ export async function resetTwoFactor(db: Database, userId: string): Promise<void
 export async function resetTwoFactorByEmail(db: Database, email: string): Promise<boolean> {
   const [row] = await db.select({ id: user.id }).from(user).where(eq(sql`lower(${user.email})`, email.trim().toLowerCase()));
   if (!row) return false;
-  await resetTwoFactor(db, row.id);
+  await resetTwoFactor(db, row.id, { actor: null }, { via: "cli" });
   return true;
 }

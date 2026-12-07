@@ -27,6 +27,7 @@ import enAttributes from "../../messages/en/attributes.json";
 import enBlocklist from "../../messages/en/blocklist.json";
 import enImpersonation from "../../messages/en/impersonation.json";
 import enSso from "../../messages/en/sso.json";
+import enAudit from "../../messages/en/audit.json";
 
 import deAdmin from "../../messages/de/admin.json";
 import deAuth from "../../messages/de/auth.json";
@@ -55,6 +56,7 @@ import deAttributes from "../../messages/de/attributes.json";
 import deBlocklist from "../../messages/de/blocklist.json";
 import deImpersonation from "../../messages/de/impersonation.json";
 import deSso from "../../messages/de/sso.json";
+import deAudit from "../../messages/de/audit.json";
 
 const EN = {
   common: enCommon,
@@ -84,6 +86,7 @@ const EN = {
   blocklist: enBlocklist,
   impersonation: enImpersonation,
   sso: enSso,
+  audit: enAudit,
 };
 
 const DE: Record<Namespace, unknown> = {
@@ -114,6 +117,7 @@ const DE: Record<Namespace, unknown> = {
   blocklist: deBlocklist,
   impersonation: deImpersonation,
   sso: deSso,
+  audit: deAudit,
 };
 
 export type Messages = typeof EN;

@@ -21,6 +21,8 @@ const { db, close } = testDatabase();
 afterAll(close);
 
 const session = vi.hoisted(() => ({ userId: "ada" }));
+// These suites are not about the audit log (see audit-*.int.test.ts): the actions' audit source is the bare actor.
+vi.mock("@/features/audit/server/request", () => ({ requestAuditSource: async (u: { id: string }) => ({ actor: { id: u.id } }) }));
 vi.mock("@/lib/auth/session", () => ({ requireUser: async () => ({ id: session.userId }) }));
 vi.mock("@/db/client", async (orig) => ({ ...(await orig<typeof import("@/db/client")>()), getDb: () => db }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
