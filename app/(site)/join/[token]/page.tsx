@@ -68,7 +68,7 @@ export default async function JoinPage({ params, searchParams }: PageProps<"/joi
   const home = (
     <div>
       <Button asChild variant="outline">
-        <Link href="/dashboard">{t("home")}</Link>
+        <Link href="/home">{t("home")}</Link>
       </Button>
     </div>
   );

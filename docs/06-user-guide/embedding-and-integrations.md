@@ -64,11 +64,11 @@ submitted. Use webhooks to, for example, sync bookings to your CRM or trigger in
 Webhooks are set up by administrators, under **Administration > Integrations**, tab **Webhooks**
 (see [Administration → Webhooks](./administration.md#webhooks)). A webhook covers the whole
 organization, one team, one person's bookings or one event type. To see which webhooks receive
-your bookings, open **Settings**, tab **Apps**: **Webhooks that receive your bookings** lists each
+your bookings, open **Settings**, tab **Integrations**: **Webhooks that receive your bookings** lists each
 one's scope and the server it sends to. Ask an administrator if one should not reach your bookings.
 
 The events a webhook can send:
-- **Bookings**: created, requested (needs confirmation), cancelled, rescheduled, rejected,
+- **Bookings**: created, requested (needs confirmation), cancelled, rescheduled, declined,
   reassigned, no-show updated, location changed.
 - **Meetings**: started, ended.
 - **Routing forms**: submitted, submitted with no booking, fallback used.
@@ -110,7 +110,7 @@ Integrations**, tab **Apps** (see [Administration → Apps](./administration.md#
 connect it or copy any key: it works for you from your first sign-in. It acts as you, with what the
 administrator allowed it to do, and never with administrator rights.
 
-Open **Settings**, tab **Apps**, to see **Apps that may act for you** and when each last did.
+Open **Settings**, tab **Integrations**, to see **Apps that may act for you** and when each last did.
 Only an administrator can install, change or remove an app; ask one if an app should not reach
 your account.
 

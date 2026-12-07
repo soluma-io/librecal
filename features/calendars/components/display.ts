@@ -86,4 +86,4 @@ export function connectionKind(conn: Pick<ConnectionView, "provider" | "viaSignI
 }
 
 /** The Calendars page. */
-export const CALENDARS_PATH = "/settings/calendars";
+export const CALENDARS_PATH = "/calendars";

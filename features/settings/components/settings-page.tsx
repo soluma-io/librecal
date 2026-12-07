@@ -2,7 +2,7 @@
 
 import { AppWindow, CalendarDays, Globe, Moon, ShieldCheck, TriangleAlert, User } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { ComboboxSetting, ConfigField, ConfigForm, CONFIG_FIELD_CLASS, DangerZone, SelectSetting, SwitchList, SwitchSetting, TextSetting } from "@/components/config-fields";
 import { ConfigPage, ConfigSection } from "@/components/config-page";
@@ -15,12 +15,12 @@ import { isLocale, LOCALE_LABELS } from "@/lib/i18n/config";
 import { useServerText } from "@/lib/i18n/server-text-client";
 import { useAutosave } from "@/lib/use-autosave";
 import { weekdayName } from "../display";
-import { SETTINGS_TABS, type SettingsTab, tabsWithErrors } from "../sections";
+import { askedSettingsTab, SETTINGS_TABS, type SettingsTab, tabsWithErrors } from "../sections";
 import type { Profile } from "../server/service";
 import { saveSettingsAction } from "../server/actions";
 import { ThemeTiles, ZoneClock } from "./preference-controls";
 
-const ICONS = { profile: User, region: Globe, appearance: Moon, booking: CalendarDays, security: ShieldCheck, apps: AppWindow, danger: TriangleAlert } as const;
+const ICONS = { profile: User, region: Globe, appearance: Moon, booking: CalendarDays, security: ShieldCheck, integrations: AppWindow, danger: TriangleAlert } as const;
 const WEEK_START_DAYS = [0, 1, 6] as const;
 
 type Values = {
@@ -29,19 +29,19 @@ type Values = {
 };
 
 /**
- * The Settings page (rule 13): Account / Settings, seven tabs, one column; each setting saves as it
+ * The Settings page (rule 13): Settings, seven tabs, one column; each setting saves as it
  * changes. Only the changed setting is sent, so a username that is refused (taken, reserved) stays
  * in its field with the reason under it and never holds back the others.
  */
-export function SettingsPage({ profile, timeZones, host, security, apps, children }: {
+export function SettingsPage({ profile, timeZones, host, security, integrations, children }: {
   profile: Profile;
   timeZones: string[];
   /** Public host shown before the username, e.g. "cal.example.com". */
   host: string;
   /** Two-factor sign-in (its own forms, saved by their own buttons), for the Security tab. */
   security: ReactNode;
-  /** The apps that may act for the person and the webhooks that receive their bookings (read only), for the Apps tab. */
-  apps: ReactNode;
+  /** The apps that may act for the person and the webhooks that receive their bookings (read only), for the Integrations tab. */
+  integrations: ReactNode;
   /** The account's deletion (its own confirm and form), for the Danger zone. */
   children: ReactNode;
 }) {
@@ -80,19 +80,21 @@ export function SettingsPage({ profile, timeZones, host, security, apps, childre
     appearance: t("tabs.appearance"),
     booking: t("tabs.booking"),
     security: t("tabs.security"),
-    apps: t("tabs.apps"),
+    integrations: t("tabs.integrations"),
     danger: t("tabs.danger"),
   };
   const invalid = tabsWithErrors(form.errors);
   const tabs: ConfigTab<SettingsTab>[] = SETTINGS_TABS.map((tab) => ({ ...tab, label: tabLabels[tab.id], icon: ICONS[tab.id], invalid: invalid.has(tab.id) }));
-  const tab = useConfigTab(tabs);
+  const picked = useConfigTab(tabs);
+  const asked = askedSettingsTab(useSearchParams().get("tab"));
+  const tab = tabs.find((x) => x.id === asked)?.id ?? picked;
 
   return (
-    <ConfigPage crumbs={[{ label: t("account") }, { label: t("title") }]} title={t("title")} tabs={<ConfigTabs label={t("title")} tabs={tabs} current={tab} />}>
+    <ConfigPage crumbs={[{ label: t("title") }]} title={t("title")} tabs={<ConfigTabs label={t("title")} tabs={tabs} current={tab} />}>
       {tab === "security" ? (
         security
-      ) : tab === "apps" ? (
-        apps
+      ) : tab === "integrations" ? (
+        integrations
       ) : tab === "danger" ? (
         <DangerZone description={t("dangerDescription")}>
           {children}

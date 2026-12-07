@@ -3,7 +3,7 @@
  * Blocks open redirects such as `//evil.com`, `/\evil.com`, `https://evil.com` and
  * control-character tricks.
  */
-export function safeRedirectPath(target: unknown, fallback = "/dashboard"): string {
+export function safeRedirectPath(target: unknown, fallback = "/home"): string {
   if (typeof target !== "string" || target.length === 0 || target.length > 2048) return fallback;
   if (!target.startsWith("/") || target.startsWith("//") || target.startsWith("/\\")) return fallback;
   if (/[\u0000-\u001f\u007f\\]/.test(target)) return fallback;

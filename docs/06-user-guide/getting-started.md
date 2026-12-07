@@ -27,14 +27,14 @@ On the sign-in page, enter your **Email** and **Password** and click **Sign in**
 
 ## Publish your booking page
 
-To let people book you, you need a verified email address, a username and at least one event type that is turned on. The **Home** page shows a **Get set up** checklist with these steps (and setting your time zone and connecting a calendar), each with a link to where it is done.
+To let people book you, you need a verified email address, a username and at least one event type that is turned on. The **Home** page shows a **Get set up** checklist with these steps (and setting your time zone and connecting a calendar), each with a link to where it is done. For the time zone, a button such as **Use Europe/Berlin** takes the zone your browser reports, or **Set time zone** opens **Settings**, tab **Region & time**. **Connect calendar** opens **Calendars**.
 
 ### Your settings
 
 Open the account menu (your email address at the top of the sidebar) and click **Settings**. The page
-has seven tabs: **Profile**, **Region & time**, **Appearance**, **Booking**, **Security**, **Apps**
-and **Danger zone**. **Apps** is read only: it lists the apps an administrator installed that may
-act for you, and the webhooks that receive your bookings (see
+(`/settings`) has seven tabs: **Profile**, **Region & time**, **Appearance**, **Booking**,
+**Security**, **Integrations** and **Danger zone**. **Integrations** is read only: it lists the apps
+an administrator installed that may act for you, and the webhooks that receive your bookings (see
 [Apps](./embedding-and-integrations.md#apps)).
 
 There is no Save button: each setting is saved as soon as you change it, and the page says
@@ -44,7 +44,7 @@ with the reason under it, the tab is marked, and your other changes are still sa
 ### Set your username
 
 1. Open **Settings**, tab **Profile**.
-2. Under **Booking page address**, enter a **Username** (3–32 characters: lowercase letters, numbers and hyphens, not starting or ending with a hyphen). For example, `alice` gives you a booking page at `/alice`. Some names, such as `admin` or `settings`, are reserved.
+2. Under **Booking page address**, enter a **Username** (3–32 characters: lowercase letters, numbers and hyphens, not starting or ending with a hyphen). For example, `alice` gives you a booking page at `/alice`. Some names, such as `admin`, `settings`, `home` or `calendars`, are reserved because they are the app's own pages.
 3. On the **Region & time** tab, set your **Time zone**.
 
 Your public page is now at `/{username}`. The account menu shows it under **Your booking page**,
@@ -61,8 +61,8 @@ On the **Region & time** tab:
 - **Week starts on** — Sunday, Monday, or Saturday.
 - **Time format** — 12-hour (2:30 PM) or 24-hour (14:30).
 
-On the **Appearance** tab, **Theme** is System, Light or Dark. It only changes how the dashboard
-looks to you; the account menu has the same choice.
+On the **Appearance** tab, **Theme** is System, Light or Dark. It only changes how the app looks
+to you.
 
 People who book you see times in their own time zone, unless the event type always shows times in a fixed zone (see [Event types → Always show times in](./event-types.md#lock-time-zone)).
 

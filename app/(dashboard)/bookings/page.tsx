@@ -2,6 +2,7 @@ import { CircleAlert, CircleX, Clock, History } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { TopBarMenu } from "@/components/overflow-menu";
 import { ShellView } from "@/components/shell/shell-view";
@@ -14,7 +15,7 @@ import { BookingListRow } from "@/features/bookings/components/booking-list-row"
 import { BookingSheet } from "@/features/bookings/components/booking-sheet";
 import { type BookingDay, groupByDay } from "@/features/bookings/host-list";
 import { hostsOfRow, loadBookingsView } from "@/features/bookings/server/bookings-view";
-import { BOOKING_TABS, type BookingTab, type HostBooking } from "@/features/bookings/server/service";
+import { BOOKING_TABS, type BookingTab, findHostBookingTab, type HostBooking } from "@/features/bookings/server/service";
 import { addDays, localDateOf, parseDate, wallToUtc } from "@/lib/availability/tz";
 import { requireUser } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
@@ -105,6 +106,12 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   const groups = groupByDay(bookings, (b) => b.startAt.getTime(), now, tz);
   const selected = typeof params.booking === "string" ? params.booking : undefined;
   const { row: open, explicit } = pickSheetRow(bookings, selected);
+  // A link that names a booking but no tab (an email's) opens the tab that lists it, if the person hosts it;
+  // a booking they don't host, or one already in this list, leaves the page as it is.
+  if (selected && selected !== SHEET_NONE && !open && params.tab === undefined) {
+    const home = await findHostBookingTab(db, user.id, selected, now);
+    if (home && home !== tab) redirect(href({ tab: home, booking: selected }));
+  }
   const filterProps = {
     values: { tab, eventType: eventTypeId, team: teamFilter, from, to },
     eventTypes,
@@ -175,6 +182,18 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
           {bookings.length === 0 ? (
             <p className="py-8 text-center text-muted-foreground">
               {t(`${filtered ? "emptyFiltered" : "empty"}.${tab}`)}
+              {!filtered && tab === "upcoming" && (
+                <>
+                  {" "}
+                  {t.rich("emptyShare", {
+                    link: (chunks) => (
+                      <Link href="/event-types" className="text-foreground underline underline-offset-4">
+                        {chunks}
+                      </Link>
+                    ),
+                  })}
+                </>
+              )}
             </p>
           ) : (
             <div>

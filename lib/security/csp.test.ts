@@ -52,11 +52,11 @@ describe("parseEmbedAllowedOrigins", () => {
 });
 
 describe("isPublicBookingPath", () => {
-  it.each(["/ada", "/ada/intro", "/booking/abc_123", "/team/acme", "/team/acme/intro", "/ada+bob/intro", "/forms/f_1"])("%s is a booking page", (path) => {
+  it.each(["/ada", "/ada/intro", "/home/intro", "/calendars/intro", "/join", "/two-factor/intro", "/booking/abc_123", "/team/acme", "/team/acme/intro", "/ada+bob/intro", "/forms/f_1"])("%s is a booking page", (path) => {
     expect(isPublicBookingPath(path)).toBe(true);
   });
 
-  it.each(["/", "/dashboard", "/settings/profile", "/event-types/new", "/login", "/api/health", "/booking", "/ada/intro/x", "/embed.js", "/Bookings", "/teams/x", "/team", "/team/a/b/c", "/forms", "/routing-forms/x", "/ada+/x", "/a<b/x"])(
+  it.each(["/", "/home", "/calendars", "/dashboard", "/settings", "/event-types/new", "/login", "/api/health", "/booking", "/ada/intro/x", "/embed.js", "/Bookings", "/teams/x", "/team", "/team/a/b/c", "/forms", "/routing-forms/x", "/ada+/x", "/a<b/x"])(
     "%s is not",
     (path) => {
       expect(isPublicBookingPath(path)).toBe(false);
@@ -70,7 +70,7 @@ describe("frameAncestorsFor", () => {
   it("allows framing only for booking pages in embed mode", () => {
     expect(frameAncestorsFor("/ada/intro", embed, undefined)).toEqual(["*"]);
     expect(frameAncestorsFor("/ada/intro", new URLSearchParams(), undefined)).toEqual(["'none'"]);
-    expect(frameAncestorsFor("/dashboard", embed, undefined)).toEqual(["'none'"]);
+    expect(frameAncestorsFor("/home", embed, undefined)).toEqual(["'none'"]);
     expect(frameAncestorsFor("/booking/uid1", embed, "https://a.example")).toEqual(["https://a.example", "'self'"]);
     expect(frameAncestorsFor("/ada/intro", embed, "none")).toEqual(["'none'"]);
   });

@@ -38,7 +38,7 @@ switching tabs keeps your filters.
 - **Upcoming** — Bookings that haven't ended yet, including requests still waiting for your decision. You can cancel them or ask the invitee to pick a new time.
 - **Unconfirmed** — Pending booking requests waiting for your approval (if you turned on **Requires confirmation**). Accept or decline them here.
 - **Past** — Bookings that have ended. Mark no-shows if needed.
-- **Cancelled** — Cancelled, rejected and rescheduled bookings.
+- **Cancelled** — Cancelled, declined and rescheduled bookings.
 
 On a phone the tabs scroll sideways.
 
@@ -61,7 +61,7 @@ event and the invitee, the location, and badges such as **Needs confirmation**, 
 requested**, **Recurring**, the number of guests and **Calendar sync failed** (the booking couldn't
 be written to your calendar).
 
-Bookings of team event types (collective and round robin) carry a badge with the team's name, here and on the dashboard home. You see the team bookings you host: every collective booking of an event type you're a host of, and the round-robin bookings assigned to you.
+Bookings of team event types (collective and round robin) carry a badge with the team's name, here and on **Home**. You see the team bookings you host: every collective booking of an event type you're a host of, and the round-robin bookings assigned to you.
 
 ### A team's bookings
 
@@ -87,7 +87,7 @@ Click a booking to open it in a sheet beside the list. It shows:
 - **When**, the **Event type**, the **Attendee** (or **Attendees**) and any **Guests**.
 - **Where** the meeting takes place, and its **Status**.
 - Their **Answers** to your booking questions and their **Notes**.
-- Who cancelled it and why, or that it was rescheduled or rejected.
+- Who cancelled it and why, or that it was rescheduled or declined.
 
 The sheet's footer holds the main action, **Accept** for a request or **Join the call** for an
 upcoming meeting with a video link, and a ⋮ menu with the others.
@@ -101,12 +101,12 @@ Open a booking in the **Upcoming** tab and use the ⋮ menu of its sheet:
 
 ## Approve or decline pending bookings
 
-If you turned on **Requires confirmation** on an event type, new booking requests appear in the **Unconfirmed** tab, marked **Needs confirmation**. You also get an email with accept and reject links.
+If you turned on **Requires confirmation** on an event type, new booking requests appear in the **Unconfirmed** tab, marked **Needs confirmation**. You also get an email with **Accept** and **Decline** links.
 
 - Click **Accept** in the booking's sheet to confirm it.
 - Or choose **Decline** in the ⋮ menu, optionally enter a **Reason (sent to the invitee, optional)**, and click **Decline booking**.
 
-From the email, the page that opens offers **Accept** and **Reject…**. The attendee gets an email with your decision. If accepted, they receive the calendar invitation.
+From the email, the page that opens offers **Accept** and **Decline…**, then **Decline booking**. The attendee gets an email with your decision. If accepted, they receive the calendar invitation.
 
 ## Mark a no-show
 
@@ -130,7 +130,7 @@ If you turned off online cancelling or rescheduling on the event type, those but
 
 ## Recurring bookings
 
-If a booker booked a recurring series, all occurrences are linked and marked **Recurring** in your dashboard.
+If a booker booked a recurring series, all occurrences are linked and marked **Recurring** in **Bookings**.
 
 - From their manage link, the booker can cancel **Only this occurrence** or **This and all remaining occurrences**.
 - You cancel occurrences one by one from **Bookings**.
@@ -154,13 +154,14 @@ When you have a destination calendar, each confirmed booking is written to it as
 
 If a booking is rescheduled, the calendar event is updated. If it's cancelled, the event is deleted.
 
-If a booking couldn't be written to your calendar, it is marked **Calendar sync failed** in **Bookings**. If a calendar connection stops working, a banner at the top of the dashboard asks you to reconnect it.
+If a booking couldn't be written to your calendar, it is marked **Calendar sync failed** in **Bookings**. If a calendar connection stops working, **Calendars** in the sidebar gets a dot and the **Calendars** page asks you to reconnect it (see [Reconnect a broken calendar](./calendars.md#reconnect-a-broken-calendar)).
 
 ## Notifications and emails
 
 - **Confirmation email** — The booker, their guests and you get it, with a calendar invitation (.ics).
-- **Booking request email** — If the event type requires confirmation, the booker is told the request is waiting, and you get accept and reject links.
-- **Decision email** — When you accept, the booker gets the confirmation with the calendar invitation. When you reject, they get a rejection email with your reason, if you gave one.
+- **Booking request email** — If the event type requires confirmation, the booker is told the request is waiting, and you get **Accept** and **Decline** links.
+- **Decision email** — When you accept, the booker gets the confirmation with the calendar invitation. When you decline, they get an email saying the request was declined, with your reason, if you gave one.
 - **Cancellation email** — Sent when a booking is cancelled (by you or the attendee), with a calendar cancellation (.ics).
 - **New time request email** — When you use **Request reschedule**, the booker (not their guests) gets "Please pick a new time" with your message and a link that opens your booking page in reschedule mode with their details filled in.
+- **Links to the booking** — Every email to you about a booking links to it (`/bookings?booking=…`): the link opens **Bookings** on the tab that lists it, with the booking open.
 - **Reminders and other automatic emails** — Sent by the event type's [workflows](./event-types.md#workflows-and-reminders). Every new event type has a 24-hour reminder to attendees.

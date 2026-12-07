@@ -8,16 +8,16 @@ import { configureProfile, expectAccessible, expectSaved, guardBrowserErrors, pi
  */
 guardBrowserErrors();
 
-const TABS = ["Profile", "Region & time", "Appearance", "Booking", "Security", "Apps", "Danger zone"];
+const TABS = ["Profile", "Region & time", "Appearance", "Booking", "Security", "Integrations", "Danger zone"];
 
 test("settings take the configuration layout, and each tab is its own address", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signUpVerified(page, "Sam Settings", "settings");
-  await page.goto("/settings/profile");
+  await page.goto("/settings");
   await waitForHydration(page);
 
   const bar = page.locator("[data-shell=top-bar]");
-  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText("Account/Settings");
+  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText("Settings");
   const title = bar.locator("h1");
   await expect(title).toHaveText("Settings");
   const [barBox, titleBox] = [await bar.boundingBox(), await title.boundingBox()];
@@ -35,13 +35,13 @@ test("settings take the configuration layout, and each tab is its own address", 
   await expectAccessible(page);
 
   await tabs.getByRole("link", { name: "Region & time" }).click();
-  await expect(page).toHaveURL(/\/settings\/profile\?tab=region$/);
+  await expect(page).toHaveURL(/\/settings\?tab=region$/);
   await expect(page.getByLabel("Time zone")).toBeVisible();
   await expect(page.getByLabel("Username")).toHaveCount(0);
   await page.reload();
   await expect(tabs.getByRole("link", { name: "Region & time" })).toHaveAttribute("aria-current", "page");
   await page.goBack();
-  await expect(page).toHaveURL(/\/settings\/profile$/);
+  await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByLabel("Username")).toBeVisible();
 
   // The Danger zone is its own tab and only asks; it does not delete.
@@ -56,7 +56,7 @@ test("settings take the configuration layout, and each tab is its own address", 
 test("settings save as they change: text after a pause, switches and selects at once", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signUpVerified(page, "Sol Saves", "settingss");
-  await page.goto("/settings/profile");
+  await page.goto("/settings");
   await waitForHydration(page);
   const tabs = page.getByRole("navigation", { name: "Settings" });
 
@@ -75,12 +75,12 @@ test("settings save as they change: text after a pause, switches and selects at 
   await expectSaved(page);
   await expect(page.locator("html")).toHaveClass(/dark/);
 
-  await page.goto("/settings/profile");
+  await page.goto("/settings");
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Sol Saved");
-  await page.goto("/settings/profile?tab=region");
+  await page.goto("/settings?tab=region");
   await expect(page.getByLabel("First day")).toContainText("Sunday");
   await expect(page.getByLabel("Clock")).toContainText("12-hour");
-  await page.goto("/settings/profile?tab=booking");
+  await page.goto("/settings?tab=booking");
   await expect(page.getByRole("switch", { name: "Allow group bookings with you" })).toBeChecked();
 });
 
@@ -94,7 +94,7 @@ test("a refused save shows its error at the field, keeps the value and holds bac
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await signUpVerified(page, "Rae Refused", "settingsr");
   await configureProfile(page, `rae${stamp}`, "UTC");
-  await page.goto("/settings/profile");
+  await page.goto("/settings");
   await waitForHydration(page);
 
   const username = page.getByLabel("Username");
@@ -120,10 +120,10 @@ test("a refused save shows its error at the field, keeps the value and holds bac
     expect(dialog.type()).toBe("beforeunload");
     await dialog.accept();
   });
-  await page.goto("/settings/profile?tab=region");
+  await page.goto("/settings?tab=region");
   await asked;
   await expect(page.getByLabel("First day")).toContainText("Saturday");
-  await page.goto("/settings/profile");
+  await page.goto("/settings");
   await expect(page.getByLabel("Username")).toHaveValue(`rae${stamp}`);
 
   // Fixing it saves it.
@@ -137,7 +137,7 @@ test("a refused save shows its error at the field, keeps the value and holds bac
 test("settings on a phone: one bar, a centred title and tabs that scroll sideways", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signUpVerified(page, "Pia Settings", "settingsp");
-  await page.goto("/settings/profile");
+  await page.goto("/settings");
   await waitForHydration(page);
   await expect(page.locator("header:visible")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();

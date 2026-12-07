@@ -31,7 +31,7 @@ export default async function ProfileSettingsPage() {
       timeZones={listTimeZones()}
       host={host}
       security={<TwoFactorSettings enabled={Boolean(user.twoFactorEnabled)} hasPassword={withPassword} email={profile.email} required={settings.requireTwoFactor} />}
-      apps={<AppsTab userId={user.id} timeZone={profile.timeZone} hour12={profile.timeFormat === 12} />}
+      integrations={<AppsTab userId={user.id} timeZone={profile.timeZone} hour12={profile.timeFormat === 12} />}
     >
       <DeleteAccount email={profile.email} />
     </SettingsPage>

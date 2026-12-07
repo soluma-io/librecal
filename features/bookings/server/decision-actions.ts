@@ -40,8 +40,8 @@ export async function decideBookingAction(_prev: ActionState, formData: FormData
     throw error;
   }
   revalidatePath("/bookings");
-  revalidatePath("/dashboard");
-  return { status: "success", message: parsed.data.decision === "accept" ? "Booking accepted. The invitee has been notified." : "Booking rejected. The invitee has been notified." };
+  revalidatePath("/home");
+  return { status: "success", message: parsed.data.decision === "accept" ? "Booking accepted. The invitee has been notified." : "Booking declined. The invitee has been notified." };
 }
 
 const signedSchema = z.object({
@@ -69,7 +69,7 @@ export async function decideBySignatureAction(_prev: ActionState, formData: Form
   const db = getDb();
   const [row] = await db.select({ id: booking.id, organizerId: booking.organizerId }).from(booking).where(eq(booking.uid, parsed.data.uid));
   const valid = row && verifyAction(getEnv().AUTH_SECRET, { subject: row.id, action: parsed.data.decision, expiresAt: parsed.data.exp }, parsed.data.sig, Date.now());
-  if (!row || !valid) return { status: "error", message: "This link is invalid or has expired. Open your bookings dashboard instead." };
+  if (!row || !valid) return { status: "error", message: "This link is invalid or has expired. Open Bookings instead." };
   const [host] = await db.select({ username: user.username }).from(user).where(eq(user.id, row.organizerId));
   try {
     await applyDecision({ bookingId: row.id, hostId: row.organizerId, hostUsername: host?.username, decision: parsed.data.decision, reason: parsed.data.reason });
@@ -77,7 +77,7 @@ export async function decideBySignatureAction(_prev: ActionState, formData: Form
     if (error instanceof BookingFailure) return { status: "error", message: MESSAGES[error.code] ?? "That didn't work." };
     throw error;
   }
-  return { status: "success", message: parsed.data.decision === "accept" ? "Accepted. The invitee has been notified." : "Rejected. The invitee has been notified." };
+  return { status: "success", message: parsed.data.decision === "accept" ? "Accepted. The invitee has been notified." : "Declined. The invitee has been notified." };
 }
 
 const noShowSchema = z.object({

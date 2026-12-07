@@ -6,6 +6,7 @@ const RESERVED_USERNAMES = new Set([
   "admin", "api", "app", "auth", "booking", "dashboard", "embed", "forgot-password", "help",
   "login", "logout", "reset-password", "settings", "signup", "team", "teams", "check-email", "_next",
   "forms", "routing-forms", "event-types", "availability", "bookings", "about",
+  "home", "calendars", "join", "two-factor",
   // Operators often serve their meeting server beside OpenCalendar (e.g. /call on the same host, INT-016).
   "call", "calls", "meet",
 ]);

@@ -50,6 +50,7 @@ export default async function NewEventTypePage() {
           className="-mb-4"
           icon="event-types"
           title={t("list.title")}
+          titleHref="/event-types"
           crumbs={[{ label: t("editor.newTitle") }]}
           status={<UnsavedStatus />}
           actions={<SaveButton isNew />}

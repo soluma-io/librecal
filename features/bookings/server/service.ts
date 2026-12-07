@@ -22,6 +22,7 @@ import {
   withExternal,
 } from "./core";
 import { type TeamActor, requireTeamFor } from "@/features/teams/server/actor";
+import { tabForBooking } from "../booking-link";
 import { canRequestReschedule } from "../reschedulable";
 import { hostsWithinMaxLead, limitScopesFor } from "./assign";
 import { roundRobinStats } from "./rr-counts";
@@ -491,6 +492,20 @@ export async function listHostBookings(db: Database, hostId: string, filter: Hos
     .orderBy(filter.tab === "upcoming" || filter.tab === "unconfirmed" ? asc(booking.startAt) : desc(booking.startAt))
     .limit(200);
   return enrichBookingRows(db, rows);
+}
+
+/**
+ * The tab of the host's own list that holds one of their bookings (a link from an email names the booking,
+ * not the tab). Null for a booking they don't host or no tab lists; the uid of another person's booking
+ * reveals nothing.
+ */
+export async function findHostBookingTab(db: Database, hostId: string, uid: string, now: number): Promise<BookingTab | null> {
+  const [row] = await db
+    .select({ status: booking.status, endAt: booking.endAt })
+    .from(booking)
+    .where(and(eq(booking.uid, uid), isHostOf(hostId)))
+    .limit(1);
+  return row ? tabForBooking(row.status, row.endAt, now) : null;
 }
 
 type BookingRowInput = { booking: BookingRow; eventTitle: string; teamName: string | null; disableRescheduling: boolean; seatsPerSlot: number | null };

@@ -14,11 +14,16 @@ Start here if you're new to Meetpad: [Getting started](./getting-started.md) cov
 ## Finding your way around
 
 - The **sidebar** on the left lists **Home**, **Bookings**, **Event types** (with **Routing
-  forms** under it), **Availability** and **Calendars**; **Teams** for people who manage a team;
-  and, for administrators, **Administration** (**Teams**, **Users**, **Branding**,
-  **Integrations**). On a phone it opens from the top bar.
-- The **account menu** is your email address at the top of the sidebar: your booking page,
-  **Settings**, the theme and **Sign out**.
+  forms** under it), **Availability** (your schedules and the **Troubleshooter** under it) and
+  **Calendars**; **Teams** for people who manage a team, with the teams they manage under it; and,
+  for administrators, **Administration** (**Teams**, **Users**, **Branding**, **Integrations**).
+  On a phone it opens from the top bar.
+- Each page's address matches its name: `/home`, `/bookings`, `/event-types`, `/availability`,
+  `/calendars`, `/teams`, `/settings`. Addresses from older versions (such as `/dashboard` or
+  `/settings/profile`) still lead to the right page.
+- The **account menu** is your email address at the top of the sidebar: **Your booking page**
+  (**Copy link**, **Preview page** and **Embed**), **Settings**, **Help** and **Sign out**. The
+  theme is under **Settings**, tab **Appearance**.
 - Each page has a **top bar** with its main action (such as **New event type** or **Save**) and a
   **⋮** menu with the others. Lists have a ⋮ menu on each row.
 - Opening an item in a list (a booking, a workflow) often shows it in a **sheet** beside
@@ -54,8 +59,8 @@ Start here if you're new to Meetpad: [Getting started](./getting-started.md) cov
 
 - **Embedding** - Place your booking page on your own website. See [Embedding and integrations](./embedding-and-integrations.md).
 - **Webhooks** - Notifications to other services when bookings happen, set up by administrators. See [Webhooks](./embedding-and-integrations.md#webhooks) and the [webhook reference](../03-architecture/api-and-webhooks.md#webhooks).
-- **Apps** - Services an administrator installed, such as your webmail, can read and change your bookings and event types through the REST API, never with administrator rights. **Settings**, tab **Apps**, lists them. See [Apps](./embedding-and-integrations.md#apps).
-- **Administration** - Administrators manage teams under **Teams**, accounts and sign-ups under **Users**, the app's name, logo, colors, emails and home page under **Branding**, and webhooks and apps under **Integrations**. See [Administration](./administration.md).
+- **Apps** - Services an administrator installed, such as your webmail, can read and change your bookings and event types through the REST API, never with administrator rights. **Settings**, tab **Integrations**, lists them. See [Apps](./embedding-and-integrations.md#apps).
+- **Administration** - Administrators manage teams under **Teams**, accounts and sign-ups under **Users**, the app's name, logo, colors, emails and landing page under **Branding**, and webhooks and apps under **Integrations**. See [Administration](./administration.md).
 - **Self-hosting** - Run Meetpad on your own infrastructure. See the [Self-hosting guide](../03-architecture/self-hosting.md).
 
 ## Need help?

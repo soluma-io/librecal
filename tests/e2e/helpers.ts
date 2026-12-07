@@ -93,7 +93,7 @@ export async function signUpVerified(page: Page, name: string, prefix: string): 
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/check-email/);
   await page.goto(await waitForEmailLink(email, /verify/i));
-  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page).toHaveURL(/\/home/);
   return email;
 }
 
@@ -138,7 +138,7 @@ export async function expectSaved(page: Page) {
 
 /** Sets username and time zone for a host. */
 export async function configureProfile(page: Page, username: string, timeZone: string) {
-  await page.goto("/settings/profile");
+  await page.goto("/settings");
   await waitForHydration(page);
   await page.getByLabel("Username").fill(username);
   await expectSaved(page);

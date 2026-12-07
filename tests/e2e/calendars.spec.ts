@@ -105,7 +105,7 @@ async function hostWithCaldav(page: Page, calendarName: string) {
 
 /** The top bar's "+ Connect calendar" opens the Connect sheet; CalDAV is its first way. */
 async function openConnectSheet(page: Page) {
-  await page.goto("/settings/calendars");
+  await page.goto("/calendars");
   await page.getByRole("link", { name: "Connect calendar" }).click();
   await expect(page.getByRole("complementary", { name: "Connect a calendar" })).toBeVisible();
 }
@@ -130,7 +130,7 @@ test("OAuth providers stay hidden when not configured (INT-013)", async ({ page 
 
 test("the top bar's ⋮ leads to the feed way of the Connect sheet; Escape closes it", async ({ page }) => {
   await signUpVerified(page, "Menu User", "menu");
-  await page.goto("/settings/calendars");
+  await page.goto("/calendars");
   await page.getByRole("button", { name: "More actions", exact: true }).click();
   await page.getByRole("menuitem", { name: "Add a calendar feed" }).click();
   const sheet = page.getByRole("complementary", { name: "Connect a calendar" });

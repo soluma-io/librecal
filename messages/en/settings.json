@@ -4,7 +4,6 @@
     "calendars": "Calendars"
   },
   "profile": {
-    "account": "Account",
     "title": "Settings",
     "tabs": {
       "profile": "Profile",
@@ -12,7 +11,7 @@
       "appearance": "Appearance",
       "booking": "Booking",
       "security": "Security",
-      "apps": "Apps",
+      "integrations": "Integrations",
       "danger": "Danger zone"
     },
     "dangerDescription": "Deletes your account, its schedules, event types and bookings. Upcoming bookings are cancelled and invitees told. You type your email to confirm.",
@@ -43,7 +42,7 @@
     "format12": "12-hour (2:30 PM)",
     "format24": "24-hour (14:30)",
     "themeTitle": "Theme",
-    "themeDescription": "Light, dark, or as your device is set. Only changes how the dashboard looks to you.",
+    "themeDescription": "Light, dark, or as your device is set. Only changes how the app looks to you.",
     "theme": {
       "system": "System",
       "light": "Light",

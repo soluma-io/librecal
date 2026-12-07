@@ -33,15 +33,15 @@
     "embed": "Einbettung",
     "settings": "Einstellungen",
     "help": "Hilfe",
-    "theme": "Darstellung",
-    "themeSystem": "System",
-    "themeLight": "Hell",
-    "themeDark": "Dunkel",
     "signOut": "Abmelden"
   },
   "home": {
     "title": "Übersicht",
-    "greeting": { "morning": "Guten Morgen", "afternoon": "Guten Tag", "evening": "Guten Abend" },
+    "greeting": {
+      "morning": "Guten Morgen",
+      "afternoon": "Guten Tag",
+      "evening": "Guten Abend"
+    },
     "summary": {
       "none": "Heute keine Termine.",
       "live": "{count, plural, one {Sie haben heute # Termin. Er läuft gerade.} other {Sie haben heute # Termine. Einer läuft gerade.}}",

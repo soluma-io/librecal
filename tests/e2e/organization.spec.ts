@@ -59,14 +59,14 @@ test.afterAll(async () => {
 });
 
 test("a member's menu is only their own things, and admin and team addresses are closed to them", async () => {
-  await member.goto("/dashboard");
+  await member.goto("/home");
   expect(await topLevelMenu(member)).toEqual(PERSONAL_MENU);
   const panel = member.locator("[data-shell=panel]");
   await expect(panel.getByText("Administration", { exact: true })).toHaveCount(0);
   await expect(panel.getByRole("link", { name: /^Teams/ })).toHaveCount(0);
   for (const path of ["/admin/teams", "/admin/integrations", "/admin/users", "/admin/branding"]) {
     await member.goto(path);
-    await expect(member).toHaveURL(/\/dashboard$/);
+    await expect(member).toHaveURL(/\/home$/);
   }
   // A team that exists: the member is not in it, so it is not there for them.
   elsewhereId = await createTeamAsAdmin(admin, ELSEWHERE);
@@ -139,14 +139,17 @@ test("an admin who is not in a team runs it without ever joining", async ({ brow
 });
 
 test("a manager sees Teams with only their team, and runs how it works but not who is in it", async () => {
-  await manager.goto("/dashboard");
+  await manager.goto("/home");
   expect(await topLevelMenu(manager)).toEqual([...PERSONAL_MENU, "Teams"]);
   const panel = manager.locator("[data-shell=panel]");
   await expect(panel.getByText("Administration", { exact: true })).toHaveCount(0);
+  // Teams opens the list of the teams they run; a row opens the team.
   await panel.getByRole("link", { name: /^Teams/ }).click();
-  await expect(manager).toHaveURL(new RegExp(`/teams/${runId}$`));
+  await expect(manager).toHaveURL(/\/teams$/);
   const children = panel.locator("[data-shell=nav-item].pl-8");
   await expect(children).toHaveText([RUN]);
+  await manager.locator("[data-shell=main]").getByRole("link", { name: new RegExp(RUN) }).first().click();
+  await expect(manager).toHaveURL(new RegExp(`/teams/${runId}$`));
   const bar = manager.locator("[data-shell=top-bar]");
   await expect(bar.getByRole("navigation", { name: "Path" })).not.toContainText("Administration");
   await expect(manager.getByText("You are not in this team.")).toHaveCount(0);
@@ -211,14 +214,14 @@ test("the admin deletes the team, still without joining it", async () => {
   await expect(admin.getByRole("link", { name: `Open ${RUN}` })).toHaveCount(0);
   expect(await queryValue<string>(`SELECT count(*)::text FROM team WHERE id = $1`, [runId])).toBe("0");
   // The former manager's menu loses Teams with it.
-  await manager.goto("/dashboard");
+  await manager.goto("/home");
   expect(await topLevelMenu(manager)).toEqual(PERSONAL_MENU);
 });
 
-test("the old personal addresses for webhooks, apps and connect are gone", async () => {
+test("the old personal addresses for webhooks, apps and connect open Settings > Integrations", async () => {
   for (const path of ["/settings/webhooks", "/settings/apps", "/settings/connect/x"]) {
     const answer = await member.goto(path);
-    expect(answer?.status(), path).toBe(404);
-    await expect(member.getByText("This page could not be found.")).toBeVisible();
+    expect(answer?.status(), path).toBe(200);
+    await expect(member, path).toHaveURL(/\/settings\?tab=integrations$/);
   }
 });

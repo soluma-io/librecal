@@ -71,6 +71,11 @@ const APP_PREFIXES = new Set([
   "check-email", "forgot-password", "reset-password", "api", "admin", "embed", "_next", "teams",
   "routing-forms",
 ]);
+/**
+ * App pages that are only one segment deep. Before 0.13 these were free usernames, so a longer
+ * path under them is still that person's event page.
+ */
+const APP_PAGES = new Set(["home", "calendars"]);
 const SEGMENT = /^[A-Za-z0-9_-]+$/;
 /** A username, or a dynamic group "ada+bob" (TEAM-009). */
 const PROFILE_SEGMENT = /^[A-Za-z0-9_-]+(?:\+[A-Za-z0-9_-]+)*$/;
@@ -87,6 +92,7 @@ export function isPublicBookingPath(pathname: string): boolean {
   if (first === "team") return segments.length >= 2 && segments.length <= 3;
   if (first === "booking" || first === "forms") return segments.length === 2;
   if (segments.length > 2 || !PROFILE_SEGMENT.test(first)) return false;
+  if (segments.length === 1 && APP_PAGES.has(first.toLowerCase())) return false;
   return !APP_PREFIXES.has(first.toLowerCase());
 }
 

@@ -42,7 +42,7 @@ English terms follow [the product glossary](../../02-product/glossary.md). The f
 | seats / recurring | Plätze / wiederkehrend | |
 | reschedule / cancel a booking | verschieben / absagen ("Abgesagt" as status) | |
 | Cancel (dialog button) | Abbrechen | never "Absagen" |
-| confirm / requires confirmation / accept / reject / pending | bestätigen / erfordert Bestätigung / annehmen / ablehnen / ausstehend | |
+| confirm / requires confirmation / accept / decline / pending | bestätigen / erfordert Bestätigung / annehmen / ablehnen / ausstehend | "Declined" as status: "Abgelehnt" |
 | no-show / past / upcoming | nicht erschienen / vergangen / anstehend | |
 | round robin / collective / managed event type | Round Robin / kollektiv / verwaltete Terminart | |
 | team / member / owner / admin | Team / Mitglied / Inhaber / Administrator | |
@@ -53,7 +53,8 @@ English terms follow [the product glossary](../../02-product/glossary.md). The f
 | out of office / holiday / insights | Abwesenheit / Feiertag / Auswertungen | |
 | private link / one-time link / hidden | privater Link / Einmal-Link / ausgeblendet | |
 | active / inactive | aktiv / inaktiv | |
-| dashboard (home) / settings / profile | Übersicht / Einstellungen / Profil | |
+| Home / settings / profile | Übersicht / Einstellungen / Profil | Home is the signed-in start page |
+| landing page | Startseite | what a visitor sees before signing in; never for Home |
 | administration / instance | Verwaltung / Instanz | |
 | username / time format / week start / language | Benutzername / Zeitformat / Wochenbeginn / Sprache | |
 | sign in / sign up / sign out / magic link | Anmelden / Registrieren / Abmelden / Anmeldelink | |
@@ -90,7 +91,7 @@ Found by counting the nouns, verbs and `label=`, `placeholder=`, `title=` litera
 | Needs confirmation | Erfordert Bestätigung | |
 | Embed | Einbettung | noun, as a title; "einbetten" is the verb |
 | Event types (page title) | Terminarten | |
-| Connected apps (page title) | Verbundene Apps | |
+| Integrations (Settings tab, Administration item) | Integrationen | |
 | Language / Instance default | Sprache / Serverstandard | the instance's default language (Administration) |
 | Sign-ups (admin tab) / Sign up | Registrierung / Registrieren | |
 | Magic link / Reset link | Anmeldelink / Link zum Zurücksetzen | |

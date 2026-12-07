@@ -96,7 +96,7 @@ test("embed loader: inline, popup, floating button, events and framing headers (
   const plainHead = await page.request.get(`/${calLink}`);
   expect(plainHead.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
   expect(plainHead.headers()["x-frame-options"]).toBe("DENY");
-  const dashboardHead = await page.request.get("/dashboard?embed=1");
+  const dashboardHead = await page.request.get("/home?embed=1");
   expect(dashboardHead.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
 
   hostHtml = hostPage(appOrigin, calLink, bookerEmail);

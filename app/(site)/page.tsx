@@ -10,7 +10,7 @@ import { getInstanceSettings } from "@/features/instance/server/service";
 import { getSession } from "@/lib/auth/session";
 
 export default async function HomePage({ searchParams }: PageProps<"/">) {
-  if (await getSession()) redirect("/dashboard");
+  if (await getSession()) redirect("/home");
   const [{ deleted }, settings, t] = await Promise.all([
     searchParams,
     getInstanceSettings(getDb()),

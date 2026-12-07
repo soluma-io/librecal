@@ -8,7 +8,7 @@ Connect your calendars to block your availability and automatically add bookings
 - **Automatic booking sync** — New bookings are added to your destination calendar as events.
 - **Video link generation** — With Google Meet or Microsoft Teams as an event type's location, the meeting link is created on your destination calendar.
 
-All of this is on the **Calendars** page: click **Calendars** in the sidebar, under **Integrations**.
+All of this is on the **Calendars** page (`/calendars`): click **Calendars** in the sidebar.
 
 ## Connect a calendar
 

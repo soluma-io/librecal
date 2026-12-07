@@ -24,7 +24,7 @@ test("keyboard focus shows a 2 px solid outline on a button, a switch and a fiel
     await control.focus();
     expect(await outline(control)).toEqual({ style: "solid", width: "2px" });
   }
-  await page.goto("/settings/profile");
+  await page.goto("/settings");
   await page.keyboard.press("Tab");
   const field = page.getByLabel("Username");
   await field.focus();

@@ -234,7 +234,7 @@ describe("the path of a page under a team's page", () => {
 
   it("leads a manager through Teams / <team>", async () => {
     expect(await teamEditorPlace({ admin: false, manager: true, inTeam: true }, team, "schedules")).toEqual({
-      path: [{ label: "Teams" }, { label: "Support", href: "/teams/t1?tab=schedules" }],
+      path: [{ label: "Teams", href: "/teams" }, { label: "Support", href: "/teams/t1?tab=schedules" }],
     });
   });
 

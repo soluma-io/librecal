@@ -99,9 +99,10 @@ test("webhooks: an admin makes one for a team on its own page, finds it by scope
   expect(await queryValue<string>(`SELECT count(*)::text FROM webhook WHERE id = $1`, [hookId])).toBe("0");
 });
 
-test("webhooks: the old personal Webhooks page is gone, and a member does not get Integrations", async ({ page }) => {
+test("webhooks: the old personal Webhooks page opens Settings > Integrations, and a member does not get Administration > Integrations", async ({ page }) => {
   await signUpAs(page, "user", "Nora Member", "nohooks");
-  expect((await page.goto("/settings/webhooks"))?.status()).toBe(404);
+  await page.goto("/settings/webhooks");
+  await expect(page).toHaveURL(/\/settings\?tab=integrations$/);
   await page.goto("/admin/integrations");
-  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page).toHaveURL(/\/home/);
 });

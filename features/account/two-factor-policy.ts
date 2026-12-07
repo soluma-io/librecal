@@ -40,6 +40,6 @@ export function backupCodesText(heading: string, codes: readonly string[]): stri
  */
 export function twoFactorSetupHref(current: string | null | undefined): string {
   const path = safeRedirectPath(current, "");
-  if (!path || path === "/dashboard" || path === "/two-factor" || path.startsWith("/two-factor/") || path.startsWith("/two-factor?")) return TWO_FACTOR_SETUP_PATH;
+  if (!path || path === "/home" || path === "/two-factor" || path.startsWith("/two-factor/") || path.startsWith("/two-factor?")) return TWO_FACTOR_SETUP_PATH;
   return `${TWO_FACTOR_SETUP_PATH}?next=${encodeURIComponent(path)}`;
 }

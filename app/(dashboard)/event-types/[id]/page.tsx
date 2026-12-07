@@ -87,6 +87,7 @@ export default async function EditEventTypePage({ params, searchParams }: PagePr
           className="-mb-4"
           icon="event-types"
           title={t("list.title")}
+          titleHref="/event-types"
           crumbs={[{ label: et.title }]}
           status={<UnsavedStatus />}
           actions={

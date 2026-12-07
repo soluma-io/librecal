@@ -8,7 +8,7 @@ image and restart"; migrations run automatically (see
 
 ## [Unreleased]
 
-## [0.12.1] - 2026-12-07
+## [0.13.1] - 2026-12-07
 
 Dependency updates. Nothing changes in how Meetpad looks or works.
 
@@ -23,10 +23,48 @@ Dependency updates. Nothing changes in how Meetpad looks or works.
   Playwright stays at 1.63: the Firefox build in 1.65 crashes on the Availability page.
 
 ### For hosts: upgrading
-Pull `ghcr.io/soluma-io/meetpad:0.12.1` (or `0.12`) and restart. There is no Meetpad migration and
+Pull `ghcr.io/soluma-io/meetpad:0.13.1` (or `0.13`) and restart. There is no Meetpad migration and
 no new environment variable. On start, the job queue (pg-boss) updates its own tables from schema
 version 43 to 48: it adds a table, columns and indexes and drops nothing. Older versions run on the
-updated tables, so rolling back to `0.12.0` needs no restore.
+updated tables, so rolling back to `0.13.0` needs no restore.
+
+## [0.13.0] - 2026-12-07
+
+**Every page's address matches its name in the menu, every setting has one home, and one idea
+has one word**, in English, German and the docs. Old addresses keep working; the API is
+unchanged.
+
+### Changed
+- Home is at **`/home`**, Settings at **`/settings`** and Calendars at **`/calendars`**. The old
+  addresses (`/dashboard`, `/settings/profile`, `/settings/calendars`, `/settings/apps`) redirect,
+  query strings included, so bookmarks and links in old emails still land.
+- Settings' **Apps** tab is now **Integrations**. `?tab=apps` still opens it.
+- The theme is chosen in one place, **Settings > Appearance**. The account menu's theme switch is
+  gone: it changed the look only until the next page load.
+- Managers have a **Teams** page at `/teams` listing the teams they run, and a team's path leads
+  back to it. A team's ⋮ opens its **Bookings**, and its **Copy public link** is now **Copy link**.
+- The event type and routing form editors' titles lead back to their lists.
+- Emails to hosts open the booking itself in Bookings, on the tab that holds it.
+- Home's "Set your time zone" step opens Settings > Region & time. Bookings' empty Upcoming tab
+  and the troubleshooter's empty state link to the page that fills them.
+- Words: a request is **declined** (not rejected) everywhere in the app, its emails and the
+  webhook trigger's label; Branding's **Home page** is the **Landing page**; German uses
+  "Seite ansehen", "Einbettung" and "Administrator" throughout. Webhook trigger ids and stored
+  values are unchanged (`BOOKING_REJECTED`, `rejected`).
+- `home`, `calendars`, `join` and `two-factor` are reserved and can no longer be chosen as a
+  username.
+
+### For hosts: upgrading
+Pull the image and restart; no migration runs. One check: a person whose username is `home` or
+`calendars` keeps their event pages (`/home/intro`), but the address of their booking page itself
+now opens the app's page of that name. Find them with
+
+```sql
+SELECT email, username FROM "user" WHERE username IN ('home', 'calendars');
+```
+
+and ask them to choose another username in Settings > Profile. Their event types and bookings
+stay as they are.
 
 ## [0.12.0] - 2026-12-07
 

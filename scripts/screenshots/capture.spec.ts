@@ -69,7 +69,7 @@ test("README screenshots", async ({ page, browser }) => {
   const topBar = page.locator("[data-shell=top-bar] h1");
 
   // Home, light and dark.
-  await page.goto("/dashboard");
+  await page.goto("/home");
   await expect(topBar).toHaveText("Home");
   await shot(page, "dashboard");
   await page.emulateMedia({ colorScheme: "dark" });
@@ -150,7 +150,7 @@ test("README screenshots", async ({ page, browser }) => {
   await shot(phone.page, "mobile-booking");
   await phone.context.close();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/dashboard");
+  await page.goto("/home");
   await expect(topBar).toHaveText("Home");
   await shot(page, "mobile-dashboard");
 });
