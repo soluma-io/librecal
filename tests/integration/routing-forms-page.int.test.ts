@@ -14,6 +14,7 @@ vi.mock("next-intl/server", () => ({ getTranslations: async () => (key: string) 
 vi.mock("server-only", () => ({}));
 const { formsOf } = await import("@/features/routing-forms/components/forms-table");
 const { loadTeamForms } = await import("@/features/routing-forms/components/team-forms-tab");
+const { loadManagedTeam, loadOwnFormPage, loadTeamFormPage } = await import("@/features/routing-forms/server/page");
 
 /** The person acting, as a signed-in session would carry them. */
 const who = (id: string): TeamActor => ({ id, role: id === "dave" ? "admin" : "user" });
@@ -208,7 +209,7 @@ describe("where each form is listed: Routing forms for one's own, the team page 
     await expect(loadTeamForms(db, { id: "dave", role: "admin", viaApp: true }, "t1", NOW)).rejects.toEqual(new TeamError("NOT_FOUND"));
   });
 
-  it("offers a new team form only for the teams the person runs", async () => {
+  it("reads team forms only of the teams the person runs", async () => {
     expect((await listManageableTeams(db, who("alice"))).map((t) => t.id)).toEqual(["t1"]);
     expect(await listManageableTeams(db, who("carol"))).toEqual([]);
     expect((await listManageableTeams(db, who("dave"))).map((t) => t.id)).toEqual(["t1", "t2"]);
@@ -219,5 +220,63 @@ describe("where each form is listed: Routing forms for one's own, the team page 
     expect((await getManagedForm(db, who("alice"), robin)).teamId).toBe("t1");
     await expect(getManagedForm(db, who("carol"), robin)).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(createForm(db, who("carol"), "t1", input("Sneaky", msg("x"), "et-team"))).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+});
+
+describe("where each form opens: one's own under Routing forms, a team's under its team", () => {
+  async function seedForms() {
+    const mine = await createForm(db, who("alice"), null, input("Mine", msg("Thanks")));
+    const robin = await createForm(db, who("bob"), "t1", input("Robin intake", msg("Hi"), "et-team"));
+    const wren = await createForm(db, who("eve"), "t2", input("Wren intake", msg("Hi"), "et-wren"));
+    await respond(robin, NOW - DAY, msg("Hi"));
+    return { mine, robin, wren };
+  }
+
+  it("opens one's own form at /routing-forms/<id>, and refuses a team's form there, even for its manager", async () => {
+    const { mine, robin } = await seedForms();
+    expect((await loadOwnFormPage(db, who("alice"), mine)).form.id).toBe(mine);
+    await expect(loadOwnFormPage(db, who("alice"), robin)).rejects.toEqual(new RoutingError("NOT_FOUND"));
+    await expect(loadOwnFormPage(db, who("dave"), robin)).rejects.toEqual(new RoutingError("NOT_FOUND"));
+    await expect(loadOwnFormPage(db, who("bob"), mine)).rejects.toEqual(new RoutingError("NOT_FOUND"));
+  });
+
+  it("opens a team's form under its team for a manager, with its responses and the team", async () => {
+    const { robin } = await seedForms();
+    const page = await loadTeamFormPage(db, who("alice"), "t1", robin);
+    expect(page.form.id).toBe(robin);
+    expect(page.rows).toHaveLength(1);
+    expect(page.team).toEqual({ id: "t1", name: "Robin Studio" });
+    expect(page.viewer).toEqual({ admin: false, manager: true, inTeam: true });
+  });
+
+  it("opens any team's form for an admin who is not in the team", async () => {
+    const { robin, wren } = await seedForms();
+    expect((await loadTeamFormPage(db, who("dave"), "t1", robin)).viewer).toEqual({ admin: true, manager: false, inTeam: false });
+    expect((await loadTeamFormPage(db, who("dave"), "t2", wren)).form.id).toBe(wren);
+  });
+
+  it("refuses a plain member, an outsider and an app acting for an admin before reading the form", async () => {
+    const { robin } = await seedForms();
+    await expect(loadTeamFormPage(db, who("carol"), "t1", robin)).rejects.toEqual(new TeamError("FORBIDDEN"));
+    await expect(loadTeamFormPage(db, who("eve"), "t1", robin)).rejects.toEqual(new TeamError("NOT_FOUND"));
+    await expect(loadTeamFormPage(db, { id: "dave", role: "admin", viaApp: true }, "t1", robin)).rejects.toEqual(new TeamError("NOT_FOUND"));
+  });
+
+  it("refuses a form of another team, a personal form and a missing one under a team", async () => {
+    const { mine, robin, wren } = await seedForms();
+    // Dave runs both teams, Wren's form still does not open under Robin Studio.
+    await expect(loadTeamFormPage(db, who("dave"), "t1", wren)).rejects.toEqual(new RoutingError("NOT_FOUND"));
+    await expect(loadTeamFormPage(db, who("dave"), "t2", robin)).rejects.toEqual(new RoutingError("NOT_FOUND"));
+    await expect(loadTeamFormPage(db, who("alice"), "t1", wren)).rejects.toEqual(new RoutingError("NOT_FOUND"));
+    await expect(loadTeamFormPage(db, who("alice"), "t1", mine)).rejects.toEqual(new RoutingError("NOT_FOUND"));
+    await expect(loadTeamFormPage(db, who("alice"), "t1", "missing")).rejects.toEqual(new RoutingError("NOT_FOUND"));
+  });
+
+  it("lets only the team's managers and an admin make a new team form under the team", async () => {
+    expect((await loadManagedTeam(db, who("alice"), "t1")).team).toEqual({ id: "t1", name: "Robin Studio" });
+    expect((await loadManagedTeam(db, who("dave"), "t2")).viewer.admin).toBe(true);
+    await expect(loadManagedTeam(db, who("carol"), "t1")).rejects.toEqual(new TeamError("FORBIDDEN"));
+    await expect(loadManagedTeam(db, who("eve"), "t1")).rejects.toEqual(new TeamError("NOT_FOUND"));
+    await expect(loadManagedTeam(db, who("alice"), "missing")).rejects.toBeInstanceOf(TeamError);
   });
 });
