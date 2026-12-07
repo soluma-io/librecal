@@ -18,6 +18,12 @@ import enShell from "../../messages/en/shell.json";
 import enTeams from "../../messages/en/teams.json";
 import enUi from "../../messages/en/ui.json";
 import enTwoFactor from "../../messages/en/two-factor.json";
+import enAdminTeams from "../../messages/en/admin-teams.json";
+import enIntegrations from "../../messages/en/integrations.json";
+import enApps from "../../messages/en/apps.json";
+import enTeamMembers from "../../messages/en/team-members.json";
+import enTeamSchedules from "../../messages/en/team-schedules.json";
+import enAttributes from "../../messages/en/attributes.json";
 
 import deAdmin from "../../messages/de/admin.json";
 import deAuth from "../../messages/de/auth.json";
@@ -37,6 +43,12 @@ import deShell from "../../messages/de/shell.json";
 import deTeams from "../../messages/de/teams.json";
 import deUi from "../../messages/de/ui.json";
 import deTwoFactor from "../../messages/de/two-factor.json";
+import deAdminTeams from "../../messages/de/admin-teams.json";
+import deIntegrations from "../../messages/de/integrations.json";
+import deApps from "../../messages/de/apps.json";
+import deTeamMembers from "../../messages/de/team-members.json";
+import deTeamSchedules from "../../messages/de/team-schedules.json";
+import deAttributes from "../../messages/de/attributes.json";
 
 const EN = {
   common: enCommon,
@@ -57,6 +69,12 @@ const EN = {
   embed: enEmbed,
   email: enEmail,
   twoFactor: enTwoFactor,
+  adminTeams: enAdminTeams,
+  integrations: enIntegrations,
+  apps: enApps,
+  teamMembers: enTeamMembers,
+  teamSchedules: enTeamSchedules,
+  attributes: enAttributes,
 };
 
 const DE: Record<Namespace, unknown> = {
@@ -78,6 +96,12 @@ const DE: Record<Namespace, unknown> = {
   embed: deEmbed,
   email: deEmail,
   twoFactor: deTwoFactor,
+  adminTeams: deAdminTeams,
+  integrations: deIntegrations,
+  apps: deApps,
+  teamMembers: deTeamMembers,
+  teamSchedules: deTeamSchedules,
+  attributes: deAttributes,
 };
 
 export type Messages = typeof EN;

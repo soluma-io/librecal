@@ -1,10 +1,12 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { membership, user } from "@/db/schema";
+import { apiKey, membership, user } from "@/db/schema";
 import { DEFAULT_EVENT_TYPE, eventTypeFormSchema } from "@/features/event-types/schemas";
 import { ensureDefaultSchedule } from "@/features/schedules/server/service";
-import { TeamError } from "@/features/teams/server/access";
+import { TeamError, type TeamActor } from "@/features/teams/server/access";
 import { createTeam } from "@/features/teams/server/service";
+import { generateApiKey } from "@/lib/api/keys";
+import { hashToken, newId } from "@/lib/ids";
 import { resetDatabase } from "./helpers";
 
 /** Shared setup for the team suites: a team "acme" with an owner, an admin and two members. */
@@ -44,4 +46,31 @@ export async function code(p: Promise<unknown>): Promise<string> {
     if (e instanceof Error && "code" in e) return String((e as { code: string }).code);
     throw e;
   }
+}
+
+/** Makes `userId` a manager of the team, adding them as a member first when they are not in it. */
+export async function manager(db: Database, teamId: string, userId: string): Promise<void> {
+  await db
+    .insert(membership)
+    .values({ teamId, userId, role: "member", isManager: true })
+    .onConflictDoUpdate({ target: [membership.teamId, membership.userId], set: { isManager: true } });
+}
+
+/** Makes the account a server admin and returns it as the actor of a team check. */
+export async function adminActor(db: Database, id: string): Promise<TeamActor> {
+  await db.update(user).set({ role: "admin" }).where(eq(user.id, id));
+  return { id, role: "admin" };
+}
+
+/** The headers that authenticate one API caller. */
+export type ApiAuth = { authorization: string };
+
+/**
+ * Request headers that authenticate API calls as `userId` with the given scopes. Today that is a
+ * personal key; the headers are the only thing the suites depend on.
+ */
+export async function apiAuth(db: Database, userId: string, scopes: string[]): Promise<ApiAuth> {
+  const made = generateApiKey();
+  await db.insert(apiKey).values({ id: newId(), userId, name: "test", prefix: made.prefix, keyHash: hashToken(made.key), scopes });
+  return { authorization: `Bearer ${made.key}` };
 }

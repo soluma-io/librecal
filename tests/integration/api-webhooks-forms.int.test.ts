@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { booking, webhook, webhookDelivery } from "@/db/schema";
-import { answerConnect, pollConnect, startConnect } from "@/features/api/server/connect";
 import { createEventType } from "@/features/event-types/server/service";
 import { routingFormSchema } from "@/features/routing-forms/schemas";
 import { createForm as createRoutingForm, submitResponse } from "@/features/routing-forms/server/service";
@@ -11,7 +10,7 @@ import { createWorkflow } from "@/features/workflows/server/service";
 import { createWebhookDeliverHandler } from "@/features/webhooks/server/deliver";
 import { resetApiRates } from "@/lib/api/auth";
 import { testDatabase } from "./helpers";
-import { form, NOW, world } from "./team-fixtures";
+import { apiAuth, type ApiAuth, form, NOW, world } from "./team-fixtures";
 
 /** Webhooks, routing forms and workflows through the REST API (API-009). */
 
@@ -40,17 +39,10 @@ const responsesRoute = await import("@/app/api/v1/routing-forms/[id]/responses/r
 const workflowsRoute = await import("@/app/api/v1/workflows/route");
 
 const ALL = ["webhooks:read", "webhooks:write", "routing_forms:read", "workflows:read"];
-async function keyFor(userId: string, scopes: string[] = ALL) {
-  const flow = await startConnect(db, { appName: "Test app", scopes, now: NOW });
-  expect(await answerConnect(db, { loginToken: flow.loginToken, userId, allow: true, now: NOW })).toBe(true);
-  const polled = await pollConnect(db, { pollToken: flow.pollToken, now: NOW });
-  if (polled.state !== "approved") throw new Error(polled.state);
-  return polled.key;
-}
 
 const BASE = "https://cal.test/api/v1";
-const headers = (key: string) => ({ authorization: `Bearer ${key}`, "content-type": "application/json" });
-const send = (key: string, method: string, path: string, body?: unknown) =>
+const headers = (key: ApiAuth) => ({ ...key, "content-type": "application/json" });
+const send = (key: ApiAuth, method: string, path: string, body?: unknown) =>
   new Request(`${BASE}${path}`, { method, headers: headers(key), body: body === undefined ? undefined : JSON.stringify(body) });
 const ctx = (params: Record<string, string>) => ({ params: Promise.resolve(params) }) as never;
 // The envelope's data is whatever each route returns; the tests assert on its shape.
@@ -59,10 +51,10 @@ type Envelope = { data: any; error: { code: string; message: string } | null; me
 const json = async (response: Response): Promise<Envelope> => (await response.json()) as Envelope;
 
 const URL1 = "https://hooks.example.com/in";
-const create = (key: string, body: Record<string, unknown> = {}) => hooks.POST(send(key, "POST", "/webhooks", { url: URL1, triggers: ["BOOKING_CREATED"], ...body }));
-const getHook = (key: string, id: string, query = "") => hook.GET(send(key, "GET", `/webhooks/${id}${query}`), ctx({ id }));
-const patchHook = (key: string, id: string, body: unknown, query = "") => hook.PATCH(send(key, "PATCH", `/webhooks/${id}${query}`, body), ctx({ id }));
-const ping = (key: string, id: string, query = "") => pingRoute.POST(send(key, "POST", `/webhooks/${id}/ping${query}`), ctx({ id }));
+const create = (key: ApiAuth, body: Record<string, unknown> = {}) => hooks.POST(send(key, "POST", "/webhooks", { url: URL1, triggers: ["BOOKING_CREATED"], ...body }));
+const getHook = (key: ApiAuth, id: string, query = "") => hook.GET(send(key, "GET", `/webhooks/${id}${query}`), ctx({ id }));
+const patchHook = (key: ApiAuth, id: string, body: unknown, query = "") => hook.PATCH(send(key, "PATCH", `/webhooks/${id}${query}`, body), ctx({ id }));
+const ping = (key: ApiAuth, id: string, query = "") => pingRoute.POST(send(key, "POST", `/webhooks/${id}/ping${query}`), ctx({ id }));
 
 /** Sends the newest delivery of a webhook through the real handler and returns what went out. */
 async function sendLatest(id: string) {
@@ -77,16 +69,16 @@ async function sendLatest(id: string) {
 }
 
 let teamId: string;
-let ada: string;
-let bob: string;
-let cy: string;
+let ada: ApiAuth;
+let bob: ApiAuth;
+let cy: ApiAuth;
 
 beforeEach(async () => {
   await world(db);
   teamId = (await listMyTeams(db, "ada"))[0].id;
   resetApiRates();
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
-  [ada, bob, cy] = await Promise.all([keyFor("ada"), keyFor("bob"), keyFor("cy")]);
+  [ada, bob, cy] = await Promise.all([apiAuth(db, "ada", ALL), apiAuth(db, "bob", ALL), apiAuth(db, "cy", ALL)]);
 });
 afterEach(() => vi.useRealTimers());
 
@@ -188,11 +180,11 @@ describe("webhooks (API-009)", () => {
     expect((await hook.DELETE(send(bob, "DELETE", `/webhooks/${data.id}`), ctx({ id: data.id }))).status).toBe(404);
     expect((await deliveriesRoute.GET(send(bob, "GET", `/webhooks/${data.id}/deliveries`), ctx({ id: data.id }))).status).toBe(404);
 
-    const readOnly = await keyFor("ada", ["webhooks:read"]);
+    const readOnly = await apiAuth(db, "ada", ["webhooks:read"]);
     expect((await create(readOnly)).status).toBe(403);
     expect((await getHook(readOnly, data.id)).status).toBe(200);
     expect((await patchHook(readOnly, data.id, { active: false })).status).toBe(403);
-    const noScope = await keyFor("ada", ["bookings:read"]);
+    const noScope = await apiAuth(db, "ada", ["bookings:read"]);
     expect((await hooks.GET(send(noScope, "GET", "/webhooks"))).status).toBe(403);
   });
 
@@ -201,7 +193,7 @@ describe("webhooks (API-009)", () => {
     const other = (await json(await create(ada))).data;
     await ping(ada, data.id);
     const [delivery] = await db.select().from(webhookDelivery).where(eq(webhookDelivery.webhookId, data.id));
-    const redeliver = (key: string, id: string, deliveryId: string) =>
+    const redeliver = (key: ApiAuth, id: string, deliveryId: string) =>
       redeliverRoute.POST(send(key, "POST", `/webhooks/${id}/deliveries/${deliveryId}/redeliver`), ctx({ id, deliveryId }));
 
     expect((await redeliver(ada, data.id, delivery.id)).status).toBe(409);
@@ -219,7 +211,7 @@ describe("webhooks (API-009)", () => {
 describe("routing forms (API-009)", () => {
   let formId: string;
   let eventTypeId: string;
-  const get = (key: string, id: string, query = "") => responsesRoute.GET(send(key, "GET", `/routing-forms/${id}/responses${query}`), ctx({ id }));
+  const get = (key: ApiAuth, id: string, query = "") => responsesRoute.GET(send(key, "GET", `/routing-forms/${id}/responses${query}`), ctx({ id }));
 
   beforeEach(async () => {
     eventTypeId = await createEventType(db, "ada", form(), { defaultReminder: false });
@@ -247,7 +239,7 @@ describe("routing forms (API-009)", () => {
 
     expect((await json(await formsRoute.GET(send(bob, "GET", "/routing-forms")))).data).toEqual([]);
     expect((await formRoute.GET(send(bob, "GET", `/routing-forms/${formId}`), ctx({ id: formId }))).status).toBe(404);
-    const noScope = await keyFor("ada", ["webhooks:read"]);
+    const noScope = await apiAuth(db, "ada", ["webhooks:read"]);
     expect((await formsRoute.GET(send(noScope, "GET", "/routing-forms"))).status).toBe(403);
   });
 
@@ -297,7 +289,7 @@ describe("routing forms (API-009)", () => {
 
 describe("workflows (API-009)", () => {
   let eventTypeId: string;
-  const list = (key: string, query: string) => workflowsRoute.GET(send(key, "GET", `/workflows${query}`));
+  const list = (key: ApiAuth, query: string) => workflowsRoute.GET(send(key, "GET", `/workflows${query}`));
 
   beforeEach(async () => {
     eventTypeId = await createEventType(db, "ada", form(), { defaultReminder: false });

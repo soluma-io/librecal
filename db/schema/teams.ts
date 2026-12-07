@@ -37,6 +37,8 @@ export const membership = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     role: teamRole("role").notNull(),
+    /** Runs how the team works (event types, schedules, limits, bookings); assigned by an admin. */
+    isManager: boolean("is_manager").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.teamId, t.userId] }), index("membership_user_idx").on(t.userId)],

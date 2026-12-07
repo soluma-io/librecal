@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { booking, eventType, outOfOffice, webhookDelivery } from "@/db/schema";
-import { answerConnect, pollConnect, startConnect } from "@/features/api/server/connect";
 import { createBooking } from "@/features/bookings/server/service";
 import { resolveBookingTarget } from "@/features/bookings/server/targets";
 import { createEventType } from "@/features/event-types/server/service";
@@ -9,7 +8,7 @@ import { createWebhook } from "@/features/webhooks/server/service";
 import { resetApiRates } from "@/lib/api/auth";
 import { createCipher } from "@/lib/crypto/encryption";
 import { testDatabase } from "./helpers";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { apiAuth, type ApiAuth, booker, form, MON, NOW, world } from "./team-fixtures";
 
 /** Schedules, out-of-office entries and booking limits through the REST API (API-009). */
 
@@ -36,18 +35,10 @@ const oooList = await import("@/app/api/v1/ooo/route");
 const oooOne = await import("@/app/api/v1/ooo/[id]/route");
 const limits = await import("@/app/api/v1/me/booking-limits/route");
 
-async function keyFor(userId: string, scopes: string[] = ["schedules:read", "schedules:write"]) {
-  const flow = await startConnect(db, { appName: "Test app", scopes, now: NOW });
-  expect(await answerConnect(db, { loginToken: flow.loginToken, userId, allow: true, now: NOW })).toBe(true);
-  const polled = await pollConnect(db, { pollToken: flow.pollToken, now: NOW });
-  if (polled.state !== "approved") throw new Error(polled.state);
-  return polled.key;
-}
-
-const req = (key: string, method: string, path: string, body?: unknown) =>
+const req = (key: ApiAuth, method: string, path: string, body?: unknown) =>
   new Request(`https://cal.test${path}`, {
     method,
-    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    headers: { ...key, "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 const idCtx = (id: string) => ({ params: Promise.resolve({ id }) }) as never;
@@ -70,7 +61,7 @@ afterEach(() => {
 
 describe("schedules (API-009)", () => {
   it("creates, patches one weekday, makes it the default, and refuses to delete the default", async () => {
-    const key = await keyFor("ada");
+    const key = await apiAuth(db, "ada", ["schedules:read", "schedules:write"]);
     const created = await schedules.POST(req(key, "POST", "/api/v1/schedules", { name: "Evenings", timeZone: "Europe/Berlin", rules: [week(1, "17:00", "21:00"), week(2, "17:00", "21:00")], overrides: [] }));
     expect(created.status).toBe(201);
     const { data: made } = await json(created);
@@ -96,7 +87,7 @@ describe("schedules (API-009)", () => {
   });
 
   it("deletes a non-default schedule an event type uses; the event type falls back to the default", async () => {
-    const key = await keyFor("ada");
+    const key = await apiAuth(db, "ada", ["schedules:read", "schedules:write"]);
     const { data: made } = await json(await schedules.POST(req(key, "POST", "/api/v1/schedules", { name: "Side", timeZone: "UTC", rules: [week(3)], overrides: [] })));
     const et = await createEventType(db, "ada", form({ slug: "uses", scheduleId: made.id }), { defaultReminder: false });
     expect((await schedule.DELETE(req(key, "DELETE", `/api/v1/schedules/${made.id}`), idCtx(made.id))).status).toBe(200);
@@ -106,20 +97,20 @@ describe("schedules (API-009)", () => {
   });
 
   it("gives another person 404 and a read-only key 403 on writes", async () => {
-    const adaKey = await keyFor("ada");
+    const adaKey = await apiAuth(db, "ada", ["schedules:read", "schedules:write"]);
     const mine = (await json(await schedules.GET(req(adaKey, "GET", "/api/v1/schedules")))).data[0];
-    const bobKey = await keyFor("bob");
+    const bobKey = await apiAuth(db, "bob", ["schedules:read", "schedules:write"]);
     expect((await schedule.GET(req(bobKey, "GET", `/api/v1/schedules/${mine.id}`), idCtx(mine.id))).status).toBe(404);
     expect((await schedule.PATCH(req(bobKey, "PATCH", `/api/v1/schedules/${mine.id}`, { name: "x" }), idCtx(mine.id))).status).toBe(404);
     expect((await schedule.DELETE(req(bobKey, "DELETE", `/api/v1/schedules/${mine.id}`), idCtx(mine.id))).status).toBe(404);
 
-    const readOnly = await keyFor("ada", ["schedules:read"]);
+    const readOnly = await apiAuth(db, "ada", ["schedules:read"]);
     expect((await schedules.POST(req(readOnly, "POST", "/api/v1/schedules", { name: "x", timeZone: "UTC", rules: [], overrides: [] }))).status).toBe(403);
     expect((await schedules.GET(req(readOnly, "GET", "/api/v1/schedules"))).status).toBe(200);
   });
 
   it("reports validation problems with their paths", async () => {
-    const key = await keyFor("ada");
+    const key = await apiAuth(db, "ada", ["schedules:read", "schedules:write"]);
     const res = await schedules.POST(req(key, "POST", "/api/v1/schedules", { name: "x", timeZone: "Nowhere/City", rules: [], overrides: [] }));
     expect(res.status).toBe(400);
     expect((await json(res)).error?.details?.map((d) => d.path)).toContain("timeZone");
@@ -131,7 +122,7 @@ describe("out of office (API-009)", () => {
 
   it("creates an entry that forwards to bob and queues an OOO_CREATED delivery; an overlap is 409", async () => {
     await createWebhook(db, cipher, "ada", { url: "https://hooks.example.com/x", eventTypeId: null, triggers: ["OOO_CREATED"] });
-    const key = await keyFor("ada");
+    const key = await apiAuth(db, "ada", ["schedules:read", "schedules:write"]);
     const res = await oooList.POST(req(key, "POST", "/api/v1/ooo", entry({ forwardToUserId: "bob", notes: "Back soon" })));
     expect(res.status).toBe(201);
     const { data } = await json(res);
@@ -146,7 +137,7 @@ describe("out of office (API-009)", () => {
   });
 
   it("patches and deletes an entry, keeping the keys not sent", async () => {
-    const key = await keyFor("ada");
+    const key = await apiAuth(db, "ada", ["schedules:read", "schedules:write"]);
     const { data } = await json(await oooList.POST(req(key, "POST", "/api/v1/ooo", entry({ notes: "Hi" }))));
     const patched = await json(await oooOne.PATCH(req(key, "PATCH", `/api/v1/ooo/${data.id}`, { endDate: "2026-10-09" }), idCtx(data.id)));
     expect(patched.data).toMatchObject({ startDate: "2026-10-05", endDate: "2026-10-09", reason: "vacation", notes: "Hi" });
@@ -155,8 +146,8 @@ describe("out of office (API-009)", () => {
   });
 
   it("lets admin bob create for member cy and list cy's entries; cy cannot touch bob's", async () => {
-    const bob = await keyFor("bob");
-    const cy = await keyFor("cy");
+    const bob = await apiAuth(db, "bob", ["schedules:read", "schedules:write"]);
+    const cy = await apiAuth(db, "cy", ["schedules:read", "schedules:write"]);
     const res = await oooList.POST(req(bob, "POST", "/api/v1/ooo", { ...entry(), subjectId: "cy" }));
     expect(res.status).toBe(201);
     expect((await json(res)).data).toMatchObject({ userId: "cy", createdByName: "Bob" });
@@ -167,14 +158,14 @@ describe("out of office (API-009)", () => {
 
     expect((await oooList.POST(req(cy, "POST", "/api/v1/ooo", { ...entry(), subjectId: "bob" }))).status).toBe(403);
     expect((await oooList.GET(req(cy, "GET", "/api/v1/ooo?subjectId=bob"))).status).toBe(403);
-    expect((await oooList.GET(req(await keyFor("eve"), "GET", "/api/v1/ooo?subjectId=cy"))).status).toBe(404);
+    expect((await oooList.GET(req(await apiAuth(db, "eve", ["schedules:read", "schedules:write"]), "GET", "/api/v1/ooo?subjectId=cy"))).status).toBe(404);
 
     const [row] = await db.select().from(outOfOffice);
     expect((await oooOne.DELETE(req(cy, "DELETE", `/api/v1/ooo/${row.id}`), idCtx(row.id))).status).toBe(200);
   });
 
   it("filters the list by from and to", async () => {
-    const key = await keyFor("ada");
+    const key = await apiAuth(db, "ada", ["schedules:read", "schedules:write"]);
     await oooList.POST(req(key, "POST", "/api/v1/ooo", entry()));
     await oooList.POST(req(key, "POST", "/api/v1/ooo", entry({ startDate: "2026-11-02", endDate: "2026-11-03" })));
     const dates = async (q: string) => (await json(await oooList.GET(req(key, "GET", `/api/v1/ooo${q}`)))).data.map((e: { startDate: string }) => e.startDate);
@@ -187,7 +178,7 @@ describe("out of office (API-009)", () => {
 
 describe("booking limits (API-009)", () => {
   it("reads defaults, stores a PUT, and the limit takes effect on the sixth booking of the week", async () => {
-    const key = await keyFor("ada");
+    const key = await apiAuth(db, "ada", ["schedules:read", "schedules:write"]);
     expect((await json(await limits.GET(req(key, "GET", "/api/v1/me/booking-limits")))).data).toEqual({ bookingLimits: {}, durationLimits: {} });
     expect((await limits.PUT(req(key, "PUT", "/api/v1/me/booking-limits", { bookingLimits: { week: 5 } }))).status).toBe(200);
     expect((await json(await limits.GET(req(key, "GET", "/api/v1/me/booking-limits")))).data).toEqual({ bookingLimits: { week: 5 }, durationLimits: {} });
@@ -202,9 +193,9 @@ describe("booking limits (API-009)", () => {
   });
 
   it("refuses unknown keys, bad values and a read-only key", async () => {
-    const key = await keyFor("ada");
+    const key = await apiAuth(db, "ada", ["schedules:read", "schedules:write"]);
     expect((await limits.PUT(req(key, "PUT", "/api/v1/me/booking-limits", { bookings: { week: 5 } }))).status).toBe(400);
     expect((await limits.PUT(req(key, "PUT", "/api/v1/me/booking-limits", { bookingLimits: { week: 0 } }))).status).toBe(400);
-    expect((await limits.PUT(req(await keyFor("ada", ["schedules:read"]), "PUT", "/api/v1/me/booking-limits", { bookingLimits: { week: 2 } }))).status).toBe(403);
+    expect((await limits.PUT(req(await apiAuth(db, "ada", ["schedules:read"]), "PUT", "/api/v1/me/booking-limits", { bookingLimits: { week: 2 } }))).status).toBe(403);
   });
 });

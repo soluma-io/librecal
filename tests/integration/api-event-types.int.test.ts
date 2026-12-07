@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { eventType } from "@/db/schema";
-import { answerConnect, pollConnect, startConnect } from "@/features/api/server/connect";
 import { type ApiResult, createApiEventType, deleteApiEventType, getApiEventType, patchApiEventType } from "@/features/api/server/event-types";
 import {
   createApiTeamEventType,
@@ -17,7 +16,7 @@ import { createTeamEventType, setHosts, setManaged } from "@/features/teams/serv
 import { updateTeam } from "@/features/teams/server/service";
 import { authenticate, resetApiRates } from "@/lib/api/auth";
 import { testDatabase } from "./helpers";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { apiAuth, booker, form, MON, NOW, world } from "./team-fixtures";
 
 /** Event types through the API (API-009): the editor's schemas, ownership, team roles. */
 
@@ -160,11 +159,8 @@ describe("team event types (API-009)", () => {
 describe("scopes", () => {
   it("keeps event_types:read from writing and from reading a team's hosts", async () => {
     resetApiRates();
-    const flow = await startConnect(db, { appName: "Reader", scopes: ["event_types:read"], now: NOW });
-    await answerConnect(db, { loginToken: flow.loginToken, userId: "ada", allow: true, now: NOW });
-    const polled = await pollConnect(db, { pollToken: flow.pollToken, now: NOW });
-    if (polled.state !== "approved") throw new Error(polled.state);
-    const request = new Request("https://cal.test/api/v1/event-types", { headers: { authorization: `Bearer ${polled.key}` } });
+    const headers = await apiAuth(db, "ada", ["event_types:read"]);
+    const request = new Request("https://cal.test/api/v1/event-types", { headers });
     expect(await authenticate(request, "event_types:read", db, NOW)).not.toBeInstanceOf(Response);
     expect(((await authenticate(request, "event_types:write", db, NOW)) as Response).status).toBe(403);
     expect(((await authenticate(request, "teams:members:read", db, NOW)) as Response).status).toBe(403);

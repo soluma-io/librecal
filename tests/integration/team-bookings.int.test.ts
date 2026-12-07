@@ -13,7 +13,7 @@ import { authenticate, resetApiRates } from "@/lib/api/auth";
 import { generateApiKey } from "@/lib/api/keys";
 import { hashToken, newId } from "@/lib/ids";
 import { testDatabase } from "./helpers";
-import { booker, code, form, MON, NOW, world } from "./team-fixtures";
+import { apiAuth, booker, code, form, MON, NOW, world } from "./team-fixtures";
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -106,16 +106,11 @@ describe("cancelling as a team admin", () => {
 });
 
 describe("GET /api/v1/teams/{id}/bookings", () => {
-  async function keyFor(userId: string, scopes: string[]) {
-    const made = generateApiKey();
-    await db.insert(apiKey).values({ id: newId(), userId, name: "test", prefix: made.prefix, keyHash: hashToken(made.key), scopes });
-    return made.key;
-  }
   const ctx = { appUrl: "https://cal.test", meetingServerName: null, now: NOW };
   async function get(userId: string, query: string, scopes = ["teams:read"]) {
     resetApiRates();
-    const key = await keyFor(userId, scopes);
-    const request = new Request(`https://cal.test/api/v1/teams/${teamId}/bookings?${query}`, { headers: { authorization: `Bearer ${key}` } });
+    const key = await apiAuth(db, userId, scopes);
+    const request = new Request(`https://cal.test/api/v1/teams/${teamId}/bookings?${query}`, { headers: key });
     const caller = await authenticate(request, "teams:read", db, NOW);
     if (caller instanceof Response) return caller;
     return handleTeamBookings(request, db, caller, teamId, ctx);
