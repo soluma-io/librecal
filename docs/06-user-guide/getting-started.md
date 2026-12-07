@@ -89,8 +89,8 @@ Once your email is verified and you have a username, the event type is bookable 
 
 ### Team invitations
 
-When an administrator invites you to a team by email, the invitation shows on your **Home** page,
-with who invited you and until when it is open. Click **Accept** to join or **Decline**. An invite
+When an administrator invites you to a team by email, the invitation shows on your **Home** page
+once your email address is verified, with who invited you and until when it is open. Click **Accept** to join or **Decline**. An invite
 link someone sent you opens a page that names the team, with **Join**. Once you are in a team, the
 team event types you host are listed under **Event types**.
 

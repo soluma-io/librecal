@@ -73,7 +73,7 @@ The **Members** tab lists who is in the team, with **Name**, **Email**, **Manage
 Administrators only.
 
 1. Open the team, tab **Members**, and click **Add member** in the top bar. A sheet opens.
-2. Pick the **Person** (search by name or email).
+2. Pick the **Person**. If the list is long, search by name or email.
 3. Turn on **Manager** if they should run the team (off by default).
 4. Click **Add member**. They are in the team at once.
 
@@ -88,8 +88,8 @@ Administrators only. Click **Invite** in the top bar. The sheet offers three way
 by**. Everyone invited joins as a team member; make them a manager afterwards.
 
 - **Email**: enter one **Email address** and click **Send invite**. We email an invitation. It
-  stays open for 14 days. Once they sign in (or create an account) with that address, the
-  invitation shows on their **Home** page with **Accept** and **Decline**.
+  stays open for 14 days. Once they sign in (or create an account) with that address and it is
+  verified, the invitation shows on their **Home** page with **Accept** and **Decline**.
 - **Link**: set **Expires after** (1 to 30 days, default 7) and **Max uses** (empty for no limit,
   or 1 to 1,000), then click **Create link**. Anyone with the link and a verified account can join:
   the link opens a page that names the team, with **Join**. Signed out, they sign in first and come
