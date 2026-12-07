@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { routeLabels, type Say, type Titles } from "../overview";
+import { formHref } from "../paths";
 import type { RoutingOverview } from "../server/overview";
 import type { FormListItem } from "../server/service";
 import { AcceptingSwitch } from "./accepting-switch";
@@ -36,7 +37,7 @@ function FormRow({ form, titles, trend, appUrl, t, say }: { form: FormListItem; 
   return (
     <li className={cn("flex min-h-14 flex-col gap-2 border-b border-border px-2 py-2", COLS)}>
       <div className="flex min-w-0 flex-col">
-        <Link href={`/routing-forms/${form.id}`} className="w-fit text-sm font-medium text-foreground underline-offset-4 hover:underline">
+        <Link href={formHref(form)} className="w-fit text-sm font-medium text-foreground underline-offset-4 hover:underline">
           {form.name}
         </Link>
         <span className="truncate text-xs text-muted-foreground" title={meta}>
@@ -62,7 +63,7 @@ function FormRow({ form, titles, trend, appUrl, t, say }: { form: FormListItem; 
         <AcceptingSwitch formId={form.id} name={form.name} accepting={!form.disabled} />
       </div>
       <div className="flex justify-end">
-        <FormRowMenu formId={form.id} name={form.name} url={`${appUrl}${path}`} />
+        <FormRowMenu formId={form.id} name={form.name} url={`${appUrl}${path}`} responsesHref={formHref(form, "responses")} />
       </div>
     </li>
   );

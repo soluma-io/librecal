@@ -6,7 +6,6 @@ describe("webhook messages", () => {
     expectServerTextCataloged(
       [
         "features/webhooks/server/actions.ts",
-        "features/webhooks/server/team-actions.ts",
         "features/webhooks/server/url.ts",
         "features/webhooks/server/service.ts",
       ],

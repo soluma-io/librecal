@@ -1,1 +1,29 @@
-{}
+{
+  "list": {
+    "title": "Team-Zeitpläne",
+    "description": "Arbeitszeiten, die dem Team gehören statt einer einzelnen Person. Eine Team-Terminart, die einen davon nutzt, bietet diese Zeiten für jeden Gastgeber an; eigene Buchungen und Kalender jedes Gastgebers blockieren weiterhin dessen Zeit.",
+    "tableLabel": "Team-Zeitpläne",
+    "columns": {
+      "name": "Name",
+      "hours": "Zeiten",
+      "timeZone": "Zeitzone"
+    },
+    "open": "{name} öffnen",
+    "empty": "Noch keine Team-Zeitpläne.",
+    "noDays": "Keine Arbeitstage",
+    "hoursVary": "Zeiten je nach Tag verschieden"
+  },
+  "newSchedule": "Neuer Zeitplan",
+  "create": "Erstellen",
+  "meta": {
+    "title": "Team-Zeitplan"
+  },
+  "editor": {
+    "deleteBody": "Team-Terminarten, die diesen Zeitplan nutzen, verwenden wieder die eigenen Zeiten jedes Gastgebers."
+  },
+  "server": {
+    "scheduleGone": "Dieser Zeitplan existiert nicht mehr.",
+    "forbidden": "Nur ein Administrator oder ein Manager dieses Teams kann seine Zeitpläne ändern.",
+    "scheduleSaved": "Zeitplan gespeichert."
+  }
+}

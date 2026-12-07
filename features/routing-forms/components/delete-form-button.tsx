@@ -76,15 +76,15 @@ export function FormActionsMenu({ formId, name, accepting }: { formId: string; n
   );
 }
 
-/** A list row's ⋮: responses, copy link, Download CSV, Delete form. */
-export function FormRowMenu({ formId, name, url }: { formId: string; name: string; url: string }) {
+/** A list row's ⋮: responses (the form's Responses tab), copy link, Download CSV, Delete form. */
+export function FormRowMenu({ formId, name, url, responsesHref }: { formId: string; name: string; url: string; responsesHref: string }) {
   const t = useTranslations("routingForms.menu");
   const [confirming, setConfirming] = useState(false);
   return (
     <>
       <RowMenu label={name}>
         <DropdownMenuItem asChild>
-          <Link href={`/routing-forms/${formId}?tab=responses`}>
+          <Link href={responsesHref}>
             <Inbox aria-hidden />
             {t("responses")}
           </Link>

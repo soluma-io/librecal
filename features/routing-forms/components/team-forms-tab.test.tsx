@@ -1,5 +1,6 @@
 import { isValidElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { NextIntlClientProvider } from "next-intl";
 import { createTranslator } from "use-intl/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/db/client";
@@ -89,13 +90,26 @@ describe("the team page's Routing forms tab", () => {
     expect((panel.content as ReactElement<{ forms: FormListItem[] }>).props.forms.map((f) => f.id)).toEqual(["t1-a", "t1-b"]);
   });
 
-  it("puts New form in the top bar, opening a new form owned by the team", async () => {
+  it("puts New form in the top bar, opening a new form under the team", async () => {
     const { db } = fakeDb([{ isManager: true }]);
     const panel = await teamFormsTab(ctx(db, manager));
     const html = renderToStaticMarkup(panel.actions!["new-form"] as ReactElement);
-    expect(html).toContain('href="/routing-forms/new?team=t1"');
+    expect(html).toContain('href="/teams/t1/routing-forms/new"');
     expect(html).toContain("New form");
     expect(Object.keys(panel.actions!)).toEqual(["new-form"]);
+  });
+
+  it("opens a team's form, and its responses, under the team; one's own under Routing forms", async () => {
+    const routed = (f: FormListItem): FormListItem => ({ ...f, fallback: { kind: "message", message: "Thanks" } });
+    const table = await FormsTable({ forms: [routed(form("t1-a", "t1")), routed(form("mine", null))], titles: {}, trend: {}, appUrl: "https://cal.test", label: "Forms" });
+    const html = renderToStaticMarkup(
+      <NextIntlClientProvider locale="en" messages={{ routingForms: enForms }}>
+        {table}
+      </NextIntlClientProvider>,
+    );
+    expect(html).toContain('href="/teams/t1/routing-forms/t1-a"');
+    expect(html).toContain('href="/routing-forms/mine"');
+    expect(html).not.toContain('href="/routing-forms/t1-a');
   });
 
   it("says so when the team has no forms", async () => {

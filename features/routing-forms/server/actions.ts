@@ -8,6 +8,7 @@ import { getDb } from "@/db/client";
 import { type ActionState, parsePayload } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
 import { clientIp, overLimit } from "@/lib/security/public-limits";
+import { formHref, formsListHref } from "../paths";
 import { routingFormSchema } from "../schemas";
 import { createForm, deleteForm, getManagedForm, RoutingError, setFormDisabled, submitResponse, type RoutingTarget, updateForm } from "./service";
 import { sessionActor } from "@/features/teams/server/actor";
@@ -27,10 +28,10 @@ function stateFor(error: RoutingError): ActionState {
 /** Where a form is listed: a personal form on Routing forms, a team's on its team page. */
 const listPath = (teamId: string | null) => (teamId === null ? "/routing-forms" : `/teams/${teamId}`);
 
-/** The list a form appears on and the form's own page. */
+/** The list a form appears on and the form's own page (under its team for a team's form). */
 function revalidateForm(id: string, teamId: string | null): void {
   revalidatePath(listPath(teamId));
-  revalidatePath(`/routing-forms/${id}`);
+  revalidatePath(formHref({ id, teamId }));
 }
 
 /**
@@ -49,7 +50,7 @@ export async function createRoutingFormAction(teamId: string | null, _prev: Acti
     throw error;
   }
   revalidatePath(listPath(teamId));
-  redirect(`/routing-forms/${id}`);
+  redirect(formHref({ id, teamId }));
 }
 
 export async function saveRoutingFormAction(id: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -104,7 +105,7 @@ export async function deleteRoutingFormAction(id: string): Promise<void> {
     if (!(error instanceof RoutingError)) throw error;
   }
   revalidatePath(listPath(teamId));
-  redirect(teamId === null ? "/routing-forms" : `/teams/${teamId}?tab=routing-forms`);
+  redirect(formsListHref(teamId));
 }
 
 export type SubmitState = ActionState & { target?: RoutingTarget };

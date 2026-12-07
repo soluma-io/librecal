@@ -1,0 +1,57 @@
+import { NextIntlClientProvider } from "next-intl";
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import deUi from "@/messages/de/ui.json";
+import enUi from "@/messages/en/ui.json";
+
+// The hamburger needs the shell around it; it plays no part here.
+vi.mock("@/components/shell/menu-button", () => ({ MenuButton: () => null }));
+
+const { PageHeader } = await import("./page-header");
+
+const render = (node: ReactNode, locale: "en" | "de" = "en") =>
+  renderToStaticMarkup(
+    <NextIntlClientProvider locale={locale} messages={{ ui: locale === "en" ? enUi : deUi }}>
+      {node}
+    </NextIntlClientProvider>,
+  );
+
+const back = (html: string) => html.match(/<a [^>]*aria-label="(?:Back to|Zurück zu)[^"]*"[^>]*>/)?.[0];
+
+describe("PageHeader", () => {
+  it("gives a phone a back arrow to the last level that is a page", () => {
+    const html = render(
+      <PageHeader
+        icon="teams"
+        title="Administration"
+        crumbs={[{ label: "Teams", href: "/admin/teams" }, { label: "Support", href: "/teams/t1?tab=schedules" }, { label: "Office hours" }]}
+      />,
+    );
+    const link = back(html);
+    expect(link).toContain('href="/teams/t1?tab=schedules"');
+    expect(link).toContain('aria-label="Back to Support"');
+    expect(link).toContain("medium:hidden");
+    // From 600 px up the path itself is shown, and the arrow is not.
+    expect(html).toContain('<a href="/admin/teams">Teams</a>');
+  });
+
+  it("reads in German", () => {
+    const html = render(<PageHeader title="Teams" crumbs={[{ label: "Support", href: "/teams/t1" }, { label: "30 Min" }]} />, "de");
+    expect(back(html)).toContain('href="/teams/t1"');
+    expect(html).not.toContain("Back to");
+  });
+
+  it("has no arrow without a level to go back to", () => {
+    expect(back(render(<PageHeader icon="availability" title="Working hours" />))).toBeUndefined();
+    expect(back(render(<PageHeader title="Teams" crumbs={[{ label: "Support" }]} />))).toBeUndefined();
+  });
+
+  it("draws levels that share a name, each once", () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const html = render(<PageHeader title="Teams" crumbs={[{ label: "Support", href: "/teams/t1?tab=schedules" }, { label: "Support" }]} />);
+    expect(html.match(/>Support</g)).toHaveLength(2);
+    expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key/);
+    errors.mockRestore();
+  });
+});
