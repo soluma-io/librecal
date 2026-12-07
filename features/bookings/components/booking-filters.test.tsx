@@ -12,6 +12,7 @@ import {
   BookingFilterFields,
   type BookingFilterProps,
   bookingsUrl,
+  withTeam,
 } from "./booking-filters";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -52,6 +53,20 @@ describe("bookingsUrl and appliedCount", () => {
   });
 });
 
+describe("withTeam", () => {
+  it("drops the event type when the team changes, since each view offers its own types", () => {
+    const values = { tab: "past", eventType: "e2", team: "t1", from: "2026-09-29" };
+    expect(withTeam(values, "t2")).toEqual({ tab: "past", team: "t2", eventType: undefined, from: "2026-09-29" });
+    expect(withTeam(values, undefined)).toEqual({ tab: "past", team: undefined, eventType: undefined, from: "2026-09-29" });
+    expect(withTeam(values, "t1")).toBe(values);
+  });
+  it("clears the team chip without the event type picked in that team's view", () => {
+    const out = html(<BookingFilterChips {...withValues({ eventType: "e1", team: "t1" })} />).replaceAll("&amp;", "&");
+    expect(out).toContain('href="/bookings?tab=past"');
+    expect(out).toContain('href="/bookings?tab=past&team=t1"');
+  });
+});
+
 describe("BookingFilterButton", () => {
   it("reads Filter with its icon and no number while nothing is set", () => {
     const out = html(<BookingFilterButton {...base} />);
@@ -86,7 +101,8 @@ describe("BookingFilterChips", () => {
     const chips = [...out.matchAll(/data-shell="view-chip"[^>]*>([^<]*)<a [^>]*href="([^"]*)"/g)].map((m) => [m[1], m[2].replaceAll("&amp;", "&")]);
     expect(chips).toEqual([
       ["Event type: Onboarding", "/bookings?tab=past&team=personal&from=2026-09-29&to=2026-10-12"],
-      ["Team: Personal only", "/bookings?tab=past&eventType=e2&from=2026-09-29&to=2026-10-12"],
+      // The team's X also drops the event type: it was picked from that view's list (see withTeam).
+      ["Team: Personal only", "/bookings?tab=past&from=2026-09-29&to=2026-10-12"],
       ["Date: Sep 29 – Oct 12, 2026", "/bookings?tab=past&eventType=e2&team=personal"],
     ]);
   });

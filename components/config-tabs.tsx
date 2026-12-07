@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type MouseEvent, useRef } from "react";
 import { InvalidMark } from "@/components/section-layout";
-import { splitTabs, useTabFit } from "@/components/shell/use-tab-fit";
+import { splitTabs, useCurrentTabInView, useTabFit } from "@/components/shell/use-tab-fit";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 export type ConfigTab<T extends string = string> = { id: T; label: string; icon: LucideIcon; invalid?: boolean };
@@ -39,6 +39,7 @@ export function ConfigTabs<T extends string>({ label, tabs, current }: { label: 
     moreWidth: MORE_WIDTH,
     key: tabs.map((t) => `${t.label}\u0000${t.invalid ? 1 : 0}`).join("\u0001"),
   });
+  useCurrentTabInView(rowRef, current);
 
   if (tabs.length < 2) return null;
 

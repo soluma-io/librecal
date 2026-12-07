@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { type ReactNode, useRef } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { splitTabs, useTabFit } from "./use-tab-fit";
+import { splitTabs, useCurrentTabInView, useTabFit } from "./use-tab-fit";
 
 /** Padding 0 12, 16 on a phone; the negative margin cancels the page column's own padding. */
 const LINE_CLASS = "-mx-4 flex h-[var(--shell-row)] items-center border-b border-border bg-background px-4 medium:px-3";
@@ -61,6 +61,7 @@ export function ViewTabs({ label, tabs }: { label: string; tabs: ViewTab[] }) {
   const boxRef = useRef<HTMLElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   const fit = useTabFit(boxRef, measureRef, tabs.length, { key: tabs.map((x) => `${x.label}\u0000${x.count ?? ""}`).join("\u0001") });
+  useCurrentTabInView(boxRef, tabs.findIndex((x) => x.current));
 
   if (tabs.length < 2) return null;
 
