@@ -4,10 +4,9 @@ import { slotReservation } from "@/db/schema";
 import { getAvailableSlots } from "@/features/bookings/server/service";
 import { createEventType, findPublicEventType, findPublicHost } from "@/features/event-types/server/service";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
-import { listMyTeams } from "@/features/teams/server/service";
 import { resetApiRates } from "@/lib/api/auth";
 import { testDatabase } from "./helpers";
-import { apiAuth, type ApiAuth, form, MON, NOW, world } from "./team-fixtures";
+import { adminActor, apiAuth, type ApiAuth, form, manager, MON, NOW, world } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** The person acting, as a signed-in session would carry them. */
@@ -59,8 +58,8 @@ const ids: Record<string, string> = {};
 let teamId: string;
 
 async function teamType(slug: string, hostId: string) {
-  const et = await createTeamEventType(db, who("ada"), teamId, "round_robin", form({ slug, title: slug }));
-  await setHosts(db, who("ada"), teamId, et, {
+  const et = await createTeamEventType(db, who("bob"), teamId, "round_robin", form({ slug, title: slug }));
+  await setHosts(db, who("bob"), teamId, et, {
     hosts: [{ userId: hostId, isFixed: false, weight: 100, priority: 2 }],
     roundRobinWindowDays: 30,
   });
@@ -69,8 +68,9 @@ async function teamType(slug: string, hostId: string) {
 }
 
 async function setup() {
-  await world(db);
-  teamId = (await listMyTeams(db, "ada"))[0].id;
+  teamId = await world(db);
+  // bob manages the team; cy and dee are members; ada and eve are not in it.
+  await manager(db, teamId, "bob");
   resetApiRates();
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   ids.intro = await createEventType(db, "ada", form(), { defaultReminder: false });
@@ -111,7 +111,7 @@ describe("GET /api/v1/slots (API-009)", () => {
     expect((await get(await apiAuth(db, "bob", ["slots:read", "bookings:create"]), monday(ids.intro, { explain: "true" }))).status).toBe(404);
   });
 
-  it("team types: a member host may list slots but not ask for reasons, an admin may", async () => {
+  it("team types: a member host may list slots but not ask for reasons, the team's manager may", async () => {
     await teamType("demo", "cy");
     const cy = await apiAuth(db, "cy", ["slots:read", "bookings:create"]);
     expect((await get(cy, monday(ids.demo))).status).toBe(200);
@@ -119,6 +119,9 @@ describe("GET /api/v1/slots (API-009)", () => {
     const res = await get(await apiAuth(db, "bob", ["slots:read", "bookings:create"]), monday(ids.demo, { explain: "true" }));
     expect(res.status).toBe(200);
     expect((await res.json()).data.excluded).toContainEqual({ start: iso("07:00"), reason: "outside_working_hours" });
+    // An admin outside the team runs it when signed in, but an app acting for them does not.
+    await adminActor(db, "eve");
+    expect((await get(await apiAuth(db, "eve", ["slots:read", "bookings:create"]), monday(ids.demo))).status).toBe(404);
   });
 });
 

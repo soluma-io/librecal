@@ -296,11 +296,6 @@
   },
   {
     "file": "features/api/server/slots.ts",
-    "text": "Only the event type's owner or a team admin can ask for reasons.",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/slots.ts",
     "text": "Team event types can't be reserved",
     "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
   },
@@ -322,11 +317,6 @@
   {
     "file": "features/api/server/team-event-types.ts",
     "text": "Use the managed assignees for managed event types.",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/team-event-types.ts",
-    "text": "Only team admins can change team event types.",
     "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
   },
   {
@@ -402,6 +392,16 @@
   {
     "file": "features/api/server/teams.ts",
     "text": "Unknown field",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/teams.ts",
+    "text": "futureBookings must be reassign or cancel.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/teams.ts",
+    "text": "Use reassign or cancel",
     "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
   },
   {
