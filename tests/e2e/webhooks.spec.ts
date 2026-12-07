@@ -84,7 +84,7 @@ test("webhooks: an admin makes one for a team on its own page, finds it by scope
   await page.getByRole("navigation", { name: "Deliveries shown" }).getByRole("link", { name: /^Failed/ }).click();
   await expect(page).toHaveURL(/show=failed/);
   await expect(log.getByRole("row")).toHaveCount(2);
-  await log.getByRole("button", { name: /^Requested at/ }).click();
+  await log.getByRole("button", { name: /^More actions for Booking requested at/ }).click();
   await page.getByRole("menuitem", { name: "Retry" }).click();
   // Retry clears the seeded error; the new attempt may fail again (the address is unreachable)
   // before a poll sees "pending", so compare against the seeded state.
