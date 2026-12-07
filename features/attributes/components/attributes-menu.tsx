@@ -3,8 +3,7 @@
 import { Download, Upload } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
-import { TopBarMenu } from "@/components/overflow-menu";
+import { useEffect, useSyncExternalStore, useTransition } from "react";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useServerText } from "@/lib/i18n/server-text-client";
 import { exportAttributesCsvAction } from "../server/actions";
@@ -21,11 +20,34 @@ function saveFile(filename: string, text: string) {
   URL.revokeObjectURL(url);
 }
 
+// The ⋮ closes (and unmounts its items) when Export is picked, so its error lives outside the menu.
+let exportError: string | null = null;
+const listeners = new Set<() => void>();
+const showExportError = (message: string | null) => {
+  exportError = message;
+  listeners.forEach((l) => l());
+};
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => void listeners.delete(l);
+};
+
+/** The last Export CSV error, in the top bar beside New attribute (the ⋮ closes when Export is picked). */
+export function AttributesExportError() {
+  const error = useSyncExternalStore(subscribe, () => exportError, () => null);
+  useEffect(() => () => showExportError(null), []);
+  return error ? (
+    <p role="alert" className="max-w-48 truncate text-xs text-destructive" title={error}>
+      {error}
+    </p>
+  ) : null;
+}
+
 /**
  * Import CSV (opens its sheet) and Export CSV (every member's values as a file, in the shape the
- * import reads), as items of a ⋮ menu. `AttributesMenu` draws them in a ⋮ of their own.
+ * import reads): the Attributes tab's items at the top of the team's ⋮.
  */
-export function AttributesCsvItems({ teamId, importHref, onError }: { teamId: string; importHref: string; onError: (message: string | null) => void }) {
+export function AttributesCsvItems({ teamId, importHref }: { teamId: string; importHref: string }) {
   const t = useTranslations("attributes.menu");
   const st = useServerText();
   const [exporting, startExport] = useTransition();
@@ -45,10 +67,10 @@ export function AttributesCsvItems({ teamId, importHref, onError }: { teamId: st
               const result = await exportAttributesCsvAction(teamId);
               if (result.status === "success" && result.filename && result.csv !== undefined) {
                 saveFile(result.filename, result.csv);
-                onError(null);
-              } else onError(st(result.message) ?? t("exportFailed"));
+                showExportError(null);
+              } else showExportError(st(result.message) ?? t("exportFailed"));
             } catch {
-              onError(t("exportFailed"));
+              showExportError(t("exportFailed"));
             }
           })
         }
@@ -56,24 +78,6 @@ export function AttributesCsvItems({ teamId, importHref, onError }: { teamId: st
         <Download aria-hidden />
         {t("export")}
       </DropdownMenuItem>
-    </>
-  );
-}
-
-/** The Attributes tab's ⋮ in the top bar: Import CSV and Export CSV. */
-export function AttributesMenu({ teamId, importHref }: { teamId: string; importHref: string }) {
-  const t = useTranslations("attributes.menu");
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <>
-      {error && (
-        <p role="alert" className="max-w-48 truncate text-xs text-destructive" title={error}>
-          {error}
-        </p>
-      )}
-      <TopBarMenu label={t("label")}>
-        <AttributesCsvItems teamId={teamId} importHref={importHref} onError={setError} />
-      </TopBarMenu>
     </>
   );
 }

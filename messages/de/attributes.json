@@ -20,13 +20,13 @@
     "newAttribute": "Neues Attribut"
   },
   "menu": {
-    "label": "Import und Export",
     "import": "CSV importieren",
     "export": "CSV exportieren",
     "exportFailed": "Der Export hat nicht funktioniert. Bitte versuchen Sie es erneut."
   },
   "sheet": {
     "newTitle": "Neues Attribut",
+    "create": "Erstellen",
     "name": "Name",
     "key": "Schlüssel",
     "keyHint": "Der Spaltenname in CSV-Dateien. Kleinbuchstaben, Ziffern und _, beginnend mit einem Buchstaben.",
@@ -36,8 +36,6 @@
     "option": "Option Nr. {number}",
     "removeOption": "Option Nr. {number} entfernen",
     "addOption": "Option hinzufügen",
-    "save": "Speichern",
-    "moreActions": "Weitere Aktionen für dieses Attribut",
     "delete": "Attribut löschen",
     "deleteTitle": "{name} löschen?",
     "deleteBody": "Alle Werte der Mitglieder dafür werden ebenfalls gelöscht, und Routing-Formulare und verwaltete Terminarten können nicht mehr danach filtern. Dies kann nicht rückgängig gemacht werden.",
@@ -54,6 +52,12 @@
       "optionReserved": "Eine Option darf weder | noch * enthalten.",
       "optionTwice": "Diese Option steht bereits in der Liste."
     }
+  },
+  "page": {
+    "metaTitle": "Attribut",
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "deleteDescription": "Löscht das Attribut und alle Werte der Mitglieder dafür."
   },
   "import": {
     "title": "Attribute importieren",

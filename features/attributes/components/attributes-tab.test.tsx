@@ -1,8 +1,9 @@
 import { NextIntlClientProvider } from "next-intl";
-import { type ComponentProps, createElement, type ReactNode } from "react";
+import { type ComponentProps, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createTranslator } from "use-intl/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ShellProvider } from "@/components/shell/shell-provider";
 import type { Database } from "@/db/client";
 import type { TeamTabContext } from "@/features/teams/components/team-tabs";
 import { TeamError } from "@/features/teams/server/access";
@@ -12,10 +13,12 @@ import { collectServerText, expectNamespaceComplete } from "@/lib/i18n/testing";
 import deAttributes from "@/messages/de/attributes.json";
 import deCommon from "@/messages/de/common.json";
 import deShell from "@/messages/de/shell.json";
+import deTeams from "@/messages/de/teams.json";
 import deUi from "@/messages/de/ui.json";
 import enAttributes from "@/messages/en/attributes.json";
 import enCommon from "@/messages/en/common.json";
 import enShell from "@/messages/en/shell.json";
+import enTeams from "@/messages/en/teams.json";
 import enUi from "@/messages/en/ui.json";
 import type { AttributeView } from "../server/service";
 import {
@@ -30,16 +33,28 @@ import {
   memberPayload,
   memberSummary,
 } from "./attribute-draft";
+import TeamAttributePage from "@/app/(dashboard)/teams/[id]/attributes/[attributeId]/page";
+import { AttributesCsvItems } from "./attributes-menu";
 import { attributesTab } from "./attributes-tab";
 import { MemberAttributesSheet, MemberAttributeValues } from "./member-values";
 
 const MESSAGES = {
-  en: { attributes: enAttributes, ui: enUi, common: enCommon, shell: enShell },
-  de: { attributes: deAttributes, ui: deUi, common: deCommon, shell: deShell },
+  en: { attributes: enAttributes, ui: enUi, common: enCommon, shell: enShell, teams: enTeams },
+  de: { attributes: deAttributes, ui: deUi, common: deCommon, shell: deShell, teams: deTeams },
 };
 let locale: "en" | "de" = "en";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }) }));
+vi.mock("server-only", () => ({}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
+  notFound: () => {
+    throw new Error("NEXT_NOT_FOUND");
+  },
+}));
+vi.mock("@/lib/auth/session", () => ({ requireUser: async () => ({ id: "u-manager", role: "user" }) }));
+vi.mock("@/db/client", () => ({ getDb: () => ({}) }));
+const loadTeamPage = vi.fn();
+vi.mock("@/app/(dashboard)/teams/[id]/load", () => ({ loadTeamPage: (...args: unknown[]) => loadTeamPage(...args) }));
 vi.mock("next-intl/server", () => ({
   getTranslations: async (namespace: string) => createTranslator({ locale, messages: MESSAGES[locale], namespace: namespace as never }),
 }));
@@ -117,7 +132,7 @@ describe("the Attributes tab", () => {
     expect(content).toContain("Multiple select");
     expect(content).toContain("EMEA, APAC");
     expect(content).toContain("Number");
-    expect(content).toContain('href="/teams/t1?tab=attributes&amp;attribute=a1"');
+    expect(content).toContain('href="/teams/t1/attributes/a1"');
     expect(content).toContain('aria-label="Open Level"');
     expect(content.indexOf("Region")).toBeLessThan(content.indexOf("Level"));
   });
@@ -129,11 +144,17 @@ describe("the Attributes tab", () => {
     expect(content).not.toContain('role="row" class="relative');
   });
 
-  it("puts New attribute and a ⋮ for Import CSV and Export CSV in the top bar", async () => {
+  it("puts New attribute in the top bar, and Import CSV and Export CSV at the top of the team's ⋮", async () => {
     const { actions } = await panelHtml();
-    expect(actions).toContain('href="/teams/t1?tab=attributes&amp;attribute=new"');
+    expect(actions).toContain('href="/teams/t1?tab=attributes&amp;attributes=new"');
     expect(actions).toContain("New attribute");
-    expect(actions).toContain('aria-label="Import and export"');
+    expect(actions).not.toContain('aria-label="Import and export"');
+    expect(actions).not.toContain("<button");
+    const panel = await attributesTab(ctx());
+    expect(isValidElement(panel.menuItems)).toBe(true);
+    const items = panel.menuItems as ReactElement<{ teamId: string; importHref: string }>;
+    expect(items.type).toBe(AttributesCsvItems);
+    expect(items.props).toEqual({ teamId: "t1", importHref: "/teams/t1?tab=attributes&attributes=import" });
   });
 
   it("gives an admin the same tab as a manager", async () => {
@@ -143,35 +164,19 @@ describe("the Attributes tab", () => {
     expect(Object.keys(admin.actions ?? {})).toEqual(Object.keys(manager.actions ?? {}));
   });
 
-  it("has no sheet on the bare tab, nor for an attribute that is gone", async () => {
+  it("has no sheet on the bare tab nor for an unknown sheet", async () => {
     expect((await panelHtml()).sheet).toBe("");
-    expect((await panelHtml({ attribute: "gone" })).sheet).toBe("");
+    expect((await panelHtml({ attributes: "a1" })).sheet).toBe("");
+    expect((await panelHtml({ attribute: "a1" })).sheet).toBe("");
   });
 
-  it("opens an empty sheet for a new attribute, with Save in the footer", async () => {
-    const { sheet } = await panelHtml({ attribute: "new" });
+  it("opens an empty sheet for a new attribute, with Create in the footer", async () => {
+    const { sheet } = await panelHtml({ attributes: "new" });
     expect(sheet).toContain("New attribute");
     expect(sheet).toContain('data-shell="sheet-foot"');
-    expect(sheet).toContain("Save");
+    expect(sheet).toContain("Create");
+    expect(sheet).not.toContain(">Save<");
     expect(sheet).toMatch(/id="attribute-name" required="" maxLength="60" autofocus="" value=""/);
-    expect(sheet).not.toContain("More actions for this attribute");
-  });
-
-  it("opens an attribute with its name, key, type and options, and Delete behind the footer's ⋮", async () => {
-    const { sheet } = await panelHtml({ attribute: "a1" });
-    expect(sheet).toContain('value="Region"');
-    expect(sheet).toContain('value="region"');
-    expect(sheet).toContain('value="EMEA"');
-    expect(sheet).toContain('value="APAC"');
-    expect(sheet).toContain('aria-label="Remove option 2"');
-    expect(sheet).toContain("Add option");
-    expect(sheet).toContain('aria-label="More actions for this attribute"');
-  });
-
-  it("shows no options for a text or number attribute", async () => {
-    const { sheet } = await panelHtml({ attribute: "a2" });
-    expect(sheet).toContain('value="Level"');
-    expect(sheet).not.toContain("Add option");
   });
 
   it("opens Import CSV with this team's columns", async () => {
@@ -185,14 +190,60 @@ describe("the Attributes tab", () => {
 
   it("reads in German", async () => {
     locale = "de";
-    const { content, actions, sheet } = await panelHtml({ attribute: "a1" });
+    const { content, actions, sheet } = await panelHtml({ attributes: "new" });
     expect(content).toContain("Attribute");
     expect(content).toContain("Schlüssel");
     expect(content).toContain("Mehrfachauswahl");
     expect(actions).toContain("Neues Attribut");
-    expect(actions).toContain('aria-label="Import und Export"');
-    expect(sheet).toContain("Speichern");
-    expect(sheet).toContain("Option hinzufügen");
+    expect(sheet).toContain("Erstellen");
+  });
+});
+
+describe("an attribute's own page", () => {
+  const TEAM = { id: "t1", name: "Support", slug: "support" };
+  const page = async (attributeId: string, viewer = { admin: false, manager: true, inTeam: true }) => {
+    loadTeamPage.mockResolvedValue({ team: TEAM, viewer });
+    return html(<ShellProvider>{await TeamAttributePage({ params: Promise.resolve({ id: "t1", attributeId }) } as never)}</ShellProvider>);
+  };
+
+  it("has the path to the team's Attributes tab and the attribute's name as its title", async () => {
+    const out = await page("a1");
+    expect(out).toContain('href="/teams/t1?tab=attributes"');
+    expect(out).toContain(">Support<");
+    expect(out).toMatch(/<h1[^>]*>Region<\/h1>|title="Region"/);
+    const admin = await page("a1", { admin: true, manager: false, inTeam: false });
+    expect(admin).toContain('href="/admin/teams"');
+  });
+
+  it("shows the fields with the attribute's values, Cancel and Save top right, and the Danger zone with Delete last", async () => {
+    const out = await page("a1");
+    expect(out).toContain('value="Region"');
+    expect(out).toContain('value="region"');
+    expect(out).toContain('value="EMEA"');
+    expect(out).toContain('value="APAC"');
+    expect(out).toContain('aria-label="Remove option 2"');
+    expect(out).toContain("Add option");
+    expect(out).toContain("Cancel");
+    expect(out).toMatch(/type="submit" form="attribute-form" disabled=""[^>]*aria-keyshortcuts="Meta\+Enter Control\+Enter"/);
+    expect(out).toContain("Danger zone");
+    expect(out).toContain("Delete attribute");
+    expect(out.indexOf("Add option")).toBeLessThan(out.indexOf("Danger zone"));
+    expect(out).not.toContain('data-shell="sheet"');
+  });
+
+  it("shows no options for a number attribute", async () => {
+    const out = await page("a2");
+    expect(out).toContain('value="Level"');
+    expect(out).not.toContain("Add option");
+  });
+
+  it("is the 404 page for an attribute that is not the team's", async () => {
+    await expect(page("gone")).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  it("is the 404 page for someone the service refuses", async () => {
+    listAttributes.mockRejectedValue(new TeamError("FORBIDDEN"));
+    await expect(page("a1")).rejects.toThrow("NEXT_NOT_FOUND");
   });
 });
 

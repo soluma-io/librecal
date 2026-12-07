@@ -20,13 +20,13 @@
     "newAttribute": "New attribute"
   },
   "menu": {
-    "label": "Import and export",
     "import": "Import CSV",
     "export": "Export CSV",
     "exportFailed": "The export did not work. Please try again."
   },
   "sheet": {
     "newTitle": "New attribute",
+    "create": "Create",
     "name": "Name",
     "key": "Key",
     "keyHint": "The column name in CSV files. Lowercase letters, digits and _, starting with a letter.",
@@ -36,8 +36,6 @@
     "option": "Option {number}",
     "removeOption": "Remove option {number}",
     "addOption": "Add option",
-    "save": "Save",
-    "moreActions": "More actions for this attribute",
     "delete": "Delete attribute",
     "deleteTitle": "Delete {name}?",
     "deleteBody": "Every member's values for it are deleted too, and routing forms and managed event types can no longer filter on it. This cannot be undone.",
@@ -54,6 +52,12 @@
       "optionReserved": "An option cannot contain | or *.",
       "optionTwice": "This option is already in the list."
     }
+  },
+  "page": {
+    "metaTitle": "Attribute",
+    "cancel": "Cancel",
+    "save": "Save",
+    "deleteDescription": "Deletes the attribute and every member's values for it."
   },
   "import": {
     "title": "Import attributes",
