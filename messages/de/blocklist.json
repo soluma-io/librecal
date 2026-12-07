@@ -1,0 +1,61 @@
+{
+  "title": "Sperrliste",
+  "description": "E-Mail-Adressen und Domains, die auf diesem Server niemanden buchen können. Eine Domain sperrt auch ihre Subdomains. Buchende sehen nur, dass ihre Adresse nicht verwendet werden kann.",
+  "search": "Sperrliste durchsuchen",
+  "searchPlaceholder": "Adressen, Domains und Gründe durchsuchen",
+  "add": "Hinzufügen",
+  "tableLabel": "Gesperrte Adressen und Domains",
+  "columns": {
+    "value": "Adresse oder Domain",
+    "kind": "Art",
+    "reason": "Grund",
+    "addedBy": "Hinzugefügt von",
+    "addedOn": "Hinzugefügt am",
+    "actions": "Aktionen"
+  },
+  "kind": { "email": "E-Mail", "domain": "Domain" },
+  "removedAccount": "Gelöschtes Konto",
+  "empty": "Nichts ist gesperrt. Fügen Sie eine E-Mail-Adresse oder eine Domain hinzu, um Buchungen von ihr zu verhindern.",
+  "noMatches": "Kein Eintrag passt zu dieser Suche.",
+  "showing": "{shown} von {total} angezeigt. Suchen Sie, um die Liste einzugrenzen.",
+  "remove": {
+    "label": "{value} entfernen",
+    "title": "{value} von der Sperrliste entfernen?",
+    "body": "Danach kann sofort wieder gebucht werden. Das Audit-Protokoll hält die Entfernung fest.",
+    "cancel": "Abbrechen",
+    "confirm": "Entfernen"
+  },
+  "sheet": {
+    "title": "Zur Sperrliste hinzufügen",
+    "save": "Speichern",
+    "intro": "Gesperrte Personen können nicht buchen, nicht auf eine neue Adresse umbuchen und von niemandem als Gast hinzugefügt werden, auch nicht von Gastgebern.",
+    "kind": "Sperren",
+    "kindDomain": "Domains",
+    "kindEmail": "E-Mail-Adressen",
+    "domains": "Domains",
+    "emails": "E-Mail-Adressen",
+    "domainsHint": "Eine pro Zeile, oder fügen Sie eine Liste ein. example.com sperrt auch mail.example.com.",
+    "emailsHint": "Eine pro Zeile, oder fügen Sie eine Liste ein. Genauer Vergleich ohne Beachtung der Groß- und Kleinschreibung: ada+news@example.com ist eine eigene Adresse. Um alle Adressen einer Domain zu sperren, fügen Sie die Domain hinzu.",
+    "domainsPlaceholder": "beispiel.de",
+    "emailsPlaceholder": "name@beispiel.de",
+    "reason": "Grund (optional)",
+    "reasonHint": "Nur Administratoren sehen ihn."
+  },
+  "securityPage": {
+    "title": "Sicherheit",
+    "tabs": { "audit": "Audit-Protokoll", "blocklist": "Sperrliste" },
+    "auditPlaceholder": "Das Audit-Protokoll ist noch nicht verfügbar."
+  },
+  "server": {
+    "forbidden": "Nur Administratoren können die Sperrliste verwalten.",
+    "empty": "Geben Sie mindestens eine E-Mail-Adresse oder Domain ein.",
+    "tooMany": "Fügen Sie höchstens 100 Einträge auf einmal hinzu.",
+    "duplicate": "Bereits auf der Sperrliste: {values}",
+    "invalidEmail": "Keine gültige E-Mail-Adresse: {values}",
+    "invalidDomain": "Keine gültige Domain: {values}",
+    "added": "Zur Sperrliste hinzugefügt.",
+    "removed": "Von der Sperrliste entfernt.",
+    "alreadyRemoved": "Dieser Eintrag wurde bereits entfernt.",
+    "invalidRequest": "Ungültige Anfrage."
+  }
+}

@@ -11,8 +11,6 @@ import { type BlocklistKind, normalizeEntry } from "../matcher";
  */
 
 export const BLOCKLIST_PAGE_SIZE = 200;
-/** At most this many values in one save (a paste of several lines). */
-export const MAX_ENTRIES_PER_ADD = 100;
 
 export type BlocklistRow = Pick<BlocklistEntryRow, "id" | "kind" | "value" | "reason" | "createdAt"> & {
   addedBy: { name: string; email: string } | null;
@@ -23,8 +21,10 @@ export type BlocklistMeta = { ip?: string | null; userAgent?: string | null; now
 
 export type AddResult =
   | { ok: true; added: BlocklistEntryRow[] }
-  | { ok: false; reason: "FORBIDDEN" | "EMPTY" }
-  | { ok: false; reason: "INVALID" | "DUPLICATE"; values: string[] };
+  | { ok: false; reason: "FORBIDDEN" }
+  | { ok: false; reason: "EMPTY" }
+  | { ok: false; reason: "INVALID"; values: string[] }
+  | { ok: false; reason: "DUPLICATE"; values: string[] };
 
 export type RemoveResult = { ok: true } | { ok: false; reason: "FORBIDDEN" | "NOT_FOUND" };
 

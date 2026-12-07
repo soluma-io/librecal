@@ -1,0 +1,28 @@
+"use client";
+
+import { ScrollText, ShieldBan } from "lucide-react";
+import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
+import { ConfigPage } from "@/components/config-page";
+import { type ConfigTab, ConfigTabs, useConfigTab } from "@/components/config-tabs";
+
+type SecurityTab = "audit" | "blocklist";
+
+/**
+ * Administration / Security with the tabs Audit log (`?tab=audit`, the default) and Blocklist
+ * (`?tab=blocklist`). A minimal frame so the blocklist section has a home; the audit log's page
+ * replaces it. The server draws both tabs; switching needs no trip to the server.
+ */
+export function SecurityPage({ administration, audit, blocklist }: { administration: string; audit: ReactNode; blocklist: ReactNode }) {
+  const t = useTranslations("blocklist.securityPage");
+  const tabs: ConfigTab<SecurityTab>[] = [
+    { id: "audit", label: t("tabs.audit"), icon: ScrollText },
+    { id: "blocklist", label: t("tabs.blocklist"), icon: ShieldBan },
+  ];
+  const tab = useConfigTab(tabs);
+  return (
+    <ConfigPage crumbs={[{ label: administration }, { label: t("title") }]} title={t("title")} tabs={<ConfigTabs label={t("title")} tabs={tabs} current={tab} />}>
+      {tab === "blocklist" ? blocklist : audit}
+    </ConfigPage>
+  );
+}
