@@ -56,7 +56,7 @@ const ids: Record<string, string> = {};
 /** Books through the service as `actor`, the way the API does for a personal or team type. */
 async function bookAs(actorId: string, eventTypeId: string, start: number, anyTime: boolean, email = "grace@example.com") {
   // ada's own event types, or the team's (looked up as bob, who is in the team).
-  const target = ((await apiBookingTarget(db, "ada", eventTypeId)) ?? (await apiBookingTarget(db, "bob", eventTypeId)))!;
+  const target = ((await apiBookingTarget(db, { id: "ada", role: "admin" }, eventTypeId)) ?? (await apiBookingTarget(db, { id: "bob", role: "user" }, eventTypeId)))!;
   return createBooking(db, {
     host: target.host,
     eventType: target.eventType,
@@ -146,7 +146,7 @@ describe("host books any time (BKG-017)", () => {
   });
 
   it("without an actor anyTime is refused", async () => {
-    const target = (await apiBookingTarget(db, "ada", ids.intro))!;
+    const target = (await apiBookingTarget(db, { id: "ada", role: "user" }, ids.intro))!;
     const input = { host: target.host, eventType: target.eventType, start: SAT("21:00"), durationMin: 30, booker: booker(), guests: [], now: NOW };
     expect(await failure(createBooking(db, { ...input, anyTime: { actor: who("") } }))).toBe("NOT_FOUND");
   });

@@ -33,7 +33,7 @@ export const oooResponse = z.object({
   notes: z.string().nullable(),
   forwardToUserId: z.string().nullable(),
   forwardToName: z.string().nullable(),
-  createdByName: z.string().nullable().describe("Set when a team admin created the entry for the subject"),
+  createdByName: z.string().nullable().describe("Set when a manager of a team the subject is in created the entry for the subject"),
 });
 
 export const createOooBody = z.object({
@@ -42,11 +42,11 @@ export const createOooBody = z.object({
   reason: z.enum(OOO_REASONS).optional(),
   notes: z.string().max(280).nullable().optional(),
   forwardToUserId: z.string().nullable().optional().describe("Someone who shares a team with the subject"),
-  subjectId: z.string().optional().describe("Create the entry for this person; needs admin rights in a team you share. Defaults to you"),
+  subjectId: z.string().optional().describe("Create the entry for this person; needs to manage a team you share. Defaults to you"),
 });
 export const patchOooBody = createOooBody.omit({ subjectId: true }).partial();
 export const oooQuery = z.object({
-  subjectId: z.string().optional().describe("List this person's entries; needs admin rights in a team you share"),
+  subjectId: z.string().optional().describe("List this person's entries; needs to manage a team you share"),
   from: date.optional().describe("Keep entries that end on or after this date"),
   to: date.optional().describe("Keep entries that start on or before this date"),
 });

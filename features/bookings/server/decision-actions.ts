@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { booking, user } from "@/db/schema";
+import { TeamError } from "@/features/teams/server/access";
+import { sessionActor } from "@/features/teams/server/actor";
 import { startNoShowWorkflows } from "@/features/workflows/server/start";
 import { emitWebhooks } from "@/features/webhooks/server/emit";
 import type { ActionState } from "@/lib/actions";
@@ -15,6 +17,7 @@ import { logger } from "@/lib/logger";
 import { verifyAction } from "@/lib/security/signed-links";
 import { BookingFailure } from "./core";
 import { setNoShow } from "./decisions";
+import { setTeamNoShow } from "./team-list";
 import { applyDecision, DECISION_MESSAGES as MESSAGES } from "./decide";
 
 /** Host decisions (BKG-012) and no-show marks (BKG-013). */
@@ -79,6 +82,8 @@ export async function decideBySignatureAction(_prev: ActionState, formData: Form
 
 const noShowSchema = z.object({
   bookingId: z.string().min(1).max(64),
+  /** From a team's view: the mark goes through the team (an admin or its manager), not the host's own right. */
+  teamId: z.string().min(1).max(64).optional(),
   target: z.union([z.literal("host"), z.string().min(1).max(64)]),
   noShow: z.boolean(),
 });
@@ -88,11 +93,15 @@ export async function noShowAction(raw: unknown): Promise<ActionState> {
   const me = await requireUser();
   const parsed = noShowSchema.safeParse(raw);
   if (!parsed.success) return { status: "error", message: "Invalid request." };
-  const { bookingId, target, noShow } = parsed.data;
+  const { bookingId, teamId, target, noShow } = parsed.data;
+  const mark = { bookingId, target: target === "host" ? ("host" as const) : { attendeeId: target }, noShow, now: Date.now() };
   try {
-    await setNoShow(getDb(), { bookingId, hostId: me.id, target: target === "host" ? "host" : { attendeeId: target }, noShow, now: Date.now() });
+    if (teamId) await setTeamNoShow(getDb(), { ...mark, actor: sessionActor(me), teamId });
+    else await setNoShow(getDb(), { ...mark, hostId: me.id });
   } catch (error) {
     if (error instanceof BookingFailure) return { status: "error", message: MESSAGES[error.code] ?? "That didn't work." };
+    // No longer one who runs the team (the sheet offered it when they did).
+    if (error instanceof TeamError) return { status: "error", message: "That didn't work." };
     throw error;
   }
   await emitWebhooks(

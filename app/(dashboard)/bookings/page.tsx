@@ -13,15 +13,8 @@ import { BookingFilterButton, BookingFilterChips } from "@/features/bookings/com
 import { BookingListRow } from "@/features/bookings/components/booking-list-row";
 import { BookingSheet } from "@/features/bookings/components/booking-sheet";
 import { type BookingDay, groupByDay } from "@/features/bookings/host-list";
-import {
-  BOOKING_TABS,
-  type BookingTab,
-  countHostBookings,
-  type HostBooking,
-  listHostBookings,
-} from "@/features/bookings/server/service";
-import { listEventTypes } from "@/features/event-types/server/service";
-import { listMyTeams } from "@/features/teams/server/service";
+import { hostsOfRow, loadBookingsView } from "@/features/bookings/server/bookings-view";
+import { BOOKING_TABS, type BookingTab, type HostBooking } from "@/features/bookings/server/service";
 import { addDays, localDateOf, parseDate, wallToUtc } from "@/lib/availability/tz";
 import { requireUser } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
@@ -91,19 +84,16 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
     typeof params.eventType === "string" && params.eventType && params.eventType !== ALL_EVENT_TYPES
       ? params.eventType
       : undefined;
-  // Narrows the host's own bookings; an id of a team they're not in simply matches nothing.
+  // A team the person runs lists every host's bookings of it; any other team narrows their own (an id of a
+  // team they're not in simply matches nothing).
   const teamFilter =
     typeof params.team === "string" && params.team && params.team.length <= 64 ? params.team : undefined;
   const from = isoParam(params.from);
   const to = isoParam(params.to);
   const filter = { eventTypeId, team: teamFilter, from: dayStart(from, tz), to: dayStart(to, tz, true), now };
-  const [bookings, counts, eventTypes, teams] = await Promise.all([
-    listHostBookings(db, user.id, { ...filter, tab }),
-    // The tabs' counts are the host's whole lists, as the menu's count is: a filter narrows the list, not them.
-    countHostBookings(db, user.id, { now }),
-    listEventTypes(db, user.id),
-    listMyTeams(db, user.id),
-  ]);
+  // The tabs' counts are the host's whole lists (or the team's, in a team's view): a filter narrows the list,
+  // not them. The menu's count stays the person's own.
+  const { bookings, counts, eventTypes, teams, allHosts } = await loadBookingsView(db, user, { ...filter, tab });
   const current = Object.fromEntries(
     Object.entries(params).filter(
       (entry): entry is [string, string] =>
@@ -116,8 +106,8 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   const { row: open, explicit } = pickSheetRow(bookings, selected);
   const filterProps = {
     values: { tab, eventType: eventTypeId, team: teamFilter, from, to },
-    eventTypes: eventTypes.map((et) => ({ id: et.id, title: et.title })),
-    teams: teams.map((team) => ({ id: team.id, name: team.name })),
+    eventTypes,
+    teams,
     weekStartsOn: user.weekStart ?? undefined,
   };
   const filtered = Boolean(eventTypeId || teamFilter || from || to);
@@ -134,6 +124,12 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
             now={now}
             closeHref={href({ booking: SHEET_NONE })}
             defaultOpen={!explicit}
+            viewerId={user.id}
+            team={
+              allHosts && teamFilter && "hosts" in open
+                ? { teamId: teamFilter, hosts: open.hosts, canReassign: open.canReassign }
+                : undefined
+            }
           />
         )
       }
@@ -199,6 +195,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
                             now={now}
                             selected={open?.uid === b.uid}
                             href={href({ booking: b.uid })}
+                            hosts={hostsOfRow(b)?.map((h) => h.name)}
                           />
                         ))}
                       </ul>

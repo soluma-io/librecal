@@ -96,6 +96,11 @@ describe("BookingFilterChips", () => {
     expect(html(<BookingFilterChips {...withValues({ from: "2026-09-29" })} />)).toContain("Date: From Sep 29, 2026");
     expect(html(<BookingFilterChips {...withValues({ to: "2026-10-12" })} />)).toContain("Date: Until Oct 12, 2026");
   });
+  it("says a team the person runs lists all hosts, in English and German", () => {
+    const runs = { ...withValues({ team: "t1" }), teams: [{ id: "t1", name: "Northwind", allHosts: true }] };
+    expect(text(html(<BookingFilterChips {...runs} />))).toContain("Team: Northwind, all hosts");
+    expect(text(html(<BookingFilterChips {...runs} />, "de"))).toContain("Team: Northwind, alle Gastgeber");
+  });
   it("says Unknown for an event type or team that is not in the lists", () => {
     const out = html(<BookingFilterChips {...withValues({ eventType: "gone", team: "gone" })} />);
     expect(out).toContain("Event type: Unknown");

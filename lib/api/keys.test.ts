@@ -10,7 +10,7 @@ const LABELS_08 = {
   "bookings:read": "See your bookings and who booked them",
   "bookings:write": "Accept, decline and cancel bookings, ask for a new time, mark no-shows",
   "meetings:write": "Create, move and cancel meeting rooms for you",
-  "teams:read": "See the bookings of teams you administer",
+  "teams:read": "See the teams you manage and their bookings",
 };
 
 describe("app secrets", () => {

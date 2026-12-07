@@ -50,7 +50,7 @@ export async function hostCreateBooking(
   input: HostBookingInput,
   deps: { cipher: Cipher; enqueue: typeof enqueue; now: number },
 ): Promise<HostBookingResult> {
-  const target = await apiBookingTarget(db, actor.id, input.eventTypeId);
+  const target = await apiBookingTarget(db, sessionActor(actor), input.eventTypeId);
   if (!target) return { ok: false, message: NOT_FOUND };
   const { eventType: et, host, hosts } = target;
   const answers = answersSchema(et.questions).safeParse(input.responses);

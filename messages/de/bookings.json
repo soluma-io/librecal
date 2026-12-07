@@ -47,7 +47,8 @@
     "until": "Bis {date}",
     "addFilter": "Filter hinzufügen",
     "back": "Zurück",
-    "unknown": "Unbekannt"
+    "unknown": "Unbekannt",
+    "teamAllHosts": "{team}, alle Gastgeber"
   },
   "row": {
     "timeRange": "{start} bis {end}",
@@ -58,7 +59,8 @@
     "newTimeRequested": "Neuer Termin angefragt",
     "recurring": "Wiederkehrend",
     "guests": "{count, plural, one {+# Gast} other {+# Gäste}}",
-    "syncFailed": "Kalendersynchronisierung fehlgeschlagen"
+    "syncFailed": "Kalendersynchronisierung fehlgeschlagen",
+    "hostedBy": "Gastgeber: {names}"
   },
   "location": {
     "videoCall": "Videoanruf",
@@ -101,7 +103,8 @@
       "embed": "Einbettung",
       "api": "API",
       "reschedule": "Verschobene Buchung"
-    }
+    },
+    "hosts": "{count, plural, one {Gastgeber} other {Gastgeber}}"
   },
   "sheet": {
     "joinCall": "Dem Anruf beitreten"
@@ -109,7 +112,8 @@
   "menu": {
     "decline": "Ablehnen",
     "reschedule": "Verschieben",
-    "cancel": "Buchung absagen"
+    "cancel": "Buchung absagen",
+    "reassign": "Neu zuweisen"
   },
   "rescheduleDialog": {
     "title": "{name} per E-Mail bitten, einen neuen Termin zu wählen?",
@@ -127,11 +131,23 @@
     "back": "Zurück",
     "submit": "Buchung absagen"
   },
+  "reassignDialog": {
+    "title": "Diese Buchung einem anderen Gastgeber geben?",
+    "body": "Sie geht an einen Gastgeber dieser Terminart im Team, der zu dieser Zeit frei ist.",
+    "hostLabel": "Neuer Gastgeber",
+    "auto": "Automatisch wählen",
+    "busy": "{name} (belegt)",
+    "noOthers": "Kein anderer Gastgeber dieser Terminart ist im Team.",
+    "reasonLabel": "Grund (optional)",
+    "back": "Zurück",
+    "submit": "Neu zuweisen"
+  },
   "noShow": {
     "mark": "Als nicht erschienen markieren",
     "host": "Sie (Gastgeber)",
     "person": "Nicht erschienen: {label}",
-    "failed": "Das hat nicht geklappt."
+    "failed": "Das hat nicht geklappt.",
+    "namedHost": "{name} (Gastgeber)"
   },
   "server": {
     "invalidRequest": "Ungültige Anfrage.",
@@ -173,6 +189,13 @@
     "alreadySubmitted": "Diese Buchung wurde bereits übermittelt.",
     "namesRequired": "Vor- und Nachname sind erforderlich",
     "bookingNotCreated": "Diese Buchung konnte nicht erstellt werden.",
-    "teamAdminsCancel": "Nur Team-Administratoren können Team-Buchungen absagen."
+    "teamManagersOnly": "Das können nur Administratoren und die Manager des Teams.",
+    "cannotReassign": "Diese Buchung kann nicht mehr neu zugewiesen werden.",
+    "reassignForbidden": "Nur der Organisator, Administratoren und die Manager des Teams können diese Buchung neu zuweisen.",
+    "onlyRoundRobin": "Nur Round-Robin-Buchungen können neu zugewiesen werden.",
+    "startedOrOver": "Diese Buchung hat bereits begonnen oder ist vorbei.",
+    "notAnotherHost": "Diese Person ist kein weiterer Gastgeber dieser Terminart.",
+    "hostBusy": "Dieser Gastgeber ist zu dieser Zeit belegt.",
+    "noFreeHost": "Kein anderer Gastgeber ist zu dieser Zeit frei."
   }
 }
