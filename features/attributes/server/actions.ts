@@ -18,7 +18,7 @@ import {
 } from "./service";
 import { sessionActor } from "@/features/teams/server/actor";
 
-/** TEAM-022 server actions. Authentication here; the admin role is checked in the services. */
+/** TEAM-022 server actions. Authentication here; the services check that the person may manage the team. */
 
 const teamPath = (teamId: string) => `/teams/${teamId}`;
 
@@ -34,12 +34,19 @@ const ATTRIBUTE_MESSAGES: Record<AttributeError["code"], string> = {
   INVALID: "Those values don't fit the attribute.",
 };
 
+/** Refusals that belong to one field of the attribute sheet. */
+const ATTRIBUTE_FIELDS: Partial<Record<AttributeError["code"], string>> = { SLUG_TAKEN: "slug", TYPE_IN_USE: "type" };
+
 async function guard<T extends ActionState>(fn: () => Promise<T>): Promise<T | ActionState> {
   try {
     return await fn();
   } catch (error) {
     if (error instanceof TeamError) return { status: "error", message: TEAM_MESSAGES[error.code] ?? "Something went wrong." };
-    if (error instanceof AttributeError) return { status: "error", message: ATTRIBUTE_MESSAGES[error.code] };
+    if (error instanceof AttributeError) {
+      const message = ATTRIBUTE_MESSAGES[error.code];
+      const field = ATTRIBUTE_FIELDS[error.code] ?? (error.code === "INVALID" && error.path === "options" ? "options" : undefined);
+      return field ? { status: "error", message: "Please fix the highlighted fields.", fieldErrors: { [field]: message } } : { status: "error", message };
+    }
     throw error;
   }
 }
@@ -81,22 +88,19 @@ export async function setMemberAttributesAction(teamId: string, userId: string, 
   });
 }
 
-export async function importAttributesCsvAction(teamId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+/** An import's outcome: how many members changed, and each line that did not, with its reason. */
+export type ImportAttributesState = ActionState & { updated?: number; failed?: { line: number; message: string }[] };
+
+export async function importAttributesCsvAction(teamId: string, _prev: ImportAttributesState, formData: FormData): Promise<ImportAttributesState> {
   const user = await requireUser();
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { status: "error", message: "Choose a CSV file to upload." };
   if (file.size > MAX_ATTRIBUTE_CSV_BYTES) return { status: "error", message: "The file is larger than 256 KB." };
   const text = await file.text();
-  return guard(async () => {
+  return guard(async (): Promise<ImportAttributesState> => {
     const { updated, failed } = await importAttributesCsv(getDb(), sessionActor(user), teamId, text);
     revalidatePath(teamPath(teamId));
-    const noun = `${updated} ${updated === 1 ? "member" : "members"}`;
-    if (failed.length === 0) return { status: "success", message: `Updated ${noun}.` };
-    const lines = failed
-      .slice(0, 10)
-      .map((f) => (f.line > 0 ? `Line ${f.line}: ${f.message}` : f.message))
-      .join(" ");
-    return { status: updated > 0 ? "success" : "error", message: `Updated ${noun}. ${failed.length} failed. ${lines}` };
+    return { status: updated > 0 || failed.length === 0 ? "success" : "error", updated, failed };
   });
 }
 

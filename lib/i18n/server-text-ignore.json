@@ -165,11 +165,6 @@
     "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
   },
   {
-    "file": "features/api/server/connect.ts",
-    "text": "An app",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
     "file": "features/api/server/event-types.ts",
     "text": "Invalid body.",
     "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
@@ -407,56 +402,6 @@
   {
     "file": "features/api/server/teams.ts",
     "text": "Unknown field",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/webhooks.ts",
-    "text": "No such webhook.",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/webhooks.ts",
-    "text": "Invalid body.",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/webhooks.ts",
-    "text": "Not one of your event types",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/webhooks.ts",
-    "text": "Only team admins can manage team webhooks.",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/webhooks.ts",
-    "text": "No such team.",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/webhooks.ts",
-    "text": "Invalid query.",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/webhooks.ts",
-    "text": "Expected a team id",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/webhooks.ts",
-    "text": "A team webhook covers all of the team's event types",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/webhooks.ts",
-    "text": "Invalid cursor.",
-    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
-  },
-  {
-    "file": "features/api/server/webhooks.ts",
-    "text": "No such delivery.",
     "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
   },
   {

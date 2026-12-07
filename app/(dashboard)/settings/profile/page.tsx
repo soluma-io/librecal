@@ -6,6 +6,7 @@ import { DeleteAccount } from "@/features/account/components/delete-account";
 import { TwoFactorSettings } from "@/features/account/components/two-factor-settings";
 import { hasPassword } from "@/features/account/server/two-factor";
 import { getInstanceSettings } from "@/features/instance/server/service";
+import { AppsTab } from "@/features/settings/components/apps-tab";
 import { SettingsPage } from "@/features/settings/components/settings-page";
 import { listTimeZones } from "@/features/settings/schemas";
 import { getProfile } from "@/features/settings/server/service";
@@ -30,6 +31,7 @@ export default async function ProfileSettingsPage() {
       timeZones={listTimeZones()}
       host={host}
       security={<TwoFactorSettings enabled={Boolean(user.twoFactorEnabled)} hasPassword={withPassword} email={profile.email} required={settings.requireTwoFactor} />}
+      apps={<AppsTab userId={user.id} timeZone={profile.timeZone} hour12={profile.timeFormat === 12} />}
     >
       <DeleteAccount email={profile.email} />
     </SettingsPage>

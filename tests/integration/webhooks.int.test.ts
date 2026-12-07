@@ -10,23 +10,29 @@ import { createTeam } from "@/features/teams/server/service";
 import { webhookEnvelopeSchema } from "@/features/webhooks/payload";
 import { createWebhookDeliverHandler } from "@/features/webhooks/server/deliver";
 import { createBookingEndedHandler } from "../../jobs/booking-ended";
-import { emitPing, emitTeamPing, emitWebhooks } from "@/features/webhooks/server/emit";
-import { createWebhook, deleteWebhook, listDeliveries, listWebhooks, redeliver, rollWebhookSecret, updateWebhook, WebhookError } from "@/features/webhooks/server/service";
+import { adminPingWebhook, emitPing, emitWebhooks } from "@/features/webhooks/server/emit";
 import {
-  createTeamWebhook,
-  deleteTeamWebhook,
-  listTeamDeliveries,
-  listTeamWebhooks,
-  redeliverTeam,
-  rollTeamWebhookSecret,
-  toggleTeamWebhook,
-  updateTeamWebhook,
-} from "@/features/webhooks/server/team-service";
+  adminCreateWebhook,
+  adminDeleteWebhook,
+  adminListDeliveries,
+  adminListWebhooks,
+  adminRedeliver,
+  adminRollWebhookSecret,
+  adminUpdateWebhook,
+  createWebhook,
+  deleteWebhook,
+  listDeliveries,
+  listWebhooks,
+  redeliver,
+  rollWebhookSecret,
+  updateWebhook,
+  WebhookError,
+} from "@/features/webhooks/server/service";
 import { checkWebhookUrl } from "@/features/webhooks/server/url";
 import { verifySignature } from "@/features/webhooks/signature";
 import { createCipher } from "@/lib/crypto/encryption";
 import { resetDatabase, testDatabase } from "./helpers";
-import { code, world } from "./team-fixtures";
+import { adminActor, code, manager, world } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** The person acting, as a signed-in session would carry them. */
@@ -301,7 +307,9 @@ describe("team webhooks (API-001)", () => {
   let acme = "";
   let other = "";
 
-  const teamHook = (userId: string, teamId: string, url = `${base}/team`) => createTeamWebhook(db, cipher, userId, teamId, { url, triggers: [...TEAM_TRIGGERS] });
+  /** A team webhook, made by the server admin "ada". */
+  const teamHook = async (teamId: string, url = `${base}/team`) =>
+    adminCreateWebhook(db, cipher, await adminActor(db, "ada"), { url, triggers: [...TEAM_TRIGGERS], scope: { kind: "team", teamId } });
   const book = (id: string, eventTypeId: string, organizerId: string) =>
     db.insert(booking).values({
       id,
@@ -336,8 +344,8 @@ describe("team webhooks (API-001)", () => {
   });
 
   it("fires for the team's event types and managed copies, never for another team", async () => {
-    const a = await teamHook("bob", acme);
-    const o = await teamHook("eve", other);
+    const a = await teamHook(acme);
+    const o = await teamHook(other);
     const personal = await hook("cy", `${base}/cy`, null, ["BOOKING_CREATED"]);
     await book("b-acme", "et-acme", "cy");
     await book("b-other", "et-other", "cy");
@@ -357,68 +365,57 @@ describe("team webhooks (API-001)", () => {
     expect(await emitted("b-acme")).toEqual([]);
   });
 
-  it("lets only live admins and owners manage them", async () => {
-    const { id } = await teamHook("bob", acme);
+  it("lets only server admins manage them, never through an app", async () => {
+    const { id } = await teamHook(acme);
+    await manager(db, acme, "dee");
     const pending = collector();
     const emit = { db, enqueue: pending.enqueue };
-    const calls = (userId: string) => ({
-      list: code(listTeamWebhooks(db, userId, acme)),
-      create: code(teamHook(userId, acme)),
-      update: code(updateTeamWebhook(db, userId, acme, id, { triggers: ["MEETING_ENDED"] })),
-      toggle: code(toggleTeamWebhook(db, userId, acme, id, false)),
-      roll: code(rollTeamWebhookSecret(db, cipher, userId, acme, id)),
-      deliveries: code(listTeamDeliveries(db, userId, acme, id)),
-      ping: code(emitTeamPing(emit, userId, acme, id)),
-      remove: code(deleteTeamWebhook(db, userId, acme, id)),
+    const calls = (actor: TeamActor) => ({
+      list: code(adminListWebhooks(db, actor, { kind: "team", id: acme })),
+      create: code(adminCreateWebhook(db, cipher, actor, { url: `${base}/x`, triggers: ["BOOKING_CREATED"], scope: { kind: "team", teamId: acme } })),
+      update: code(adminUpdateWebhook(db, cipher, actor, id, { triggers: ["MEETING_ENDED"] })),
+      toggle: code(adminUpdateWebhook(db, cipher, actor, id, { active: false })),
+      roll: code(adminRollWebhookSecret(db, cipher, actor, id)),
+      deliveries: code(adminListDeliveries(db, actor, id)),
+      ping: code(adminPingWebhook(emit, actor, id)),
+      remove: code(adminDeleteWebhook(db, actor, id)),
     });
-    for (const [userId, expected] of [["cy", "FORBIDDEN"], ["eve", "NOT_FOUND"]] as const) {
-      const results = await Promise.all(Object.values(calls(userId)));
-      expect(new Set(results)).toEqual(new Set([expected]));
+    // bob holds the old team admin role, dee manages the team, eve is outside it; ada is a server admin through an app.
+    for (const actor of [who("bob"), who("cy"), who("dee"), who("eve"), { id: "ada", role: "admin", viaApp: true } as const]) {
+      const results = await Promise.all(Object.values(calls(actor)));
+      expect(new Set(results)).toEqual(new Set(["FORBIDDEN"]));
     }
     expect(await db.$count(webhookDelivery)).toBe(0);
-    expect(await listTeamWebhooks(db, "ada", acme)).toHaveLength(1); // owner
-    expect(await listTeamWebhooks(db, "bob", acme)).toHaveLength(1); // admin
+    expect(await adminListWebhooks(db, { id: "ada", role: "admin" }, { kind: "team", id: acme })).toHaveLength(1);
   });
 
-  it("revokes access from a creator who is demoted or removed", async () => {
-    const { id } = await teamHook("bob", acme);
-    await db.execute(sql`UPDATE "membership" SET "role" = 'member' WHERE "user_id" = 'bob'`);
-    expect(await code(toggleTeamWebhook(db, "bob", acme, id, false))).toBe("FORBIDDEN");
-    await db.execute(sql`DELETE FROM "membership" WHERE "user_id" = 'bob'`);
-    expect(await code(deleteTeamWebhook(db, "bob", acme, id))).toBe("NOT_FOUND");
-    expect(await db.$count(webhook)).toBe(1);
-  });
-
-  it("keeps the personal and team paths apart, and teams apart from each other", async () => {
-    const { id } = await teamHook("bob", acme);
-    const mine = await hook("bob", `${base}/mine`, null, ["BOOKING_CREATED"]);
+  it("keeps the person's own path away from team webhooks", async () => {
+    const { id } = await teamHook(acme);
+    const mine = await hook("ada", `${base}/mine`, null, ["BOOKING_CREATED"]);
     const notFound = async (p: Promise<unknown>) => expect(p).rejects.toMatchObject({ name: "WebhookError", code: "NOT_FOUND" });
-    // The creator cannot reach the team webhook through the personal path.
-    expect((await listWebhooks(db, "bob")).map((w) => w.id)).toEqual([mine.id]);
-    await notFound(updateWebhook(db, "bob", id, { active: false }));
-    await notFound(deleteWebhook(db, "bob", id));
-    await notFound(rollWebhookSecret(db, cipher, "bob", id));
-    await notFound(emitPing({ db, enqueue: async () => {} }, id, "bob"));
-    expect(await listDeliveries(db, "bob", id)).toEqual([]);
-    // The team path does not reach personal webhooks or another team's webhooks.
-    await notFound(deleteTeamWebhook(db, "bob", acme, mine.id));
-    await notFound(updateTeamWebhook(db, "eve", other, id, { active: false }));
-    await notFound(emitTeamPing({ db, enqueue: async () => {} }, "eve", other, id));
+    // The creator cannot reach the team webhook through the owner-scoped helpers.
+    expect((await listWebhooks(db, "ada")).map((w) => w.id)).toEqual([mine.id]);
+    await notFound(updateWebhook(db, "ada", id, { active: false }));
+    await notFound(deleteWebhook(db, "ada", id));
+    await notFound(rollWebhookSecret(db, cipher, "ada", id));
+    await notFound(emitPing({ db, enqueue: async () => {} }, id, "ada"));
+    expect(await listDeliveries(db, "ada", id)).toEqual([]);
     expect(await db.$count(webhook)).toBe(2);
   });
 
   it("pings and redelivers for admins only", async () => {
-    const { id } = await teamHook("bob", acme);
+    const { id } = await teamHook(acme);
+    const admin: TeamActor = { id: "ada", role: "admin" };
     const { ids, enqueue } = collector();
-    const pingId = await emitTeamPing({ db, enqueue }, "bob", acme, id);
+    const pingId = await adminPingWebhook({ db, enqueue }, admin, id);
     expect(ids).toEqual([pingId]);
-    expect((await listTeamDeliveries(db, "bob", acme, id)).map((d) => d.trigger)).toEqual(["PING"]);
+    expect((await adminListDeliveries(db, admin, id)).map((d) => d.trigger)).toEqual(["PING"]);
     await db.update(webhookDelivery).set({ status: "failed" }).where(eq(webhookDelivery.id, pingId));
-    expect(await code(redeliverTeam({ db, enqueue }, "cy", acme, pingId))).toBe("FORBIDDEN");
-    expect(await code(redeliverTeam({ db, enqueue }, "eve", other, pingId))).toBe("NOT_FOUND"); // wrong team
-    await redeliverTeam({ db, enqueue }, "bob", acme, pingId);
+    expect(await code(adminRedeliver({ db, enqueue }, who("cy"), pingId))).toBe("FORBIDDEN");
+    expect(await code(adminRedeliver({ db, enqueue }, { ...admin, viaApp: true }, pingId))).toBe("FORBIDDEN");
+    await adminRedeliver({ db, enqueue }, admin, pingId);
     expect(ids).toEqual([pingId, pingId]);
-    await expect(redeliver({ db, enqueue }, "bob", pingId)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(redeliver({ db, enqueue }, "ada", pingId)).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
   describe("FORM_SUBMITTED", () => {
@@ -435,7 +432,7 @@ describe("team webhooks (API-001)", () => {
       await hook("cy", `${base}/scoped`, "et-own", ["FORM_SUBMITTED"]);
       await hook("dee", `${base}/dee`, null, ["FORM_SUBMITTED"]);
       await hook("cy", `${base}/created`, null, ["BOOKING_CREATED"]);
-      await teamHook("bob", acme);
+      await teamHook(acme);
       const formId = await createForm(db, who("cy"), null, formInput());
       const { ids, enqueue } = collector();
       const { responseId } = await submitResponse(db, formId, { company: "Acme" }, { enqueueDelivery: enqueue });
@@ -453,10 +450,10 @@ describe("team webhooks (API-001)", () => {
     });
 
     it("creates deliveries for a team form's team webhooks only", async () => {
-      const t = await teamHook("bob", acme);
-      await teamHook("eve", other);
+      const t = await teamHook(acme);
+      await teamHook(other);
       await hook("bob", `${base}/personal`, null, ["FORM_SUBMITTED"]);
-      const formId = await createForm(db, who("bob"), acme, formInput());
+      const formId = await createForm(db, { id: "ada", role: "admin" }, acme, formInput());
       const { enqueue } = collector();
       await submitResponse(db, formId, { company: "Acme" }, { enqueueDelivery: enqueue });
       const rows = await db.select().from(webhookDelivery);

@@ -128,5 +128,6 @@ export type TeamTabContext = {
 /**
  * A tab's part of the page: its column, the top-bar actions it implements (only those
  * `tabActions` grants are drawn) and a sheet of its own, shown while the tab is open.
+ * `menuItems`: items the tab puts at the top of the team's ⋮ while it is open.
  */
-export type TeamPanel = { content: ReactNode; actions?: Partial<Record<TeamAction, ReactNode>>; sheet?: ReactNode };
+export type TeamPanel = { content: ReactNode; actions?: Partial<Record<TeamAction, ReactNode>>; menuItems?: ReactNode; sheet?: ReactNode };
