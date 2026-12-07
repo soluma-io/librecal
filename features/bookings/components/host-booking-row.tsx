@@ -42,7 +42,7 @@ const SOURCES = ["web", "embed", "api", "reschedule"] as const;
 const isOneOf = <T extends string>(list: readonly T[], value: string): value is T => (list as readonly string[]).includes(value);
 
 /** The booking sheet's body: when, who, where, the answers and the notes. */
-export function HostBookingDetails({ b, prefs }: { b: HostBooking; prefs: FormatPrefs }) {
+export function HostBookingDetails({ b, prefs, hosts }: { b: HostBooking; prefs: FormatPrefs; hosts?: string[] }) {
   const t = useTranslations("bookings.details");
   const locationText = useLocationText();
   const startAt = b.startAt.getTime();
@@ -75,6 +75,7 @@ export function HostBookingDetails({ b, prefs }: { b: HostBooking; prefs: Format
           </span>
         </Detail>
         <Detail label={t("eventType")}>{b.eventTitle}</Detail>
+        {hosts && hosts.length > 0 && <Detail label={t("hosts", { count: hosts.length })}>{hosts.join(", ")}</Detail>}
         {primary && (
           <Detail label={t("attendee")}>
             {primary.name} ({primary.email})
