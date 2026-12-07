@@ -27,8 +27,15 @@ function describe(w: WorkflowItem, t: SummaryT): string {
 /**
  * Email workflows of one event type (NTF-005/006) or of a team (NTF-007): a list whose rows open
  * the workflow's sheet (`?workflow=<id>`, `?workflow=new`). The on/off state is a switch at the row's end.
+ * A workflow here sends email only: the sheet offers no other step, so nobody adds a webhook step
+ * from it (webhook steps are an admin's integration, refused on the server for anyone else).
  */
-export function WorkflowsPanel({ scope, workflows }: { scope: WorkflowScope; workflows: WorkflowItem[] }) {
+export function WorkflowsPanel({ scope, workflows, newInTopBar = false }: {
+  scope: WorkflowScope;
+  workflows: WorkflowItem[];
+  /** The page's top bar holds New workflow (the team page), so the list draws no button of its own. */
+  newInTopBar?: boolean;
+}) {
   const t = useTranslations("automation.workflows.panel");
   const summary = useTranslations("automation.workflows.summary");
   const [busy, startTransition] = useTransition();
@@ -87,12 +94,14 @@ export function WorkflowsPanel({ scope, workflows }: { scope: WorkflowScope; wor
         </ul>
       )}
       {/* Inside a form section: a link styled as a button, not a quick action of the main view. */}
-      <Button asChild variant="outline" className="self-start">
-        <Link href={hrefFor("new")} scroll={false}>
-          <Plus aria-hidden />
-          {t("newWorkflow")}
-        </Link>
-      </Button>
+      {!newInTopBar && (
+        <Button asChild variant="outline" className="self-start">
+          <Link href={hrefFor("new")} scroll={false}>
+            <Plus aria-hidden />
+            {t("newWorkflow")}
+          </Link>
+        </Button>
+      )}
       {(open === "new" || current) && <WorkflowSheet scope={scope} workflow={current} closeHref={closeHref} />}
     </section>
   );
