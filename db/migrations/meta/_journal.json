@@ -187,8 +187,15 @@
     {
       "idx": 26,
       "version": "7",
-      "when": 1796521260069,
-      "tag": "0026_instance_default_locale",
+      "when": 1796522357423,
+      "tag": "0026_worker_heartbeat",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796614085523,
+      "tag": "0027_instance_default_locale",
       "breakpoints": true
     }
   ]

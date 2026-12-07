@@ -8,6 +8,36 @@ image and restart"; migrations run automatically (see
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-06
+
+A release for hosts: you can now tell when the background worker stops, check a running instance
+from the outside, and read an up-to-date guide.
+
+### Added
+- **Worker health**: every worker writes a heartbeat every 30 seconds. `GET /api/health/worker`
+  answers 200 while a worker beat in the last two minutes and 503 when none did, so an uptime
+  monitor hears when emails, reminders and webhooks stop going out. Readiness
+  (`GET /api/health/ready`) reports the worker under `checks.worker` but never fails on it.
+- **`node worker.js --health`**: the worker container's own healthcheck, used by
+  `docker-compose.yml`; `docker compose ps` now shows an unhealthy worker.
+- **Live check**: `npm run live-check` runs a short end-to-end check against a running instance
+  (health, sign in, a guest books, the host cancels). It needs only the address and a test account.
+
+### Changed
+- The self-hosting guide pins images to the current minor (`0.9`), writes rollback as numbered
+  steps, and adds email deliverability (SPF, DKIM, DMARC, Reply-To) and worker health.
+- The user guide describes the current screens: the sidebar, top bars and ⋮ menus, settings that
+  save as you change them, Administration as **Users** and **Branding**, the event type editor's
+  sections, bookings in a sheet, the Calendars page and the team page's tabs.
+
+### For hosts: upgrading
+Pull `ghcr.io/soluma-io/librecal:0.9.2` and restart. Migration 0026 (the `worker_heartbeat`
+table) runs automatically on start. No new environment variables. If you run your own compose
+file, give the worker service the healthcheck
+`["CMD", "node", "worker.js", "--health"]` (see
+[self-hosting](docs/03-architecture/self-hosting.md#health-checks)) in place of
+`disable: true`, and point your uptime monitor at `/api/health/worker` as well as `/api/health`.
+
 ## [0.9.1] - 2026-12-06
 
 A release for Administration: fewer menu items, tabs inside them, and a page for each user.

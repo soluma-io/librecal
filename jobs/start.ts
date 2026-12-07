@@ -5,6 +5,8 @@ import { createSmtpMailer } from "@/lib/email/transport";
 import type { Env } from "@/lib/env";
 import { startBoss } from "@/lib/jobs/boss";
 import { logger } from "@/lib/logger";
+import { startHeartbeat, workerId } from "@/lib/worker-heartbeat";
+import pkg from "@/package.json";
 import { registerWorkers } from "./register";
 
 export type RunningWorker = { boss: PgBoss; stop: () => Promise<void> };
@@ -20,10 +22,12 @@ export async function startWorker(env: Env): Promise<RunningWorker> {
     cipher: cipherFromEnv(env),
     env,
   });
+  const heartbeat = startHeartbeat(db, { workerId: workerId(), version: pkg.version });
   logger.info("worker.started");
   return {
     boss,
     stop: async () => {
+      await heartbeat.stop();
       await boss.stop({ graceful: true, timeout: 20_000 });
       await pool.end();
     },

@@ -24,57 +24,65 @@ View, manage, and respond to all bookings.
 
 ### Access your bookings
 
-Click **Bookings** in the menu. Times are shown in your time zone.
+Click **Bookings** in the sidebar. Times are shown in your time zone, named at the right of the
+row under the top bar. The **Troubleshooter** is in the ⋮ menu of the top bar.
 
 ### Booking tabs
 
+The sidebar lists four tabs under **Bookings**, with how many upcoming and unconfirmed bookings you have:
+
 - **Upcoming** — Confirmed bookings that haven't ended yet. You can cancel them or ask the invitee to pick a new time.
-- **Unconfirmed** — Pending booking requests waiting for your approval (if you turned on **Requires confirmation**). Accept or reject them here.
+- **Unconfirmed** — Pending booking requests waiting for your approval (if you turned on **Requires confirmation**). Accept or decline them here.
 - **Past** — Bookings that have ended. Mark no-shows if needed.
 - **Cancelled** — Cancelled, rejected and rescheduled bookings.
 
 ### Filter bookings
 
-Use the filters at the top to narrow down (each applies as soon as you pick it):
+Use the filters in the row under the top bar to narrow down (each applies as soon as you pick it):
 - **Event type** — Show only bookings for one of your event types.
-- **Team** (when you're in a team) — **Personal only**, or one team's bookings.
-- **Date range** — Show bookings in a date range.
+- **Team** (when you're in a team) — **Personal and team**, **Personal only**, or one team's bookings.
+- **Date** — Show bookings in a date range.
+
+Bookings are grouped by day (**Today**, **Tomorrow**, then the date). Each row shows the time, the
+event and the invitee, the location, and badges such as **Needs confirmation**, **New time
+requested**, **Recurring**, the number of guests and **Calendar sync failed** (the booking couldn't
+be written to your calendar).
 
 Bookings of team event types (collective and round robin) carry a badge with the team's name, here and on the dashboard home. You see the team bookings you host: every collective booking of an event type you're a host of, and the round-robin bookings assigned to you.
 
 ### Booking details
 
-Each booking card shows:
-- Date and start and end time.
-- The event title, the attendee's name and email, and any guests.
-- Their notes and answers to your booking questions.
-- "Part of a recurring series", for recurring bookings.
-- The meeting location.
-- "Calendar sync failed for this booking", if the booking couldn't be written to your calendar.
+Click a booking to open it in a sheet beside the list. It shows:
+- **When**, the **Event type**, the **Attendee** (or **Attendees**) and any **Guests**.
+- **Where** the meeting takes place, and its **Status**.
+- Their **Answers** to your booking questions and their **Notes**.
 - Who cancelled it and why, or that it was rescheduled or rejected.
+
+The sheet's footer holds the main action, **Accept** for a request or **Join the call** for an
+upcoming meeting with a video link, and a ⋮ menu with the others.
 
 ## Manage upcoming bookings
 
-For bookings in the **Upcoming** tab:
+Open a booking in the **Upcoming** tab and use the ⋮ menu of its sheet:
 
-- **Cancel** — Enter a reason (sent to the attendee) and click **Cancel booking**. The booking is cancelled and the attendee is notified by email.
-- **Request reschedule** — Asks the attendee to choose a new date and time. A dialog explains that the attendee will get an email with a link to pick a new time; optionally add a message, then click **Send email** to confirm (or **Don't send**). The booking is **not cancelled**: it keeps its time and shows **New time requested** until the attendee picks a new one, then it moves and everyone gets the updated invitation. If they don't respond, the meeting stays as booked — cancel it yourself if you can't attend. Not available for recurring series, seated events, or event types with online rescheduling turned off.
+- **Cancel booking** — Enter a **Reason for cancelling** (sent to the attendee) and click **Cancel booking**. The booking is cancelled and the attendee is notified by email.
+- **Reschedule** — Asks the attendee to choose a new date and time. A dialog explains that the attendee will get an email with a link to pick a new time; optionally add a message, then click **Send email** to confirm (or **Don't send**). The booking is **not cancelled**: it keeps its time and shows **New time requested** until the attendee picks a new one, then it moves and everyone gets the updated invitation. If they don't respond, the meeting stays as booked — cancel it yourself if you can't attend. Not available for recurring series, seated events, or event types with online rescheduling turned off.
 
-## Approve or reject pending bookings
+## Approve or decline pending bookings
 
-If you turned on **Requires confirmation** on an event type, new booking requests appear in the **Unconfirmed** tab. You also get an email with accept and reject links.
+If you turned on **Requires confirmation** on an event type, new booking requests appear in the **Unconfirmed** tab, marked **Needs confirmation**. You also get an email with accept and reject links.
 
-- Click **Accept** to confirm the booking.
-- Click **Reject…**, optionally enter a **Reason (sent to the invitee, optional)**, and click **Reject booking**.
+- Click **Accept** in the booking's sheet to confirm it.
+- Or choose **Decline** in the ⋮ menu, optionally enter a **Reason (sent to the invitee, optional)**, and click **Decline booking**.
 
-The attendee gets an email with your decision. If accepted, they receive the calendar invitation.
+From the email, the page that opens offers **Accept** and **Reject…**. The attendee gets an email with your decision. If accepted, they receive the calendar invitation.
 
 ## Mark a no-show
 
 For confirmed bookings in the **Past** tab, mark attendees or yourself as a no-show.
 
-1. Open the **Past** tab.
-2. Under **No-show**, tick **You (host)** or the attendee who didn't show up.
+1. Open the **Past** tab and click the booking.
+2. In the ⋮ menu of its sheet, under **Mark no-show**, tick **No-show: You (host)** or the attendee who didn't show up.
 
 The change is saved right away. Untick to undo it.
 
@@ -91,7 +99,7 @@ If you turned off online cancelling or rescheduling on the event type, those but
 
 ## Recurring bookings
 
-If a booker booked a recurring series, all occurrences are linked and shown as "Part of a recurring series" in your dashboard.
+If a booker booked a recurring series, all occurrences are linked and marked **Recurring** in your dashboard.
 
 - From their manage link, the booker can cancel **Only this occurrence** or **This and all remaining occurrences**.
 - You cancel occurrences one by one from **Bookings**.
@@ -115,7 +123,7 @@ When you have a destination calendar, each confirmed booking is written to it as
 
 If a booking is rescheduled, the calendar event is updated. If it's cancelled, the event is deleted.
 
-If a booking couldn't be written to your calendar, its card says "Calendar sync failed for this booking". If a calendar connection stops working, a banner at the top of the dashboard asks you to reconnect it.
+If a booking couldn't be written to your calendar, it is marked **Calendar sync failed** in **Bookings**. If a calendar connection stops working, a banner at the top of the dashboard asks you to reconnect it.
 
 ## Notifications and emails
 

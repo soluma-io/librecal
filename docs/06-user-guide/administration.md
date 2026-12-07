@@ -1,37 +1,87 @@
 # Administration
 
-Instance administrators customize how LibreCal looks and who can use it. Open **Administration**
-in the sidebar (under **Instance**); only administrators see it.
+Instance administrators manage the accounts on their LibreCal and how it looks. Only
+administrators see the **Administration** group at the bottom of the sidebar, with two items:
 
-**Last updated:** 2026-12-01
+- **Users**: every account, a page for each one, who can sign up, and whether two-factor sign-in is required.
+- **Branding**: the app's name, logo, colors, emails and the home page.
+
+**Last updated:** 2026-12-07
 
 ## Who is an administrator
 
 - The first account created on an instance becomes its administrator.
-- Administrators can make other accounts administrators under **Users**.
+- An administrator can make other accounts administrators on their page under **Users**.
 - From the command line: `node cli.js create-admin <email>`.
 
-## Overview
+## How saving works
 
-Shows the number of accounts, active administrators and disabled accounts, and the sign-up mode in
-effect. Each tile links to the matching page.
+The Administration pages save each setting as soon as you change it; there is no Save button. The
+page says **Saved.** when it is done. A value that is refused (a color with too little contrast,
+for example) stays in its field with the reason under it, and its tab is marked; your other
+changes are still saved.
+
+Changes apply immediately on the server you saved them on, and within about 15 seconds on other
+replicas.
+
+Addresses from older versions still work: `/admin` opens **Users**, `/admin/theme` and
+`/admin/emails` open the matching **Branding** tabs, and `/admin/platform` opens **Users** →
+**Sign-ups**.
 
 ## Users
 
-Search accounts by name, email or username, and filter by role or status.
+**Users** has three tabs: **Users**, **Sign-ups** and **Security**.
+
+### The account list
+
+The **Users** tab lists everyone who can sign in, newest first, with their role, their status
+(**Active**, **Unverified** or **Disabled**), when they joined and when they were last active.
+
+- **Search** by name, email or username.
+- **Filter** by role (administrators or members) and status (active or disabled).
+- The quick filters **All**, **Administrators** and **Disabled** show how many accounts each has.
+- Click an account to open its page. Your own account is marked **(you)** and has no page here:
+  another administrator manages it.
+
+### An account's page
+
+Each account has its own page, with two tabs.
+
+**Infos** shows the account's picture, name, username and email. These belong to the person and
+can't be changed here; they change them in their own settings. Below them:
+
+- **Role**: **Member** or **Administrator**. An administrator can open Administration. The change
+  is saved at once and the account is signed out, so it applies right away.
+- **Admin actions**:
 
 | Action | What happens |
 |---|---|
-| **Make admin** / **Remove admin** | Changes the role. The account is signed out so the change applies at once. |
-| **Disable** | The account can't sign in, is signed out everywhere, and its booking pages stop taking bookings. |
-| **Enable** | Undoes **Disable**. |
-| **Delete…** | Cancels the account's upcoming bookings (invitees are notified) and deletes the account and its data permanently. Type the account's email to confirm. |
+| **Disable account** | Asks first. The account can't sign in, is signed out everywhere, and can't be booked until it is enabled again. |
+| **Enable account** | Undoes **Disable account**. |
+| **Delete account** | Cancels the account's upcoming bookings (invitees are notified) and deletes the account with its schedules, event types and bookings permanently. Type the account's email to confirm. |
+
+**Security** shows when the account was last active and when it joined. Disabling the account
+ends every session.
 
 Two rules keep the instance manageable:
 
 - You can't remove your own access (demote, disable or delete yourself). Ask another administrator.
 - The last active administrator can't be demoted, disabled or deleted. Make someone else an
   administrator first.
+
+### Sign-ups
+
+- **Who can create an account**: **Server default** follows the `SIGNUP_MODE` environment
+  variable (the choice shows which one it is); **Open to everyone**, **Invite only** and
+  **Closed** override it. With **Invite only**, people a team invited can join with a sign-in
+  link or with Google or Microsoft. The first account can always be created, and people who sign
+  in through the instance's single sign-on provider (`OIDC_*` variables) always get an account.
+  The section also shows how many accounts were created this month.
+- **Sign-in options** (only when Google or Microsoft sign-in is set up on the server): **Hide
+  "Continue with Google"** and **Hide "Continue with Microsoft"** hide a button on the sign-in
+  page. To turn a provider off completely, remove its credentials from the server environment.
+- **New account defaults**: time zone, first day of the week and time format for accounts created
+  from now on. People can change their own later.
 
 ### Security
 
@@ -44,15 +94,19 @@ On an account's page, the **Security** tab shows whether two-factor is on. **Res
 
 ## Branding
 
-- **App name** replaces "LibreCal" in page titles, headers and emails.
-- **Description** is used by search engines and link previews.
-- **Footer**:
+**Branding** has four tabs: **Identity**, **Theme**, **Emails** and **Pages**.
+
+### Identity
+
+- **App name** replaces "LibreCal" in the browser tab, on the home page and in emails.
+- **Description** is used by search engines and link previews. Leave it blank for the default.
+- **Credits** decides what the footer of booking, sign-in and dashboard pages says:
   - **Hide "Powered by LibreCal"** removes the attribution text.
   - **Hide the source code link** replaces the link with an **About** link. The `/about` page always
     offers the source code.
   - With both hidden, pages have no footer.
-- **Logo and icons** are uploaded here and stored in the database. They take effect immediately;
-  **Use default** removes an upload.
+- **Logos and icons** are uploaded here and stored in the database. Choosing a file with **Upload**
+  saves it at once; **Use default** puts LibreCal's back.
 - In headers the logo is fitted into a box 30px tall and 128px wide: a square mark is shown 30px
   tall, a long wordmark smaller (a 6:1 logo about 20px tall). Upload it cropped tight to the
   artwork; the page adds the space around it.
@@ -68,23 +122,23 @@ On an account's page, the **Security** tab shows whether two-factor is on. **Res
 > link is allowed because `/about` keeps the offer, but set the `SOURCE_URL` environment variable to
 > your fork.
 
-## Theme
+### Theme
 
 - **Neutral base** is the gray family for text, borders and muted areas: Slate (the default), Gray,
   Zinc, Neutral or Stone, the base colors of shadcn/ui. Stone is slightly warm; Zinc and Neutral are
   close to plain gray.
-- **Background** colors the page; **Surface** colors cards, menus and dialogs; **Sidebar** colors the
-  dashboard's side panel and, on phones, its top bar and menu. Set them separately for light and dark
-  mode, or leave them blank for the neutral base's colors. Without a surface color, cards stay white
-  on a custom light background and sit a shade lighter than a custom dark one; without a sidebar
-  color, the sidebar uses the surface color.
+- **Surfaces**: **Background** colors the page; **Surface** colors cards, menus and dialogs;
+  **Sidebar** colors the dashboard's side panel and, on phones, its top bar and menu. Set them
+  separately for light and dark mode, or leave them blank for the neutral base's colors. Without a
+  surface color, cards stay white on a custom light background and sit a shade lighter than a
+  custom dark one; without a sidebar color, the sidebar uses the surface color.
 - Borders, muted areas and secondary text are derived from the background and surface, tinted by the
   neutral base. With a sidebar color, the sidebar's selected item takes the surface color, like a
   card on it. Secondary text and link colors are adjusted until they read on all of them. A
   background, surface or sidebar on which the text, error or confirmation colors would fall below
   4.5:1 contrast is refused.
-- **Primary** colors buttons and focus rings; **Highlight** colors badges, links and progress. Set
-  them separately for light and dark mode, or leave a field blank for the default.
+- **Colors**: **Primary** colors buttons and focus rings; **Highlight** colors badges, links and
+  progress. Set them separately for light and dark mode, or leave a field blank for the default.
 - Text on these colors is chosen automatically for readability. A color too close to the page
   background, the surface or the sidebar is refused (it needs 3:1 contrast).
 - The previews show each mode's sidebar, page, a card, a button, a badge, a link and muted text, with
@@ -94,26 +148,21 @@ On an account's page, the **Security** tab shows whether two-factor is on. **Res
   setting.
 - A team's brand color and an embed's `brand` parameter still win on their booking pages.
 - The theme reaches every page: the dashboard, booking pages, embeds (also those with
-  `theme=light` or `theme=dark`), sign-in and this admin area. Emails keep their own light look;
+  `theme=light` or `theme=dark`), sign-in and Administration. Emails keep their own light look;
   their button color is set under **Emails**.
 
-## Emails
+### Emails
 
-- **Button color** for the call-to-action buttons (it needs 3:1 contrast with white).
-- **Footer text** replaces the "Sent by …" line at the bottom of every email.
-- Emails show the logo from **Branding** when it is a PNG, JPEG or WebP. Email apps don't display
+- **Button color** for the buttons in every email (it needs 3:1 contrast with white).
+- **Footer text** replaces the "Sent by …" line at the bottom of every email. Leave it blank for
+  the default.
+- **Preview** shows a booking email with your settings.
+- Emails show the logo from **Identity** when it is a PNG, JPEG or WebP. Email apps don't display
   SVG, so an SVG logo is left out.
 
-## Platform
+### Pages
 
-- **Who can create an account**: **Server default** follows the `SIGNUP_MODE` environment variable;
-  the other choices override it. The first account can always be created, and people who sign in
-  through the instance's single sign-on provider (`OIDC_*` variables) always get an account.
-- **Hide "Continue with Google/Microsoft"** hides a configured sign-in button. To turn a provider off
-  completely, remove its credentials from the server environment.
-- **Home page headline and text**, and a **sign-in notice** shown above the sign-in and sign-up forms.
-- **New account defaults**: time zone, first day of the week and time format for accounts created
-  from now on. People can change them in their own settings.
-
-Changes apply immediately on the server you saved them on, and within about 15 seconds on other
-replicas.
+- **Home page**: the **Home page headline** and **Home page text** a visitor sees at the site's
+  address before signing in. Leave a field blank for the default.
+- **Sign-in notice**: shown above the sign-in and sign-up forms, for example who to ask for an
+  account.
