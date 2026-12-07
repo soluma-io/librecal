@@ -19,8 +19,8 @@ Dependency updates. Nothing changes in how Meetpad looks or works.
 - **Interface:** radix-ui 1.8.3, lucide-react 1.88.0, Tailwind CSS 4.3.5.
 - **Email, calendars and the rest:** nodemailer 10.6.4, tsdav 2.5.2, undici 8.14.1,
   date-holidays 3.40.1, and every indirect dependency within its allowed range.
-- **Development:** TypeScript 6.0, Vitest 5.1.2, Playwright 1.65.2, autocannon 9 for the load
-  test scripts.
+- **Development:** TypeScript 6.0, Vitest 5.1.2, autocannon 9 for the load test scripts.
+  Playwright stays at 1.63: the Firefox build in 1.65 crashes on the Availability page.
 
 ### For hosts: upgrading
 Pull `ghcr.io/soluma-io/meetpad:0.12.1` (or `0.12`) and restart. There is no Meetpad migration and
