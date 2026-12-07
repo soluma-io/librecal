@@ -6,7 +6,7 @@ import { createEventType } from "@/features/event-types/server/service";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { createTeam } from "@/features/teams/server/service";
 import { testDatabase } from "./helpers";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { booker, form, MON, NOW, managedWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** The person acting, as a signed-in session would carry them. */
@@ -17,7 +17,7 @@ afterAll(close);
 
 let teamId: string;
 beforeEach(async () => {
-  teamId = await world(db);
+  teamId = await managedWorld(db);
   // A collective team event type with Ada and Cy, and a personal one of Ada's.
   const et = await createTeamEventType(db, who("ada"), teamId, "collective", form({ slug: "demo" }));
   await setHosts(db, who("ada"), teamId, et, {

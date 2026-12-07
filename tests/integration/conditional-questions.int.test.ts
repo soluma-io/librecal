@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { booking, eventType } from "@/db/schema";
 import { createEventType, getEventType } from "@/features/event-types/server/service";
 import { createTeamEventType, setManaged } from "@/features/teams/server/event-types";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { booker, form, MON, NOW, managedWorld } from "./team-fixtures";
 import { testDatabase } from "./helpers";
 import type { TeamActor } from "@/features/teams/server/access";
 
@@ -41,14 +41,14 @@ afterEach(() => vi.useRealTimers());
 
 describe("conditional booking questions (EVT-021)", () => {
   it("saving an event type and reading it back returns the condition", async () => {
-    await world(db);
+    await managedWorld(db);
     const id = await createEventType(db, "ada", form({ questions: [size, budget] }), { defaultReminder: false });
     const view = (await getEventType(db, "ada", id))!;
     expect(view.questions.map((q) => q.condition)).toEqual([null, { questionKey: "size", operator: "equals", value: ["50+"] }]);
   });
 
   it("a managed template with locked questions copies the condition", async () => {
-    const teamId = await world(db);
+    const teamId = await managedWorld(db);
     const id = await createTeamEventType(db, who("ada"), teamId, "managed", form({ questions: [size, budget] }));
     await setManaged(db, who("ada"), teamId, id, {
       lockedFields: ["questions"],
@@ -62,7 +62,7 @@ describe("conditional booking questions (EVT-021)", () => {
   });
 
   async function book(responses: Record<string, unknown>) {
-    await world(db);
+    await managedWorld(db);
     await createEventType(db, "ada", form({ questions: [size, budget] }), { defaultReminder: false });
     return createBookingAction({
       username: "ada",

@@ -14,7 +14,7 @@ import {
 } from "@/features/attributes/server/service";
 import { attributeInputSchema } from "@/features/attributes/schemas";
 import { testDatabase } from "./helpers";
-import { code, world } from "./team-fixtures";
+import { code, managedWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** The person acting, as a signed-in session would carry them. */
@@ -36,7 +36,7 @@ const view = async (id: string) => (await listAttributes(db, who("bob"), teamId)
 const optionId = async (id: string, value: string) => (await view(id)).options.find((o) => o.value.toLowerCase() === value.toLowerCase())?.id;
 
 beforeEach(async () => {
-  teamId = await world(db);
+  teamId = await managedWorld(db);
   regionId = await saveAttribute(db, who("bob"), teamId, null, regionInput);
   languageId = await saveAttribute(db, who("bob"), teamId, null, languageInput);
 });
