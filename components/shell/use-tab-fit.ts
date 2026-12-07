@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useLayoutEffect, useState } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useState } from "react";
 
 /** How many tabs fit in `room` px beside a "+N More" button of `moreWidth`; all of them when they fit whole. At least one. */
 export function fitCount(widths: readonly number[], room: number, moreWidth: number): number {
@@ -47,4 +47,20 @@ export function useTabFit(
     return () => observer.disconnect();
   }, [box, measure, count, gutter, moreWidth, key]);
   return fit;
+}
+
+/**
+ * Brings the picked tab into view in a row that scrolls sideways (a phone), so the row never opens on tabs that
+ * hide where you are. Only the row scrolls, never the page.
+ */
+export function useCurrentTabInView(ref: RefObject<HTMLElement | null>, current: string | number | undefined) {
+  useEffect(() => {
+    const tab = ref.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!tab) return;
+    let box: HTMLElement | null = tab.parentElement;
+    while (box && box.scrollWidth <= box.clientWidth) box = box === ref.current?.parentElement ? null : box.parentElement;
+    if (!box) return;
+    const left = tab.getBoundingClientRect().left - box.getBoundingClientRect().left + box.scrollLeft;
+    box.scrollLeft = Math.max(0, left - (box.clientWidth - tab.offsetWidth) / 2);
+  }, [ref, current]);
 }
