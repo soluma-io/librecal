@@ -8,8 +8,8 @@ import { getDb } from "@/db/client";
 import { type ActionState, parsePayload } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
 import { clientIp, overLimit } from "@/lib/security/public-limits";
-import { createRoutingFormSchema, routingFormSchema } from "../schemas";
-import { createForm, deleteForm, RoutingError, setFormDisabled, submitResponse, type RoutingTarget, updateForm } from "./service";
+import { routingFormSchema } from "../schemas";
+import { createForm, deleteForm, getManagedForm, RoutingError, setFormDisabled, submitResponse, type RoutingTarget, updateForm } from "./service";
 import { sessionActor } from "@/features/teams/server/actor";
 
 const FIX: ActionState = { status: "error", message: "Please fix the highlighted fields." };
@@ -24,18 +24,31 @@ function stateFor(error: RoutingError): ActionState {
   }
 }
 
-export async function createRoutingFormAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+/** Where a form is listed: a personal form on Routing forms, a team's on its team page. */
+const listPath = (teamId: string | null) => (teamId === null ? "/routing-forms" : `/teams/${teamId}`);
+
+/** The list a form appears on and the form's own page. */
+function revalidateForm(id: string, teamId: string | null): void {
+  revalidatePath(listPath(teamId));
+  revalidatePath(`/routing-forms/${id}`);
+}
+
+/**
+ * Creates a form owned by the person (`teamId` null) or by a team they run; the service checks
+ * the team again. The page binds the owner, so a new form never changes hands on the way.
+ */
+export async function createRoutingFormAction(teamId: string | null, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
-  const parsed = parsePayload(formData, createRoutingFormSchema);
+  const parsed = parsePayload(formData, routingFormSchema);
   if (!parsed.ok) return parsed.state;
   let id: string;
   try {
-    id = await createForm(getDb(), sessionActor(user), parsed.data.teamId, parsed.data.form);
+    id = await createForm(getDb(), sessionActor(user), teamId, parsed.data);
   } catch (error) {
     if (error instanceof RoutingError) return stateFor(error);
     throw error;
   }
-  revalidatePath("/routing-forms");
+  revalidatePath(listPath(teamId));
   redirect(`/routing-forms/${id}`);
 }
 
@@ -43,14 +56,17 @@ export async function saveRoutingFormAction(id: string, _prev: ActionState, form
   const user = await requireUser();
   const parsed = parsePayload(formData, routingFormSchema);
   if (!parsed.ok) return parsed.state;
+  const db = getDb();
+  const actor = sessionActor(user);
+  let teamId: string | null;
   try {
-    await updateForm(getDb(), sessionActor(user), id, parsed.data);
+    ({ teamId } = await getManagedForm(db, actor, id));
+    await updateForm(db, actor, id, parsed.data);
   } catch (error) {
     if (error instanceof RoutingError) return stateFor(error);
     throw error;
   }
-  revalidatePath("/routing-forms");
-  revalidatePath(`/routing-forms/${id}`);
+  revalidateForm(id, teamId);
   return { status: "success", message: "Saved." };
 }
 
@@ -61,26 +77,34 @@ export async function setRoutingFormAcceptingAction(id: string, accepting: boole
   const user = await requireUser();
   const parsed = acceptingSchema.safeParse({ id, accepting });
   if (!parsed.success) return { status: "error", message: "That didn't work. Please try again." };
+  const db = getDb();
+  const actor = sessionActor(user);
+  let teamId: string | null;
   try {
-    await setFormDisabled(getDb(), sessionActor(user), parsed.data.id, !parsed.data.accepting);
+    ({ teamId } = await getManagedForm(db, actor, parsed.data.id));
+    await setFormDisabled(db, actor, parsed.data.id, !parsed.data.accepting);
   } catch (error) {
     if (error instanceof RoutingError) return stateFor(error);
     throw error;
   }
-  revalidatePath("/routing-forms");
-  revalidatePath(`/routing-forms/${parsed.data.id}`);
+  revalidateForm(parsed.data.id, teamId);
   return { status: "success", message: parsed.data.accepting ? "Accepting responses." : "Closed for responses." };
 }
 
+/** Deletes a form, then goes back to the list it was on: Routing forms, or its team's Routing forms tab. */
 export async function deleteRoutingFormAction(id: string): Promise<void> {
   const user = await requireUser();
+  const db = getDb();
+  const actor = sessionActor(user);
+  let teamId: string | null = null;
   try {
-    await deleteForm(getDb(), sessionActor(user), id);
+    ({ teamId } = await getManagedForm(db, actor, id));
+    await deleteForm(db, actor, id);
   } catch (error) {
     if (!(error instanceof RoutingError)) throw error;
   }
-  revalidatePath("/routing-forms");
-  redirect("/routing-forms");
+  revalidatePath(listPath(teamId));
+  redirect(teamId === null ? "/routing-forms" : `/teams/${teamId}?tab=routing-forms`);
 }
 
 export type SubmitState = ActionState & { target?: RoutingTarget };

@@ -147,7 +147,7 @@
   },
   "signups": {
     "title": "Wer ein Konto erstellen darf",
-    "description": "Registrierungen in diesem Monat: {count}. Der Standard des Servers ist {mode}; das erste Konto wird immer zum Administrator.",
+    "description": "Registrierungen in diesem Monat: {count}. Der Standard des Servers ist {mode}; das erste Konto wird immer Admin.",
     "label": "Wer ein Konto erstellen darf",
     "hint": "Nur mit Einladung: Von einem Team eingeladene Personen können über einen Anmeldelink oder OAuth beitreten.",
     "serverDefaultMode": "Standard des Servers ({mode})",
@@ -190,7 +190,7 @@
     "quickFilters": "Schnellfilter",
     "chips": {
       "all": "Alle",
-      "administrators": "Administratoren",
+      "administrators": "Admins",
       "disabled": "Deaktiviert"
     },
     "tableLabel": "Konten",
@@ -220,18 +220,19 @@
       "roleHeading": "Rolle",
       "statusHeading": "Status",
       "anyRole": "Jede Rolle",
-      "administrators": "Administratoren",
-      "members": "Mitglieder",
+      "admin": "Admin",
+      "member": "Mitglied",
       "anyStatus": "Jeder Status",
       "active": "Aktiv",
       "disabled": "Deaktiviert"
     },
-    "roleName": "{role, select, admin {Administrator} other {Mitglied}}"
+    "roleName": "{role, select, admin {Admin} other {Mitglied}}"
   },
   "user": {
     "tabs": {
       "infos": "Infos",
-      "security": "Sicherheit"
+      "security": "Sicherheit",
+      "teams": "Teams"
     },
     "deleteButton": "Konto löschen",
     "deleteTitle": "Konto von {name} löschen?",
@@ -256,11 +257,11 @@
     "emailUnverified": "Die E-Mail-Adresse, mit der sich dieses Konto anmeldet; noch nicht bestätigt.",
     "emailLabel": "E-Mail",
     "roleTitle": "Rolle",
-    "roleDescription": "Ein Administrator kann die Verwaltung öffnen.",
+    "roleDescription": "Ein Admin öffnet die Verwaltung und kann jedes Team ändern. Ein Mitglied ändert nur, was ihm gehört; wer ein Team als Manager führt, wird beim Team festgelegt.",
     "roleLabel": "Rolle",
-    "roleHintSelf": "Ihre eigene Rolle: Ein anderer Administrator kann sie ändern.",
-    "actionsTitle": "Aktionen für Administratoren",
-    "actionsSelf": "Das ist Ihr Konto: Ein anderer Administrator kann es deaktivieren oder löschen.",
+    "roleHintSelf": "Ihre eigene Rolle: Ein anderer Admin kann sie ändern.",
+    "actionsTitle": "Admin-Aktionen",
+    "actionsSelf": "Das ist Ihr Konto: Ein anderer Admin kann es deaktivieren oder löschen.",
     "actionsOther": "Dieses Konto ist {status}. Verhindern Sie die Anmeldung, oder löschen Sie es samt Terminarten und künftigen Buchungen.",
     "statusDisabled": "deaktiviert",
     "statusActive": "aktiv",
@@ -270,7 +271,19 @@
     "twoFactorOff": "{name} hat keine Zwei-Faktor-Anmeldung eingerichtet.",
     "sessionsTitle": "Sitzungen",
     "sessionsDescription": "Zuletzt aktiv: {lastActive}. Beigetreten: {joined}. Das Deaktivieren des Kontos beendet jede Sitzung.",
-    "never": "nie"
+    "never": "nie",
+    "teams": {
+      "title": "Teams",
+      "description": "Die Teams, in denen {name} ist, mit einem Haken, wo {name} Manager ist. Eine Zeile öffnet das Team; wer darin ist und wer es als Manager führt, legen Sie auf seinem Tab „Mitglieder“ fest.",
+      "tableLabel": "Teams von {name}",
+      "columns": {
+        "team": "Team",
+        "manager": "Manager"
+      },
+      "manager": "Manager",
+      "empty": "{name} ist in keinem Team.",
+      "open": "{team} öffnen"
+    }
   },
   "server": {
     "atMost": "Höchstens {max} Zeichen",
@@ -301,13 +314,13 @@
     "defaultRestored": "Standardbild wiederhergestellt.",
     "fileTooLarge": "Die Datei ist zu groß (höchstens {kb} KB).",
     "unsupportedFileType": "Nicht unterstützter Dateityp. Verwenden Sie {types}.",
-    "onlyAdminsAccounts": "Nur Administratoren der Instanz können Konten verwalten.",
-    "ownAccess": "Sie können Ihren eigenen Zugriff nicht entfernen. Bitten Sie einen anderen Administrator.",
-    "lastAdmin": "Das ist der letzte aktive Administrator. Machen Sie zuerst jemand anderen zum Administrator.",
+    "onlyAdminsAccounts": "Nur Admins können Konten verwalten.",
+    "ownAccess": "Sie können Ihren eigenen Zugriff nicht entfernen. Bitten Sie einen anderen Admin.",
+    "lastAdmin": "Das ist der letzte aktive Admin. Machen Sie zuerst jemand anderen zum Admin.",
     "accountGone": "Dieses Konto existiert nicht mehr.",
     "invalidRequest": "Ungültige Anfrage.",
-    "nowAdmin": "Jetzt Administrator.",
-    "noLongerAdmin": "Kein Administrator mehr.",
+    "nowAdmin": "Jetzt Admin.",
+    "nowMember": "Jetzt Mitglied.",
     "accountDisabled": "Konto deaktiviert und abgemeldet.",
     "accountEnabled": "Konto aktiviert.",
     "typeEmail": "Geben Sie zur Bestätigung die E-Mail-Adresse des Kontos genau ein.",

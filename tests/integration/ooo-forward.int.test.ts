@@ -11,7 +11,7 @@ import { forwardFor } from "@/features/out-of-office/server/forward";
 import { createOoo } from "@/features/out-of-office/server/service";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { booker, form, MON, NOW, managedWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** The person acting, as a signed-in session would carry them. */
@@ -37,7 +37,7 @@ const during = MON("12:00");
 
 let teamId: string;
 beforeEach(async () => {
-  teamId = await world(db);
+  teamId = await managedWorld(db);
   session.userId = "cy";
 });
 

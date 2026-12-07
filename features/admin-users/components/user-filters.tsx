@@ -14,11 +14,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-/** The Filter beside the users' search: role and status. Picking one goes to the first page. */
+/** The Filter beside the users' search: role (Admin, Member) and status. Picking one goes to the first page. */
 export function UserFilters({ role, status }: { role?: string; status?: string }) {
   const t = useTranslations("admin.users");
   const router = useRouter();
-  const roles = [["", t("filters.anyRole")], ["admin", t("filters.administrators")], ["user", t("filters.members")]] as const;
+  const roles = [["", t("filters.anyRole")], ["admin", t("filters.admin")], ["user", t("filters.member")]] as const;
   const statuses = [["", t("filters.anyStatus")], ["active", t("filters.active")], ["disabled", t("filters.disabled")]] as const;
   const pathname = usePathname();
   const params = useSearchParams();

@@ -1,10 +1,9 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { eventType, membership, team, user, webhookDelivery } from "@/db/schema";
-import { TeamError } from "@/features/teams/server/access";
-import { HEALTH_WINDOW, MAX_DELIVERY_ATTEMPTS, personalWebhookOverview, RECENT_SCOPE_DELIVERIES, teamWebhookOverview } from "@/features/webhooks/server/overview";
-import { createWebhook } from "@/features/webhooks/server/service";
-import { createTeamWebhook } from "@/features/webhooks/server/team-service";
+import type { TeamActor } from "@/features/teams/server/access";
+import { adminWebhookOverview, HEALTH_WINDOW, MAX_DELIVERY_ATTEMPTS, personalWebhookOverview, RECENT_SCOPE_DELIVERIES, teamWebhookOverview } from "@/features/webhooks/server/overview";
+import { adminCreateWebhook, createWebhook } from "@/features/webhooks/server/service";
 import { createCipher } from "@/lib/crypto/encryption";
 import { resetDatabase, testDatabase } from "./helpers";
 
@@ -38,12 +37,14 @@ async function deliver(webhookId: string, msAgo: number, status: Status, extra: 
 let hookA = "";
 let hookB = "";
 let teamHook = "";
+let orgHook = "";
+const ADMIN: TeamActor = { id: "u1", role: "admin" };
 
 beforeEach(async () => {
   await resetDatabase(db);
   await db.execute(sql`TRUNCATE "event_type", "webhook" CASCADE`);
   await db.insert(user).values([
-    { id: "u1", name: "Ada", email: "ada@example.com", username: "ada", emailVerified: true, timeZone: "UTC" },
+    { id: "u1", name: "Ada", email: "ada@example.com", username: "ada", emailVerified: true, timeZone: "UTC", role: "admin" },
     { id: "u2", name: "Bob", email: "bob@example.com", username: "bob", emailVerified: true, timeZone: "UTC" },
   ]);
   await db.insert(eventType).values({ id: "et1", ownerUserId: "u1", title: "Product demo", slug: "demo", durationMinutes: 30 });
@@ -54,7 +55,9 @@ beforeEach(async () => {
   ]);
   hookA = (await createWebhook(db, cipher, "u1", { url: "https://hooks.example.com/oc", eventTypeId: null, triggers: ["BOOKING_CREATED"] })).id;
   hookB = (await createWebhook(db, cipher, "u1", { url: "https://crm.acme.dev/intake", eventTypeId: "et1", triggers: ["BOOKING_CREATED", "FORM_SUBMITTED"] })).id;
-  teamHook = (await createTeamWebhook(db, cipher, "u1", "t1", { url: "https://team.example.com/h", triggers: ["BOOKING_CREATED"] })).id;
+  teamHook = (await adminCreateWebhook(db, cipher, ADMIN, { url: "https://team.example.com/h", triggers: ["BOOKING_CREATED"], scope: { kind: "team", teamId: "t1" } })).id;
+  // Made by u1 but organization-wide, so never in u1's own list.
+  orgHook = (await adminCreateWebhook(db, cipher, ADMIN, { url: "https://org.example.com/h", triggers: ["BOOKING_CREATED"], scope: { kind: "organization" } })).id;
 });
 
 describe("personalWebhookOverview (webhooks page)", () => {
@@ -111,16 +114,58 @@ describe("personalWebhookOverview (webhooks page)", () => {
   });
 });
 
-describe("teamWebhookOverview", () => {
-  it("shows a team's webhooks and deliveries to its admins only", async () => {
+describe("teamWebhookOverview (old team page)", () => {
+  it("shows a team's webhooks and deliveries to server admins only", async () => {
     await deliver(teamHook, MIN, "failed");
     await deliver(hookA, MIN, "success"); // personal: not in the team scope
     const overview = await teamWebhookOverview(db, "u1", "t1", NOW);
     expect(overview.webhooks.map((w) => w.id)).toEqual([teamHook]);
     expect(overview.recent.map((d) => d.webhookId)).toEqual([teamHook]);
     expect(overview.week).toEqual({ success: 0, failed: 1 });
-    await expect(teamWebhookOverview(db, "u2", "t1", NOW)).rejects.toBeInstanceOf(TeamError);
-    await expect(teamWebhookOverview(db, "stranger", "t1", NOW)).rejects.toBeInstanceOf(TeamError);
+    // u2 is in the team, "stranger" has no account: both see nothing.
+    for (const userId of ["u2", "stranger"]) {
+      expect(await teamWebhookOverview(db, userId, "t1", NOW)).toEqual({ webhooks: [], latestByWebhook: {}, recent: [], week: { success: 0, failed: 0 } });
+    }
+  });
+});
+
+describe("adminWebhookOverview (Integrations > Webhooks)", () => {
+  it("lists every webhook with its scope and names", async () => {
+    const { webhooks } = await adminWebhookOverview(db, ADMIN, null, NOW);
+    expect(webhooks.map((w) => [w.id, w.scope])).toEqual([
+      [hookA, { kind: "person", userId: "u1", name: "Ada" }],
+      [hookB, { kind: "eventType", eventTypeId: "et1", title: "Product demo", teamId: null }],
+      [teamHook, { kind: "team", teamId: "t1", teamName: "Acme" }],
+      [orgHook, { kind: "organization" }],
+    ]);
+  });
+
+  it("filters the rows, the recent deliveries and the week by scope", async () => {
+    await deliver(teamHook, MIN, "failed");
+    await deliver(orgHook, 2 * MIN, "success");
+    await deliver(hookA, 3 * MIN, "success");
+    const ids = async (filter: Parameters<typeof adminWebhookOverview>[2]) => (await adminWebhookOverview(db, ADMIN, filter, NOW)).webhooks.map((w) => w.id);
+    expect(await ids({ kind: "team" })).toEqual([teamHook]);
+    expect(await ids({ kind: "team", id: "t1" })).toEqual([teamHook]);
+    expect(await ids({ kind: "team", id: "t2" })).toEqual([]);
+    expect(await ids({ kind: "organization" })).toEqual([orgHook]);
+    expect(await ids({ kind: "person" })).toEqual([hookA]);
+    expect(await ids({ kind: "person", id: "u2" })).toEqual([]);
+    expect(await ids({ kind: "eventType" })).toEqual([hookB]);
+    expect(await ids({ kind: "eventType", id: "et1" })).toEqual([hookB]);
+    const team = await adminWebhookOverview(db, ADMIN, { kind: "team", id: "t1" }, NOW);
+    expect(team.recent.map((d) => d.webhookId)).toEqual([teamHook]);
+    expect(team.week).toEqual({ success: 0, failed: 1 });
+    expect(Object.keys(team.latestByWebhook)).toEqual([teamHook]);
+    const all = await adminWebhookOverview(db, ADMIN, null, NOW);
+    expect(all.recent.map((d) => d.webhookId)).toEqual([teamHook, orgHook, hookA]);
+    expect(all.week).toEqual({ success: 2, failed: 1 });
+  });
+
+  it("is refused to members and to an admin acting through an app", async () => {
+    for (const actor of [{ id: "u2", role: "user" }, { ...ADMIN, viaApp: true }] as TeamActor[]) {
+      await expect(adminWebhookOverview(db, actor, null, NOW)).rejects.toMatchObject({ name: "WebhookError", code: "FORBIDDEN" });
+    }
   });
 });
 

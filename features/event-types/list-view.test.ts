@@ -9,8 +9,12 @@ import {
   filterRows,
   initials,
   locationLabel,
+  ownerTeams,
   rowBadges,
   statusOf,
+  teamAccess,
+  teamStatus,
+  visibleTeamTypes,
   weekSummary,
 } from "./list-view";
 
@@ -88,6 +92,16 @@ describe("event types list helpers", () => {
     expect(say(badges[3]!.label, "de")).toBe("4 Plätze");
   });
 
+  it("marks a member's copy of a team's managed event type", () => {
+    expect(rowBadges({ ...base, parentId: null })).toEqual([]);
+    const badges = rowBadges({ ...base, hidden: true, parentId: "tpl" });
+    expect(badges.map((b) => [b.id, say(b.label), b.tone])).toEqual([
+      ["hidden", "Hidden", "outline"],
+      ["managed", "Managed by team", "muted"],
+    ]);
+    expect(say(badges[1]!.label, "de")).toBe("Vom Team verwaltet");
+  });
+
   it("describes the week figure per status", () => {
     const week = (status: Parameters<typeof weekSummary>[0], count: number) => {
       const w = weekSummary(status, count);
@@ -128,5 +142,49 @@ describe("event types list helpers", () => {
     expect(initials("ada")).toBe("A");
     expect(initials("Mary Jane Watson")).toBe("MW");
     expect(initials("  ")).toBe("?");
+  });
+
+  const teamType = (id: string, over: Partial<{ teamId: string; teamName: string; canEdit: boolean; schedulingType: "collective" | "round_robin" | "managed"; enabled: boolean }> = {}) => ({
+    id,
+    teamId: "t1",
+    teamName: "Sales",
+    canEdit: false,
+    schedulingType: "round_robin" as const,
+    enabled: true,
+    ...over,
+  });
+
+  it("gives managers the controls and hosts a read-only row", () => {
+    expect(teamAccess(teamType("a", { canEdit: true }))).toBe("manage");
+    expect(teamAccess(teamType("a"))).toBe("read");
+  });
+
+  it("files a team's event type as active or off", () => {
+    expect(teamStatus(teamType("a"))).toBe("active");
+    expect(teamStatus(teamType("a", { enabled: false }))).toBe("off");
+  });
+
+  it("leaves out managed templates a host does not run: their own copy stands for them", () => {
+    const items = [
+      teamType("rr"),
+      teamType("tpl", { schedulingType: "managed" }),
+      teamType("tpl-run", { schedulingType: "managed", canEdit: true, teamId: "t2", teamName: "Support" }),
+      teamType("col", { schedulingType: "collective", enabled: false }),
+    ];
+    expect(visibleTeamTypes(items).map((i) => i.id)).toEqual(["rr", "tpl-run", "col"]);
+    expect(visibleTeamTypes([])).toEqual([]);
+  });
+
+  it("offers each team with a listed event type once, in list order", () => {
+    const items = [
+      teamType("a", { teamId: "t2", teamName: "Marketing" }),
+      teamType("b", { teamId: "t2", teamName: "Marketing" }),
+      teamType("c", { teamId: "t1", teamName: "Sales" }),
+    ];
+    expect(ownerTeams(items)).toEqual([
+      ["t2", "Marketing"],
+      ["t1", "Sales"],
+    ]);
+    expect(ownerTeams([])).toEqual([]);
   });
 });
