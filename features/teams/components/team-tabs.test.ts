@@ -1,0 +1,154 @@
+import { NextIntlClientProvider } from "next-intl";
+import { type ComponentProps, createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import deTeams from "@/messages/de/teams.json";
+import deUi from "@/messages/de/ui.json";
+import enTeams from "@/messages/en/teams.json";
+import enUi from "@/messages/en/ui.json";
+import { idle } from "@/lib/actions";
+import { TeamSettings } from "./team-settings";
+import {
+  settingsSections,
+  showsJoinLine,
+  TAB_ICONS,
+  TAB_KEYS,
+  tabActions,
+  tabFrom,
+  TEAM_TABS,
+  teamCrumbs,
+  teamTabHref,
+  teamTabs,
+  teamWebhooksHref,
+  type TeamViewer,
+} from "./team-tabs";
+
+const admin: TeamViewer = { admin: true, manager: false, inTeam: false };
+const adminInTeam: TeamViewer = { admin: true, manager: false, inTeam: true };
+const manager: TeamViewer = { admin: false, manager: true, inTeam: true };
+const member: TeamViewer = { admin: false, manager: false, inTeam: true };
+
+const EIGHT = ["event-types", "members", "availability", "schedules", "routing-forms", "workflows", "attributes", "settings"];
+
+describe("the team page's tabs", () => {
+  it("gives an admin and a manager the same eight tabs, Event types first", () => {
+    expect(teamTabs(admin)).toEqual(EIGHT);
+    expect(teamTabs(adminInTeam)).toEqual(EIGHT);
+    expect(teamTabs(manager)).toEqual(EIGHT);
+  });
+
+  it("gives nobody else a tab (the page itself is a 404 for them)", () => {
+    expect(teamTabs(member)).toEqual([]);
+  });
+
+  it("names and draws every tab, each with its own glyph", () => {
+    for (const tab of TEAM_TABS) {
+      expect(enTeams.page.tabs[TAB_KEYS[tab]]).toBeTruthy();
+      expect(deTeams.page.tabs[TAB_KEYS[tab]]).toBeTruthy();
+    }
+    expect(new Set(TEAM_TABS.map((tab) => TAB_ICONS[tab])).size).toBe(TEAM_TABS.length);
+  });
+
+  it("reads the tab from the address, Event types when none or an unknown one is named", () => {
+    expect(tabFrom(undefined)).toBe("event-types");
+    expect(tabFrom("webhooks")).toBe("event-types");
+    expect(tabFrom("settings")).toBe("settings");
+    expect(teamTabHref("t1", "event-types")).toBe("/teams/t1");
+    expect(teamTabHref("t1", "routing-forms")).toBe("/teams/t1?tab=routing-forms");
+  });
+});
+
+describe("the top bar", () => {
+  it("gives an admin Add member and Invite on Members, and a manager neither", () => {
+    expect(tabActions(admin, "members")).toEqual(["add-member", "invite"]);
+    for (const tab of TEAM_TABS) {
+      expect(tabActions(manager, tab)).not.toContain("add-member");
+      expect(tabActions(manager, tab)).not.toContain("invite");
+    }
+  });
+
+  it("gives both the actions that run how the team works", () => {
+    for (const viewer of [admin, manager]) {
+      expect(tabActions(viewer, "event-types")).toEqual(["new-event-type"]);
+      expect(tabActions(viewer, "schedules")).toEqual(["new-schedule"]);
+      expect(tabActions(viewer, "routing-forms")).toEqual(["new-form"]);
+      expect(tabActions(viewer, "workflows")).toEqual(["new-workflow"]);
+      expect(tabActions(viewer, "attributes")).toEqual(["attributes-menu"]);
+      expect(tabActions(viewer, "availability")).toEqual([]);
+      expect(tabActions(viewer, "settings")).toEqual([]);
+    }
+  });
+
+  it("shows the path Administration / Teams to an admin and Teams to a manager", () => {
+    expect(teamCrumbs(admin)).toEqual([{ key: "administration" }, { key: "teams", href: "/admin/teams" }]);
+    expect(teamCrumbs(manager)).toEqual([{ key: "teams" }]);
+  });
+
+  it("offers Add me to an admin who is not in the team, and to nobody else", () => {
+    expect(showsJoinLine(admin)).toBe(true);
+    expect(showsJoinLine(adminInTeam)).toBe(false);
+    expect(showsJoinLine(manager)).toBe(false);
+  });
+});
+
+describe("the Settings tab", () => {
+  it("gives an admin every section, Danger zone last", () => {
+    expect(settingsSections(admin)).toEqual(["name-url", "logo-colour", "private", "limits", "webhooks", "danger"]);
+  });
+
+  it("gives a manager the limits only", () => {
+    expect(settingsSections(manager)).toEqual(["limits"]);
+  });
+
+  it("links an admin to the team's webhooks under Administration > Integrations", () => {
+    expect(teamWebhooksHref("t1")).toBe("/admin/integrations?tab=webhooks&scope=team:t1");
+  });
+
+  const render = (viewer: TeamViewer, locale: "en" | "de" = "en") => {
+    const action = async () => idle;
+    const node: ReactNode = createElement(TeamSettings, {
+      viewer,
+      teamId: "t1",
+      identity: { name: "Acme", slug: "acme", logoUrl: "", brandColor: "", isPrivate: false },
+      limits: { bookingLimits: { day: 3 }, durationLimits: {} },
+      update: viewer.admin ? action : undefined,
+      saveLimits: action,
+      remove: viewer.admin ? action : undefined,
+      appUrl: "https://cal.example.com",
+    });
+    return renderToStaticMarkup(
+      createElement(
+        NextIntlClientProvider,
+        // The children come as the third argument.
+        { locale, messages: { teams: locale === "en" ? enTeams : deTeams, ui: locale === "en" ? enUi : deUi } } as ComponentProps<typeof NextIntlClientProvider>,
+        node,
+      ),
+    );
+  };
+
+  it("draws an admin's identity fields, limits, webhooks link and Delete, in that order", () => {
+    const html = render(admin);
+    const order = ["Name and URL", "Logo and color", "Private team", "Bookings per host", "Webhooks for this team", "Danger zone", "Delete team"];
+    const at = order.map((text) => html.indexOf(text));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(html).toContain('href="/admin/integrations?tab=webhooks&amp;scope=team:t1"');
+    expect(html).toContain('id="name"');
+    expect(html).toContain('id="slug"');
+  });
+
+  it("draws a manager's limits and nothing of what the team is", () => {
+    const html = render(manager);
+    expect(html).toContain("Bookings per host");
+    expect(html).toContain('value="3"');
+    for (const absent of ['id="name"', 'id="slug"', 'id="logoUrl"', 'id="brandColor"', 'id="isPrivate"', "Webhooks", "Danger zone", "Delete team"]) {
+      expect(html).not.toContain(absent);
+    }
+  });
+
+  it("speaks German", () => {
+    const html = render(admin, "de");
+    expect(html).toContain("Name und URL");
+    expect(html).toContain("Webhooks für dieses Team");
+  });
+});

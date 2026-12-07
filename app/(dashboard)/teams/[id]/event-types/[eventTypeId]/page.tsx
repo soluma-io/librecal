@@ -80,7 +80,7 @@ export default async function TeamEventTypePage({ params, searchParams }: PagePr
         <PageHeader
           className="-mb-4"
           icon="teams"
-          title={t("index.title")}
+          title={t("page.crumbs.teams")}
           crumbs={[{ label: team.name, href: `/teams/${id}` }, { label: et.title }]}
           status={<UnsavedStatus />}
           actions={
