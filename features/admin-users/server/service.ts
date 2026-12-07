@@ -1,6 +1,8 @@
 import { and, count, desc, eq, gte, ilike, isNotNull, isNull, max, or, type SQL } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
 import { membership, session, team, user } from "@/db/schema";
+import { type AuditInput, recordAudit } from "@/features/audit/server/record";
+import { type AuditSource, sourceFields } from "@/features/audit/server/source";
 import { ADMIN_ROLE_LOCK } from "@/lib/auth/admin";
 import { type AdminActionDecision, type AdminUserAction, checkAdminAction, type UserRole } from "@/lib/auth/policy";
 
@@ -129,20 +131,31 @@ export async function countWithoutTwoFactor(db: Database): Promise<number> {
 
 export type AdminActionResult = AdminActionDecision | { allowed: false; reason: "NOT_FOUND" };
 
+type GuardedTarget = { id: string; email: string; role: UserRole; disabledAt: Date | null };
+
+/** What the audit log says about an allowed action on the target (ADM-010). */
+type AuditOf = (target: GuardedTarget) => Pick<AuditInput, "action" | "data">;
+
 /**
- * Checks an admin action under the admin-role lock and, when allowed, applies `apply` in the same
- * transaction, so two admins can't concurrently remove each other and leave the instance with none.
+ * Checks an admin action under the admin-role lock and, when allowed, applies `apply` and records
+ * it in the audit log in the same transaction, so two admins can't concurrently remove each other
+ * and leave the instance with none, and no change commits without its record.
  */
 async function guarded(
   db: Database,
   actorId: string,
+  source: AuditSource,
   targetId: string,
   action: AdminUserAction,
   apply: (tx: Tx) => Promise<unknown>,
+  auditOf: AuditOf | null,
 ): Promise<AdminActionResult> {
   return db.transaction(async (tx) => {
     await tx.execute(ADMIN_ROLE_LOCK);
-    const [target] = await tx.select({ id: user.id, role: user.role, disabledAt: user.disabledAt }).from(user).where(eq(user.id, targetId));
+    const [target] = await tx
+      .select({ id: user.id, email: user.email, role: user.role, disabledAt: user.disabledAt })
+      .from(user)
+      .where(eq(user.id, targetId));
     if (!target) return { allowed: false, reason: "NOT_FOUND" } as const;
     const [{ activeAdminCount }] = await tx
       .select({ activeAdminCount: count() })
@@ -154,7 +167,9 @@ async function guarded(
       action,
       activeAdminCount,
     });
-    if (decision.allowed) await apply(tx);
+    if (!decision.allowed) return decision;
+    await apply(tx);
+    if (auditOf) await recordAudit(tx, { ...auditOf(target), ...sourceFields(source), target: { type: "user", id: target.id, label: target.email } });
     return decision;
   });
 }
@@ -162,27 +177,38 @@ async function guarded(
 // Sessions are dropped whenever access changes, so the new role or status applies at once.
 const dropSessions = (tx: Tx, userId: string) => tx.delete(session).where(eq(session.userId, userId));
 
-export function setUserRole(db: Database, actorId: string, targetId: string, role: UserRole): Promise<AdminActionResult> {
-  return guarded(db, actorId, targetId, role === "admin" ? "promote" : "demote", async (tx) => {
+/** The audit source of an admin action: the action's own, else the bare admin id. */
+const sourceOf = (actorId: string, source?: AuditSource): AuditSource => source ?? { actor: { id: actorId } };
+
+export function setUserRole(db: Database, actorId: string, targetId: string, role: UserRole, source?: AuditSource): Promise<AdminActionResult> {
+  return guarded(db, actorId, sourceOf(actorId, source), targetId, role === "admin" ? "promote" : "demote", async (tx) => {
     await tx.update(user).set({ role }).where(eq(user.id, targetId));
     await dropSessions(tx, targetId);
-  });
+  }, (target) => ({ action: "user.role_changed", data: { from: target.role, to: role } }));
 }
 
-export function setUserDisabled(db: Database, actorId: string, targetId: string, disabled: boolean, now = new Date()): Promise<AdminActionResult> {
-  return guarded(db, actorId, targetId, disabled ? "disable" : "enable", async (tx) => {
+export function setUserDisabled(
+  db: Database,
+  actorId: string,
+  targetId: string,
+  disabled: boolean,
+  now = new Date(),
+  source?: AuditSource,
+): Promise<AdminActionResult> {
+  return guarded(db, actorId, sourceOf(actorId, source), targetId, disabled ? "disable" : "enable", async (tx) => {
     await tx.update(user).set({ disabledAt: disabled ? now : null }).where(eq(user.id, targetId));
     if (disabled) await dropSessions(tx, targetId);
-  });
+  }, () => ({ action: disabled ? "user.disabled" : "user.enabled" }));
 }
 
 /**
  * First step of deleting someone else's account: under the lock, takes away admin rights and
- * access, so the account no longer counts as an admin while the (slower) deletion runs.
+ * access, so the account no longer counts as an admin while the (slower) deletion runs. The
+ * deletion is recorded once it has happened (`user.deleted`, see the action).
  */
-export function prepareUserDeletion(db: Database, actorId: string, targetId: string, now = new Date()): Promise<AdminActionResult> {
-  return guarded(db, actorId, targetId, "delete", async (tx) => {
+export function prepareUserDeletion(db: Database, actorId: string, targetId: string, now = new Date(), source?: AuditSource): Promise<AdminActionResult> {
+  return guarded(db, actorId, sourceOf(actorId, source), targetId, "delete", async (tx) => {
     await tx.update(user).set({ role: "user", disabledAt: now }).where(eq(user.id, targetId));
     await dropSessions(tx, targetId);
-  });
+  }, null);
 }

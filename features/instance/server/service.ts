@@ -1,11 +1,14 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
-import type { Database } from "@/db/client";
+import type { Database, DbOrTx } from "@/db/client";
 import { instanceAsset, instanceSettings } from "@/db/schema";
+import { recordAudit } from "@/features/audit/server/record";
+import { type AuditSource, sourceFields } from "@/features/audit/server/source";
 import type { SignupMode } from "@/lib/auth/policy";
 import { matchLocale } from "@/lib/i18n/resolve";
 import { TtlCache } from "@/lib/ttl-cache";
 import type { ImageMime } from "../assets";
+import { changedSettingKeys } from "../changes";
 import { type AssetKind, DEFAULT_SETTINGS, type Radius, type ResolvedSettings, type ThemeChoice } from "../defaults";
 import type { BrandingInput, EmailInput, PlatformInput, SecurityInput, ThemeInput } from "../schemas";
 
@@ -61,27 +64,61 @@ export function invalidateInstanceSettings(): void {
   cache.clear();
 }
 
-/** Upserts the single settings row; only the given fields change. */
-export async function updateInstanceSettings(db: Database, patch: SettingsPatch, actorId: string): Promise<void> {
+/** Who changed the settings and from where, and which part of Administration they saved (ADM-010). */
+export type SettingsAudit = { section: string; source?: AuditSource };
+
+const settingsSource = (actorId: string | null, audit?: SettingsAudit): AuditSource => audit?.source ?? { actor: actorId ? { id: actorId } : null };
+
+/**
+ * Upserts the single settings row; only the given fields change. The audit log records which
+ * keys changed (never their values), in the same transaction; a save that changed nothing records nothing.
+ */
+export async function updateInstanceSettings(db: Database, patch: SettingsPatch, actorId: string, audit?: SettingsAudit): Promise<void> {
   const values = { ...patch, updatedAt: new Date(), updatedBy: actorId };
-  await db
-    .insert(instanceSettings)
-    .values({ id: 1, ...values })
-    .onConflictDoUpdate({ target: instanceSettings.id, set: values });
+  await db.transaction(async (tx) => {
+    const [stored] = await tx.select().from(instanceSettings).where(eq(instanceSettings.id, 1)).for("update");
+    await tx
+      .insert(instanceSettings)
+      .values({ id: 1, ...values })
+      .onConflictDoUpdate({ target: instanceSettings.id, set: values });
+    const keys = changedSettingKeys(stored, patch);
+    if (keys.length) {
+      await recordAudit(tx, {
+        action: "instance.settings_changed",
+        ...sourceFields(settingsSource(actorId, audit)),
+        target: { type: "instance", id: "settings" },
+        data: { section: audit?.section ?? "settings", keys },
+      });
+    }
+  });
   invalidateInstanceSettings();
 }
 
-export async function putAsset(db: Database, kind: AssetKind, bytes: Uint8Array, mimeType: ImageMime): Promise<string> {
+const recordAssetChange = (db: DbOrTx, kind: AssetKind, source?: AuditSource) =>
+  recordAudit(db, {
+    action: "instance.settings_changed",
+    ...sourceFields(source),
+    target: { type: "instance", id: "settings" },
+    data: { section: "assets", keys: [kind] },
+  });
+
+export async function putAsset(db: Database, kind: AssetKind, bytes: Uint8Array, mimeType: ImageMime, source?: AuditSource): Promise<string> {
   const buffer = Buffer.from(bytes);
   const sha256 = createHash("sha256").update(buffer).digest("hex");
   const values = { bytes: buffer, mimeType, sha256, sizeBytes: buffer.byteLength, updatedAt: new Date() };
-  await db.insert(instanceAsset).values({ kind, ...values }).onConflictDoUpdate({ target: instanceAsset.kind, set: values });
+  await db.transaction(async (tx) => {
+    await tx.insert(instanceAsset).values({ kind, ...values }).onConflictDoUpdate({ target: instanceAsset.kind, set: values });
+    await recordAssetChange(tx, kind, source);
+  });
   invalidateInstanceSettings();
   return sha256;
 }
 
-export async function deleteAsset(db: Database, kind: AssetKind): Promise<void> {
-  await db.delete(instanceAsset).where(eq(instanceAsset.kind, kind));
+export async function deleteAsset(db: Database, kind: AssetKind, source?: AuditSource): Promise<void> {
+  await db.transaction(async (tx) => {
+    const deleted = await tx.delete(instanceAsset).where(eq(instanceAsset.kind, kind)).returning({ kind: instanceAsset.kind });
+    if (deleted.length) await recordAssetChange(tx, kind, source);
+  });
   invalidateInstanceSettings();
 }
 

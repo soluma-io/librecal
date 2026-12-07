@@ -1,6 +1,8 @@
 import { and, desc, eq, isNull, lt, max } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { app, appRequest, appUsage, user } from "@/db/schema";
+import { recordAudit } from "@/features/audit/server/record";
+import { type AuditSource, sourceFields } from "@/features/audit/server/source";
 import type { ActionState } from "@/lib/actions";
 import { type ApiScope, generateAppSecret, normalizeScopes } from "@/lib/api/keys";
 import { newId } from "@/lib/ids";
@@ -31,37 +33,51 @@ export type InstalledApp = {
   lastUsedAt: Date | null;
 };
 
+/** The audit source of an app change: the action's own, else the bare admin id (or the system). */
+const appSource = (createdBy: string | null, source?: AuditSource): AuditSource => source ?? { actor: createdBy ? { id: createdBy } : null };
+
 export async function installApp(
   db: Database,
-  input: { name: string; scopes: readonly string[]; createdBy: string | null; now: number },
+  input: { name: string; scopes: readonly string[]; createdBy: string | null; now: number; source?: AuditSource },
 ): Promise<{ app: InstalledApp; secret: string }> {
   const id = newId();
   const made = generateAppSecret(id);
   const scopes = normalizeScopes(input.scopes);
   const createdAt = new Date(input.now);
-  await db.insert(app).values({ id, name: input.name, secretHash: made.hash, scopes, createdBy: input.createdBy, createdAt });
+  await db.transaction(async (tx) => {
+    await tx.insert(app).values({ id, name: input.name, secretHash: made.hash, scopes, createdBy: input.createdBy, createdAt });
+    // ADM-010: the scopes, never the secret.
+    await recordAudit(tx, { action: "app.created", ...sourceFields(appSource(input.createdBy, input.source)), target: { type: "app", id, label: input.name }, data: { scopes } });
+  });
   return { app: { id, name: input.name, scopes, createdAt, rotatedAt: null, revokedAt: null, lastUsedAt: null }, secret: made.token };
 }
 
 /** A new secret for an installed app; the old one stops at once. Null when the app is unknown or revoked. */
-export async function rotateAppSecret(db: Database, appId: string, now: number): Promise<string | null> {
+export async function rotateAppSecret(db: Database, appId: string, now: number, source?: AuditSource): Promise<string | null> {
   const made = generateAppSecret(appId);
-  const rows = await db
-    .update(app)
-    .set({ secretHash: made.hash, rotatedAt: new Date(now) })
-    .where(and(eq(app.id, appId), isNull(app.revokedAt)))
-    .returning({ id: app.id });
-  return rows.length === 1 ? made.token : null;
+  const rotated = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(app)
+      .set({ secretHash: made.hash, rotatedAt: new Date(now) })
+      .where(and(eq(app.id, appId), isNull(app.revokedAt)))
+      .returning({ id: app.id, name: app.name });
+    if (row) await recordAudit(tx, { action: "app.rotated", ...sourceFields(appSource(null, source)), target: { type: "app", id: row.id, label: row.name } });
+    return Boolean(row);
+  });
+  return rotated ? made.token : null;
 }
 
 /** Stops the app for good. False when it is unknown or was revoked already. */
-export async function revokeApp(db: Database, appId: string, now: number): Promise<boolean> {
-  const rows = await db
-    .update(app)
-    .set({ revokedAt: new Date(now) })
-    .where(and(eq(app.id, appId), isNull(app.revokedAt)))
-    .returning({ id: app.id });
-  return rows.length === 1;
+export async function revokeApp(db: Database, appId: string, now: number, source?: AuditSource): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(app)
+      .set({ revokedAt: new Date(now) })
+      .where(and(eq(app.id, appId), isNull(app.revokedAt)))
+      .returning({ id: app.id, name: app.name });
+    if (row) await recordAudit(tx, { action: "app.revoked", ...sourceFields(appSource(null, source)), target: { type: "app", id: row.id, label: row.name } });
+    return Boolean(row);
+  });
 }
 
 const lastUsed = max(appUsage.lastUsedAt);
