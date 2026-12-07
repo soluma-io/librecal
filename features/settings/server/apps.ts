@@ -1,7 +1,22 @@
-import { and, eq, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm";
+import { and, arrayOverlaps, eq, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { eventType, eventTypeHost, membership, team, webhook } from "@/db/schema";
 import { type AppForPerson, listAppsForPerson } from "@/features/apps/server/service";
+import type { WebhookTrigger } from "@/features/webhooks/payload";
+
+/** Every trigger a booking's delivery can carry; a webhook with none of them receives no booking. */
+export const BOOKING_TRIGGERS = [
+  "BOOKING_CREATED",
+  "BOOKING_REQUESTED",
+  "BOOKING_CANCELLED",
+  "BOOKING_RESCHEDULED",
+  "BOOKING_REJECTED",
+  "BOOKING_REASSIGNED",
+  "BOOKING_NO_SHOW_UPDATED",
+  "MEETING_ENDED",
+  "MEETING_STARTED",
+  "LOCATION_UPDATED",
+] as const satisfies readonly WebhookTrigger[];
 
 /**
  * What Settings > Apps shows a person, read only: the apps an admin installed that may act for
@@ -46,10 +61,11 @@ export function sortReaching(rows: ReachingWebhook[]): ReachingWebhook[] {
 }
 
 /**
- * The active webhooks whose scope covers a person's bookings: organization-wide ones, person-scope
- * ones for them, team-scope ones for a team they are in, and event-type ones on an event type they
- * own (a managed copy is covered by its team template's too) or host, including a team type that
- * makes every team member a host.
+ * The active webhooks with a booking trigger whose scope covers a person's bookings, as delivery
+ * picks them: organization-wide ones, person-scope ones for them, event-type ones on an event type
+ * they own (a managed copy is covered by its team template's too) or host (a team type that makes
+ * every team member a host included), and team-scope ones for a team whose event type they host or
+ * whose template they hold a copy of. Being in a team alone sends none of their bookings to it.
  */
 export async function webhooksReachingPerson(db: Database, userId: string): Promise<ReachingWebhook[]> {
   const teamIds = (await db.select({ teamId: membership.teamId }).from(membership).where(eq(membership.userId, userId))).map((r) => r.teamId);
@@ -70,9 +86,18 @@ export async function webhooksReachingPerson(db: Database, userId: string): Prom
     ...new Set([...owned.flatMap((e) => (e.parentId ? [e.id, e.parentId] : [e.id])), ...hosted.map((e) => e.id), ...allMembers.map((e) => e.id)]),
   ];
 
+  const reachedTeamIds = eventTypeIds.length
+    ? (
+        await db
+          .selectDistinct({ teamId: eventType.teamId })
+          .from(eventType)
+          .where(and(inArray(eventType.id, eventTypeIds), isNotNull(eventType.teamId)))
+      ).flatMap((r) => (r.teamId ? [r.teamId] : []))
+    : [];
+
   const personScope = and(eq(webhook.instanceWide, false), isNull(webhook.teamId), isNull(webhook.eventTypeId), eq(webhook.ownerUserId, userId));
   const covers: SQL[] = [eq(webhook.instanceWide, true), personScope!];
-  if (teamIds.length) covers.push(inArray(webhook.teamId, teamIds));
+  if (reachedTeamIds.length) covers.push(inArray(webhook.teamId, reachedTeamIds));
   if (eventTypeIds.length) covers.push(and(isNotNull(webhook.eventTypeId), inArray(webhook.eventTypeId, eventTypeIds))!);
 
   const rows = await db
@@ -86,7 +111,7 @@ export async function webhooksReachingPerson(db: Database, userId: string): Prom
     .from(webhook)
     .leftJoin(team, eq(team.id, webhook.teamId))
     .leftJoin(eventType, eq(eventType.id, webhook.eventTypeId))
-    .where(and(eq(webhook.active, true), or(...covers)));
+    .where(and(eq(webhook.active, true), arrayOverlaps(webhook.triggers, [...BOOKING_TRIGGERS]), or(...covers)));
 
   return sortReaching(
     rows.map((r) => ({

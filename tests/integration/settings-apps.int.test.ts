@@ -27,7 +27,7 @@ async function addEventType(id: string, ownerUserId: string, extra: Partial<type
 }
 
 async function addWebhook(id: string, url: string, scope: Partial<typeof webhook.$inferInsert>, active = true) {
-  await db.insert(webhook).values({ id, ownerUserId: "ada", url, encryptedSecret: "sealed-secret", triggers: ["BOOKING_CREATED"], active, ...scope });
+  await db.insert(webhook).values({ id, ownerUserId: "ada", url, encryptedSecret: "sealed-secret", triggers: ["FORM_SUBMITTED", "BOOKING_CREATED"], active, ...scope });
 }
 
 beforeAll(async () => {
@@ -36,6 +36,9 @@ beforeAll(async () => {
   await db.update(user).set({ role: "admin" }).where(eq(user.id, "ada"));
   await db.insert(team).values({ id: "other", name: "Other", slug: "other" });
   await db.insert(membership).values({ teamId: "other", userId: "eve", role: "member" });
+  // cy is in "Solo" but hosts nothing there: none of cy's bookings reach its webhooks.
+  await db.insert(team).values({ id: "solo", name: "Solo", slug: "solo" });
+  await db.insert(membership).values({ teamId: "solo", userId: "cy", role: "member" });
 
   await addEventType("cy-intro", "cy");
   await addEventType("acme-sales", "ada", { teamId, title: "Sales", schedulingType: "round_robin" });
@@ -57,6 +60,8 @@ beforeAll(async () => {
   await addWebhook("template", "https://onboarding.example.com/x", { eventTypeId: "acme-template" });
   // What does not.
   await addWebhook("org-paused", "https://paused.example.org/x", { instanceWide: true }, false);
+  await addWebhook("org-forms", "https://forms.example.org/x", { instanceWide: true, triggers: ["FORM_SUBMITTED"] });
+  await addWebhook("solo", "https://solo.example.com/x", { teamId: "solo" });
   await addWebhook("dee-own", "https://dee.example.com/x", { ownerUserId: "dee" });
   await addWebhook("other", "https://other.example.com/x", { teamId: "other" });
   await addWebhook("support", "https://support.example.com/x", { eventTypeId: "acme-support" });
@@ -109,7 +114,8 @@ describe("a member's Settings > Apps", () => {
 
   it("shows another person only what covers theirs", async () => {
     expect((await webhooksReachingPerson(db, "dee")).map((w) => w.id)).toEqual(["org", "dee-own", "acme", "all", "support"]);
-    expect((await webhooksReachingPerson(db, "eve")).map((w) => w.id)).toEqual(["org", "other", "eve-chat"]);
+    // eve is in "Other" but her only event type is personal: none of her bookings reach Other's webhook.
+    expect((await webhooksReachingPerson(db, "eve")).map((w) => w.id)).toEqual(["org", "eve-chat"]);
   });
 });
 

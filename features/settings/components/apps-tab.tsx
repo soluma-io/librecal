@@ -1,14 +1,24 @@
 import { getLocale, getTranslations } from "next-intl/server";
-import { ConfigCell, ConfigTable, ConfigTableRow } from "@/components/config-list";
+import type { ReactNode } from "react";
+import { ConfigCell, ConfigTable } from "@/components/config-list";
 import { ConfigSection } from "@/components/config-page";
 import { getDb } from "@/db/client";
+import { cn } from "@/lib/cn";
 import { type ReachScope, settingsApps } from "../server/apps";
 
-/** App, Scopes, Last used; a phone keeps App and Last used. */
-const APP_GRID = "grid-cols-[minmax(0,1fr)_120px_0px] medium:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_150px_0px]";
+/** App, Last used. */
+const APP_GRID = "grid-cols-[minmax(0,1fr)_120px] medium:grid-cols-[minmax(0,1fr)_170px]";
 /** Scope, the host it sends to. */
-const HOOK_GRID = "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_0px]";
-const WIDE = "max-medium:hidden";
+const HOOK_GRID = "grid-cols-[minmax(0,1fr)_minmax(0,1fr)]";
+
+/** A plain row of the list (rule 14's 32 high, 44 for a finger): it opens nothing, so it has no chevron cell. */
+function Row({ grid, children, ...rest }: { grid: string; children: ReactNode; "data-testid"?: string }) {
+  return (
+    <div role="row" className={cn("grid min-h-8 items-center gap-3 border-b border-border px-2 pointer-coarse:min-h-11", grid)} {...rest}>
+      {children}
+    </div>
+  );
+}
 
 /**
  * Settings > Apps, read only: the apps an admin installed that may act for the person (with when
@@ -31,44 +41,33 @@ export async function AppsTab({ userId, timeZone, hour12 }: { userId: string; ti
         <ConfigTable
           label={t("appsTable")}
           grid={APP_GRID}
-          columns={[
-            { label: t("appColumns.name") },
-            { label: t("appColumns.scopes"), className: WIDE },
-            { label: t("appColumns.lastUsed") },
-            { label: "" },
-          ]}
+          columns={[{ label: t("appColumns.name") }, { label: t("appColumns.lastUsed") }]}
           empty={apps.length ? undefined : t("appsEmpty")}
         >
-          {apps.map((app) => {
-            const scopes = app.scopes.join(", ");
-            return (
-              <ConfigTableRow key={app.id} grid={APP_GRID} data-testid="settings-app">
-                <ConfigCell title={app.name}>{app.name}</ConfigCell>
-                <ConfigCell title={scopes} className={`${WIDE} font-mono text-xs text-muted-foreground`}>
-                  {scopes}
-                </ConfigCell>
-                <ConfigCell className="tabular-nums text-muted-foreground">{app.lastUsedAt ? when.format(app.lastUsedAt) : t("never")}</ConfigCell>
-              </ConfigTableRow>
-            );
-          })}
+          {apps.map((app) => (
+            <Row key={app.id} grid={APP_GRID} data-testid="settings-app">
+              <ConfigCell title={app.name}>{app.name}</ConfigCell>
+              <ConfigCell className="tabular-nums text-muted-foreground">{app.lastUsedAt ? when.format(app.lastUsedAt) : t("never")}</ConfigCell>
+            </Row>
+          ))}
         </ConfigTable>
       </ConfigSection>
       <ConfigSection id="webhooks-heading" title={t("webhooksTitle")} description={t("webhooksDescription")}>
         <ConfigTable
           label={t("webhooksTable")}
           grid={HOOK_GRID}
-          columns={[{ label: t("webhookColumns.scope") }, { label: t("webhookColumns.host") }, { label: "" }]}
+          columns={[{ label: t("webhookColumns.scope") }, { label: t("webhookColumns.host") }]}
           empty={webhooks.length ? undefined : t("webhooksEmpty")}
         >
           {webhooks.map((hook) => {
             const scope = scopeText(hook.scope);
             return (
-              <ConfigTableRow key={hook.id} grid={HOOK_GRID} data-testid="settings-webhook">
+              <Row key={hook.id} grid={HOOK_GRID} data-testid="settings-webhook">
                 <ConfigCell title={scope}>{scope}</ConfigCell>
                 <ConfigCell title={hook.host} className="font-mono text-xs text-muted-foreground">
                   {hook.host}
                 </ConfigCell>
-              </ConfigTableRow>
+              </Row>
             );
           })}
         </ConfigTable>

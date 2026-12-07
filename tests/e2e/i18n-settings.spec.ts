@@ -119,14 +119,13 @@ test("an English host picks Deutsch in Settings and finds settings, calendars an
     await expect(page.getByRole("heading", { name: de("apps", "settings.appsTitle") })).toBeVisible();
     await expect(page.getByText(de("apps", "settings.appsDescription"))).toBeVisible();
     const app = page.getByRole("table", { name: de("apps", "settings.appsTable") }).getByRole("row").filter({ hasText: appName });
-    await expect(app).toContainText("profile:read, bookings:read");
     // Last used: a date and time, not "Nie".
     await expect(app).not.toContainText(de("apps", "settings.never"));
     const hook = page.getByRole("table", { name: de("apps", "settings.webhooksTable") }).getByRole("row").filter({ hasText: "hooks.example.org" });
     await expect(hook).toContainText(de("apps", "settings.scope.person"));
     await expect(page.getByRole("main")).not.toContainText("secret-path");
     await expect(page.getByText(de("apps", "settings.readOnly"))).toBeVisible();
-    await expectNoEnglish(page, [...namespaces, "apps"], [...fixtures, appName, "profile:read", "bookings:read", "hooks.example.org"]);
+    await expectNoEnglish(page, [...namespaces, "apps"], [...fixtures, appName, "hooks.example.org"]);
   } finally {
     await execSql("update app set revoked_at = now() where id = $1", [appId]);
     await execSql("delete from webhook where id = $1", [hookId]);

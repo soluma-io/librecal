@@ -1,12 +1,11 @@
 {
   "settings": {
     "appsTitle": "Apps that may act for you",
-    "appsDescription": "An administrator installed these apps. Each can use LibreCal's API as you, with the scopes shown, never with administrator rights. Last used is the last time it acted for you.",
+    "appsDescription": "An administrator installed these apps. Each can use LibreCal's API as you, never with administrator rights. Last used is the last time it acted for you.",
     "appsTable": "Apps that may act for you",
     "appsEmpty": "No apps are installed.",
     "appColumns": {
       "name": "App",
-      "scopes": "Scopes",
       "lastUsed": "Last used"
     },
     "never": "Never",
