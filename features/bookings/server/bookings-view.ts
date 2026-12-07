@@ -1,6 +1,6 @@
-import { asc } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { team } from "@/db/schema";
+import { eventType, eventTypeHost, team } from "@/db/schema";
 import { listEventTypes } from "@/features/event-types/server/service";
 import { TeamError } from "@/features/teams/server/access";
 import { isAdmin, sessionActor } from "@/features/teams/server/actor";
@@ -56,7 +56,8 @@ export async function loadBookingsView(db: Database, person: { id: string; role?
       if (!(error instanceof TeamError)) throw error;
     }
   }
-  const eventTypes = (await listEventTypes(db, person.id)).map(pick);
+  const [personal, hosted] = await Promise.all([listEventTypes(db, person.id), hostedTeamEventTypes(db, person.id)]);
+  const eventTypes = [...personal.map(pick), ...hosted];
   const eventTypeId = known(eventTypes, filter.eventTypeId);
   const [bookings, counts] = await Promise.all([
     listHostBookings(db, person.id, { ...filter, eventTypeId }),
@@ -66,6 +67,16 @@ export async function loadBookingsView(db: Database, person: { id: string; role?
 }
 
 const pick = (et: { id: string; title: string }) => ({ id: et.id, title: et.title });
+
+/** The team event types the person hosts (their bookings of those are in their own list too), by title. */
+async function hostedTeamEventTypes(db: Database, userId: string): Promise<{ id: string; title: string }[]> {
+  return db
+    .selectDistinct({ id: eventType.id, title: eventType.title })
+    .from(eventType)
+    .innerJoin(eventTypeHost, eq(eventTypeHost.eventTypeId, eventType.id))
+    .where(and(eq(eventTypeHost.userId, userId), isNotNull(eventType.teamId)))
+    .orderBy(asc(eventType.title), asc(eventType.id));
+}
 
 /** The hosts a row names, when the view lists other people's bookings. */
 export const hostsOfRow = (b: HostBooking | TeamBooking) => ("hosts" in b ? b.hosts : undefined);
