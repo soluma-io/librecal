@@ -54,7 +54,7 @@ Your **Email** is shown there too; it is the address you sign in with.
 
 On the **Region & time** tab:
 - **Time zone** — your local time. Your availability and bookings are shown in it, and it is used for new schedules and in your emails.
-- **Language** — English or Türkçe. Used to format dates and times.
+- **Language** — English or Deutsch. The app and your emails use it, and it formats dates and times.
 - **Week starts on** — Sunday, Monday, or Saturday.
 - **Time format** — 12-hour (2:30 PM) or 24-hour (14:30).
 

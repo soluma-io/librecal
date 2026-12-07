@@ -8,6 +8,40 @@ image and restart"; migrations run automatically (see
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-07
+
+LibreCal in German, two-factor sign-in, and a Help link to the guide for the release you run.
+
+### Added
+- **German**: the whole app is translated into German with next-intl: the dashboard, settings,
+  Administration, the booking, confirmation, manage and routing form pages, the embed, and every
+  email, in the recipient's language. URLs have no language prefix. The language comes from
+  `?lang=` on the URL (`?lang=de`, kept on the links a booker follows), then the signed-in user's
+  **Language** setting (Settings > Region & time), then the browser's `Accept-Language`, then the
+  instance default, then English. New accounts start in their browser's language.
+- **Instance default language**: Administration > Users > Sign-ups > **Language** sets it; its
+  server default is the new optional `DEFAULT_LOCALE` environment variable (`en` or `de`,
+  default `en`).
+- **Two-factor sign-in** with an authenticator app: Settings > Security sets it up (password, QR
+  code or key, a first code), shows backup codes once, makes new ones and turns it off with the
+  password. Sign-in asks for a code or a backup code after a password or an email link.
+- **Require two-factor** (Administration > Users > Security, off by default): members without it
+  are sent to its setup, and the app and calendar connections wait until it is on. Sign-ins
+  through Google, Microsoft or single sign-on are not asked for the code.
+- **Reset two-factor** on an account's Security tab, for someone who lost their app and backup
+  codes; it signs them out everywhere. For an instance's only administrator, the operator command
+  `node cli.js reset-two-factor <email>` does the same (see
+  [self-hosting](docs/03-architecture/self-hosting.md#locked-out-of-two-factor)).
+- **Help** in the account menu opens the user guide at the tag of the running release, in the
+  repository `SOURCE_URL` points to.
+
+### For hosts: upgrading
+Pull `ghcr.io/soluma-io/librecal:0.10.0` and restart. If you follow the minor tag, change
+`0.9` to `0.10`: the `0.9` tag does not move to this release. Migration 0027 (the
+`default_locale` column on `instance_settings`) runs automatically on start. `DEFAULT_LOCALE` is
+new and optional; without it the default language is English. Nothing else changes in your
+environment or compose file.
+
 ## [0.9.2] - 2026-12-06
 
 A release for hosts: you can now tell when the background worker stops, check a running instance

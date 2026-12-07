@@ -126,7 +126,7 @@ Open **Embed** on any event type, your profile, a team or a routing form. Pick i
 ```bash
 git clone https://github.com/soluma-io/librecal.git && cd librecal
 cp .env.example .env   # set APP_URL, AUTH_SECRET, ENCRYPTION_KEY, POSTGRES_PASSWORD and SMTP
-OPENCALENDAR_IMAGE=ghcr.io/soluma-io/librecal:0.9 docker compose up -d --no-build
+OPENCALENDAR_IMAGE=ghcr.io/soluma-io/librecal:0.10 docker compose up -d --no-build
 ```
 
 Environment variables, database names and the embed and webhook protocols keep their OpenCalendar

@@ -80,8 +80,10 @@ Two rules keep the instance manageable:
 - **Sign-in options** (only when Google or Microsoft sign-in is set up on the server): **Hide
   "Continue with Google"** and **Hide "Continue with Microsoft"** hide a button on the sign-in
   page. To turn a provider off completely, remove its credentials from the server environment.
-- **New account defaults**: time zone, first day of the week and time format for accounts created
-  from now on. People can change their own later.
+- **New account defaults**: time zone, first day of the week, time format and language for
+  accounts created from now on. People can change their own later. The language is also used for
+  visitors whose browser asks for one LibreCal doesn't have; its server default is the
+  `DEFAULT_LOCALE` environment variable, else English.
 
 ### Security
 
