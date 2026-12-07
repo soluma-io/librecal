@@ -12,6 +12,10 @@ import { createForm, submitResponse, updateForm } from "@/features/routing-forms
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
 import { booker, code, form, MON, NOW, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -64,16 +68,30 @@ const rule = (patch: Record<string, unknown> = {}) => ({
 
 beforeEach(async () => {
   teamId = await world(db);
-  etId = await createTeamEventType(db, "ada", teamId, "round_robin", form({ slug: "demo", title: "Demo" }));
-  await setHosts(db, "ada", teamId, etId, { hosts: [host("bob"), host("cy"), host("dee")], roundRobinWindowDays: 30 });
-  regionId = await saveAttribute(db, "ada", teamId, null, attributeInputSchema.parse({ name: "Region", slug: "region", type: "multi_select", options: [{ value: "EMEA" }, { value: "APAC" }] }));
-  const options = (await listAttributes(db, "ada", teamId)).find((a) => a.id === regionId)!.options;
+  etId = await createTeamEventType(db, who("ada"), teamId, "round_robin", form({ slug: "demo", title: "Demo" }));
+  await setHosts(db, who("ada"), teamId, etId, {
+    hosts: [host("bob"), host("cy"), host("dee")],
+    roundRobinWindowDays: 30,
+  });
+  regionId = await saveAttribute(
+    db,
+    who("ada"),
+    teamId,
+    null,
+    attributeInputSchema.parse({
+      name: "Region",
+      slug: "region",
+      type: "multi_select",
+      options: [{ value: "EMEA" }, { value: "APAC" }],
+    }),
+  );
+  const options = (await listAttributes(db, who("ada"), teamId)).find((a) => a.id === regionId)!.options;
   emea = options.find((o) => o.value === "EMEA")!.id;
   apac = options.find((o) => o.value === "APAC")!.id;
   const has = (optionId: string) => [{ attributeId: regionId, optionId, value: null, weight: null }];
-  await setMemberAttributes(db, "ada", teamId, "bob", has(emea));
-  await setMemberAttributes(db, "ada", teamId, "cy", has(apac));
-  await setMemberAttributes(db, "ada", teamId, "dee", has(apac));
+  await setMemberAttributes(db, who("ada"), teamId, "bob", has(emea));
+  await setMemberAttributes(db, who("ada"), teamId, "cy", has(apac));
+  await setMemberAttributes(db, who("ada"), teamId, "dee", has(apac));
   invalidatePublicContext();
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
 });
@@ -107,25 +125,46 @@ async function slotsFor(extra: Record<string, unknown>) {
 
 describe("attribute routing (RTE-007)", () => {
   it("refuses a host filter on a personal form and one naming another team's attribute", async () => {
-    expect(await code(createForm(db, "ada", null, routingForm()))).toBe("INVALID_TARGET");
-    const other = await saveAttribute(db, "ada", await otherTeam(), null, attributeInputSchema.parse({ name: "Region", slug: "region", type: "text" }));
+    expect(await code(createForm(db, who("ada"), null, routingForm()))).toBe("INVALID_TARGET");
+    const other = await saveAttribute(
+      db,
+      who("ada"),
+      await otherTeam(),
+      null,
+      attributeInputSchema.parse({ name: "Region", slug: "region", type: "text" }),
+    );
     const foreign = rule({ hostFilter: { filter: { match: "all", conditions: [{ attributeId: other, operator: "equals", value: { kind: "text", value: "x" } }] } } });
-    expect(await code(createForm(db, "ada", teamId, routingForm([foreign])))).toBe("INVALID_TARGET");
-    const id = await createForm(db, "ada", teamId, routingForm());
-    expect(await code(updateForm(db, "ada", id, routingForm([foreign])))).toBe("INVALID_TARGET");
-    const collective = await createTeamEventType(db, "ada", teamId, "collective", form({ slug: "all", title: "All" }));
-    expect(await code(updateForm(db, "ada", id, routingForm([rule({ action: { kind: "event_type", eventTypeId: collective } })])))).toBe("INVALID_TARGET");
+    expect(await code(createForm(db, who("ada"), teamId, routingForm([foreign])))).toBe("INVALID_TARGET");
+    const id = await createForm(db, who("ada"), teamId, routingForm());
+    expect(await code(updateForm(db, who("ada"), id, routingForm([foreign])))).toBe("INVALID_TARGET");
+    const collective = await createTeamEventType(
+      db,
+      who("ada"),
+      teamId,
+      "collective",
+      form({ slug: "all", title: "All" }),
+    );
+    expect(
+      await code(
+        updateForm(
+          db,
+          who("ada"),
+          id,
+          routingForm([rule({ action: { kind: "event_type", eventTypeId: collective } })]),
+        ),
+      ),
+    ).toBe("INVALID_TARGET");
   });
 
   it("stores the routed hosts at submit time", async () => {
-    const id = await createForm(db, "ada", teamId, routingForm());
+    const id = await createForm(db, who("ada"), teamId, routingForm());
     const responseId = await submit("APAC", id);
     const [row] = await db.select().from(routingFormResponse).where(eq(routingFormResponse.id, responseId));
     expect(row.routedHosts?.map((h) => h.userId).sort()).toEqual(["cy", "dee"]);
   });
 
   it("books only cy or dee over ten bookings with their own submissions", async () => {
-    const id = await createForm(db, "ada", teamId, routingForm());
+    const id = await createForm(db, who("ada"), teamId, routingForm());
     const hours = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30"];
     const organizers: string[] = [];
     for (const [i, at] of hours.entries()) organizers.push(await bookRouted(await submit("APAC", id), at, i + 1));
@@ -133,11 +172,23 @@ describe("attribute routing (RTE-007)", () => {
   });
 
   it("offers only the times when a routed host is free", async () => {
-    const id = await createForm(db, "ada", teamId, routingForm());
+    const id = await createForm(db, who("ada"), teamId, routingForm());
     const responseId = await submit("APAC", id);
     // cy and dee take 10:00 with a booking of another event type; bob stays free.
-    const other = await createTeamEventType(db, "ada", teamId, "collective", form({ slug: "solo", title: "Solo" }));
-    await setHosts(db, "ada", teamId, other, { hosts: [{ userId: "cy", isFixed: true, weight: 100, priority: 2 }, { userId: "dee", isFixed: true, weight: 100, priority: 2 }], roundRobinWindowDays: 30 });
+    const other = await createTeamEventType(
+      db,
+      who("ada"),
+      teamId,
+      "collective",
+      form({ slug: "solo", title: "Solo" }),
+    );
+    await setHosts(db, who("ada"), teamId, other, {
+      hosts: [
+        { userId: "cy", isFixed: true, weight: 100, priority: 2 },
+        { userId: "dee", isFixed: true, weight: 100, priority: 2 },
+      ],
+      roundRobinWindowDays: 30,
+    });
     invalidatePublicContext();
     const t = await resolveBookingTarget(db, { team: "acme", slug: "solo" });
     await createBooking(db, { host: t!.host, hosts: t!.hosts, hostsLabel: t!.displayName, eventType: t!.eventType, start: MON("10:00"), durationMin: 30, booker: booker(9), guests: [], now: NOW });
@@ -147,11 +198,23 @@ describe("attribute routing (RTE-007)", () => {
   });
 
   it("no longer narrows once a booking carries the response", async () => {
-    const id = await createForm(db, "ada", teamId, routingForm());
+    const id = await createForm(db, who("ada"), teamId, routingForm());
     const responseId = await submit("APAC", id);
     await bookRouted(responseId, "09:00", 1);
-    const other = await createTeamEventType(db, "ada", teamId, "collective", form({ slug: "solo", title: "Solo" }));
-    await setHosts(db, "ada", teamId, other, { hosts: [{ userId: "cy", isFixed: true, weight: 100, priority: 2 }, { userId: "dee", isFixed: true, weight: 100, priority: 2 }], roundRobinWindowDays: 30 });
+    const other = await createTeamEventType(
+      db,
+      who("ada"),
+      teamId,
+      "collective",
+      form({ slug: "solo", title: "Solo" }),
+    );
+    await setHosts(db, who("ada"), teamId, other, {
+      hosts: [
+        { userId: "cy", isFixed: true, weight: 100, priority: 2 },
+        { userId: "dee", isFixed: true, weight: 100, priority: 2 },
+      ],
+      roundRobinWindowDays: 30,
+    });
     invalidatePublicContext();
     const t = await resolveBookingTarget(db, { team: "acme", slug: "solo" });
     await createBooking(db, { host: t!.host, hosts: t!.hosts, hostsLabel: t!.displayName, eventType: t!.eventType, start: MON("10:00"), durationMin: 30, booker: booker(9), guests: [], now: NOW });
@@ -160,7 +223,7 @@ describe("attribute routing (RTE-007)", () => {
   });
 
   it("books exactly as today when the rule has no host filter", async () => {
-    const id = await createForm(db, "ada", teamId, routingForm([rule({ hostFilter: undefined })]));
+    const id = await createForm(db, who("ada"), teamId, routingForm([rule({ hostFilter: undefined })]));
     const responseId = await submit("APAC", id);
     const [row] = await db.select().from(routingFormResponse).where(eq(routingFormResponse.id, responseId));
     expect(row.routedHosts).toBeNull();

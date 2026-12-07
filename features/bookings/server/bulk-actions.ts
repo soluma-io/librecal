@@ -9,6 +9,7 @@ import { requireUser } from "@/lib/auth/session";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
 import { type BulkItemResult, bulkCancel, bulkNoShow, bulkRequestReschedule, MAX_BULK } from "./bulk";
+import { sessionActor } from "@/features/teams/server/actor";
 
 const ids = z.array(z.string().max(64)).min(1).max(MAX_BULK);
 
@@ -33,7 +34,11 @@ export async function bulkCancelAction(payload: unknown): Promise<BulkActionStat
   const user = await requireUser();
   const parsed = cancelSchema.safeParse(payload);
   if (!parsed.success) return INVALID;
-  const results = await bulkCancel(getDb(), bookingActionJobs, { actorId: user.id, ...parsed.data, now: Date.now() });
+  const results = await bulkCancel(getDb(), bookingActionJobs, {
+    actorId: sessionActor(user),
+    ...parsed.data,
+    now: Date.now(),
+  });
   return summarize(results, "cancelled");
 }
 

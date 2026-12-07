@@ -13,6 +13,7 @@ import { enqueue } from "@/lib/jobs/enqueue";
 import { LocationChoiceError } from "../location";
 import { BookingFailure } from "./core";
 import { addGuests, changeLocation, MAX_LOCATION_VALUE } from "./edit";
+import { sessionActor } from "@/features/teams/server/actor";
 
 const bookingIdSchema = z.string().min(1).max(64);
 
@@ -34,7 +35,7 @@ export async function changeLocationAction(bookingId: string, payload: unknown):
   if (!id.success || !parsed.success) return { status: "error", message: "Invalid request." };
   try {
     await changeLocation(getDb(), {
-      actorId: user.id,
+      actorId: sessionActor(user),
       bookingId: id.data,
       location: parsed.data,
       now: Date.now(),
@@ -63,7 +64,7 @@ export async function addGuestsAction(bookingId: string, payload: unknown): Prom
   if (await guestOverLimit(parsed.data.emails)) return { status: "error", message: "Too many bookings list this guest. Try again later." };
   try {
     const added = await addGuests(getDb(), {
-      actorId: user.id,
+      actorId: sessionActor(user),
       bookingId: id.data,
       emails: parsed.data.emails,
       now: Date.now(),

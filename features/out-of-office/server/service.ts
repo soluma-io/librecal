@@ -3,7 +3,6 @@ import { alias } from "drizzle-orm/pg-core";
 import type { Database, DbOrTx } from "@/db/client";
 import { membership, outOfOffice, type OutOfOfficeRow, user } from "@/db/schema";
 import { invalidateHostDisplayCache } from "@/features/bookings/server/host-data";
-import { atLeast } from "@/features/teams/server/access";
 import { emitOooCreated } from "@/features/webhooks/server/emit-ooo";
 import { newId } from "@/lib/ids";
 import { enqueue } from "@/lib/jobs/enqueue";
@@ -29,9 +28,9 @@ export class OooError extends Error {
 
 export type OutOfOfficeView = OutOfOfficeRow & { forwardToName: string | null; createdByName: string | null };
 
-/** Teams both people belong to, with the actor's role in each. */
-async function sharedTeamRoles(db: DbOrTx, actorId: string, subjectId: string) {
-  const mine = await db.select({ teamId: membership.teamId, role: membership.role }).from(membership).where(eq(membership.userId, actorId));
+/** Teams both people belong to, with whether the first one manages each. */
+async function sharedTeams(db: DbOrTx, actorId: string, subjectId: string) {
+  const mine = await db.select({ teamId: membership.teamId, isManager: membership.isManager }).from(membership).where(eq(membership.userId, actorId));
   if (!mine.length) return [];
   const theirs = await db
     .select({ teamId: membership.teamId })
@@ -41,12 +40,15 @@ async function sharedTeamRoles(db: DbOrTx, actorId: string, subjectId: string) {
   return mine.filter((m) => shared.has(m.teamId));
 }
 
-/** Yourself, or a member of a team where you are admin or owner. Strangers get NOT_FOUND. */
+/**
+ * Yourself, or a member of a team you manage. Being a server admin gives no say over someone
+ * else's out of office. Strangers get NOT_FOUND, fellow team members FORBIDDEN.
+ */
 async function requireManage(db: DbOrTx, actorId: string, subjectId: string): Promise<void> {
   if (actorId === subjectId) return;
-  const shared = await sharedTeamRoles(db, actorId, subjectId);
+  const shared = await sharedTeams(db, actorId, subjectId);
   if (!shared.length) throw new OooError("NOT_FOUND");
-  if (!shared.some((m) => atLeast(m.role, "admin"))) throw new OooError("FORBIDDEN");
+  if (!shared.some((m) => m.isManager)) throw new OooError("FORBIDDEN");
 }
 
 async function subjectZone(db: DbOrTx, subjectId: string): Promise<string> {
@@ -66,7 +68,7 @@ function toInterval(input: OooForm, timeZone: string): Interval {
 async function requireForwardTarget(db: DbOrTx, subjectId: string, targetId: string | null): Promise<void> {
   if (targetId === null) return;
   if (targetId === subjectId) throw new OooError("BAD_FORWARD");
-  if (!(await sharedTeamRoles(db, subjectId, targetId)).length) throw new OooError("BAD_FORWARD");
+  if (!(await sharedTeams(db, subjectId, targetId)).length) throw new OooError("BAD_FORWARD");
 }
 
 async function requireNoOverlap(db: DbOrTx, subjectId: string, span: Interval, exceptId?: string): Promise<void> {

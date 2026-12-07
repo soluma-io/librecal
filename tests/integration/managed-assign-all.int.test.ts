@@ -7,8 +7,13 @@ import { createEventType } from "@/features/event-types/server/service";
 import { managedSchema } from "@/features/teams/schemas";
 import { createTeamEventType, setManaged } from "@/features/teams/server/event-types";
 import { acceptInvitation, inviteMember, listMyInvitations } from "@/features/teams/server/service";
-import { booker, code, form, MON, NOW, world } from "./team-fixtures";
+import { adminActor, booker, code, form, manager, MON, NOW, world } from "./team-fixtures";
 import { testDatabase } from "./helpers";
+import type { TeamActor } from "@/features/teams/server/access";
+
+const ADMINS = new Set(["ada"]);
+/** The person acting, as a signed-in session would carry them (the server admins among them as admins). */
+const who = (id: string): TeamActor => ({ id, role: ADMINS.has(id) ? "admin" : "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -32,7 +37,9 @@ const { saveManagedAction } = await import("@/features/teams/server/actions");
 
 let teamId: string;
 beforeEach(async () => {
-  teamId = await world(db); // ada (owner), bob (admin), cy, dee; eve is outside
+  teamId = await world(db); // ada, bob, cy, dee in the team; eve outside it
+  await manager(db, teamId, "ada"); // the session below acts as the team's manager
+  await adminActor(db, "ada"); // and, outside the session, as a server admin who invites
   queued.jobs.length = 0;
   session.userId = "ada";
 });
@@ -43,19 +50,19 @@ const personal = (userId: string, slug: string) =>
 const owners = async (templateId: string) => (await copiesOf(templateId)).map((c) => c.ownerUserId).sort();
 
 async function join(userId: string) {
-  await inviteMember(db, "ada", teamId, { email: `${userId}@example.com`, role: "member" }, NOW);
+  await inviteMember(db, who("ada"), teamId, { email: `${userId}@example.com` }, NOW);
   const me = { id: userId, email: `${userId}@example.com`, emailVerified: true };
   const [invite] = await listMyInvitations(db, me, NOW);
   await acceptInvitation(db, me, invite.id, NOW);
 }
 
-const template = (slug = "intro") => createTeamEventType(db, "ada", teamId, "managed", form({ slug }));
+const template = (slug = "intro") => createTeamEventType(db, who("ada"), teamId, "managed", form({ slug }));
 const base = { lockedFields: ["title"], assignees: [] as string[], now: NOW };
 
 describe("managed event types for every member (TEAM-020)", () => {
   it("assignAll gives every current member a copy", async () => {
     const id = await template();
-    await setManaged(db, "ada", teamId, id, { ...base, assignAll: true });
+    await setManaged(db, who("ada"), teamId, id, { ...base, assignAll: true });
     expect(await owners(id)).toEqual(["ada", "bob", "cy", "dee"]);
     const [row] = await db.select().from(eventType).where(eq(eventType.id, id));
     expect(row.assignAllTeamMembers).toBe(true);
@@ -63,7 +70,7 @@ describe("managed event types for every member (TEAM-020)", () => {
 
   it("a member who joins later gets a copy and a host row in the joining transaction", async () => {
     const id = await template();
-    await setManaged(db, "ada", teamId, id, { ...base, assignAll: true });
+    await setManaged(db, who("ada"), teamId, id, { ...base, assignAll: true });
     await join("eve");
     expect(await owners(id)).toContain("eve");
     const hosts = await db.select().from(eventTypeHost).where(eq(eventTypeHost.eventTypeId, id));
@@ -72,7 +79,7 @@ describe("managed event types for every member (TEAM-020)", () => {
 
   it("a joiner with a clashing slug gets no copy unless the template opted in", async () => {
     const id = await template();
-    await setManaged(db, "ada", teamId, id, { ...base, assignAll: true });
+    await setManaged(db, who("ada"), teamId, id, { ...base, assignAll: true });
     await createEventType(db, "eve", form({ slug: "intro" }));
     await join("eve");
     expect(await owners(id)).not.toContain("eve");
@@ -81,7 +88,7 @@ describe("managed event types for every member (TEAM-020)", () => {
 
   it("a joiner's clashing event type is renamed and hidden, without email, when the template opted in", async () => {
     const id = await template();
-    await setManaged(db, "ada", teamId, id, { ...base, assignAll: true, takeOverSlugs: true });
+    await setManaged(db, who("ada"), teamId, id, { ...base, assignAll: true, takeOverSlugs: true });
     await createEventType(db, "eve", form({ slug: "intro" }));
     await join("eve");
     expect(await owners(id)).toContain("eve");
@@ -93,7 +100,7 @@ describe("managed event types for every member (TEAM-020)", () => {
   it("without takeOverSlugs a clashing slug still fails and saves nothing", async () => {
     await createEventType(db, "cy", form({ slug: "intro" }));
     const id = await template();
-    expect(await code(setManaged(db, "ada", teamId, id, { ...base, assignees: ["cy"] }))).toBe("SLUG_TAKEN:cy");
+    expect(await code(setManaged(db, who("ada"), teamId, id, { ...base, assignees: ["cy"] }))).toBe("SLUG_TAKEN:cy");
     expect(await copiesOf(id)).toEqual([]);
     expect(await personal("cy", "intro")).toHaveLength(1);
   });
@@ -103,7 +110,7 @@ describe("managed event types for every member (TEAM-020)", () => {
     const own = (await resolveBookingTarget(db, { username: "cy", slug: "intro" }))!;
     await createBooking(db, { host: own.host, eventType: own.eventType, start: MON("10:00"), durationMin: 30, booker: booker(1), guests: [], now: NOW });
     const id = await template();
-    const result = await setManaged(db, "ada", teamId, id, { ...base, assignees: ["cy"], takeOverSlugs: true });
+    const result = await setManaged(db, who("ada"), teamId, id, { ...base, assignees: ["cy"], takeOverSlugs: true });
     expect(result.takenOver).toEqual([{ userId: "cy", eventTypeId: mine, oldSlug: "intro", newSlug: "intro-personal" }]);
     const [old] = await db.select().from(eventType).where(eq(eventType.id, mine));
     expect(old).toMatchObject({ slug: "intro-personal", hidden: true, parentId: null });
@@ -129,7 +136,7 @@ describe("managed event types for every member (TEAM-020)", () => {
 
   it("a member cannot set assignAll", async () => {
     const id = await template();
-    expect(await code(setManaged(db, "cy", teamId, id, { ...base, assignAll: true }))).toBe("FORBIDDEN");
+    expect(await code(setManaged(db, who("cy"), teamId, id, { ...base, assignAll: true }))).toBe("FORBIDDEN");
   });
 
   it("the schema defaults both flags to false", () => {

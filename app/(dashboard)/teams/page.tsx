@@ -17,6 +17,7 @@ import { isValidTimeZone } from "@/lib/availability/tz";
 import { requireUser } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
 import { getEnv } from "@/lib/env";
+import { sessionActor } from "@/features/teams/server/actor";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("teams.index");
@@ -39,7 +40,7 @@ export default async function TeamsPage({ searchParams }: PageProps<"/teams">) {
   const timeZone = user.timeZone && isValidTimeZone(user.timeZone) ? user.timeZone : "UTC";
   const week = weekWindow(now, timeZone, user.weekStart ?? 1);
   const [teams, invitations] = await Promise.all([
-    loadTeamCards(db, user.id, week),
+    loadTeamCards(db, sessionActor(user), week),
     listMyInvitations(db, { id: user.id, email: user.email, emailVerified: user.emailVerified }, now),
   ]);
   const onlyInvitations = first(query.tab) === "invitations";

@@ -1,6 +1,7 @@
 import { getDb } from "@/db/client";
 import { exportResponsesCsv, RoutingError } from "@/features/routing-forms/server/service";
 import { requireUser } from "@/lib/auth/session";
+import { sessionActor } from "@/features/teams/server/actor";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/routing-for
   const user = await requireUser();
   const { id } = await ctx.params;
   try {
-    const { filename, csv } = await exportResponsesCsv(getDb(), user.id, id);
+    const { filename, csv } = await exportResponsesCsv(getDb(), sessionActor(user), id);
     return new Response(csv, {
       headers: {
         "content-type": "text/csv; charset=utf-8",

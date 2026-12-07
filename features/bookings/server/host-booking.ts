@@ -9,6 +9,7 @@ import { answersSchema } from "../responses";
 import { queueCreatedEffects } from "./after-create";
 import { BookingFailure } from "./core";
 import { type BookerInput, createBooking } from "./create";
+import { sessionActor } from "@/features/teams/server/actor";
 
 export type HostBookingInput = {
   eventTypeId: string;
@@ -45,7 +46,7 @@ const MESSAGES: Partial<Record<BookingFailure["code"], string>> = {
  */
 export async function hostCreateBooking(
   db: Database,
-  actor: { id: string },
+  actor: { id: string; role?: string | null },
   input: HostBookingInput,
   deps: { cipher: Cipher; enqueue: typeof enqueue; now: number },
 ): Promise<HostBookingResult> {
@@ -90,7 +91,7 @@ export async function hostCreateBooking(
       responses: answers.data,
       source: "web",
       actor: { userId: actor.id },
-      ...(input.anyTime && { anyTime: { actorId: actor.id } }),
+      ...(input.anyTime && { anyTime: { actor: sessionActor(actor) } }),
       onCommit: (tx, result) => queueCreatedEffects(tx, result, { cipher: deps.cipher, enqueue: deps.enqueue }),
     });
     return { ok: true, uid: created.booking.uid };

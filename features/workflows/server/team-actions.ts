@@ -7,6 +7,7 @@ import { type ActionState, parsePayload } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
 import { fromLegacyForm, workflowFormSchema } from "../schemas";
 import { createTeamWorkflow, deleteWorkflow, setWorkflowEnabled, updateWorkflow, WorkflowError, workflowScope } from "./service";
+import { sessionActor } from "@/features/teams/server/actor";
 
 /** Team workflows (NTF-007): admins and owners of the team manage them. */
 
@@ -24,8 +25,8 @@ export async function saveTeamWorkflowAction(teamId: string, workflowId: string 
   try {
     if (workflowId) {
       if (!(await inTeam(teamId, workflowId))) throw new WorkflowError("NOT_FOUND");
-      await updateWorkflow(getDb(), user.id, workflowId, fromLegacyForm(parsed.data));
-    } else await createTeamWorkflow(getDb(), user.id, teamId, fromLegacyForm(parsed.data));
+      await updateWorkflow(getDb(), sessionActor(user), workflowId, fromLegacyForm(parsed.data));
+    } else await createTeamWorkflow(getDb(), sessionActor(user), teamId, fromLegacyForm(parsed.data));
   } catch (error) {
     if (error instanceof WorkflowError || error instanceof TeamError) return { status: "error", message: "You can't change this workflow." };
     throw error;
@@ -37,7 +38,7 @@ export async function saveTeamWorkflowAction(teamId: string, workflowId: string 
 export async function toggleTeamWorkflowAction(teamId: string, workflowId: string, enabled: boolean): Promise<void> {
   const user = await requireUser();
   if (!(await inTeam(teamId, workflowId))) return;
-  await setWorkflowEnabled(getDb(), user.id, workflowId, enabled).catch((e) => {
+  await setWorkflowEnabled(getDb(), sessionActor(user), workflowId, enabled).catch((e) => {
     if (!(e instanceof WorkflowError)) throw e;
   });
   revalidatePath(path(teamId));
@@ -46,7 +47,7 @@ export async function toggleTeamWorkflowAction(teamId: string, workflowId: strin
 export async function deleteTeamWorkflowAction(teamId: string, workflowId: string): Promise<void> {
   const user = await requireUser();
   if (!(await inTeam(teamId, workflowId))) return;
-  await deleteWorkflow(getDb(), user.id, workflowId).catch((e) => {
+  await deleteWorkflow(getDb(), sessionActor(user), workflowId).catch((e) => {
     if (!(e instanceof WorkflowError)) throw e;
   });
   revalidatePath(path(teamId));

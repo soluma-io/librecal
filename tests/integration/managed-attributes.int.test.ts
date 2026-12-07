@@ -10,7 +10,12 @@ import { managedSchema } from "@/features/teams/schemas";
 import { createTeamEventType, setManaged } from "@/features/teams/server/event-types";
 import { acceptInvitation, inviteMember, listMyInvitations } from "@/features/teams/server/service";
 import { testDatabase } from "./helpers";
-import { booker, code, form, MON, NOW, world } from "./team-fixtures";
+import { adminActor, booker, code, form, manager, MON, NOW, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+const ADMINS = new Set(["ada"]);
+/** The person acting, as a signed-in session would carry them (the server admins among them as admins). */
+const who = (id: string): TeamActor => ({ id, role: ADMINS.has(id) ? "admin" : "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -32,13 +37,28 @@ let sales: string;
 let support: string;
 
 beforeEach(async () => {
-  teamId = await world(db); // ada (owner), bob (admin), cy, dee; eve is outside
+  teamId = await world(db); // ada, bob, cy, dee in the team; eve outside it
+  await manager(db, teamId, "ada"); // the session below acts as a manager
+  await adminActor(db, "ada"); // and, outside the session, as a server admin who invites
+  await manager(db, teamId, "bob");
   session.userId = "ada";
-  deptId = await saveAttribute(db, "bob", teamId, null, attributeInputSchema.parse({ name: "Department", slug: "department", type: "single_select", options: [{ value: "Sales" }, { value: "Support" }] }));
-  const options = (await listAttributes(db, "bob", teamId)).find((a) => a.id === deptId)!.options;
+  deptId = await saveAttribute(
+    db,
+    who("bob"),
+    teamId,
+    null,
+    attributeInputSchema.parse({
+      name: "Department",
+      slug: "department",
+      type: "single_select",
+      options: [{ value: "Sales" }, { value: "Support" }],
+    }),
+  );
+  const options = (await listAttributes(db, who("bob"), teamId)).find((a) => a.id === deptId)!.options;
   sales = options.find((o) => o.value === "Sales")!.id;
   support = options.find((o) => o.value === "Support")!.id;
-  const set = (userId: string, optionId: string) => setMemberAttributes(db, "bob", teamId, userId, [{ attributeId: deptId, optionId, value: null, weight: null }]);
+  const set = (userId: string, optionId: string) =>
+    setMemberAttributes(db, who("bob"), teamId, userId, [{ attributeId: deptId, optionId, value: null, weight: null }]);
   await set("bob", sales);
   await set("dee", sales);
   await set("cy", support);
@@ -50,11 +70,11 @@ const filterOf = (operator: "in" | "not_in", optionId: string): AttributeFilter 
 });
 const copiesOf = (templateId: string) => db.select().from(eventType).where(eq(eventType.parentId, templateId));
 const owners = async (templateId: string) => (await copiesOf(templateId)).map((c) => c.ownerUserId).sort();
-const template = () => createTeamEventType(db, "ada", teamId, "managed", form({ slug: "intro" }));
+const template = () => createTeamEventType(db, who("ada"), teamId, "managed", form({ slug: "intro" }));
 const base = { lockedFields: ["title"], assignees: [] as string[], assignAll: true, now: NOW };
 
 async function join(userId: string) {
-  await inviteMember(db, "ada", teamId, { email: `${userId}@example.com`, role: "member" }, NOW);
+  await inviteMember(db, who("ada"), teamId, { email: `${userId}@example.com` }, NOW);
   const me = { id: userId, email: `${userId}@example.com`, emailVerified: true };
   const [invite] = await listMyInvitations(db, me, NOW);
   await acceptInvitation(db, me, invite.id, NOW);
@@ -63,7 +83,7 @@ async function join(userId: string) {
 describe("managed event types filtered by attributes (TEAM-023)", () => {
   it("gives copies only to matching members", async () => {
     const id = await template();
-    await setManaged(db, "ada", teamId, id, { ...base, assigneeFilter: filterOf("in", sales) });
+    await setManaged(db, who("ada"), teamId, id, { ...base, assigneeFilter: filterOf("in", sales) });
     expect(await owners(id)).toEqual(["bob", "dee"]);
     const [row] = await db.select().from(eventType).where(eq(eventType.id, id));
     expect(row.assigneeFilter).toEqual(filterOf("in", sales));
@@ -71,10 +91,10 @@ describe("managed event types filtered by attributes (TEAM-023)", () => {
 
   it("changing the filter removes copies of non-matching members (detaching those with bookings) and adds new matches", async () => {
     const id = await template();
-    await setManaged(db, "ada", teamId, id, { ...base, assigneeFilter: filterOf("in", sales) });
+    await setManaged(db, who("ada"), teamId, id, { ...base, assigneeFilter: filterOf("in", sales) });
     const own = (await resolveBookingTarget(db, { username: "dee", slug: "intro" }))!;
     await createBooking(db, { host: own.host, eventType: own.eventType, start: MON("10:00"), durationMin: 30, booker: booker(1), guests: [], now: NOW });
-    const result = await setManaged(db, "ada", teamId, id, { ...base, assigneeFilter: filterOf("in", support) });
+    const result = await setManaged(db, who("ada"), teamId, id, { ...base, assigneeFilter: filterOf("in", support) });
     expect(await owners(id)).toEqual(["cy"]);
     expect(result.detached).toEqual(["dee"]);
     expect(result.matched).toBe(1);
@@ -86,8 +106,8 @@ describe("managed event types filtered by attributes (TEAM-023)", () => {
 
   it("turning the filter off gives everyone a copy again", async () => {
     const id = await template();
-    await setManaged(db, "ada", teamId, id, { ...base, assigneeFilter: filterOf("in", sales) });
-    const result = await setManaged(db, "ada", teamId, id, { ...base, assigneeFilter: null });
+    await setManaged(db, who("ada"), teamId, id, { ...base, assigneeFilter: filterOf("in", sales) });
+    const result = await setManaged(db, who("ada"), teamId, id, { ...base, assigneeFilter: null });
     expect(await owners(id)).toEqual(["ada", "bob", "cy", "dee"]);
     expect(result.matched).toBe(4);
     const [row] = await db.select().from(eventType).where(eq(eventType.id, id));
@@ -106,7 +126,12 @@ describe("managed event types filtered by attributes (TEAM-023)", () => {
 
   it("with assignAll off the service stores no filter", async () => {
     const id = await template();
-    await setManaged(db, "ada", teamId, id, { ...base, assignAll: false, assignees: ["cy"], assigneeFilter: filterOf("in", sales) });
+    await setManaged(db, who("ada"), teamId, id, {
+      ...base,
+      assignAll: false,
+      assignees: ["cy"],
+      assigneeFilter: filterOf("in", sales),
+    });
     const [row] = await db.select().from(eventType).where(eq(eventType.id, id));
     expect(row.assigneeFilter).toBeNull();
     expect(await owners(id)).toEqual(["cy"]);
@@ -114,21 +139,23 @@ describe("managed event types filtered by attributes (TEAM-023)", () => {
 
   it("a joiner gets no copy under an in filter", async () => {
     const id = await template();
-    await setManaged(db, "ada", teamId, id, { ...base, assigneeFilter: filterOf("in", sales) });
+    await setManaged(db, who("ada"), teamId, id, { ...base, assigneeFilter: filterOf("in", sales) });
     await join("eve");
     expect(await owners(id)).not.toContain("eve");
   });
 
   it("a joiner gets a copy under a not_in filter", async () => {
     const id = await template();
-    await setManaged(db, "ada", teamId, id, { ...base, assigneeFilter: filterOf("not_in", support) });
+    await setManaged(db, who("ada"), teamId, id, { ...base, assigneeFilter: filterOf("not_in", support) });
     await join("eve");
     expect(await owners(id)).toContain("eve");
   });
 
   it("member cy cannot set a filter", async () => {
     const id = await template();
-    expect(await code(setManaged(db, "cy", teamId, id, { ...base, assigneeFilter: filterOf("in", sales) }))).toBe("FORBIDDEN");
+    expect(await code(setManaged(db, who("cy"), teamId, id, { ...base, assigneeFilter: filterOf("in", sales) }))).toBe(
+      "FORBIDDEN",
+    );
   });
 
   it("saveManagedAction parses the filter and reports how many matched", async () => {

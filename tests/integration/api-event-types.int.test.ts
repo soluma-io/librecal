@@ -17,6 +17,10 @@ import { updateTeam } from "@/features/teams/server/service";
 import { authenticate, resetApiRates } from "@/lib/api/auth";
 import { testDatabase } from "./helpers";
 import { apiAuth, booker, form, MON, NOW, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 /** Event types through the API (API-009): the editor's schemas, ownership, team roles. */
 
@@ -98,8 +102,14 @@ describe("personal event types (API-009)", () => {
   });
 
   it("keeps the template's value for a locked field on a managed copy", async () => {
-    const template = await createTeamEventType(db, "ada", teamId, "managed", form({ title: "Template", slug: "tpl" }));
-    await setManaged(db, "ada", teamId, template, { lockedFields: ["title"], assignees: ["cy"], now: NOW });
+    const template = await createTeamEventType(
+      db,
+      who("ada"),
+      teamId,
+      "managed",
+      form({ title: "Template", slug: "tpl" }),
+    );
+    await setManaged(db, who("ada"), teamId, template, { lockedFields: ["title"], assignees: ["cy"], now: NOW });
     const [copy] = await db.select().from(eventType).where(eq(eventType.parentId, template));
     const patched = data(await patchApiEventType(db, "cy", copy.id, { title: "Mine" }, { appUrl: ctx.appUrl, username: "cy" }));
     expect(patched.title).toBe("Template");
@@ -108,50 +118,79 @@ describe("personal event types (API-009)", () => {
 
 describe("team event types (API-009)", () => {
   it("lets an admin create a round-robin type and set weighted hosts; members read only", async () => {
-    const created = data(await createApiTeamEventType(db, "bob", teamId, body({ schedulingType: "round_robin" })));
+    const created = data(await createApiTeamEventType(db, who("bob"), teamId, body({ schedulingType: "round_robin" })));
     expect(created.schedulingType).toBe("round_robin");
 
     const put = data(
-      await putApiHosts(db, "bob", teamId, created.id, { hosts: [{ userId: "cy", isFixed: false, weight: 200, priority: 2 }, { userId: "dee", isFixed: false, weight: 50, priority: 2 }], roundRobinWindowDays: 30 }, NOW),
+      await putApiHosts(
+        db,
+        who("bob"),
+        teamId,
+        created.id,
+        {
+          hosts: [
+            { userId: "cy", isFixed: false, weight: 200, priority: 2 },
+            { userId: "dee", isFixed: false, weight: 50, priority: 2 },
+          ],
+          roundRobinWindowDays: 30,
+        },
+        NOW,
+      ),
     );
     expect(put.hosts.map((h) => [h.userId, h.weight]).sort()).toEqual([["cy", 200], ["dee", 50]]);
 
     for (const result of [
-      await createApiTeamEventType(db, "cy", teamId, body({ slug: "x", schedulingType: "collective" })),
-      await patchApiTeamEventType(db, "cy", teamId, created.id, { title: "x" }),
-      await deleteApiTeamEventType(db, "cy", teamId, created.id, NOW),
-      await putApiHosts(db, "cy", teamId, created.id, { hosts: [] }, NOW),
+      await createApiTeamEventType(db, who("cy"), teamId, body({ slug: "x", schedulingType: "collective" })),
+      await patchApiTeamEventType(db, who("cy"), teamId, created.id, { title: "x" }),
+      await deleteApiTeamEventType(db, who("cy"), teamId, created.id, NOW),
+      await putApiHosts(db, who("cy"), teamId, created.id, { hosts: [] }, NOW),
     ]) {
       expect(failure(result).code).toBe("forbidden");
     }
-    expect(data(await listApiTeamEventTypes(db, "cy", teamId))).toHaveLength(1);
-    expect(data(await getApiTeamEventType(db, "cy", teamId, created.id)).id).toBe(created.id);
+    expect(data(await listApiTeamEventTypes(db, who("cy"), teamId))).toHaveLength(1);
+    expect(data(await getApiTeamEventType(db, who("cy"), teamId, created.id)).id).toBe(created.id);
 
-    expect(failure(await getApiTeamEventType(db, "eve", teamId, created.id)).code).toBe("not_found");
-    expect(failure(await listApiTeamEventTypes(db, "eve", teamId)).code).toBe("not_found");
+    expect(failure(await getApiTeamEventType(db, who("eve"), teamId, created.id)).code).toBe("not_found");
+    expect(failure(await listApiTeamEventTypes(db, who("eve"), teamId)).code).toBe("not_found");
 
-    const patched = data(await patchApiTeamEventType(db, "bob", teamId, created.id, { title: "Renamed" }));
+    const patched = data(await patchApiTeamEventType(db, who("bob"), teamId, created.id, { title: "Renamed" }));
     expect(patched.title).toBe("Renamed");
     expect(patched.hosts).toHaveLength(2);
-    expect(data(await deleteApiTeamEventType(db, "bob", teamId, created.id, NOW))).toBeNull();
+    expect(data(await deleteApiTeamEventType(db, who("bob"), teamId, created.id, NOW))).toBeNull();
   });
 
   it("shows a member of a private team only themselves as a host, and an admin everyone", async () => {
-    const id = await createTeamEventType(db, "ada", teamId, "round_robin", form());
+    const id = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
     const host = (userId: string) => ({ userId, isFixed: true, weight: 100, priority: 2 });
-    await setHosts(db, "ada", teamId, id, { hosts: [host("bob"), host("cy"), host("dee")], roundRobinWindowDays: 30 });
-    await updateTeam(db, "ada", teamId, { name: "Acme", slug: "acme", logoUrl: null, brandColor: null, isPrivate: true });
+    await setHosts(db, who("ada"), teamId, id, {
+      hosts: [host("bob"), host("cy"), host("dee")],
+      roundRobinWindowDays: 30,
+    });
+    await updateTeam(db, who("ada"), teamId, {
+      name: "Acme",
+      slug: "acme",
+      logoUrl: null,
+      brandColor: null,
+      isPrivate: true,
+    });
 
-    const seen = data(await getApiTeamEventType(db, "cy", teamId, id));
+    const seen = data(await getApiTeamEventType(db, who("cy"), teamId, id));
     expect(seen.hosts.map((h) => h.userId)).toEqual(["cy"]);
     expect(seen.otherHostCount).toBe(2);
-    const all = data(await getApiTeamEventType(db, "bob", teamId, id));
+    const all = data(await getApiTeamEventType(db, who("bob"), teamId, id));
     expect(all.hosts.map((h) => h.userId).sort()).toEqual(["bob", "cy", "dee"]);
   });
 
   it("refuses hosts on a managed type", async () => {
-    const created = data(await createApiTeamEventType(db, "bob", teamId, body({ schedulingType: "managed" })));
-    const result = await putApiHosts(db, "bob", teamId, created.id, { hosts: [{ userId: "cy", isFixed: false, weight: 100, priority: 2 }], roundRobinWindowDays: 30 }, NOW);
+    const created = data(await createApiTeamEventType(db, who("bob"), teamId, body({ schedulingType: "managed" })));
+    const result = await putApiHosts(
+      db,
+      who("bob"),
+      teamId,
+      created.id,
+      { hosts: [{ userId: "cy", isFixed: false, weight: 100, priority: 2 }], roundRobinWindowDays: 30 },
+      NOW,
+    );
     expect(failure(result).code).toBe("validation_failed");
   });
 });

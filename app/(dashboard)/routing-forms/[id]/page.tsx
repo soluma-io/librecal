@@ -18,6 +18,7 @@ import { listEventTypeOptions, listManageableTeams, listResponses, RoutingError 
 import { requireUser } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
 import { getEnv } from "@/lib/env";
+import { sessionActor } from "@/features/teams/server/actor";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("routingForms.form");
@@ -47,7 +48,7 @@ export default async function RoutingFormPage({ params, searchParams }: PageProp
   const query = await searchParams;
   const user = await requireUser();
   const db = getDb();
-  const found = await listResponses(db, user.id, id).catch((error: unknown) => {
+  const found = await listResponses(db, sessionActor(user), id).catch((error: unknown) => {
     if (error instanceof RoutingError) return null;
     throw error;
   });
@@ -56,7 +57,7 @@ export default async function RoutingFormPage({ params, searchParams }: PageProp
   const tab: Tab = TABS.find((t) => t === first(query.tab)) ?? "questions";
   const [eventTypes, teams] = await Promise.all([
     listEventTypeOptions(db, { userId: form.ownerUserId, teamId: form.teamId }),
-    form.teamId ? listManageableTeams(db, user.id) : Promise.resolve([]),
+    form.teamId ? listManageableTeams(db, sessionActor(user)) : Promise.resolve([]),
   ]);
   const owner = form.teamId ? (teams.find((team) => team.id === form.teamId)?.name ?? t("ownerTeam")) : t("ownerYou");
   const now = requestTime();

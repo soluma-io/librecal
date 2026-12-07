@@ -10,6 +10,7 @@ import type { ActionState } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
 import { enqueue } from "@/lib/jobs/enqueue";
 import { listReassignCandidates, type ReassignCandidate, reassignBooking, ReassignError } from "./reassign";
+import { sessionActor } from "@/features/teams/server/actor";
 
 /** The dialog's "Pick automatically" choice. */
 const AUTO = "__auto";
@@ -28,7 +29,13 @@ export async function reassignAction(_prev: ActionState, formData: FormData): Pr
   try {
     await reassignBooking(
       getDb(),
-      { actorId: user.id, bookingId: parsed.data.bookingId, toUserId: parsed.data.toUserId === AUTO ? undefined : parsed.data.toUserId, reason: parsed.data.reason, now: Date.now() },
+      {
+        actorId: sessionActor(user),
+        bookingId: parsed.data.bookingId,
+        toUserId: parsed.data.toUserId === AUTO ? undefined : parsed.data.toUserId,
+        reason: parsed.data.reason,
+        now: Date.now(),
+      },
       {
         // Queued in the reassigning transaction: the emails, calendar move and webhook can't be lost.
         onReassigned: async (tx, row, fromUserId) => {
@@ -50,7 +57,7 @@ export async function loadReassignCandidates(bookingId: string): Promise<Reassig
   const user = await requireUser();
   if (!bookingId || bookingId.length > 64) return [];
   try {
-    return await listReassignCandidates(getDb(), user.id, bookingId, Date.now());
+    return await listReassignCandidates(getDb(), sessionActor(user), bookingId, Date.now());
   } catch (error) {
     if (error instanceof ReassignError) return [];
     throw error;
