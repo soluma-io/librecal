@@ -2,12 +2,13 @@
 
 A Meetpad server is one organization. Its administrators set it up and run it: the teams and who
 manages them, the accounts, how the app looks, and what it sends to other services. Only
-administrators see the **Administration** group in the sidebar, with four items:
+administrators see the **Administration** group in the sidebar, with five items:
 
 - **Teams**: every team, who is in it and who manages it.
 - **Users**: every account, a page for each one, who can sign up, and whether two-factor sign-in is required.
 - **Branding**: the app's name, logo, colors, emails and the landing page.
 - **Integrations**: the webhooks that send bookings to other services, and the apps that use the API.
+- **Security**: the audit log of sign-ins and administrative changes.
 
 **Last updated:** 2026-12-07
 
@@ -263,3 +264,38 @@ The list shows each app's **Name**, **Scopes** and **Last used**. Click one to o
 - **Revoke** stops the app for good.
 
 Disabling an account stops every app from acting for it.
+
+## Security
+
+Administration > **Security** gathers what protects the server. Its first tab is the audit log.
+
+### Audit log
+
+The audit log lists who signed in and who changed something that matters, newest first, with the
+time in your time zone, the action, the person who did it, what it was done to and the address it
+came from. Point at an address to see the browser it came from. It records:
+
+- every sign-in, with how (password, email link, Google, Microsoft, single sign-on, or a two-factor
+  code that completed it); refused password sign-ins, with the email that was typed; sign-outs;
+- two-factor turned on or off, and resets by an administrator or the operator's command;
+- role changes, accounts disabled, enabled or deleted, and invitations;
+- teams created, changed or deleted, members added or removed, managers marked;
+- apps installed, their secret rotated or revoked; webhooks created, changed or deleted;
+- which settings changed under Branding and Users (the names of the settings, not their values);
+- bookings moved to another host, and out-of-office entries a manager set for someone.
+
+It never holds passwords, codes, secrets or tokens. Reading pages and listing bookings are not
+recorded, nor are people's changes to their own schedules and event types.
+
+Filter the list with **Action** (one action, or a whole group such as "All sign-in events"),
+**Person**, **From** and **To** (dates in your time zone), and the search field (names and email
+addresses of the person or the target). **Clear filters** shows everything again. Fifty events show
+at a time: **Older events** goes further back, **Newest events** returns to the top.
+**Download CSV** saves the filtered list (up to 10,000 events) with every field, times in UTC.
+
+Nobody can change or delete an event, administrators included: the database refuses it. Events stay
+after the person in them is deleted, with the name and email they had. Meetpad never deletes old
+events by itself; whoever runs the server can prune them deliberately (see
+[ADR-0017](../adr/0017-audit-log.md)). The log holds names, email addresses and IP addresses of
+everyone who signs in, so mention it in your privacy notice.
+
