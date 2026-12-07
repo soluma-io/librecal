@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { ConfigCell, ConfigTable, ConfigTableRow } from "@/components/config-list";
 import { ConfigSection } from "@/components/config-page";
+import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { isAuditAction } from "../actions";
 import { detailText } from "../details";
@@ -14,10 +15,12 @@ import { AuditFilters } from "./audit-filters";
 const GRID =
   "grid-cols-[110px_minmax(0,1fr)_minmax(0,1fr)_0px] medium:grid-cols-[180px_minmax(0,1.1fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_120px_minmax(0,1.4fr)_0px]";
 const WIDE = "max-medium:hidden";
+/** The CSV download of the same filtered view (app/api/admin/audit-log). */
+const EXPORT_PATH = "/api/admin/audit-log";
 
 /**
  * The audit log (ADM-010): filters, then a full-width table of events newest first, one page at a
- * time by cursor. Self-contained: give it the loader's data and the page's address (`path`, plus
+ * time by cursor, and a CSV download of the filtered view. Self-contained: give it the loader's data and the page's address (`path`, plus
  * `keep` for query values such as the tab), so it can sit on any page.
  */
 export async function AuditLog({ data, path, keep = {} }: { data: AuditLogViewData; path: string; keep?: Record<string, string> }) {
@@ -61,8 +64,16 @@ export async function AuditLog({ data, path, keep = {} }: { data: AuditLogViewDa
           );
         })}
       </ConfigTable>
-      {(filter.cursor || next) && (
-        <nav aria-label={t("pages")} className="flex justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {rows.length > 0 && (
+          <Button asChild variant="ghost" className="mr-auto h-8 font-normal max-medium:h-10">
+            <a href={auditFilterHref(EXPORT_PATH, { ...filter, cursor: undefined })} download>
+              <Download aria-hidden />
+              {t("export")}
+            </a>
+          </Button>
+        )}
+        <nav aria-label={t("pages")} className="flex gap-2">
           {filter.cursor && (
             <Button asChild variant="outline" className="h-8 font-normal max-medium:h-10">
               <Link href={auditFilterHref(path, { ...filter, cursor: undefined }, keep)} scroll={false}>{t("newest")}</Link>
@@ -74,7 +85,7 @@ export async function AuditLog({ data, path, keep = {} }: { data: AuditLogViewDa
             </Button>
           )}
         </nav>
-      )}
+      </div>
     </ConfigSection>
   );
 }

@@ -99,6 +99,7 @@
       "delegationAdded": "Kalenderdelegierung hinzugefügt",
       "delegationUpdated": "Kalenderdelegierung geändert",
       "delegationRemoved": "Kalenderdelegierung entfernt"
-    }
+    },
+    "export": "Als CSV herunterladen"
   }
 }

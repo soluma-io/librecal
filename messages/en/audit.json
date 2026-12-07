@@ -99,6 +99,7 @@
       "delegationAdded": "Calendar delegation added",
       "delegationUpdated": "Calendar delegation changed",
       "delegationRemoved": "Calendar delegation removed"
-    }
+    },
+    "export": "Download CSV"
   }
 }
