@@ -10,7 +10,7 @@ import { type ConfigTab, ConfigTabs, useConfigTab } from "@/components/config-ta
 import { RowMenu, TopBarMenu } from "@/components/overflow-menu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
 import { type ActionState, idle } from "@/lib/actions";
 import { cn } from "@/lib/cn";
@@ -225,9 +225,9 @@ export function TeamTypeRows({
 
 /**
  * The ⋮ at the top bar's end: Embed (the team's booking page on another site) and Copy public
- * link. The embed sheet opens on the tab that is showing.
+ * link, after the open tab's own items (`items`). The embed sheet opens on the tab that is showing.
  */
-export function TeamMenu({ teamId, publicUrl, embeddable }: { teamId: string; publicUrl: string; embeddable: boolean }) {
+export function TeamMenu({ teamId, publicUrl, embeddable, items }: { teamId: string; publicUrl: string; embeddable: boolean; items?: ReactNode }) {
   const t = useTranslations("teams.menu");
   const pathname = usePathname();
   const params = useSearchParams();
@@ -235,6 +235,8 @@ export function TeamMenu({ teamId, publicUrl, embeddable }: { teamId: string; pu
   embed.set("embed", `team:${teamId}`);
   return (
     <TopBarMenu>
+      {items}
+      {items ? <DropdownMenuSeparator /> : null}
       {embeddable && (
         <DropdownMenuItem asChild>
           <Link href={`${pathname}?${embed}`} scroll={false}>
@@ -295,8 +297,8 @@ export function TeamPageView({ name, viewer, panels, menu, sheet, join }: {
   name: string;
   viewer: TeamViewer;
   panels: Partial<Record<TeamTabId, TeamPanel>>;
-  /** The top bar's ⋮. */
-  menu: ReactNode;
+  /** The top bar's ⋮ (TeamMenu), with the open tab's items first. */
+  menu: { teamId: string; publicUrl: string; embeddable: boolean };
   /** A sheet for the whole page (the team's embed code), whatever the tab. */
   sheet?: ReactNode;
   /** The not-in-the-team line, at the top of every tab's column. */
@@ -331,7 +333,7 @@ export function TeamPageView({ name, viewer, panels, menu, sheet, join }: {
         actions={
           <>
             {actions}
-            {menu}
+            <TeamMenu {...menu} items={panel?.menuItems} />
           </>
         }
         tabs={<ConfigTabs label={name} tabs={tabs} current={tab} />}
