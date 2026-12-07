@@ -35,11 +35,38 @@ vi.mock("next-intl/server", () => ({
 }));
 // The sheet's close button reads the router; a static render has none mounted.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {} }) }));
+// The top bar's hamburger needs the shell around it; it plays no part here.
+vi.mock("@/components/shell/menu-button", () => ({ MenuButton: () => null }));
+// Menus and the confirm dialog drawn open, so a static render shows what they hold.
+vi.mock("@/components/ui/dropdown-menu", () => {
+  const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
+  return {
+    DropdownMenu: Pass,
+    DropdownMenuTrigger: Pass,
+    DropdownMenuContent: Pass,
+    DropdownMenuItem: ({ children }: { children?: ReactNode }) => <div role="menuitem">{children}</div>,
+    DropdownMenuSeparator: () => <hr />,
+  };
+});
+vi.mock("@/components/ui/alert-dialog", () => {
+  const Pass = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
+  return {
+    AlertDialog: Pass,
+    AlertDialogContent: Pass,
+    AlertDialogHeader: Pass,
+    AlertDialogTitle: Pass,
+    AlertDialogDescription: ({ children }: { children?: ReactNode }) => <p data-confirm>{children}</p>,
+    AlertDialogFooter: Pass,
+    AlertDialogCancel: Pass,
+    AlertDialogAction: Pass,
+  };
+});
 vi.mock("../server/team-schedules", () => ({ listTeamSchedules: list }));
 vi.mock("../server/service", () => ({ getTeamScheduleView: view }));
 vi.mock("../server/team-actions", () => ({ createTeamScheduleAction: created }));
 
 const { teamSchedulesTab, TeamSchedulesList } = await import("./team-schedules-tab");
+const { ScheduleEditor } = await import("./schedule-editor");
 
 const WEEKDAYS = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start: "09:00", end: "17:00" }));
 const SCHEDULES: ScheduleView[] = [
@@ -146,5 +173,53 @@ describe("TeamSchedulesList", () => {
     expect(html).toContain('title="Support hours"');
     expect(html).toContain('title="Asia/Ho Chi Minh"');
     expect(html.match(/max-medium:hidden/g)?.length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe("the schedule editor", () => {
+  const editor = (team?: Parameters<typeof ScheduleEditor>[0]["team"], setDefault?: () => Promise<void>) =>
+    render(
+      <ScheduleEditor
+        initial={{ name: "Support hours", timeZone: "UTC", rules: WEEKDAYS, overrides: [] }}
+        isDefault={false}
+        timeZones={["UTC"]}
+        weekStart={1}
+        eventTypeCount={2}
+        action={async () => ({ status: "idle" })}
+        setDefault={setDefault}
+        remove={async () => {}}
+        team={team}
+      />,
+    );
+  const team = {
+    icon: "teams" as const,
+    title: "Administration",
+    crumbs: [{ label: "Teams", href: "/admin/teams" }, { label: "Support", href: "/teams/t1?tab=schedules" }],
+    newHref: "/teams/t1?tab=schedules&schedule=new",
+    deleteBody: "Team event types that use this schedule go back to each host's own hours.",
+  };
+
+  it("on a team schedule: the team's path with the schedule last, a team New schedule, no default to set", () => {
+    const html = editor(team);
+    expect(html).toContain('data-icon="teams"');
+    expect(html).toMatch(/<h1[^>]*>Administration<\/h1>/);
+    expect(html).toContain('href="/admin/teams"');
+    expect(html).toContain('href="/teams/t1?tab=schedules"');
+    expect(html).toMatch(/\/ <\/span>Support hours/);
+    expect(html).toContain('href="/teams/t1?tab=schedules&amp;schedule=new"');
+    expect(html).not.toContain("/availability?sheet=new");
+    expect(html).not.toContain("Set as default");
+    expect(html).toContain("Discard changes");
+    expect(html).toContain("go back to each host&#x27;s own hours");
+    expect(html).toContain("Used by 2 event types");
+  });
+
+  it("keeps a person's own schedule as it was", () => {
+    const html = editor(undefined, async () => {});
+    expect(html).toContain('data-icon="availability"');
+    expect(html).toMatch(/<h1[^>]*>Support hours<\/h1>/);
+    expect(html).toContain('href="/availability?sheet=new"');
+    expect(html).toContain("Set as default");
+    expect(html).toContain("switch to your default schedule");
   });
 });

@@ -15,6 +15,12 @@
   },
   "newSchedule": "Neuer Zeitplan",
   "create": "Erstellen",
+  "meta": {
+    "title": "Team-Zeitplan"
+  },
+  "editor": {
+    "deleteBody": "Team-Terminarten, die diesen Zeitplan nutzen, verwenden wieder die eigenen Zeiten jedes Gastgebers."
+  },
   "server": {
     "scheduleGone": "Dieser Zeitplan existiert nicht mehr.",
     "forbidden": "Nur ein Administrator oder ein Manager dieses Teams kann seine Zeitpläne ändern.",

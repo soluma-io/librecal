@@ -15,6 +15,12 @@
   },
   "newSchedule": "New schedule",
   "create": "Create",
+  "meta": {
+    "title": "Team schedule"
+  },
+  "editor": {
+    "deleteBody": "Team event types that use this schedule go back to each host's own hours."
+  },
   "server": {
     "scheduleGone": "This schedule no longer exists.",
     "forbidden": "Only an administrator or a manager of this team can change its schedules.",
