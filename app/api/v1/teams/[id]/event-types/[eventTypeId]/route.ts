@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 type Ctx = RouteContext<"/api/v1/teams/[id]/event-types/[eventTypeId]">;
 
-/** GET /api/v1/teams/{id}/event-types/{eventTypeId} (teams:members:read): any member. */
+/** GET /api/v1/teams/{id}/event-types/{eventTypeId} (teams:members:read): its managers, or a member who hosts it. */
 export async function GET(request: Request, ctx: Ctx) {
   const { id, eventTypeId } = await ctx.params;
   return withCaller(request, "teams:members:read", async (caller) =>
@@ -16,7 +16,7 @@ export async function GET(request: Request, ctx: Ctx) {
   );
 }
 
-/** PATCH /api/v1/teams/{id}/event-types/{eventTypeId} (event_types:write, team admins): only the fields sent change. */
+/** PATCH /api/v1/teams/{id}/event-types/{eventTypeId} (event_types:write, the team's managers): only the fields sent change. */
 export async function PATCH(request: Request, ctx: Ctx) {
   const { id, eventTypeId } = await ctx.params;
   return withCaller(request, "event_types:write", async (caller) => {
@@ -26,7 +26,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
   });
 }
 
-/** DELETE /api/v1/teams/{id}/event-types/{eventTypeId} (event_types:write, team admins): refused while it has upcoming bookings. */
+/** DELETE /api/v1/teams/{id}/event-types/{eventTypeId} (event_types:write, the team's managers): refused while it has upcoming bookings. */
 export async function DELETE(request: Request, ctx: Ctx) {
   const { id, eventTypeId } = await ctx.params;
   return withCaller(request, "event_types:write", async (caller) =>
