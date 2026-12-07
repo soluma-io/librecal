@@ -2,6 +2,7 @@ import { and, asc, eq, gt, gte, inArray, lt, or } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db/client";
 import { attendee, booking, eventType, eventTypeQuestion, team } from "@/db/schema";
+import { hostBookingUrl } from "@/features/bookings/booking-link";
 import { canRequestReschedule } from "@/features/bookings/reschedulable";
 import { ACTIVE, isHostOf } from "@/features/bookings/server/core";
 import { LOCATION_LABELS, type LocationKind } from "@/features/event-types/schemas";
@@ -127,7 +128,7 @@ export function serializeBooking(
     actions: bookingActions(row, extra.policy ?? { disableRescheduling: true, seatsPerSlot: null }, ctx.now ?? Date.now()),
     cancellation: row.status === "cancelled" ? { by: row.cancelledBy, reason: row.cancellationReason } : null,
     rejectionReason: row.status === "rejected" ? row.rejectionReason : null,
-    links: { dashboard: `${ctx.appUrl}/bookings`, page: `${ctx.appUrl}/booking/${encodeURIComponent(row.uid)}` },
+    links: { dashboard: hostBookingUrl(ctx.appUrl, row.uid), page: `${ctx.appUrl}/booking/${encodeURIComponent(row.uid)}` },
   };
 }
 

@@ -10,10 +10,10 @@ test("event types: one table with tabs and search in the view row, row menu, and
   await createEventType(page, "Alpha chat");
   await createEventType(page, "Beta talk");
 
-  // Hide one from the profile page.
+  // Hide one from the booking page.
   await page.getByRole("link", { name: "Beta talk", exact: true }).click();
   await waitForHydration(page);
-  await page.getByLabel("Hide from my profile page (still bookable by direct link)").check();
+  await page.getByLabel("Hide from my booking page (still bookable by direct link)").check();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Event type saved." })).toBeVisible();
   await page.goto("/event-types");

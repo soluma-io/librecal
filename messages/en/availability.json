@@ -79,7 +79,7 @@
     "title": "Troubleshooter",
     "newSchedule": "New schedule",
     "openDefault": "Open your default schedule",
-    "createFirst": "Create an event type first.",
+    "createFirst": "<link>Create an event type</link> first.",
     "timesLabel": "Times of the day",
     "summary": "{date} · {zone} · {minutes} min",
     "summaryHost": "{date} · {zone} · {minutes} min · {host}",

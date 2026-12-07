@@ -76,7 +76,7 @@
     "headingHost": "Someone wants to book you",
     "headingAttendee": "Your request was sent",
     "accept": "Accept",
-    "reject": "Reject",
+    "reject": "Decline",
     "pending": "{host} needs to confirm this booking. You’ll get an email with the calendar invitation once they do.",
     "ctaHost": "Open your bookings",
     "ctaAttendee": "View or cancel the request"

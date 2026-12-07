@@ -10,12 +10,17 @@ const WIDE = "max-medium:hidden";
 /**
  * Administration / Teams (rule 14): a search the column's width, then every team as a row that
  * opens the team's page. No Filter and no chips: the list has nothing to filter by but its search.
+ * `managed`: a manager's Teams page, the teams they manage (a few, so no search).
  */
-export function TeamsList({ rows, query }: { rows: AdminTeamRow[]; query?: string }) {
+export function TeamsList({ rows, query, managed = false }: { rows: AdminTeamRow[]; query?: string; managed?: boolean }) {
   const t = useTranslations("adminTeams.list");
   return (
-    <ConfigSection id="teams-heading" title={t("title")} description={t("description")}>
-      <ConfigSearch label={t("searchLabel")} placeholder={t("searchPlaceholder")} defaultValue={query} />
+    <ConfigSection
+      id="teams-heading"
+      title={managed ? t("managed.title") : t("title")}
+      description={managed ? t("managed.description") : t("description")}
+    >
+      {!managed && <ConfigSearch label={t("searchLabel")} placeholder={t("searchPlaceholder")} defaultValue={query} />}
       <ConfigTable
         label={t("tableLabel")}
         grid={GRID}

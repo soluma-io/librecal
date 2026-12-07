@@ -62,7 +62,7 @@ with no grace period. **Revoke** stops the app for good. Disabling an account st
 acting for it.
 
 **Audit.** `app_usage.last_used_at` (per app and person) is written when the stored value is more
-than 60 s old; each person's **Settings > Apps** shows it. Every write through an app (any method
+than 60 s old; each person's **Settings > Integrations** shows it. Every write through an app (any method
 but GET, HEAD and OPTIONS) that reaches its handler adds an `app_request` row: app, person, method,
 path, status and time. The app's page lists the latest 100; the maintenance job deletes rows older
 than 90 days. Requests refused before the handler (401, 400, 403 for a scope, 429) are not logged.
@@ -208,7 +208,7 @@ Code: `features/webhooks` (payload schema, signing, scoped queries, service, emi
 `webhook.deliver` worker). Only admins create, change, test and delete webhooks, in
 **Administration > Integrations > Webhooks** (`/admin/integrations`, one page per webhook at
 `/admin/integrations/webhooks/{id}`). There is no webhook API. Every service call checks for an
-admin who is not acting through an app. Each person's **Settings > Apps** lists, read only, the
+admin who is not acting through an app. Each person's **Settings > Integrations** lists, read only, the
 active webhooks that receive their bookings (scope and address host only).
 
 ### Triggers
@@ -217,7 +217,7 @@ active webhooks that receive their bookings (scope and address host only).
 |---|---|
 | `BOOKING_CREATED` | Booking accepted (no confirmation needed, or host accepted it) |
 | `BOOKING_REQUESTED` | Booking created that needs host confirmation |
-| `BOOKING_REJECTED` | Host rejects a requested booking |
+| `BOOKING_REJECTED` | Host declines a requested booking |
 | `BOOKING_RESCHEDULED` | Booking moved (the new booking; payload includes `rescheduledFromUid`) |
 | `BOOKING_CANCELLED` | Cancelled by attendee, host or system |
 | `BOOKING_REASSIGNED` | A round-robin booking moved to another host |

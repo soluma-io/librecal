@@ -34,7 +34,7 @@ export function createIntegrationDeps(input: {
           name: owner.name,
           provider: providerDisplayName(provider, input.env),
           account: label,
-          url: `${input.env.APP_URL}/settings/calendars`,
+          url: `${input.env.APP_URL}/calendars`,
           ...(signInWith && { signInWith }),
         },
       });

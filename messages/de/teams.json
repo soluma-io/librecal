@@ -117,8 +117,9 @@
     "hostsLater": "{description}. Die Gastgeber wählen Sie nach dem Speichern."
   },
   "menu": {
+    "bookings": "Buchungen",
     "embed": "Einbettung",
-    "copyPublicLink": "Öffentlichen Link kopieren"
+    "copyPublicLink": "Link kopieren"
   },
   "hosts": {
     "title": "Gastgeber",

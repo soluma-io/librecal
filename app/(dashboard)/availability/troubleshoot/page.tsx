@@ -127,7 +127,15 @@ export default async function TroubleshootPage({ searchParams }: PageProps<"/ava
         }
       />
       {!eventType ? (
-        <p className="py-8 text-center text-muted-foreground">{t("createFirst")}</p>
+        <p className="py-8 text-center text-muted-foreground">
+          {t.rich("createFirst", {
+            link: (chunks) => (
+              <Link href="/event-types/new" className="text-foreground underline underline-offset-4">
+                {chunks}
+              </Link>
+            ),
+          })}
+        </p>
       ) : (
         <>
           <ViewRow>

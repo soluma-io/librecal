@@ -4,7 +4,6 @@
     "calendars": "Kalender"
   },
   "profile": {
-    "account": "Konto",
     "title": "Einstellungen",
     "tabs": {
       "profile": "Profil",
@@ -12,7 +11,7 @@
       "appearance": "Darstellung",
       "booking": "Buchung",
       "security": "Sicherheit",
-      "apps": "Apps",
+      "integrations": "Integrationen",
       "danger": "Gefahrenbereich"
     },
     "dangerDescription": "Löscht Ihr Konto mit Zeitplänen, Terminarten und Buchungen. Anstehende Buchungen werden abgesagt und die Teilnehmer informiert. Zur Bestätigung geben Sie Ihre E-Mail-Adresse ein.",
@@ -43,7 +42,7 @@
     "format12": "12-Stunden (2:30 PM)",
     "format24": "24-Stunden (14:30)",
     "themeTitle": "Design",
-    "themeDescription": "Hell, dunkel oder wie Ihr Gerät eingestellt ist. Ändert nur, wie die Übersicht für Sie aussieht.",
+    "themeDescription": "Hell, dunkel oder wie Ihr Gerät eingestellt ist. Ändert nur, wie die Anwendung für Sie aussieht.",
     "theme": {
       "system": "System",
       "light": "Hell",
@@ -80,7 +79,7 @@
     },
     "empty": "Noch keine Kalender verbunden. Verwenden Sie „Kalender verbinden“, damit die belegten Zeiten Ihre Zeitfenster sperren.",
     "summary": {
-      "aria": "Übersicht",
+      "aria": "Zusammenfassung",
       "checked": "Auf Konflikte geprüft",
       "calendarCount": "{count, plural, one {# Kalender} other {# Kalender}}",
       "destination": "Neue Buchungen gehen an",

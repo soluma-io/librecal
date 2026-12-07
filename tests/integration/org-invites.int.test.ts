@@ -155,7 +155,7 @@ describe("email invitations and the Home card", () => {
   it("links the email to Home, where the invitee accepts and joins as a team member", async () => {
     expect((await inviteMemberAction(teamId, idle, payload({ email: "eve@example.com" }))).status).toBe("success");
     expect(sent).toHaveLength(1);
-    expect(JSON.parse(sent[0].sealed).url).toBe("https://cal.test/dashboard");
+    expect(JSON.parse(sent[0].sealed).url).toBe("https://cal.test/home");
     const [invitation] = await listMyInvitations(db, { id: "eve", email: "eve@example.com", emailVerified: true }, Date.now());
     expect(invitation).toMatchObject({ teamName: "Acme", inviterName: "Bob" });
     as("eve");
@@ -175,7 +175,7 @@ describe("email invitations and the Home card", () => {
 
   it("builds the same Home link for the API's invitations", () => {
     const email = invitationEmail({ APP_URL: "https://cal.test", OIDC_ONLY: false } as Env, { teamName: "Acme", inviterName: "Bob" }, "x@example.com");
-    expect(email.props).toMatchObject({ url: "https://cal.test/dashboard" });
+    expect(email.props).toMatchObject({ url: "https://cal.test/home" });
   });
 });
 

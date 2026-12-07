@@ -19,7 +19,11 @@
     "open": "{name} öffnen",
     "noManagers": "Keine",
     "yes": "Ja",
-    "no": "Nein"
+    "no": "Nein",
+    "managed": {
+      "title": "Teams, die Sie verwalten",
+      "description": "Eine Zeile öffnet das Team. Dort verwalten Sie seine Terminarten, Zeitpläne, Routing-Formulare, Workflows, Attribute und Limits. Wer im Team ist, entscheidet ein Administrator."
+    }
   },
   "sheet": {
     "title": "Neues Team",

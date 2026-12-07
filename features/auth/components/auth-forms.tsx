@@ -107,7 +107,7 @@ type SignInOptions = {
   emailSignIn?: boolean;
 };
 
-function SocialButtons({ providers, sso, emailSignIn = true, next = "/dashboard" }: SignInOptions & { next?: string }) {
+function SocialButtons({ providers, sso, emailSignIn = true, next = "/home" }: SignInOptions & { next?: string }) {
   const t = useTranslations("auth.providers");
   const errorMessage = useErrorMessage();
   const { pending, status, run } = useSubmit();
@@ -140,7 +140,7 @@ function SocialButtons({ providers, sso, emailSignIn = true, next = "/dashboard"
   );
 }
 
-export function LoginForm({ providers, sso, emailSignIn = true, next = "/dashboard" }: SignInOptions & { next?: string }) {
+export function LoginForm({ providers, sso, emailSignIn = true, next = "/home" }: SignInOptions & { next?: string }) {
   const router = useRouter();
   const t = useTranslations("auth");
   const errorMessage = useErrorMessage();
@@ -231,7 +231,7 @@ export function SignupForm({ providers, sso, emailSignIn = true }: SignInOptions
         name: formValue(event, "name"),
         email,
         password: formValue(event, "password"),
-        callbackURL: "/dashboard",
+        callbackURL: "/home",
       });
       if (error) return { tone: "error", message: errorMessage(error) };
       router.push(langHref(`/check-email?email=${encodeURIComponent(email)}`));

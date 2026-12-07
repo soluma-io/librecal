@@ -16,9 +16,9 @@ const TITLES = {
 } as const satisfies Record<SetupStep["id"], string>;
 
 const ACTIONS = {
-  username: { href: "/settings/profile", message: "setup.action.username" },
+  username: { href: "/settings", message: "setup.action.username" },
   eventType: { href: "/event-types/new", message: "setup.action.eventType" },
-  calendar: { href: "/settings/calendars", message: "setup.action.calendar" },
+  calendar: { href: "/calendars", message: "setup.action.calendar" },
 } as const;
 
 const ROW_CLASS = "flex min-h-12 items-center gap-3 border-b border-border px-2 py-2";

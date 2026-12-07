@@ -1,6 +1,7 @@
 import { formatDateTimeRange, prefers12Hour } from "@/lib/format";
 import { buildIcs, buildIcsCalendar, type IcsEvent } from "@/lib/ics";
 import type { EmailRequest } from "@/lib/jobs/queues";
+import { hostBookingUrl } from "../booking-link";
 import type { AttendeeRow, BookingDetails, BookingRow } from "./service";
 
 /**
@@ -160,7 +161,7 @@ function recipients(event: BookingEmailEvent, appUrl: string): Recipient[] {
   const { attendees, host, booking: b } = event.details;
   if (event.kind === "reassigned_away") {
     const h = event.previousHost;
-    return [{ to: h.email, guest: false, audience: "host", organizer: true, timeZone: h.timeZone, locale: h.locale, hour12: h.timeFormat === 12, link: `${appUrl}/bookings` }];
+    return [{ to: h.email, guest: false, audience: "host", organizer: true, timeZone: h.timeZone, locale: h.locale, hour12: h.timeFormat === 12, link: hostBookingUrl(appUrl, b.uid) }];
   }
   const only = "seat" in event && event.seat ? [event.seat] : attendees;
   const token = event.kind === "scheduled" || event.kind === "requested" ? event.token : undefined;
@@ -181,7 +182,7 @@ function recipients(event: BookingEmailEvent, appUrl: string): Recipient[] {
   return [
     ...people,
     ...[host, ...coHosts(event.details)].map(
-      (h): Recipient => ({ to: h.email, guest: false, audience: "host", organizer: h.id === host.id, timeZone: h.timeZone, locale: h.locale, hour12: h.timeFormat === 12, link: `${appUrl}/bookings` }),
+      (h): Recipient => ({ to: h.email, guest: false, audience: "host", organizer: h.id === host.id, timeZone: h.timeZone, locale: h.locale, hour12: h.timeFormat === 12, link: hostBookingUrl(appUrl, b.uid) }),
     ),
   ];
 }

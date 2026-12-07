@@ -50,7 +50,7 @@ async function turnOn(page: Page): Promise<string> {
 }
 
 async function signOut(page: Page) {
-  await page.goto("/dashboard");
+  await page.goto("/home");
   await page.getByRole("button", { name: "Account menu" }).first().click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login/);
@@ -60,7 +60,7 @@ test("a member turns two-factor on, signs out, and signs in again with a code", 
   test.setTimeout(120_000);
   const email = await signUpVerified(page, "Tess Twofactor", "two-factor");
 
-  await page.goto("/settings/profile?tab=security");
+  await page.goto("/settings?tab=security");
   await expect(page.getByRole("heading", { name: "Two-factor sign-in" })).toBeVisible();
   await startSetup(page);
   // Checked once the QR code is up: while Continue is pending its button is dimmed on purpose.
@@ -82,7 +82,7 @@ test("a member turns two-factor on, signs out, and signs in again with a code", 
   await expectAccessible(page);
   await page.getByLabel("Code", { exact: true }).fill(await freshCode(key, first));
   await page.getByRole("button", { name: "Verify" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/home$/);
 });
 
 test("the account menu's Help opens the user guide", async ({ page }) => {

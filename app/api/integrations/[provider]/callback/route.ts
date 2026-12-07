@@ -29,7 +29,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/integrations
   const { provider: id } = await ctx.params;
   const params = new URL(request.url).searchParams;
   const done = (query: string) => {
-    const response = NextResponse.redirect(`${env.APP_URL}/settings/calendars?${query}`);
+    const response = NextResponse.redirect(`${env.APP_URL}/calendars?${query}`);
     response.cookies.set(OAUTH_COOKIE, "", { path: "/api/integrations", maxAge: 0 });
     return response;
   };

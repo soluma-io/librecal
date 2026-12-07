@@ -19,7 +19,11 @@
     "open": "Open {name}",
     "noManagers": "None",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "managed": {
+      "title": "Teams you manage",
+      "description": "A row opens the team, where you run its event types, schedules, routing forms, workflows, attributes and limits. An admin decides who is in it."
+    }
   },
   "sheet": {
     "title": "New team",

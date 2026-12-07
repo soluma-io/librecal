@@ -43,6 +43,6 @@ describe("twoFactorSetupHref", () => {
     expect(twoFactorSetupHref(null)).toBe("/two-factor/setup");
     expect(twoFactorSetupHref("//evil.example")).toBe("/two-factor/setup");
     expect(twoFactorSetupHref("/two-factor/setup?next=%2Fx")).toBe("/two-factor/setup");
-    expect(twoFactorSetupHref("/dashboard")).toBe("/two-factor/setup");
+    expect(twoFactorSetupHref("/home")).toBe("/two-factor/setup");
   });
 });

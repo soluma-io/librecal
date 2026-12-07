@@ -18,7 +18,7 @@
   },
   "identity": {
     "nameTitle": "Name and description",
-    "nameDescription": "Shown in the browser tab, on the home page and in emails.",
+    "nameDescription": "Shown in the browser tab, on the landing page and in emails.",
     "appName": "App name",
     "description": "Description",
     "descriptionHint": "For search engines and link previews. Leave blank for the default.",
@@ -132,10 +132,10 @@
     "previewButton": "Reschedule or cancel"
   },
   "pages": {
-    "homeTitle": "Home page",
+    "homeTitle": "Landing page",
     "homeDescription": "What a visitor sees at the site's address before signing in. Leave a field blank for the default.",
-    "headline": "Home page headline",
-    "text": "Home page text",
+    "headline": "Landing page headline",
+    "text": "Landing page text",
     "noticeTitle": "Sign-in notice",
     "noticeDescription": "Shown above the sign-in and sign-up forms, for example who to ask for an account.",
     "noticeLabel": "Sign-in notice"
@@ -175,7 +175,7 @@
     "timeFormat": "Time format",
     "hour12": "12-hour",
     "hour24": "24-hour",
-    "brandingNote": "The home page text and the sign-in notice are on <link>Branding, Pages</link>."
+    "brandingNote": "The landing page text and the sign-in notice are on <link>Branding, Pages</link>."
   },
   "users": {
     "title": "Users",

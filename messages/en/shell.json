@@ -25,7 +25,7 @@
   },
   "account": {
     "menu": "Account menu",
-    "emailRole": "{email}, {role, select, admin {Administrator} other {Member}}",
+    "emailRole": "{email}, {role, select, admin {Admin} other {Member}}",
     "bookingPage": "Your booking page",
     "copyLink": "Copy link: {url}",
     "linkCopied": "Link copied",
@@ -33,15 +33,15 @@
     "embed": "Embed",
     "settings": "Settings",
     "help": "Help",
-    "theme": "Theme",
-    "themeSystem": "System",
-    "themeLight": "Light",
-    "themeDark": "Dark",
     "signOut": "Sign out"
   },
   "home": {
     "title": "Home",
-    "greeting": { "morning": "Good morning", "afternoon": "Good afternoon", "evening": "Good evening" },
+    "greeting": {
+      "morning": "Good morning",
+      "afternoon": "Good afternoon",
+      "evening": "Good evening"
+    },
     "summary": {
       "none": "No meetings today.",
       "live": "{count, plural, one {You have # meeting today. It is happening now.} other {You have # meetings today. One is happening now.}}",
@@ -104,7 +104,7 @@
       "action": {
         "username": "Choose username",
         "eventType": "Create event type",
-        "calendar": "Connect a calendar"
+        "calendar": "Connect calendar"
       },
       "description": {
         "email": "We sent a link to {email}.",

@@ -42,8 +42,9 @@ describe("buildNav: the three menus", () => {
     const teams = find("Teams", nav);
     expect(teams.icon).toBe("teams");
     expect(teams.children!.map((c) => [c.label, c.href])).toEqual([["Northwind", "/teams/t1"], ["Contoso", "/teams/t2"]]);
-    // There is no list of teams for a manager: the item opens their first team.
-    expect(teams.href).toBe("/teams/t1");
+    // The item opens the list of the teams they manage, and is current there.
+    expect(teams.href).toBe("/teams");
+    expect(isCurrent(teams, at("/teams"))).toBe(true);
   });
   it("gives an admin Administration with Teams, Users, Branding and Integrations, and no Teams item of their own", () => {
     const nav = build(admin);
@@ -85,7 +86,7 @@ describe("buildNav: the children", () => {
     ]);
   });
   it("links Calendars to its page and puts a dot on it when a connection is broken", () => {
-    expect([find("Calendars").href, find("Calendars").icon, find("Calendars").dot]).toEqual(["/settings/calendars", "calendars", undefined]);
+    expect([find("Calendars").href, find("Calendars").icon, find("Calendars").dot]).toEqual(["/calendars", "calendars", undefined]);
     expect(find("Calendars", build({ ...member, brokenCalendars: true })).dot).toBe("A calendar needs attention");
   });
 });
@@ -109,7 +110,7 @@ describe("isCurrent and isOpen", () => {
       expect(isCurrent(find("Bookings"), at(url))).toBe(true);
       expect(isOpen(find("Bookings"), at(url))).toBe(false);
     }
-    expect(isCurrent(find("Bookings"), at("/dashboard"))).toBe(false);
+    expect(isCurrent(find("Bookings"), at("/home"))).toBe(false);
   });
   it("marks Routing forms on its pages under an open Event types, and Event types on its own", () => {
     for (const url of ["/routing-forms", "/routing-forms/f1?tab=responses", "/routing-forms/new"]) {
@@ -128,7 +129,7 @@ describe("isCurrent and isOpen", () => {
     expect(isCurrent(find("Availability"), at("/availability"))).toBe(false);
   });
   it("marks Calendars on its page", () => {
-    expect(isCurrent(find("Calendars"), at("/settings/calendars"))).toBe(true);
+    expect(isCurrent(find("Calendars"), at("/calendars"))).toBe(true);
   });
   it("marks a manager's team on its pages, with Teams open and not itself current", () => {
     const nav = build(manager);
@@ -136,7 +137,7 @@ describe("isCurrent and isOpen", () => {
     expect(isCurrent(find("Contoso", nav), at("/teams/t2/event-types/e1"))).toBe(true);
     expect(isCurrent(find("Teams", nav), at("/teams/t1"))).toBe(false);
     expect(isOpen(find("Teams", nav), at("/teams/t2"))).toBe(true);
-    expect(isOpen(find("Teams", nav), at("/dashboard"))).toBe(false);
+    expect(isOpen(find("Teams", nav), at("/home"))).toBe(false);
   });
   it("marks Administration > Teams on the list and on every team's pages for an admin", () => {
     const nav = build(admin);

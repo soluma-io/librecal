@@ -330,7 +330,7 @@ describe("booking.process for M3 events (NTF-004/005, API-001)", () => {
     expect(sent.find((e) => e.to === "b1@example.com")!.props.body).toBe(
       `cancel ${env.appUrl}/booking/${created.booking.uid}?token=${token} move ${env.appUrl}/ada/intro?reschedule=${created.booking.uid}&token=${token}`,
     );
-    expect(sent.find((e) => e.to === "ada@example.com")!.props.body).toBe(`cancel ${env.appUrl}/bookings`);
+    expect(sent.find((e) => e.to === "ada@example.com")!.props.body).toBe(`cancel ${env.appUrl}/bookings?booking=${created.booking.uid}`);
     // Soluma: the booker's reminder replies to the host, the host's copy to the booker.
     expect((sent.find((e) => e.to === "b1@example.com") as { replyTo?: string }).replyTo).toBe("ada@example.com");
     expect((sent.find((e) => e.to === "ada@example.com") as { replyTo?: string }).replyTo).toBe("b1@example.com");

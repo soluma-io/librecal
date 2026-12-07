@@ -52,7 +52,7 @@ test("members can't reach the admin area", async ({ browser }) => {
   await expect(member.getByRole("link", { name: "Branding" })).toHaveCount(0);
   for (const path of ["/admin/branding", "/admin/users", "/admin/users/anyone"]) {
     await member.goto(path);
-    await expect(member).toHaveURL(/\/dashboard$/);
+    await expect(member).toHaveURL(/\/home$/);
   }
 });
 
@@ -102,7 +102,7 @@ test("the old addresses go to the new homes of their parts", async () => {
   await expect(admin.getByLabel("Time zone")).toBeVisible();
   await admin.getByRole("link", { name: "Branding, Pages" }).click();
   await expect(admin).toHaveURL(/\/admin\/branding\?tab=pages$/);
-  await expect(admin.getByLabel("Home page headline")).toBeVisible();
+  await expect(admin.getByLabel("Landing page headline")).toBeVisible();
   await expect(admin.getByLabel("Sign-in notice")).toBeVisible();
 });
 
@@ -123,7 +123,7 @@ test("branding renames the app and controls the footer (ADM-011)", async ({ brow
   await admin.getByRole("switch", { name: /Hide “Powered by Meetpad”/ }).click();
   await save(admin);
 
-  await admin.goto("/dashboard");
+  await admin.goto("/home");
   await expect(admin).toHaveTitle(new RegExp(`· ${APP_NAME}$`));
   await expect(admin.getByRole("link", { name: APP_NAME }).first()).toBeVisible();
   const footer = admin.locator("footer").last();
@@ -174,7 +174,7 @@ test("an uploaded logo fits the header instead of filling it (ADM-011)", async (
   await admin.locator("#asset-logo").setInputFiles({ name: "logo.svg", mimeType: "image/svg+xml", buffer: wide });
   await expect(admin.getByRole("img", { name: "Current logo" })).toBeVisible();
 
-  await admin.goto("/dashboard");
+  await admin.goto("/home");
   const logo = admin.locator("aside a img").first();
   await expect(logo).toBeVisible();
   const box = await logo.boundingBox();
@@ -197,7 +197,7 @@ test("theme colors apply everywhere and unreadable ones are refused (ADM-011)", 
 
   await admin.getByLabel("Primary (light)", { exact: true }).fill("#1d4ed8");
   await save(admin);
-  await admin.goto("/dashboard");
+  await admin.goto("/home");
   await admin.evaluate(() => {
     localStorage.setItem("theme", "light");
     document.documentElement.classList.remove("dark");
@@ -227,7 +227,7 @@ test("surfaces follow the neutral base, background and sidebar colors, embeds in
   await expect(admin.getByLabel("Background (light)", { exact: true })).toHaveValue("#fffdf8");
   await expectAccessible(admin);
   // The dashboard's side panel takes the sidebar color; the page keeps the background.
-  await admin.goto("/dashboard");
+  await admin.goto("/home");
   await expect(admin.locator("aside").first()).toHaveCSS("background-color", "rgb(246, 240, 230)");
   await expect(admin.locator("body")).toHaveCSS("background-color", "rgb(255, 253, 248)");
   await expectAccessible(admin);
@@ -309,7 +309,7 @@ test("a row opens the account's page, where an admin disables and promotes it (A
   await admin.getByRole("button", { name: "Disable account" }).click();
   await admin.getByRole("alertdialog").getByRole("button", { name: "Disable account" }).click();
   await expect(admin.getByRole("button", { name: "Enable account" })).toBeVisible();
-  await member.goto("/dashboard");
+  await member.goto("/home");
   await expect(member).toHaveURL(/\/login/);
   await admin.getByRole("button", { name: "Enable account" }).click();
   await expect(admin.getByRole("button", { name: "Disable account" })).toBeVisible();
@@ -417,6 +417,6 @@ test("restores the default branding", async () => {
   await admin.goto("/admin/branding");
   await admin.getByRole("button", { name: "Use the default favicon" }).click();
   await expect(admin.getByRole("img", { name: "Current favicon" })).toHaveCount(0);
-  await admin.goto("/dashboard");
+  await admin.goto("/home");
   await expect(admin.locator("footer").last()).toContainText("Powered by Meetpad");
 });

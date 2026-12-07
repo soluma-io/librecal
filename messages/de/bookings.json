@@ -22,6 +22,7 @@
       "past": "Keine vergangenen Buchungen.",
       "cancelled": "Keine abgesagten Buchungen."
     },
+    "emptyShare": "Teilen Sie einen Buchungslink aus den <link>Terminarten</link>, um Buchungen zu erhalten.",
     "emptyFiltered": {
       "upcoming": "Keine anstehenden Buchungen passen zu diesen Filtern.",
       "unconfirmed": "Keine unbestätigten Buchungen passen zu diesen Filtern.",

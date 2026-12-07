@@ -9,7 +9,7 @@ export function PanelHead({ account, settings }: { account: AccountMenuProps; se
   const imgClass = "h-auto max-h-6 w-auto max-w-32 object-contain";
   return (
     <div data-shell="panel-head" className="flex h-[var(--shell-bar)] shrink-0 items-center gap-2 border-b border-sidebar-border px-3">
-      <Link href="/dashboard" aria-label={settings.appName} className="flex shrink-0 items-center gap-2.5 rounded-md text-sm font-semibold">
+      <Link href="/home" aria-label={settings.appName} className="flex shrink-0 items-center gap-2.5 rounded-md text-sm font-semibold">
         {logo ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- served from our own route, any size/format */}

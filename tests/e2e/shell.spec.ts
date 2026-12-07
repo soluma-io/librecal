@@ -44,16 +44,14 @@ test("phone: drawer 300", async ({ page }) => {
   expect((await page.getByRole("dialog", { name: "Menu" }).boundingBox())!.width).toBeCloseTo(300, 0);
 });
 
-test("account menu: settings, theme, sign out", async ({ page }) => {
+test("account menu: settings, sign out; the theme lives in Settings > Appearance", async ({ page }) => {
   await signUpVerified(page, "Hana Head", "shellh");
   const open = () => page.getByRole("button", { name: "Account menu" }).click();
   await open();
   await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
-  await page.getByRole("menuitemradio", { name: "Dark" }).click();
-  await expect(page.locator("html")).toHaveClass(/dark/);
-  await open();
+  await expect(page.getByRole("menuitemradio")).toHaveCount(0);
   await page.getByRole("menuitem", { name: "Settings" }).click();
-  await expect(page).toHaveURL(/\/settings\/profile/);
+  await expect(page).toHaveURL(/\/settings$/);
   await open();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login/);

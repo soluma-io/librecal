@@ -26,7 +26,7 @@ export const TRIGGER_LABELS: Record<WorkflowTrigger, string> = {
   before_start: "Before the event starts",
   after_end: "After the event ends",
   booking_requested: "Booking requested",
-  booking_rejected: "Booking rejected",
+  booking_rejected: "Booking declined",
   no_show_updated: "No-show updated",
   booking_reassigned: "Booking reassigned",
   form_submitted: "Routing form submitted",

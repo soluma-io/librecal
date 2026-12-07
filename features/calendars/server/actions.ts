@@ -55,7 +55,7 @@ export async function connectCaldavAction(_prev: ActionState, formData: FormData
   } catch (error) {
     return integrationFailure(error);
   }
-  revalidatePath("/settings/calendars");
+  revalidatePath("/calendars");
   return { status: "success", message: "Calendar connected." };
 }
 
@@ -81,7 +81,7 @@ export async function connectIcsAction(_prev: ActionState, formData: FormData): 
   } catch (error) {
     return integrationFailure(error);
   }
-  revalidatePath("/settings/calendars");
+  revalidatePath("/calendars");
   return { status: "success", message: "Feed added." };
 }
 
@@ -90,7 +90,7 @@ export async function toggleConflictAction(calendarId: string, enabled: boolean)
   await setConflictCheck(getDb(), user.id, calendarId, enabled).catch((e) => {
     if (!(e instanceof ConnectionError)) throw e;
   });
-  revalidatePath("/settings/calendars");
+  revalidatePath("/calendars");
 }
 
 export async function setDestinationAction(calendarId: string): Promise<void> {
@@ -98,7 +98,7 @@ export async function setDestinationAction(calendarId: string): Promise<void> {
   await setDestination(getDb(), user.id, calendarId).catch((e) => {
     if (!(e instanceof ConnectionError)) throw e;
   });
-  revalidatePath("/settings/calendars");
+  revalidatePath("/calendars");
 }
 
 /**
@@ -115,5 +115,5 @@ export async function disconnectAction(credentialId: string): Promise<void> {
   await disconnectAccount(getDb(), user.id, credentialId).catch((e) => {
     if (!(e instanceof ConnectionError)) throw e;
   });
-  revalidatePath("/settings/calendars");
+  revalidatePath("/calendars");
 }

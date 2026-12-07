@@ -178,7 +178,7 @@ test("team page: tabs, Availability from another tab, invitations, Settings save
   await waitForEmail(invitedEmail, /invited you to Tabs/);
   await admin.goto(`${teamPath}?tab=members`);
   await expect(admin.getByRole("table", { name: "Pending invitations" })).toContainText(invitedEmail);
-  await invited.goto("/dashboard");
+  await invited.goto("/home");
   await invited.getByRole("button", { name: `Accept the invitation to Tabs ${stamp}` }).click();
   await expect(invited.getByText(`You joined Tabs ${stamp}.`)).toBeVisible();
   // A team member who does not manage the team does not get its page.

@@ -79,7 +79,7 @@
     "title": "Fehlersuche",
     "newSchedule": "Neuer Zeitplan",
     "openDefault": "Standardzeitplan öffnen",
-    "createFirst": "Erstellen Sie zuerst eine Terminart.",
+    "createFirst": "<link>Erstellen Sie zuerst eine Terminart</link>.",
     "timesLabel": "Zeiten des Tages",
     "summary": "{date} · {zone} · {minutes} Min.",
     "summaryHost": "{date} · {zone} · {minutes} Min. · {host}",

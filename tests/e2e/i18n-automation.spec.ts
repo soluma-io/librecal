@@ -128,5 +128,6 @@ test("?lang=en shows the automation pages in English for a German account", asyn
   await makeGerman(email);
   await page.goto("/routing-forms?lang=en");
   await expect(page.getByRole("heading", { name: "Routing forms", level: 1 })).toBeVisible();
-  expect((await page.goto("/settings/webhooks?lang=en"))?.status()).toBe(404);
+  await page.goto("/settings/webhooks?lang=en");
+  await expect(page).toHaveURL(/\/settings\?(?=.*tab=integrations)(?=.*lang=en)/);
 });

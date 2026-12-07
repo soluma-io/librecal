@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { user } from "@/db/schema";
 import type { WorkflowStepConfig } from "@/db/schema/automation";
+import { hostBookingUrl } from "@/features/bookings/booking-link";
 import { bookingPagePath } from "@/features/bookings/server/booking-path";
 import { answerList, bookingIcs, manageUrl, replyToFor } from "@/features/bookings/server/notifications";
 import type { AttendeeRow, BookingDetails } from "@/features/bookings/server/service";
@@ -18,11 +19,11 @@ type Links = { booker: Partial<TemplateContext>; host: Partial<TemplateContext> 
 
 /**
  * Per-audience links (NTF-005): the booker gets working cancel/reschedule links (their manage
- * token, sealed on the booking); hosts get the dashboard; guests only the read-only page.
+ * token, sealed on the booking); hosts get the booking on their Bookings page; guests only the read-only page.
  */
 async function linksFor(deps: StepDeps, details: BookingDetails): Promise<Links> {
   const b = details.booking;
-  const dashboard = `${deps.appUrl}/bookings`;
+  const dashboard = hostBookingUrl(deps.appUrl, b.uid);
   const host = { bookingUrl: dashboard, cancelUrl: dashboard, rescheduleUrl: dashboard };
   let token: string | null = null;
   try {

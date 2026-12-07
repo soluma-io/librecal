@@ -22,14 +22,14 @@ test("a new account sees the set-up checklist and no quick-action buttons", asyn
   // Five steps: the email is verified already, the rest are open.
   await expect(list.getByRole("listitem")).toHaveCount(5);
   await expect(list.getByRole("listitem").filter({ hasText: "Verify your email address" })).toContainText("Done");
-  await expect(list.getByRole("link", { name: "Choose username" })).toHaveAttribute("href", "/settings/profile");
+  await expect(list.getByRole("link", { name: "Choose username" })).toHaveAttribute("href", "/settings");
   await expect(list.getByRole("link", { name: "Create event type" })).toHaveAttribute("href", "/event-types/new");
-  await expect(list.getByRole("link", { name: "Connect a calendar" })).toHaveAttribute("href", "/settings/calendars");
+  await expect(list.getByRole("link", { name: "Connect calendar" })).toHaveAttribute("href", "/calendars");
   // No New event type or Copy link button in the main view; those live in the bar and the account menu.
   await expect(main.getByRole("link", { name: /New event type/ })).toHaveCount(0);
   await expect(main.getByRole("button", { name: /Copy/ })).toHaveCount(0);
-  await list.getByRole("link", { name: "Connect a calendar" }).click();
-  await expect(page).toHaveURL(/\/settings\/calendars/);
+  await list.getByRole("link", { name: "Connect calendar" }).click();
+  await expect(page).toHaveURL(/\/calendars/);
 });
 
 async function hostWithOneBooking(page: Page, browser: Browser) {
@@ -57,7 +57,7 @@ test("with a booking: four tiles, and an upcoming row opens the booking sheet", 
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await hostWithOneBooking(page, browser);
-  await page.goto("/dashboard");
+  await page.goto("/home");
   const main = page.locator("[data-shell=main]");
   const tiles = main.getByLabel("At a glance");
   for (const label of ["Today", "This week", "Needs confirmation", "No-shows"]) await expect(tiles.getByText(label).first()).toBeVisible();

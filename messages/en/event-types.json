@@ -126,7 +126,7 @@
     "description": "Description",
     "descriptionHint": "Shown on your booking page. Supports Markdown: **bold**, *italic*, `code`, [links](https://…), lists (- or 1.) and # headings.",
     "onMyPage": "On my page",
-    "hidden": "Hide from my profile page (still bookable by direct link)"
+    "hidden": "Hide from my booking page (still bookable by direct link)"
   },
   "duration": {
     "default": "Default duration (minutes)",

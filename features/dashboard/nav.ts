@@ -34,7 +34,7 @@ export function buildNav(i: NavInput, t: NavText): NavSection[] {
   const managed = i.isAdmin ? [] : (i.managedTeams ?? []);
   const sections: NavSection[] = [
     { items: [
-      { href: "/dashboard", label: t("home"), icon: "home" },
+      { href: "/home", label: t("home"), icon: "home" },
       { href: "/bookings", label: t("bookings"), icon: "bookings",
         ...(upcoming > 0 && { count: upcoming, countLabel: t("countUpcoming") }) },
       { href: "/event-types", label: t("eventTypes"), icon: "event-types", children: [
@@ -45,9 +45,9 @@ export function buildNav(i: NavInput, t: NavText): NavSection[] {
           ...(s.isDefault && { mark: t("default"), alsoAt: ["/availability"] }) })),
         { href: "/availability/troubleshoot", label: t("troubleshooter") },
       ] },
-      { href: "/settings/calendars", label: t("calendars"), icon: "calendars", ...(i.brokenCalendars && { dot: t("calendarNeedsAttention") }) },
-      // A manager has no list of teams to open, so the item opens the first team they manage.
-      ...(managed.length > 0 ? [{ href: `/teams/${managed[0].id}`, label: t("teams"), icon: "teams" as const,
+      { href: "/calendars", label: t("calendars"), icon: "calendars", ...(i.brokenCalendars && { dot: t("calendarNeedsAttention") }) },
+      // A manager's teams: the item opens the list of them, each child opens one.
+      ...(managed.length > 0 ? [{ href: "/teams", label: t("teams"), icon: "teams" as const,
         children: managed.map((team): NavNode => ({ href: `/teams/${team.id}`, label: team.name })) }] : []),
     ] },
   ];
