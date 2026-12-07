@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { bookingReassignment, eventType, holidaySetting, outOfOffice } from "@/db/schema";
 import { createTeamEventType } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
-import { form, NOW, world } from "./team-fixtures";
+import { form, NOW, managedWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** The person acting, as a signed-in session would carry them. */
@@ -13,7 +13,7 @@ afterAll(close);
 
 describe("v0.3.0 schema", () => {
   let teamId: string;
-  beforeEach(async () => { teamId = await world(db); });
+  beforeEach(async () => { teamId = await managedWorld(db); });
 
   it("stores an OOO entry and rejects end <= start and forwarding to oneself", async () => {
     const base = { userId: "cy", startAt: new Date(NOW), endAt: new Date(NOW + 86_400_000) };

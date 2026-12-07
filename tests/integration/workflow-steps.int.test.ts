@@ -19,11 +19,11 @@ import type { SmsResult, SmsSender } from "@/lib/integrations/sms";
 import { stableJobId } from "@/lib/jobs/job-id";
 import type { EmailRequest } from "@/lib/jobs/queues";
 import { resetDatabase, testDatabase } from "./helpers";
-import { booker, code, form, MON, NOW, world } from "./team-fixtures";
+import { booker, code, form, MON, NOW, adminWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
-/** The person acting, as a signed-in session would carry them. */
-const who = (id: string): TeamActor => ({ id, role: "user" });
+/** The person acting, as a signed-in session would carry them ("ada" is a server admin). */
+const who = (id: string): TeamActor => ({ id, role: id === "ada" ? "admin" : "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -56,7 +56,7 @@ function harness(extra: { sms?: SmsSender | null } = {}) {
 }
 
 async function setup() {
-  await world(db);
+  await adminWorld(db);
   const id = await createEventType(db, "ada", form(), { defaultReminder: true });
   const host = (await findPublicHost(db, "ada"))!;
   const eventType = (await findPublicEventType(db, host.id, "intro"))!;
@@ -325,17 +325,23 @@ describe("saving steps (NTF-011)", () => {
     expect(listed.flatMap((w) => w.steps).find((s) => s.kind === "webhook")?.config).toEqual({ url: "https://hooks.example.com/in" });
   });
 
-  it("only the owner saves steps on an event type; team workflows need an admin", async () => {
-    const teamId = await world(db);
+  it("only the owner saves steps on an event type; team workflows need a manager, webhook steps an admin", async () => {
+    const teamId = await adminWorld(db);
     const id = await createEventType(db, "ada", form(), { defaultReminder: true });
     expect(await code(saveWorkflowSteps(db, cipher, who("eve"), eventScope(id), null, withWebhook()))).toBe(
       "NOT_FOUND",
     );
     expect(
-      await code(saveWorkflowSteps(db, cipher, who("cy"), { kind: "team", id: teamId }, null, withWebhook())),
+      await code(saveWorkflowSteps(db, cipher, who("cy"), { kind: "team", id: teamId }, null, input([email("x")]))),
     ).toBe("NOT_FOUND");
     expect(
       await code(saveWorkflowSteps(db, cipher, who("bob"), { kind: "team", id: teamId }, null, withWebhook())),
+    ).toBe("FORBIDDEN");
+    expect(
+      await code(saveWorkflowSteps(db, cipher, who("bob"), { kind: "team", id: teamId }, null, input([email("x")]))),
+    ).toBe("OK");
+    expect(
+      await code(saveWorkflowSteps(db, cipher, who("ada"), { kind: "team", id: teamId }, null, withWebhook())),
     ).toBe("OK");
     // A form trigger does not belong on an event type.
     expect(
@@ -353,7 +359,7 @@ describe("saving steps (NTF-011)", () => {
   });
 
   it("a new team gets its default reminder as one email step", async () => {
-    const teamId = await world(db);
+    const teamId = await adminWorld(db);
     const [reminder] = await listTeamWorkflows(db, who("ada"), teamId);
     expect(reminder).toMatchObject({ isDefault: true });
     expect(reminder.steps).toHaveLength(1);
