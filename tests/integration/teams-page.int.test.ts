@@ -20,6 +20,7 @@ const WEEK = { start: at("2026-09-28T00:00:00Z"), end: at("2026-10-05T00:00:00Z"
 const TODAY = { start: at("2026-10-01T00:00:00Z"), end: at("2026-10-02T00:00:00Z") };
 
 let teamId = "";
+let bob: TeamActor;
 let n = 0;
 
 async function book(eventTypeId: string, hosts: string[], start: string, status: "accepted" | "pending" | "cancelled" = "accepted") {
@@ -43,8 +44,10 @@ async function book(eventTypeId: string, hosts: string[], start: string, status:
 }
 
 beforeAll(async () => {
-  // "ada" owner, "bob" admin, "cy" and "dee" members of "acme"; "eve" is an outsider.
+  // "ada" manages "acme"; "bob" is a server admin in it; "cy" and "dee" are members; "eve" is an outsider.
   teamId = await world(db);
+  await manager(db, teamId, "ada");
+  bob = await adminActor(db, "bob");
   const intro = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
   await createTeamEventType(db, who("ada"), teamId, "collective", form({ title: "Panel", slug: "panel" }));
   await book(intro, ["cy"], "2026-10-01T09:00:00Z"); // today
@@ -54,16 +57,16 @@ beforeAll(async () => {
   await book(intro, ["cy"], "2026-10-01T11:00:00Z", "cancelled"); // counts nowhere
   await book(intro, ["cy"], "2026-10-06T09:00:00Z"); // next week
   await db.insert(webhook).values({ id: "wh1", ownerUserId: "ada", teamId, url: "https://example.com/hook", encryptedSecret: "x", triggers: ["BOOKING_CREATED"] });
-  // A second team "eve" owns, with a booking, which must not leak into acme's numbers.
+  // A second team "eve" manages, with a booking, which must not leak into acme's numbers.
   await db.insert(team).values({ id: "other", name: "Other", slug: "other" });
-  await db.insert(membership).values({ teamId: "other", userId: "eve", role: "owner" });
+  await db.insert(membership).values({ teamId: "other", userId: "eve", role: "member", isManager: true });
   const otherType = await createTeamEventType(db, who("eve"), "other", "collective", form({ slug: "other-intro" }));
   await book(otherType, ["eve"], "2026-10-01T09:00:00Z");
 });
 
 describe("loadTeamCards", () => {
-  it("shows members, event types, this week's active bookings and webhooks per team", async () => {
-    const cards = await loadTeamCards(db, who("ada"), WEEK);
+  it("shows members, event types, this week's active bookings and, to an admin, webhooks per team", async () => {
+    const cards = await loadTeamCards(db, bob, WEEK);
     expect(cards).toEqual([
       {
         id: teamId,
@@ -71,6 +74,7 @@ describe("loadTeamCards", () => {
         slug: "acme",
         logoUrl: null,
         role: "owner",
+        isManager: false,
         memberNames: ["Ada", "Bob", "Cy", "Dee"],
         eventTypes: 2,
         weekBookings: 4,
@@ -79,9 +83,9 @@ describe("loadTeamCards", () => {
     ]);
   });
 
-  it("hides the webhook count from plain members", async () => {
-    const [card] = await loadTeamCards(db, who("cy"), WEEK);
-    expect(card).toMatchObject({ role: "member", webhooks: null, weekBookings: 4 });
+  it("hides the webhook count from managers and members", async () => {
+    expect((await loadTeamCards(db, who("ada"), WEEK))[0]).toMatchObject({ isManager: true, webhooks: null, weekBookings: 4 });
+    expect((await loadTeamCards(db, who("cy"), WEEK))[0]).toMatchObject({ role: "member", isManager: false, webhooks: null, weekBookings: 4 });
   });
 
   it("only returns the viewer's own teams", async () => {
@@ -91,17 +95,17 @@ describe("loadTeamCards", () => {
 
 describe("loadMemberActivity", () => {
   it("counts each member's accepted bookings today and this week", async () => {
-    const rows = await loadMemberActivity(db, who("bob"), teamId, { today: TODAY, week: WEEK });
-    expect(rows.map((r) => [r.name, r.role, r.today, r.week])).toEqual([
-      ["Ada", "owner", 0, 0],
-      ["Bob", "admin", 0, 0],
-      ["Cy", "member", 2, 2],
-      ["Dee", "member", 0, 1],
+    const rows = await loadMemberActivity(db, who("ada"), teamId, { today: TODAY, week: WEEK });
+    expect(rows.map((r) => [r.name, r.isManager, r.today, r.week])).toEqual([
+      ["Ada", true, 0, 0],
+      ["Bob", false, 0, 0],
+      ["Cy", false, 2, 2],
+      ["Dee", false, 0, 1],
     ]);
     expect(rows[2].email).toBe("cy@example.com");
   });
 
-  it("is for admins and owners only; outsiders get NOT_FOUND", async () => {
+  it("is for admins and managers only; outsiders get NOT_FOUND", async () => {
     expect(await code(loadMemberActivity(db, who("cy"), teamId, { today: TODAY, week: WEEK }))).toBe("FORBIDDEN");
     expect(await code(loadMemberActivity(db, who("eve"), teamId, { today: TODAY, week: WEEK }))).toBe("NOT_FOUND");
   });
@@ -109,9 +113,9 @@ describe("loadMemberActivity", () => {
 
 describe("listMyInvitations", () => {
   it("includes who sent the invitation", async () => {
-    await inviteMember(db, who("ada"), teamId, { email: "zed@example.com", role: "member" }, NOW);
+    await inviteMember(db, bob, teamId, { email: "zed@example.com", role: "member" }, NOW);
     const invitations = await listMyInvitations(db, { id: "zed", email: "zed@example.com", emailVerified: true }, NOW);
-    expect(invitations).toMatchObject([{ teamName: "Acme", role: "member", inviterName: "Ada" }]);
+    expect(invitations).toMatchObject([{ teamName: "Acme", role: "member", inviterName: "Bob" }]);
   });
 });
 
@@ -130,6 +134,10 @@ describe("loadTeamPage", () => {
     const { team, viewer } = await loadTeamPage(db, who("dee"), teamId);
     expect(team).toMatchObject({ id: teamId, name: "Acme", slug: "acme" });
     expect(viewer).toEqual({ admin: false, manager: true, inTeam: true });
+  });
+
+  it("opens for an admin in the team as an admin", async () => {
+    expect((await loadTeamPage(db, bob, teamId)).viewer).toEqual({ admin: true, manager: false, inTeam: true });
   });
 
   it("opens for an admin who is not in the team, who then sees Add me", async () => {
