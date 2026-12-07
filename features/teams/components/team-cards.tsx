@@ -15,9 +15,8 @@ import { Switch } from "@/components/ui/switch";
 import { type ActionState, idle } from "@/lib/actions";
 import { cn } from "@/lib/cn";
 import { useServerText } from "@/lib/i18n/server-text-client";
-import { initials, ROLE_KEYS } from "../overview";
+import { initials } from "../overview";
 import type { SchedulingType } from "../schemas";
-import type { TeamCard } from "../server/overview";
 import { TAB_ICONS, TAB_KEYS, tabActions, teamCrumbs, type TeamPanel, type TeamTabId, teamTabs, type TeamViewer } from "./team-tabs";
 
 /** A team's logo: its own image when it has one, otherwise its initials. Decorative, so no text of its own. */
@@ -34,12 +33,6 @@ export function TeamLogo({ name, logoUrl, className }: { name: string; logoUrl: 
       {initials(name)}
     </span>
   );
-}
-
-/** The role, as the quiet chip every status uses. */
-export function RolePill({ role }: { role: TeamCard["role"] }) {
-  const t = useTranslations("teams");
-  return <Badge variant="chip">{t(ROLE_KEYS[role].label)}</Badge>;
 }
 
 const copyText = async (text: string) => {

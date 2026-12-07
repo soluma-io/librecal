@@ -6,8 +6,8 @@ import { ensureDefaultSchedule } from "@/features/schedules/server/service";
 import { newId } from "@/lib/ids";
 import type { PeriodLimits } from "@/db/schema/scheduling";
 import type { TeamForm } from "../schemas";
-import { TeamError, type TeamRole } from "./access";
-import { type TeamActor, isAdmin, requireTeamFor } from "./actor";
+import { TeamError } from "./access";
+import { type TeamActor, requireTeamFor } from "./actor";
 import { hitAccountLimit } from "@/lib/auth/lockout";
 import { addToAssignAllEventTypes, detachCopies } from "./event-types";
 
@@ -17,20 +17,14 @@ import { addToAssignAllEventTypes, detachCopies } from "./event-types";
  */
 
 export type TeamRow = typeof team.$inferSelect;
-/**
- * A person in the team. `role` is the old vocabulary derived from the manager flag ("admin" for a
- * manager, else "member"), for screens and API views that still show it; nothing checks it.
- */
-export type TeamMember = { userId: string; name: string; email: string; username: string | null; isManager: boolean; role: TeamRole };
+/** A person in the team, and whether they manage it. */
+export type TeamMember = { userId: string; name: string; email: string; username: string | null; isManager: boolean };
 export type TeamInvitationRow = typeof teamInvitation.$inferSelect;
 
 export const INVITATION_TTL_MS = 14 * 24 * 3_600_000;
 /** Anti-abuse (M4 review): invitations are emails sent from this instance's trusted sender. */
 export const INVITE_LIMIT = { windowMs: 3_600_000, max: 30 };
 export const MAX_PENDING_INVITATIONS = 100;
-
-/** The old role name for a membership, derived from the manager flag (display only). */
-export const roleOf = (isManager: boolean): TeamRole => (isManager ? "admin" : "member");
 
 /** Team creation and invitations need a verified email (no relay for throwaway accounts). */
 async function assertVerified(db: Database | Tx, userId: string) {
@@ -107,26 +101,22 @@ export async function deleteTeam(db: Database, actor: TeamActor, teamId: string,
 }
 
 /** The teams the person is in, with whether they manage each. */
-export async function listMyTeams(db: Database, userId: string): Promise<(TeamRow & { isManager: boolean; role: TeamRole })[]> {
+export async function listMyTeams(db: Database, userId: string): Promise<(TeamRow & { isManager: boolean })[]> {
   const rows = await db
     .select({ team, isManager: membership.isManager })
     .from(membership)
     .innerJoin(team, eq(team.id, membership.teamId))
     .where(eq(membership.userId, userId))
     .orderBy(asc(team.name));
-  return rows.map((r) => ({ ...r.team, isManager: r.isManager, role: roleOf(r.isManager) }));
+  return rows.map((r) => ({ ...r.team, isManager: r.isManager }));
 }
 
-/**
- * The team, for the people who run it: an admin (in the team or not) or one of its managers.
- * `role` is the old vocabulary for screens not yet moved to the new checks: "owner" for an admin,
- * "admin" for a manager.
- */
+/** The team, for the people who run it: an admin (in the team or not) or one of its managers. */
 export async function getTeam(
   db: Database,
   actor: TeamActor,
   teamId: string,
-): Promise<TeamRow & { role: TeamRole; isManager: boolean; inTeam: boolean }> {
+): Promise<TeamRow & { isManager: boolean; inTeam: boolean }> {
   const who = await requireTeamFor(db, actor, teamId, "manage");
   const [row] = await db.select().from(team).where(eq(team.id, teamId));
   if (!row) throw new TeamError("NOT_FOUND");
@@ -135,7 +125,7 @@ export async function getTeam(
     .from(membership)
     .where(and(eq(membership.teamId, teamId), eq(membership.userId, who.id)));
   const isManager = mine?.isManager ?? false;
-  return { ...row, role: isAdmin(who) ? "owner" : roleOf(isManager), isManager, inTeam: Boolean(mine) };
+  return { ...row, isManager, inTeam: Boolean(mine) };
 }
 
 /** Members, for the team's admins and managers. */
@@ -151,13 +141,12 @@ export async function isPrivateTeam(db: Database | Tx, teamId: string): Promise<
 }
 
 export async function membersOf(db: Database | Tx, teamId: string): Promise<TeamMember[]> {
-  const rows = await db
+  return db
     .select({ userId: user.id, name: user.name, email: user.email, username: user.username, isManager: membership.isManager })
     .from(membership)
     .innerJoin(user, eq(user.id, membership.userId))
     .where(eq(membership.teamId, teamId))
     .orderBy(asc(user.name));
-  return rows.map((r) => ({ ...r, role: roleOf(r.isManager) }));
 }
 
 /** Adds an existing account to the team at once (admins only). */
@@ -201,20 +190,6 @@ export async function setManager(
   if (!updated.length) throw new TeamError("MEMBER_NOT_FOUND");
 }
 
-/**
- * The old role change, for the API until it moves to `isManager`: "admin" or "owner" marks the
- * person a manager, "member" unmarks them. Admins only, like `setManager`.
- */
-export async function changeRole(
-  db: Database,
-  actor: TeamActor,
-  teamId: string,
-  targetId: string,
-  role: TeamRole,
-): Promise<void> {
-  await setManager(db, actor, teamId, targetId, role !== "member");
-}
-
 /** Pending invitations, for admins. */
 export async function listInvitations(db: Database, actor: TeamActor, teamId: string): Promise<TeamInvitationRow[]> {
   await requireTeamFor(db, actor, teamId, "admin");
@@ -222,7 +197,7 @@ export async function listInvitations(db: Database, actor: TeamActor, teamId: st
 }
 
 /** What an invitation needs: the address. An invitation always joins as a team member. */
-export type InviteInput = { email: string; role?: TeamRole };
+export type InviteInput = { email: string };
 
 /**
  * TEAM-002: admins invite by email. Re-inviting refreshes the expiry. Returns what the invitation
@@ -268,7 +243,7 @@ export async function createInvitation(
   if (existing) throw new TeamError("ALREADY_MEMBER");
   const [row] = await db
     .insert(teamInvitation)
-    .values({ id: newId(), teamId, email, role: "member", invitedBy: inviterId, expiresAt: new Date(now + INVITATION_TTL_MS) })
+    .values({ id: newId(), teamId, email, invitedBy: inviterId, expiresAt: new Date(now + INVITATION_TTL_MS) })
     .onConflictDoUpdate({
       target: [teamInvitation.teamId, teamInvitation.email],
       set: { invitedBy: inviterId, expiresAt: new Date(now + INVITATION_TTL_MS) },
@@ -299,10 +274,10 @@ type Invitee = { id: string; email: string; emailVerified: boolean };
 
 /**
  * Open invitations addressed to the signed-in user's email, with who sent them (if still around).
- * Every invitation joins as a team member; `role` says so for the screens that still show it.
+ * Every invitation joins as a team member.
  */
 export async function listMyInvitations(db: Database, invitee: Invitee, now: number) {
-  const rows = await db
+  return db
     .select({
       id: teamInvitation.id,
       teamId: team.id,
@@ -315,7 +290,6 @@ export async function listMyInvitations(db: Database, invitee: Invitee, now: num
     .leftJoin(user, eq(user.id, teamInvitation.invitedBy))
     .where(and(eq(teamInvitation.email, invitee.email.toLowerCase()), gt(teamInvitation.expiresAt, new Date(now))))
     .orderBy(asc(team.name));
-  return rows.map((r) => ({ ...r, role: "member" as TeamRole }));
 }
 
 async function ownInvitation(tx: Database | Tx, invitee: Invitee, invitationId: string, now: number) {
@@ -343,10 +317,10 @@ export async function acceptInvitation(db: Database, invitee: Invitee, invitatio
 
 /**
  * Adds the membership; event types set to "assign all team members" take the new member on as host
- * at once. The old role column still needs a value until it is dropped: it is always "member".
+ * at once.
  */
 export async function joinTeam(tx: Tx, teamId: string, userId: string, options: { isManager?: boolean } = {}): Promise<void> {
-  await tx.insert(membership).values({ teamId, userId, role: "member", isManager: Boolean(options.isManager) }).onConflictDoNothing();
+  await tx.insert(membership).values({ teamId, userId, isManager: Boolean(options.isManager) }).onConflictDoNothing();
   await addToAssignAllEventTypes(tx, teamId, userId);
 }
 

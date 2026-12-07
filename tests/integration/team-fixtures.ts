@@ -28,9 +28,9 @@ export async function world(db: Database): Promise<string> {
   for (const [id, name] of [["ada", "Ada"], ["bob", "Bob"], ["cy", "Cy"], ["dee", "Dee"], ["eve", "Eve"]]) await person(db, id, name);
   const teamId = await createTeam(db, "ada", { name: "Acme", slug: "acme", logoUrl: null, brandColor: null });
   await db.insert(membership).values([
-    { teamId, userId: "bob", role: "admin" },
-    { teamId, userId: "cy", role: "member" },
-    { teamId, userId: "dee", role: "member" },
+    { teamId, userId: "bob" },
+    { teamId, userId: "cy" },
+    { teamId, userId: "dee" },
   ]);
   return teamId;
 }
@@ -73,7 +73,7 @@ export async function adminWorld(db: Database): Promise<string> {
 export async function manager(db: Database, teamId: string, userId: string): Promise<void> {
   await db
     .insert(membership)
-    .values({ teamId, userId, role: "member", isManager: true })
+    .values({ teamId, userId, isManager: true })
     .onConflictDoUpdate({ target: [membership.teamId, membership.userId], set: { isManager: true } });
 }
 

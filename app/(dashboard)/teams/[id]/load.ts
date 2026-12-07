@@ -9,6 +9,6 @@ import { getTeam, type TeamRow } from "@/features/teams/server/service";
  * the team, FORBIDDEN when in it without managing it (both drawn as the 404 page).
  */
 export async function loadTeamPage(db: Database, actor: TeamActor, teamId: string): Promise<{ team: TeamRow; viewer: TeamViewer }> {
-  const { role: _role, isManager, inTeam, ...team } = await getTeam(db, actor, teamId);
+  const { isManager, inTeam, ...team } = await getTeam(db, actor, teamId);
   return { team, viewer: { admin: isAdmin(actor), manager: isManager, inTeam } };
 }

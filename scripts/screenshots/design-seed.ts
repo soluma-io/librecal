@@ -84,7 +84,7 @@ async function main(): Promise<void> {
 
   // A pending invitation from a team the host does not belong to.
   const teamId = await createTeam(db, teammate.id, { name: INVITING_TEAM, slug, logoUrl: null, brandColor: null });
-  await db.insert(teamInvitation).values({ id: newId(), teamId, email: email.toLowerCase(), role: "member", invitedBy: teammate.id, expiresAt: new Date(now + 14 * 24 * HOUR) });
+  await db.insert(teamInvitation).values({ id: newId(), teamId, email: email.toLowerCase(), invitedBy: teammate.id, expiresAt: new Date(now + 14 * 24 * HOUR) });
 }
 
 main().then(

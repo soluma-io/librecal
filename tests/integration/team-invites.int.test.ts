@@ -88,7 +88,7 @@ describe("invites from a CSV file (TEAM-019)", () => {
     expect(out.failed).toEqual([{ line: 2, email: "cy@example.com", message: "Already a member" }]);
     await db.delete(teamInvitation);
     await db.insert(teamInvitation).values(
-      Array.from({ length: 98 }, (_, i) => ({ id: `p${i}`, teamId, email: `p${i}@example.com`, role: "member" as const, invitedBy: "ada", expiresAt: new Date(NOW + DAY) })),
+      Array.from({ length: 98 }, (_, i) => ({ id: `p${i}`, teamId, email: `p${i}@example.com`, invitedBy: "ada", expiresAt: new Date(NOW + DAY) })),
       );
     const capped = await importInvitesCsv(
       db,

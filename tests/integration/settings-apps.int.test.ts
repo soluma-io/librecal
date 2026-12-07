@@ -35,10 +35,10 @@ beforeAll(async () => {
   teamId = await world(db);
   await db.update(user).set({ role: "admin" }).where(eq(user.id, "ada"));
   await db.insert(team).values({ id: "other", name: "Other", slug: "other" });
-  await db.insert(membership).values({ teamId: "other", userId: "eve", role: "member" });
+  await db.insert(membership).values({ teamId: "other", userId: "eve" });
   // cy is in "Solo" but hosts nothing there: none of cy's bookings reach its webhooks.
   await db.insert(team).values({ id: "solo", name: "Solo", slug: "solo" });
-  await db.insert(membership).values({ teamId: "solo", userId: "cy", role: "member" });
+  await db.insert(membership).values({ teamId: "solo", userId: "cy" });
 
   await addEventType("cy-intro", "cy");
   await addEventType("acme-sales", "ada", { teamId, title: "Sales", schedulingType: "round_robin" });

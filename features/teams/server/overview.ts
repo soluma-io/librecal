@@ -2,9 +2,8 @@ import { and, asc, count, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm"
 import type { Database } from "@/db/client";
 import { booking, bookingHost, eventType, membership, user, webhook } from "@/db/schema";
 import { ACTIVE } from "@/features/bookings/server/core";
-import type { TeamRole } from "./access";
 import { type TeamActor, isAdmin, requireTeamFor } from "./actor";
-import { listMyTeams, membersOf, roleOf } from "./service";
+import { listMyTeams, membersOf } from "./service";
 
 /** Read-only numbers for the Teams overview page: team cards and the members table. */
 
@@ -15,8 +14,6 @@ export type TeamCard = {
   name: string;
   slug: string;
   logoUrl: string | null;
-  /** The old role vocabulary: "owner" for an admin, "admin" for a manager, else "member". */
-  role: TeamRole;
   isManager: boolean;
   /** Member names, alphabetical (for the avatar stack and the count). */
   memberNames: string[];
@@ -71,7 +68,6 @@ export async function loadTeamCards(db: Database, viewer: TeamActor, week: Windo
     name: t.name,
     slug: t.slug,
     logoUrl: t.logoUrl,
-    role: admin ? "owner" : t.role,
     isManager: t.isManager,
     memberNames: members.filter((m) => m.teamId === t.id).map((m) => m.name),
     eventTypes: typeCounts.get(t.id) ?? 0,
@@ -85,8 +81,6 @@ export type MemberActivity = {
   name: string;
   email: string;
   isManager: boolean;
-  /** The old role vocabulary, derived from the manager flag. */
-  role: TeamRole;
   /** Accepted bookings the member hosts (any event type) starting today / this week. */
   today: number;
   week: number;
@@ -133,7 +127,6 @@ export async function loadMemberActivity(
     name: m.name,
     email: m.email,
     isManager: m.isManager,
-    role: roleOf(m.isManager),
     today: counts.get(m.userId)?.today ?? 0,
     week: counts.get(m.userId)?.week ?? 0,
   }));

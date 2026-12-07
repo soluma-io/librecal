@@ -1,23 +1,18 @@
 import { and, eq } from "drizzle-orm";
 import type { DbOrTx } from "@/db/client";
 import { membership, team } from "@/db/schema";
-import { atLeast, type TeamRole } from "../roles";
 
 /**
  * Team authorization (TEAM-003). Every team resource goes through `requireTeam` (what a person
  * may do to a team) or `requireMembership` (whether they are in it) on the server; the UI hiding
  * a button is never the check. People with no right to see the team get NOT_FOUND (a team's
  * private resources don't reveal that they exist), team members without the needed right FORBIDDEN.
- * `requireTeamRole` stays until the member roles are dropped.
  */
-
-export { atLeast, TEAM_ROLES, type TeamRole } from "../roles";
 
 export type TeamErrorCode =
   | "NOT_FOUND"
   | "FORBIDDEN"
   | "SLUG_TAKEN"
-  | "LAST_OWNER"
   | "ALREADY_MEMBER"
   | "INVITATION_NOT_FOUND"
   | "MEMBER_NOT_FOUND"
@@ -33,22 +28,6 @@ export class TeamError extends Error {
     super(code);
     this.name = "TeamError";
   }
-}
-
-export async function roleIn(db: DbOrTx, userId: string, teamId: string): Promise<TeamRole | null> {
-  const [row] = await db
-    .select({ role: membership.role })
-    .from(membership)
-    .where(and(eq(membership.teamId, teamId), eq(membership.userId, userId)));
-  return row?.role ?? null;
-}
-
-/** The caller's role, or throws NOT_FOUND (not a member) / FORBIDDEN (role too low). */
-export async function requireTeamRole(db: DbOrTx, userId: string, teamId: string, min: TeamRole): Promise<TeamRole> {
-  const role = await roleIn(db, userId, teamId);
-  if (!role) throw new TeamError("NOT_FOUND");
-  if (!atLeast(role, min)) throw new TeamError("FORBIDDEN");
-  return role;
 }
 
 /** Who is acting: the account's server role, and whether the request came through an app. */

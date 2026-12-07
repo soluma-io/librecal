@@ -76,7 +76,7 @@ async function seed() {
   // The first host runs the team as its manager.
   await db
     .insert(membership)
-    .values(ids.map((userId, i) => ({ teamId, userId, role: "member" as const, isManager: i === 0 })));
+    .values(ids.map((userId, i) => ({ teamId, userId, isManager: i === 0 })));
   const lead = { id: ids[0], role: "user" as const };
   const form = (slug: string) => eventTypeFormSchema.parse({ ...DEFAULT_EVENT_TYPE, title: slug, slug, minNoticeMinutes: 0, slotIntervalMinutes: 15, horizonDays: 60 });
   const rr = await createTeamEventType(db, lead, teamId, "round_robin", form("rr"));

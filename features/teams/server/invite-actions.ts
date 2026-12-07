@@ -23,7 +23,6 @@ const MESSAGES: Record<TeamError["code"], string> = {
   NOT_FOUND: "This team or item no longer exists.",
   FORBIDDEN: "Your role in this team doesn't allow that.",
   SLUG_TAKEN: "This URL is already taken.",
-  LAST_OWNER: "Your role in this team doesn't allow that.",
   ALREADY_MEMBER: "You are already a member of this team.",
   INVITATION_NOT_FOUND: "This invite link is no longer valid.",
   MEMBER_NOT_FOUND: "This person is no longer a member.",

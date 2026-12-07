@@ -18,16 +18,15 @@ describe("v0.7.0 schema", () => {
     await db.insert(eventType).values({ id: "et1", ownerUserId: "ada", title: "T", slug: "t", durationMinutes: 30 });
   });
 
-  it("refuses an owner invite link, max_uses 0 and a repeated token hash", async () => {
-    await expect(db.insert(teamInviteLink).values({ id: "l1", ...link, role: "owner" }))
-      .rejects.toMatchObject({ cause: { code: "23514", constraint: "team_invite_link_role" } });
+  it("refuses max_uses 0 and a repeated token hash", async () => {
     await expect(db.insert(teamInviteLink).values({ id: "l2", ...link, maxUses: 0 }))
       .rejects.toMatchObject({ cause: { code: "23514", constraint: "team_invite_link_uses" } });
     await db.insert(teamInviteLink).values({ id: "l3", ...link, maxUses: 5 });
     await expect(db.insert(teamInviteLink).values({ id: "l4", ...link }))
       .rejects.toMatchObject({ cause: { code: "23505" } });
     const [row] = await db.select().from(teamInviteLink).where(eq(teamInviteLink.id, "l3"));
-    expect(row).toMatchObject({ role: "member", uses: 0, createdBy: null });
+    expect(row).toMatchObject({ uses: 0, createdBy: null });
+    expect(row).not.toHaveProperty("role");
   });
 
   it("deletes a team's invite links with the team", async () => {

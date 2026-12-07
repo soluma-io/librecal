@@ -59,7 +59,7 @@ beforeAll(async () => {
   await db.insert(webhook).values({ id: "wh1", ownerUserId: "ada", teamId, url: "https://example.com/hook", encryptedSecret: "x", triggers: ["BOOKING_CREATED"] });
   // A second team "eve" manages, with a booking, which must not leak into acme's numbers.
   await db.insert(team).values({ id: "other", name: "Other", slug: "other" });
-  await db.insert(membership).values({ teamId: "other", userId: "eve", role: "member", isManager: true });
+  await db.insert(membership).values({ teamId: "other", userId: "eve", isManager: true });
   const otherType = await createTeamEventType(db, who("eve"), "other", "collective", form({ slug: "other-intro" }));
   await book(otherType, ["eve"], "2026-10-01T09:00:00Z");
 });
@@ -73,7 +73,6 @@ describe("loadTeamCards", () => {
         name: "Acme",
         slug: "acme",
         logoUrl: null,
-        role: "owner",
         isManager: false,
         memberNames: ["Ada", "Bob", "Cy", "Dee"],
         eventTypes: 2,
@@ -85,7 +84,7 @@ describe("loadTeamCards", () => {
 
   it("hides the webhook count from managers and members", async () => {
     expect((await loadTeamCards(db, who("ada"), WEEK))[0]).toMatchObject({ isManager: true, webhooks: null, weekBookings: 4 });
-    expect((await loadTeamCards(db, who("cy"), WEEK))[0]).toMatchObject({ role: "member", isManager: false, webhooks: null, weekBookings: 4 });
+    expect((await loadTeamCards(db, who("cy"), WEEK))[0]).toMatchObject({ isManager: false, webhooks: null, weekBookings: 4 });
   });
 
   it("only returns the viewer's own teams", async () => {
@@ -113,9 +112,9 @@ describe("loadMemberActivity", () => {
 
 describe("listMyInvitations", () => {
   it("includes who sent the invitation", async () => {
-    await inviteMember(db, bob, teamId, { email: "zed@example.com", role: "member" }, NOW);
+    await inviteMember(db, bob, teamId, { email: "zed@example.com" }, NOW);
     const invitations = await listMyInvitations(db, { id: "zed", email: "zed@example.com", emailVerified: true }, NOW);
-    expect(invitations).toMatchObject([{ teamName: "Acme", role: "member", inviterName: "Bob" }]);
+    expect(invitations).toMatchObject([{ teamName: "Acme", inviterName: "Bob" }]);
   });
 });
 

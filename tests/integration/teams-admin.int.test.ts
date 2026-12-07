@@ -128,7 +128,7 @@ describe("team settings and members (TEAM-001…003)", () => {
   });
 
   it("an invitation always makes a plain team member", async () => {
-    await inviteMember(db, who("ada"), teamId, { email: "eve@example.com", role: "admin" }, NOW);
+    await inviteMember(db, who("ada"), teamId, { email: "eve@example.com" }, NOW);
     const eve = { id: "eve", email: "eve@example.com", emailVerified: true };
     const [invite] = await listMyInvitations(db, eve, NOW);
     await acceptInvitation(db, eve, invite.id, NOW);
