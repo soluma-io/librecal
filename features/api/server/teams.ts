@@ -29,6 +29,7 @@ import type { Cipher } from "@/lib/crypto/encryption";
 import type { Env } from "@/lib/env";
 import { enqueue } from "@/lib/jobs/enqueue";
 import { sealEmail } from "@/lib/jobs/queues";
+import { isAdmin, type TeamActor } from "@/features/teams/server/actor";
 
 /** Teams, memberships and invitations as the REST API shows them (API-009). Roles are checked in the services. */
 
@@ -110,24 +111,37 @@ export async function listApiTeams(db: Database, userId: string) {
   return (await listMyTeams(db, userId)).map(teamView);
 }
 
-export function getApiTeam(db: Database, userId: string, teamId: string) {
-  return guarded(async () => (validId(teamId) ? good(teamView(await getTeam(db, userId, teamId))) : bad("not_found", NO_TEAM)));
+export function getApiTeam(db: Database, actor: TeamActor, teamId: string) {
+  return guarded(async () =>
+    validId(teamId) ? good(teamView(await getTeam(db, actor, teamId))) : bad("not_found", NO_TEAM),
+  );
 }
 
-export async function createApiTeam(db: Database, userId: string, body: unknown): Promise<ApiResult<ReturnType<typeof teamView>>> {
+export async function createApiTeam(
+  db: Database,
+  actor: TeamActor,
+  body: unknown,
+): Promise<ApiResult<ReturnType<typeof teamView>>> {
+  // Only admins create teams, and an app never acts as an admin.
+  if (!isAdmin(actor)) return bad("forbidden", "Your role in this team doesn't allow that.");
   const parsed = teamFormSchema.safeParse(body);
   if (!parsed.success) return invalid(parsed.error);
-  return guarded(async () => good(teamView(await getTeam(db, userId, await createTeam(db, userId, parsed.data)))));
+  return guarded(async () => good(teamView(await getTeam(db, actor, await createTeam(db, actor.id, parsed.data)))));
 }
 
 /** The stored team merged with the keys sent, then parsed as the dashboard form. */
-export async function patchApiTeam(db: Database, userId: string, teamId: string, body: unknown): Promise<ApiResult<ReturnType<typeof teamView>>> {
+export async function patchApiTeam(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  body: unknown,
+): Promise<ApiResult<ReturnType<typeof teamView>>> {
   if (!isRecord(body)) return bad("validation_failed", "Send a JSON object.");
   const unknown = Object.keys(body).filter((key) => !FORM_KEYS.has(key));
   if (unknown.length) return bad("validation_failed", "Invalid body.", unknown.map((path) => ({ path, issue: "Unknown field" })));
   return guarded(async () => {
     if (!validId(teamId)) return bad("not_found", NO_TEAM);
-    const current = await getTeam(db, userId, teamId);
+    const current = await getTeam(db, actor, teamId);
     const stored = {
       name: current.name,
       slug: current.slug,
@@ -139,31 +153,39 @@ export async function patchApiTeam(db: Database, userId: string, teamId: string,
     };
     const parsed = teamFormSchema.safeParse({ ...stored, ...body });
     if (!parsed.success) return invalid(parsed.error);
-    await updateTeam(db, userId, teamId, parsed.data);
-    return good(teamView(await getTeam(db, userId, teamId)));
+    await updateTeam(db, actor, teamId, parsed.data);
+    return good(teamView(await getTeam(db, actor, teamId)));
   });
 }
 
-export function deleteApiTeam(db: Database, userId: string, teamId: string, now: number): Promise<ApiResult<null>> {
+export function deleteApiTeam(db: Database, actor: TeamActor, teamId: string, now: number): Promise<ApiResult<null>> {
   return guarded(async () => {
     if (!validId(teamId)) return bad("not_found", NO_TEAM);
-    await deleteTeam(db, userId, teamId, now);
+    await deleteTeam(db, actor, teamId, now);
     return good(null);
   });
 }
 
 // ---------------------------------------------------------------------------- members
 
-export function listApiMembers(db: Database, userId: string, teamId: string) {
-  return guarded(async () => (validId(teamId) ? good((await listMembers(db, userId, teamId)).map(memberView)) : bad("not_found", NO_TEAM)));
+export function listApiMembers(db: Database, actor: TeamActor, teamId: string) {
+  return guarded(async () =>
+    validId(teamId) ? good((await listMembers(db, actor, teamId)).map(memberView)) : bad("not_found", NO_TEAM),
+  );
 }
 
-export async function patchApiMember(db: Database, actorId: string, teamId: string, userId: string, body: unknown): Promise<ApiResult<ReturnType<typeof memberView>>> {
+export async function patchApiMember(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  userId: string,
+  body: unknown,
+): Promise<ApiResult<ReturnType<typeof memberView>>> {
   const parsed = memberPatchBody.safeParse(body);
   if (!parsed.success) return invalid(parsed.error);
   return guarded(async () => {
     if (!validId(teamId) || !validId(userId)) return bad("not_found", NO_TEAM);
-    await changeRole(db, actorId, teamId, userId, parsed.data.role);
+    await changeRole(db, actor, teamId, userId, parsed.data.role);
     const changed = (await membersOf(db, teamId)).find((m) => m.userId === userId);
     return changed ? good(memberView(changed)) : bad("not_found", "No such member of this team.");
   });
@@ -177,7 +199,7 @@ const bookingJob = (event: "cancelled" | "reassigned") => async (tx: Tx, row: { 
 /** Removes a member, or lets the caller leave; their future team bookings are reassigned or cancelled. */
 export function deleteApiMember(
   db: Database,
-  actorId: string,
+  actorId: TeamActor,
   teamId: string,
   userId: string,
   futureBookings: "reassign" | "cancel",
@@ -192,15 +214,17 @@ export function deleteApiMember(
 
 // ---------------------------------------------------------------------------- invitations
 
-export function listApiInvitations(db: Database, userId: string, teamId: string) {
-  return guarded(async () => (validId(teamId) ? good((await listInvitations(db, userId, teamId)).map(invitationView)) : bad("not_found", NO_TEAM)));
+export function listApiInvitations(db: Database, actor: TeamActor, teamId: string) {
+  return guarded(async () =>
+    validId(teamId) ? good((await listInvitations(db, actor, teamId)).map(invitationView)) : bad("not_found", NO_TEAM),
+  );
 }
 
 /** Through the rate-limited `inviteMember`, then the same email the dashboard sends. */
 export async function createApiInvitation(
   db: Database,
   deps: { cipher: Cipher; env: Env },
-  actorId: string,
+  actor: TeamActor,
   teamId: string,
   body: unknown,
   now: number,
@@ -209,17 +233,22 @@ export async function createApiInvitation(
   if (!parsed.success) return invalid(parsed.error);
   return guarded(async () => {
     if (!validId(teamId)) return bad("not_found", NO_TEAM);
-    const invite = await inviteMember(db, actorId, teamId, parsed.data, now);
+    const invite = await inviteMember(db, actor, teamId, parsed.data, now);
     await enqueue("emailSend", sealEmail(deps.cipher, invitationEmail(deps.env, invite, parsed.data.email, parsed.data.role)));
     const [row] = await db.select().from(teamInvitation).where(eq(teamInvitation.id, invite.invitationId));
     return good(invitationView(row));
   });
 }
 
-export function deleteApiInvitation(db: Database, actorId: string, teamId: string, invitationId: string): Promise<ApiResult<null>> {
+export function deleteApiInvitation(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  invitationId: string,
+): Promise<ApiResult<null>> {
   return guarded(async () => {
     if (!validId(teamId) || !validId(invitationId)) return bad("not_found", NO_TEAM);
-    await cancelInvitation(db, actorId, teamId, invitationId);
+    await cancelInvitation(db, actor, teamId, invitationId);
     return good(null);
   });
 }

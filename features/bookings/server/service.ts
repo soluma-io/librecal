@@ -7,8 +7,21 @@ import { hashToken, newId, tokenMatches } from "@/lib/ids";
 import { durationsOf, type EventTypeView, type PublicHost, toEngineEvent } from "@/features/event-types/server/service";
 import { type ScheduleView, scheduleForEventType, toScheduleInput } from "@/features/schedules/server/service";
 import { scheduleForTeamEventType } from "@/features/schedules/server/team-schedules";
-import { ACTIVE, assertPlausibleStart, BookingFailure, type AttendeeRow, type BookingRow, deactivate, type ExternalBusyFn, HOLD_TTL_MS, isHostOf, MIN, validationWindow, withExternal } from "./core";
-import { requireTeamRole } from "@/features/teams/server/access";
+import {
+  ACTIVE,
+  assertPlausibleStart,
+  BookingFailure,
+  type AttendeeRow,
+  type BookingRow,
+  deactivate,
+  type ExternalBusyFn,
+  HOLD_TTL_MS,
+  isHostOf,
+  MIN,
+  validationWindow,
+  withExternal,
+} from "./core";
+import { type TeamActor, requireTeamFor } from "@/features/teams/server/actor";
 import { canRequestReschedule } from "../reschedulable";
 import { hostsWithinMaxLead, limitScopesFor } from "./assign";
 import { roundRobinStats } from "./rr-counts";
@@ -391,12 +404,12 @@ export async function cancelByHost(db: Database, input: { hostId: string; bookin
   });
 }
 
-/** Admin cancel of any booking on the team's event types, managed copies included (TEAM-013). */
+/** An admin or manager cancels any booking on the team's event types, managed copies included (TEAM-013). */
 export async function cancelByTeamAdmin(
   db: Database,
-  input: { actorId: string; teamId: string; bookingId: string; reason?: string; now: number; onCommit?: CancelHook },
+  input: { actorId: TeamActor; teamId: string; bookingId: string; reason?: string; now: number; onCommit?: CancelHook },
 ): ReturnType<typeof cancelByHost> {
-  await requireTeamRole(db, input.actorId, input.teamId, "admin");
+  await requireTeamFor(db, input.actorId, input.teamId, "manage");
   return cancel(db, and(eq(booking.id, input.bookingId), teamBookingWhere(input.teamId)), { by: "host", reason: input.reason, now: input.now, onCommit: input.onCommit });
 }
 

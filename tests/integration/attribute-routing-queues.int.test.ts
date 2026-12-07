@@ -10,6 +10,10 @@ import { createForm, submitResponse, updateForm } from "@/features/routing-forms
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
 import { booker, code, form, MON, NOW, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -62,15 +66,25 @@ const rule = (hostFilter: Record<string, unknown> = {}, id = "r1") => ({
 });
 
 const attr = (name: string, type: "multi_select" | "text", options: string[] = []) =>
-  saveAttribute(db, "ada", teamId, null, attributeInputSchema.parse({ name, slug: name.toLowerCase(), type, options: options.map((value) => ({ value })) }));
-const optionIds = async (id: string) => new Map((await listAttributes(db, "ada", teamId)).find((a) => a.id === id)!.options.map((o) => [o.value, o.id]));
+  saveAttribute(
+    db,
+    who("ada"),
+    teamId,
+    null,
+    attributeInputSchema.parse({ name, slug: name.toLowerCase(), type, options: options.map((value) => ({ value })) }),
+  );
+const optionIds = async (id: string) =>
+  new Map((await listAttributes(db, who("ada"), teamId)).find((a) => a.id === id)!.options.map((o) => [o.value, o.id]));
 const has = (attributeId: string, optionId: string, weight: number | null = null) => [{ attributeId, optionId, value: null, weight }];
 
 beforeEach(async () => {
   counter = 0;
   teamId = await world(db);
-  etId = await createTeamEventType(db, "ada", teamId, "round_robin", form({ slug: "demo", title: "Demo" }));
-  await setHosts(db, "ada", teamId, etId, { hosts: [host("bob"), host("cy"), host("dee")], roundRobinWindowDays: 30 });
+  etId = await createTeamEventType(db, who("ada"), teamId, "round_robin", form({ slug: "demo", title: "Demo" }));
+  await setHosts(db, who("ada"), teamId, etId, {
+    hosts: [host("bob"), host("cy"), host("dee")],
+    roundRobinWindowDays: 30,
+  });
   await db.update(eventType).set({ roundRobinWeightsEnabled: true }).where(eq(eventType.id, etId));
   regionId = await attr("Region", "multi_select", ["EMEA", "APAC", "LATAM"]);
   languageId = await attr("Language", "multi_select", ["English", "French"]);
@@ -107,11 +121,11 @@ const slot = (n: number) => MON(["09:00", "09:30", "10:00", "10:30", "11:00", "1
 
 describe("fallback hosts, attribute weights and virtual queues (RTE-007)", () => {
   it("routes to the fallback subset when no member matches, and books it", async () => {
-    await setMemberAttributes(db, "ada", teamId, "bob", [...has(regionId, emea), ...has(languageId, english)]);
-    await setMemberAttributes(db, "ada", teamId, "cy", has(regionId, apac));
-    await setMemberAttributes(db, "ada", teamId, "dee", has(regionId, apac));
+    await setMemberAttributes(db, who("ada"), teamId, "bob", [...has(regionId, emea), ...has(languageId, english)]);
+    await setMemberAttributes(db, who("ada"), teamId, "cy", has(regionId, apac));
+    await setMemberAttributes(db, who("ada"), teamId, "dee", has(regionId, apac));
     const fallback = { match: "all", conditions: [{ attributeId: languageId, operator: "in", value: { kind: "options", optionIds: [english] } }] };
-    const id = await createForm(db, "ada", teamId, routingForm([rule({ fallback, weightAttributeId: null })]));
+    const id = await createForm(db, who("ada"), teamId, routingForm([rule({ fallback, weightAttributeId: null })]));
     const responseId = await submit(id, "LATAM");
     const row = await responseRow(responseId);
     expect(row.routedHosts?.map((h) => h.userId)).toEqual(["bob"]);
@@ -122,9 +136,9 @@ describe("fallback hosts, attribute weights and virtual queues (RTE-007)", () =>
   });
 
   it("gives a host with a heavier attribute weight a larger share", async () => {
-    await setMemberAttributes(db, "ada", teamId, "bob", has(regionId, emea, 100));
-    await setMemberAttributes(db, "ada", teamId, "dee", has(regionId, emea, 300));
-    const id = await createForm(db, "ada", teamId, routingForm());
+    await setMemberAttributes(db, who("ada"), teamId, "bob", has(regionId, emea, 100));
+    await setMemberAttributes(db, who("ada"), teamId, "dee", has(regionId, emea, 300));
+    const id = await createForm(db, who("ada"), teamId, routingForm());
     const wins = { bob: 0, dee: 0 } as Record<string, number>;
     for (let n = 0; n < 40; n++) wins[(await book(await submit(id, "EMEA"), slot(n)))!]++;
     expect(wins.bob + wins.dee).toBe(40);
@@ -133,10 +147,10 @@ describe("fallback hosts, attribute weights and virtual queues (RTE-007)", () =>
   });
 
   it("counts only the route's own bookings in its queue", async () => {
-    await setMemberAttributes(db, "ada", teamId, "bob", [...has(regionId, emea), ...has(regionId, apac)]);
-    await setMemberAttributes(db, "ada", teamId, "cy", has(regionId, emea));
-    await setMemberAttributes(db, "ada", teamId, "dee", has(regionId, emea));
-    const id = await createForm(db, "ada", teamId, routingForm());
+    await setMemberAttributes(db, who("ada"), teamId, "bob", [...has(regionId, emea), ...has(regionId, apac)]);
+    await setMemberAttributes(db, who("ada"), teamId, "cy", has(regionId, emea));
+    await setMemberAttributes(db, who("ada"), teamId, "dee", has(regionId, emea));
+    const id = await createForm(db, who("ada"), teamId, routingForm());
     for (let n = 0; n < 10; n++) expect(await book(await submit(id, "APAC"), slot(n))).toBe("bob");
     const et = (await db.select().from(eventType).where(eq(eventType.id, etId)))[0];
     const emeaKey = `${id}:r1:${emea}`;
@@ -153,15 +167,19 @@ describe("fallback hosts, attribute weights and virtual queues (RTE-007)", () =>
 
   it("refuses a weight attribute that is not a select attribute", async () => {
     const text = await attr("Notes", "text");
-    const id = await createForm(db, "ada", teamId, routingForm());
-    expect(await code(updateForm(db, "ada", id, routingForm([rule({ weightAttributeId: text })])))).toBe("INVALID_TARGET");
-    expect(await code(createForm(db, "ada", teamId, routingForm([rule({ weightAttributeId: text })])))).toBe("INVALID_TARGET");
+    const id = await createForm(db, who("ada"), teamId, routingForm());
+    expect(await code(updateForm(db, who("ada"), id, routingForm([rule({ weightAttributeId: text })])))).toBe(
+      "INVALID_TARGET",
+    );
+    expect(await code(createForm(db, who("ada"), teamId, routingForm([rule({ weightAttributeId: text })])))).toBe(
+      "INVALID_TARGET",
+    );
   });
 
   it("keeps two forms with the same rule id in separate queues", async () => {
-    for (const u of ["bob", "cy", "dee"]) await setMemberAttributes(db, "ada", teamId, u, has(regionId, emea));
-    const a = await createForm(db, "ada", teamId, routingForm());
-    const b = await createForm(db, "ada", teamId, routingForm());
+    for (const u of ["bob", "cy", "dee"]) await setMemberAttributes(db, who("ada"), teamId, u, has(regionId, emea));
+    const a = await createForm(db, who("ada"), teamId, routingForm());
+    const b = await createForm(db, who("ada"), teamId, routingForm());
     const [ra, rb] = [await responseRow(await submit(a, "EMEA")), await responseRow(await submit(b, "EMEA"))];
     expect(ra.queueKey).toBe(`${a}:r1:${emea}`);
     expect(rb.queueKey).toBe(`${b}:r1:${emea}`);
@@ -169,10 +187,10 @@ describe("fallback hosts, attribute weights and virtual queues (RTE-007)", () =>
   });
 
   it("offers only slots that book under a load threshold of one", async () => {
-    for (const u of ["bob", "cy", "dee"]) await setMemberAttributes(db, "ada", teamId, u, has(regionId, emea));
+    for (const u of ["bob", "cy", "dee"]) await setMemberAttributes(db, who("ada"), teamId, u, has(regionId, emea));
     await db.update(eventType).set({ roundRobinMaxLead: 1 }).where(eq(eventType.id, etId));
     invalidatePublicContext();
-    const id = await createForm(db, "ada", teamId, routingForm());
+    const id = await createForm(db, who("ada"), teamId, routingForm());
     const { POST } = await import("@/app/api/public/slots/route");
     for (let round = 0; round < 6; round++) {
       const routing = await submit(id, "EMEA");

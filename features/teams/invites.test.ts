@@ -2,30 +2,30 @@ import { describe, expect, it } from "vitest";
 import { MAX_CSV_ROWS, parseInviteCsv } from "./invites";
 
 describe("parseInviteCsv", () => {
-  it("reads rows, defaults the role and names the line of a bad email", () => {
-    const out = parseInviteCsv("email,role\nA@x.com,admin\nnot-an-email,member\nb@x.com\n");
+  it("reads the email column and names the line of a bad email", () => {
+    const out = parseInviteCsv("email\nA@x.com\nnot-an-email\nb@x.com\n");
     expect(out.rows).toEqual([
-      { line: 2, email: "a@x.com", role: "admin" },
-      { line: 4, email: "b@x.com", role: "member" },
+      { line: 2, email: "a@x.com" },
+      { line: 4, email: "b@x.com" },
     ]);
     expect(out.errors).toEqual([{ line: 3, message: expect.stringContaining("email") }]);
   });
 
   it("accepts semicolons, quoted fields and a BOM", () => {
-    const out = parseInviteCsv('﻿"email";"role"\r\n"a@x.com";"owner"\r\n');
-    expect(out.rows).toEqual([{ line: 2, email: "a@x.com", role: "owner" }]);
+    const out = parseInviteCsv('﻿"name";"email"\r\n"Ann";"a@x.com"\r\n');
+    expect(out.rows).toEqual([{ line: 2, email: "a@x.com" }]);
     expect(out.errors).toEqual([]);
   });
 
-  it("reports an unknown role", () => {
-    const out = parseInviteCsv("email,role\na@x.com,boss\n");
-    expect(out.rows).toEqual([]);
-    expect(out.errors).toEqual([{ line: 2, message: expect.stringContaining("role") }]);
+  it("ignores any other column, a role included: everyone joins as a team member", () => {
+    const out = parseInviteCsv("email,role\na@x.com,owner\n");
+    expect(out.rows).toEqual([{ line: 2, email: "a@x.com" }]);
+    expect(out.errors).toEqual([]);
   });
 
   it("keeps the first of a duplicate email", () => {
-    const out = parseInviteCsv("email,role\na@x.com,admin\nA@x.com,member\n");
-    expect(out.rows).toEqual([{ line: 2, email: "a@x.com", role: "admin" }]);
+    const out = parseInviteCsv("email\na@x.com\nA@x.com\n");
+    expect(out.rows).toEqual([{ line: 2, email: "a@x.com" }]);
     expect(out.errors).toEqual([]);
   });
 
@@ -50,6 +50,6 @@ describe("parseInviteCsv", () => {
 
   it("skips blank lines", () => {
     const out = parseInviteCsv("email\n\na@x.com\n\n");
-    expect(out.rows).toEqual([{ line: 3, email: "a@x.com", role: "member" }]);
+    expect(out.rows).toEqual([{ line: 3, email: "a@x.com" }]);
   });
 });

@@ -4,6 +4,10 @@ import { eventType, eventTypeHost, eventTypeHostGroup } from "@/db/schema";
 import { createTeamEventType } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
 import { form, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -13,7 +17,7 @@ describe("v0.4.0 schema", () => {
   let etId: string;
   beforeEach(async () => {
     teamId = await world(db);
-    etId = await createTeamEventType(db, "ada", teamId, "round_robin", form());
+    etId = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
   });
 
   it("defaults the round-robin distribution options", async () => {

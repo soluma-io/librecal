@@ -10,6 +10,7 @@ import { requireUser } from "@/lib/auth/session";
 import { clientIp, overLimit } from "@/lib/security/public-limits";
 import { createRoutingFormSchema, routingFormSchema } from "../schemas";
 import { createForm, deleteForm, RoutingError, setFormDisabled, submitResponse, type RoutingTarget, updateForm } from "./service";
+import { sessionActor } from "@/features/teams/server/actor";
 
 const FIX: ActionState = { status: "error", message: "Please fix the highlighted fields." };
 
@@ -29,7 +30,7 @@ export async function createRoutingFormAction(_prev: ActionState, formData: Form
   if (!parsed.ok) return parsed.state;
   let id: string;
   try {
-    id = await createForm(getDb(), user.id, parsed.data.teamId, parsed.data.form);
+    id = await createForm(getDb(), sessionActor(user), parsed.data.teamId, parsed.data.form);
   } catch (error) {
     if (error instanceof RoutingError) return stateFor(error);
     throw error;
@@ -43,7 +44,7 @@ export async function saveRoutingFormAction(id: string, _prev: ActionState, form
   const parsed = parsePayload(formData, routingFormSchema);
   if (!parsed.ok) return parsed.state;
   try {
-    await updateForm(getDb(), user.id, id, parsed.data);
+    await updateForm(getDb(), sessionActor(user), id, parsed.data);
   } catch (error) {
     if (error instanceof RoutingError) return stateFor(error);
     throw error;
@@ -61,7 +62,7 @@ export async function setRoutingFormAcceptingAction(id: string, accepting: boole
   const parsed = acceptingSchema.safeParse({ id, accepting });
   if (!parsed.success) return { status: "error", message: "That didn't work. Please try again." };
   try {
-    await setFormDisabled(getDb(), user.id, parsed.data.id, !parsed.data.accepting);
+    await setFormDisabled(getDb(), sessionActor(user), parsed.data.id, !parsed.data.accepting);
   } catch (error) {
     if (error instanceof RoutingError) return stateFor(error);
     throw error;
@@ -74,7 +75,7 @@ export async function setRoutingFormAcceptingAction(id: string, accepting: boole
 export async function deleteRoutingFormAction(id: string): Promise<void> {
   const user = await requireUser();
   try {
-    await deleteForm(getDb(), user.id, id);
+    await deleteForm(getDb(), sessionActor(user), id);
   } catch (error) {
     if (!(error instanceof RoutingError)) throw error;
   }

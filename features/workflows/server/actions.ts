@@ -10,6 +10,7 @@ import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
 import { workflowInputSchema } from "../schemas";
 import { duplicateWorkflow, saveWorkflowSteps, WorkflowError, type WorkflowScope, workflowScope } from "./service";
+import { sessionActor } from "@/features/teams/server/actor";
 
 /**
  * Multi-step workflow save (NTF-011) for an event type, a team or a routing form. Ownership is
@@ -37,7 +38,14 @@ export async function saveWorkflowStepsAction(
       const key = scope.kind === "event_type" ? "eventTypeId" : scope.kind === "team" ? "teamId" : "routingFormId";
       if (owned?.[key] !== scope.id) throw new WorkflowError("NOT_FOUND");
     }
-    const { secrets } = await saveWorkflowSteps(db, cipherFromEnv(getEnv()), user.id, scope, workflowId, parsed.data);
+    const { secrets } = await saveWorkflowSteps(
+      db,
+      cipherFromEnv(getEnv()),
+      sessionActor(user),
+      scope,
+      workflowId,
+      parsed.data,
+    );
     revalidatePath(pathFor(scope));
     return { status: "success", message: "Workflow saved.", ...(secrets.length > 0 && { secrets }) };
   } catch (error) {
@@ -53,7 +61,7 @@ export async function duplicateWorkflowAction(id: string): Promise<ActionState &
   try {
     const db = getDb();
     const scope = await workflowScope(db, id);
-    const copy = await duplicateWorkflow(db, user.id, id, cipherFromEnv(getEnv()));
+    const copy = await duplicateWorkflow(db, sessionActor(user), id, cipherFromEnv(getEnv()));
     if (scope?.eventTypeId) revalidatePath(`/event-types/${scope.eventTypeId}`);
     if (scope?.teamId) revalidatePath(`/teams/${scope.teamId}`);
     if (scope?.routingFormId) revalidatePath(`/routing-forms/${scope.routingFormId}`);

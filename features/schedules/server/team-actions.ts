@@ -8,6 +8,7 @@ import { type ActionState, parsePayload } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
 import { scheduleFormSchema } from "../schemas";
 import { createTeamSchedule, deleteTeamSchedule, updateTeamSchedule } from "./team-schedules";
+import { sessionActor } from "@/features/teams/server/actor";
 
 /** Server actions for common team schedules (TEAM-016). Authentication here; roles are checked in the service. */
 
@@ -31,7 +32,10 @@ export async function createTeamScheduleAction(teamId: string, _prev: ActionStat
   const user = await requireUser();
   const parsed = parsePayload(formData, scheduleFormSchema);
   if (!parsed.ok) return parsed.state;
-  const state = await run(async () => void (await createTeamSchedule(getDb(), user.id, teamId, parsed.data)), "Schedule created.");
+  const state = await run(
+    async () => void (await createTeamSchedule(getDb(), sessionActor(user), teamId, parsed.data)),
+    "Schedule created.",
+  );
   revalidatePath(`/teams/${teamId}`);
   return state;
 }
@@ -40,14 +44,17 @@ export async function saveTeamScheduleAction(teamId: string, id: string, _prev: 
   const user = await requireUser();
   const parsed = parsePayload(formData, scheduleFormSchema);
   if (!parsed.ok) return parsed.state;
-  const state = await run(() => updateTeamSchedule(getDb(), user.id, teamId, id, parsed.data), "Schedule saved.");
+  const state = await run(
+    () => updateTeamSchedule(getDb(), sessionActor(user), teamId, id, parsed.data),
+    "Schedule saved.",
+  );
   revalidatePath(`/teams/${teamId}`);
   return state;
 }
 
 export async function deleteTeamScheduleAction(teamId: string, id: string): Promise<ActionState> {
   const user = await requireUser();
-  const state = await run(() => deleteTeamSchedule(getDb(), user.id, teamId, id), "Schedule deleted.");
+  const state = await run(() => deleteTeamSchedule(getDb(), sessionActor(user), teamId, id), "Schedule deleted.");
   revalidatePath(`/teams/${teamId}`);
   return state;
 }

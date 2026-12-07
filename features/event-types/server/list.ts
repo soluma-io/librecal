@@ -3,7 +3,7 @@ import type { Database } from "@/db/client";
 import { booking, eventType, eventTypeHost, membership, team, user } from "@/db/schema";
 import { ACTIVE, isHostOf } from "@/features/bookings/server/core";
 import { weekWindow } from "@/features/dashboard/overview";
-import { atLeast, type TeamRole } from "@/features/teams/roles";
+import { type TeamActor, isAdmin } from "@/features/teams/server/actor";
 
 /**
  * Lean queries for the event types list page: this week's bookings per event type and the team
@@ -40,14 +40,19 @@ export type MyTeamEventType = {
   schedulingType: "collective" | "round_robin" | "managed";
   durationMinutes: number;
   enabled: boolean;
-  /** Admins and owners can open the event type; members get the team page. */
+  /** Admins and the team's managers open the event type; a host sees it read only. */
   canEdit: boolean;
   isHost: boolean;
   hosts: string[];
 };
 
-/** Team event types of every team the user belongs to, by team name then the team's order. */
-export async function listMyTeamEventTypes(db: Database, userId: string): Promise<MyTeamEventType[]> {
+/**
+ * Team event types of every team the person belongs to, by team name then the team's order: all of
+ * them in the teams they run (as a manager, or as an admin), elsewhere the ones they host.
+ */
+export async function listMyTeamEventTypes(db: Database, viewer: TeamActor): Promise<MyTeamEventType[]> {
+  const userId = viewer.id;
+  const admin = isAdmin(viewer);
   const rows = await db
     .select({
       id: eventType.id,
@@ -57,7 +62,7 @@ export async function listMyTeamEventTypes(db: Database, userId: string): Promis
       schedulingType: eventType.schedulingType,
       durationMinutes: eventType.durationMinutes,
       enabled: eventType.enabled,
-      role: membership.role,
+      isManager: membership.isManager,
     })
     .from(eventType)
     .innerJoin(team, eq(team.id, eventType.teamId))
@@ -73,14 +78,11 @@ export async function listMyTeamEventTypes(db: Database, userId: string): Promis
         .where(inArray(eventTypeHost.eventTypeId, ids))
         .orderBy(asc(eventTypeHost.position))
     : [];
-  return rows.map(({ role, schedulingType, ...r }) => {
+  return rows.flatMap(({ isManager, schedulingType, ...r }) => {
     const mine = hosts.filter((h) => h.eventTypeId === r.id);
-    return {
-      ...r,
-      schedulingType: schedulingType ?? "collective",
-      canEdit: atLeast(role as TeamRole, "admin"),
-      isHost: mine.some((h) => h.userId === userId),
-      hosts: mine.map((h) => h.name),
-    };
+    const canEdit = admin || isManager;
+    const isHost = mine.some((h) => h.userId === userId);
+    if (!canEdit && !isHost) return [];
+    return [{ ...r, schedulingType: schedulingType ?? "collective", canEdit, isHost, hosts: mine.map((h) => h.name) }];
   });
 }

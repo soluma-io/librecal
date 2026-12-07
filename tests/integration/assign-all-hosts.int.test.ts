@@ -7,22 +7,29 @@ import { resolveBookingTarget } from "@/features/bookings/server/targets";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { removeMember } from "@/features/teams/server/removal";
 import { acceptInvitation, inviteMember, listMyInvitations } from "@/features/teams/server/service";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { adminActor, booker, form, manager, MON, NOW, world } from "./team-fixtures";
 import { testDatabase } from "./helpers";
+import type { TeamActor } from "@/features/teams/server/access";
+
+const ADMINS = new Set(["ada"]);
+/** The person acting, as a signed-in session would carry them (the server admins among them as admins). */
+const who = (id: string): TeamActor => ({ id, role: ADMINS.has(id) ? "admin" : "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
 
 let teamId: string;
 beforeEach(async () => {
-  teamId = await world(db); // ada (owner), bob (admin), cy, dee; eve is outside the team
+  teamId = await world(db); // ada, bob, cy, dee in the team; eve outside it
+  await manager(db, teamId, "ada");
+  await adminActor(db, "ada"); // a server admin who is also in the team
 });
 
 const hostsOf = async (id: string) =>
   db.select().from(eventTypeHost).where(eq(eventTypeHost.eventTypeId, id)).orderBy(asc(eventTypeHost.position));
 
 async function join(userId: string) {
-  await inviteMember(db, "ada", teamId, { email: `${userId}@example.com`, role: "member" }, NOW);
+  await inviteMember(db, who("ada"), teamId, { email: `${userId}@example.com` }, NOW);
   const me = { id: userId, email: `${userId}@example.com`, emailVerified: true };
   const [invite] = await listMyInvitations(db, me, NOW);
   await acceptInvitation(db, me, invite.id, NOW);
@@ -30,8 +37,8 @@ async function join(userId: string) {
 
 describe("assign all team members (TEAM-004/005)", () => {
   it("makes every member a host of a collective event type, all of them fixed", async () => {
-    const et = await createTeamEventType(db, "ada", teamId, "collective", form());
-    await setHosts(db, "ada", teamId, et, { hosts: [], roundRobinWindowDays: 30, assignAll: true });
+    const et = await createTeamEventType(db, who("ada"), teamId, "collective", form());
+    await setHosts(db, who("ada"), teamId, et, { hosts: [], roundRobinWindowDays: 30, assignAll: true });
     const hosts = await hostsOf(et);
     expect(hosts.map((h) => h.userId).toSorted()).toEqual(["ada", "bob", "cy", "dee"]);
     expect(hosts.every((h) => h.isFixed)).toBe(true);
@@ -39,8 +46,8 @@ describe("assign all team members (TEAM-004/005)", () => {
   });
 
   it("keeps round-robin settings sent for a member and defaults the others", async () => {
-    const et = await createTeamEventType(db, "ada", teamId, "round_robin", form());
-    await setHosts(db, "ada", teamId, et, {
+    const et = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
+    await setHosts(db, who("ada"), teamId, et, {
       hosts: [{ userId: "cy", isFixed: true, weight: 300, priority: 4 }],
       roundRobinWindowDays: 14,
       assignAll: true,
@@ -51,10 +58,13 @@ describe("assign all team members (TEAM-004/005)", () => {
   });
 
   it("adds people who join later, only to assign-all event types", async () => {
-    const all = await createTeamEventType(db, "ada", teamId, "collective", form({ slug: "all" }));
-    const picked = await createTeamEventType(db, "ada", teamId, "round_robin", form({ slug: "picked" }));
-    await setHosts(db, "ada", teamId, all, { hosts: [], roundRobinWindowDays: 30, assignAll: true });
-    await setHosts(db, "ada", teamId, picked, { hosts: [{ userId: "cy", isFixed: false, weight: 100, priority: 2 }], roundRobinWindowDays: 30 });
+    const all = await createTeamEventType(db, who("ada"), teamId, "collective", form({ slug: "all" }));
+    const picked = await createTeamEventType(db, who("ada"), teamId, "round_robin", form({ slug: "picked" }));
+    await setHosts(db, who("ada"), teamId, all, { hosts: [], roundRobinWindowDays: 30, assignAll: true });
+    await setHosts(db, who("ada"), teamId, picked, {
+      hosts: [{ userId: "cy", isFixed: false, weight: 100, priority: 2 }],
+      roundRobinWindowDays: 30,
+    });
 
     await join("eve");
     const allHosts = await hostsOf(all);
@@ -63,19 +73,27 @@ describe("assign all team members (TEAM-004/005)", () => {
   });
 
   it("drops members who leave, and stops adding once it is turned off", async () => {
-    const et = await createTeamEventType(db, "ada", teamId, "collective", form());
-    await setHosts(db, "ada", teamId, et, { hosts: [], roundRobinWindowDays: 30, assignAll: true });
-    await removeMember(db, { actorId: "ada", teamId, userId: "dee", futureBookings: "cancel", now: NOW }, { onCancelled: async () => {}, onReassigned: async () => {} });
+    const et = await createTeamEventType(db, who("ada"), teamId, "collective", form());
+    await setHosts(db, who("ada"), teamId, et, { hosts: [], roundRobinWindowDays: 30, assignAll: true });
+    await removeMember(
+      db,
+      { actorId: who("ada"), teamId, userId: "dee", futureBookings: "cancel", now: NOW },
+      { onCancelled: async () => {}, onReassigned: async () => {} },
+    );
     expect((await hostsOf(et)).map((h) => h.userId)).not.toContain("dee");
 
-    await setHosts(db, "ada", teamId, et, { hosts: [{ userId: "ada", isFixed: true, weight: 100, priority: 2 }], roundRobinWindowDays: 30, assignAll: false });
+    await setHosts(db, who("ada"), teamId, et, {
+      hosts: [{ userId: "ada", isFixed: true, weight: 100, priority: 2 }],
+      roundRobinWindowDays: 30,
+      assignAll: false,
+    });
     await join("eve");
     expect((await hostsOf(et)).map((h) => h.userId)).toEqual(["ada"]);
   });
 
   it("offers only times when every member is free", async () => {
-    const et = await createTeamEventType(db, "ada", teamId, "collective", form());
-    await setHosts(db, "ada", teamId, et, { hosts: [], roundRobinWindowDays: 30, assignAll: true });
+    const et = await createTeamEventType(db, who("ada"), teamId, "collective", form());
+    await setHosts(db, who("ada"), teamId, et, { hosts: [], roundRobinWindowDays: 30, assignAll: true });
     // Dee is busy at 10:00 with a personal booking.
     await createEventType(db, "dee", form({ title: "Own", slug: "own" }));
     const own = (await resolveBookingTarget(db, { username: "dee", slug: "own" }))!;

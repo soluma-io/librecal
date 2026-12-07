@@ -2,7 +2,7 @@ import { getDb } from "@/db/client";
 import { ApiWriteError } from "@/features/api/server/booking-create";
 import { addApiGuests, apiGuestsInput } from "@/features/api/server/booking-edits";
 import { bookingActionJobs } from "@/features/api/server/booking-jobs";
-import { fail, ok, withCaller } from "@/features/api/server/route-kit";
+import { actorOf, fail, ok, withCaller } from "@/features/api/server/route-kit";
 import { issues, readJson } from "@/lib/api/respond";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/bookings
     const parsed = apiGuestsInput.safeParse(await readJson(request));
     if (!parsed.success) return fail(request, "validation_failed", "Invalid body.", { details: issues(parsed.error) });
     try {
-      const view = await addApiGuests(getDb(), bookingActionJobs, { actorId: caller.user.id, uid, emails: parsed.data.emails, now: Date.now() });
+      const view = await addApiGuests(getDb(), bookingActionJobs, {
+        actorId: actorOf(caller),
+        uid,
+        emails: parsed.data.emails,
+        now: Date.now(),
+      });
       return ok(request, view);
     } catch (error) {
       if (error instanceof ApiWriteError) return fail(request, error.code, error.message, { details: error.details });

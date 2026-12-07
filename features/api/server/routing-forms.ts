@@ -5,6 +5,7 @@ import { decodeCursor, encodeCursor } from "@/features/api/server/bookings";
 import { type ApiResult, bad, good } from "@/features/api/server/event-types";
 import { newestFirst, olderThan, type Page } from "@/features/api/server/webhooks";
 import { getManagedForm, listForms, RoutingError, type RoutingFormRow } from "@/features/routing-forms/server/service";
+import type { TeamActor } from "@/features/teams/server/access";
 
 /** Routing forms and their responses through the API (API-009), for the people who manage them. */
 
@@ -26,15 +27,15 @@ const summary = (form: RoutingFormRow, teamName: string | null) => ({
 });
 
 /** The forms the caller manages: their own and those of teams they administer, newest first. */
-export async function listApiForms(db: Database, userId: string) {
-  return good((await listForms(db, userId)).map((form) => summary(form, form.teamName)));
+export async function listApiForms(db: Database, actor: TeamActor) {
+  return good((await listForms(db, actor)).map((form) => summary(form, form.teamName)));
 }
 
 /** Fields, rules (with their host filters) and the fallback. */
-export async function getApiForm(db: Database, userId: string, formId: string) {
+export async function getApiForm(db: Database, actor: TeamActor, formId: string) {
   if (!formId || formId.length > 64) return bad("not_found", NO_FORM);
   try {
-    const form = await getManagedForm(db, userId, formId);
+    const form = await getManagedForm(db, actor, formId);
     return good({ ...summary(form, null), fields: form.fields, rules: form.rules, fallback: form.fallback });
   } catch (error) {
     return failure(error);
@@ -44,12 +45,12 @@ export async function getApiForm(db: Database, userId: string, formId: string) {
 export type ResponsesQuery = Page & { from?: Date; to?: Date };
 
 /** Newest first, cursor-paginated on `(created_at, id)`; `from` is inclusive and `to` exclusive. */
-export async function listApiResponses(db: Database, userId: string, formId: string, query: ResponsesQuery) {
+export async function listApiResponses(db: Database, actor: TeamActor, formId: string, query: ResponsesQuery) {
   const after = query.cursor ? decodeCursor(query.cursor) : null;
   if (query.cursor && !after) return bad("validation_failed", "Invalid cursor.");
   if (!formId || formId.length > 64) return bad("not_found", NO_FORM);
   try {
-    await getManagedForm(db, userId, formId);
+    await getManagedForm(db, actor, formId);
     const rows = await db
       .select()
       .from(routingFormResponse)

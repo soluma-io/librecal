@@ -4,11 +4,12 @@ import { booking, eventType, eventTypeHost, membership, user } from "@/db/schema
 import { ACTIVE, type BookingRow, lockHosts, pgCode } from "@/features/bookings/server/core";
 import { refreshDisplay } from "@/features/bookings/server/host-data";
 import { findReplacement, swapOrganizer } from "@/features/bookings/server/replacement";
-import { atLeast, roleIn } from "@/features/teams/server/access";
+import { TeamError } from "@/features/teams/server/access";
+import { type TeamActor, requireTeamFor } from "@/features/teams/server/actor";
 
 /**
- * Manual reassignment (TEAM-011): the organizer, or an admin or owner of the team, moves a future
- * round-robin booking to another pool host who is free then. Only the organizer moves. Like member
+ * Manual reassignment (TEAM-011): the organizer, an admin or a manager of the team moves a future
+ * round-robin booking to another pool host (a team member) who is free then. Only the organizer moves. Like member
  * removal, it checks schedules and bookings, not external calendars (no network I/O under locks).
  */
 
@@ -26,16 +27,20 @@ export type ReassignCandidate = { userId: string; name: string; free: boolean };
 
 type Context = { row: BookingRow; et: typeof eventType.$inferSelect };
 
-/** Reads the booking and authorizes the actor (organizer, or team admin/owner). */
-async function authorize(db: DbOrTx, actorId: string, bookingId: string): Promise<Context> {
+/** Reads the booking and authorizes the actor (the organizer, or an admin or manager of the team). */
+async function authorize(db: DbOrTx, actor: TeamActor, bookingId: string): Promise<Context> {
   const [row] = await db.select().from(booking).where(eq(booking.id, bookingId));
   if (!row) throw new ReassignError("NOT_FOUND");
   const [et] = await db.select().from(eventType).where(eq(eventType.id, row.eventTypeId));
   if (!et) throw new ReassignError("NOT_FOUND");
-  if (row.organizerId !== actorId) {
-    const role = et.teamId ? await roleIn(db, actorId, et.teamId) : null;
-    if (!role) throw new ReassignError("NOT_FOUND");
-    if (!atLeast(role, "admin")) throw new ReassignError("FORBIDDEN");
+  if (row.organizerId !== actor.id) {
+    if (!et.teamId) throw new ReassignError("NOT_FOUND");
+    try {
+      await requireTeamFor(db, actor, et.teamId, "manage");
+    } catch (error) {
+      if (error instanceof TeamError) throw new ReassignError(error.code === "FORBIDDEN" ? "FORBIDDEN" : "NOT_FOUND");
+      throw error;
+    }
   }
   return { row, et };
 }
@@ -56,8 +61,13 @@ async function poolOf(db: DbOrTx, et: Context["et"]) {
     .where(and(eq(eventTypeHost.eventTypeId, et.id), eq(eventTypeHost.isFixed, false)));
 }
 
-export async function listReassignCandidates(db: Database, actorId: string, bookingId: string, now: number): Promise<ReassignCandidate[]> {
-  const ctx = await authorize(db, actorId, bookingId);
+export async function listReassignCandidates(
+  db: Database,
+  actor: TeamActor,
+  bookingId: string,
+  now: number,
+): Promise<ReassignCandidate[]> {
+  const ctx = await authorize(db, actor, bookingId);
   assertReassignable(ctx, now);
   const pool = await poolOf(db, ctx.et);
   const ids = pool.map((p) => p.userId);
@@ -74,11 +84,12 @@ export async function listReassignCandidates(db: Database, actorId: string, book
 
 export async function reassignBooking(
   db: Database,
-  input: { actorId: string; bookingId: string; toUserId?: string; reason?: string; now: number },
+  input: { actorId: TeamActor; bookingId: string; toUserId?: string; reason?: string; now: number },
   hooks: ReassignHooks,
 ): Promise<{ booking: BookingRow; fromUserId: string; toUserId: string }> {
-  const { actorId, bookingId, toUserId, reason, now } = input;
-  const first = await authorize(db, actorId, bookingId);
+  const { bookingId, toUserId, reason, now } = input;
+  const actorId = input.actorId.id;
+  const first = await authorize(db, input.actorId, bookingId);
   assertReassignable(first, now);
   const poolIds = (await poolOf(db, first.et)).map((p) => p.userId);
   const [actor] = await db.select({ name: user.name }).from(user).where(eq(user.id, actorId));
@@ -106,7 +117,7 @@ export async function reassignBooking(
           selectorReason = pick.reason;
         }
 
-        const note = `Reassigned by ${actor?.name ?? "a team admin"}${reason ? `: ${reason}` : "."}${selectorReason ? ` ${selectorReason}` : ""}`;
+        const note = `Reassigned by ${actor?.name ?? "a team manager"}${reason ? `: ${reason}` : "."}${selectorReason ? ` ${selectorReason}` : ""}`;
         const next = await swapOrganizer(tx, row, from, to, note, { kind: toUserId ? "manual" : "automatic", actorId, reason: reason ?? null });
         // A pending request just changes hands; a confirmed meeting gets emails and a calendar move.
         if (next.status === "accepted") await hooks.onReassigned(tx, next, from);

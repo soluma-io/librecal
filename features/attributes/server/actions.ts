@@ -16,6 +16,7 @@ import {
   saveAttribute,
   setMemberAttributes,
 } from "./service";
+import { sessionActor } from "@/features/teams/server/actor";
 
 /** TEAM-022 server actions. Authentication here; the admin role is checked in the services. */
 
@@ -54,7 +55,7 @@ export async function saveAttributeAction(teamId: string, id: string | null, pay
   const parsed = attributeInputSchema.safeParse(payload);
   if (!parsed.success) return invalid(parsed.error);
   return guard(async () => {
-    await saveAttribute(getDb(), user.id, teamId, id, parsed.data);
+    await saveAttribute(getDb(), sessionActor(user), teamId, id, parsed.data);
     revalidatePath(teamPath(teamId));
     return { status: "success", message: "Attribute saved." };
   });
@@ -63,7 +64,7 @@ export async function saveAttributeAction(teamId: string, id: string | null, pay
 export async function deleteAttributeAction(teamId: string, id: string): Promise<ActionState> {
   const user = await requireUser();
   return guard(async () => {
-    await deleteAttribute(getDb(), user.id, teamId, id);
+    await deleteAttribute(getDb(), sessionActor(user), teamId, id);
     revalidatePath(teamPath(teamId));
     return { status: "success", message: "Attribute deleted." };
   });
@@ -74,7 +75,7 @@ export async function setMemberAttributesAction(teamId: string, userId: string, 
   const parsed = memberValuesSchema.safeParse(payload);
   if (!parsed.success) return invalid(parsed.error);
   return guard(async () => {
-    await setMemberAttributes(getDb(), user.id, teamId, userId, parsed.data);
+    await setMemberAttributes(getDb(), sessionActor(user), teamId, userId, parsed.data);
     revalidatePath(teamPath(teamId));
     return { status: "success", message: "Attributes saved." };
   });
@@ -87,7 +88,7 @@ export async function importAttributesCsvAction(teamId: string, _prev: ActionSta
   if (file.size > MAX_ATTRIBUTE_CSV_BYTES) return { status: "error", message: "The file is larger than 256 KB." };
   const text = await file.text();
   return guard(async () => {
-    const { updated, failed } = await importAttributesCsv(getDb(), user.id, teamId, text);
+    const { updated, failed } = await importAttributesCsv(getDb(), sessionActor(user), teamId, text);
     revalidatePath(teamPath(teamId));
     const noun = `${updated} ${updated === 1 ? "member" : "members"}`;
     if (failed.length === 0) return { status: "success", message: `Updated ${noun}.` };
@@ -101,5 +102,8 @@ export async function importAttributesCsvAction(teamId: string, _prev: ActionSta
 
 export async function exportAttributesCsvAction(teamId: string): Promise<ActionState & { filename?: string; csv?: string }> {
   const user = await requireUser();
-  return guard(async () => ({ status: "success" as const, ...(await exportAttributesCsv(getDb(), user.id, teamId)) }));
+  return guard(async () => ({
+    status: "success" as const,
+    ...(await exportAttributesCsv(getDb(), sessionActor(user), teamId)),
+  }));
 }

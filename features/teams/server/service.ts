@@ -4,21 +4,33 @@ import { booking, eventType, membership, team, teamInvitation, user } from "@/db
 import { createTeamDefaultReminder } from "@/features/workflows/server/service";
 import { ensureDefaultSchedule } from "@/features/schedules/server/service";
 import { newId } from "@/lib/ids";
+import type { PeriodLimits } from "@/db/schema/scheduling";
 import type { TeamForm } from "../schemas";
-import { atLeast, requireTeamRole, roleIn, TeamError, type TeamRole } from "./access";
+import { TeamError, type TeamRole } from "./access";
+import { type TeamActor, isAdmin, requireTeamFor } from "./actor";
 import { hitAccountLimit } from "@/lib/auth/lockout";
 import { addToAssignAllEventTypes, detachCopies } from "./event-types";
 
-/** Teams, members and invitations (TEAM-001…003). Every function checks the caller's role. */
+/**
+ * Teams, members and invitations (TEAM-001…003). Every function checks the caller: admins decide
+ * what a team is and who is in it (`requireTeam` need "admin"), managers run how it works ("manage").
+ */
 
 export type TeamRow = typeof team.$inferSelect;
-export type TeamMember = { userId: string; name: string; email: string; username: string | null; role: TeamRole };
+/**
+ * A person in the team. `role` is the old vocabulary derived from the manager flag ("admin" for a
+ * manager, else "member"), for screens and API views that still show it; nothing checks it.
+ */
+export type TeamMember = { userId: string; name: string; email: string; username: string | null; isManager: boolean; role: TeamRole };
 export type TeamInvitationRow = typeof teamInvitation.$inferSelect;
 
 export const INVITATION_TTL_MS = 14 * 24 * 3_600_000;
 /** Anti-abuse (M4 review): invitations are emails sent from this instance's trusted sender. */
 export const INVITE_LIMIT = { windowMs: 3_600_000, max: 30 };
 export const MAX_PENDING_INVITATIONS = 100;
+
+/** The old role name for a membership, derived from the manager flag (display only). */
+export const roleOf = (isManager: boolean): TeamRole => (isManager ? "admin" : "member");
 
 /** Team creation and invitations need a verified email (no relay for throwaway accounts). */
 async function assertVerified(db: Database | Tx, userId: string) {
@@ -29,26 +41,29 @@ async function assertVerified(db: Database | Tx, userId: string) {
 const isUniqueViolation = (error: unknown) =>
   (error as { code?: string }).code === "23505" || (error as { cause?: { code?: string } }).cause?.code === "23505";
 
-export async function createTeam(db: Database, userId: string, input: TeamForm): Promise<string> {
-  await assertVerified(db, userId);
+/**
+ * Creates a team with no members (admins run teams without being in them). Only admins create
+ * teams: the dashboard action and the API check the caller before calling this.
+ */
+export async function createTeam(db: Database, creatorId: string, input: TeamForm): Promise<string> {
+  await assertVerified(db, creatorId);
   const id = newId();
   try {
     await db.transaction(async (tx) => {
       await tx.insert(team).values({ id, ...input });
-      await tx.insert(membership).values({ teamId: id, userId, role: "owner" });
       // NTF-006/007: teams start with the 24-hour reminder for all their event types.
-      await createTeamDefaultReminder(tx, userId, id);
+      await createTeamDefaultReminder(tx, creatorId, id);
     });
   } catch (error) {
     if (isUniqueViolation(error)) throw new TeamError("SLUG_TAKEN");
     throw error;
   }
-  await ensureScheduleFor(db, userId);
   return id;
 }
 
-export async function updateTeam(db: Database, actorId: string, teamId: string, input: TeamForm): Promise<void> {
-  await requireTeamRole(db, actorId, teamId, "admin");
+/** Name, URL, logo, colour and privacy (and limits): admins only. */
+export async function updateTeam(db: Database, actor: TeamActor, teamId: string, input: TeamForm): Promise<void> {
+  await requireTeamFor(db, actor, teamId, "admin");
   try {
     await db.update(team).set(input).where(eq(team.id, teamId));
   } catch (error) {
@@ -57,13 +72,24 @@ export async function updateTeam(db: Database, actorId: string, teamId: string, 
   }
 }
 
+/** TEAM-017: limits on each host across the team's event types, for the team's managers. */
+export async function updateTeamLimits(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  input: { bookingLimits: PeriodLimits; durationLimits: PeriodLimits },
+): Promise<void> {
+  await requireTeamFor(db, actor, teamId, "manage");
+  await db.update(team).set({ bookingLimits: input.bookingLimits, durationLimits: input.durationLimits }).where(eq(team.id, teamId));
+}
+
 /**
- * Owners only (TEAM-003). Refused while team event types have upcoming bookings (they'd cascade).
+ * Admins only (TEAM-003). Refused while team event types have upcoming bookings (they'd cascade).
  * Members' managed copies are personal event types: they are detached and kept, bookings and all.
  * The team's event types are row-locked first, so a booking can't be added between check and delete.
  */
-export async function deleteTeam(db: Database, actorId: string, teamId: string, now: number): Promise<void> {
-  await requireTeamRole(db, actorId, teamId, "owner");
+export async function deleteTeam(db: Database, actor: TeamActor, teamId: string, now: number): Promise<void> {
+  await requireTeamFor(db, actor, teamId, "admin");
   await db.transaction(async (tx) => {
     const types = await tx.select({ id: eventType.id }).from(eventType).where(eq(eventType.teamId, teamId)).for("update");
     const ids = types.map((t) => t.id);
@@ -80,84 +106,156 @@ export async function deleteTeam(db: Database, actorId: string, teamId: string, 
   });
 }
 
-export async function listMyTeams(db: Database, userId: string): Promise<(TeamRow & { role: TeamRole })[]> {
+/** The teams the person is in, with whether they manage each. */
+export async function listMyTeams(db: Database, userId: string): Promise<(TeamRow & { isManager: boolean; role: TeamRole })[]> {
   const rows = await db
-    .select({ team, role: membership.role })
+    .select({ team, isManager: membership.isManager })
     .from(membership)
     .innerJoin(team, eq(team.id, membership.teamId))
     .where(eq(membership.userId, userId))
     .orderBy(asc(team.name));
-  return rows.map((r) => ({ ...r.team, role: r.role }));
+  return rows.map((r) => ({ ...r.team, isManager: r.isManager, role: roleOf(r.isManager) }));
 }
 
-export async function getTeam(db: Database, actorId: string, teamId: string): Promise<TeamRow & { role: TeamRole }> {
-  const role = await requireTeamRole(db, actorId, teamId, "member");
+/**
+ * The team, for the people who run it: an admin (in the team or not) or one of its managers.
+ * `role` is the old vocabulary for screens not yet moved to the new checks: "owner" for an admin,
+ * "admin" for a manager.
+ */
+export async function getTeam(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+): Promise<TeamRow & { role: TeamRole; isManager: boolean; inTeam: boolean }> {
+  const who = await requireTeamFor(db, actor, teamId, "manage");
   const [row] = await db.select().from(team).where(eq(team.id, teamId));
   if (!row) throw new TeamError("NOT_FOUND");
-  return { ...row, role };
+  const [mine] = await db
+    .select({ isManager: membership.isManager })
+    .from(membership)
+    .where(and(eq(membership.teamId, teamId), eq(membership.userId, who.id)));
+  const isManager = mine?.isManager ?? false;
+  return { ...row, role: isAdmin(who) ? "owner" : roleOf(isManager), isManager, inTeam: Boolean(mine) };
 }
 
-/** Members, for any member of the team. */
-export async function listMembers(db: Database, actorId: string, teamId: string): Promise<TeamMember[]> {
-  const role = await requireTeamRole(db, actorId, teamId, "member");
-  const members = await membersOf(db, teamId);
-  if (atLeast(role, "admin") || !(await isPrivateTeam(db, teamId))) return members;
-  return members.filter((m) => m.userId === actorId);
+/** Members, for the team's admins and managers. */
+export async function listMembers(db: Database, actor: TeamActor, teamId: string): Promise<TeamMember[]> {
+  await requireTeamFor(db, actor, teamId, "manage");
+  return membersOf(db, teamId);
 }
 
-/** TEAM-021: whether the team hides its member list from people below admin. */
+/** TEAM-021: whether the team hides its member list from people who don't run it. */
 export async function isPrivateTeam(db: Database | Tx, teamId: string): Promise<boolean> {
   const [row] = await db.select({ isPrivate: team.isPrivate }).from(team).where(eq(team.id, teamId));
   return row?.isPrivate ?? false;
 }
 
 export async function membersOf(db: Database | Tx, teamId: string): Promise<TeamMember[]> {
-  return db
-    .select({ userId: user.id, name: user.name, email: user.email, username: user.username, role: membership.role })
+  const rows = await db
+    .select({ userId: user.id, name: user.name, email: user.email, username: user.username, isManager: membership.isManager })
     .from(membership)
     .innerJoin(user, eq(user.id, membership.userId))
     .where(eq(membership.teamId, teamId))
     .orderBy(asc(user.name));
+  return rows.map((r) => ({ ...r, role: roleOf(r.isManager) }));
 }
 
-/** Pending invitations, for admins. */
-export async function listInvitations(db: Database, actorId: string, teamId: string): Promise<TeamInvitationRow[]> {
-  await requireTeamRole(db, actorId, teamId, "admin");
-  return db.select().from(teamInvitation).where(eq(teamInvitation.teamId, teamId)).orderBy(asc(teamInvitation.createdAt));
+/** Adds an existing account to the team at once (admins only). */
+export async function addMember(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  userId: string,
+  options: { isManager?: boolean } = {},
+): Promise<void> {
+  await requireTeamFor(db, actor, teamId, "admin");
+  const [person] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
+  if (!person) throw new TeamError("NOT_FOUND", "user");
+  await db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select({ userId: membership.userId })
+      .from(membership)
+      .where(and(eq(membership.teamId, teamId), eq(membership.userId, userId)));
+    if (existing) throw new TeamError("ALREADY_MEMBER");
+    await joinTeam(tx, teamId, userId, { isManager: Boolean(options.isManager) });
+    // A pending email invitation for them is used up.
+    await tx.delete(teamInvitation).where(and(eq(teamInvitation.teamId, teamId), eq(teamInvitation.email, person.email.toLowerCase())));
+  });
+  await ensureScheduleFor(db, userId);
+}
+
+/** Marks a team member as a manager of the team, or not (admins only; their own flag included). */
+export async function setManager(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  userId: string,
+  isManager: boolean,
+): Promise<void> {
+  await requireTeamFor(db, actor, teamId, "admin");
+  const updated = await db
+    .update(membership)
+    .set({ isManager })
+    .where(and(eq(membership.teamId, teamId), eq(membership.userId, userId)))
+    .returning({ userId: membership.userId });
+  if (!updated.length) throw new TeamError("MEMBER_NOT_FOUND");
 }
 
 /**
- * TEAM-002: admins invite by email; only owners may invite owners. Re-inviting refreshes the
- * role and expiry. Returns what the invitation email needs.
+ * The old role change, for the API until it moves to `isManager`: "admin" or "owner" marks the
+ * person a manager, "member" unmarks them. Admins only, like `setManager`.
+ */
+export async function changeRole(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  targetId: string,
+  role: TeamRole,
+): Promise<void> {
+  await setManager(db, actor, teamId, targetId, role !== "member");
+}
+
+/** Pending invitations, for admins. */
+export async function listInvitations(db: Database, actor: TeamActor, teamId: string): Promise<TeamInvitationRow[]> {
+  await requireTeamFor(db, actor, teamId, "admin");
+  return db.select().from(teamInvitation).where(eq(teamInvitation.teamId, teamId)).orderBy(asc(teamInvitation.createdAt));
+}
+
+/** What an invitation needs: the address. An invitation always joins as a team member. */
+export type InviteInput = { email: string; role?: TeamRole };
+
+/**
+ * TEAM-002: admins invite by email. Re-inviting refreshes the expiry. Returns what the invitation
+ * email needs.
  */
 export async function inviteMember(
   db: Database,
-  actorId: string,
+  actor: TeamActor,
   teamId: string,
-  input: { email: string; role: TeamRole },
+  input: InviteInput,
   now: number,
 ): Promise<{ invitationId: string; teamName: string; inviterName: string }> {
-  return createInvitation(db, actorId, teamId, input, now, async () => {
-    if (await hitAccountLimit(db, { key: `team-invite:${actorId}`, ...INVITE_LIMIT, now: new Date(now) })) throw new TeamError("RATE_LIMITED");
+  const id = actor.id;
+  return createInvitation(db, actor, teamId, input, now, async () => {
+    if (await hitAccountLimit(db, { key: `team-invite:${id}`, ...INVITE_LIMIT, now: new Date(now) })) throw new TeamError("RATE_LIMITED");
   });
 }
 
 /**
- * The shared core of inviting: role checks, the pending cap, the member check and the upsert.
+ * The shared core of inviting: the admin check, the pending cap, the member check and the upsert.
  * `beforeInsert` runs once the caller is known to be allowed to invite (rate limits go there, so
  * a person who cannot invite never uses up a limit).
  */
 export async function createInvitation(
   db: Database,
-  actorId: string,
+  actor: TeamActor,
   teamId: string,
-  input: { email: string; role: TeamRole },
+  input: InviteInput,
   now: number,
   beforeInsert?: () => Promise<void>,
 ): Promise<{ invitationId: string; teamName: string; inviterName: string }> {
-  const role = await requireTeamRole(db, actorId, teamId, "admin");
-  if (input.role === "owner" && role !== "owner") throw new TeamError("FORBIDDEN");
-  await assertVerified(db, actorId);
+  const { id: inviterId } = await requireTeamFor(db, actor, teamId, "admin");
+  await assertVerified(db, inviterId);
   await beforeInsert?.();
   const pending = await db.$count(teamInvitation, eq(teamInvitation.teamId, teamId));
   if (pending >= MAX_PENDING_INVITATIONS) throw new TeamError("RATE_LIMITED");
@@ -170,21 +268,26 @@ export async function createInvitation(
   if (existing) throw new TeamError("ALREADY_MEMBER");
   const [row] = await db
     .insert(teamInvitation)
-    .values({ id: newId(), teamId, email, role: input.role, invitedBy: actorId, expiresAt: new Date(now + INVITATION_TTL_MS) })
+    .values({ id: newId(), teamId, email, role: "member", invitedBy: inviterId, expiresAt: new Date(now + INVITATION_TTL_MS) })
     .onConflictDoUpdate({
       target: [teamInvitation.teamId, teamInvitation.email],
-      set: { role: input.role, invitedBy: actorId, expiresAt: new Date(now + INVITATION_TTL_MS) },
+      set: { invitedBy: inviterId, expiresAt: new Date(now + INVITATION_TTL_MS) },
     })
     .returning({ id: teamInvitation.id });
   const [[t], [inviter]] = await Promise.all([
     db.select({ name: team.name }).from(team).where(eq(team.id, teamId)),
-    db.select({ name: user.name }).from(user).where(eq(user.id, actorId)),
+    db.select({ name: user.name }).from(user).where(eq(user.id, inviterId)),
   ]);
   return { invitationId: row.id, teamName: t.name, inviterName: inviter.name };
 }
 
-export async function cancelInvitation(db: Database, actorId: string, teamId: string, invitationId: string): Promise<void> {
-  await requireTeamRole(db, actorId, teamId, "admin");
+export async function cancelInvitation(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  invitationId: string,
+): Promise<void> {
+  await requireTeamFor(db, actor, teamId, "admin");
   const deleted = await db
     .delete(teamInvitation)
     .where(and(eq(teamInvitation.id, invitationId), eq(teamInvitation.teamId, teamId)))
@@ -194,12 +297,14 @@ export async function cancelInvitation(db: Database, actorId: string, teamId: st
 
 type Invitee = { id: string; email: string; emailVerified: boolean };
 
-/** Open invitations addressed to the signed-in user's email, with who sent them (if still around). */
+/**
+ * Open invitations addressed to the signed-in user's email, with who sent them (if still around).
+ * Every invitation joins as a team member; `role` says so for the screens that still show it.
+ */
 export async function listMyInvitations(db: Database, invitee: Invitee, now: number) {
-  return db
+  const rows = await db
     .select({
       id: teamInvitation.id,
-      role: teamInvitation.role,
       teamId: team.id,
       teamName: team.name,
       expiresAt: teamInvitation.expiresAt,
@@ -210,6 +315,7 @@ export async function listMyInvitations(db: Database, invitee: Invitee, now: num
     .leftJoin(user, eq(user.id, teamInvitation.invitedBy))
     .where(and(eq(teamInvitation.email, invitee.email.toLowerCase()), gt(teamInvitation.expiresAt, new Date(now))))
     .orderBy(asc(team.name));
+  return rows.map((r) => ({ ...r, role: "member" as TeamRole }));
 }
 
 async function ownInvitation(tx: Database | Tx, invitee: Invitee, invitationId: string, now: number) {
@@ -227,10 +333,7 @@ export async function acceptInvitation(db: Database, invitee: Invitee, invitatio
   if (!invitee.emailVerified) throw new TeamError("EMAIL_NOT_VERIFIED");
   const teamId = await db.transaction(async (tx) => {
     const invite = await ownInvitation(tx, invitee, invitationId, now);
-    // An invitation grants no more than its sender still holds (a demoted or departed inviter).
-    const inviterRole = invite.invitedBy ? await roleIn(tx, invite.invitedBy, invite.teamId) : null;
-    const role = inviterRole && atLeast(inviterRole, invite.role) ? invite.role : "member";
-    await joinTeam(tx, invite.teamId, invitee.id, role);
+    await joinTeam(tx, invite.teamId, invitee.id);
     await tx.delete(teamInvitation).where(eq(teamInvitation.id, invite.id));
     return invite.teamId;
   });
@@ -238,9 +341,12 @@ export async function acceptInvitation(db: Database, invitee: Invitee, invitatio
   return teamId;
 }
 
-/** Adds the membership; event types set to "assign all team members" take the new member on as host at once. */
-export async function joinTeam(tx: Tx, teamId: string, userId: string, role: TeamRole): Promise<void> {
-  await tx.insert(membership).values({ teamId, userId, role }).onConflictDoNothing();
+/**
+ * Adds the membership; event types set to "assign all team members" take the new member on as host
+ * at once. The old role column still needs a value until it is dropped: it is always "member".
+ */
+export async function joinTeam(tx: Tx, teamId: string, userId: string, options: { isManager?: boolean } = {}): Promise<void> {
+  await tx.insert(membership).values({ teamId, userId, role: "member", isManager: Boolean(options.isManager) }).onConflictDoNothing();
   await addToAssignAllEventTypes(tx, teamId, userId);
 }
 
@@ -254,28 +360,5 @@ export async function declineInvitation(db: Database, invitee: Invitee, invitati
   await db.transaction(async (tx) => {
     const invite = await ownInvitation(tx, invitee, invitationId, now);
     await tx.delete(teamInvitation).where(eq(teamInvitation.id, invite.id));
-  });
-}
-
-/** Locks the team's memberships so owner counts can't race (two owners demoting each other). */
-export async function lockMembers(tx: Tx, teamId: string) {
-  return tx.select({ userId: membership.userId, role: membership.role }).from(membership).where(eq(membership.teamId, teamId)).for("update");
-}
-
-/**
- * TEAM-003: admins switch members between member and admin; granting or removing the owner role
- * is for owners only, and the last owner can't be demoted.
- */
-export async function changeRole(db: Database, actorId: string, teamId: string, targetId: string, role: TeamRole): Promise<void> {
-  await db.transaction(async (tx) => {
-    const members = await lockMembers(tx, teamId);
-    const actorRole = members.find((m) => m.userId === actorId)?.role;
-    if (!actorRole) throw new TeamError("NOT_FOUND");
-    if (!atLeast(actorRole, "admin")) throw new TeamError("FORBIDDEN");
-    const target = members.find((m) => m.userId === targetId);
-    if (!target) throw new TeamError("MEMBER_NOT_FOUND");
-    if ((target.role === "owner" || role === "owner") && actorRole !== "owner") throw new TeamError("FORBIDDEN");
-    if (target.role === "owner" && role !== "owner" && members.filter((m) => m.role === "owner").length === 1) throw new TeamError("LAST_OWNER");
-    await tx.update(membership).set({ role }).where(and(eq(membership.teamId, teamId), eq(membership.userId, targetId)));
   });
 }
