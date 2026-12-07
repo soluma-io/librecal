@@ -7,6 +7,7 @@
   "configPage": { "backTo": "Back to {name}", "path": "Path" },
   "configList": { "open": "Open" },
   "configTabs": { "more": "+{count} More" },
+  "viewRow": { "more": "+{count} More", "clear": "Clear {name}", "clearAll": "Clear all" },
   "configFields": { "colorPicker": "{label} picker", "reset": "Reset", "dangerZone": "Danger zone" },
   "sectionLayout": { "hasErrors": "(has errors)" },
   "sourceFooter": { "poweredBy": "Powered by LibreCal", "sourceCode": "Source code (AGPL-3.0)", "about": "About" },
