@@ -1,5 +1,5 @@
 import { NextIntlClientProvider } from "next-intl";
-import { createElement, type ReactNode } from "react";
+import { type ComponentProps, createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import deTeams from "@/messages/de/teams.json";
@@ -117,11 +117,12 @@ describe("the Settings tab", () => {
       appUrl: "https://cal.example.com",
     });
     return renderToStaticMarkup(
-      createElement(NextIntlClientProvider, {
-        locale,
-        messages: { teams: locale === "en" ? enTeams : deTeams, ui: locale === "en" ? enUi : deUi },
-        children: node,
-      }),
+      createElement(
+        NextIntlClientProvider,
+        // The children come as the third argument.
+        { locale, messages: { teams: locale === "en" ? enTeams : deTeams, ui: locale === "en" ? enUi : deUi } } as ComponentProps<typeof NextIntlClientProvider>,
+        node,
+      ),
     );
   };
 
