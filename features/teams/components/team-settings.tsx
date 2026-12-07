@@ -1,68 +1,105 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { Trash2, Webhook } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ColorSetting, ConfigForm, DANGER_BUTTON_CLASS, DangerZone, TextSetting } from "@/components/config-fields";
+import { ColorSetting, ConfigForm, DANGER_BUTTON_CLASS, DangerZone, SwitchList, SwitchSetting, TextSetting } from "@/components/config-fields";
 import { ConfigSection } from "@/components/config-page";
+import { Button } from "@/components/ui/button";
 import { type ActionState, idle } from "@/lib/actions";
-import { fromActionState } from "@/lib/autosave";
+import { fromActionState, type SaveOutcome } from "@/lib/autosave";
+import { useServerText } from "@/lib/i18n/server-text-client";
 import { useAutosave } from "@/lib/use-autosave";
 import { PayloadForm } from "./payload-form";
+import { TeamLimits, type TeamLimitsValue } from "./team-limits";
+import { settingsSections, type TeamViewer, teamWebhooksHref } from "./team-tabs";
 
-type TeamValues = { name: string; slug: string; logoUrl: string; brandColor: string };
+export type TeamIdentity = { name: string; slug: string; logoUrl: string; brandColor: string; isPrivate: boolean };
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
 const HTTPS = /^https:\/\/\S+$/i;
 
+/** What the team is: name and URL, logo and colour, private. An admin's; each field saves as it changes. */
+function TeamIdentityForm({ initial, update, appUrl }: { initial: TeamIdentity; update: Action; appUrl: string }) {
+  const t = useTranslations("teams.settings");
+  const serverText = useServerText();
+  // The update takes the whole identity, so each save sends the saved values with the changed field on top.
+  const form = useAutosave<TeamIdentity>(initial, async (values): Promise<SaveOutcome> => {
+    const data = new FormData();
+    data.set("payload", JSON.stringify(values));
+    const outcome = fromActionState(await update(idle, data));
+    if (outcome.ok) return outcome;
+    const fieldErrors = outcome.fieldErrors && Object.fromEntries(Object.entries(outcome.fieldErrors).map(([key, text]) => [key, serverText(text)]));
+    return { ok: false, message: serverText(outcome.message), fieldErrors };
+  });
+  const logo = form.values.logoUrl.trim();
+  return (
+    <ConfigForm form={form}>
+      <ConfigSection id="team-name-heading" title={t("nameUrlTitle")} description={t("nameUrlDescription")}>
+        <TextSetting form={form} name="name" label={t("teamName")} maxLength={100} required />
+        <TextSetting form={form} name="slug" label={t("teamUrl")} prefix={`${appUrl.replace(/^https?:\/\//, "")}/team/`} maxLength={64} required spellCheck={false} />
+      </ConfigSection>
+      <ConfigSection id="team-logo-heading" title={t("logoColourTitle")} description={t("logoColourDescription")}>
+        <div className="flex items-start gap-4">
+          <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/40">
+            {HTTPS.test(logo) ? (
+              // eslint-disable-next-line @next/next/no-img-element -- an address the team gave, shown as it is
+              <img src={logo} alt={t("currentLogo")} referrerPolicy="no-referrer" className="max-h-14 max-w-14 object-contain" />
+            ) : (
+              <span className="text-xs text-muted-foreground">{t("none")}</span>
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <TextSetting form={form} name="logoUrl" label={t("logoUrl")} hint={t("logoHint")} maxLength={2000} spellCheck={false} />
+          </div>
+        </div>
+        {/* eslint-disable-next-line no-restricted-syntax -- an example colour, not text: the same in every language */}
+        <ColorSetting form={form} name="brandColor" label={t("brandColor")} placeholder="#2563eb" blank={t("colorBlank")} />
+      </ConfigSection>
+      <ConfigSection id="team-private-heading" title={t("privateTitle")}>
+        <SwitchList>
+          <SwitchSetting form={form} name="isPrivate" title={t("privateSwitch")} description={t("privateDescription")} />
+        </SwitchList>
+      </ConfigSection>
+    </ConfigForm>
+  );
+}
+
 /**
- * The team's Settings tab (rule 13): name, URL, logo and colour in one centred column, each saved as
- * it changes (the update action takes the whole team, so each save sends the saved values with the
- * changed field on top); Delete team is the Danger zone, for owners, behind a confirm.
+ * The team's Settings tab (rule 13), one centred column. An admin sees what the team is (name and
+ * URL, logo and colour, private), its limits, a link to the team's webhooks under Administration >
+ * Integrations, then the Danger zone with Delete. A manager sees the limits only.
  */
-export function TeamSettings({ initial, update, remove, appUrl }: {
-  initial: TeamValues;
-  update: Action;
-  /** The owner's delete action; absent for admins. */
+export function TeamSettings({ viewer, teamId, identity, limits, update, saveLimits, remove, appUrl }: {
+  viewer: TeamViewer;
+  teamId: string;
+  identity: TeamIdentity;
+  limits: TeamLimitsValue;
+  /** Saves the identity: an admin's (absent for a manager). */
+  update?: Action;
+  saveLimits: Action;
+  /** Deletes the team: an admin's (absent for a manager). */
   remove?: (prev: ActionState) => Promise<ActionState>;
   appUrl: string;
 }) {
   const t = useTranslations("teams.settings");
-  const form = useAutosave<TeamValues>(initial, async (values) => {
-    const data = new FormData();
-    data.set("payload", JSON.stringify(values));
-    return fromActionState(await update(idle, data));
-  });
-  const logo = form.values.logoUrl.trim();
+  const sections = settingsSections(viewer);
+  const has = (section: (typeof sections)[number]) => sections.includes(section);
   return (
     <>
-      <ConfigForm form={form}>
-        <ConfigSection id="team-name-heading" title={t("nameTitle")} description={t("nameDescription")}>
-          <TextSetting form={form} name="name" label={t("teamName")} maxLength={100} required />
+      {has("name-url") && update && <TeamIdentityForm initial={identity} update={update} appUrl={appUrl} />}
+      {has("limits") && <TeamLimits initial={limits} save={saveLimits} />}
+      {has("webhooks") && (
+        <ConfigSection id="team-webhooks-heading" title={t("webhooksTitle")} description={t("webhooksDescription")}>
+          <Button asChild variant="outline" className="h-8 self-start">
+            <Link href={teamWebhooksHref(teamId)}>
+              <Webhook aria-hidden />
+              {t("webhooksLink")}
+            </Link>
+          </Button>
         </ConfigSection>
-        <ConfigSection id="team-url-heading" title={t("urlTitle")} description={t("urlDescription")}>
-          <TextSetting form={form} name="slug" label={t("teamUrl")} prefix={`${appUrl.replace(/^https?:\/\//, "")}/team/`} maxLength={64} required spellCheck={false} />
-        </ConfigSection>
-        <ConfigSection id="team-logo-heading" title={t("logoTitle")} description={t("logoDescription")}>
-          <div className="flex items-start gap-4">
-            <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/40">
-              {HTTPS.test(logo) ? (
-                // eslint-disable-next-line @next/next/no-img-element -- an address the team gave, shown as it is
-                <img src={logo} alt={t("currentLogo")} referrerPolicy="no-referrer" className="max-h-14 max-w-14 object-contain" />
-              ) : (
-                <span className="text-xs text-muted-foreground">{t("none")}</span>
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <TextSetting form={form} name="logoUrl" label={t("logoUrl")} hint={t("logoHint")} maxLength={2000} spellCheck={false} />
-            </div>
-          </div>
-        </ConfigSection>
-        <ConfigSection id="team-color-heading" title={t("colorTitle")} description={t("colorDescription")}>
-          {/* eslint-disable-next-line no-restricted-syntax -- an example colour, not text: the same in every language */}
-          <ColorSetting form={form} name="brandColor" label={t("brandColor")} placeholder="#2563eb" blank={t("colorBlank")} />
-        </ConfigSection>
-      </ConfigForm>
-      {remove && (
+      )}
+      {has("danger") && remove && (
         <DangerZone description={t("dangerDescription")}>
           <PayloadForm
             action={remove}
@@ -72,7 +109,7 @@ export function TeamSettings({ initial, update, remove, appUrl }: {
             buttonClassName={DANGER_BUTTON_CLASS}
             icon={<Trash2 aria-hidden />}
             confirm={{
-              title: t("deleteTitle", { name: initial.name }),
+              title: t("deleteTitle", { name: identity.name }),
               description: t("deleteBody"),
               action: t("delete"),
             }}

@@ -14,13 +14,13 @@ import {
   UnsavedStatus,
 } from "@/features/event-types/components/event-type-form";
 import { DEFAULT_EVENT_TYPE } from "@/features/event-types/schemas";
-import { atLeast } from "@/features/teams/roles";
 import { SCHEDULING_TYPES, type SchedulingType } from "@/features/teams/schemas";
 import { createTeamEventTypeAction } from "@/features/teams/server/actions";
+import { sessionActor } from "@/features/teams/server/actor";
 import { orNotFound } from "@/features/teams/server/load";
-import { getTeam } from "@/features/teams/server/service";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
+import { loadTeamPage } from "../../load";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("teams.meta");
@@ -33,9 +33,10 @@ export default async function NewTeamEventTypePage({ params, searchParams }: Pag
   const t = await getTranslations("teams");
   const ts = await getTranslations("eventTypes.sections");
   const user = await requireUser();
-  const team = await orNotFound(getTeam(getDb(), user.id, id));
+  // An admin or one of the team's managers; anyone else gets the 404 page.
+  const { team } = await orNotFound(loadTeamPage(getDb(), sessionActor(user), id));
   const kind = SCHEDULING_TYPES.find((t) => t === type) as SchedulingType | undefined;
-  if (!kind || !atLeast(team.role, "admin")) notFound();
+  if (!kind) notFound();
   const sections = editorSections({ team: true, isNew: true }, (key) => ts(key));
   return (
     <EditorProvider>
@@ -43,7 +44,7 @@ export default async function NewTeamEventTypePage({ params, searchParams }: Pag
         <PageHeader
           className="-mb-4"
           icon="teams"
-          title={t("index.title")}
+          title={t("page.crumbs.teams")}
           crumbs={[{ label: team.name, href: `/teams/${id}` }, { label: t("meta.newEventType") }]}
           status={<UnsavedStatus />}
           actions={<SaveButton isNew />}

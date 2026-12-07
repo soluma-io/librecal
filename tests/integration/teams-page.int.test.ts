@@ -3,7 +3,8 @@ import { booking, bookingHost, membership, team, webhook } from "@/db/schema";
 import { createTeamEventType } from "@/features/teams/server/event-types";
 import { loadMemberActivity, loadTeamCards } from "@/features/teams/server/overview";
 import { inviteMember, listMyInvitations } from "@/features/teams/server/service";
-import { code, form, NOW, world } from "./team-fixtures";
+import { loadTeamPage } from "@/app/(dashboard)/teams/[id]/load";
+import { adminActor, code, form, manager, NOW, person, world } from "./team-fixtures";
 import { testDatabase } from "./helpers";
 
 const { db, close } = testDatabase();
@@ -107,5 +108,36 @@ describe("listMyInvitations", () => {
     await inviteMember(db, "ada", teamId, { email: "zed@example.com", role: "member" }, NOW);
     const invitations = await listMyInvitations(db, { id: "zed", email: "zed@example.com", emailVerified: true }, NOW);
     expect(invitations).toMatchObject([{ teamName: "Acme", role: "member", inviterName: "Ada" }]);
+  });
+});
+
+describe("loadTeamPage", () => {
+  const user = (id: string) => ({ id, role: "user" as const });
+
+  it("is a 404 for someone not in the team, and for a team that does not exist", async () => {
+    expect(await code(loadTeamPage(db, user("eve"), teamId))).toBe("NOT_FOUND");
+    expect(await code(loadTeamPage(db, user("ada"), "no-such-team"))).toBe("NOT_FOUND");
+  });
+
+  it("refuses a team member who does not manage it (FORBIDDEN, drawn as the 404 page)", async () => {
+    expect(await code(loadTeamPage(db, user("cy"), teamId))).toBe("FORBIDDEN");
+  });
+
+  it("opens for one of the team's managers, as a manager", async () => {
+    await manager(db, teamId, "dee");
+    const { team, viewer } = await loadTeamPage(db, user("dee"), teamId);
+    expect(team).toMatchObject({ id: teamId, name: "Acme", slug: "acme" });
+    expect(viewer).toEqual({ admin: false, manager: true, inTeam: true });
+  });
+
+  it("opens for an admin who is not in the team, who then sees Add me", async () => {
+    await person(db, "max", "Max");
+    const { viewer } = await loadTeamPage(db, await adminActor(db, "max"), teamId);
+    expect(viewer).toEqual({ admin: true, manager: false, inTeam: false });
+    expect(await code(loadTeamPage(db, { id: "max", role: "admin" }, "no-such-team"))).toBe("NOT_FOUND");
+  });
+
+  it("does not open for an app acting for an admin who is not in the team", async () => {
+    expect(await code(loadTeamPage(db, { id: "max", role: "admin", viaApp: true }, teamId))).toBe("NOT_FOUND");
   });
 });

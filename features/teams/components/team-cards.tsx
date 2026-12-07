@@ -2,19 +2,23 @@
 
 import { Code2, Copy, ExternalLink, Pencil } from "lucide-react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useOptimistic, useState, useTransition } from "react";
-import { RowMenu } from "@/components/overflow-menu";
-import { ViewRow } from "@/components/shell/view-row";
+import { Fragment, type ReactNode, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { ConfigPage } from "@/components/config-page";
+import { type ConfigTab, ConfigTabs, useConfigTab } from "@/components/config-tabs";
+import { RowMenu, TopBarMenu } from "@/components/overflow-menu";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
-import type { ActionState } from "@/lib/actions";
+import { type ActionState, idle } from "@/lib/actions";
 import { cn } from "@/lib/cn";
 import { useServerText } from "@/lib/i18n/server-text-client";
 import { initials, ROLE_KEYS } from "../overview";
 import type { SchedulingType } from "../schemas";
 import type { TeamCard } from "../server/overview";
+import { TAB_ICONS, TAB_KEYS, tabActions, teamCrumbs, type TeamPanel, type TeamTabId, teamTabs, type TeamViewer } from "./team-tabs";
 
 /** A team's logo: its own image when it has one, otherwise its initials. Decorative, so no text of its own. */
 export function TeamLogo({ name, logoUrl, className }: { name: string; logoUrl: string | null; className?: string }) {
@@ -45,69 +49,6 @@ const copyText = async (text: string) => {
     // Clipboard access denied (insecure context or permissions): nothing to confirm.
   }
 };
-
-/** The index's columns: team, role, members, event types, this week, ⋮. */
-const TEAM_ROW = "grid items-center gap-x-3 px-2 grid-cols-[minmax(0,1fr)_auto_28px] medium:grid-cols-[minmax(0,1fr)_90px_100px_110px_90px_28px]";
-
-/** One team of the index: a row that opens the team, its ⋮ the rest. */
-function TeamRow({ team, appUrl }: { team: TeamCard; appUrl: string }) {
-  const t = useTranslations("teams.cards");
-  return (
-    <li className={cn(TEAM_ROW, "min-h-14 gap-y-1 border-b border-border py-2 medium:gap-y-0 medium:py-0")}>
-      <Link href={`/teams/${team.id}`} className="flex min-w-0 items-center gap-3 hover:underline">
-        <TeamLogo name={team.name} logoUrl={team.logoUrl} />
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-medium">{team.name}</span>
-          <span className="truncate font-mono text-xs text-muted-foreground">{`/team/${team.slug}`}</span>
-        </span>
-      </Link>
-      <span className="col-start-2 row-start-1 medium:col-start-auto medium:row-start-auto">
-        <RolePill role={team.role} />
-      </span>
-      <span className="col-span-3 row-start-2 flex gap-x-3 text-xs text-muted-foreground medium:contents medium:text-sm medium:text-foreground">
-        <span>{t("memberCount", { count: team.memberNames.length })}</span>
-        <span>{t("eventTypeCount", { count: team.eventTypes })}</span>
-        <span className="tabular-nums">{t("weekBookings", { count: team.weekBookings })}</span>
-      </span>
-      <span className="col-start-3 row-start-1 medium:col-start-auto medium:row-start-auto">
-        <RowMenu label={team.name}>
-          <DropdownMenuItem asChild>
-            <Link href={`/teams/${team.id}`}>{t("openTeam")}</Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link href={`/teams/${team.id}/availability`}>{t("availability")}</Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => copyText(`${appUrl}/team/${team.slug}`)}>
-            <Copy aria-hidden />
-            {t("copyPublicLink")}
-          </DropdownMenuItem>
-        </RowMenu>
-      </span>
-    </li>
-  );
-}
-
-/** The teams the viewer is in, as bare rows with their numbers. */
-export function TeamRows({ teams, appUrl }: { teams: TeamCard[]; appUrl: string }) {
-  const t = useTranslations("teams.cards");
-  return (
-    <section aria-label={t("yourTeams")}>
-      <div aria-hidden className={cn(TEAM_ROW, "hidden h-8 border-b border-border text-xs font-medium text-muted-foreground medium:grid")}>
-        <span>{t("team")}</span>
-        <span>{t("role")}</span>
-        <span>{t("members")}</span>
-        <span>{t("eventTypes")}</span>
-        <span>{t("thisWeek")}</span>
-        <span />
-      </div>
-      <ul>
-        {teams.map((team) => (
-          <TeamRow key={team.id} team={team} appUrl={appUrl} />
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 // ------------------------------------------------------------------ the team's Event types tab
 
@@ -280,53 +221,120 @@ export function TeamTypeRows({
   );
 }
 
-// ------------------------------------------------------------------ the team page's bars
+// ------------------------------------------------------------------ the team page
 
-export type TeamTab = "types" | "members" | "availability" | "workflows" | "webhooks" | "settings";
-
-/** The top bar's title: the team's name, after its logo when it has one. */
-export function TeamTitle({ name, logoUrl }: { name: string; logoUrl: string | null }) {
+/**
+ * The ⋮ at the top bar's end: Embed (the team's booking page on another site) and Copy public
+ * link. The embed sheet opens on the tab that is showing.
+ */
+export function TeamMenu({ teamId, publicUrl, embeddable }: { teamId: string; publicUrl: string; embeddable: boolean }) {
+  const t = useTranslations("teams.menu");
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const embed = new URLSearchParams(params);
+  embed.set("embed", `team:${teamId}`);
   return (
-    <span className="flex min-w-0 items-center gap-2">
-      {logoUrl && <TeamLogo name={name} logoUrl={logoUrl} className="size-5" />}
-      <span className="truncate">{name}</span>
-    </span>
+    <TopBarMenu>
+      {embeddable && (
+        <DropdownMenuItem asChild>
+          <Link href={`${pathname}?${embed}`} scroll={false}>
+            <Code2 aria-hidden />
+            {t("embed")}
+          </Link>
+        </DropdownMenuItem>
+      )}
+      <DropdownMenuItem onSelect={() => copyText(publicUrl)}>
+        <Copy aria-hidden />
+        {t("copyPublicLink")}
+      </DropdownMenuItem>
+    </TopBarMenu>
   );
 }
 
-/** The view row of a team's pages: its tabs (the admin ones carry a muted "admin") and, at the end, the viewer's role. */
-export function TeamViewRow({ teamId, current, admin, role, children }: { teamId: string; current: TeamTab; admin: boolean; role: TeamCard["role"]; children?: ReactNode }) {
-  const t = useTranslations("teams");
-  const base = `/teams/${teamId}`;
-  const tabs: { key: TeamTab; href: string; admin?: boolean }[] = [
-    { key: "types", href: base },
-    { key: "members", href: `${base}?tab=members` },
-    { key: "availability", href: `${base}/availability` },
-    ...(admin
-      ? [
-          { key: "workflows" as const, href: `${base}?tab=workflows`, admin: true },
-          { key: "webhooks" as const, href: `${base}?tab=webhooks`, admin: true },
-          { key: "settings" as const, href: `${base}?tab=settings`, admin: true },
-        ]
-      : []),
-  ];
+type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
+
+/** An admin who is not in the team: one quiet line, with Add me (joins at once, as a team member). */
+export function JoinLine({ selfId, add }: { selfId: string; add: Action }) {
+  const t = useTranslations("teams.page");
+  const serverText = useServerText();
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const join = () =>
+    startTransition(async () => {
+      const data = new FormData();
+      data.set("payload", JSON.stringify({ userId: selfId, isManager: false }));
+      const state = await add(idle, data);
+      setError(state.status === "error" ? (serverText(state.message) ?? t("addMeFailed")) : null);
+    });
   return (
-    <ViewRow end={t("tabs.yourRole", { role: t(ROLE_KEYS[role].label) })}>
-      <nav aria-label={t("tabs.aria")} className="flex shrink-0 items-center gap-1">
-        {tabs.map((tab) => (
-          <Link
-            key={tab.key}
-            href={tab.href}
-            scroll={false}
-            aria-current={tab.key === current ? "page" : undefined}
-            className="flex h-7 items-center gap-1.5 rounded-md px-2 text-sm hover:bg-accent/60 aria-[current=page]:bg-accent aria-[current=page]:font-medium"
-          >
-            {t(`tabs.${tab.key}`)}
-            {tab.admin && <span className="text-xs text-muted-foreground">{t("tabs.admin")}</span>}
-          </Link>
-        ))}
-      </nav>
-      {children}
-    </ViewRow>
+    <div className="flex flex-col gap-1">
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+        {t("notInTeam")}
+        <Button type="button" variant="outline" size="bar" disabled={pending} onClick={join}>
+          {t("addMe")}
+        </Button>
+      </p>
+      {error && (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The team page (rules 13 and 14): the path on the left (Administration / Teams / <name> for an
+ * admin, Teams / <name> for a manager), the team's name centred, the tab's actions and the ⋮ at
+ * the end; eight centred icon tabs that fold into "+N More"; one centred column. The tabs' columns
+ * come from the server at once, so switching tabs needs no trip to it; a tab the server leaves
+ * out (one that is costly to load) is asked for when it is opened, with one quiet line until it
+ * comes (rule 12). A tab's sheet shows only while that tab is open.
+ */
+export function TeamPageView({ name, viewer, panels, menu, sheet, join }: {
+  name: string;
+  viewer: TeamViewer;
+  panels: Partial<Record<TeamTabId, TeamPanel>>;
+  /** The top bar's ⋮. */
+  menu: ReactNode;
+  /** A sheet for the whole page (the team's embed code), whatever the tab. */
+  sheet?: ReactNode;
+  /** The not-in-the-team line, at the top of every tab's column. */
+  join?: ReactNode;
+}) {
+  const t = useTranslations("teams.page");
+  const tabs: ConfigTab<TeamTabId>[] = teamTabs(viewer).map((id) => ({ id, label: t(`tabs.${TAB_KEYS[id]}`), icon: TAB_ICONS[id] }));
+  const tab = useConfigTab(tabs);
+  const panel = panels[tab];
+  const router = useRouter();
+  const asked = useRef<TeamTabId | null>(null);
+  useEffect(() => {
+    if (panel || asked.current === tab) return;
+    asked.current = tab;
+    router.replace(`${window.location.pathname}${window.location.search}`, { scroll: false });
+  }, [panel, tab, router]);
+  const crumbs = [...teamCrumbs(viewer).map((c) => ({ label: t(`crumbs.${c.key}`), href: c.href })), { label: name }];
+  const actions = tabActions(viewer, tab).flatMap((action) => {
+    const node = panel?.actions?.[action];
+    return node ? [<Fragment key={action}>{node}</Fragment>] : [];
+  });
+  return (
+    <>
+      <ConfigPage
+        crumbs={crumbs}
+        title={name}
+        actions={
+          <>
+            {actions}
+            {menu}
+          </>
+        }
+        tabs={<ConfigTabs label={name} tabs={tabs} current={tab} />}
+      >
+        {join}
+        {panel ? panel.content : <p className="text-sm text-muted-foreground">{t("loading")}</p>}
+      </ConfigPage>
+      {sheet ?? panel?.sheet}
+    </>
   );
 }

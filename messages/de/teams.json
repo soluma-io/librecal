@@ -1,16 +1,56 @@
 {
-  "index": {
-    "title": "Teams",
-    "invitations": "Einladungen",
-    "newTeam": "Neues Team",
-    "empty": "Sie gehören noch keinem Team an.",
-    "noInvitations": "Keine Einladungen offen."
-  },
   "meta": {
     "team": "Team",
-    "availability": "Team-Verfügbarkeit",
     "editEventType": "Team-Terminart bearbeiten",
     "newEventType": "Neue Team-Terminart"
+  },
+  "page": {
+    "crumbs": {
+      "administration": "Verwaltung",
+      "teams": "Teams"
+    },
+    "tabs": {
+      "eventTypes": "Terminarten",
+      "members": "Mitglieder",
+      "availability": "Verfügbarkeit",
+      "schedules": "Zeitpläne",
+      "routingForms": "Routing-Formulare",
+      "workflows": "Workflows",
+      "attributes": "Attribute",
+      "settings": "Einstellungen"
+    },
+    "notInTeam": "Sie sind nicht in diesem Team.",
+    "addMe": "Mich hinzufügen",
+    "addMeFailed": "Sie konnten dem Team nicht hinzugefügt werden. Versuchen Sie es erneut.",
+    "loading": "Wird geladen …",
+    "newWorkflow": "Neuer Workflow",
+    "members": {
+      "aria": "Teammitglieder",
+      "name": "Name",
+      "email": "E-Mail",
+      "manager": "Manager",
+      "managerMark": "Manager",
+      "empty": "Keine Mitglieder"
+    },
+    "schedules": {
+      "aria": "Team-Zeitpläne",
+      "empty": "Keine Team-Zeitpläne"
+    },
+    "forms": {
+      "aria": "Routing-Formulare des Teams",
+      "empty": "Keine Routing-Formulare",
+      "off": "Aus"
+    },
+    "attributes": {
+      "aria": "Team-Attribute",
+      "empty": "Keine Attribute",
+      "types": {
+        "text": "Text",
+        "number": "Zahl",
+        "single_select": "Einfachauswahl",
+        "multi_select": "Mehrfachauswahl"
+      }
+    }
   },
   "roles": {
     "owner": "Inhaber",
@@ -26,34 +66,27 @@
   "badge": {
     "team": "Team:"
   },
-  "newTeam": {
-    "title": "Neues Team",
-    "intro": "Laden Sie Personen per E-Mail ein und teilen Sie Terminarten, die jeden buchen, der gerade frei ist.",
-    "create": "Team erstellen"
-  },
-  "form": {
-    "teamName": "Teamname",
-    "teamUrl": "Team-URL"
-  },
   "payload": {
     "saving": "Wird gespeichert…",
     "cancel": "Abbrechen"
   },
   "settings": {
-    "nameTitle": "Name",
-    "nameDescription": "So erscheint das Team auf seiner Buchungsseite und in E-Mails.",
+    "nameUrlTitle": "Name und URL",
+    "nameUrlDescription": "So erscheint das Team auf seiner Buchungsseite und in E-Mails, und unter dieser Adresse ist die Seite erreichbar. Links mit der alten Adresse funktionieren nach einer Änderung nicht mehr.",
+    "logoColourTitle": "Logo und Farbe",
+    "logoColourDescription": "Wird auf den Seiten des Teams neben seinem Namen angezeigt; die Farbe gilt dort für Schaltflächen und Hervorhebungen.",
+    "privateTitle": "Privat",
+    "privateSwitch": "Privates Team",
+    "privateDescription": "Verbirgt, wer im Team ist: Gastgeber sehen bei seinen Terminarten nur sich selbst, und Buchende können keinen Gastgeber wählen.",
+    "webhooksTitle": "Webhooks",
+    "webhooksDescription": "Webhooks, die die Buchungen dieses Teams an andere Dienste senden, werden unter Verwaltung > Integrationen verwaltet.",
+    "webhooksLink": "Webhooks für dieses Team",
     "teamName": "Teamname",
-    "urlTitle": "Team-URL",
-    "urlDescription": "Die Buchungsseite des Teams. Links mit der alten Adresse funktionieren nach einer Änderung nicht mehr.",
     "teamUrl": "Team-URL",
-    "logoTitle": "Logo",
-    "logoDescription": "Wird auf den Seiten des Teams neben seinem Namen angezeigt.",
     "currentLogo": "Aktuelles Teamlogo",
     "none": "Keines",
     "logoUrl": "Logo-URL",
     "logoHint": "Optional, nur https://. Ein quadratisches Bild eignet sich am besten.",
-    "colorTitle": "Markenfarbe",
-    "colorDescription": "Schaltflächen und Hervorhebungen auf den Buchungsseiten des Teams.",
     "brandColor": "Markenfarbe",
     "colorBlank": "Keine, z. B. #2563eb",
     "dangerDescription": "Löscht das Team, seine Terminarten und Routing-Formulare. Nicht möglich, solange anstehende Buchungen bestehen.",
@@ -61,19 +94,16 @@
     "deleteTitle": "{name} löschen?",
     "deleteBody": "Das Team, seine Terminarten und Routing-Formulare werden entfernt. Das lässt sich nicht rückgängig machen."
   },
-  "cards": {
-    "yourTeams": "Ihre Teams",
-    "team": "Team",
-    "role": "Rolle",
-    "members": "Mitglieder",
-    "eventTypes": "Terminarten",
-    "thisWeek": "Diese Woche",
-    "memberCount": "{count, plural, one {# Mitglied} other {# Mitglieder}}",
-    "eventTypeCount": "{count, plural, one {# Terminart} other {# Terminarten}}",
-    "weekBookings": "{count} diese Woche",
-    "openTeam": "Team öffnen",
-    "availability": "Verfügbarkeit",
-    "copyPublicLink": "Öffentlichen Link kopieren"
+  "limits": {
+    "title": "Limits",
+    "description": "Obergrenzen für jeden Gastgeber über alle Terminarten dieses Teams, zusätzlich zu denen der einzelnen Terminarten. Lassen Sie ein Feld leer, wenn es keine Grenze geben soll.",
+    "bookings": "Buchungen pro Gastgeber",
+    "minutes": "Gebuchte Minuten pro Gastgeber",
+    "day": "Pro Tag",
+    "week": "Pro Woche",
+    "month": "Pro Monat",
+    "year": "Pro Jahr",
+    "wholeNumber": "Geben Sie eine ganze Zahl von 1 bis {max} ein, oder lassen Sie das Feld leer."
   },
   "types": {
     "empty": "Noch keine Team-Terminarten.",
@@ -108,20 +138,6 @@
   },
   "newType": {
     "hostsLater": "{description}. Die Gastgeber wählen Sie nach dem Speichern."
-  },
-  "tabs": {
-    "aria": "Team",
-    "types": "Terminarten",
-    "members": "Mitglieder",
-    "availability": "Verfügbarkeit",
-    "workflows": "Workflows",
-    "webhooks": "Webhooks",
-    "settings": "Einstellungen",
-    "admin": "Admin",
-    "yourRole": "Ihre Rolle: {role}",
-    "newWorkflow": "Neuer Workflow",
-    "newWebhook": "Neuer Webhook",
-    "invite": "Einladen"
   },
   "members": {
     "aria": "Mitglieder",
