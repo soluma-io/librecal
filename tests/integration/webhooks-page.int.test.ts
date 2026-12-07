@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { eventType, membership, team, user, webhookDelivery } from "@/db/schema";
 import type { TeamActor } from "@/features/teams/server/access";
-import { adminWebhookOverview, HEALTH_WINDOW, MAX_DELIVERY_ATTEMPTS, personalWebhookOverview, RECENT_SCOPE_DELIVERIES, teamWebhookOverview } from "@/features/webhooks/server/overview";
+import { adminWebhookOverview, HEALTH_WINDOW, MAX_DELIVERY_ATTEMPTS, personalWebhookOverview, RECENT_SCOPE_DELIVERIES } from "@/features/webhooks/server/overview";
 import { adminCreateWebhook, createWebhook } from "@/features/webhooks/server/service";
 import { createCipher } from "@/lib/crypto/encryption";
 import { resetDatabase, testDatabase } from "./helpers";
@@ -111,21 +111,6 @@ describe("personalWebhookOverview (webhooks page)", () => {
     await deliver(hookA, 8 * DAY, "failed"); // too old
     await deliver(teamHook, DAY, "failed"); // other scope
     expect((await personalWebhookOverview(db, "u1", NOW)).week).toEqual({ success: 2, failed: 1 });
-  });
-});
-
-describe("teamWebhookOverview (old team page)", () => {
-  it("shows a team's webhooks and deliveries to server admins only", async () => {
-    await deliver(teamHook, MIN, "failed");
-    await deliver(hookA, MIN, "success"); // personal: not in the team scope
-    const overview = await teamWebhookOverview(db, "u1", "t1", NOW);
-    expect(overview.webhooks.map((w) => w.id)).toEqual([teamHook]);
-    expect(overview.recent.map((d) => d.webhookId)).toEqual([teamHook]);
-    expect(overview.week).toEqual({ success: 0, failed: 1 });
-    // u2 is in the team, "stranger" has no account: both see nothing.
-    for (const userId of ["u2", "stranger"]) {
-      expect(await teamWebhookOverview(db, userId, "t1", NOW)).toEqual({ webhooks: [], latestByWebhook: {}, recent: [], week: { success: 0, failed: 0 } });
-    }
   });
 });
 
