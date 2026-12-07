@@ -1,5 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { Database } from "@/db/client";
+import type { AuditSource } from "@/features/audit/server/source";
 import { membership, team, teamInviteLink, user } from "@/db/schema";
 import type { Cipher } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
@@ -8,6 +9,7 @@ import { hitAccountLimit } from "@/lib/auth/lockout";
 import { parseInviteCsv } from "../invites";
 import { TeamError } from "./access";
 import { type TeamActor, requireTeamFor } from "./actor";
+import { personLabel, recordTeamEvent } from "./audit";
 import { createInvitation, ensureScheduleFor, joinTeam } from "./service";
 
 /**
@@ -141,7 +143,13 @@ export async function revokeInviteLink(db: Database, actor: TeamActor, teamId: s
  * A bearer link: whoever holds it and has a verified email joins, as a team member. Time-limited
  * and optionally capped in uses.
  */
-export async function joinByLink(db: Database, joiner: { id: string; emailVerified: boolean }, token: string, now: number): Promise<{ teamId: string }> {
+export async function joinByLink(
+  db: Database,
+  joiner: { id: string; emailVerified: boolean },
+  token: string,
+  now: number,
+  source?: AuditSource,
+): Promise<{ teamId: string }> {
   if (await hitAccountLimit(db, { key: `team-join-link:${joiner.id}`, ...JOIN_LINK_LIMIT, now: new Date(now) })) throw new TeamError("RATE_LIMITED");
   const teamId = await db.transaction(async (tx) => {
     const [link] = await tx.select().from(teamInviteLink).where(eq(teamInviteLink.tokenHash, hashToken(token))).for("update");
@@ -154,6 +162,13 @@ export async function joinByLink(db: Database, joiner: { id: string; emailVerifi
     if (existing) throw new TeamError("ALREADY_MEMBER");
     await joinTeam(tx, link.teamId, joiner.id);
     await tx.update(teamInviteLink).set({ uses: link.uses + 1 }).where(eq(teamInviteLink.id, link.id));
+    await recordTeamEvent(tx, source ?? { actor: { id: joiner.id } }, "team.member_added", { id: link.teamId }, {
+      userId: joiner.id,
+      label: await personLabel(tx, joiner.id),
+      isManager: false,
+      via: "invite_link",
+      linkId: link.id,
+    });
     return link.teamId;
   });
   await ensureScheduleFor(db, joiner.id);
