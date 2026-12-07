@@ -80,7 +80,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   const prefs = { locale, timeZone: tz, hour12: user.timeFormat === 12 };
   const db = getDb();
   const now = requestTime();
-  const eventTypeId =
+  const askedEventType =
     typeof params.eventType === "string" && params.eventType && params.eventType !== ALL_EVENT_TYPES
       ? params.eventType
       : undefined;
@@ -90,10 +90,11 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
     typeof params.team === "string" && params.team && params.team.length <= 64 ? params.team : undefined;
   const from = isoParam(params.from);
   const to = isoParam(params.to);
-  const filter = { eventTypeId, team: teamFilter, from: dayStart(from, tz), to: dayStart(to, tz, true), now };
+  const filter = { eventTypeId: askedEventType, team: teamFilter, from: dayStart(from, tz), to: dayStart(to, tz, true), now };
   // The tabs' counts are the host's whole lists (or the team's, in a team's view): a filter narrows the list,
   // not them. The menu's count stays the person's own.
-  const { bookings, counts, eventTypes, teams, allHosts } = await loadBookingsView(db, user, { ...filter, tab });
+  // An event type the view does not offer (picked in another view) is dropped, not shown as "Unknown".
+  const { bookings, counts, eventTypes, teams, allHosts, eventTypeId } = await loadBookingsView(db, user, { ...filter, tab });
   const current = Object.fromEntries(
     Object.entries(params).filter(
       (entry): entry is [string, string] =>

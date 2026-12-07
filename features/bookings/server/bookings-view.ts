@@ -20,7 +20,12 @@ export type BookingsView = {
   eventTypes: { id: string; title: string }[];
   /** The team view of a team the person runs: every host's bookings of that team. */
   allHosts: boolean;
+  /** The event type filter in effect: one in `eventTypes`, else none. */
+  eventTypeId?: string;
 };
+
+/** Only an event type the view offers narrows it; another (say, picked in a different view) is ignored. */
+const known = (eventTypes: { id: string }[], id: string | undefined) => (id && eventTypes.some((et) => et.id === id) ? id : undefined);
 
 /**
  * The Bookings page's data. Always the signed-in person acting for themselves (a session, never an app),
@@ -37,25 +42,27 @@ export async function loadBookingsView(db: Database, person: { id: string; role?
   const chosen = filter.team ? teams.find((t) => t.id === filter.team) : undefined;
   if (chosen?.allHosts) {
     try {
-      const { tab, eventTypeId, from, to, now } = filter;
-      const [bookings, counts, eventTypes] = await Promise.all([
+      const { tab, from, to, now } = filter;
+      const eventTypes = (await listTeamEventTypes(db, actor, chosen.id)).map(pick);
+      const eventTypeId = known(eventTypes, filter.eventTypeId);
+      const [bookings, counts] = await Promise.all([
         listTeamBookings(db, actor, chosen.id, { tab, eventTypeId, from, to, now }),
         // As in the person's own view, a filter narrows the list, not the tabs' counts.
         countTeamBookings(db, actor, chosen.id, { now }),
-        listTeamEventTypes(db, actor, chosen.id),
       ]);
-      return { bookings, counts, teams, eventTypes: eventTypes.map(pick), allHosts: true };
+      return { bookings, counts, teams, eventTypes, allHosts: true, eventTypeId };
     } catch (error) {
       // The person stopped running the team since the options were read: their own bookings, as below.
       if (!(error instanceof TeamError)) throw error;
     }
   }
-  const [bookings, counts, eventTypes] = await Promise.all([
-    listHostBookings(db, person.id, filter),
+  const eventTypes = (await listEventTypes(db, person.id)).map(pick);
+  const eventTypeId = known(eventTypes, filter.eventTypeId);
+  const [bookings, counts] = await Promise.all([
+    listHostBookings(db, person.id, { ...filter, eventTypeId }),
     countHostBookings(db, person.id, { now: filter.now }),
-    listEventTypes(db, person.id),
   ]);
-  return { bookings, counts, teams, eventTypes: eventTypes.map(pick), allHosts: false };
+  return { bookings, counts, teams, eventTypes, allHosts: false, eventTypeId };
 }
 
 const pick = (et: { id: string; title: string }) => ({ id: et.id, title: et.title });
