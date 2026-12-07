@@ -7,7 +7,7 @@ import { resolveScope } from "@/features/insights/server/scope";
 import { createEventType } from "@/features/event-types/server/service";
 import { createTeamEventType, setManaged } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
-import { code, form, NOW, world } from "./team-fixtures";
+import { code, form, NOW, managedWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** The person acting, as a signed-in session would carry them. */
@@ -71,7 +71,7 @@ async function put(s: Seed): Promise<string> {
 }
 
 beforeEach(async () => {
-  teamId = await world(db);
+  teamId = await managedWorld(db);
   rr = await createTeamEventType(db, who("ada"), teamId, "round_robin", form({ slug: "rr", title: "Round robin" }));
   const managed = await createTeamEventType(
     db,

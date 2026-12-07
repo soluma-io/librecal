@@ -9,7 +9,7 @@ import { attributeInputSchema } from "@/features/attributes/schemas";
 import { listAttributes, saveAttribute, setMemberAttributes } from "@/features/attributes/server/service";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
-import { code, form, world } from "./team-fixtures";
+import { code, form, managedWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** The person acting, as a signed-in session would carry them. */
@@ -90,7 +90,7 @@ async function book(responseId: string, organizer: string, status: "accepted" | 
 }
 
 beforeEach(async () => {
-  teamId = await world(db);
+  teamId = await managedWorld(db);
   rr = await createTeamEventType(db, who("ada"), teamId, "round_robin", form({ slug: "rr", title: "Round robin" }));
   await setHosts(db, who("ada"), teamId, rr, {
     hosts: [host("bob"), host("cy"), host("dee")],
