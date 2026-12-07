@@ -1,7 +1,8 @@
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
+import type { Crumb } from "@/components/config-page";
 import { MenuButton } from "@/components/shell/menu-button";
 import { NAV_ICONS } from "@/components/shell/nav-icons";
 import type { NavIcon } from "@/features/dashboard/nav";
@@ -13,22 +14,29 @@ import { cn } from "@/lib/cn";
  * the one that opens a sheet or saves, then a ⋮ for the rest. No link out of the app sits here.
  * Below 1100 px a hamburger comes first; below 600 px bar buttons show only their icons, and the
  * deeper levels fold to a back arrow to the last one that is a page (as on configuration pages).
+ *
+ * A page below a configuration page (a team's schedule, event type or routing form) has no panel
+ * place of its own: it takes a `path` instead of an icon. The path comes first, its earlier levels
+ * linking up, and the page's own name is the title; on a phone the path folds to the back arrow.
  */
-export function PageHeader({ title, icon, crumbs, status, actions, description, className }: {
-  title: ReactNode; icon?: NavIcon; crumbs?: { label: string; href?: string }[];
+export function PageHeader({ title, icon, crumbs, path, status, actions, description, className }: {
+  title: ReactNode; icon?: NavIcon; crumbs?: Crumb[];
+  /** The levels before the title, for a page below a configuration page. */
+  path?: Crumb[];
   status?: ReactNode; actions?: ReactNode;
   /** ceiling: kept so pages not yet on the system rules compile; shown under the bar until each page drops it (removed at release). */
   description?: ReactNode;
   className?: string;
 }) {
   const Icon = icon ? NAV_ICONS[icon] : null;
-  const back = crumbs?.findLast((c) => c.href);
+  const back = [...(path ?? []), ...(crumbs ?? [])].findLast((c) => c.href);
   return (
     <header data-shell="top-bar" className={cn("sticky top-0 z-20 -mx-4 border-b border-border bg-background", className)}>
       <div data-shell="top-bar-row" className="flex h-[var(--shell-bar)] items-center gap-2 pr-3 pl-3 medium:pl-4">
         <MenuButton />
         {back?.href && <BackLink href={back.href} name={back.label} />}
         {Icon && <Icon data-icon={icon} className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />}
+        {path && path.length > 0 && <PathTrail path={path} />}
         <h1 className="min-w-0 shrink truncate text-sm font-medium">{title}</h1>
         {crumbs?.map((c, i) => (
           <span key={`${c.label}-${i}`} className="hidden min-w-0 truncate medium:inline">
@@ -41,6 +49,36 @@ export function PageHeader({ title, icon, crumbs, status, actions, description, 
       {description && !icon && <p className="px-4 pb-2 text-sm text-muted-foreground">{description}</p>}
     </header>
   );
+}
+
+/** The levels before the title, each followed by "/"; hidden on a phone, where the back arrow stands for them. */
+function PathTrail({ path }: { path: Crumb[] }) {
+  const t = useTranslations("ui.configPage");
+  return (
+    <nav aria-label={t("path")} className="hidden min-w-0 shrink items-center gap-1.5 text-sm text-muted-foreground medium:flex">
+      {path.map((c, i) => (
+        <Fragment key={`${c.label}-${i}`}>
+          {c.href ? (
+            <Link href={c.href} className="truncate hover:text-foreground">{c.label}</Link>
+          ) : (
+            <span className="truncate">{c.label}</span>
+          )}
+          <span aria-hidden>{"/"}</span>
+        </Fragment>
+      ))}
+    </nav>
+  );
+}
+
+/** Where a page stands: a panel place (its icon and name, the page after it), or a path to the page. */
+export type Place = { icon: NavIcon; title: string; crumbs: Crumb[] } | { path: Crumb[] };
+
+/**
+ * PageHeader's naming props for the page `item` at `place`: at a panel place the item follows the
+ * place's name; on a path the item is the title.
+ */
+export function headerFor(place: Place, item: string): { icon?: NavIcon; title: string; crumbs?: Crumb[]; path?: Crumb[] } {
+  return "path" in place ? { path: place.path, title: item } : { icon: place.icon, title: place.title, crumbs: [...place.crumbs, { label: item }] };
 }
 
 /** The phone's way up: an arrow to the last level that is a page, named "Back to <name>". */

@@ -1,13 +1,12 @@
 import { Inbox, type LucideIcon, Save, Share2, Split, TextCursorInput } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { BarLabel, PageHeader, PAGE_CLASS } from "@/components/page-header";
+import { BarLabel, headerFor, PageHeader, PAGE_CLASS, type Place } from "@/components/page-header";
 import { ShellView } from "@/components/shell/shell-view";
 import { ViewRow, ViewTabs } from "@/components/shell/view-row";
 import { Button } from "@/components/ui/button";
 import type { DbOrTx } from "@/db/client";
 import { CopyButton } from "@/features/dashboard/components/copy-button";
-import type { NavIcon } from "@/features/dashboard/nav";
 import { EmbedSheet } from "@/features/embed/components/embed-sheet";
 import { formTarget } from "@/features/embed/targets";
 import { requestTime } from "@/lib/clock";
@@ -20,8 +19,8 @@ import { listEventTypeOptions, type RoutingFormRow } from "../server/service";
 import { FormActionsMenu } from "./delete-form-button";
 import { ROUTING_FORM_ID, RoutingFormBuilder } from "./routing-form-builder";
 
-/** The top bar's place: the panel item's icon and name, and the path before the form's own name. */
-export type FormPlace = { icon: NavIcon; title: string; crumbs: { label: string; href?: string }[] };
+/** The top bar's place: a person's forms name the panel item with the form after it; a team's lead through the team's path to the form's name. */
+export type FormPlace = Place;
 
 const TABS = ["questions", "rules", "responses", "share"] as const;
 type Tab = (typeof TABS)[number];
@@ -86,9 +85,7 @@ export async function RoutingFormView({
     <ShellView sheet={sheet}>
       <PageHeader
         className="-mb-4"
-        icon={place.icon}
-        title={place.title}
-        crumbs={[...place.crumbs, { label: form.name }]}
+        {...headerFor(place, form.name)}
         status={form.disabled ? t("notAccepting") : t("accepting")}
         actions={
           <>
@@ -102,7 +99,14 @@ export async function RoutingFormView({
           </>
         }
       />
-      <ViewRow end={tab === "responses" ? t("endResponses", { recent, owner }) : t("end", { owner })}>
+      <ViewRow
+        end={
+          // A phone keeps the row for the four tabs; the note waits for a wider screen.
+          <span className="text-xs text-muted-foreground max-medium:hidden">
+            {tab === "responses" ? t("endResponses", { recent, owner }) : t("end", { owner })}
+          </span>
+        }
+      >
         <ViewTabs
           label={t("tabsLabel")}
           tabs={[
@@ -216,9 +220,7 @@ export async function NewRoutingFormView({ db, userId, teamId, place }: { db: Db
   return (
     <div className={PAGE_CLASS}>
       <PageHeader
-        icon={place.icon}
-        title={place.title}
-        crumbs={[...place.crumbs, { label: t("crumb") }]}
+        {...headerFor(place, t("crumb"))}
         actions={
           <Button type="submit" form={ROUTING_FORM_ID} size="bar">
             <BarLabel>{t("create")}</BarLabel>

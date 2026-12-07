@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { PageHeader } from "@/components/page-header";
+import { headerFor, PageHeader } from "@/components/page-header";
 import { ShellView } from "@/components/shell/shell-view";
 import { getDb } from "@/db/client";
 import { EmbedSheet } from "@/features/embed/components/embed-sheet";
@@ -52,7 +52,7 @@ export default async function TeamEventTypePage({ params, searchParams }: PagePr
   const db = getDb();
   const { team, viewer } = await orNotFound(loadTeamPage(db, sessionActor(user), id));
   const et = await orNotFound(getTeamEventType(db, sessionActor(user), id, eventTypeId));
-  const place = await teamEditorPlace(viewer, team, "event-types", et.title);
+  const place = await teamEditorPlace(viewer, team, "event-types");
   const members = (await listMembers(db, sessionActor(user), id)).map((m) => ({ userId: m.userId, name: m.name }));
   const appUrl = getEnv().APP_URL;
   const teamUrl = `${appUrl}/team/${team.slug}`;
@@ -82,7 +82,7 @@ export default async function TeamEventTypePage({ params, searchParams }: PagePr
       >
         <PageHeader
           className="-mb-4"
-          {...place}
+          {...headerFor(place, et.title)}
           status={<UnsavedStatus />}
           actions={
             <>
