@@ -1,4 +1,4 @@
-import { Save } from "lucide-react";
+import { Inbox, type LucideIcon, Save, Share2, Split, TextCursorInput } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { BarLabel, PageHeader, PAGE_CLASS } from "@/components/page-header";
@@ -25,6 +25,12 @@ export type FormPlace = { icon: NavIcon; title: string; crumbs: { label: string;
 
 const TABS = ["questions", "rules", "responses", "share"] as const;
 type Tab = (typeof TABS)[number];
+/** One glyph per view, at 16 px beside its word. */
+const TAB_ICONS: Record<Tab, LucideIcon> = { questions: TextCursorInput, rules: Split, responses: Inbox, share: Share2 };
+const tabIcon = (tab: Tab) => {
+  const Icon = TAB_ICONS[tab];
+  return <Icon strokeWidth={1.75} />;
+};
 const DAY_MS = 86_400_000;
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -100,10 +106,10 @@ export async function RoutingFormView({
         <ViewTabs
           label={t("tabsLabel")}
           tabs={[
-            { label: t("tabQuestions"), count: form.fields.length, href: href(), current: tab === "questions" },
-            { label: t("tabRules"), count: form.rules.length, href: href("rules"), current: tab === "rules" },
-            { label: t("tabResponses"), count: rows.length, href: href("responses"), current: tab === "responses" },
-            { label: t("tabShare"), href: href("share"), current: tab === "share" },
+            { label: t("tabQuestions"), count: form.fields.length, href: href(), current: tab === "questions", icon: tabIcon("questions") },
+            { label: t("tabRules"), count: form.rules.length, href: href("rules"), current: tab === "rules", icon: tabIcon("rules") },
+            { label: t("tabResponses"), count: rows.length, href: href("responses"), current: tab === "responses", icon: tabIcon("responses") },
+            { label: t("tabShare"), href: href("share"), current: tab === "share", icon: tabIcon("share") },
           ]}
         />
       </ViewRow>
