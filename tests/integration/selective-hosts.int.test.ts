@@ -6,7 +6,7 @@ import { invalidatePublicContext } from "@/features/bookings/server/public-conte
 import { resolveBookingTarget } from "@/features/bookings/server/targets";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
-import { booker, code, form, MON, NOW, world } from "./team-fixtures";
+import { booker, code, form, MON, NOW, managedWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** The person acting, as a signed-in session would carry them. */
@@ -26,7 +26,7 @@ let etId: string;
 
 /** Collective "intro" with cy and dee; dee is busy at 09:00 through a second collective type. */
 async function setup(selective: boolean, type: "collective" | "round_robin" = "collective") {
-  teamId = await world(db);
+  teamId = await managedWorld(db);
   etId = await createTeamEventType(db, who("ada"), teamId, type, form());
   await setHosts(db, who("ada"), teamId, etId, {
     hosts: [host("cy"), host("dee")],

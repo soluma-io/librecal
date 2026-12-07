@@ -39,6 +39,7 @@
     "badgeMonthly": "Monatlich",
     "badgeRecurring": "Wiederkehrend",
     "badgeSeats": "{count, plural, one {# Platz} other {# Plätze}}",
+    "badgeManaged": "Vom Team verwaltet",
     "weekNotBookable": "nicht buchbar",
     "weekByLink": "per Link",
     "weekThisWeek": "diese Woche",
@@ -46,10 +47,10 @@
     "teamRoundRobin": "Round Robin",
     "teamManaged": "verwaltet",
     "teamOwner": "{team} · {kind}",
+    "teamYouHost": "Sie sind Gastgeber",
     "teamOn": "An",
     "teamOff": "Aus",
-    "teamEdit": "Bearbeiten",
-    "teamOpen": "Team öffnen"
+    "teamEdit": "Bearbeiten"
   },
   "rowActions": {
     "switchLabel": "{title} kann gebucht werden",

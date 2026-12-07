@@ -6,7 +6,7 @@ import { createBooking } from "@/features/bookings/server/service";
 import { resolveBookingTarget } from "@/features/bookings/server/targets";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { booker, form, MON, NOW, managedWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** The person acting, as a signed-in session would carry them. */
@@ -20,7 +20,7 @@ const DAY = 86_400_000;
 const SLOTS = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00"];
 
 async function setup(hosts = ["cy", "dee"]) {
-  const teamId = await world(db);
+  const teamId = await managedWorld(db);
   const id = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
   await setHosts(db, who("ada"), teamId, id, { hosts: hosts.map(host), roundRobinWindowDays: 30 });
   return { teamId, id };

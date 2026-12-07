@@ -10,10 +10,9 @@ import { ThemeSync } from "@/features/dashboard/components/shell-controls";
 import { buildNav } from "@/features/dashboard/nav";
 import { hasInvalidCredentials } from "@/features/calendars/server/connections";
 import { countHostBookings } from "@/features/bookings/server/service";
-import { listForms } from "@/features/routing-forms/server/service";
 import { listSchedules } from "@/features/schedules/server/service";
 import { getProfile } from "@/features/settings/server/service";
-import { listMyInvitations, listMyTeams } from "@/features/teams/server/service";
+import { listMyTeams } from "@/features/teams/server/service";
 import { requireUser } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
 import { getEnv } from "@/lib/env";
@@ -21,37 +20,24 @@ import { userGuideUrl } from "@/lib/help";
 import pkg from "@/package.json";
 import { DASHBOARD_NAMESPACES } from "@/lib/i18n/config";
 import { I18nProvider } from "@/lib/i18n/provider";
-import { sessionActor } from "@/features/teams/server/actor";
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const user = await requireUser();
   const db = getDb();
-  const now = requestTime();
-  const [profile, brokenCalendars, counts, teams, schedules, invitations, forms, settings, navText] = await Promise.all([
+  const isAdmin = user.role === "admin";
+  const [profile, brokenCalendars, counts, teams, schedules, settings, navText] = await Promise.all([
     getProfile(db, user.id),
     hasInvalidCredentials(db, user.id),
-    countHostBookings(db, user.id, { now }),
-    listMyTeams(db, user.id),
+    countHostBookings(db, user.id, { now: requestTime() }),
+    // An admin reaches every team through Administration > Teams; the menu lists a manager's teams.
+    isAdmin ? [] : listMyTeams(db, user.id),
     listSchedules(db, user.id),
-    listMyInvitations(db, { id: user.id, email: user.email, emailVerified: user.emailVerified }, now),
-      listForms(db, sessionActor(user)),
     getInstanceSettings(db),
     getTranslations("shell.nav"),
   ]);
-  const isAdmin = user.role === "admin";
-  const sections = buildNav(
-    {
-      counts,
-      schedules,
-      teams,
-      invitations: invitations.length,
-      // The forms list carries no response counts; a zero shows none (the panel does not run a query per form).
-      forms: forms.map((f) => ({ id: f.id, name: f.name, responses: 0 })),
-      isAdmin,
-      brokenCalendars,
-    },
-    navText,
-  );
+  // In name order, as listMyTeams returns them.
+  const managedTeams = teams.filter((team) => team.isManager).map((team) => ({ id: team.id, name: team.name }));
+  const sections = buildNav({ counts, schedules, managedTeams, isAdmin, brokenCalendars }, navText);
   const panelProps = {
     sections,
     settings,
