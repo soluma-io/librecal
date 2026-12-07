@@ -35,6 +35,7 @@ import { listMyTeams } from "@/features/teams/server/service";
 import { requireUser } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
 import { getEnv } from "@/lib/env";
+import { sessionActor } from "@/features/teams/server/actor";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("eventTypes.list");
@@ -94,7 +95,7 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
   const [eventTypes, weekCounts, teamTypes, myTeams] = await Promise.all([
     listEventTypes(db, user.id),
     countWeekBookings(db, user.id, { now: requestTime(), timeZone, weekStart }),
-    listMyTeamEventTypes(db, user.id),
+    listMyTeamEventTypes(db, sessionActor(user)),
     listMyTeams(db, user.id),
   ]);
 

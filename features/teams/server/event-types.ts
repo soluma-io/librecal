@@ -10,10 +10,11 @@ import { newId } from "@/lib/ids";
 import { logger } from "@/lib/logger";
 import { lockedValues, takeoverSlug, templateForm } from "../managed";
 import type { HostForm, HostsInput, SchedulingType } from "../schemas";
-import { atLeast, requireTeamRole, TeamError } from "./access";
+import { TeamError } from "./access";
+import { type TeamActor, mayTeam, requireTeamFor } from "./actor";
 
 /**
- * Team event types (TEAM-004…008). Admins manage them; hosts must be team members. Team event
+ * Team event types (TEAM-004…008). Admins and the team's managers manage them; hosts must be team members. Team event
  * types have no personal per-type schedule (each host's own schedule applies unless a common team
  * schedule is chosen, TEAM-016), no seats and no recurring
  * series — those stay personal-only in M4.
@@ -54,34 +55,55 @@ async function assertTeamSchedule(db: Database | Tx, teamId: string, scheduleId:
   if (!row) throw new TeamError("FORBIDDEN");
 }
 
-export async function listTeamEventTypes(db: Database, actorId: string, teamId: string): Promise<TeamEventTypeView[]> {
-  const role = await requireTeamRole(db, actorId, teamId, "member");
+/**
+ * The team's event types. Admins and managers see them all; a team member sees the ones they host
+ * (in a private team, TEAM-021, only their own host row and a count of the rest). Outsiders get
+ * NOT_FOUND.
+ */
+export async function listTeamEventTypes(db: Database, actor: TeamActor, teamId: string): Promise<TeamEventTypeView[]> {
+  const runs = await mayTeam(db, actor, teamId, "manage");
+  const me = actor.id;
+  if (!runs) {
+    const [inTeam] = await db.select({ userId: membership.userId }).from(membership).where(and(eq(membership.teamId, teamId), eq(membership.userId, me)));
+    if (!inTeam) throw new TeamError("NOT_FOUND");
+  }
   const rows = await db.select().from(eventType).where(eq(eventType.teamId, teamId)).orderBy(asc(eventType.position), asc(eventType.createdAt));
   const views = await withHosts(db, await loadEventTypeViews(db, rows));
-  if (atLeast(role, "admin")) return views;
+  if (runs) return views;
+  const hosted = views.filter((v) => v.hosts.some((h) => h.userId === me));
   const [t] = await db.select({ isPrivate: team.isPrivate }).from(team).where(eq(team.id, teamId));
-  if (!t?.isPrivate) return views;
-  // TEAM-021: in a private team a member sees only their own host row and a count of the rest.
-  return views.map((v) => ({ ...v, hosts: v.hosts.filter((h) => h.userId === actorId), otherHostCount: v.hosts.filter((h) => h.userId !== actorId).length }));
+  if (!t?.isPrivate) return hosted;
+  return hosted.map((v) => ({ ...v, hosts: v.hosts.filter((h) => h.userId === me), otherHostCount: v.hosts.filter((h) => h.userId !== me).length }));
 }
 
-export async function getTeamEventType(db: Database, actorId: string, teamId: string, id: string): Promise<TeamEventTypeView> {
-  await requireTeamRole(db, actorId, teamId, "admin");
+export async function getTeamEventType(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  id: string,
+): Promise<TeamEventTypeView> {
+  await requireTeamFor(db, actor, teamId, "manage");
   const rows = await db.select().from(eventType).where(and(eq(eventType.id, id), eq(eventType.teamId, teamId)));
   const [view] = await withHosts(db, await loadEventTypeViews(db, rows));
   if (!view) throw new TeamError("NOT_FOUND");
   return view;
 }
 
-export async function createTeamEventType(db: Database, actorId: string, teamId: string, schedulingType: SchedulingType, raw: EventTypeForm): Promise<string> {
-  await requireTeamRole(db, actorId, teamId, "admin");
+export async function createTeamEventType(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  schedulingType: SchedulingType,
+  raw: EventTypeForm,
+): Promise<string> {
+  const { id: creatorId } = await requireTeamFor(db, actor, teamId, "manage");
   const input = teamSafe(raw);
   await assertTeamSchedule(db, teamId, input.scheduleId);
   const id = newId();
   try {
     await db.transaction(async (tx) => {
       const [{ value }] = await tx.select({ value: max(eventType.position) }).from(eventType).where(eq(eventType.teamId, teamId));
-      await tx.insert(eventType).values({ id, ownerUserId: actorId, teamId, schedulingType, position: (value ?? -1) + 1, ...columns(input) });
+      await tx.insert(eventType).values({ id, ownerUserId: creatorId, teamId, schedulingType, position: (value ?? -1) + 1, ...columns(input) });
       await writeEventTypeDetails(tx, id, input);
     });
   } catch (error) {
@@ -95,8 +117,14 @@ export async function createTeamEventType(db: Database, actorId: string, teamId:
  * Saves the team event type. A managed template pushes its locked fields to every copy in the
  * same transaction, so template and copies never disagree (TEAM-008).
  */
-export async function updateTeamEventType(db: Database, actorId: string, teamId: string, id: string, raw: EventTypeForm): Promise<void> {
-  const current = await getTeamEventType(db, actorId, teamId, id);
+export async function updateTeamEventType(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  id: string,
+  raw: EventTypeForm,
+): Promise<void> {
+  const current = await getTeamEventType(db, actor, teamId, id);
   const input = teamSafe(raw);
   await assertTeamSchedule(db, teamId, input.scheduleId);
   try {
@@ -111,8 +139,14 @@ export async function updateTeamEventType(db: Database, actorId: string, teamId:
   }
 }
 
-export async function setTeamEventTypeEnabled(db: Database, actorId: string, teamId: string, id: string, enabled: boolean): Promise<void> {
-  await requireTeamRole(db, actorId, teamId, "admin");
+export async function setTeamEventTypeEnabled(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  id: string,
+  enabled: boolean,
+): Promise<void> {
+  await requireTeamFor(db, actor, teamId, "manage");
   const updated = await db.update(eventType).set({ enabled }).where(and(eq(eventType.id, id), eq(eventType.teamId, teamId))).returning({ id: eventType.id });
   if (!updated.length) throw new TeamError("NOT_FOUND");
 }
@@ -128,8 +162,14 @@ async function hasUpcoming(db: Database | Tx, eventTypeIds: string[], now: numbe
 }
 
 /** Refused while it (or, for a template, any member copy) has upcoming bookings. */
-export async function deleteTeamEventType(db: Database, actorId: string, teamId: string, id: string, now: number): Promise<void> {
-  await getTeamEventType(db, actorId, teamId, id); // role + team scope first: no cross-team oracle
+export async function deleteTeamEventType(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  id: string,
+  now: number,
+): Promise<void> {
+  await getTeamEventType(db, actor, teamId, id); // access + team scope first: no cross-team oracle
   const children = await db.select({ id: eventType.id }).from(eventType).where(eq(eventType.parentId, id));
   if (await hasUpcoming(db, [id, ...children.map((c) => c.id)], now)) throw new TeamError("FORBIDDEN", "has_upcoming_bookings");
   const deleted = await db.delete(eventType).where(and(eq(eventType.id, id), eq(eventType.teamId, teamId))).returning({ id: eventType.id });
@@ -164,12 +204,12 @@ async function matchingMembers(tx: Tx, teamId: string, filter: AttributeFilter, 
  */
 export async function setHosts(
   db: Database,
-  actorId: string,
+  actor: TeamActor,
   teamId: string,
   id: string,
   input: Omit<HostsInput, "roundRobinWindowDays"> & { roundRobinWindowDays: number; now?: number },
 ): Promise<void> {
-  const et = await getTeamEventType(db, actorId, teamId, id);
+  const et = await getTeamEventType(db, actor, teamId, id);
   if (et.schedulingType === "managed") throw new TeamError("FORBIDDEN", "managed");
   const collective = et.schedulingType === "collective";
   await db.transaction(async (tx) => {
@@ -334,12 +374,12 @@ export async function detachCopies(tx: Tx, where: ReturnType<typeof and>): Promi
  */
 export async function setManaged(
   db: Database,
-  actorId: string,
+  actor: TeamActor,
   teamId: string,
   id: string,
   input: { lockedFields: string[]; assignees: string[]; assignAll?: boolean; takeOverSlugs?: boolean; assigneeFilter?: AttributeFilter | null; now: number },
 ): Promise<{ detached: string[]; takenOver: TakenOver[]; matched: number }> {
-  const et = await getTeamEventType(db, actorId, teamId, id);
+  const et = await getTeamEventType(db, actor, teamId, id);
   if (et.schedulingType !== "managed") throw new TeamError("FORBIDDEN", "not_managed");
   const detached: string[] = [];
   const takenOver: TakenOver[] = [];

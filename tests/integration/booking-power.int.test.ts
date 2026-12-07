@@ -19,6 +19,10 @@ import { DEFAULT_REMINDER } from "@/features/workflows/schemas";
 import { ensureDefaultSchedule } from "@/features/schedules/server/service";
 import { createCipher } from "@/lib/crypto/encryption";
 import { resetDatabase, testDatabase } from "./helpers";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -306,8 +310,16 @@ describe("booking.process for M3 events (NTF-004/005, API-001)", () => {
     const created = await createBooking(db, input);
     await db.update(booking).set({ manageTokenSealed: cipher.encrypt(created.token, created.booking.id) }).where(eq(booking.id, created.booking.id));
     const [reminder] = await listWorkflows(db, "host1", id);
-    await updateWorkflow(db, "host1", reminder.id, { ...DEFAULT_REMINDER, body: "cancel {cancel_url} move {reschedule_url}" });
-    await createWorkflow(db, "host1", id, { ...DEFAULT_REMINDER, name: "Host copy", recipient: "host", body: "cancel {cancel_url}" });
+    await updateWorkflow(db, who("host1"), reminder.id, {
+      ...DEFAULT_REMINDER,
+      body: "cancel {cancel_url} move {reschedule_url}",
+    });
+    await createWorkflow(db, who("host1"), id, {
+      ...DEFAULT_REMINDER,
+      name: "Host copy",
+      recipient: "host",
+      body: "cancel {cancel_url}",
+    });
     const { createWorkflowRunHandler } = await import("@/jobs/workflow-run");
     const sent: { to: string; props: { body: string } }[] = [];
     const handler = createWorkflowRunHandler({ db, appUrl: env.appUrl, cipher, enqueueEmail: async (e) => void sent.push(e as never) });

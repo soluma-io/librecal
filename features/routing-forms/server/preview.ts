@@ -2,7 +2,7 @@ import { eq, inArray } from "drizzle-orm";
 import type { DbOrTx } from "@/db/client";
 import { routingForm, user } from "@/db/schema";
 import type { RoutingAction, RoutingTraceStep } from "@/db/schema/routing";
-import { requireTeamRole } from "@/features/teams/server/access";
+import { type TeamActor, requireTeamFor } from "@/features/teams/server/actor";
 import { evaluateRouting } from "../evaluate";
 import { loadRoutedHosts } from "../hosts";
 import { answersSchema } from "../schemas";
@@ -18,17 +18,22 @@ export type RoutingPreview = {
 };
 
 /**
- * "Test Preview" (RTE-008): what a submission with these answers would do, for the form's owner or a
- * team admin. Stores nothing: no response, no webhook, no workflow. A member of the form's team gets
+ * "Test Preview" (RTE-008): what a submission with these answers would do, for the form's owner or,
+ * for a team form, an admin or one of the team's managers. Stores nothing: no response, no webhook, no workflow. A member of the form's team gets
  * FORBIDDEN, anyone else NOT_FOUND (ADR-0004).
  */
-export async function previewRouting(db: DbOrTx, actorId: string, formId: string, rawAnswers: unknown): Promise<RoutingPreview> {
+export async function previewRouting(
+  db: DbOrTx,
+  actor: TeamActor,
+  formId: string,
+  rawAnswers: unknown,
+): Promise<RoutingPreview> {
   const [form] = await db.select().from(routingForm).where(eq(routingForm.id, formId));
   if (!form) throw new RoutingError("NOT_FOUND");
   if (form.teamId === null) {
-    if (form.ownerUserId !== actorId) throw new RoutingError("NOT_FOUND");
+    if (form.ownerUserId !== actor.id) throw new RoutingError("NOT_FOUND");
   } else {
-    await requireTeamRole(db, actorId, form.teamId, "admin");
+    await requireTeamFor(db, actor, form.teamId, "manage");
   }
 
   const parsed = answersSchema(form.fields).safeParse(rawAnswers);

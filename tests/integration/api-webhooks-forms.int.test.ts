@@ -11,6 +11,10 @@ import { createWebhookDeliverHandler } from "@/features/webhooks/server/deliver"
 import { resetApiRates } from "@/lib/api/auth";
 import { testDatabase } from "./helpers";
 import { apiAuth, type ApiAuth, form, NOW, world } from "./team-fixtures";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 /** Webhooks, routing forms and workflows through the REST API (API-009). */
 
@@ -217,7 +221,7 @@ describe("routing forms (API-009)", () => {
     eventTypeId = await createEventType(db, "ada", form(), { defaultReminder: false });
     formId = await createRoutingForm(
       db,
-      "ada",
+      who("ada"),
       null,
       routingFormSchema.parse({
         name: "Contact",
@@ -295,7 +299,7 @@ describe("workflows (API-009)", () => {
     eventTypeId = await createEventType(db, "ada", form(), { defaultReminder: false });
     await createWorkflow(
       db,
-      "ada",
+      who("ada"),
       eventTypeId,
       workflowInputSchema.parse({
         name: "Notify",

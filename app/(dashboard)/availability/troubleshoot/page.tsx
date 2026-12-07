@@ -24,6 +24,7 @@ import { cn } from "@/lib/cn";
 import { requestTime } from "@/lib/clock";
 import { formatTime } from "@/lib/format";
 import type { ExclusionReason } from "@/lib/availability/types";
+import { sessionActor } from "@/features/teams/server/actor";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("availability.page");
@@ -67,7 +68,10 @@ export default async function TroubleshootPage({ searchParams }: PageProps<"/ava
   const feedName = await requestFeedName();
   const params = await searchParams;
   const db = getDb();
-  const [eventTypes, teamTypes] = await Promise.all([listEventTypes(db, user.id), troubleshootableTeamEventTypes(db, user.id)]);
+  const [eventTypes, teamTypes] = await Promise.all([
+    listEventTypes(db, user.id),
+    troubleshootableTeamEventTypes(db, sessionActor(user)),
+  ]);
   const now = requestTime();
   const tz = user.timeZone ?? "UTC";
   const date = validDate(params.date) ?? formatDate(localDateOf(now, tz));

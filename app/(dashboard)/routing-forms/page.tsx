@@ -10,6 +10,7 @@ import { loadRoutingOverview } from "@/features/routing-forms/server/overview";
 import { requireUser } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
 import { getEnv } from "@/lib/env";
+import { sessionActor } from "@/features/teams/server/actor";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("routingForms.index");
@@ -19,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RoutingFormsPage() {
   const t = await getTranslations("routingForms.index");
   const user = await requireUser();
-  const { forms, titles, trend } = await loadRoutingOverview(getDb(), user.id, requestTime());
+  const { forms, titles, trend } = await loadRoutingOverview(getDb(), sessionActor(user), requestTime());
   const appUrl = getEnv().APP_URL.replace(/\/$/, "");
 
   return (

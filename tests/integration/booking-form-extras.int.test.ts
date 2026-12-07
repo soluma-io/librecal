@@ -9,6 +9,10 @@ import { templateContext } from "@/features/workflows/steps/context";
 import { renderTemplate } from "@/features/workflows/render";
 import { booker, code, form, MON, NOW, world } from "./team-fixtures";
 import { testDatabase } from "./helpers";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -100,16 +104,22 @@ describe("address and multi-email answers (EVT-009)", () => {
 describe("managed templates (EVT-023)", () => {
   it("locking policies pushes hideOrganizerEmail and the reschedule cutoff to the copies", async () => {
     const teamId = await world(db);
-    const id = await createTeamEventType(db, "ada", teamId, "managed", form({ slug: "demo", hideOrganizerEmail: true, rescheduleCutoffMinutes: 90 }));
-    await setManaged(db, "ada", teamId, id, { lockedFields: ["policies"], assignees: ["cy"], now: NOW });
+    const id = await createTeamEventType(
+      db,
+      who("ada"),
+      teamId,
+      "managed",
+      form({ slug: "demo", hideOrganizerEmail: true, rescheduleCutoffMinutes: 90 }),
+    );
+    await setManaged(db, who("ada"), teamId, id, { lockedFields: ["policies"], assignees: ["cy"], now: NOW });
     const [copy] = await db.select().from(eventType).where(eq(eventType.parentId, id));
     expect(copy).toMatchObject({ hideOrganizerEmail: true, rescheduleCutoffMinutes: 90 });
   });
 
   it("locking questions pushes splitName", async () => {
     const teamId = await world(db);
-    const id = await createTeamEventType(db, "ada", teamId, "managed", form({ slug: "demo", splitName: true }));
-    await setManaged(db, "ada", teamId, id, { lockedFields: ["questions"], assignees: ["cy"], now: NOW });
+    const id = await createTeamEventType(db, who("ada"), teamId, "managed", form({ slug: "demo", splitName: true }));
+    await setManaged(db, who("ada"), teamId, id, { lockedFields: ["questions"], assignees: ["cy"], now: NOW });
     const [copy] = await db.select().from(eventType).where(eq(eventType.parentId, id));
     expect(copy.splitName).toBe(true);
   });

@@ -4,13 +4,13 @@ import { booking, bookingHost, eventType, eventTypeHost, membership } from "@/db
 import { ACTIVE, type BookingRow, deactivate, lockHosts } from "@/features/bookings/server/core";
 import { refreshDisplay } from "@/features/bookings/server/host-data";
 import { findReplacement, swapOrganizer } from "@/features/bookings/server/replacement";
-import { atLeast, TeamError } from "./access";
+import { requireTeam, TeamError } from "./access";
+import { type TeamActor } from "./actor";
 import { detachCopies } from "./event-types";
-import { handOver, successorFor } from "./handover";
-import { lockMembers } from "./service";
 
 /**
- * Removing a member (TEAM-002, TEAM-003). The admin chooses what happens to the member's future
+ * Removing a member (TEAM-002, TEAM-003): admins only; nobody leaves a team on their own. What they
+ * created for the team stays with the team. The admin chooses what happens to the member's future
  * bookings of team event types:
  *
  * - `cancel`: they are cancelled (attendees are emailed through the booking job);
@@ -95,20 +95,20 @@ async function reassignOne(tx: Tx, row: BookingRow, leaving: string, actorId: st
 
 export async function removeMember(
   db: Database,
-  input: { actorId: string; teamId: string; userId: string; futureBookings: "reassign" | "cancel"; now: number },
+  input: { actorId: TeamActor; teamId: string; userId: string; futureBookings: "reassign" | "cancel"; now: number },
   hooks: RemovalHooks,
 ): Promise<RemovalResult> {
-  const leavingSelf = input.actorId === input.userId;
+  const actor = input.actorId;
+  const by = input.actorId.id;
   return refreshDisplay(db.transaction(async (tx) => {
-    // Roles are read under the lock, so a concurrent demotion can't slip in between.
-    const members = await lockMembers(tx, input.teamId);
-    const actorRole = members.find((m) => m.userId === input.actorId)?.role;
-    if (!actorRole) throw new TeamError("NOT_FOUND");
-    if (!leavingSelf && !atLeast(actorRole, "admin")) throw new TeamError("FORBIDDEN");
-    const target = members.find((m) => m.userId === input.userId);
+    await requireTeam(tx, actor, input.teamId, "admin");
+    // The membership row is locked, so two removals of the same person can't both run.
+    const [target] = await tx
+      .select({ userId: membership.userId })
+      .from(membership)
+      .where(and(eq(membership.teamId, input.teamId), eq(membership.userId, input.userId)))
+      .for("update");
     if (!target) throw new TeamError("MEMBER_NOT_FOUND");
-    if (target.role === "owner" && !leavingSelf && actorRole !== "owner") throw new TeamError("FORBIDDEN");
-    if (target.role === "owner" && members.filter((m) => m.role === "owner").length === 1) throw new TeamError("LAST_OWNER");
 
     // Host locks before any booking row lock: the same order as booking and rescheduling, so a
     // concurrent reschedule can't deadlock with this, and no new booking for the leaver slips in.
@@ -120,15 +120,12 @@ export async function removeMember(
     await lockHosts(tx, [input.userId, ...teamHosts.map((h) => h.userId)]);
     const result = { cancelled: 0, reassigned: 0 };
     for (const { booking: row } of await futureTeamBookings(tx, input.teamId, input.userId, input.now)) {
-      if (input.futureBookings === "reassign" && (await reassignOne(tx, row, input.userId, input.actorId, input.now, hooks))) result.reassigned += 1;
+      if (input.futureBookings === "reassign" && (await reassignOne(tx, row, input.userId, by, input.now, hooks))) result.reassigned += 1;
       else {
         await cancelOne(tx, row, input.now, hooks);
         result.cancelled += 1;
       }
     }
-    // Whatever they created for the team stays with the team (the actor, or the next member).
-    const heir = leavingSelf ? (await successorFor(tx, input.teamId, input.userId))?.userId : input.actorId;
-    if (heir) await handOver(tx, input.teamId, input.userId, heir);
     const teamTypes = tx.select({ id: eventType.id }).from(eventType).where(eq(eventType.teamId, input.teamId));
     await tx.delete(eventTypeHost).where(and(eq(eventTypeHost.userId, input.userId), inArray(eventTypeHost.eventTypeId, teamTypes)));
     // Their copies of managed event types stay as plain personal event types.

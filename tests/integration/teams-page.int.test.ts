@@ -5,6 +5,10 @@ import { loadMemberActivity, loadTeamCards } from "@/features/teams/server/overv
 import { inviteMember, listMyInvitations } from "@/features/teams/server/service";
 import { code, form, NOW, world } from "./team-fixtures";
 import { testDatabase } from "./helpers";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -40,8 +44,8 @@ async function book(eventTypeId: string, hosts: string[], start: string, status:
 beforeAll(async () => {
   // "ada" owner, "bob" admin, "cy" and "dee" members of "acme"; "eve" is an outsider.
   teamId = await world(db);
-  const intro = await createTeamEventType(db, "ada", teamId, "round_robin", form());
-  await createTeamEventType(db, "ada", teamId, "collective", form({ title: "Panel", slug: "panel" }));
+  const intro = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
+  await createTeamEventType(db, who("ada"), teamId, "collective", form({ title: "Panel", slug: "panel" }));
   await book(intro, ["cy"], "2026-10-01T09:00:00Z"); // today
   await book(intro, ["cy"], "2026-10-01T15:00:00Z"); // today
   await book(intro, ["dee"], "2026-09-29T10:00:00Z"); // earlier this week
@@ -52,13 +56,13 @@ beforeAll(async () => {
   // A second team "eve" owns, with a booking, which must not leak into acme's numbers.
   await db.insert(team).values({ id: "other", name: "Other", slug: "other" });
   await db.insert(membership).values({ teamId: "other", userId: "eve", role: "owner" });
-  const otherType = await createTeamEventType(db, "eve", "other", "collective", form({ slug: "other-intro" }));
+  const otherType = await createTeamEventType(db, who("eve"), "other", "collective", form({ slug: "other-intro" }));
   await book(otherType, ["eve"], "2026-10-01T09:00:00Z");
 });
 
 describe("loadTeamCards", () => {
   it("shows members, event types, this week's active bookings and webhooks per team", async () => {
-    const cards = await loadTeamCards(db, "ada", WEEK);
+    const cards = await loadTeamCards(db, who("ada"), WEEK);
     expect(cards).toEqual([
       {
         id: teamId,
@@ -75,18 +79,18 @@ describe("loadTeamCards", () => {
   });
 
   it("hides the webhook count from plain members", async () => {
-    const [card] = await loadTeamCards(db, "cy", WEEK);
+    const [card] = await loadTeamCards(db, who("cy"), WEEK);
     expect(card).toMatchObject({ role: "member", webhooks: null, weekBookings: 4 });
   });
 
   it("only returns the viewer's own teams", async () => {
-    expect((await loadTeamCards(db, "eve", WEEK)).map((c) => [c.name, c.weekBookings])).toEqual([["Other", 1]]);
+    expect((await loadTeamCards(db, who("eve"), WEEK)).map((c) => [c.name, c.weekBookings])).toEqual([["Other", 1]]);
   });
 });
 
 describe("loadMemberActivity", () => {
   it("counts each member's accepted bookings today and this week", async () => {
-    const rows = await loadMemberActivity(db, "bob", teamId, { today: TODAY, week: WEEK });
+    const rows = await loadMemberActivity(db, who("bob"), teamId, { today: TODAY, week: WEEK });
     expect(rows.map((r) => [r.name, r.role, r.today, r.week])).toEqual([
       ["Ada", "owner", 0, 0],
       ["Bob", "admin", 0, 0],
@@ -97,14 +101,14 @@ describe("loadMemberActivity", () => {
   });
 
   it("is for admins and owners only; outsiders get NOT_FOUND", async () => {
-    expect(await code(loadMemberActivity(db, "cy", teamId, { today: TODAY, week: WEEK }))).toBe("FORBIDDEN");
-    expect(await code(loadMemberActivity(db, "eve", teamId, { today: TODAY, week: WEEK }))).toBe("NOT_FOUND");
+    expect(await code(loadMemberActivity(db, who("cy"), teamId, { today: TODAY, week: WEEK }))).toBe("FORBIDDEN");
+    expect(await code(loadMemberActivity(db, who("eve"), teamId, { today: TODAY, week: WEEK }))).toBe("NOT_FOUND");
   });
 });
 
 describe("listMyInvitations", () => {
   it("includes who sent the invitation", async () => {
-    await inviteMember(db, "ada", teamId, { email: "zed@example.com", role: "member" }, NOW);
+    await inviteMember(db, who("ada"), teamId, { email: "zed@example.com", role: "member" }, NOW);
     const invitations = await listMyInvitations(db, { id: "zed", email: "zed@example.com", emailVerified: true }, NOW);
     expect(invitations).toMatchObject([{ teamName: "Acme", role: "member", inviterName: "Ada" }]);
   });

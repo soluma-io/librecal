@@ -21,6 +21,7 @@ import { requireUser } from "@/lib/auth/session";
 import { addDays, formatDate, isValidTimeZone, localDateOf, parseDate, wallToUtc, weekdayOf } from "@/lib/availability/tz";
 import { requestTime } from "@/lib/clock";
 import { getEnv } from "@/lib/env";
+import { sessionActor } from "@/features/teams/server/actor";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("teams.meta");
@@ -36,7 +37,7 @@ export default async function TeamAvailabilityPage({ params, searchParams }: Pag
   const t = await getTranslations("teams.availability");
   const user = await requireUser();
   const db = getDb();
-  const team = await orNotFound(getTeam(db, user.id, id));
+  const team = await orNotFound(getTeam(db, sessionActor(user), id));
   const timeZone = user.timeZone && isValidTimeZone(user.timeZone) ? user.timeZone : "UTC";
   const view = one(query.view) === "day" ? "day" : "week";
   const requested = one(query.date);
@@ -51,7 +52,9 @@ export default async function TeamAvailabilityPage({ params, searchParams }: Pag
   const first = view === "week" ? addDays(day, -((weekdayOf(day) + 6) % 7)) : day; // weeks start on Monday
   const days = view === "week" ? 7 : 1;
   const window = { start: wallToUtc(first, 0, timeZone), end: wallToUtc(addDays(first, days), 0, timeZone) };
-  const members = await teamAvailability(db, user.id, id, window, (userId) => cachedExternalBusyFor({ id: userId, timeZone }, ""));
+  const members = await teamAvailability(db, sessionActor(user), id, window, (userId) =>
+    cachedExternalBusyFor({ id: userId, timeZone }, ""),
+  );
   const link = (d: string, v: string) => `/teams/${id}/availability?view=${v}&date=${d}`;
 
   const appUrl = getEnv().APP_URL.replace(/\/$/, "");

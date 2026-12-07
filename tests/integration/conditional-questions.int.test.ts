@@ -5,6 +5,10 @@ import { createEventType, getEventType } from "@/features/event-types/server/ser
 import { createTeamEventType, setManaged } from "@/features/teams/server/event-types";
 import { booker, form, MON, NOW, world } from "./team-fixtures";
 import { testDatabase } from "./helpers";
+import type { TeamActor } from "@/features/teams/server/access";
+
+/** The person acting, as a signed-in session would carry them. */
+const who = (id: string): TeamActor => ({ id, role: "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -45,8 +49,13 @@ describe("conditional booking questions (EVT-021)", () => {
 
   it("a managed template with locked questions copies the condition", async () => {
     const teamId = await world(db);
-    const id = await createTeamEventType(db, "ada", teamId, "managed", form({ questions: [size, budget] }));
-    await setManaged(db, "ada", teamId, id, { lockedFields: ["questions"], assignees: ["cy"], assignAll: false, now: NOW });
+    const id = await createTeamEventType(db, who("ada"), teamId, "managed", form({ questions: [size, budget] }));
+    await setManaged(db, who("ada"), teamId, id, {
+      lockedFields: ["questions"],
+      assignees: ["cy"],
+      assignAll: false,
+      now: NOW,
+    });
     const [copy] = await db.select().from(eventType).where(and(eq(eventType.parentId, id), eq(eventType.ownerUserId, "cy")));
     const view = (await getEventType(db, "cy", copy.id))!;
     expect(view.questions.find((q) => q.key === "budget")?.condition).toEqual({ questionKey: "size", operator: "equals", value: ["50+"] });

@@ -1,12 +1,14 @@
 import { z } from "zod";
-import { TEAM_ROLES, type TeamRole } from "./roles";
 
-/** TEAM-019: reads a CSV of people to invite. Pure; the server decides what to do with the rows. */
+/**
+ * TEAM-019: reads a CSV of people to invite. Pure; the server decides what to do with the rows.
+ * The one column read is `email`; any other column is ignored (everyone joins as a team member).
+ */
 
 export const MAX_CSV_ROWS = 100;
 export const MAX_CSV_BYTES = 64 * 1024;
 
-export type InviteCsvRow = { line: number; email: string; role: TeamRole };
+export type InviteCsvRow = { line: number; email: string };
 export type InviteCsvError = { line: number; message: string };
 
 const emailSchema = z.string().email().max(254);
@@ -44,7 +46,6 @@ export function parseInviteCsv(text: string): { rows: InviteCsvRow[]; errors: In
   const delimiter = header.split(";").length > header.split(",").length ? ";" : ",";
   const names = splitLine(header, delimiter).map((c) => c.toLowerCase());
   const emailAt = names.indexOf("email");
-  const roleAt = names.indexOf("role");
   if (emailAt < 0) return { rows: [], errors: [{ line: headerIndex + 1, message: "The header needs an email column." }] };
 
   const data = lines.slice(headerIndex + 1).flatMap((text, i) => (text.trim() === "" ? [] : [{ line: headerIndex + 2 + i, text }]));
@@ -60,15 +61,9 @@ export function parseInviteCsv(text: string): { rows: InviteCsvRow[]; errors: In
       errors.push({ line, message: "Not a valid email address." });
       continue;
     }
-    const roleText = roleAt >= 0 ? (cells[roleAt] ?? "").toLowerCase() : "";
-    const role = roleText === "" ? "member" : (TEAM_ROLES as readonly string[]).includes(roleText) ? (roleText as TeamRole) : null;
-    if (!role) {
-      errors.push({ line, message: "Unknown role. Use owner, admin or member." });
-      continue;
-    }
     if (seen.has(email)) continue;
     seen.add(email);
-    rows.push({ line, email, role });
+    rows.push({ line, email });
   }
   return { rows, errors };
 }

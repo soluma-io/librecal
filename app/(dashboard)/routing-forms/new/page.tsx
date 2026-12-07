@@ -8,6 +8,7 @@ import { DEFAULT_ROUTING_FORM } from "@/features/routing-forms/schemas";
 import { createRoutingFormAction } from "@/features/routing-forms/server/actions";
 import { listEventTypeOptions, listManageableTeams } from "@/features/routing-forms/server/service";
 import { requireUser } from "@/lib/auth/session";
+import { sessionActor } from "@/features/teams/server/actor";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("routingForms.newPage");
@@ -18,7 +19,7 @@ export default async function NewRoutingFormPage() {
   const [t, index] = await Promise.all([getTranslations("routingForms.newPage"), getTranslations("routingForms.index")]);
   const user = await requireUser();
   const db = getDb();
-  const teams = await listManageableTeams(db, user.id);
+  const teams = await listManageableTeams(db, sessionActor(user));
   const owners = [{ key: "personal", label: t("ownerMe") }, ...teams.map((t) => ({ key: t.id, label: t.name }))];
   const lists = await Promise.all(
     owners.map((o) => listEventTypeOptions(db, { userId: user.id, teamId: o.key === "personal" ? null : o.key })),

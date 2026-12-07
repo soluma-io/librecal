@@ -1,13 +1,14 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Database, DbOrTx } from "@/db/client";
 import { attribute, attributeOption, membership, memberAttribute, team, user } from "@/db/schema";
-import { requireTeamRole, TeamError } from "@/features/teams/server/access";
+import { TeamError } from "@/features/teams/server/access";
+import { type TeamActor, requireTeamFor } from "@/features/teams/server/actor";
 import { newId } from "@/lib/ids";
 import { attributesToCsv, parseAttributesCsv } from "../csv";
 import type { AttributeCatalog, MemberAttributes } from "../match";
 import type { AttributeInput, MemberValues } from "../schemas";
 
-/** Team member attributes (TEAM-022, ADR-0015). Team admins only; routing reads through the loaders. */
+/** Team member attributes (TEAM-022, ADR-0015). Admins and the team's managers; routing reads through the loaders. */
 
 export type AttributeErrorCode = "NOT_FOUND" | "SLUG_TAKEN" | "TYPE_IN_USE" | "INVALID";
 
@@ -40,13 +41,19 @@ async function viewsOf(db: DbOrTx, teamId: string): Promise<AttributeView[]> {
   }));
 }
 
-export async function listAttributes(db: Database, actorId: string, teamId: string): Promise<AttributeView[]> {
-  await requireTeamRole(db, actorId, teamId, "admin");
+export async function listAttributes(db: Database, actor: TeamActor, teamId: string): Promise<AttributeView[]> {
+  await requireTeamFor(db, actor, teamId, "manage");
   return viewsOf(db, teamId);
 }
 
-export async function saveAttribute(db: Database, actorId: string, teamId: string, id: string | null, input: AttributeInput): Promise<string> {
-  await requireTeamRole(db, actorId, teamId, "admin");
+export async function saveAttribute(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  id: string | null,
+  input: AttributeInput,
+): Promise<string> {
+  await requireTeamFor(db, actor, teamId, "manage");
   try {
     return await db.transaction(async (tx) => {
       let attributeId = id;
@@ -98,8 +105,8 @@ function isUniqueViolation(error: unknown, constraint: string): boolean {
   return false;
 }
 
-export async function deleteAttribute(db: Database, actorId: string, teamId: string, id: string): Promise<void> {
-  await requireTeamRole(db, actorId, teamId, "admin");
+export async function deleteAttribute(db: Database, actor: TeamActor, teamId: string, id: string): Promise<void> {
+  await requireTeamFor(db, actor, teamId, "manage");
   const deleted = await db.delete(attribute).where(and(eq(attribute.id, id), eq(attribute.teamId, teamId))).returning({ id: attribute.id });
   if (!deleted.length) throw new AttributeError("NOT_FOUND");
 }
@@ -139,10 +146,10 @@ export async function loadMemberAttributes(db: DbOrTx, teamId: string, userIds?:
 
 export async function listMemberAttributes(
   db: Database,
-  actorId: string,
+  actor: TeamActor,
   teamId: string,
 ): Promise<{ userId: string; name: string; email: string; values: MemberValues }[]> {
-  await requireTeamRole(db, actorId, teamId, "admin");
+  await requireTeamFor(db, actor, teamId, "manage");
   return membersWithValues(db, teamId);
 }
 
@@ -202,8 +209,14 @@ async function requireMember(db: DbOrTx, teamId: string, userId: string): Promis
   if (!m) throw new TeamError("MEMBER_NOT_FOUND");
 }
 
-export async function setMemberAttributes(db: Database, actorId: string, teamId: string, userId: string, values: MemberValues): Promise<void> {
-  await requireTeamRole(db, actorId, teamId, "admin");
+export async function setMemberAttributes(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+  userId: string,
+  values: MemberValues,
+): Promise<void> {
+  await requireTeamFor(db, actor, teamId, "manage");
   await db.transaction(async (tx) => {
     await requireMember(tx, teamId, userId);
     validateValues(await loadCatalog(tx, teamId), values);
@@ -211,8 +224,12 @@ export async function setMemberAttributes(db: Database, actorId: string, teamId:
   });
 }
 
-export async function exportAttributesCsv(db: Database, actorId: string, teamId: string): Promise<{ filename: string; csv: string }> {
-  await requireTeamRole(db, actorId, teamId, "admin");
+export async function exportAttributesCsv(
+  db: Database,
+  actor: TeamActor,
+  teamId: string,
+): Promise<{ filename: string; csv: string }> {
+  await requireTeamFor(db, actor, teamId, "manage");
   const [attributes, members, [t]] = await Promise.all([
     viewsOf(db, teamId),
     membersWithValues(db, teamId),
@@ -223,11 +240,11 @@ export async function exportAttributesCsv(db: Database, actorId: string, teamId:
 
 export async function importAttributesCsv(
   db: Database,
-  actorId: string,
+  actor: TeamActor,
   teamId: string,
   csv: string,
 ): Promise<{ updated: number; failed: { line: number; message: string }[] }> {
-  await requireTeamRole(db, actorId, teamId, "admin");
+  await requireTeamFor(db, actor, teamId, "manage");
   const attributes = await viewsOf(db, teamId);
   const parsed = parseAttributesCsv(csv, attributes);
   const failed = [...parsed.errors];
