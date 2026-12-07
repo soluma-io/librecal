@@ -119,9 +119,9 @@ answers. In short:
 | | `POST /bookings` (`Idempotency-Key`); `POST /bookings/{uid}/reschedule`, `/guests`; `PATCH /bookings/{uid}/location` | `bookings:create` |
 | | `POST /bookings/{uid}/confirm`, `/reject`, `/cancel`, `/reschedule-request`, `/no-show`, `/reassign` | `bookings:write` |
 | Meetings | `GET, POST /meetings`; `GET, PATCH, DELETE /meetings/{id}` | `meetings:write` |
-| Teams | `GET /teams` (the teams the person manages); `GET /teams/{id}`, `/memberships`, `/invitations` | `teams:members:read` |
+| Teams | `GET /teams` (the teams the person manages); `GET /teams/{id}`, `/teams/{id}/memberships` | `teams:members:read` |
 | | `PATCH /teams/{id}`: a manager may send the limits; any other field is the team's identity and needs an admin | `schedules:write` |
-| | `POST /teams`, `DELETE /teams/{id}`, `POST /teams/{id}/invitations`, `DELETE /teams/{id}/invitations/{id}`, `PATCH, DELETE /teams/{id}/memberships/{userId}` | admin only: 403 through an app |
+| | `POST /teams`, `DELETE /teams/{id}`, `GET, POST /teams/{id}/invitations`, `DELETE /teams/{id}/invitations/{id}`, `PATCH, DELETE /teams/{id}/memberships/{userId}` | admin only: 403 through an app |
 | Team event types | `GET /teams/{id}/event-types`, `GET .../{eventTypeId}` (managers, or a host for the ones they host); `POST`, `PATCH`, `DELETE`, `PUT .../hosts` (managers; hosts must be in the team) | `teams:members:read`; `event_types:write` |
 | Team bookings | `GET /teams/{id}/bookings` (`member` narrows to one host) | `teams:read` |
 | Routing forms | `GET /routing-forms`, `/routing-forms/{id}`, `/routing-forms/{id}/responses` | `routing_forms:read` |

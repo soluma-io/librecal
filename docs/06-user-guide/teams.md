@@ -18,6 +18,7 @@ picked for.
 | Team event types, hosts and managed event types | yes | yes | sees the ones they host |
 | Team schedules, routing forms, workflows, attributes and limits | yes | yes | no |
 | Attribute values of the team's members | yes | yes | no |
+| See every host's bookings; cancel, mark no-shows, reassign | yes | yes | their own bookings |
 | Webhooks that send the team's bookings elsewhere | yes (Administration > Integrations) | no | no |
 
 An administrator opens and changes any team without being in it. A manager is always someone in
@@ -206,6 +207,14 @@ See at a glance when the team's members are available.
 3. Switch between **Day** and **Week**, and use **Previous** and **Next**.
 
 This view shows busy time only, not meeting details.
+
+## Team bookings
+
+Administrators and the team's managers see all of the team's bookings in **Bookings**: click **Filter**
+and pick the team under **Team**. The list then shows every host's bookings, each with a **Hosted by …**
+line, under the chip **Team: <name>, all hosts**. From a booking's sheet they can cancel it, mark no-shows, or
+**Reassign** a round-robin booking to another host of its event type in the team. Members see only the team
+bookings they host. See [A team's bookings](bookings.md#a-teams-bookings).
 
 ## Schedules
 
