@@ -15,6 +15,7 @@ import type { EmailRequest } from "@/lib/jobs/queues";
 import { errorSummary, logger } from "@/lib/logger";
 import { defaultLocale, negotiateLocale } from "@/lib/i18n/resolve";
 import { promoteIfNoAdmin } from "./admin";
+import { auditPlugin, recordSignInFailed, recordSignOut } from "./audit";
 import { clearFailedLogins, hitAccountLimit, releaseLatestAttempt, reserveSignInAttempt } from "./lockout";
 import { isOidcCallback, isOidcIdTokenSignIn, OIDC_PROVIDER_ID, oidcProfileToUser, refusedWhenOidcOnly } from "./oidc";
 import { type OidcSignIn, takeOidcTokens, withholdOidcTokens } from "./oidc-tokens";
@@ -257,6 +258,8 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
             }
           },
         },
+        // ADM-010: signing out (sign-ins are recorded by the audit plugin below).
+        delete: { after: async (session, context) => recordSignOut(db, session, context, env.TRUSTED_PROXIES) },
       },
     },
     hooks: {
@@ -278,6 +281,7 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
         if (ctx.path === SIGN_IN_EMAIL) {
           const lock = await reserveSignInAttempt(db, email, forwardedFor(ctx.request?.headers));
           if (lock.locked) {
+            await recordSignInFailed(db, ctx, "ACCOUNT_LOCKED", env.TRUSTED_PROXIES);
             throw new APIError("TOO_MANY_REQUESTS", {
               message: "Too many failed sign-in attempts. Try again later or use a sign-in link.",
               code: "ACCOUNT_LOCKED",
@@ -326,6 +330,8 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
       // anyone with a password must give it. Email-link sign-ins get the same challenge
       // (lib/auth/two-factor-challenge.ts).
       twoFactor({ issuer: "Meetpad", allowPasswordless: true }),
+      // ADM-010: after the two-factor plugin, so a sign-in still owing a code is not recorded.
+      auditPlugin(db, env.TRUSTED_PROXIES),
       nextCookies(), // must stay last
     ],
   });
