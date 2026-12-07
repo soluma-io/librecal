@@ -35,7 +35,7 @@ export const SCOPE_LABELS: Record<ApiScope, string> = {
   "bookings:read": "See your bookings and who booked them",
   "bookings:write": "Accept, decline and cancel bookings, ask for a new time, mark no-shows",
   "meetings:write": "Create, move and cancel meeting rooms for you",
-  "teams:read": "See the bookings of teams you administer",
+  "teams:read": "See the teams you manage and their bookings",
   "teams:members:read": "See your teams, their members' names and email addresses, team event types with their hosts, and pending invitations",
   "bookings:create":
     "Book, reschedule and reserve times on your event types and the team event types you host or manage, change locations and add guests (sends email to attendees)",
