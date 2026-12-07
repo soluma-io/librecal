@@ -1,0 +1,55 @@
+import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
+import { getDb } from "@/db/client";
+import { AppsTab } from "@/features/apps/components/apps-tab";
+import { IntegrationsPage } from "@/features/apps/components/integrations-page";
+import { dateTimeIn, viewerPrefs } from "@/features/apps/components/viewer-time";
+import { listApps } from "@/features/apps/server/service";
+import { latestDeliveries, listAllWebhooks, scopeNames } from "@/features/webhooks/components/admin-calls";
+import { parseScopeFilter } from "@/features/webhooks/components/webhook-scope";
+import { WebhooksTab } from "@/features/webhooks/components/webhooks-tab";
+import { requireAdmin } from "@/lib/auth/session";
+import { requestTime } from "@/lib/clock";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("integrations"))("title") };
+}
+
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
+/**
+ * Administration / Integrations: tab Webhooks (every webhook with its scope, filtered by
+ * `?scope=`, e.g. `scope=team:<id>`) and tab Apps (the installed apps). Admins only.
+ */
+export default async function IntegrationsAdminPage({ searchParams }: PageProps<"/admin/integrations">) {
+  const admin = await requireAdmin();
+  const params = await searchParams;
+  const db = getDb();
+  const now = requestTime();
+  const [hooks, apps, prefs] = await Promise.all([listAllWebhooks(db), listApps(db), viewerPrefs(db, admin.id)]);
+  const [latest, names] = await Promise.all([
+    latestDeliveries(
+      db,
+      hooks.map((h) => h.id),
+    ),
+    scopeNames(
+      db,
+      hooks.map((h) => h.scope),
+    ),
+  ]);
+  return (
+    <IntegrationsPage
+      webhooks={
+        <WebhooksTab
+          hooks={hooks}
+          latest={latest}
+          names={names}
+          filter={parseScopeFilter(one(params.scope))}
+          query={one(params.q)?.slice(0, 100)}
+          now={now}
+        />
+      }
+      apps={<AppsTab apps={apps} when={dateTimeIn(prefs)} />}
+    />
+  );
+}

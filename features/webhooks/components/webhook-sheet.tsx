@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { getEnv } from "@/lib/env";
 import type { WebhookSummary } from "../server/scoped";
 import { WebhookSheetFrame } from "./webhook-controls";
-import { scopeActions, scopeLabel, type WebhookScopeView } from "./webhook-scope";
+import { scopeActions, scopeLabel, type WebhookScopeView } from "./team-scope";
 
 /**
  * The webhook sheet (API-001): a hook's address, scope, triggers and signing secret, or a blank

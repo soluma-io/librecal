@@ -5,7 +5,7 @@ import { requestTime } from "@/lib/clock";
 import { teamWebhookOverview } from "../server/overview";
 import { DeliveryLog, deliveryRows } from "./delivery-log";
 import { WebhookList } from "./webhook-list";
-import { scopeActions, type WebhookScopeView } from "./webhook-scope";
+import { scopeActions, type WebhookScopeView } from "./team-scope";
 import { WebhookSheet } from "./webhook-sheet";
 
 /**

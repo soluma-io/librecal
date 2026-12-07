@@ -6,7 +6,7 @@ import type { WebhookSummary } from "../server/scoped";
 import { lastText, triggerList } from "./list-text";
 import { triggerNames } from "./trigger-text";
 import { ActiveSwitch } from "./webhook-controls";
-import { scopeActions, scopeLabel, type WebhookScopeView } from "./webhook-scope";
+import { scopeActions, scopeLabel, type WebhookScopeView } from "./team-scope";
 
 /** The hook and what it covers, its triggers, its last delivery, the Active switch. */
 const GRID = "grid grid-cols-[minmax(0,1fr)_40px] items-center gap-x-3 px-2 medium:grid-cols-[minmax(0,1fr)_260px_160px_60px]";
