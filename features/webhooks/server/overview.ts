@@ -1,10 +1,11 @@
 import { and, count, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { webhook, webhookDelivery } from "@/db/schema";
-import { requireTeamRole } from "@/features/teams/server/access";
+import { user, webhook, webhookDelivery } from "@/db/schema";
+import { isAdmin, sessionActor, type TeamActor } from "@/features/teams/server/actor";
 import { QUEUES } from "@/lib/jobs/queues";
 import type { DeliveryFacts } from "../overview";
-import { inScope, listIn, type WebhookScope, type WebhookSummary } from "./scoped";
+import { WebhookError } from "./errors";
+import { inScope, listIn, type WebhookFilter, type WebhookScope, type WebhookSummary } from "./scoped";
 
 /**
  * Data for the webhooks page (API-001, API-003): the subscriptions of a scope, each one's latest
@@ -98,12 +99,28 @@ export async function loadWebhookOverview(db: Database, scope: WebhookScope, now
   return { webhooks, latestByWebhook, recent, week };
 }
 
-/** The signed-in user's personal webhooks (`team_id IS NULL`). */
+/**
+ * The Integrations > Webhooks list: every webhook (or the filter's), each one's health, and the
+ * recent deliveries and the week's counts under the same filter. Admins only, never through an app.
+ */
+export async function adminWebhookOverview(db: Database, actor: TeamActor, filter: WebhookFilter | null, now: number): Promise<WebhookOverview> {
+  if (!isAdmin(actor)) throw new WebhookError("FORBIDDEN");
+  return loadWebhookOverview(db, filter ? { kind: "filter", filter } : { kind: "all" }, now);
+}
+
+/** A person's own webhooks (owner, no team, not organization-wide), read only. */
 export const personalWebhookOverview = (db: Database, userId: string, now: number): Promise<WebhookOverview> =>
   loadWebhookOverview(db, { kind: "user", userId }, now);
 
-/** A team's webhooks; admins and owners only (TeamError otherwise). */
+const empty = (): WebhookOverview => ({ webhooks: [], latestByWebhook: {}, recent: [], week: { success: 0, failed: 0 } });
+
+/**
+ * A team's webhooks for the old team page's panel, which has only the person's id; goes with that
+ * panel. Server admins only, with the role read from the account (no API route reaches this);
+ * anyone else gets an empty overview.
+ */
 export async function teamWebhookOverview(db: Database, userId: string, teamId: string, now: number): Promise<WebhookOverview> {
-  await requireTeamRole(db, userId, teamId, "admin");
+  const [row] = await db.select({ role: user.role }).from(user).where(eq(user.id, userId));
+  if (!row || !isAdmin(sessionActor({ id: userId, role: row.role }))) return empty();
   return loadWebhookOverview(db, { kind: "team", teamId }, now);
 }
