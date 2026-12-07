@@ -4,10 +4,9 @@ import { booking } from "@/db/schema";
 import { resolveBookingTarget } from "@/features/bookings/server/targets";
 import { createBooking } from "@/features/bookings/server/service";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
-import { listMyTeams } from "@/features/teams/server/service";
 import { resetApiRates } from "@/lib/api/auth";
 import { testDatabase } from "./helpers";
-import { apiAuth, type ApiAuth, booker, form, MON, NOW, world } from "./team-fixtures";
+import { adminActor, apiAuth, type ApiAuth, booker, form, manager, MON, NOW, world } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** The person acting, as a signed-in session would carry them. */
@@ -17,9 +16,9 @@ const { db, close } = testDatabase();
 afterAll(close);
 
 // The route and the action read the shared database handle, the session, the queue and the env.
-const session = vi.hoisted(() => ({ userId: "cy" }));
+const session = vi.hoisted(() => ({ userId: "cy", role: "user" }));
 const queued = vi.hoisted(() => ({ jobs: [] as { key: string; payload: Record<string, unknown> }[] }));
-vi.mock("@/lib/auth/session", () => ({ requireUser: async () => ({ id: session.userId }) }));
+vi.mock("@/lib/auth/session", () => ({ requireUser: async () => ({ id: session.userId, role: session.role }) }));
 vi.mock("@/db/client", async (orig) => ({ ...(await orig<typeof import("@/db/client")>()), getDb: () => db }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/env", () => ({ getEnv: () => ({ APP_URL: "https://cal.test", meetingServer: null }) }));
@@ -40,10 +39,11 @@ const call = (uid: string, key: ApiAuth, body: unknown) =>
     { params: Promise.resolve({ uid }) } as never,
   );
 
+let teamId = "";
+
 async function bookRoundRobin() {
-  const teamId = (await listMyTeams(db, "ada"))[0].id;
-  const et = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
-  await setHosts(db, who("ada"), teamId, et, {
+  const et = await createTeamEventType(db, who("bob"), teamId, "round_robin", form());
+  await setHosts(db, who("bob"), teamId, et, {
     hosts: ["cy", "dee"].map((userId) => ({ userId, isFixed: false, weight: 100, priority: 2 })),
     roundRobinWindowDays: 30,
   });
@@ -56,7 +56,11 @@ const WRITE = ["bookings:write"];
 
 describe("reassign over the REST API and the action (TEAM-011)", () => {
   beforeEach(async () => {
-    await world(db);
+    teamId = await world(db);
+    // bob manages the team; cy and dee are members; ada and eve are not in it.
+    await manager(db, teamId, "bob");
+    session.userId = "cy";
+    session.role = "user";
     resetApiRates();
     queued.jobs.length = 0;
     // The route and action read the clock themselves; the booking is on 5 Oct 2026.
@@ -77,12 +81,27 @@ describe("reassign over the REST API and the action (TEAM-011)", () => {
     expect(queued.jobs).toEqual([{ key: "bookingProcess", payload: { bookingId: b.id, event: "reassigned", previousOrganizerId: from } }]);
   });
 
-  it("an admin's key reassigns a teammate's booking, picking the host automatically", async () => {
+  it("the manager's key reassigns a teammate's booking, picking the host automatically", async () => {
     const { b, from } = await bookRoundRobin();
     const res = await call(b.uid, await apiAuth(db, "bob", WRITE), { reason: "sick" });
     expect(res.status).toBe(200);
     const [row] = await db.select().from(booking).where(eq(booking.id, b.id));
     expect(row.organizerId).not.toBe(from);
+  });
+
+  it("a signed-in admin outside the team reassigns, an app acting for that admin gets 404", async () => {
+    const { b, from } = await bookRoundRobin();
+    await adminActor(db, "ada");
+    const refused = await call(b.uid, await apiAuth(db, "ada", WRITE), {});
+    expect(refused.status).toBe(404);
+    expect((await db.select().from(booking).where(eq(booking.id, b.id)))[0].organizerId).toBe(from);
+    session.userId = "ada";
+    session.role = "admin";
+    const data = new FormData();
+    data.set("bookingId", b.id);
+    data.set("toUserId", "__auto");
+    expect((await reassignAction({ status: "idle" }, data)).status).toBe("success");
+    expect((await db.select().from(booking).where(eq(booking.id, b.id)))[0].organizerId).not.toBe(from);
   });
 
   it("a plain member gets 403, an outsider 404, and a key without bookings:write 403", async () => {

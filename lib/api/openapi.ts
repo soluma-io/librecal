@@ -19,7 +19,9 @@ export type OpenApiOperation = {
   body?: z.ZodType;
   response: z.ZodType;
   list?: boolean;
-  /** No key needed (connect flow); the operation carries no security requirement. */
+  /** Who may call it beyond the scope, appended to the description. */
+  note?: string;
+  /** No app secret needed; the operation carries no security requirement. */
   public?: boolean;
   /** The success status; 200 when omitted. */
   status?: number;
@@ -67,6 +69,7 @@ const errorEnvelope: Json = {
       properties: {
         code: { type: "string" },
         message: { type: "string" },
+        reason: { type: "string", description: "A stable reason next to the code, where the API gives one (act_as_required, not_in_app_audience)" },
         details: { type: "array", items: { type: "object", required: ["path", "issue"], properties: { path: { type: "string" }, issue: { type: "string" } } } },
       },
     },
@@ -88,6 +91,23 @@ function successEnvelope(data: Json, list: boolean): Json {
 }
 
 const jsonContent = (schema: Json) => ({ "application/json": { schema } });
+
+/** The person an app acts for, sent with every authenticated request. */
+const ACT_AS_HEADER: Json = {
+  name: "LibreCal-Act-As",
+  in: "header",
+  required: true,
+  description: "The person the app acts for: their OIDC subject, or the verified email address of their account. The request runs with that person's rights, never with admin rights.",
+  schema: { type: "string", minLength: 1 },
+};
+
+/** What authentication can answer on any operation that needs an app secret, by error code. */
+const AUTH_ANSWERS: Partial<Record<ApiErrorCode, string>> = {
+  validation_failed: "validation_failed (reason act_as_required: no LibreCal-Act-As header)",
+  unauthorized: "unauthorized (an unknown, revoked or rotated app secret)",
+  forbidden: "forbidden (reason not_in_app_audience: no such active person, or the app lacks the scope)",
+};
+const AUTH_CODES = Object.keys(AUTH_ANSWERS) as ApiErrorCode[];
 const operationId = (summary: string) =>
   summary
     .toLowerCase()
@@ -96,6 +116,7 @@ const operationId = (summary: string) =>
 
 function buildOperation(tag: string, op: OpenApiOperation, success: number): Json {
   const parameters: Json[] = [...(op.params ? parametersOf("path", op.params) : []), ...(op.query ? parametersOf("query", op.query) : [])];
+  if (!op.public) parameters.push(ACT_AS_HEADER);
   if (op.idempotent) {
     parameters.push({
       name: "Idempotency-Key",
@@ -108,18 +129,21 @@ function buildOperation(tag: string, op: OpenApiOperation, success: number): Jso
   const responses: Record<string, Json> = {
     [String(success)]: { description: "Success", content: jsonContent(successEnvelope(schemaOf(op.response, "output"), op.list === true)) },
   };
-  for (const code of op.errors) {
+  const codes = op.public ? op.errors : [...new Set([...op.errors, ...AUTH_CODES])];
+  for (const code of codes) {
     const status = String(ERROR_STATUS[code]);
     const existing = responses[status];
-    responses[status] = { description: existing ? `${existing.description}, ${code}` : code, content: jsonContent(errorEnvelope) };
+    const answer = (!op.public && AUTH_ANSWERS[code]) || code;
+    responses[status] = { description: existing ? `${existing.description}, ${answer}` : answer, content: jsonContent(errorEnvelope) };
   }
+  const scope = op.scope ? `Requires the \`${op.scope}\` scope.` : "Any scope.";
   return {
     operationId: operationId(op.summary),
     summary: op.summary,
     tags: [tag],
     ...(op.public
-      ? { description: "No key needed.", security: [] }
-      : { description: op.scope ? `Requires the \`${op.scope}\` scope.` : "Any scope.", security: [{ bearerAuth: [] }] }),
+      ? { description: "No app secret needed.", security: [] }
+      : { description: op.note ? `${scope} ${op.note}` : scope, security: [{ bearerAuth: [] }] }),
     ...(parameters.length > 0 && { parameters }),
     ...(op.body && { requestBody: { required: true, content: jsonContent(schemaOf(op.body, "input")) } }),
     responses,
@@ -145,7 +169,16 @@ export function buildOpenApi(fragments: OpenApiFragment[], info: { version: stri
     servers: [{ url: info.serverUrl }],
     tags: [...tags].map((name) => ({ name })),
     paths,
-    components: { securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", description: "A personal API key, `oc_live_...`." } } },
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: "http",
+          scheme: "bearer",
+          description:
+            "An app secret, `lc_app_<appId>_<secret>`, shown once when an admin installs the app. Send it with the `LibreCal-Act-As` header naming the person the app acts for. Answers: 400 `act_as_required` without the header; 403 `not_in_app_audience` for an unknown, ambiguous or disabled person; 401 for an unknown, revoked or rotated secret.",
+        },
+      },
+    },
   };
 }
 

@@ -6,10 +6,10 @@ import { readJson } from "@/lib/api/respond";
 
 export const dynamic = "force-dynamic";
 
-/** PATCH /api/v1/teams/{id}/memberships/{userId} (teams:write): `{ role }`; owner changes are for owners. */
+/** PATCH /api/v1/teams/{id}/memberships/{userId}: `{ isManager }`. Admins only, so 403 through an app. */
 export async function PATCH(request: Request, ctx: RouteContext<"/api/v1/teams/[id]/memberships/[userId]">) {
   const { id, userId } = await ctx.params;
-  return withCaller(request, "teams:write", async (caller) => {
+  return withCaller(request, null, async (caller) => {
     const body = await readJson(request);
     if (body === undefined) return fail(request, "validation_failed", "Send a JSON body.");
     return respond(request, await patchApiMember(getDb(), actorOf(caller), id, userId, body));
@@ -17,12 +17,12 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/v1/teams/[
 }
 
 /**
- * DELETE /api/v1/teams/{id}/memberships/{userId} (teams:write): removes the member, or leaves the team
- * when it is the caller. `?futureBookings=reassign|cancel` (default reassign) decides their future team bookings.
+ * DELETE /api/v1/teams/{id}/memberships/{userId}: removes the member. Admins only, so 403 through an
+ * app. `?futureBookings=reassign|cancel` (default reassign) decides their future team bookings.
  */
 export async function DELETE(request: Request, ctx: RouteContext<"/api/v1/teams/[id]/memberships/[userId]">) {
   const { id, userId } = await ctx.params;
-  return withCaller(request, "teams:write", async (caller) => {
+  return withCaller(request, null, async (caller) => {
     const query = removeQuery.safeParse({ futureBookings: new URL(request.url).searchParams.get("futureBookings") ?? undefined });
     if (!query.success) return fail(request, "validation_failed", "futureBookings must be reassign or cancel.", { details: [{ path: "futureBookings", issue: "Use reassign or cancel" }] });
     return respond(

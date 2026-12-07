@@ -8,7 +8,7 @@ import { getEnv } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/v1/teams/{id}/invitations (teams:members:read): pending invitations, for admins. */
+/** GET /api/v1/teams/{id}/invitations (teams:members:read): pending invitations, for admins (403 through an app). */
 export async function GET(request: Request, ctx: RouteContext<"/api/v1/teams/[id]/invitations">) {
   const { id } = await ctx.params;
   return withCaller(request, "teams:members:read", async (caller) =>
@@ -16,10 +16,10 @@ export async function GET(request: Request, ctx: RouteContext<"/api/v1/teams/[id
   );
 }
 
-/** POST /api/v1/teams/{id}/invitations (teams:write): `{ email, role }`; sends the invitation email. 30 an hour per inviter. */
+/** POST /api/v1/teams/{id}/invitations: `{ email }`; sends the invitation email. Admins only, so 403 through an app. */
 export async function POST(request: Request, ctx: RouteContext<"/api/v1/teams/[id]/invitations">) {
   const { id } = await ctx.params;
-  return withCaller(request, "teams:write", async (caller) => {
+  return withCaller(request, null, async (caller) => {
     const body = await readJson(request);
     if (body === undefined) return fail(request, "validation_failed", "Send a JSON body.");
     const env = getEnv();

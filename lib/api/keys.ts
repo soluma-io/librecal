@@ -16,21 +16,18 @@ export const API_SCOPES = [
   "meetings:write",
   "teams:read",
   "teams:members:read",
-  "teams:write",
   "bookings:create",
   "event_types:write",
   "schedules:read",
   "schedules:write",
   "slots:read",
-  "webhooks:read",
-  "webhooks:write",
   "routing_forms:read",
   "workflows:read",
 ] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
 
-/** What each scope lets an app do, for the consent page and the settings list. */
+/** What each scope lets an app do, for the install form and the settings list. */
 export const SCOPE_LABELS: Record<ApiScope, string> = {
   "profile:read": "See your name, email address, username and time zone",
   "event_types:read": "See your event types and their booking links",
@@ -40,15 +37,12 @@ export const SCOPE_LABELS: Record<ApiScope, string> = {
   "meetings:write": "Create, move and cancel meeting rooms for you",
   "teams:read": "See the bookings of teams you administer",
   "teams:members:read": "See your teams, their members' names and email addresses, team event types with their hosts, and pending invitations",
-  "teams:write": "Create, change and delete teams, members and invitations",
   "bookings:create":
     "Book, reschedule and reserve times on your event types and the team event types you host or administer, change locations and add guests (sends email to attendees)",
   "event_types:write": "Create, change and delete your event types and your teams' event types",
   "schedules:read": "See your schedules, out-of-office entries and booking limits",
   "schedules:write": "Change your schedules, out-of-office entries and booking limits",
   "slots:read": "See open times on event types you can book",
-  "webhooks:read": "See your webhooks and their deliveries",
-  "webhooks:write": "Create, change, test and delete webhooks",
   "routing_forms:read": "See your routing forms and their responses",
   "workflows:read": "See your workflows",
 };

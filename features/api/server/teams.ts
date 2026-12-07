@@ -1,29 +1,28 @@
-import { eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { fromDrizzle } from "pg-boss";
 import { z } from "zod";
 import type { Database, Tx } from "@/db/client";
-import { teamInvitation } from "@/db/schema";
+import { membership, team, teamInvitation } from "@/db/schema";
 import { type ApiResult, bad, good, invalid } from "@/features/api/server/event-types";
-import { TEAM_ROLES } from "@/features/teams/roles";
 import { inviteSchema, teamFormSchema } from "@/features/teams/schemas";
-import { TeamError } from "@/features/teams/server/access";
+import { requireTeam, TeamError } from "@/features/teams/server/access";
 import { invitationEmail } from "@/features/teams/server/invitation-email";
 import { removeMember } from "@/features/teams/server/removal";
 import {
   cancelInvitation,
-  changeRole,
   createTeam,
   deleteTeam,
   getTeam,
   inviteMember,
   listInvitations,
   listMembers,
-  listMyTeams,
   membersOf,
+  setManager,
   type TeamInvitationRow,
   type TeamMember,
   type TeamRow,
   updateTeam,
+  updateTeamLimits,
 } from "@/features/teams/server/service";
 import type { Cipher } from "@/lib/crypto/encryption";
 import type { Env } from "@/lib/env";
@@ -31,20 +30,31 @@ import { enqueue } from "@/lib/jobs/enqueue";
 import { sealEmail } from "@/lib/jobs/queues";
 import { isAdmin, type TeamActor } from "@/features/teams/server/actor";
 
-/** Teams, memberships and invitations as the REST API shows them (API-009). Roles are checked in the services. */
+/**
+ * Teams, memberships and invitations as the REST API shows them (API-009). The services check
+ * the caller: admins decide what a team is and who is in it, managers run how it works. A request
+ * comes through an app, which never acts with admin rights, so the admin-only routes answer 403
+ * (404 for a team the person is not in) and stay for the dashboard's model, not for apps.
+ */
 
 const NO_TEAM = "No such team.";
+const FORBIDDEN = "Your role in this team doesn't allow that.";
 const FORM_KEYS = new Set(["name", "slug", "logoUrl", "brandColor", "bookingLimits", "durationLimits", "isPrivate"]);
+/** What a manager may change on the team; any other key is the team's identity, for admins. */
+const LIMIT_KEYS = new Set(["bookingLimits", "durationLimits"]);
 
-/** `PATCH /api/v1/teams/{id}/memberships/{userId}`. */
-export const memberPatchBody = z.object({ role: z.enum(TEAM_ROLES) }).strict();
+/** `PATCH /api/v1/teams/{id}/memberships/{userId}`: marks the member a manager of the team, or not. */
+export const memberPatchBody = z.object({ isManager: z.boolean() }).strict();
+/** `POST /api/v1/teams/{id}/invitations`: an invitation always joins as a team member. */
+export const invitationBody = inviteSchema.pick({ email: true }).strict();
 /** `DELETE /api/v1/teams/{id}/memberships/{userId}`, read from the query. */
 export const removeQuery = z.object({ futureBookings: z.enum(["reassign", "cancel"]).default("reassign") });
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const validId = (id: string) => id.length > 0 && id.length <= 64;
 
-export function teamView(row: TeamRow & { role: string }) {
+/** The team, and whether the person the request acts for manages it. */
+export function teamView(row: TeamRow & { isManager: boolean }) {
   return {
     id: row.id,
     name: row.name,
@@ -54,16 +64,15 @@ export function teamView(row: TeamRow & { role: string }) {
     isPrivate: row.isPrivate,
     bookingLimits: row.bookingLimits,
     durationLimits: row.durationLimits,
-    role: row.role,
+    isManager: row.isManager,
   };
 }
 
-const memberView = (m: TeamMember) => ({ userId: m.userId, name: m.name, email: m.email, username: m.username, role: m.role });
+const memberView = (m: TeamMember) => ({ userId: m.userId, name: m.name, email: m.email, username: m.username, isManager: m.isManager });
 
 const invitationView = (i: TeamInvitationRow) => ({
   id: i.id,
   email: i.email,
-  role: i.role,
   invitedBy: i.invitedBy,
   expiresAt: i.expiresAt.toISOString(),
   createdAt: i.createdAt.toISOString(),
@@ -81,11 +90,9 @@ function teamFailure(error: unknown): ApiResult<never> {
       return bad("not_found", "No such invitation.");
     case "FORBIDDEN":
       if (error.detail === "has_upcoming_bookings") return bad("conflict", "The team has upcoming bookings. Cancel them or turn the event types off first.");
-      return bad("forbidden", "Your role in this team doesn't allow that.");
+      return bad("forbidden", FORBIDDEN);
     case "SLUG_TAKEN":
       return bad("conflict", "That slug is already taken.", [{ path: "slug", issue: "Already taken" }]);
-    case "LAST_OWNER":
-      return bad("conflict", "A team needs at least one owner. Make someone else an owner first.");
     case "ALREADY_MEMBER":
       return bad("conflict", "That person is already a member of this team.", [{ path: "email", issue: "Already a member" }]);
     case "RATE_LIMITED":
@@ -107,8 +114,17 @@ async function guarded<T>(run: () => Promise<ApiResult<T>>): Promise<ApiResult<T
 
 // ---------------------------------------------------------------------------- teams
 
-export async function listApiTeams(db: Database, userId: string) {
-  return (await listMyTeams(db, userId)).map(teamView);
+/**
+ * The teams the caller runs: every team for an admin, the teams they manage for anyone else.
+ * A team member who does not manage the team does not see it here. Through an app the person is
+ * never an admin, so an app lists the teams they manage.
+ */
+export async function listApiTeams(db: Database, actor: TeamActor) {
+  const mine = and(eq(membership.teamId, team.id), eq(membership.userId, actor.id));
+  const rows = isAdmin(actor)
+    ? await db.select({ team, isManager: membership.isManager }).from(team).leftJoin(membership, mine).orderBy(asc(team.name))
+    : await db.select({ team, isManager: membership.isManager }).from(team).innerJoin(membership, and(mine, eq(membership.isManager, true))).orderBy(asc(team.name));
+  return rows.map((r) => teamView({ ...r.team, isManager: r.isManager ?? false }));
 }
 
 export function getApiTeam(db: Database, actor: TeamActor, teamId: string) {
@@ -123,13 +139,16 @@ export async function createApiTeam(
   body: unknown,
 ): Promise<ApiResult<ReturnType<typeof teamView>>> {
   // Only admins create teams, and an app never acts as an admin.
-  if (!isAdmin(actor)) return bad("forbidden", "Your role in this team doesn't allow that.");
+  if (!isAdmin(actor)) return bad("forbidden", "Only administrators can create teams.");
   const parsed = teamFormSchema.safeParse(body);
   if (!parsed.success) return invalid(parsed.error);
   return guarded(async () => good(teamView(await getTeam(db, actor, await createTeam(db, actor.id, parsed.data)))));
 }
 
-/** The stored team merged with the keys sent, then parsed as the dashboard form. */
+/**
+ * The stored team merged with the keys sent, then parsed as the dashboard form. Limits alone are
+ * for the team's managers; any other key changes the team's identity, which needs an admin.
+ */
 export async function patchApiTeam(
   db: Database,
   actor: TeamActor,
@@ -153,7 +172,11 @@ export async function patchApiTeam(
     };
     const parsed = teamFormSchema.safeParse({ ...stored, ...body });
     if (!parsed.success) return invalid(parsed.error);
-    await updateTeam(db, actor, teamId, parsed.data);
+    const limitsOnly = Object.keys(body).every((key) => LIMIT_KEYS.has(key));
+    if (limitsOnly) {
+      const { bookingLimits = current.bookingLimits, durationLimits = current.durationLimits } = parsed.data;
+      await updateTeamLimits(db, actor, teamId, { bookingLimits, durationLimits });
+    } else await updateTeam(db, actor, teamId, parsed.data);
     return good(teamView(await getTeam(db, actor, teamId)));
   });
 }
@@ -181,11 +204,13 @@ export async function patchApiMember(
   userId: string,
   body: unknown,
 ): Promise<ApiResult<ReturnType<typeof memberView>>> {
-  const parsed = memberPatchBody.safeParse(body);
-  if (!parsed.success) return invalid(parsed.error);
   return guarded(async () => {
     if (!validId(teamId) || !validId(userId)) return bad("not_found", NO_TEAM);
-    await changeRole(db, actor, teamId, userId, parsed.data.role);
+    // Who may ask comes before what was asked: anyone but an admin gets 403 or 404, whatever the body.
+    await requireTeam(db, actor, teamId, "admin");
+    const parsed = memberPatchBody.safeParse(body);
+    if (!parsed.success) return invalid(parsed.error);
+    await setManager(db, actor, teamId, userId, parsed.data.isManager);
     const changed = (await membersOf(db, teamId)).find((m) => m.userId === userId);
     return changed ? good(memberView(changed)) : bad("not_found", "No such member of this team.");
   });
@@ -196,10 +221,10 @@ const bookingJob = (event: "cancelled" | "reassigned") => async (tx: Tx, row: { 
   await enqueue("bookingProcess", { bookingId: row.id, event, ...(previousOrganizerId && { previousOrganizerId }) }, { db: fromDrizzle(tx, sql) });
 };
 
-/** Removes a member, or lets the caller leave; their future team bookings are reassigned or cancelled. */
+/** Removes a member (admins); their future team bookings are reassigned or cancelled. */
 export function deleteApiMember(
   db: Database,
-  actorId: TeamActor,
+  actor: TeamActor,
   teamId: string,
   userId: string,
   futureBookings: "reassign" | "cancel",
@@ -207,7 +232,7 @@ export function deleteApiMember(
 ): Promise<ApiResult<{ cancelled: number; reassigned: number }>> {
   return guarded(async () => {
     if (!validId(teamId) || !validId(userId)) return bad("not_found", NO_TEAM);
-    const result = await removeMember(db, { actorId, teamId, userId, futureBookings, now }, { onCancelled: bookingJob("cancelled"), onReassigned: bookingJob("reassigned") });
+    const result = await removeMember(db, { actorId: actor, teamId, userId, futureBookings, now }, { onCancelled: bookingJob("cancelled"), onReassigned: bookingJob("reassigned") });
     return good(result);
   });
 }
@@ -229,12 +254,13 @@ export async function createApiInvitation(
   body: unknown,
   now: number,
 ): Promise<ApiResult<ReturnType<typeof invitationView>>> {
-  const parsed = inviteSchema.strict().safeParse(body);
-  if (!parsed.success) return invalid(parsed.error);
   return guarded(async () => {
     if (!validId(teamId)) return bad("not_found", NO_TEAM);
+    await requireTeam(db, actor, teamId, "admin");
+    const parsed = invitationBody.safeParse(body);
+    if (!parsed.success) return invalid(parsed.error);
     const invite = await inviteMember(db, actor, teamId, parsed.data, now);
-    await enqueue("emailSend", sealEmail(deps.cipher, invitationEmail(deps.env, invite, parsed.data.email, parsed.data.role)));
+    await enqueue("emailSend", sealEmail(deps.cipher, invitationEmail(deps.env, invite, parsed.data.email)));
     const [row] = await db.select().from(teamInvitation).where(eq(teamInvitation.id, invite.invitationId));
     return good(invitationView(row));
   });

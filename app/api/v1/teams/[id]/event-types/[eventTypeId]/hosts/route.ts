@@ -6,7 +6,7 @@ import { readJson } from "@/lib/api/respond";
 
 export const dynamic = "force-dynamic";
 
-/** PUT /api/v1/teams/{id}/event-types/{eventTypeId}/hosts (event_types:write, team admins): replaces the host list and the distribution options. */
+/** PUT /api/v1/teams/{id}/event-types/{eventTypeId}/hosts (event_types:write, the team's managers; hosts must be in the team): replaces the host list and the distribution options. */
 export async function PUT(request: Request, ctx: RouteContext<"/api/v1/teams/[id]/event-types/[eventTypeId]/hosts">) {
   const { id, eventTypeId } = await ctx.params;
   return withCaller(request, "event_types:write", async (caller) => {
