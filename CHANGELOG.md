@@ -65,9 +65,13 @@ view tabs. **This release drops data on upgrade; read "For hosts: upgrading" fir
 - **View tabs**: Bookings is one menu item whose views (Upcoming, Unconfirmed, Past, Cancelled) are
   tabs with counts; one **Filter** button holds Event type, Team and Date, with each filter in use
   as a chip (**Reset** clears them). The Event types and routing form tabs have icons, and Event
-  types' owner filter and search sit in its tab row.
+  types' owner filter and search sit in its tab row. On a phone a row of tabs opens on the one you
+  are on, and Filter > Event type also offers the team event types you host.
 
 ### Changed
+- **A team's pages**: a team's schedule, event type, routing form and attribute pages are titled by
+  their own name after Administration / Teams / <team> (Teams / <team> for a manager); on a phone a
+  back arrow returns to the team's tab.
 - **Routing forms**: your own forms are under **Event types > Routing forms**; a team's forms are on
   its team page's **Routing forms** tab and open under the team. A new form's owner follows where you
   create it; there is no owner picker.
