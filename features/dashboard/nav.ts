@@ -18,34 +18,25 @@ export type NavInput = {
   managedTeams?: readonly { id: string; name: string }[];
   isAdmin: boolean;
   brokenCalendars: boolean;
-  /** Not shown any more: being in a team, invitations (a Home card) and personal forms (Routing forms' own page). */
-  teams?: unknown; invitations?: unknown; forms?: unknown;
 };
 type At = { pathname: string; search: URLSearchParams };
 
 /** The words of the panel: keys of `shell.nav`. The caller passes its translator, so this stays pure. */
 export type NavKey =
-  | "home" | "bookings" | "upcoming" | "unconfirmed" | "past" | "cancelled" | "eventTypes" | "availability" | "default"
-  | "troubleshooter" | "teams" | "routingForms" | "integrations" | "calendars" | "administration" | "users" | "branding"
-  | "calendarNeedsAttention" | "countBookings" | "countAwaitingConfirmation";
+  | "home" | "bookings" | "eventTypes" | "availability" | "default" | "troubleshooter" | "teams" | "routingForms"
+  | "integrations" | "calendars" | "administration" | "users" | "branding" | "calendarNeedsAttention" | "countUpcoming";
 export type NavText = (key: NavKey) => string;
 
-const n = (count: number) => (count > 0 ? count : undefined);
-const withCount = (node: NavNode, count: number | undefined, countLabel: string): NavNode =>
-  count === undefined ? node : { ...node, count, countLabel };
-
 export function buildNav(i: NavInput, t: NavText): NavSection[] {
-  const tab = (id: string, label: string, count?: number, countLabel = t("countBookings")) =>
-    withCount({ href: `/bookings?tab=${id}`, label }, count, countLabel);
+  // One item: its views are tabs on the page. Its count is the Upcoming tab's, which already holds the
+  // requests awaiting confirmation (Unconfirmed is a part of it), so nothing is counted twice.
+  const upcoming = i.counts.upcoming;
   const managed = i.isAdmin ? [] : (i.managedTeams ?? []);
   const sections: NavSection[] = [
     { items: [
       { href: "/dashboard", label: t("home"), icon: "home" },
-      { href: "/bookings", label: t("bookings"), icon: "bookings", children: [
-        tab("upcoming", t("upcoming"), n(i.counts.upcoming)),
-        tab("unconfirmed", t("unconfirmed"), n(i.counts.unconfirmed), t("countAwaitingConfirmation")),
-        tab("past", t("past")), tab("cancelled", t("cancelled")),
-      ] },
+      { href: "/bookings", label: t("bookings"), icon: "bookings",
+        ...(upcoming > 0 && { count: upcoming, countLabel: t("countUpcoming") }) },
       { href: "/event-types", label: t("eventTypes"), icon: "event-types", children: [
         { href: "/routing-forms", label: t("routingForms") },
       ] },
@@ -69,18 +60,13 @@ export function buildNav(i: NavInput, t: NavText): NavSection[] {
   return sections;
 }
 
-/** A query left out of the URL means this value. */
-const DEFAULT_QUERY: Record<string, Record<string, string>> = { "/bookings": { tab: "upcoming" } };
 const pathMatch = (href: string, pathname: string) => pathname === href || pathname.startsWith(`${href}/`);
 
-/** A child with a query is current on its path with that query; a parent only when none of its children is. */
+/** A place is current on its path and below it; a parent only when none of its children is. */
 export function isCurrent(node: NavNode, at: At): boolean {
-  const [path, query] = node.href.split("?");
+  const path = node.href;
   if (node.alsoAt?.includes(at.pathname) && at.search.size === 0) return true;
   if (node.alsoUnder?.some((p) => pathMatch(p, at.pathname))) return true;
-  if (query) {
-    return at.pathname === path && [...new URLSearchParams(query)].every(([k, v]) => (at.search.get(k) ?? DEFAULT_QUERY[path]?.[k]) === v);
-  }
   if (node.exact) return at.pathname === path;
   if (node.children?.length) return pathMatch(path, at.pathname) && !node.children.some((c) => isCurrent(c, at));
   return pathMatch(path, at.pathname);

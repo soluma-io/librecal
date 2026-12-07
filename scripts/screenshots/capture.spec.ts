@@ -80,7 +80,7 @@ test("README screenshots", async ({ page, browser }) => {
 
   // Bookings: the upcoming list with the first booking's sheet open beside it.
   await page.goto("/bookings");
-  await expect(topBar).toHaveText("Upcoming");
+  await expect(topBar).toHaveText("Bookings");
   await page.locator("[data-shell=main] a[href*='booking=']").first().click();
   await expect(page.locator("[data-shell=sheet]:visible")).toBeVisible();
   await shot(page, "bookings");

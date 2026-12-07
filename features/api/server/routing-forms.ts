@@ -1,15 +1,29 @@
-import { and, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, or, type SQL, sql } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Database } from "@/db/client";
 import { booking, routingFormResponse } from "@/db/schema";
 import { decodeCursor, encodeCursor } from "@/features/api/server/bookings";
 import { type ApiResult, bad, good } from "@/features/api/server/event-types";
-import { newestFirst, olderThan, type Page } from "@/features/api/server/webhooks";
 import { getManagedForm, listForms, RoutingError, type RoutingFormRow } from "@/features/routing-forms/server/service";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** Routing forms and their responses through the API (API-009), for the people who manage them. */
 
 const NO_FORM = "No such routing form.";
+
+export type Page = { limit: number; cursor?: string };
+
+/**
+ * The rows older than a cursor, for a newest-first listing. Times compare at the millisecond
+ * the cursor carries, since the column keeps microseconds.
+ */
+function olderThan(createdAt: PgColumn, idColumn: PgColumn, after: { start: Date; id: string }): SQL {
+  const at = sql`date_trunc('milliseconds', ${createdAt})`;
+  const cursor = sql`${after.start.toISOString()}::timestamptz`;
+  return or(sql`${at} < ${cursor}`, and(sql`${at} = ${cursor}`, lt(idColumn, after.id)))!;
+}
+
+const newestFirst = (createdAt: PgColumn, idColumn: PgColumn) => [desc(sql`date_trunc('milliseconds', ${createdAt})`), desc(idColumn)];
 
 function failure(error: unknown): ApiResult<never> {
   if (error instanceof RoutingError && error.code === "NOT_FOUND") return bad("not_found", NO_FORM);

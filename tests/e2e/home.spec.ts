@@ -67,4 +67,8 @@ test("with a booking: four tiles, and an upcoming row opens the booking sheet", 
   await row.click();
   await expect(page).toHaveURL(/\/bookings\?booking=/);
   await expect(page.locator("[data-shell=sheet]")).toContainText("Bob Booker");
+  // It lands on Bookings, the Upcoming tab picked: a tab of the page, not a child in the menu.
+  await expect(page.locator("[data-shell=top-bar] h1")).toHaveText("Bookings");
+  await expect(page.locator("[data-shell=view-row]").getByRole("link", { name: /^Upcoming/ })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("[data-shell=panel]").first().getByRole("link", { name: /^Upcoming/ })).toHaveCount(0);
 });

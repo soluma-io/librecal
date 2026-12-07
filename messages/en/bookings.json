@@ -21,24 +21,33 @@
       "unconfirmed": "No unconfirmed bookings.",
       "past": "No past bookings.",
       "cancelled": "No cancelled bookings."
+    },
+    "emptyFiltered": {
+      "upcoming": "No upcoming bookings match these filters.",
+      "unconfirmed": "No unconfirmed bookings match these filters.",
+      "past": "No past bookings match these filters.",
+      "cancelled": "No cancelled bookings match these filters."
     }
   },
   "filters": {
+    "filter": "Filter",
+    "filterApplied": "Filter, {count} applied",
     "eventType": "Event type",
     "team": "Team",
     "date": "Date",
-    "all": "All",
     "allEventTypes": "All event types",
     "personalOnly": "Personal only",
     "personalAndTeam": "Personal and team",
     "any": "Any",
     "reset": "Reset",
     "apply": "Apply",
-    "clear": "Clear",
     "singleDay": "{date}",
     "range": "{start} – {end}",
     "from": "From {date}",
-    "until": "Until {date}"
+    "until": "Until {date}",
+    "addFilter": "Add filter",
+    "back": "Back",
+    "unknown": "Unknown"
   },
   "row": {
     "timeRange": "{start} to {end}",

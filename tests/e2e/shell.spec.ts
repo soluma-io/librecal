@@ -17,7 +17,7 @@ test("wide: panel 256 with a 48 px head, 28 px items, no foot, the right childre
   await expect(panel.getByRole("link", { name: "Event types" })).toHaveAttribute("aria-current", "page");
   await expect(panel.getByRole("link", { name: /^Upcoming/ })).toHaveCount(0);
   await page.goto("/bookings");
-  await expect(panel.getByRole("link", { name: /^Upcoming/ })).toHaveAttribute("aria-current", "page");
+  await expect(panel.getByRole("link", { name: /^Bookings/ })).toHaveAttribute("aria-current", "page");
   await page.goto("/availability");
   await expect(panel.getByRole("link", { name: "Troubleshooter" })).toBeVisible();
   expect(await page.evaluate(() => getComputedStyle(document.body).fontSize)).toBe("13px");

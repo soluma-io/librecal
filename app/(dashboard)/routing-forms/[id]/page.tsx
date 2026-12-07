@@ -15,6 +15,7 @@ import { FormActionsMenu } from "@/features/routing-forms/components/delete-form
 import { ROUTING_FORM_ID, RoutingFormBuilder } from "@/features/routing-forms/components/routing-form-builder";
 import { saveRoutingFormAction } from "@/features/routing-forms/server/actions";
 import { listEventTypeOptions, listManageableTeams, listResponses, RoutingError } from "@/features/routing-forms/server/service";
+import { teamTabHref } from "@/features/teams/components/team-tabs";
 import { requireUser } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
 import { getEnv } from "@/lib/env";
@@ -38,9 +39,15 @@ const SHARE_ROW = "grid items-center gap-x-3 gap-y-1 border-b border-border py-2
 const RESPONSE_COLS = "medium:grid-cols-[140px_minmax(0,1fr)_160px_160px]";
 const RESPONSE_ROW = `grid gap-x-3 gap-y-1 border-b border-border px-2 py-2 ${RESPONSE_COLS}`;
 
+/**
+ * A routing form, personal or a team's, for whoever may manage it: Questions, Rules, Responses and
+ * Share. The top bar reads Routing forms / the form, with the team between for a team's form,
+ * linking back to its team page's Routing forms tab.
+ */
 export default async function RoutingFormPage({ params, searchParams }: PageProps<"/routing-forms/[id]">) {
   const { id } = await params;
-  const [t, tr, tf] = await Promise.all([
+  const [index, t, tr, tf] = await Promise.all([
+    getTranslations("routingForms.index"),
     getTranslations("routingForms.form"),
     getTranslations("routingForms.responses"),
     getTranslations("routingForms.share"),
@@ -59,7 +66,8 @@ export default async function RoutingFormPage({ params, searchParams }: PageProp
     listEventTypeOptions(db, { userId: form.ownerUserId, teamId: form.teamId }),
     form.teamId ? listManageableTeams(db, sessionActor(user)) : Promise.resolve([]),
   ]);
-  const owner = form.teamId ? (teams.find((team) => team.id === form.teamId)?.name ?? t("ownerTeam")) : t("ownerYou");
+  const teamName = form.teamId ? (teams.find((team) => team.id === form.teamId)?.name ?? null) : null;
+  const owner = form.teamId ? (teamName ?? t("ownerTeam")) : t("ownerYou");
   const now = requestTime();
   const recent = rows.filter((r) => now - r.createdAt.getTime() < 30 * DAY_MS).length;
   const ownerKey = form.teamId ?? "personal";
@@ -76,8 +84,9 @@ export default async function RoutingFormPage({ params, searchParams }: PageProp
     <ShellView sheet={sheet}>
       <PageHeader
         className="-mb-4"
-        icon="routing-forms"
-        title={form.name}
+        icon="event-types"
+        title={index("title")}
+        crumbs={[...(form.teamId ? [{ label: teamName ?? t("ownerTeam"), href: teamTabHref(form.teamId, "routing-forms") }] : []), { label: form.name }]}
         status={form.disabled ? t("notAccepting") : t("accepting")}
         actions={
           <>

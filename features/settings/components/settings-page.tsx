@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Globe, Moon, ShieldCheck, TriangleAlert, User } from "lucide-react";
+import { AppWindow, CalendarDays, Globe, Moon, ShieldCheck, TriangleAlert, User } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
@@ -20,7 +20,7 @@ import type { Profile } from "../server/service";
 import { saveSettingsAction } from "../server/actions";
 import { ThemeTiles, ZoneClock } from "./preference-controls";
 
-const ICONS = { profile: User, region: Globe, appearance: Moon, booking: CalendarDays, security: ShieldCheck, danger: TriangleAlert } as const;
+const ICONS = { profile: User, region: Globe, appearance: Moon, booking: CalendarDays, security: ShieldCheck, apps: AppWindow, danger: TriangleAlert } as const;
 const WEEK_START_DAYS = [0, 1, 6] as const;
 
 type Values = {
@@ -29,17 +29,19 @@ type Values = {
 };
 
 /**
- * The Settings page (rule 13): Account / Settings, six tabs, one column; each setting saves as it
+ * The Settings page (rule 13): Account / Settings, seven tabs, one column; each setting saves as it
  * changes. Only the changed setting is sent, so a username that is refused (taken, reserved) stays
  * in its field with the reason under it and never holds back the others.
  */
-export function SettingsPage({ profile, timeZones, host, security, children }: {
+export function SettingsPage({ profile, timeZones, host, security, apps, children }: {
   profile: Profile;
   timeZones: string[];
   /** Public host shown before the username, e.g. "cal.example.com". */
   host: string;
   /** Two-factor sign-in (its own forms, saved by their own buttons), for the Security tab. */
   security: ReactNode;
+  /** The apps that may act for the person and the webhooks that receive their bookings (read only), for the Apps tab. */
+  apps: ReactNode;
   /** The account's deletion (its own confirm and form), for the Danger zone. */
   children: ReactNode;
 }) {
@@ -78,6 +80,7 @@ export function SettingsPage({ profile, timeZones, host, security, children }: {
     appearance: t("tabs.appearance"),
     booking: t("tabs.booking"),
     security: t("tabs.security"),
+    apps: t("tabs.apps"),
     danger: t("tabs.danger"),
   };
   const invalid = tabsWithErrors(form.errors);
@@ -88,6 +91,8 @@ export function SettingsPage({ profile, timeZones, host, security, children }: {
     <ConfigPage crumbs={[{ label: t("account") }, { label: t("title") }]} title={t("title")} tabs={<ConfigTabs label={t("title")} tabs={tabs} current={tab} />}>
       {tab === "security" ? (
         security
+      ) : tab === "apps" ? (
+        apps
       ) : tab === "danger" ? (
         <DangerZone description={t("dangerDescription")}>
           {children}

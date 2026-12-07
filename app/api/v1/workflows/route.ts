@@ -1,5 +1,5 @@
 import { getDb } from "@/db/client";
-import { workflowsQuery } from "@/features/api/openapi/webhooks";
+import { workflowsQuery } from "@/features/api/openapi/routing-forms";
 import { respond } from "@/features/api/server/event-types";
 import { actorOf, fail, withCaller } from "@/features/api/server/route-kit";
 import { listApiWorkflows } from "@/features/api/server/workflows";
