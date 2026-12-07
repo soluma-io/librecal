@@ -8,6 +8,26 @@ image and restart"; migrations run automatically (see
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-07
+
+Dependency updates. Nothing changes in how Meetpad looks or works.
+
+### Changed
+- **Framework:** Next.js 16.5.1, React 19.3.1, next-intl 4.16.4.
+- **Database:** drizzle-orm 0.45.4, pg 8.23.1, pg-boss 12.41.0.
+- **Sign-in and security:** better-auth 1.7.30, altcha-lib 2.10.0.
+- **Interface:** radix-ui 1.8.3, lucide-react 1.88.0, Tailwind CSS 4.3.5.
+- **Email, calendars and the rest:** nodemailer 10.6.4, tsdav 2.5.2, undici 8.14.1,
+  date-holidays 3.40.1, and every indirect dependency within its allowed range.
+- **Development:** TypeScript 6.0, Vitest 5.1.2, autocannon 9 for the load test scripts.
+  Playwright stays at 1.63: the Firefox build in 1.65 crashes on the Availability page.
+
+### For hosts: upgrading
+Pull `ghcr.io/soluma-io/meetpad:0.13.1` (or `0.13`) and restart. There is no Meetpad migration and
+no new environment variable. On start, the job queue (pg-boss) updates its own tables from schema
+version 43 to 48: it adds a table, columns and indexes and drops nothing. Older versions run on the
+updated tables, so rolling back to `0.13.0` needs no restore.
+
 ## [0.13.0] - 2026-12-07
 
 **Every page's address matches its name in the menu, every setting has one home, and one idea
