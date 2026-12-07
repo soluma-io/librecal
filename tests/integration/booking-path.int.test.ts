@@ -5,7 +5,7 @@ import { bookingPagePath } from "@/features/bookings/server/booking-path";
 import { createEventType } from "@/features/event-types/server/service";
 import { createTeamEventType } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
-import { form, world } from "./team-fixtures";
+import { form, managedWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** The person acting, as a signed-in session would carry them. */
@@ -15,7 +15,7 @@ const { db, close } = testDatabase();
 afterAll(close);
 let teamId: string;
 beforeEach(async () => {
-  teamId = await world(db);
+  teamId = await managedWorld(db);
 });
 
 /** Links back to the booking page (reschedule, "book again", BKG-009) must match where it's published. */

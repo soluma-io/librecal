@@ -9,7 +9,7 @@ import { routingFormSchema } from "@/features/routing-forms/schemas";
 import { createForm, submitResponse, updateForm } from "@/features/routing-forms/server/service";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
-import { booker, code, form, MON, NOW, world } from "./team-fixtures";
+import { booker, code, form, MON, NOW, managedWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** The person acting, as a signed-in session would carry them. */
@@ -79,7 +79,7 @@ const has = (attributeId: string, optionId: string, weight: number | null = null
 
 beforeEach(async () => {
   counter = 0;
-  teamId = await world(db);
+  teamId = await managedWorld(db);
   etId = await createTeamEventType(db, who("ada"), teamId, "round_robin", form({ slug: "demo", title: "Demo" }));
   await setHosts(db, who("ada"), teamId, etId, {
     hosts: [host("bob"), host("cy"), host("dee")],

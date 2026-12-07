@@ -8,11 +8,11 @@ import { resolveBookingTarget } from "@/features/bookings/server/targets";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { removeMember } from "@/features/teams/server/removal";
 import { testDatabase } from "./helpers";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { booker, form, MON, NOW, adminWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
-/** The person acting, as a signed-in session would carry them. */
-const who = (id: string): TeamActor => ({ id, role: "user" });
+/** The person acting, as a signed-in session would carry them ("ada" is a server admin). */
+const who = (id: string): TeamActor => ({ id, role: id === "ada" ? "admin" : "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -25,7 +25,7 @@ let etId: string;
 
 /** Hosts per group, e.g. `{ ae: ["ada"], se: ["cy", "dee"] }`; groups are positioned in key order. */
 async function setup(groups: Record<string, string[]>, patch: Record<string, unknown> = {}) {
-  teamId = await world(db);
+  teamId = await adminWorld(db);
   etId = await createTeamEventType(db, who("ada"), teamId, "round_robin", form(patch));
   await setHosts(db, who("ada"), teamId, etId, {
     hosts: Object.values(groups)
