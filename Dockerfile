@@ -14,9 +14,9 @@ COPY . .
 RUN npm run build
 
 FROM node:24-alpine AS runtime
-LABEL org.opencontainers.image.title="LibreCal" \
+LABEL org.opencontainers.image.title="Meetpad" \
       org.opencontainers.image.description="Open scheduling you can host yourself, based on OpenCalendar" \
-      org.opencontainers.image.source="https://github.com/soluma-io/librecal" \
+      org.opencontainers.image.source="https://github.com/soluma-io/meetpad" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 # The runtime needs only `node`: drop the bundled package managers (smaller image, and their
 # own dependencies no longer show up in vulnerability scans).

@@ -4,14 +4,16 @@ import { account, app, appUsage, user } from "@/db/schema";
 import { getDb } from "@/db/client";
 import { OIDC_PROVIDER_ID } from "@/lib/auth/oidc";
 import { tokenMatches } from "@/lib/ids";
+import { actAsHeader } from "./act-as";
 import { type ApiScope, bearerToken, parseAppToken } from "./keys";
 import { fail } from "./respond";
 
 /**
  * Who an `/api/v1` request comes from. Every request comes through an app an admin installed:
- * `Authorization: Bearer lc_app_<appId>_<secret>` names the app, `LibreCal-Act-As` the person it
+ * `Authorization: Bearer lc_app_<appId>_<secret>` names the app, `Meetpad-Act-As` the person it
  * acts for (their OIDC subject, or the email address of an account whose address is verified).
  * The request then runs as that person with the app's scopes and never with admin rights.
+ * LibreCal's `LibreCal-Act-As` header is still accepted (lib/api/act-as.ts).
  */
 
 /** API-010: requests per app and person and minute (in this process; one web instance here). */
@@ -19,8 +21,6 @@ export const API_RATE_LIMIT = 120;
 const WINDOW_MS = 60_000;
 /** app_usage.last_used_at is written at most this often per app and person. */
 export const USAGE_TOUCH_MS = 60_000;
-
-export const ACT_AS_HEADER = "librecal-act-as";
 
 export type ApiCaller = {
   appId: string;
@@ -149,7 +149,7 @@ export async function findCaller(db: Database, token: string, actAs: string | nu
 async function refuse(request: Request, refusal: Exclude<ApiRefusal, "unauthorized">): Promise<Response> {
   const response =
     refusal === "act_as_required"
-      ? fail(request, "validation_failed", "Name the person this request acts for in the LibreCal-Act-As header.")
+      ? fail(request, "validation_failed", "Name the person this request acts for in the Meetpad-Act-As header.")
       : fail(request, "forbidden", "This app cannot act for that person.");
   const body = (await response.json()) as { error: Record<string, unknown> };
   return Response.json({ ...body, error: { ...body.error, reason: refusal } }, { status: response.status, headers: response.headers });
@@ -164,7 +164,7 @@ export async function authenticate(request: Request, scope: ApiScope | null, db:
   const token = bearerToken(request.headers.get("authorization"));
   const challenge = { "WWW-Authenticate": 'Bearer realm="opencalendar"' };
   if (!token) return fail(request, "unauthorized", "An app secret is required (Authorization: Bearer lc_app_...).", { headers: challenge });
-  const caller = await findCaller(db, token, request.headers.get(ACT_AS_HEADER), now);
+  const caller = await findCaller(db, token, actAsHeader(request.headers), now);
   if (caller === "unauthorized") return fail(request, "unauthorized", "This app secret is not valid, or the app was revoked or its secret rotated.", { headers: challenge });
   if (typeof caller === "string") return refuse(request, caller);
   const rate = takeApiRate(`${caller.appId}:${caller.user.id}`, now);

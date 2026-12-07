@@ -1,6 +1,6 @@
 # Administration
 
-A LibreCal server is one organization. Its administrators set it up and run it: the teams and who
+A Meetpad server is one organization. Its administrators set it up and run it: the teams and who
 manages them, the accounts, how the app looks, and what it sends to other services. Only
 administrators see the **Administration** group in the sidebar, with four items:
 
@@ -105,7 +105,7 @@ Two rules keep the instance manageable:
   page. To turn a provider off completely, remove its credentials from the server environment.
 - **New account defaults**: time zone, first day of the week, time format and language for
   accounts created from now on. People can change their own later. The language is also used for
-  visitors whose browser asks for one LibreCal doesn't have; its server default is the
+  visitors whose browser asks for one Meetpad doesn't have; its server default is the
   `DEFAULT_LOCALE` environment variable, else English.
 
 ### Security
@@ -124,15 +124,15 @@ On an account's page, the **Security** tab shows whether two-factor is on. **Res
 
 ### Identity
 
-- **App name** replaces "LibreCal" in the browser tab, on the home page and in emails.
+- **App name** replaces "Meetpad" in the browser tab, on the home page and in emails.
 - **Description** is used by search engines and link previews. Leave it blank for the default.
 - **Credits** decides what the footer of booking, sign-in and dashboard pages says:
-  - **Hide "Powered by LibreCal"** removes the attribution text.
+  - **Hide "Powered by Meetpad"** removes the attribution text.
   - **Hide the source code link** replaces the link with an **About** link. The `/about` page always
     offers the source code.
   - With both hidden, pages have no footer.
 - **Logos and icons** are uploaded here and stored in the database. Choosing a file with **Upload**
-  saves it at once; **Use default** puts LibreCal's back.
+  saves it at once; **Use default** puts Meetpad's back.
 - In headers the logo is fitted into a box 30px tall and 128px wide: a square mark is shown 30px
   tall, a long wordmark smaller (a 6:1 logo about 20px tall). Upload it cropped tight to the
   artwork; the page adds the space around it.
@@ -143,7 +143,7 @@ On an account's page, the **Security** tab shows whether two-factor is on. **Res
 | Favicon | ICO, PNG, SVG | 256 KB |
 | Home screen icon | PNG (180×180) | 256 KB |
 
-> **License note.** LibreCal is licensed under the AGPL-3.0. If your server runs a modified
+> **License note.** Meetpad is licensed under the AGPL-3.0. If your server runs a modified
 > version, section 13 requires you to offer its source code to everyone who uses it. Hiding the footer
 > link is allowed because `/about` keeps the offer, but set the `SOURCE_URL` environment variable to
 > your fork.
@@ -235,7 +235,7 @@ delete it. A team's **Settings** tab links to its webhooks. See
 
 ### Apps
 
-An app is another service that uses LibreCal's API for the people on this server, such as a
+An app is another service that uses Meetpad's API for the people on this server, such as a
 webmail that shows bookings and booking links. You install it once; nobody else connects anything.
 
 1. On the **Apps** tab, click **Install app** at the foot of the list.
@@ -243,7 +243,7 @@ webmail that shows bookings and booking links. You install it once; nobody else 
 3. Under **Scopes**, tick what the app may do. Nothing is ticked at first, and **Install** stays
    disabled until you tick one.
 4. Click **Install**. The app's secret shows once: copy it now and enter it in the app's
-   server-side settings. LibreCal keeps only its hash.
+   server-side settings. Meetpad keeps only its hash.
 
 An app acts for one person at a time, named in each request, with that person's rights and never
 with administrator rights, even when it acts for an administrator. It can act for every active

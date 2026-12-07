@@ -1,6 +1,6 @@
 # Local Development Setup
 
-How to run LibreCal on your machine for development.
+How to run Meetpad on your machine for development.
 
 Last updated: 2026-09-28
 
@@ -15,7 +15,7 @@ Last updated: 2026-09-28
 ## 1. Install
 
 ```bash
-git clone <repo-url> librecal && cd librecal
+git clone <repo-url> meetpad && cd meetpad
 npm install
 ```
 

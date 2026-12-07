@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# The image is named after the product, not the repository: ghcr.io/<owner>/meetpad. Releases up
+# to 0.11.0 went to ghcr.io/<owner>/librecal, which stays as it is and gets no new versions.
+env:
+  IMAGE_NAME: meetpad
+
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -43,7 +48,7 @@ jobs:
         with: { persist-credentials: false }
       - name: Image name (GHCR requires lowercase)
         id: image
-        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
@@ -58,13 +63,13 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           load: true
-          tags: librecal:scan
+          tags: meetpad:scan
           cache-from: type=gha,scope=${{ matrix.arch }}
       - name: Scan image (fails on high/critical)
         if: matrix.arch == 'amd64'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: librecal:scan
+          image-ref: meetpad:scan
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
@@ -111,7 +116,7 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           pkg="$(node -p "require('./package.json').version")"
           if [ "$version" != "$pkg" ]; then echo "Tag v$version does not match package.json $pkg"; exit 1; fi
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}"
           tags="$image:$version"
           if [[ "$version" != *-* ]]; then
             major="${version%%.*}"; minor="${version#*.}"; minor="${minor%%.*}"
@@ -160,7 +165,7 @@ jobs:
           flag="--latest"; if [ "$PRERELEASE" = "true" ]; then flag="--prerelease"; fi
           # A maintainer may have published the release by hand already: then only refresh it.
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "LibreCal $GITHUB_REF_NAME" --notes-file release-notes.md "$flag"
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Meetpad $GITHUB_REF_NAME" --notes-file release-notes.md "$flag"
           else
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "LibreCal $GITHUB_REF_NAME" --notes-file release-notes.md "$flag"
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Meetpad $GITHUB_REF_NAME" --notes-file release-notes.md "$flag"
           fi

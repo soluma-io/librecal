@@ -175,7 +175,7 @@ async function seed(browser: Browser): Promise<World> {
     await sql(
       `INSERT INTO booking (id, uid, manage_token_hash, ical_uid, event_type_id, organizer_id, status, title, start_at, end_at, time_zone, location_kind, cancelled_at, cancelled_by)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'jitsi', $12, $13)`,
-      [bookingId, id(), id(), `${id()}@librecal`, b.type, b.host, b.status, `${b.title} with ${b.who}`, b.start, end, TZ,
+      [bookingId, id(), id(), `${id()}@meetpad`, b.type, b.host, b.status, `${b.title} with ${b.who}`, b.start, end, TZ,
         b.status === "cancelled" ? new Date(now - DAY) : null, b.status === "cancelled" ? "attendee" : null],
     );
     await sql(`INSERT INTO attendee (id, booking_id, name, email, time_zone) VALUES ($1, $2, $3, $4, $5)`, [
@@ -249,7 +249,7 @@ async function seed(browser: Browser): Promise<World> {
   // Webhooks of each scope, with a delivery log on the organization-wide one. Nothing is sent:
   // the secret is a placeholder and no booking is made through the app.
   const orgHook = id();
-  await sql(`INSERT INTO webhook (id, owner_user_id, instance_wide, url, encrypted_secret, triggers) VALUES ($1, $2, true, 'https://crm.example.com/hooks/librecal', 'placeholder', '{BOOKING_CREATED,BOOKING_CANCELLED,BOOKING_RESCHEDULED}')`, [orgHook, admin.id]);
+  await sql(`INSERT INTO webhook (id, owner_user_id, instance_wide, url, encrypted_secret, triggers) VALUES ($1, $2, true, 'https://crm.example.com/hooks/meetpad', 'placeholder', '{BOOKING_CREATED,BOOKING_CANCELLED,BOOKING_RESCHEDULED}')`, [orgHook, admin.id]);
   await sql(`INSERT INTO webhook (id, owner_user_id, team_id, url, encrypted_secret, triggers) VALUES ($1, $2, $3, 'https://support.example.com/intake', 'placeholder', '{BOOKING_CREATED}')`, [id(), admin.id, team]);
   await sql(`INSERT INTO webhook (id, owner_user_id, url, encrypted_secret, triggers, active) VALUES ($1, $2, 'https://hooks.example.org/ana', 'placeholder', '{BOOKING_CREATED,BOOKING_CANCELLED}', false)`, [id(), member.id]);
   await sql(`INSERT INTO webhook (id, owner_user_id, event_type_id, url, encrypted_secret, triggers) VALUES ($1, $2, $3, 'https://sheets.example.net/intro', 'placeholder', '{BOOKING_CREATED}')`, [id(), admin.id, intro]);

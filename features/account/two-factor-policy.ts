@@ -6,7 +6,7 @@ import { safeRedirectPath } from "@/lib/security/redirect";
 export const TWO_FACTOR_SETUP_PATH = "/two-factor/setup";
 
 /** Request header the proxy sets to the page's path and query, for the setup page's `next`. */
-export const REQUEST_PATH_HEADER = "x-librecal-path";
+export const REQUEST_PATH_HEADER = "x-meetpad-path";
 
 /**
  * Whether a signed-in member must set up two-factor before using the app: the instance requires

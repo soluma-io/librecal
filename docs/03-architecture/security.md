@@ -1,6 +1,6 @@
 # Security
 
-Threat model, authentication and authorization rules, and the controls LibreCal relies on.
+Threat model, authentication and authorization rules, and the controls Meetpad relies on.
 
 Last updated: 2026-12-07
 
@@ -117,7 +117,7 @@ roles, `admin` and member (`user.role = 'user'`), and a manager flag per team me
 
 **Apps** ([api-and-webhooks.md](./api-and-webhooks.md#apps-and-acting-for-a-person)): an
 admin-installed app authenticates with `lc_app_<appId>_<secret>` (hash compared in constant time,
-revoked or rotated secrets refused) and names the person in `LibreCal-Act-As` (an OIDC subject of
+revoked or rotated secrets refused) and names the person in `Meetpad-Act-As` (an OIDC subject of
 the sign-on provider, or a verified email; ambiguous, unknown and disabled people get one 403). The
 caller carries `viaApp`, and every admin check treats it as a member who manages their teams, so a
 leaked secret never has admin rights. Writes through an app are logged in `app_request` (90 days).

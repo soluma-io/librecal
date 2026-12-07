@@ -211,6 +211,13 @@
       "when": 1796635716707,
       "tag": "0029_organization_drop",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796662192818,
+      "tag": "0030_meetpad_defaults",
+      "breakpoints": true
     }
   ]
 }

@@ -84,7 +84,7 @@ export async function adminActor(db: Database, id: string): Promise<TeamActor> {
 }
 
 /** The headers that authenticate one API caller. */
-export type ApiAuth = { authorization: string; "librecal-act-as": string };
+export type ApiAuth = { authorization: string; "meetpad-act-as": string };
 
 /**
  * Request headers that authenticate API calls as `userId` with the given scopes: a freshly
@@ -93,5 +93,5 @@ export type ApiAuth = { authorization: string; "librecal-act-as": string };
 export async function apiAuth(db: Database, userId: string, scopes: string[]): Promise<ApiAuth> {
   const [person] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
   const { secret } = await installApp(db, { name: "test", scopes, createdBy: null, now: Date.now() });
-  return { authorization: `Bearer ${secret}`, "librecal-act-as": person.email };
+  return { authorization: `Bearer ${secret}`, "meetpad-act-as": person.email };
 }

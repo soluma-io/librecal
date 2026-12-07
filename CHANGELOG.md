@@ -1,12 +1,49 @@
 # Changelog
 
-All notable changes to LibreCal are documented here. The format follows
+All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). Upgrades within a major version are "pull the new
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
 ## [Unreleased]
+
+## [0.12.0] - 2026-12-07
+
+**LibreCal is now Meetpad.** Same app, same data, new name: the app, its emails, booking pages,
+documentation and repository (github.com/soluma-io/meetpad; the old address redirects) say
+Meetpad. 0.11.0 was the last LibreCal release. Nothing else changes in this release.
+
+### Changed
+- The image is **`ghcr.io/soluma-io/meetpad`** (`0.12.0`, `0.12`, `0` and `latest`).
+  `ghcr.io/soluma-io/librecal` stays as it is, with versions up to 0.11.0, and gets no new ones.
+- The built-in app name is **Meetpad**: page titles, the sidebar, "Powered by Meetpad", the
+  landing page and email footers. An instance whose admin chose its own name keeps it.
+- The API header naming the person an app acts for is **`Meetpad-Act-As`**. The old
+  `LibreCal-Act-As` header still works, so existing apps need no change.
+- New two-factor set-ups show "Meetpad" in the authenticator app. Authenticators set up before keep
+  their "LibreCal" label, and their codes keep working.
+- `docker-compose.yml` reads the image from **`MEETPAD_IMAGE`**; the old `OPENCALENDAR_IMAGE`
+  still works when `MEETPAD_IMAGE` is not set.
+- The Coolify template is now `deploy/coolify/meetpad.yaml`. Its web service keeps the name
+  `opencalendar`, so an existing Coolify deployment keeps its generated secrets and data.
+
+### For hosts: upgrading from LibreCal
+Change the image name and restart. Nothing else:
+
+- **Docker Compose:** set `MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.12` (or keep your
+  `OPENCALENDAR_IMAGE` line and change its value), then `docker compose pull && docker compose up -d`.
+  Run it from the same folder as before: Compose names the database volume after the folder. If
+  you move to a new folder, set `COMPOSE_PROJECT_NAME` to the old folder's name.
+- **Other setups (Coolify, Kubernetes, `docker run`):** replace `ghcr.io/soluma-io/librecal` with
+  `ghcr.io/soluma-io/meetpad` and use tag `0.12.0` or `0.12`.
+
+Environment variables, the database and its name, volumes, sign-in sessions, app secrets, webhook
+signatures (`X-OpenCalendar-*`) and the embed script keep their names and keep working.
+Migration 0030 runs on start: if the app name or landing text is still LibreCal's default, it
+clears them so the instance follows Meetpad's defaults. A name you chose is kept; to keep calling
+the instance LibreCal, set the name under Administration > Branding. The upgrade can roll replica
+by replica, and rolling back to `ghcr.io/soluma-io/librecal:0.11.0` needs no restore.
 
 ## [0.11.0] - 2026-12-07
 
@@ -392,7 +429,7 @@ optional and off until you set it.
 
 Everything is read at runtime from the environment (`.env` with docker compose); changing a value
 needs a restart, never a rebuild. Full reference: `.env.example` and
-[self-hosting](https://github.com/soluma-io/librecal/blob/main/docs/03-architecture/self-hosting.md#environment-variables).
+[self-hosting](https://github.com/soluma-io/meetpad/blob/main/docs/03-architecture/self-hosting.md#environment-variables).
 **New** marks a variable OpenCalendar 1.3.1 does not have, with the LibreCal version that added it.
 
 Required:
@@ -476,13 +513,13 @@ before.
 
 The first release of **LibreCal**: open scheduling with everything Cal.com does for scheduling, with
 no team or paid restriction. LibreCal is based on OpenCalendar by Kudret Yılmaz, changed by Soluma
-(see [NOTICE](https://github.com/soluma-io/librecal/blob/main/NOTICE)). It contains everything in OpenCalendar 1.3.1 plus the changes below.
+(see [NOTICE](https://github.com/soluma-io/meetpad/blob/main/NOTICE)). It contains everything in OpenCalendar 1.3.1 plus the changes below.
 
 **Why the version starts again at 0.1.0.** LibreCal is a new project with its own name, image and
 releases, so it starts its own version line instead of continuing OpenCalendar's 1.x numbers,
 which belong to OpenCalendar and would suggest an OpenCalendar release. 0.x also says that LibreCal's
 own interfaces (the REST API and the additions below) may still change before 1.0. The OpenCalendar
-releases that 0.1.0 builds on are kept below under [OpenCalendar releases](https://github.com/soluma-io/librecal/blob/main/CHANGELOG.md#opencalendar-releases).
+releases that 0.1.0 builds on are kept below under [OpenCalendar releases](https://github.com/soluma-io/meetpad/blob/main/CHANGELOG.md#opencalendar-releases).
 
 ### Renamed
 - The project is now **LibreCal**. The default app name, page titles, sign-in and sign-up pages,

@@ -94,16 +94,16 @@ const jsonContent = (schema: Json) => ({ "application/json": { schema } });
 
 /** The person an app acts for, sent with every authenticated request. */
 const ACT_AS_HEADER: Json = {
-  name: "LibreCal-Act-As",
+  name: "Meetpad-Act-As",
   in: "header",
   required: true,
-  description: "The person the app acts for: their OIDC subject, or the verified email address of their account. The request runs with that person's rights, never with admin rights.",
+  description: "The person the app acts for: their OIDC subject, or the verified email address of their account. The request runs with that person's rights, never with admin rights. The older name LibreCal-Act-As is still accepted.",
   schema: { type: "string", minLength: 1 },
 };
 
 /** What authentication can answer on any operation that needs an app secret, by error code. */
 const AUTH_ANSWERS: Partial<Record<ApiErrorCode, string>> = {
-  validation_failed: "validation_failed (reason act_as_required: no LibreCal-Act-As header)",
+  validation_failed: "validation_failed (reason act_as_required: no Meetpad-Act-As header)",
   unauthorized: "unauthorized (an unknown, revoked or rotated app secret)",
   forbidden: "forbidden (reason not_in_app_audience: no such active person; without a reason: the app lacks the scope)",
 };
@@ -165,7 +165,7 @@ export function buildOpenApi(fragments: OpenApiFragment[], info: { version: stri
   }
   return {
     openapi: "3.1.0",
-    info: { title: "LibreCal API", version: info.version },
+    info: { title: "Meetpad API", version: info.version },
     servers: [{ url: info.serverUrl }],
     tags: [...tags].map((name) => ({ name })),
     paths,
@@ -175,7 +175,7 @@ export function buildOpenApi(fragments: OpenApiFragment[], info: { version: stri
           type: "http",
           scheme: "bearer",
           description:
-            "An app secret, `lc_app_<appId>_<secret>`, shown once when an admin installs the app. Send it with the `LibreCal-Act-As` header naming the person the app acts for. Answers: 400 `act_as_required` without the header; 403 `not_in_app_audience` for an unknown, ambiguous or disabled person; 401 for an unknown, revoked or rotated secret.",
+            "An app secret, `lc_app_<appId>_<secret>`, shown once when an admin installs the app. Send it with the `Meetpad-Act-As` header naming the person the app acts for. Answers: 400 `act_as_required` without the header; 403 `not_in_app_audience` for an unknown, ambiguous or disabled person; 401 for an unknown, revoked or rotated secret.",
         },
       },
     },

@@ -16,6 +16,8 @@ permissions:
 
 env:
   NEXT_TELEMETRY_DISABLED: 1
+  # Images go to ghcr.io/<owner>/meetpad (see release.yml), whatever the repository is called.
+  IMAGE_NAME: meetpad
 
 jobs:
   static:
@@ -80,7 +82,7 @@ jobs:
       APP_URL: http://localhost:3000
       SMTP_HOST: localhost
       SMTP_PORT: "1025"
-      SMTP_FROM: LibreCal <no-reply@localhost>
+      SMTP_FROM: Meetpad <no-reply@localhost>
       WORKER_MODE: inline
       E2E_BASE_URL: http://localhost:3000
       ALLOW_PRIVATE_NETWORK_INTEGRATIONS: "true"
@@ -144,7 +146,7 @@ jobs:
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - name: Image name (GHCR requires lowercase)
         id: image
-        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}" >> "$GITHUB_OUTPUT"
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         if: env.PUBLISH == 'true'
         with:
@@ -159,14 +161,14 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           load: true
-          tags: librecal:scan
+          tags: meetpad:scan
           cache-from: type=gha,scope=${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
       - name: Scan image (fails on high/critical)
         if: matrix.arch == 'amd64'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: librecal:scan
+          image-ref: meetpad:scan
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
@@ -217,6 +219,6 @@ jobs:
       - name: Tag :main and :sha-<sha>
         working-directory: /tmp/digests
         run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}"
           # shellcheck disable=SC2046
           docker buildx imagetools create -t "$image:main" -t "$image:sha-$GITHUB_SHA" $(printf "$image@sha256:%s " *)

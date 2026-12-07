@@ -13,7 +13,7 @@ Last updated: 2026-12-07
 
 Only **apps** call `/api/v1`. An administrator installs an app in **Administration > Integrations >
 Apps** with a name and its scopes. The app then acts for one person per request, named in the
-`LibreCal-Act-As` header, with that person's rights as a member and as the manager of the teams they
+`Meetpad-Act-As` header, with that person's rights as a member and as the manager of the teams they
 manage, and **never with admin rights**, even when the person is an admin. There are no personal
 API keys, no connect flow and no OAuth consent.
 
@@ -24,7 +24,7 @@ Code: `app/api/v1/**`, `features/api/server/*`, `lib/api/*`, `features/apps/serv
 
 ## Apps and acting for a person
 
-**Install.** The admin names the app and ticks its scopes (none is preselected). LibreCal shows the
+**Install.** The admin names the app and ticks its scopes (none is preselected). Meetpad shows the
 secret once, as `lc_app_<appId>_<secret>`, where the secret is 32 random bytes in base64url. Only
 its SHA-256 is stored (`app.secret_hash`).
 
@@ -32,8 +32,11 @@ its SHA-256 is stored (`app.secret_hash`).
 
 ```text
 Authorization: Bearer lc_app_<appId>_<secret>
-LibreCal-Act-As: <the person's OIDC subject, or the verified email address of their account>
+Meetpad-Act-As: <the person's OIDC subject, or the verified email address of their account>
 ```
+
+The older header name `LibreCal-Act-As` from before the project was renamed to Meetpad is still
+accepted.
 
 `findCaller` in `lib/api/auth.ts` matches the token's shape, loads the app by id, compares hashes
 in constant time and refuses a revoked app. It then resolves the person: an OIDC subject is matched
@@ -42,7 +45,7 @@ address only against an account whose email is verified. The audience is every a
 
 | Case | Answer |
 |---|---|
-| No `LibreCal-Act-As` header | 400, `error.code` `validation_failed`, `error.reason` `act_as_required` |
+| No `Meetpad-Act-As` header | 400, `error.code` `validation_failed`, `error.reason` `act_as_required` |
 | Unknown person, a value matching more than one account, or a disabled account | 403, `error.code` `forbidden`, `error.reason` `not_in_app_audience` (one body for all, so callers can't list accounts) |
 | Unknown, revoked or rotated secret | 401 `unauthorized` |
 | The app lacks the operation's scope | 403 `forbidden` |
@@ -73,10 +76,10 @@ Anything that used `/settings/connect`, `POST /api/v1/connect` or a personal key
 1. Drop the connect flow: no `POST /api/v1/connect`, no `/api/v1/connect/poll`, no
    `/settings/connect/<token>` link, and no per-person key capture. `DELETE /api/v1/me/key` is
    gone; disconnecting is the admin's **Revoke**.
-2. Take the app secret from configuration: the server's admin installs the app in LibreCal and
+2. Take the app secret from configuration: the server's admin installs the app in Meetpad and
    enters the secret in the integrator's server-side settings. The secret can act for every
    active account, so it lives in a server-side proxy, never in a browser.
-3. Send `Authorization: Bearer <secret>` and `LibreCal-Act-As: <OIDC sub, or verified email>` on
+3. Send `Authorization: Bearer <secret>` and `Meetpad-Act-As: <OIDC sub, or verified email>` on
    every request.
 4. Handle 400 `act_as_required`, 403 `not_in_app_audience`, and 401 (revoked or rotated).
 5. Stop using the scopes `teams:write`, `webhooks:read` and `webhooks:write` and the
@@ -328,8 +331,8 @@ X-OpenCalendar-Delivery: 3f0c2a4e-8a51-4c52-9d0e-1f6f3b2d9c11
 X-OpenCalendar-Signature: t=1791201603,v1=5f2b...e9
 ```
 
-The header names and User-Agent keep the OpenCalendar name from before the project was renamed to
-LibreCal, so receivers written for OpenCalendar keep working.
+The header names and User-Agent keep the OpenCalendar name from before the project was renamed
+(to LibreCal, then Meetpad), so receivers written for OpenCalendar keep working.
 
 - `v1 = hex(HMAC-SHA256(secret, "<t>.<rawBody>"))`, `t` in Unix seconds. The secret
   (`whsec_` + 32 random bytes, base64url) is generated per subscription, shown once after

@@ -78,7 +78,7 @@ describe("a member's Settings > Apps", () => {
     resetApiRates();
     vi.useFakeTimers({ toFake: ["Date"], now: NOW });
     try {
-      const res = await me.GET(new Request("https://cal.test/api/v1/me", { headers: { authorization: `Bearer ${mailSecret}`, "librecal-act-as": "cy@example.com" } }));
+      const res = await me.GET(new Request("https://cal.test/api/v1/me", { headers: { authorization: `Bearer ${mailSecret}`, "meetpad-act-as": "cy@example.com" } }));
       expect(res.status).toBe(200);
     } finally {
       vi.useRealTimers();

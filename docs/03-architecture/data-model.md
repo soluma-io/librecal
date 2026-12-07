@@ -1,6 +1,6 @@
 # Data model
 
-Drizzle/PostgreSQL table design for LibreCal, with milestones, indexes and double-booking protection.
+Drizzle/PostgreSQL table design for Meetpad, with milestones, indexes and double-booking protection.
 
 Last updated: 2026-12-07
 
@@ -249,7 +249,7 @@ bookkeeping. Team-scoped workflows arrived in M4 (`workflow.team_id`). Workflow 
 | Table | Columns | M |
 |---|---|---|
 | `payment` | id, booking_id FK unique, provider text, external_id text (Checkout session / PaymentIntent), amount int, currency char(3), status enum(`pending`,`paid`,`refunded`,`failed`,`expired`), refunded_amount int | M5 |
-| `app` | id, name, secret_hash (SHA-256), scopes text[], created_by FK null, created_at, rotated_at, revoked_at. An admin-installed app that acts for a person (`LibreCal-Act-As`); replaces the dropped `api_key` and `api_connect` tables (0.11) | M5 |
+| `app` | id, name, secret_hash (SHA-256), scopes text[], created_by FK null, created_at, rotated_at, revoked_at. An admin-installed app that acts for a person (`Meetpad-Act-As`); replaces the dropped `api_key` and `api_connect` tables (0.11) | M5 |
 | `app_usage` | app_id FK, user_id FK, last_used_at; PK(app_id, user_id); written at most once a minute | M5 |
 | `app_request` | id, app_id FK, user_id FK, method, path, status, at; one row per write through an app, pruned after 90 days | M5 |
 | `api_idempotency` (app column) | app_id FK null, part of the unique key with user, route and key | M5 |

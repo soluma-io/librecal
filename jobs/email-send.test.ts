@@ -78,7 +78,7 @@ describe("createEmailSendHandler", () => {
     const request = { to: "a@b.test", fromName: "Acme Support", template: "magic-link" as const, props: { url: "https://x.test/m" } };
     expect(openEmail(cipher, sealEmail(cipher, request))).toMatchObject({ fromName: "Acme Support" });
     expect(() => sealEmail(cipher, { ...request, fromName: "x".repeat(61) })).toThrow();
-    await createEmailSendHandler({ mailer, from: "LibreCal <no-reply@cal.test>", cipher })([job(sealEmail(cipher, request))]);
+    await createEmailSendHandler({ mailer, from: "Meetpad <no-reply@cal.test>", cipher })([job(sealEmail(cipher, request))]);
     await createEmailSendHandler({ mailer, from: "no-reply@cal.test", cipher })([job(sealEmail(cipher, request))]);
     expect(sent.map((m) => m.from)).toEqual(['"Acme Support" <no-reply@cal.test>', '"Acme Support" <no-reply@cal.test>']);
   });

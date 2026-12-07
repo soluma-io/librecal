@@ -1,15 +1,15 @@
 <div align="center">
 
-# LibreCal
+# Meetpad
 
 **Open scheduling you can host yourself.**<br>
 Everything Cal.com does for scheduling, with no team or paid restriction.
 No license keys, no telemetry.
 
-[![CI](https://github.com/soluma-io/librecal/actions/workflows/ci.yml/badge.svg)](https://github.com/soluma-io/librecal/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/soluma-io/librecal)](https://github.com/soluma-io/librecal/releases)
+[![CI](https://github.com/soluma-io/meetpad/actions/workflows/ci.yml/badge.svg)](https://github.com/soluma-io/meetpad/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/soluma-io/meetpad)](https://github.com/soluma-io/meetpad/releases)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](./LICENSE)
-[![Docker image](https://img.shields.io/badge/docker-ghcr.io-2496ED?logo=docker&logoColor=white)](https://github.com/soluma-io/librecal/pkgs/container/librecal)
+[![Docker image](https://img.shields.io/badge/docker-ghcr.io-2496ED?logo=docker&logoColor=white)](https://github.com/soluma-io/meetpad/pkgs/container/meetpad)
 
 [Quick start](#quick-start-self-hosting) · [Features](#features) · [User guide](./docs/06-user-guide/README.md) · [Self-hosting](./docs/03-architecture/self-hosting.md) · [Changelog](./CHANGELOG.md)
 
@@ -17,17 +17,20 @@ No license keys, no telemetry.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
-  <img alt="LibreCal Home: the sidebar, a set-up checklist, tiles for today, this week, requests to confirm and no-shows, and the next meetings grouped by day" src="docs/images/dashboard.png" width="100%">
+  <img alt="Meetpad Home: the sidebar, a set-up checklist, tiles for today, this week, requests to confirm and no-shows, and the next meetings grouped by day" src="docs/images/dashboard.png" width="100%">
 </picture>
 
 </div>
 
 > Based on OpenCalendar by Kudret Yılmaz, changed by Soluma, 2026-12-04.
 > See [NOTICE](./NOTICE) and [what changed](./CHANGELOG.md#010---2026-12-04).
+>
+> **LibreCal is now Meetpad.** Same app, same data: an existing LibreCal install switches by
+> changing the image name to `ghcr.io/soluma-io/meetpad` ([how](./CHANGELOG.md#0120---2026-12-07)).
 
-## Why LibreCal
+## Why Meetpad
 
-LibreCal's purpose is open scheduling: everything Cal.com does for scheduling, with no team
+Meetpad's purpose is open scheduling: everything Cal.com does for scheduling, with no team
 or paid restriction. Round robin, collective events, routing forms, workflows, webhooks, embeds and
 an API are all in the one free, self-hostable code base, for one person or a whole organisation.
 
@@ -124,19 +127,19 @@ Open **Embed** on any event type, your profile, a team or a routing form. Pick i
 ## Quick start (self-hosting)
 
 ```bash
-git clone https://github.com/soluma-io/librecal.git && cd librecal
+git clone https://github.com/soluma-io/meetpad.git && cd meetpad
 cp .env.example .env   # set APP_URL, AUTH_SECRET, ENCRYPTION_KEY, POSTGRES_PASSWORD and SMTP
-OPENCALENDAR_IMAGE=ghcr.io/soluma-io/librecal:0.11 docker compose up -d --no-build
+MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.12 docker compose up -d --no-build
 ```
 
 Environment variables, database names and the embed and webhook protocols keep their OpenCalendar
-names, so an OpenCalendar installation switches by changing only the image. The app listens on `127.0.0.1:3000`. Put a TLS reverse proxy (e.g. Caddy) in front and create your account right away: the first account becomes the administrator. Full guide: [self-hosting](./docs/03-architecture/self-hosting.md).
+names, so an OpenCalendar or LibreCal installation switches by changing only the image. The app listens on `127.0.0.1:3000`. Put a TLS reverse proxy (e.g. Caddy) in front and create your account right away: the first account becomes the administrator. Full guide: [self-hosting](./docs/03-architecture/self-hosting.md).
 
-**Coolify:** paste [`deploy/coolify/opencalendar.yaml`](./deploy/coolify/opencalendar.yaml) into a *Docker Compose Empty* resource, set your SMTP values and deploy. Coolify generates the secrets and the domain ([details](./docs/03-architecture/self-hosting.md#coolify)).
+**Coolify:** paste [`deploy/coolify/meetpad.yaml`](./deploy/coolify/meetpad.yaml) into a *Docker Compose Empty* resource, set your SMTP values and deploy. Coolify generates the secrets and the domain ([details](./docs/03-architecture/self-hosting.md#coolify)).
 
 ## Documentation
 
-- [User guide](./docs/06-user-guide/README.md): using LibreCal
+- [User guide](./docs/06-user-guide/README.md): using Meetpad
 - [Self-hosting](./docs/03-architecture/self-hosting.md): install, configure, upgrade, back up
 - [Webhooks](./docs/03-architecture/api-and-webhooks.md#webhooks) and [embeds](./docs/03-architecture/embeds.md): reference
 - [Security](./docs/03-architecture/security.md) · [Changelog](./CHANGELOG.md) · [Roadmap](./docs/05-roadmap/roadmap.md)
@@ -164,7 +167,7 @@ Please report vulnerabilities privately; see [SECURITY.md](./SECURITY.md).
 
 ## License and credit
 
-LibreCal is based on [OpenCalendar](https://github.com/kudretyilmazz/opencalendar) by Kudret Yılmaz,
-changed by Soluma (2026-12-04); see [NOTICE](./NOTICE).
+Meetpad is based on [OpenCalendar](https://github.com/kudretyilmazz/opencalendar) by Kudret Yılmaz,
+changed by Soluma (2026-12-04), and was called LibreCal up to version 0.11; see [NOTICE](./NOTICE).
 
 [GNU Affero General Public License v3.0](./LICENSE). If you run a modified version as a service, you must offer its source to your users. Set `SOURCE_URL` to your fork; the page footer and the `/about` page link to it (admins can hide the footer link, but `/about` always offers the source).

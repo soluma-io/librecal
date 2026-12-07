@@ -47,5 +47,5 @@ next-env.d.ts
 /playwright-report
 /playwright/.cache
 
-# Superteam working files: never in this public repo
-.superteam/
+# Local working files: never in this public repo
+.work/

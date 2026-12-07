@@ -1,15 +1,15 @@
 # User Guide
 
-How to use LibreCal to schedule meetings with your team and the world.
+How to use Meetpad to schedule meetings with your team and the world.
 
 **Last updated:** 2026-12-07
 
-This guide is for the people who use LibreCal day to day: hosts, team managers and
+This guide is for the people who use Meetpad day to day: hosts, team managers and
 administrators. It names the buttons and menus as they appear on screen.
 
 ## Getting started
 
-Start here if you're new to LibreCal: [Getting started](./getting-started.md) covers account setup, email verification, and your public booking page.
+Start here if you're new to Meetpad: [Getting started](./getting-started.md) covers account setup, email verification, and your public booking page.
 
 ## Finding your way around
 
@@ -56,10 +56,10 @@ Start here if you're new to LibreCal: [Getting started](./getting-started.md) co
 - **Webhooks** - Notifications to other services when bookings happen, set up by administrators. See [Webhooks](./embedding-and-integrations.md#webhooks) and the [webhook reference](../03-architecture/api-and-webhooks.md#webhooks).
 - **Apps** - Services an administrator installed, such as your webmail, can read and change your bookings and event types through the REST API, never with administrator rights. **Settings**, tab **Apps**, lists them. See [Apps](./embedding-and-integrations.md#apps).
 - **Administration** - Administrators manage teams under **Teams**, accounts and sign-ups under **Users**, the app's name, logo, colors, emails and home page under **Branding**, and webhooks and apps under **Integrations**. See [Administration](./administration.md).
-- **Self-hosting** - Run LibreCal on your own infrastructure. See the [Self-hosting guide](../03-architecture/self-hosting.md).
+- **Self-hosting** - Run Meetpad on your own infrastructure. See the [Self-hosting guide](../03-architecture/self-hosting.md).
 
 ## Need help?
 
 Check the [troubleshooter](./availability.md#troubleshoot-your-availability) first — it explains why slots are or aren't available.
 
-For problems with signing in, email delivery or a provider that isn't offered, ask your LibreCal administrator. Administrators find the technical details in the self-hosting guide and the webhook reference.
+For problems with signing in, email delivery or a provider that isn't offered, ask your Meetpad administrator. Administrators find the technical details in the self-hosting guide and the webhook reference.

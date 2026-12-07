@@ -105,12 +105,12 @@ test("an English host picks Deutsch in Settings and finds settings, calendars an
   await execSql("insert into webhook (id, owner_user_id, url, encrypted_secret, triggers) values ($1, $2, $3, $4, $5)", [
     hookId,
     userId,
-    "https://hooks.example.org/librecal/secret-path?token=abc",
+    "https://hooks.example.org/meetpad/secret-path?token=abc",
     "sealed",
     ["BOOKING_CREATED"],
   ]);
   try {
-    const me = await request.get("/api/v1/me", { headers: { authorization: `Bearer lc_app_${appId}_${secret}`, "librecal-act-as": email } });
+    const me = await request.get("/api/v1/me", { headers: { authorization: `Bearer lc_app_${appId}_${secret}`, "meetpad-act-as": email } });
     expect(me.status()).toBe(200);
 
     await page.goto("/settings/profile?tab=apps");

@@ -1,6 +1,6 @@
 # Requirements
 
-Functional and non-functional requirements for LibreCal, each with a stable ID, a priority and a target milestone.
+Functional and non-functional requirements for Meetpad, each with a stable ID, a priority and a target milestone.
 
 Last updated: 2026-12-07
 
@@ -188,7 +188,7 @@ Related: [Vision](./vision.md) · [User flows](./user-flows.md) · [Glossary](./
 | API-004 | Webhook targets that resolve to private, loopback or link-local addresses are rejected by default (SSRF protection). An admin setting can allow them. | Must | M3 |
 | API-005 | Webhook payloads have a versioned, documented JSON schema. Breaking changes require a new payload version. | Must | M3 |
 | API-006 | A REST API v1 under `/api/v1` with JSON, cursor pagination and a consistent error envelope. | Must | M5 |
-| API-007 | Admins install apps with a name and scopes (read/write per resource). An app's secret is shown once and stored hashed; it can be rotated or revoked at once. An app acts for one person per request (`LibreCal-Act-As`: OIDC subject or verified email) with that person's rights, never admin rights, and its writes are logged. Personal API keys were removed in 0.11. | Must | M5 |
+| API-007 | Admins install apps with a name and scopes (read/write per resource). An app's secret is shown once and stored hashed; it can be rotated or revoked at once. An app acts for one person per request (`Meetpad-Act-As`: OIDC subject or verified email) with that person's rights, never admin rights, and its writes are logged. Personal API keys were removed in 0.11. | Must | M5 |
 | API-008 | An OpenAPI 3.1 document is generated from the route schemas and served at `/api/v1/openapi.json`, together with a rendered reference page. | Must | M5 |
 | API-009 | API endpoints cover event types, schedules, slots (with reason codes on request), bookings (create/cancel/reschedule/confirm), teams and memberships, routing forms, workflows and out of office. Webhooks are managed in the UI only. | Must | M5 |
 | API-010 | The API is rate-limited per app and person (120 req/min) and returns standard `RateLimit-*` headers. | Must | M5 |
@@ -219,7 +219,7 @@ Related: [Vision](./vision.md) · [User flows](./user-flows.md) · [Glossary](./
 | ADM-008 | Users can export all their data (profile, event types, schedules, bookings, attendees, workflows) as a JSON archive. | Should | M5 |
 | ADM-009 | An instance admin area to list, search, disable and delete users, change the signup mode, see job queue health and view integration configuration status. | Must | M6 |
 | ADM-010 | An append-only audit log of security-relevant actions (sign-in, 2FA changes, role and manager changes, app installs, rotations and revocations, SSO config, admin actions, data export or deletion) with actor, IP and timestamp. It can be viewed by instance admins. | Must | M6 |
-| ADM-011 | Branding and white-label: an instance-wide app name, logo, favicon and brand color, per-team logo and brand color, and removal of "Powered by LibreCal" from booking pages and emails. | Should | M6 |
+| ADM-011 | Branding and white-label: an instance-wide app name, logo, favicon and brand color, per-team logo and brand color, and removal of "Powered by Meetpad" from booking pages and emails. | Should | M6 |
 | ADM-012 | An installable PWA with offline-capable dashboard shell and push notifications for new bookings. | Could | Post-1.0 |
 | ADM-013 | Multi-tenant SaaS mode with isolated organizations, custom domains and per-tenant billing. | Could | Post-1.0 |
 | ADM-014 | AI assistance features (for example natural-language availability setup, booking summaries), opt-in and provider-configurable. | Could | Post-1.0 |
