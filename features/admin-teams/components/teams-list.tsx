@@ -31,7 +31,7 @@ export function TeamsList({ rows, query }: { rows: AdminTeamRow[]; query?: strin
       >
         {rows.map((row) => {
           const managers = row.managers.join(", ");
-          const path = `/${row.slug}`;
+          const path = `/team/${row.slug}`;
           return (
             <ConfigTableRow key={row.id} grid={GRID} href={`/teams/${row.id}`} label={t("open", { name: row.name })} data-testid={`team-row-${row.slug}`}>
               <span role="cell" className="flex min-w-0 items-center gap-2">

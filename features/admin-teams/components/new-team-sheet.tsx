@@ -51,7 +51,7 @@ export function NewTeamSheet({ appUrl, closeHref }: { appUrl: string; closeHref:
             aria-describedby={described("name")}
             onChange={(e) => {
               const name = e.target.value;
-              setValues((v) => ({ ...v, name, ...(slugTouched ? {} : { slug: slugify(name) }) }));
+              setValues((v) => ({ ...v, name, ...(slugTouched ? {} : { slug: name.trim() ? slugify(name) : "" }) }));
             }}
           />
         </ConfigField>
