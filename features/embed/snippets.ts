@@ -16,7 +16,7 @@ import type { EmbedTarget } from "./target";
 export type SnippetFormat = "html" | "iframe" | "link";
 export const SNIPPET_FORMATS: readonly SnippetFormat[] = ["html", "iframe", "link"];
 
-/** The loader's `config` / `data-opencalendar-config` object (EMB-004 keys only). */
+/** The loader's `config` / `data-meetpad-config` object (EMB-004 keys only). */
 export type EmbedConfig = {
   theme?: "light" | "dark";
   brand?: string;
@@ -28,7 +28,7 @@ export type EmbedConfig = {
   lang?: Locale;
 };
 
-/** Arguments of `OpenCalendar.floatingButton(...)`. */
+/** Arguments of `Meetpad.floatingButton(...)`. */
 export type FloatingButtonArgs = {
   calLink: string;
   text?: string;
@@ -156,7 +156,7 @@ export function bookingPageUrl(
 }
 
 const configAttribute = (config: EmbedConfig) =>
-  Object.keys(config).length > 0 ? ` data-opencalendar-config='${jsonAttribute(config)}'` : "";
+  Object.keys(config).length > 0 ? ` data-meetpad-config='${jsonAttribute(config)}'` : "";
 
 function loaderScript(appUrl: string, async: boolean): string {
   return `<script src="${escapeHtml(`${normalizeAppUrl(appUrl)}/embed.js`)}"${async ? " async" : ""}></script>`;
@@ -166,7 +166,7 @@ function inlineSnippet({ appUrl, target, options }: SnippetInput): string {
   const o = sanitizeEmbedOptions(options);
   const style = `width:${o.width};height:${o.height}px;overflow:auto`;
   return [
-    `<div data-opencalendar-inline="${escapeHtml(splitCalLink(target.calLink).path)}"${configAttribute(embedConfig(target, o))} style="${escapeHtml(style)}"></div>`,
+    `<div data-meetpad-inline="${escapeHtml(splitCalLink(target.calLink).path)}"${configAttribute(embedConfig(target, o))} style="${escapeHtml(style)}"></div>`,
     loaderScript(appUrl, true),
   ].join("\n");
 }
@@ -174,7 +174,7 @@ function inlineSnippet({ appUrl, target, options }: SnippetInput): string {
 function popupSnippet({ appUrl, target, options }: SnippetInput): string {
   const o = sanitizeEmbedOptions(options);
   return [
-    `<button type="button" data-opencalendar-link="${escapeHtml(splitCalLink(target.calLink).path)}"${configAttribute(embedConfig(target, o))}>${escapeHtml(o.buttonText)}</button>`,
+    `<button type="button" data-meetpad-link="${escapeHtml(splitCalLink(target.calLink).path)}"${configAttribute(embedConfig(target, o))}>${escapeHtml(o.buttonText)}</button>`,
     loaderScript(appUrl, true),
   ].join("\n");
 }
@@ -184,7 +184,7 @@ function floatingSnippet({ appUrl, target, options }: SnippetInput): string {
   return [
     loaderScript(appUrl, false),
     "<script>",
-    `  OpenCalendar.floatingButton(${jsonScript(floatingButtonArgs(target, options), 2).replace(/\n/g, "\n  ")});`,
+    `  Meetpad.floatingButton(${jsonScript(floatingButtonArgs(target, options), 2).replace(/\n/g, "\n  ")});`,
     "</script>",
   ].join("\n");
 }

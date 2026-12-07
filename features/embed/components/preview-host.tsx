@@ -7,19 +7,19 @@ import { embedConfig, type FloatingButtonArgs, floatingButtonArgs } from "../sni
 import type { EmbedTarget } from "../target";
 
 type Loader = { floatingButton: (args: FloatingButtonArgs) => { remove: () => void } };
-type LoaderWindow = Window & { OpenCalendar?: Loader };
+type LoaderWindow = Window & { Meetpad?: Loader };
 
-const LOADER_ID = "opencalendar-loader";
+const LOADER_ID = "meetpad-loader";
 
 /**
  * Loads /embed.js once, after hydration: the loader's auto-init changes the DOM (it fills
- * [data-opencalendar-inline]), which must not happen before React has hydrated this page.
+ * [data-meetpad-inline]), which must not happen before React has hydrated this page.
  * Scripts added by an already-trusted script are allowed by 'strict-dynamic'; the nonce is set
  * as well so the tag also passes a nonce-only policy.
  */
 function loadLoader(nonce: string | undefined, onLoad: () => void, onError: () => void): () => void {
   const w = window as LoaderWindow;
-  if (w.OpenCalendar) {
+  if (w.Meetpad) {
     onLoad();
     return () => {};
   }
@@ -48,7 +48,7 @@ function Bar({ className }: { className: string }) {
 /**
  * The embed builder's preview: a neutral "your website" mock page running the real loader with the
  * chosen settings, exactly as the generated snippet would (data attributes for inline and popup,
- * `OpenCalendar.floatingButton` for the floating button).
+ * `Meetpad.floatingButton` for the floating button).
  */
 export function PreviewHost({
   calLink,
@@ -72,7 +72,7 @@ export function PreviewHost({
     const { calLink: link, kind: k, mode: m, options: o } = initial.current;
     let removeButton: (() => void) | undefined;
     const onLoad = () => {
-      const loader = (window as LoaderWindow).OpenCalendar;
+      const loader = (window as LoaderWindow).Meetpad;
       if (m !== "floating" || !loader || removeButton) return;
       removeButton = loader.floatingButton(floatingButtonArgs({ kind: k, calLink: link }, o)).remove;
     };
@@ -112,8 +112,8 @@ export function PreviewHost({
         </div>
         {mode === "inline" && (
           <div
-            data-opencalendar-inline={calLink}
-            data-opencalendar-config={hasConfig ? config : undefined}
+            data-meetpad-inline={calLink}
+            data-meetpad-config={hasConfig ? config : undefined}
             style={{ width: options.width, height: options.height, overflow: "auto" }}
             className="max-w-full rounded-md border border-dashed border-border"
           />
@@ -122,8 +122,8 @@ export function PreviewHost({
           <div>
             <button
               type="button"
-              data-opencalendar-link={calLink}
-              data-opencalendar-config={hasConfig ? config : undefined}
+              data-meetpad-link={calLink}
+              data-meetpad-config={hasConfig ? config : undefined}
               className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               {options.buttonText}

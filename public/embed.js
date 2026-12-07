@@ -1,9 +1,18 @@
-/*! OpenCalendar embed loader, protocol v1 | AGPL-3.0-only | docs/03-architecture/embeds.md */
+/*! Meetpad embed loader, protocol v1 | AGPL-3.0-only | docs/03-architecture/embeds.md */
 (function (w, d) {
   "use strict";
-  if (w.OpenCalendar && w.OpenCalendar.protocolVersion) return;
+  // The API is window.Meetpad; window.OpenCalendar is the same object, for embeds written before the rename.
+  var loaded = w.Meetpad || w.OpenCalendar;
+  if (loaded && loaded.protocolVersion) {
+    w.Meetpad = w.OpenCalendar = loaded;
+    return;
+  }
 
+  // The protocol v1 message source keeps its original name: pages that listen to the booking
+  // frame's messages directly check it (docs/03-architecture/embeds.md).
   var SOURCE = "opencalendar";
+  // Host markup: data-meetpad-*, or the older data-opencalendar-* when the new attribute is absent.
+  var PREFIXES = ["data-meetpad-", "data-opencalendar-"];
   var VERSION = 1;
   var EVENTS = ["ready", "dateSelected", "slotSelected", "bookingSuccessful", "bookingFailed", "dimensionsChanged"];
   var Z = 2147483000;
@@ -16,7 +25,7 @@
   var modal = null;
 
   function fail(message) {
-    throw new Error("OpenCalendar: " + message);
+    throw new Error("Meetpad: " + message);
   }
 
   function css(el, text) {
@@ -69,7 +78,7 @@
         set(key, String(value).replace(/^#/, ""));
       } else if (key === "layout" && value) {
         if (LAYOUTS.indexOf(value) >= 0) set(key, value);
-        else report(new Error('OpenCalendar: layout must be "month", "week" or "column"'));
+        else report(new Error('Meetpad: layout must be "month", "week" or "column"'));
       } else if (key === "slot" && value) {
         // A Date or epoch milliseconds becomes the ISO 8601 UTC start the page expects.
         var ms = Object.prototype.toString.call(value) === "[object Date]" ? value.getTime() : typeof value === "number" ? value : NaN;
@@ -109,7 +118,7 @@
     var opts = options || {};
     var el = resolveElement(opts.elementOrSelector);
     var frame = createFrame(opts.calLink, opts.config);
-    frame.ocInline = true;
+    frame.meetpadInline = true;
     css(frame, "display:block;width:100%;height:" + (opts.height || 640) + "px;border:0;overflow:hidden;color-scheme:normal");
     el.appendChild(frame);
     return {
@@ -276,7 +285,11 @@
         report(error);
       }
     });
-    if (typeof w.CustomEvent === "function") w.dispatchEvent(new w.CustomEvent("opencalendar:" + event.type, { detail: event }));
+    // DOM events under both names: meetpad:<type>, and opencalendar:<type> for older listeners.
+    if (typeof w.CustomEvent === "function")
+      ["meetpad:", "opencalendar:"].forEach(function (prefix) {
+        w.dispatchEvent(new w.CustomEvent(prefix + event.type, { detail: event }));
+      });
   }
 
   // EMB-003: accept only v1 protocol messages from this instance's origin and our own frames.
@@ -291,7 +304,7 @@
     var height = Number(data.height);
     // EMB-005: inline frames grow and shrink with the booking page; the popup fits its content.
     if (msg.type === "dimensionsChanged" && height > 0 && height < 100000) {
-      if (frame.ocInline) frame.style.height = Math.ceil(height) + "px";
+      if (frame.meetpadInline) frame.style.height = Math.ceil(height) + "px";
       else if (modal && modal.frame === frame) {
         modal.contentHeight = Math.ceil(height);
         layoutPopup(modal);
@@ -300,46 +313,61 @@
     dispatch({ type: msg.type, data: data, version: VERSION, iframe: frame });
   });
 
+  function attr(el, name) {
+    for (var i = 0; i < PREFIXES.length; i++) {
+      var value = el.getAttribute(PREFIXES[i] + name);
+      if (value !== null) return value;
+    }
+    return null;
+  }
+
+  function selector(name) {
+    return PREFIXES.map(function (prefix) {
+      return "[" + prefix + name + "]";
+    }).join(",");
+  }
+
   function readConfig(el) {
-    var raw = el.getAttribute("data-opencalendar-config");
+    var raw = attr(el, "config");
     if (!raw) return {};
     try {
       var parsed = JSON.parse(raw);
       return parsed && typeof parsed === "object" ? parsed : {};
     } catch {
-      report(new Error("OpenCalendar: data-opencalendar-config is not valid JSON"));
+      report(new Error("Meetpad: data-meetpad-config is not valid JSON"));
       return {};
     }
   }
 
-  // Auto-init: any [data-opencalendar-link] opens the popup (delegated, so late elements work).
+  // Auto-init: any [data-meetpad-link] opens the popup (delegated, so late elements work).
   d.addEventListener("click", function (e) {
-    var el = e.target && e.target.closest ? e.target.closest("[data-opencalendar-link]") : null;
+    var el = e.target && e.target.closest ? e.target.closest(selector("link")) : null;
     if (!el) return;
     e.preventDefault();
     try {
-      popup({ calLink: el.getAttribute("data-opencalendar-link"), config: readConfig(el) });
+      popup({ calLink: attr(el, "link"), config: readConfig(el) });
     } catch (error) {
       report(error);
     }
   });
 
-  // Auto-init: <div data-opencalendar-inline="user/event"> renders inline without extra script.
+  // Auto-init: <div data-meetpad-inline="user/event"> renders inline without extra script.
   onReady(function () {
-    var nodes = d.querySelectorAll("[data-opencalendar-inline]");
+    var nodes = d.querySelectorAll(selector("inline"));
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
-      if (el.getAttribute("data-opencalendar-ready")) continue;
-      el.setAttribute("data-opencalendar-ready", "1");
+      if (attr(el, "ready")) continue;
+      // The ready mark uses the same name family as the element's inline attribute.
+      el.setAttribute((el.getAttribute(PREFIXES[0] + "inline") !== null ? PREFIXES[0] : PREFIXES[1]) + "ready", "1");
       try {
-        inline({ calLink: el.getAttribute("data-opencalendar-inline"), elementOrSelector: el, config: readConfig(el) });
+        inline({ calLink: attr(el, "inline"), elementOrSelector: el, config: readConfig(el) });
       } catch (error) {
         report(error);
       }
     }
   });
 
-  w.OpenCalendar = {
+  w.Meetpad = w.OpenCalendar = {
     protocolVersion: VERSION,
     origin: origin,
     inline: inline,

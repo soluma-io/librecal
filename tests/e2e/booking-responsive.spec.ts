@@ -95,7 +95,7 @@ test("on a phone the day strip follows the details and opens on the first bookab
 });
 
 test("a popup in a laptop window shows the calendar and times without scrolling", async ({ browser, baseURL }) => {
-  hostHtml = partner(new URL(baseURL!).origin, `OpenCalendar.popup({ calLink: "${calLink}" });`);
+  hostHtml = partner(new URL(baseURL!).origin, `Meetpad.popup({ calLink: "${calLink}" });`);
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, timezoneId: "UTC" });
   const page = await context.newPage();
   await page.goto(hostOrigin);
@@ -107,7 +107,7 @@ test("a popup in a laptop window shows the calendar and times without scrolling"
 });
 
 test("an inline embed shrinks back when its content gets shorter", async ({ browser, baseURL }) => {
-  hostHtml = partner(new URL(baseURL!).origin, `OpenCalendar.inline({ calLink: "${calLink}", elementOrSelector: "#cal" });`);
+  hostHtml = partner(new URL(baseURL!).origin, `Meetpad.inline({ calLink: "${calLink}", elementOrSelector: "#cal" });`);
   const context = await browser.newContext({ ...devices["Pixel 7"], timezoneId: "UTC" });
   const page = await context.newPage();
   await page.goto(hostOrigin);
@@ -135,7 +135,7 @@ test("an inline embed shrinks back when its content gets shorter", async ({ brow
 });
 
 test("on a phone the popup opens full screen with a reachable close button", async ({ browser, baseURL }) => {
-  hostHtml = partner(new URL(baseURL!).origin, `OpenCalendar.popup({ calLink: "${calLink}" });`);
+  hostHtml = partner(new URL(baseURL!).origin, `Meetpad.popup({ calLink: "${calLink}" });`);
   const context = await browser.newContext({ ...devices["iPhone SE"], timezoneId: "UTC" });
   const page = await context.newPage();
   await page.goto(hostOrigin);
@@ -151,7 +151,7 @@ test("on a phone the popup opens full screen with a reachable close button", asy
 });
 
 test("a desktop popup fits its content instead of leaving empty space below it", async ({ browser, baseURL }) => {
-  hostHtml = partner(new URL(baseURL!).origin, `OpenCalendar.popup({ calLink: "${calLink}" });`);
+  hostHtml = partner(new URL(baseURL!).origin, `Meetpad.popup({ calLink: "${calLink}" });`);
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, timezoneId: "UTC" });
   const page = await context.newPage();
   await page.goto(hostOrigin);

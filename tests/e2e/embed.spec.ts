@@ -12,8 +12,8 @@ import { uniqueEmail } from "./mailpit";
 type RecordedEvent = { type: string; data: Record<string, unknown> };
 declare global {
   interface Window {
-    __ocEvents: RecordedEvent[];
-    __ocDomEvents: string[];
+    __meetpadEvents: RecordedEvent[];
+    __meetpadDomEvents: string[];
   }
 }
 
@@ -39,29 +39,29 @@ function hostPage(appOrigin: string, calLink: string, prefillEmail: string) {
 <html lang="en"><head><meta charset="utf-8"><title>Partner site</title></head>
 <body>
   <h1>Partner site</h1>
-  <button type="button" id="popup-trigger" data-opencalendar-link="${calLink}" data-opencalendar-config='{"theme":"dark"}'>Book via popup</button>
+  <button type="button" id="popup-trigger" data-meetpad-link="${calLink}" data-meetpad-config='{"theme":"dark"}'>Book via popup</button>
   <div id="inline-embed"></div>
   <script src="${appOrigin}/embed.js"></script>
   <script>
-    window.__ocEvents = [];
-    window.__ocDomEvents = [];
-    OpenCalendar.on("*", function (e) { window.__ocEvents.push({ type: e.type, data: e.data }); });
-    window.addEventListener("opencalendar:ready", function () { window.__ocDomEvents.push("ready"); });
-    OpenCalendar.inline({
+    window.__meetpadEvents = [];
+    window.__meetpadDomEvents = [];
+    Meetpad.on("*", function (e) { window.__meetpadEvents.push({ type: e.type, data: e.data }); });
+    window.addEventListener("meetpad:ready", function () { window.__meetpadDomEvents.push("ready"); });
+    Meetpad.inline({
       calLink: "${calLink}",
       elementOrSelector: "#inline-embed",
       config: { name: "Eve Embed", email: "${prefillEmail}", theme: "light", brand: "#0f766e", layout: "month" },
     });
-    OpenCalendar.floatingButton({ calLink: "${calLink}", text: "Schedule a call", color: "#0f766e", position: "bottom-left" });
+    Meetpad.floatingButton({ calLink: "${calLink}", text: "Schedule a call", color: "#0f766e", position: "bottom-left" });
   </script>
 </body></html>`;
 }
 
 const events = (page: Page, type: string) =>
-  page.evaluate((t) => window.__ocEvents.filter((e) => e.type === t), type);
+  page.evaluate((t) => window.__meetpadEvents.filter((e) => e.type === t), type);
 
 async function waitForEvent(page: Page, type: string, timeout = 20_000) {
-  await page.waitForFunction((t) => window.__ocEvents.some((e) => e.type === t), type, { timeout });
+  await page.waitForFunction((t) => window.__meetpadEvents.some((e) => e.type === t), type, { timeout });
   return (await events(page, type)).at(-1)!;
 }
 
@@ -113,7 +113,7 @@ test("embed loader: inline, popup, floating button, events and framing headers (
 
   // EMB-003: protocol events arrive in the parent, via the JS API and as window CustomEvents.
   await waitForEvent(host, "ready");
-  await expect.poll(() => host.evaluate(() => window.__ocDomEvents)).toContain("ready");
+  await expect.poll(() => host.evaluate(() => window.__meetpadDomEvents)).toContain("ready");
 
   // EMB-005: the iframe height follows dimensionsChanged.
   const dims = await waitForEvent(host, "dimensionsChanged");

@@ -5,7 +5,9 @@ import { configureProfile, createEventType, signUpVerified } from "./helpers";
 
 /**
  * The popup embed on a phone (EMB-002): a partner site opens the booking page in the popup and
- * the visitor books with taps (touch events, mobile viewport), not mouse clicks.
+ * the visitor books with taps (touch events, mobile viewport), not mouse clicks. The partner
+ * site deliberately uses the older names (data-opencalendar-link, window.OpenCalendar): embeds
+ * written before the rename to Meetpad must keep working in real browsers.
  */
 
 let server: Server;
