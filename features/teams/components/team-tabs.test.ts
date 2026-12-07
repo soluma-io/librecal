@@ -128,7 +128,7 @@ describe("the Settings tab", () => {
 
   it("draws an admin's identity fields, limits, webhooks link and Delete, in that order", () => {
     const html = render(admin);
-    const order = ["Name and URL", "Logo and colour", "Private team", "Bookings per host", "Webhooks for this team", "Danger zone", "Delete team"];
+    const order = ["Name and URL", "Logo and color", "Private team", "Bookings per host", "Webhooks for this team", "Danger zone", "Delete team"];
     const at = order.map((text) => html.indexOf(text));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
