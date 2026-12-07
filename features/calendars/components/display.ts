@@ -28,11 +28,26 @@ const KNOWN_CALDAV_HOSTS: { match: RegExp; title: string; mark: string }[] = [
 
 const PROVIDER_MARKS: Partial<Record<ConnectionView["provider"], string>> = { google: "G", microsoft: "Ms", zoom: "Zm" };
 
+/** Says "<host> (read-only feed)" in the reader's language: `(host) => t("settings.accounts.feedName", { host })`. */
+export type FeedName = (host: string) => string;
+
+const FEED_SUFFIX = / \(read-only feed\)$/;
+
+/**
+ * A calendar's name as shown. A feed's calendar is stored in English as "<host> (read-only feed)"
+ * (lib/integrations/caldav.ts); every screen that shows a calendar name goes through here so it reads
+ * in the user's language. Other names are the provider's data and pass through.
+ */
+export function calendarName(feedName: FeedName, name: string): string {
+  const m = FEED_SUFFIX.exec(name);
+  return m ? feedName(name.slice(0, m.index)) : name;
+}
+
 /** Strips the " · 1a2b3c4d" disambiguation hash the connect actions append to labels. */
 const stripHash = (label: string) => label.replace(/ · [0-9a-f]{8}$/, "");
 
 /** Title, subtitle and logo mark for a connected account. */
-export function accountDisplay(conn: Pick<ConnectionView, "provider" | "providerName" | "viaSignIn" | "label" | "calendars">): AccountDisplay {
+export function accountDisplay(feedName: FeedName, conn: Pick<ConnectionView, "provider" | "providerName" | "viaSignIn" | "label" | "calendars">): AccountDisplay {
   const label = stripHash(conn.label);
   // Calendars from the sign-in provider (INT-017): say where the connection comes from.
   if (conn.viaSignIn) return { title: conn.providerName, subtitle: label, via: "signIn", mark: conn.providerName.slice(0, 2) };
@@ -44,18 +59,19 @@ export function accountDisplay(conn: Pick<ConnectionView, "provider" | "provider
     return { title: known?.title ?? (host || "CalDAV"), subtitle: user, via: "caldav", mark: known?.mark ?? "Dv" };
   }
   if (conn.provider === "ics_feed") {
-    return { title: conn.calendars[0]?.name ?? label, subtitle: label, via: null, mark: "" };
+    const name = conn.calendars[0]?.name;
+    return { title: name ? calendarName(feedName, name) : label, subtitle: label, via: null, mark: "" };
   }
   return { title: conn.providerName, subtitle: label, via: null, mark: PROVIDER_MARKS[conn.provider] ?? conn.providerName.slice(0, 2) };
 }
 
-export function calendarsSummary(connections: readonly ConnectionView[]): CalendarsSummary {
+export function calendarsSummary(feedName: FeedName, connections: readonly ConnectionView[]): CalendarsSummary {
   let destination: string | null = null;
   let checked = 0;
   for (const conn of connections) {
     for (const cal of conn.calendars) {
       if (cal.checkConflicts && !conn.invalid) checked += 1;
-      if (cal.isDestination) destination = `${cal.name} · ${accountDisplay(conn).title}`;
+      if (cal.isDestination) destination = `${calendarName(feedName, cal.name)} · ${accountDisplay(feedName, conn).title}`;
     }
   }
   return { checked, destination, connections: connections.length, needsAttention: connections.filter((c) => c.invalid).length };

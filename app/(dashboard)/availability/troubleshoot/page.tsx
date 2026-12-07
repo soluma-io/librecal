@@ -11,6 +11,8 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { TroubleshootControls } from "@/features/schedules/components/troubleshoot-controls";
 import { getDb } from "@/db/client";
 import { explainDay } from "@/features/bookings/server/explain";
+import { calendarName } from "@/features/calendars/components/display";
+import { requestFeedName } from "@/features/calendars/server/feed-name";
 import { externalBusyFor } from "@/features/calendars/server/runtime";
 import { listEventTypes } from "@/features/event-types/server/service";
 import { troubleshootableTeamEventTypes } from "@/features/teams/server/troubleshoot";
@@ -62,6 +64,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 export default async function TroubleshootPage({ searchParams }: PageProps<"/availability/troubleshoot">) {
   const user = await requireUser();
   const t = await getTranslations("availability.troubleshoot");
+  const feedName = await requestFeedName();
   const params = await searchParams;
   const db = getDb();
   const [eventTypes, teamTypes] = await Promise.all([listEventTypes(db, user.id), troubleshootableTeamEventTypes(db, user.id)]);
@@ -171,7 +174,7 @@ export default async function TroubleshootPage({ searchParams }: PageProps<"/ava
                         )}
                       </td>
                       <td className="px-2 text-muted-foreground">
-                        {[reason, reason && s.source && `(${s.source})`].filter(Boolean).join(" ")}
+                        {[reason, reason && s.source && `(${calendarName(feedName, s.source)})`].filter(Boolean).join(" ")}
                       </td>
                     </tr>
                   );

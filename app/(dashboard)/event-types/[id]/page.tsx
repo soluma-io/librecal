@@ -28,6 +28,8 @@ import { WorkflowsPanel } from "@/features/workflows/components/workflows-panel"
 import { listWorkflows } from "@/features/workflows/server/service";
 import { requestTime } from "@/lib/clock";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
+import { calendarName } from "@/features/calendars/components/display";
+import { requestFeedName } from "@/features/calendars/server/feed-name";
 import { getEventTypeCalendars, listConnections } from "@/features/calendars/server/connections";
 import { listSchedules } from "@/features/schedules/server/service";
 import { requireUser } from "@/lib/auth/session";
@@ -39,10 +41,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 async function calendarProps(userId: string) {
-  const connections = await listConnections(getDb(), userId);
+  const [connections, feedName] = await Promise.all([listConnections(getDb(), userId), requestFeedName()]);
   return {
     calendars: connections.flatMap((c) =>
-      c.calendars.map((cal) => ({ id: cal.id, name: cal.name, account: c.label, readOnly: cal.readOnly })),
+      c.calendars.map((cal) => ({ id: cal.id, name: calendarName(feedName, cal.name), account: c.label, readOnly: cal.readOnly })),
     ),
     connectedProviders: connections.filter((c) => !c.invalid).map((c) => c.provider),
   };

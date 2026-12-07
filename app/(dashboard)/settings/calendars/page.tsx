@@ -16,6 +16,7 @@ import { ConnectProvider, ConnectSheet, type ConnectHow, ConnectStatus } from "@
 import { accountDisplay, CALENDARS_PATH, calendarsSummary, connectionKind } from "@/features/calendars/components/display";
 import { SignInCalendarCard, SignInConnectingNotice } from "@/features/calendars/components/sign-in-calendar";
 import { listConnections } from "@/features/calendars/server/connections";
+import { requestFeedName } from "@/features/calendars/server/feed-name";
 import { calendarFromSignInOffer } from "@/features/calendars/server/sign-in";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
@@ -53,7 +54,8 @@ export default async function CalendarsPage({ searchParams }: PageProps<"/settin
   const signInName = env.oidc?.name ?? "";
   const backFromSignIn = params.connected === "oidc_caldav" && Boolean(env.oidc?.caldavUrl);
   const isAdmin = user.role === "admin";
-  const summary = calendarsSummary(connections);
+  const feedName = await requestFeedName();
+  const summary = calendarsSummary(feedName, connections);
   const oauthTiles = oauthProviders
     .filter(({ configured }) => configured)
     .map(({ provider }) => ({ id: provider.id, name: provider.name, mark: OAUTH_MARKS[provider.id] ?? provider.name.slice(0, 2) }));
@@ -95,7 +97,7 @@ export default async function CalendarsPage({ searchParams }: PageProps<"/settin
           }
         />
         {broken.map((conn) => (
-          <Banner key={conn.id} tone="attention" title={t("attentionTitle", { name: accountDisplay(conn).title, kind: t(`kinds.${connectionKind(conn)}`) })}>
+          <Banner key={conn.id} tone="attention" title={t("attentionTitle", { name: accountDisplay(feedName, conn).title, kind: t(`kinds.${connectionKind(conn)}`) })}>
             {t("attentionBody", { error: (conn.lastError ?? t("stopped")).replace(/\.+$/, "") })}
           </Banner>
         ))}

@@ -12,7 +12,7 @@ import type { ConnectionView } from "../server/connections";
 import { setDestinationAction, toggleConflictAction } from "../server/actions";
 import type { ConnectHow } from "./connect-section";
 import { DisconnectDialog } from "./disconnect-button";
-import { accountDisplay, CALENDARS_PATH } from "./display";
+import { accountDisplay, CALENDARS_PATH, calendarName, type FeedName } from "./display";
 import { useSignInAgain } from "./sign-in-calendar";
 
 type Calendar = ConnectionView["calendars"][number];
@@ -32,7 +32,6 @@ function applyChange(connections: ConnectionView[], change: Change): ConnectionV
 }
 
 const PRESET_BY_TITLE: Record<string, string> = { iCloud: "icloud", Fastmail: "fastmail", Nextcloud: "nextcloud" };
-const FEED_SUFFIX = / \(read-only feed\)$/;
 
 /** Calendar and account, then the two switches, the provider (from 600 px), the row's ⋮. */
 const GRID =
@@ -56,11 +55,18 @@ function ColorDot({ color }: { color: string | null }) {
 
 type Reconnect = { kind: "oauth" } | { kind: "sheet"; href: string } | { kind: "sign-in" };
 
+/** The feed name in the page's language, for `calendarName` and `accountDisplay`. */
+function useFeedName(): FeedName {
+  const t = useTranslations("settings.accounts");
+  return (host) => t("feedName", { host });
+}
+
 function reconnectFor(conn: ConnectionView, oauthProviders: string[]): Reconnect {
   if (conn.viaSignIn) return { kind: "sign-in" };
   if (oauthProviders.includes(conn.provider)) return { kind: "oauth" };
   const how: ConnectHow = conn.provider === "ics_feed" ? "feed" : "caldav";
-  const preset = PRESET_BY_TITLE[accountDisplay(conn).title] ?? "other";
+  // Presets match known CalDAV hosts by their title; a feed's title never matches, so its name stays as stored here.
+  const preset = how === "caldav" ? (PRESET_BY_TITLE[accountDisplay((host) => host, conn).title] ?? "other") : "other";
   return { kind: "sheet", href: `${CALENDARS_PATH}?sheet=connect&how=${how}&preset=${preset}` };
 }
 
@@ -69,7 +75,7 @@ function ConnectionMenu({ conn, reconnect }: { conn: ConnectionView; reconnect: 
   const t = useTranslations("settings.accounts");
   const [confirming, setConfirming] = useState(false);
   const signIn = useSignInAgain();
-  const title = accountDisplay(conn).title;
+  const title = accountDisplay(useFeedName(), conn).title;
   return (
     <>
       <RowMenu label={title}>
@@ -119,11 +125,11 @@ function rowsOf(connections: ConnectionView[]): Row[] {
 function AccountRow({ row, reconnect, onConflict, onDestination }: { row: Row; reconnect: Reconnect } & Handlers) {
   const t = useTranslations("settings.accounts");
   const { conn, cal } = row;
-  const display = accountDisplay(conn);
+  const feedName = useFeedName();
+  const display = accountDisplay(feedName, conn);
   const subtitle = display.via === "signIn" ? t("viaSignIn", { label: display.subtitle }) : display.via === "caldav" ? t("viaCaldav", { label: display.subtitle }) : display.subtitle;
   const isFeed = conn.provider === "ics_feed";
-  // A feed's calendar is stored as "<host> (read-only feed)" (lib/integrations/caldav.ts): say it in the page's language.
-  const calName = cal && isFeed ? t("feedName", { host: cal.name.replace(FEED_SUFFIX, "") }) : cal?.name;
+  const calName = cal && calendarName(feedName, cal.name);
   return (
     <div className={cn(GRID, "min-h-12 border-b border-border py-1.5 text-sm")}>
       <span className="flex min-w-0 items-center gap-2">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RoutingField } from "@/db/schema/routing";
-import { csvCell, responsesCsv } from "./csv";
+import { csvCell, describeAction, responsesCsv } from "./csv";
 
 describe("csvCell", () => {
   it("quotes cells with commas, quotes and newlines", () => {
@@ -38,5 +38,17 @@ describe("responsesCsv", () => {
       "2026-01-02T00:00:00.000Z,,,fallback,,https://x.test",
       "",
     ]);
+  });
+  it("names the target in the exporter's language", () => {
+    const row = { id: "1", createdAt: new Date("2026-01-01T00:00:00Z"), answers: {}, trace: [], matchedRuleId: null, action: { kind: "event_type" as const, eventTypeId: "et1" } };
+    expect(responsesCsv([], [row], "de").split("\r\n")[1]).toBe("2026-01-01T00:00:00.000Z,fallback,,Terminart et1");
+    expect(responsesCsv([], [row]).split("\r\n")[1]).toBe("2026-01-01T00:00:00.000Z,fallback,,event type et1");
+  });
+});
+
+describe("describeAction", () => {
+  it("says an event-type target in German or English", () => {
+    expect(describeAction({ kind: "event_type", eventTypeId: "et1" }, "de")).toBe("Terminart et1");
+    expect(describeAction({ kind: "event_type", eventTypeId: "et1" })).toBe("event type et1");
   });
 });
