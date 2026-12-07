@@ -246,6 +246,10 @@
     "workflowSaved": "Workflow saved.",
     "copyForbidden": "You can't copy this workflow.",
     "workflowCopied": "Workflow copied. It is off until you turn it on.",
-    "checkHeaders": "Check the headers and template."
+    "checkHeaders": "Check the headers and template.",
+    "saved": "Saved.",
+    "adminsOnly": "Only instance administrators can change these settings.",
+    "pickOption": "Pick one of the options",
+    "scopeGone": "The team, person or event type you picked no longer exists."
   }
 }

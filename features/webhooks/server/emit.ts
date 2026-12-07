@@ -1,14 +1,14 @@
-import { and, arrayContains, eq, inArray, isNull, or, type SQL } from "drizzle-orm";
+import { and, arrayContains, eq, inArray, or, type SQL } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { booking, eventType, webhook, webhookDelivery } from "@/db/schema";
 import { findBookingById } from "@/features/bookings/server/service";
-import { requireTeamRole } from "@/features/teams/server/access";
+import { isAdmin, type TeamActor } from "@/features/teams/server/actor";
 import { newId } from "@/lib/ids";
 import { logger } from "@/lib/logger";
 import { bookingPayloadSchema, buildBookingPayload, buildEnvelope, type BookingPayload, type FormSubmittedPayload, type OooPayload, type WebhookTrigger } from "../payload";
 import { stableId } from "./delivery-ids";
 import { WebhookError } from "./errors";
-import { findIn } from "./scoped";
+import { findIn, personScope } from "./scoped";
 
 export type EmitDeps = {
   db: Database;
@@ -35,11 +35,18 @@ async function previousUid(db: Database, id: string | null): Promise<string | un
   return row?.uid;
 }
 
-/** Team ids whose webhooks cover an event type: its own team, or the template's team for a managed copy. */
-async function teamsOf(db: Database, eventTypeId: string): Promise<{ isTeamEventType: boolean; teamIds: string[] }> {
+/**
+ * What covers an event type: the team ids (its own team, or the template's team for a managed
+ * copy) and the event type ids (itself, and the template of a managed copy).
+ */
+async function coverOf(db: Database, eventTypeId: string): Promise<{ isTeamEventType: boolean; teamIds: string[]; eventTypeIds: string[] }> {
   const [et] = await db.select({ teamId: eventType.teamId, parentId: eventType.parentId }).from(eventType).where(eq(eventType.id, eventTypeId));
   const [parent] = et?.parentId ? await db.select({ teamId: eventType.teamId }).from(eventType).where(eq(eventType.id, et.parentId)) : [];
-  return { isTeamEventType: Boolean(et?.teamId), teamIds: [et?.teamId, parent?.teamId].filter((t): t is string => Boolean(t)) };
+  return {
+    isTeamEventType: Boolean(et?.teamId),
+    teamIds: [et?.teamId, parent?.teamId].filter((t): t is string => Boolean(t)),
+    eventTypeIds: [eventTypeId, ...(et?.parentId ? [et.parentId] : [])],
+  };
 }
 
 /** Inserts one delivery per subscription and enqueues each; ids derive from `eventKey` when given. */
@@ -63,21 +70,20 @@ export async function queueDeliveries(
 
 /**
  * Scope rules (API-001):
- * - Personal webhooks (`team_id IS NULL`) cover the organizer's own, non-team event types (all of
- *   them, or the one they are scoped to). A booking of a team event type never reaches the host's
- *   personal webhooks; it goes to the team's webhooks only. A managed copy is the member's own
- *   event type, so their personal webhooks fire for it as well as the template team's.
+ * - Organization-wide webhooks cover every booking.
+ * - Person-scope webhooks cover the person's bookings of their own, non-team event types. A
+ *   booking of a team event type never reaches the host's person-scope webhooks; it goes to the
+ *   team's. A managed copy is the member's own event type, so theirs fire for it as well.
  * - Team webhooks cover bookings of the team's event types and of managed copies whose parent
  *   template belongs to the team.
+ * - Event-type webhooks cover bookings of that event type and, for a managed template, of its
+ *   copies.
  */
 async function bookingSubscriptions(db: Database, organizerId: string, eventTypeId: string, trigger: WebhookTrigger): Promise<{ id: string }[]> {
-  const { isTeamEventType, teamIds } = await teamsOf(db, eventTypeId);
-  const scopes: SQL[] = [];
-  if (!isTeamEventType) {
-    scopes.push(and(eq(webhook.ownerUserId, organizerId), isNull(webhook.teamId), or(isNull(webhook.eventTypeId), eq(webhook.eventTypeId, eventTypeId)))!);
-  }
+  const { isTeamEventType, teamIds, eventTypeIds } = await coverOf(db, eventTypeId);
+  const scopes: SQL[] = [eq(webhook.instanceWide, true), inArray(webhook.eventTypeId, eventTypeIds)];
+  if (!isTeamEventType) scopes.push(and(personScope(), eq(webhook.ownerUserId, organizerId))!);
   if (teamIds.length > 0) scopes.push(inArray(webhook.teamId, teamIds));
-  if (scopes.length === 0) return [];
   return db
     .select({ id: webhook.id })
     .from(webhook)
@@ -114,17 +120,17 @@ async function sendPing(deps: EmitDeps, webhookId: string): Promise<string> {
   return id;
 }
 
-/** Sends a PING to one personal subscription (even an inactive one). Returns the delivery id. */
+/** Sends a PING to one of a person's own subscriptions (even an inactive one), without an access check. */
 export async function emitPing(deps: EmitDeps, webhookId: string, ownerId: string): Promise<string> {
   const hook = await findIn(deps.db, { kind: "user", userId: ownerId }, webhookId);
   if (!hook) throw new WebhookError("NOT_FOUND");
   return sendPing(deps, webhookId);
 }
 
-/** Test ping for a team webhook; needs a live admin role in the team (API-001). */
-export async function emitTeamPing(deps: EmitDeps, userId: string, teamId: string, webhookId: string): Promise<string> {
-  await requireTeamRole(deps.db, userId, teamId, "admin");
-  const hook = await findIn(deps.db, { kind: "team", teamId }, webhookId);
+/** Test ping for any webhook (even an inactive one); admins only, never through an app. Returns the delivery id. */
+export async function adminPingWebhook(deps: EmitDeps, actor: TeamActor, webhookId: string): Promise<string> {
+  if (!isAdmin(actor)) throw new WebhookError("FORBIDDEN");
+  const hook = await findIn(deps.db, { kind: "all" }, webhookId);
   if (!hook) throw new WebhookError("NOT_FOUND");
   return sendPing(deps, webhookId);
 }
