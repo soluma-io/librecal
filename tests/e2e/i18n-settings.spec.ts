@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { expect, test } from "@playwright/test";
-import { configureProfile, expectSaved, pickOption, signUpVerified } from "./helpers";
+import { configureProfile, pickOption, signUpVerified } from "./helpers";
 import { de, expectNoEnglish } from "./i18n";
 
 test.describe.configure({ timeout: 180_000 });
@@ -17,7 +17,9 @@ test("an English host picks Deutsch in Settings and finds settings, calendars, a
   // The release-notes path: Language -> Deutsch, saved on change, and the page follows at once.
   await expect(bar.getByRole("heading", { level: 1 })).toHaveText("Settings");
   await pickOption(page, page.getByLabel("Language"), "Deutsch");
-  await expectSaved(page);
+  // Not expectSaved: the save re-renders the page in German, which can clear the English "Saved."
+  // before it is read. The German heading below is the proof that the language was saved.
+  await expect(page.locator("main form[data-saving]")).toHaveCount(0);
   await expect(bar.getByRole("heading", { level: 1 })).toHaveText(de("settings", "profile.title"), { timeout: 30_000 });
   await expect(page).toHaveTitle(new RegExp(de("settings", "meta.settings")));
   await expect(page.getByText(de("settings", "profile.languageDescription"))).toBeVisible();
