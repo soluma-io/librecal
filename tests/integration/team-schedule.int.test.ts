@@ -8,11 +8,11 @@ import { createTeamSchedule, deleteTeamSchedule, listTeamSchedules, updateTeamSc
 import { createTeamEventType, setHosts, updateTeamEventType } from "@/features/teams/server/event-types";
 import { newId } from "@/lib/ids";
 import { testDatabase } from "./helpers";
-import { booker, code, form, MON, NOW, world } from "./team-fixtures";
+import { booker, code, form, MON, NOW, adminWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
-/** The person acting, as a signed-in session would carry them. */
-const who = (id: string): TeamActor => ({ id, role: "user" });
+/** The person acting, as a signed-in session would carry them ("ada" is a server admin). */
+const who = (id: string): TeamActor => ({ id, role: id === "ada" ? "admin" : "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -24,7 +24,7 @@ let etId: string;
 let commonId: string;
 
 async function setup() {
-  teamId = await world(db);
+  teamId = await adminWorld(db);
   commonId = await createTeamSchedule(db, who("bob"), teamId, HOURS);
   etId = await createTeamEventType(db, who("ada"), teamId, "collective", form({ scheduleId: commonId }));
   await setHosts(db, who("ada"), teamId, etId, {
@@ -97,7 +97,7 @@ describe("common team schedule (TEAM-016)", () => {
     ).resolves.toBe("FORBIDDEN");
   });
 
-  it("lets only admins manage team schedules", async () => {
+  it("lets only managers and admins manage team schedules", async () => {
     expect(await code(createTeamSchedule(db, who("cy"), teamId, HOURS))).toBe("FORBIDDEN");
     expect(await code(updateTeamSchedule(db, who("cy"), teamId, commonId, HOURS))).toBe("FORBIDDEN");
     expect(await code(deleteTeamSchedule(db, who("cy"), teamId, commonId))).toBe("FORBIDDEN");

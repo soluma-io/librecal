@@ -10,11 +10,11 @@ import { activeOooFor, createOoo, deleteOoo, forwardCandidates, listOoo, OooErro
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { removeMember } from "@/features/teams/server/removal";
 import { testDatabase } from "./helpers";
-import { booker, code, form, MON, NOW, person, world } from "./team-fixtures";
+import { booker, code, form, MON, NOW, person, adminWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
-/** The person acting, as a signed-in session would carry them. */
-const who = (id: string): TeamActor => ({ id, role: "user" });
+/** The person acting, as a signed-in session would carry them ("ada" is a server admin). */
+const who = (id: string): TeamActor => ({ id, role: id === "ada" ? "admin" : "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -40,7 +40,7 @@ async function bookTeam(slug: string, start: number, n = 1) {
 
 let teamId: string;
 beforeEach(async () => {
-  teamId = await world(db);
+  teamId = await adminWorld(db);
 });
 
 describe("out of office blocks slots (AVL-009)", () => {

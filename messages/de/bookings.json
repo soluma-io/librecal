@@ -21,24 +21,33 @@
       "unconfirmed": "Keine unbestätigten Buchungen.",
       "past": "Keine vergangenen Buchungen.",
       "cancelled": "Keine abgesagten Buchungen."
+    },
+    "emptyFiltered": {
+      "upcoming": "Keine anstehenden Buchungen passen zu diesen Filtern.",
+      "unconfirmed": "Keine unbestätigten Buchungen passen zu diesen Filtern.",
+      "past": "Keine vergangenen Buchungen passen zu diesen Filtern.",
+      "cancelled": "Keine abgesagten Buchungen passen zu diesen Filtern."
     }
   },
   "filters": {
+    "filter": "Filter",
+    "filterApplied": "Filter, {count} aktiv",
     "eventType": "Terminart",
     "team": "Team",
     "date": "Datum",
-    "all": "Alle",
     "allEventTypes": "Alle Terminarten",
     "personalOnly": "Nur persönlich",
     "personalAndTeam": "Persönlich und Team",
     "any": "Beliebig",
     "reset": "Zurücksetzen",
     "apply": "Anwenden",
-    "clear": "Löschen",
     "singleDay": "{date}",
     "range": "{start} bis {end}",
     "from": "Ab {date}",
-    "until": "Bis {date}"
+    "until": "Bis {date}",
+    "addFilter": "Filter hinzufügen",
+    "back": "Zurück",
+    "unknown": "Unbekannt"
   },
   "row": {
     "timeRange": "{start} bis {end}",

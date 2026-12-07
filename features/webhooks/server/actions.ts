@@ -64,7 +64,6 @@ async function actor(): Promise<TeamActor> {
 
 function revalidate(): void {
   revalidatePath("/admin/integrations", "layout");
-  revalidatePath("/settings/webhooks");
 }
 
 const formSchema = z.object({ url: z.string().trim().url("Enter a valid URL").max(2048), triggers: triggersSchema });
@@ -107,19 +106,6 @@ export async function saveWebhookAction(id: string | null, _prev: WebhookActionS
   return { status: "success", message: "Saved." };
 }
 
-/**
- * Create from a form without a scope field (the old settings page): the event type it names, or
- * else the signed-in admin's own bookings.
- */
-export async function createWebhookAction(prev: WebhookActionState, formData: FormData): Promise<WebhookActionState> {
-  const user = await requireUser();
-  if (!formData.get("scope")) {
-    const eventTypeId = String(formData.get("eventTypeId") ?? "");
-    formData.set("scope", eventTypeId ? `event-type:${eventTypeId}` : `person:${user.id}`);
-  }
-  return saveWebhookAction(null, prev, formData);
-}
-
 export async function setWebhookOptionsAction(id: string, _prev: WebhookActionState, formData: FormData): Promise<WebhookActionState> {
   const who = await actor();
   try {
@@ -132,10 +118,15 @@ export async function setWebhookOptionsAction(id: string, _prev: WebhookActionSt
   return { status: "success", message: "Delivery options saved." };
 }
 
-export async function setWebhookActiveAction(id: string, active: boolean): Promise<void> {
+export async function setWebhookActiveAction(id: string, active: boolean): Promise<WebhookActionState> {
   const who = await actor();
-  await adminUpdateWebhook(getDb(), cipherFromEnv(getEnv()), who, idSchema.parse(id), { active: Boolean(active) }).catch(failure);
+  try {
+    await adminUpdateWebhook(getDb(), cipherFromEnv(getEnv()), who, idSchema.parse(id), { active: Boolean(active) });
+  } catch (error) {
+    return failure(error);
+  }
   revalidate();
+  return { status: "success" };
 }
 
 export async function updateTriggersAction(id: string, _prev: WebhookActionState, formData: FormData): Promise<WebhookActionState> {
@@ -151,10 +142,16 @@ export async function updateTriggersAction(id: string, _prev: WebhookActionState
   return { status: "success", message: "Triggers saved." };
 }
 
-export async function deleteWebhookAction(id: string): Promise<void> {
+/** Deletes one webhook. A refusal comes back as an error state (the page stays and says why). */
+export async function deleteWebhookAction(id: string): Promise<WebhookActionState> {
   const who = await actor();
-  await adminDeleteWebhook(getDb(), who, idSchema.parse(id)).catch(failure);
+  try {
+    await adminDeleteWebhook(getDb(), who, idSchema.parse(id));
+  } catch (error) {
+    return failure(error);
+  }
   revalidate();
+  return { status: "success" };
 }
 
 export async function rollSecretAction(id: string, _prev: WebhookActionState): Promise<WebhookActionState> {
@@ -179,8 +176,14 @@ export async function pingWebhookAction(id: string, _prev: WebhookActionState): 
   return { status: "success", message: "Test ping queued. Refresh to see the result in the delivery log." };
 }
 
-export async function redeliverAction(deliveryId: string): Promise<void> {
+/** Queues a failed delivery again. A refusal comes back as an error state, like `deleteWebhookAction`. */
+export async function redeliverAction(deliveryId: string): Promise<WebhookActionState> {
   const who = await actor();
-  await adminRedeliver({ db: getDb(), enqueue: enqueueDelivery }, who, idSchema.parse(deliveryId)).catch(failure);
+  try {
+    await adminRedeliver({ db: getDb(), enqueue: enqueueDelivery }, who, idSchema.parse(deliveryId));
+  } catch (error) {
+    return failure(error);
+  }
   revalidate();
+  return { status: "success" };
 }

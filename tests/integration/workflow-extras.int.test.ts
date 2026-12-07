@@ -9,11 +9,11 @@ import { createWorkflowRunHandler } from "@/jobs/workflow-run";
 import { createCipher } from "@/lib/crypto/encryption";
 import { emailJobPayload, openEmail, sealEmail, type EmailRequest } from "@/lib/jobs/queues";
 import { resetDatabase, testDatabase } from "./helpers";
-import { booker, code, form, MON, NOW, world } from "./team-fixtures";
+import { booker, code, form, MON, NOW, adminWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
-/** The person acting, as a signed-in session would carry them. */
-const who = (id: string): TeamActor => ({ id, role: "user" });
+/** The person acting, as a signed-in session would carry them ("ada" is a server admin). */
+const who = (id: string): TeamActor => ({ id, role: id === "ada" ? "admin" : "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -25,7 +25,7 @@ const appUrl = "https://cal.example.com";
 const QUESTIONS = [{ key: "company", type: "short_text", label: "Company", placeholder: null, required: false, hidden: false, options: [] }];
 
 async function setup() {
-  await world(db);
+  await adminWorld(db);
   const id = await createEventType(db, "ada", form({ questions: QUESTIONS }));
   const host = (await findPublicHost(db, "ada"))!;
   const eventType = (await findPublicEventType(db, host.id, "intro"))!;

@@ -7,7 +7,6 @@ import { routingFormSchema } from "@/features/routing-forms/schemas";
 import { createForm, submitResponse } from "@/features/routing-forms/server/service";
 import type { TeamActor } from "@/features/teams/server/access";
 import { adminPingWebhook, emitWebhooks } from "@/features/webhooks/server/emit";
-import { webhooksCoveringPerson } from "@/features/webhooks/server/overview";
 import {
   adminCreateWebhook,
   adminDeleteWebhook,
@@ -135,20 +134,6 @@ describe("which bookings each scope covers", () => {
     await createOoo(db, "eve", "eve", oooFormSchema.parse({ startDate: "2026-10-05", endDate: "2026-10-06" }), { enqueueDelivery: async () => {} });
     expect((await db.select().from(webhookDelivery)).map((r) => r.webhookId)).toEqual([org.id]);
   });
-
-  it("lists for a person the webhooks that cover their bookings", async () => {
-    const org = await hookFor({ kind: "organization" });
-    const cy = await hookFor({ kind: "person", userId: "cy" });
-    const team = await hookFor({ kind: "team", teamId: acme });
-    const template = await hookFor({ kind: "eventType", eventTypeId: "et-tpl" });
-    const own = await hookFor({ kind: "eventType", eventTypeId: "et-own" });
-    await hookFor({ kind: "person", userId: "eve" });
-    await hookFor({ kind: "eventType", eventTypeId: "et-eve" });
-    const covering = await webhooksCoveringPerson(db, "cy");
-    expect(covering.map((w) => w.id).sort()).toEqual(sorted(org.id, cy.id, team.id, template.id, own.id));
-    expect(covering.find((w) => w.id === team.id)).toMatchObject({ url: "https://hooks.example.com/team:" + acme, active: true, scope: { kind: "team", teamName: "Acme" } });
-    expect((await webhooksCoveringPerson(db, "eve")).map((w) => w.id).length).toBe(3);
-  });
 });
 
 describe("who may manage webhooks", () => {
@@ -214,8 +199,28 @@ describe("who may manage webhooks", () => {
     expect((await adminGetWebhook(db, cipher, ADMIN, created.id!))?.scope).toMatchObject({ kind: "eventType", eventTypeId: "et-acme" });
 
     signedIn = { id: "cy", role: "user" };
-    await actions.deleteWebhookAction(created.id!);
+    expect(await actions.deleteWebhookAction(created.id!)).toEqual({ status: "error", message: "Only instance administrators can change these settings." });
     expect(await db.$count(webhook)).toBe(1);
+  });
+
+  it("answers a failed delete or retry with its error, not as if it worked", async () => {
+    const actions = await import("@/features/webhooks/server/actions");
+    signedIn = { id: "ada", role: "admin" };
+    const hook = await adminCreateWebhook(db, cipher, ADMIN, { url: "https://hooks.example.com/in", triggers: ["BOOKING_CREATED"], scope: { kind: "organization" } });
+    expect(await actions.deleteWebhookAction("no-such-hook")).toEqual({ status: "error", message: "That webhook no longer exists." });
+    expect(await db.$count(webhook)).toBe(1);
+
+    await db.insert(webhookDelivery).values({ id: "dl-ok", webhookId: hook.id, trigger: "BOOKING_CREATED", payload: {}, status: "success", attempts: 1 });
+    expect(await actions.redeliverAction("dl-ok")).toEqual({ status: "error", message: "Only failed deliveries can be retried." });
+    expect(await actions.redeliverAction("no-such-delivery")).toMatchObject({ status: "error" });
+
+    signedIn = { id: "cy", role: "user" };
+    expect(await actions.setWebhookActiveAction(hook.id, false)).toEqual({ status: "error", message: "Only instance administrators can change these settings." });
+    expect((await adminGetWebhook(db, cipher, ADMIN, hook.id))?.active).toBe(true);
+
+    signedIn = { id: "ada", role: "admin" };
+    expect(await actions.deleteWebhookAction(hook.id)).toEqual({ status: "success" });
+    expect(await db.$count(webhook)).toBe(0);
   });
 });
 

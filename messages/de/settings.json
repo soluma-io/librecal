@@ -1,9 +1,7 @@
 {
   "meta": {
     "settings": "Einstellungen",
-    "calendars": "Kalender",
-    "connectedApps": "Verbundene Apps",
-    "connectApp": "App verbinden"
+    "calendars": "Kalender"
   },
   "profile": {
     "account": "Konto",
@@ -14,6 +12,7 @@
       "appearance": "Darstellung",
       "booking": "Buchung",
       "security": "Sicherheit",
+      "apps": "Apps",
       "danger": "Gefahrenbereich"
     },
     "dangerDescription": "Löscht Ihr Konto mit Zeitplänen, Terminarten und Buchungen. Anstehende Buchungen werden abgesagt und die Teilnehmer informiert. Zur Bestätigung geben Sie Ihre E-Mail-Adresse ein.",
@@ -154,23 +153,7 @@
     "feedHint": "Schreibgeschützt: Die Termine sperren Ihre Verfügbarkeit, es wird nichts zurückgeschrieben.",
     "feedPlaceholder": "https://… oder webcal://…",
     "adding": "Wird hinzugefügt …",
-    "done": "Verbunden.",
-    "page": {
-      "expiredTitle": "App verbinden",
-      "expired": "Dieser Link ist abgelaufen oder wurde bereits verwendet. Beginnen Sie erneut in der App.",
-      "yourApps": "Ihre verbundenen Apps finden Sie unter <link>Verbundene Apps</link>.",
-      "title": "{app} verbinden?",
-      "description": "{app} bittet darum, Ihr Konto {email} zu verwenden.",
-      "willBeAble": "Die App darf",
-      "warning": "Erlauben Sie dies nur, wenn Sie es soeben selbst in {app} angefordert haben. Sie können die Verbindung jederzeit unter Einstellungen, Verbundene Apps trennen. Die App kann weder Ihr Passwort noch Ihre Einstellungen oder Terminarten ändern."
-    },
-    "consent": {
-      "allowed": "{app} ist verbunden. Sie können diesen Tab schließen und zur App zurückkehren.",
-      "denied": "Sie haben {app} abgelehnt. Es wurde nichts geteilt.",
-      "close": "Diesen Tab schließen",
-      "allow": "Erlauben",
-      "deny": "Ablehnen"
-    }
+    "done": "Verbunden."
   },
   "signInCalendar": {
     "title": "{name}-Kalender",
@@ -181,26 +164,6 @@
     "failed": "Die Anmeldung konnte nicht gestartet werden. Versuchen Sie es erneut.",
     "connected": "Ihr {name}-Kalender ist verbunden.",
     "connecting": "Sie sind angemeldet. Ihr {name}-Kalender wird gleich verbunden; laden Sie diese Seite neu, falls er nicht erscheint."
-  },
-  "apps": {
-    "title": "Verbundene Apps",
-    "empty": "Es sind keine Apps verbunden.",
-    "aria": "Verbundene Apps",
-    "columns": {
-      "app": "App",
-      "connected": "Verbunden",
-      "lastUsed": "Zuletzt verwendet",
-      "key": "Schlüssel",
-      "mayDo": "Was sie darf"
-    },
-    "notUsedYet": "Noch nicht verwendet",
-    "connectedLastUsed": "Verbunden am {connected}. Zuletzt verwendet {lastUsed}.",
-    "connectedNeverUsed": "Verbunden {connected}. Noch nicht verwendet.",
-    "footnote": "Apps fragen auf ihrer eigenen Zustimmungsseite (Erlauben oder Ablehnen); das Trennen hier beendet ihren Schlüssel.",
-    "disconnect": "Trennen",
-    "disconnectTitle": "{name} trennen?",
-    "disconnectBody": "Ihr Schlüssel funktioniert sofort nicht mehr. Die App kann auf der Zustimmungsseite erneut anfragen.",
-    "cancel": "Abbrechen"
   },
   "scopes": {
     "profileRead": "Ihren Namen, Ihre E-Mail-Adresse, Ihren Benutzernamen und Ihre Zeitzone sehen",
@@ -259,11 +222,7 @@
     "calendarConnected": "Kalender verbunden.",
     "enterFeedUrl": "Geben Sie die Feed-Adresse ein",
     "feedAdded": "Feed hinzugefügt.",
-    "requestUnreadable": "Diese Anfrage konnte nicht gelesen werden. Beginnen Sie erneut in der App.",
-    "requestExpired": "Diese Anfrage ist abgelaufen oder wurde bereits beantwortet. Beginnen Sie erneut in der App.",
     "invalidRequest": "Ungültige Anfrage.",
-    "appDisconnected": "Getrennt. Die App kann Ihr Konto nicht mehr erreichen.",
-    "appAlreadyDisconnected": "Diese App wurde bereits getrennt.",
     "confirmEmail": "Geben Sie zur Bestätigung Ihre E-Mail-Adresse genau ein.",
     "accountDeleted": "Ihr Konto wurde gelöscht.",
     "doesntMatch": "Stimmt nicht überein"

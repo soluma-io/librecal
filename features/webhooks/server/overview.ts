@@ -1,11 +1,11 @@
-import { and, count, desc, eq, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { eventType, membership, user, webhook, webhookDelivery } from "@/db/schema";
-import { isAdmin, sessionActor, type TeamActor } from "@/features/teams/server/actor";
+import { webhook, webhookDelivery } from "@/db/schema";
+import { isAdmin, type TeamActor } from "@/features/teams/server/actor";
 import { QUEUES } from "@/lib/jobs/queues";
 import type { DeliveryFacts } from "../overview";
 import { WebhookError } from "./errors";
-import { inScope, listIn, type WebhookFilter, type WebhookScope, type WebhookScopeInfo, type WebhookSummary } from "./scoped";
+import { inScope, listIn, type WebhookFilter, type WebhookScope, type WebhookSummary } from "./scoped";
 
 /**
  * Data for the webhooks page (API-001, API-003): the subscriptions of a scope, each one's latest
@@ -111,40 +111,3 @@ export async function adminWebhookOverview(db: Database, actor: TeamActor, filte
 /** A person's own webhooks (owner, no team, not organization-wide), read only. */
 export const personalWebhookOverview = (db: Database, userId: string, now: number): Promise<WebhookOverview> =>
   loadWebhookOverview(db, { kind: "user", userId }, now);
-
-const empty = (): WebhookOverview => ({ webhooks: [], latestByWebhook: {}, recent: [], week: { success: 0, failed: 0 } });
-
-/**
- * A team's webhooks for the old team page's panel, which has only the person's id; goes with that
- * panel. Server admins only, with the role read from the account (no API route reaches this);
- * anyone else gets an empty overview.
- */
-export async function teamWebhookOverview(db: Database, userId: string, teamId: string, now: number): Promise<WebhookOverview> {
-  const [row] = await db.select({ role: user.role }).from(user).where(eq(user.id, userId));
-  if (!row || !isAdmin(sessionActor({ id: userId, role: row.role }))) return empty();
-  return loadWebhookOverview(db, { kind: "team", teamId }, now);
-}
-
-export type CoveringWebhook = Pick<WebhookSummary, "id" | "url" | "active" | "triggers"> & { scope: WebhookScopeInfo };
-
-/**
- * The webhooks whose scope covers a person's bookings, for their own read-only view: the
- * organization-wide ones, their person-scope ones, their teams', and those on an event type they
- * own, on a template of one of their managed copies, or on one of their teams' event types.
- */
-export async function webhooksCoveringPerson(db: Database, userId: string): Promise<CoveringWebhook[]> {
-  const teamIds = (await db.select({ teamId: membership.teamId }).from(membership).where(eq(membership.userId, userId))).map((r) => r.teamId);
-  const owned = await db
-    .select({ id: eventType.id, parentId: eventType.parentId })
-    .from(eventType)
-    .where(or(eq(eventType.ownerUserId, userId), teamIds.length ? inArray(eventType.teamId, teamIds) : undefined));
-  const eventTypeIds = [...new Set(owned.flatMap((e) => (e.parentId ? [e.id, e.parentId] : [e.id])))];
-  const filters: WebhookFilter[] = [
-    { kind: "organization" },
-    { kind: "person", id: userId },
-    ...teamIds.map((id): WebhookFilter => ({ kind: "team", id })),
-    ...eventTypeIds.map((id): WebhookFilter => ({ kind: "eventType", id })),
-  ];
-  const rows = await listIn(db, { kind: "anyOf", filters });
-  return rows.map(({ id, url, active, triggers, scope }) => ({ id, url, active, triggers, scope }));
-}

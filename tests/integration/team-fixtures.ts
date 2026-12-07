@@ -47,6 +47,28 @@ export async function code(p: Promise<unknown>): Promise<string> {
   }
 }
 
+/**
+ * `world` with the team run by managers: "ada" and "bob" are team members who manage it, "cy" and
+ * "dee" plain members, "eve" an outsider. For suites about how a team works rather than who may
+ * decide what the team is (that needs a server admin: `adminActor`).
+ */
+export async function managedWorld(db: Database): Promise<string> {
+  const teamId = await world(db);
+  await manager(db, teamId, "ada");
+  await manager(db, teamId, "bob");
+  return teamId;
+}
+
+/**
+ * `managedWorld` where "ada" is also a server admin, for suites that use her for what only an admin
+ * decides: the team's identity and people, another team, workflow webhook steps.
+ */
+export async function adminWorld(db: Database): Promise<string> {
+  const teamId = await managedWorld(db);
+  await adminActor(db, "ada");
+  return teamId;
+}
+
 /** Makes `userId` a manager of the team, adding them as a member first when they are not in it. */
 export async function manager(db: Database, teamId: string, userId: string): Promise<void> {
   await db
