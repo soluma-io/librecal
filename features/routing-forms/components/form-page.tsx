@@ -10,35 +10,18 @@ import { CopyButton } from "@/features/dashboard/components/copy-button";
 import type { NavIcon } from "@/features/dashboard/nav";
 import { EmbedSheet } from "@/features/embed/components/embed-sheet";
 import { formTarget } from "@/features/embed/targets";
-import { teamCrumbs, teamTabHref } from "@/features/teams/components/team-tabs";
 import { requestTime } from "@/lib/clock";
 import { getEnv } from "@/lib/env";
 import { formHref, type FormTab } from "../paths";
 import { DEFAULT_ROUTING_FORM } from "../schemas";
 import { createRoutingFormAction, saveRoutingFormAction } from "../server/actions";
 import type { CsvResponse } from "../server/csv";
-import type { ManagedTeam } from "../server/page";
 import { listEventTypeOptions, type RoutingFormRow } from "../server/service";
 import { FormActionsMenu } from "./delete-form-button";
 import { ROUTING_FORM_ID, RoutingFormBuilder } from "./routing-form-builder";
 
 /** The top bar's place: the panel item's icon and name, and the path before the form's own name. */
 export type FormPlace = { icon: NavIcon; title: string; crumbs: { label: string; href?: string }[] };
-
-/**
- * A team form's place, as for the team's event types: the panel stays on Teams, so the bar reads
- * Teams / <team> (an admin's Administration / Teams / <team>), the team linking to its Routing
- * forms tab.
- */
-export async function teamFormPlace({ team, viewer }: ManagedTeam): Promise<FormPlace> {
-  const t = await getTranslations("teams.page.crumbs");
-  const [head, ...path] = teamCrumbs(viewer).map((c) => ({ label: t(c.key), href: c.href }));
-  return {
-    icon: "teams",
-    title: head!.label,
-    crumbs: [...path, { label: team.name, href: teamTabHref(team.id, "routing-forms") }],
-  };
-}
 
 const TABS = ["questions", "rules", "responses", "share"] as const;
 type Tab = (typeof TABS)[number];
