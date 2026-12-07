@@ -424,7 +424,7 @@ describe("server actions (INT-020)", () => {
   };
 
   it("refuse a member and anyone signed out; an admin adds a delegation", async () => {
-    const { addDelegationAction, removeDelegationAction, setDelegationEnabledAction } = await import("@/features/delegation/server/actions");
+    const { addDelegationAction, removeDelegationAction, updateDelegationAction } = await import("@/features/delegation/server/actions");
     const input = { provider: "microsoft", domain: "example.com", ...APP };
     signedIn = null; // requireAdminAction answers null for members too
     expect(await addDelegationAction({ status: "idle" }, form(input))).toMatchObject({ status: "error", message: "Only instance administrators can change these settings." });
@@ -438,8 +438,12 @@ describe("server actions (INT-020)", () => {
     expect(await addDelegationAction({ status: "idle" }, form(input))).toMatchObject({ fieldErrors: { domain: "This domain already has a delegation for this provider." } });
 
     signedIn = null;
-    expect(await setDelegationEnabledAction(added.delegationId!, false)).toMatchObject({ status: "error" });
+    expect(await updateDelegationAction(added.delegationId!, { status: "idle" }, form({ enabled: false }))).toMatchObject({ status: "error" });
     expect(await removeDelegationAction(added.delegationId!)).toMatchObject({ status: "error" });
     expect((await db.select().from(delegationCredential))[0].enabled).toBe(true);
+
+    signedIn = { id: "root", role: "admin", name: "Root", email: "root@example.com" };
+    expect(await updateDelegationAction(added.delegationId!, { status: "idle" }, form({ enabled: false }))).toMatchObject({ status: "success" });
+    expect((await db.select().from(delegationCredential))[0].enabled).toBe(false);
   });
 });

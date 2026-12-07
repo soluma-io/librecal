@@ -6,7 +6,7 @@ import { type ActionState, parsePayload } from "@/lib/actions";
 import { requireAdminAction } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
 import { clientIp } from "@/lib/security/public-limits";
-import { addDelegationSchema, checkDelegationSchema, delegationIdSchema, delegationKeyInput } from "../schemas";
+import { addDelegationSchema, checkDelegationSchema, delegationIdSchema, updateDelegationSchema } from "../schemas";
 import { delegationDeps } from "./runtime";
 import { addDelegation, checkDelegation, type DelegationActor, DelegationError, removeDelegation, updateDelegation } from "./service";
 
@@ -59,32 +59,18 @@ export async function addDelegationAction(_prev: DelegationActionState, formData
   }
 }
 
-/** Replaces the key of an existing delegation (the old one is gone for good). */
-export async function replaceDelegationKeyAction(delegationId: string, _prev: DelegationActionState, formData: FormData): Promise<DelegationActionState> {
+/** Turns it on or off and/or replaces its key (the old key is gone for good). */
+export async function updateDelegationAction(delegationId: string, _prev: DelegationActionState, formData: FormData): Promise<DelegationActionState> {
   const actor = await signedInAdmin();
   if (!actor) return FORBIDDEN;
   const id = delegationIdSchema.safeParse(delegationId);
   if (!id.success) return INVALID;
-  const parsed = parsePayload(formData, delegationKeyInput);
+  const parsed = parsePayload(formData, updateDelegationSchema);
   if (!parsed.ok) return parsed.state;
   try {
-    await updateDelegation(delegationDeps(), actor, id.data, { key: parsed.data });
+    await updateDelegation(delegationDeps(), actor, id.data, parsed.data);
     refresh();
-    return { status: "success", message: "Key replaced.", delegationId: id.data };
-  } catch (error) {
-    return failure(error);
-  }
-}
-
-export async function setDelegationEnabledAction(delegationId: string, enabled: boolean): Promise<DelegationActionState> {
-  const actor = await signedInAdmin();
-  if (!actor) return FORBIDDEN;
-  const id = delegationIdSchema.safeParse(delegationId);
-  if (!id.success || typeof enabled !== "boolean") return INVALID;
-  try {
-    await updateDelegation(delegationDeps(), actor, id.data, { enabled });
-    refresh();
-    return { status: "success", delegationId: id.data };
+    return { status: "success", message: "Delegation saved.", delegationId: id.data };
   } catch (error) {
     return failure(error);
   }
@@ -116,7 +102,7 @@ export async function checkDelegationAction(delegationId: string, _prev: Delegat
     const result = await checkDelegation(delegationDeps(), actor, id.data, parsed.data);
     refresh();
     return result.ok
-      ? { status: "success", message: `Access works: ${result.calendars} calendars found.`, delegationId: id.data }
+      ? { status: "success", message: `Access works. Calendars found: ${result.calendars}.`, delegationId: id.data }
       : { status: "error", message: result.message, delegationId: id.data };
   } catch (error) {
     return failure(error);
