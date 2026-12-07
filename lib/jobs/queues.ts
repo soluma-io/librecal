@@ -183,6 +183,8 @@ export const bookingProcessPayload = z.object({
   addedAttendeeIds: z.array(z.string().max(64)).max(10).optional(),
   /** `updated` (location): the location before the change; by the time the job runs the row holds the new one. */
   previousLocation: z.object({ kind: z.string().max(40), value: z.string().max(500).nullable() }).nullable().optional(),
+  /** `created`/`requested` after the payment came in (PAY-005): also fires BOOKING_PAID. */
+  paid: z.boolean().optional(),
 });
 export type BookingProcessPayload = z.infer<typeof bookingProcessPayload>;
 
@@ -220,6 +222,12 @@ export const bookingStartedPayload = z.object({ bookingId: z.string().min(1).max
 
 /** Fires after the grace period of a routing form submission that sent the visitor to an event type (API-014). */
 export const formNoBookingPayload = z.object({ responseId: z.string().min(1).max(64) });
+
+/** PAY-003: at the end of an unpaid booking's hold, ask the provider and release the slot if unpaid. */
+export const paymentExpirePayload = z.object({ paymentId: z.string().min(1).max(64) });
+
+/** PAY-004: issue the refund already decided and recorded on the payment row. */
+export const paymentRefundPayload = z.object({ paymentId: z.string().min(1).max(64) });
 
 export const QUEUES = {
   emailSend: {
@@ -272,6 +280,19 @@ export const QUEUES = {
     deadLetter: "form.no-booking.dead",
     schema: formNoBookingPayload,
     options: { retryLimit: 5, retryDelay: 30, retryBackoff: true, deleteAfterSeconds: 7 * 24 * 3600 },
+  },
+  paymentExpire: {
+    name: "payment.expire",
+    deadLetter: "payment.expire.dead",
+    schema: paymentExpirePayload,
+    options: { retryLimit: 8, retryDelay: 15, retryBackoff: true, retryDelayMax: 900, deleteAfterSeconds: 7 * 24 * 3600 },
+  },
+  paymentRefund: {
+    name: "payment.refund",
+    deadLetter: "payment.refund.dead",
+    schema: paymentRefundPayload,
+    // A refund must not be lost: about a day of retries while the provider is unreachable.
+    options: { retryLimit: 12, retryDelay: 30, retryBackoff: true, retryDelayMax: 3 * 3600, deleteAfterSeconds: 30 * 24 * 3600 },
   },
   maintenance: {
     name: "maintenance.prune-auth",

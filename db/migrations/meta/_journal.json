@@ -218,6 +218,13 @@
       "when": 1796662192818,
       "tag": "0030_meetpad_defaults",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796682453172,
+      "tag": "0031_payments",
+      "breakpoints": true
     }
   ]
 }

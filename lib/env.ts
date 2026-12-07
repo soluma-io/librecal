@@ -151,6 +151,16 @@ const baseSchema = z.object({
   /** Caps the SMS send job applies: messages per number and in total, per day. */
   SMS_PER_NUMBER_DAILY: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).default(5)),
   SMS_DAILY_LIMIT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).default(500)),
+  /**
+   * PAY-001: Stripe for paid event types. When both are set they win over the keys an
+   * administrator enters in Administration; a test key (sk_test_…) keeps everything in test mode.
+   */
+  STRIPE_SECRET_KEY: z.preprocess(emptyToUndefined, z.string().regex(/^(sk|rk)_(test|live)_\S+$/, "must be a Stripe secret or restricted key (sk_… or rk_…)").optional()),
+  STRIPE_WEBHOOK_SECRET: z.preprocess(emptyToUndefined, z.string().regex(/^whsec_\S+$/, "must be a Stripe webhook signing secret (whsec_…)").optional()),
+  /** Stripe's API origin; only for tests and local mocks (stripe-mock). */
+  STRIPE_API_BASE: z.preprocess(emptyToUndefined, z.string().url().transform((value) => value.replace(/\/+$/, "")).optional()),
+  /** PAY-003: minutes an unpaid booking holds its slot before it is released. */
+  PAYMENT_HOLD_MINUTES: z.preprocess(emptyToUndefined, z.coerce.number().int().min(5).max(1440).default(15)),
   /** AVL-007: how often connected calendars are re-read (CalDAV/ICS; Google/Microsoft at most every 2 min). */
   CALENDAR_POLL_SECONDS: z.preprocess(emptyToUndefined, z.coerce.number().int().min(30).max(3600).default(300)),
   /** ADM-007: "altcha" adds a privacy-friendly proof-of-work check to public booking. */
@@ -235,6 +245,10 @@ const schema = baseSchema.superRefine((env, ctx) => {
     if (!env.SMS_INBOUND_SECRET || env.SMS_INBOUND_SECRET.length < 32) {
       ctx.addIssue({ code: "custom", path: ["SMS_INBOUND_SECRET"], message: "must be at least 32 characters when SMS_PROVIDER=http" });
     }
+  }
+  if (Boolean(env.STRIPE_SECRET_KEY) !== Boolean(env.STRIPE_WEBHOOK_SECRET)) {
+    const missing = env.STRIPE_SECRET_KEY ? "STRIPE_WEBHOOK_SECRET" : "STRIPE_SECRET_KEY";
+    ctx.addIssue({ code: "custom", path: [missing], message: "is required when the other Stripe variable is set" });
   }
   const oidcConfigured = Boolean(env.OIDC_ISSUER && env.OIDC_CLIENT_ID && env.OIDC_CLIENT_SECRET);
   // Without a provider, OIDC_ONLY would leave no way to sign in at all.

@@ -4,6 +4,7 @@ import { bookingIcs, buildBookingEmails } from "./notifications";
 import type { BookingDetails } from "./service";
 
 const details = (patch: Partial<BookingDetails["booking"]> = {}): BookingDetails => ({
+  payment: null,
   booking: {
     id: "b1",
     uid: "UID123",

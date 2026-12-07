@@ -80,7 +80,8 @@
       "FORM_SUBMITTED": "Routing form submitted",
       "FORM_SUBMITTED_NO_EVENT": "Routing form submitted, no booking",
       "ROUTING_FORM_FALLBACK_HIT": "Routing form fallback used",
-      "LOCATION_UPDATED": "Location changed"
+      "LOCATION_UPDATED": "Location changed",
+      "BOOKING_PAID": "Booking paid"
     },
     "triggerLog": {
       "BOOKING_CREATED": "Booking created",
@@ -96,7 +97,8 @@
       "FORM_SUBMITTED": "Routing form submitted",
       "FORM_SUBMITTED_NO_EVENT": "Routing form submitted, no booking",
       "ROUTING_FORM_FALLBACK_HIT": "Routing form fallback used",
-      "LOCATION_UPDATED": "Location changed"
+      "LOCATION_UPDATED": "Location changed",
+      "BOOKING_PAID": "Booking paid"
     },
     "triggerShort": {
       "BOOKING_CREATED": "Created",
@@ -112,7 +114,8 @@
       "FORM_SUBMITTED": "Routing form submitted",
       "FORM_SUBMITTED_NO_EVENT": "Routing form submitted, no booking",
       "ROUTING_FORM_FALLBACK_HIT": "Routing form fallback used",
-      "LOCATION_UPDATED": "Location changed"
+      "LOCATION_UPDATED": "Location changed",
+      "BOOKING_PAID": "Paid"
     },
     "text": {
       "justNow": "just now",

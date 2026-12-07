@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { paymentForBooking, type PaymentSummary } from "@/features/payments/server/service";
 import type { Database, Tx } from "@/db/client";
 import { attendee, booking, bookingHost, bookingReference, eventType, eventTypeQuestion, slotReservation, team, user } from "@/db/schema";
 import { computeSlots, computeTeamSlots, isSlotAvailable, type TeamHostInput, type TeamSlot } from "@/lib/availability";
@@ -248,6 +249,8 @@ export type BookingDetails = {
   host: PublicHost;
   /** Every host of the booking, organizer first (collective co-hosts too, TEAM-004). */
   hosts: PublicHost[];
+  /** Paid event types (PAY-005): the booking's payment, if it has one. */
+  payment: PaymentSummary | null;
 };
 
 const toPublicHost = (row: typeof user.$inferSelect): PublicHost => ({
@@ -262,7 +265,7 @@ const toPublicHost = (row: typeof user.$inferSelect): PublicHost => ({
 });
 
 async function details(db: Database, row: BookingRow): Promise<BookingDetails> {
-  const [attendees, [et], hostRows, questions] = await Promise.all([
+  const [attendees, [et], hostRows, questions, paid] = await Promise.all([
     db.select().from(attendee).where(eq(attendee.bookingId, row.id)).orderBy(asc(attendee.createdAt)),
     db
       .select({
@@ -288,12 +291,13 @@ async function details(db: Database, row: BookingRow): Promise<BookingDetails> {
       .from(eventTypeQuestion)
       .where(eq(eventTypeQuestion.eventTypeId, row.eventTypeId))
       .orderBy(asc(eventTypeQuestion.position)),
+    paymentForBooking(db, row.id),
   ]);
   // The organizer row is loaded separately: a co-host may have left, the organizer always exists.
   const organizer = hostRows.find((h) => h.user.id === row.organizerId)?.user ?? (await db.select().from(user).where(eq(user.id, row.organizerId)))[0];
   const host = toPublicHost(organizer);
   const coHosts = hostRows.filter((h) => h.user.id !== row.organizerId).map((h) => toPublicHost(h.user)).toSorted((a, b) => a.name.localeCompare(b.name));
-  return { booking: row, attendees, eventType: { ...et, questions }, host, hosts: [host, ...coHosts] };
+  return { booking: row, attendees, eventType: { ...et, questions }, host, hosts: [host, ...coHosts], payment: paid };
 }
 
 export async function findBookingById(db: Database, id: string): Promise<BookingDetails | null> {

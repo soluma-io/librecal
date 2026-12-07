@@ -20,6 +20,8 @@ export async function queueCreatedEffects(tx: Tx, result: CreatedBooking, deps: 
       await tx.update(booking).set({ manageTokenSealed: cipher.encrypt(result.token, row.id) }).where(eq(booking.id, row.id));
     }
   }
+  // PAY-003: nothing goes out until the payment is confirmed (features/payments/server/service.ts).
+  if (result.booking.status === "awaiting_payment") return;
   if (result.booking.status === "pending") {
     // Kept (encrypted) until the host decides, so the acceptance email can carry the manage link.
     await tx.update(booking).set({ pendingTokenSealed: cipher.encrypt(result.token, result.booking.id) }).where(eq(booking.id, result.booking.id));

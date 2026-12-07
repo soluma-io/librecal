@@ -297,6 +297,10 @@
     "pickExpiry": "Pick a valid expiry date.",
     "linkNotCreated": "Couldn't create the link.",
     "linkCreated": "Link created.",
-    "workflowGone": "This workflow no longer exists."
+    "workflowGone": "This workflow no longer exists.",
+    "priceCurrency": "Choose a currency",
+    "priceTooLow": "The price is below the smallest amount this currency can be charged",
+    "priceSeats": "Paid events can't have seats",
+    "priceRecurring": "Paid events can't be recurring"
   }
 }

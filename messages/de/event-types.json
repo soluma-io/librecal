@@ -297,6 +297,10 @@
     "pickExpiry": "Wählen Sie ein gültiges Ablaufdatum.",
     "linkNotCreated": "Der Link konnte nicht erstellt werden.",
     "linkCreated": "Link erstellt.",
-    "workflowGone": "Dieser Workflow existiert nicht mehr."
+    "workflowGone": "Dieser Workflow existiert nicht mehr.",
+    "priceCurrency": "Wählen Sie eine Währung",
+    "priceTooLow": "Der Preis liegt unter dem kleinsten Betrag, der in dieser Währung abgerechnet werden kann",
+    "priceSeats": "Bezahlte Termine können keine Plätze haben",
+    "priceRecurring": "Bezahlte Termine können nicht wiederkehrend sein"
   }
 }
