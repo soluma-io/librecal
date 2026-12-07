@@ -9,7 +9,7 @@ import { createEventType } from "@/features/event-types/server/service";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { createCipher } from "@/lib/crypto/encryption";
 import { testDatabase } from "./helpers";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { booker, form, MON, NOW, managedWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** The person acting, as a signed-in session would carry them. */
@@ -51,7 +51,7 @@ let teamBob: string;
 
 beforeEach(async () => {
   calls = { process: [], emails: [], noShow: [] };
-  const teamId = await world(db);
+  const teamId = await managedWorld(db);
   await createEventType(db, "ada", form({ title: "Ada", slug: "ada-ev" }));
   await createEventType(db, "bob", form({ title: "Bob", slug: "bob-ev" }));
   adas = [];

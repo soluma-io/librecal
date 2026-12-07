@@ -5,7 +5,7 @@ import { invalidatePublicContext } from "@/features/bookings/server/public-conte
 import { resolveBookingTarget } from "@/features/bookings/server/targets";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
-import { booker, code, form, MON, NOW, world } from "./team-fixtures";
+import { booker, code, form, MON, NOW, managedWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** The person acting, as a signed-in session would carry them. */
@@ -44,7 +44,7 @@ const window = { start: MON("00:00"), end: MON("23:59") };
  * Fresh assignment now prefers dee (load 0 against 2), although cy has the higher priority.
  */
 async function setup(sameHost: boolean) {
-  teamId = await world(db);
+  teamId = await managedWorld(db);
   etId = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
   await setHosts(db, who("ada"), teamId, etId, { hosts: [cyHost], roundRobinWindowDays: 30 });
   const first = await book(MON("09:00"), 1);

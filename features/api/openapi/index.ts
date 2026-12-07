@@ -9,7 +9,7 @@ import { fragment as meetings } from "./meetings";
 import { fragment as schedules } from "./schedules";
 import { fragment as slots } from "./slots";
 import { fragment as teams } from "./teams";
-import { fragment as webhooks } from "./webhooks";
+import { fragment as routingForms } from "./routing-forms";
 
 const OPENAPI_PATH = "/api/v1/openapi.json";
 
@@ -38,7 +38,7 @@ const FRAGMENTS: OpenApiFragment[] = [
   eventTypes,
   schedules,
   teams,
-  webhooks,
+  routingForms,
   openApi,
 ];
 

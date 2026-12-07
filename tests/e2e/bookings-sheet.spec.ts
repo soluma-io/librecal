@@ -39,14 +39,26 @@ async function hostWithOneBooking(page: Page, browser: Browser, options: { confi
   await context.close();
 }
 
-test("the top bar names the tab, the view row filters, a row opens the sheet with its footer", async ({ page, browser }) => {
+test("Bookings is one menu item; its views are tabs, Filter sets chips, a row opens the sheet with its footer", async ({ page, browser }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await hostWithOneBooking(page, browser);
   await page.goto("/bookings");
   const bar = page.locator("[data-shell=top-bar]");
-  await expect(bar.getByRole("heading", { name: "Upcoming", level: 1 })).toBeVisible();
+  await expect(bar.getByRole("heading", { name: "Bookings", level: 1 })).toBeVisible();
   await expect(bar.getByRole("link", { name: /New booking/ })).toHaveCount(0);
-  await expect(page.locator("[data-shell=view-row]")).toContainText("Times in");
+  // The menu: one Bookings item with what needs attention, and no children.
+  const panel = page.locator("[data-shell=panel]").first();
+  await expect(panel.locator("[aria-current=page]")).toHaveText(/^Bookings\s*1\b/);
+  for (const name of ["Upcoming", "Unconfirmed", "Past", "Cancelled"]) await expect(panel.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveCount(0);
+  // The view row: the four tabs on the left, Upcoming picked with its count; Filter at the end.
+  const row = page.locator("[data-shell=view-row]");
+  const tabs = row.getByRole("navigation", { name: "Bookings" });
+  await expect(tabs.getByRole("link")).toHaveText([/^Upcoming\s*1$/, /^Unconfirmed$/, /^Past$/, /^Cancelled$/]);
+  await expect(tabs.getByRole("link", { name: /^Upcoming/ })).toHaveAttribute("aria-current", "page");
+  await expect(row.getByRole("button", { name: "Filter" })).toBeVisible();
+  // "Times in" is the list's first line, no longer in the row.
+  await expect(row).not.toContainText("Times in");
+  await expect(page.getByTestId("times-in")).toHaveText(/^Times in .*Istanbul/);
   const sheet = page.locator("[data-shell=sheet]");
   await expect(sheet).toBeVisible(); // the first booking is open by default at wide
   expect((await sheet.boundingBox())!.width).toBe(400);
@@ -72,9 +84,25 @@ test("the top bar names the tab, the view row filters, a row opens the sheet wit
   await expect(sheet).toBeVisible();
   await sheet.getByRole("link", { name: "Close" }).click(); // the X
   await expect(sheet).toHaveCount(0);
+  // Filter: a value picked shows as a chip; its X clears it; the tab survives.
+  await page.goto("/bookings?tab=past");
+  await row.getByRole("button", { name: "Filter" }).click();
+  await page.getByRole("combobox", { name: "Event type" }).click();
+  await page.getByRole("option", { name: "Intro call" }).click();
+  await expect(page).toHaveURL(/tab=past&eventType=/);
+  const chips = page.locator("[data-shell=view-chips]");
+  await expect(chips.locator("[data-shell=view-chip]")).toHaveText(["Event type: Intro call"]);
+  await expect(row.getByRole("button", { name: "Filter, 1 applied" })).toBeVisible();
+  await expect(page.getByText("No past bookings match these filters.")).toBeVisible();
+  await chips.getByRole("link", { name: "Clear Event type" }).click();
+  await expect(page).toHaveURL(/\/bookings\?tab=past$/);
+  await expect(chips).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/bookings");
   await expect(sheet).toBeHidden();
+  // On a phone Filter is its icon, named for screen readers.
+  await expect(row.getByRole("button", { name: "Filter" })).toBeVisible();
+  expect((await row.getByRole("button", { name: "Filter" }).boundingBox())!.width).toBeLessThanOrEqual(32);
   await page.getByRole("link", { name: /Bob Booker/ }).first().click();
   await expect(sheet).toBeVisible();
   expect((await sheet.boundingBox())!.width).toBe(390);
@@ -84,6 +112,8 @@ test("Unconfirmed: Accept is the footer action and Mod+Enter runs it", async ({ 
   await page.setViewportSize({ width: 1440, height: 900 });
   await hostWithOneBooking(page, browser, { confirm: true });
   await page.goto("/bookings?tab=unconfirmed");
+  // The menu counts the request once: Upcoming already holds it.
+  await expect(page.locator("[data-shell=panel]").first().locator("[aria-current=page]")).toHaveText(/^Bookings\s*1\b/);
   const action = page.locator("[data-shell=sheet-foot] [data-sheet-action]");
   await expect(action).toHaveText(/Accept/);
   await page.keyboard.press("ControlOrMeta+Enter");

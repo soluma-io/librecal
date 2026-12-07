@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { eventType, eventTypeHost, eventTypeHostGroup } from "@/db/schema";
 import { createTeamEventType } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
-import { form, world } from "./team-fixtures";
+import { form, managedWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** The person acting, as a signed-in session would carry them. */
@@ -16,7 +16,7 @@ describe("v0.4.0 schema", () => {
   let teamId: string;
   let etId: string;
   beforeEach(async () => {
-    teamId = await world(db);
+    teamId = await managedWorld(db);
     etId = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
   });
 

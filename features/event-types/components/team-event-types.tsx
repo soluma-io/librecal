@@ -1,7 +1,11 @@
-import { useLocale, useTranslations } from "next-intl";
+"use client";
+
+import { Pencil } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { useState, useTransition } from "react";
 import { RowMenu } from "@/components/overflow-menu";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -9,9 +13,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/cn";
+import { Switch } from "@/components/ui/switch";
 import { minutesText } from "@/features/dashboard/overview";
-import type { EventTypeStatus } from "../list-view";
+import { toggleTeamEventTypeAction } from "@/features/teams/server/actions";
+import { cn } from "@/lib/cn";
+import { type EventTypeStatus, teamAccess } from "../list-view";
 import type { MyTeamEventType } from "../server/list";
 
 const KIND = {
@@ -20,7 +26,39 @@ const KIND = {
   managed: "teamManaged",
 } as const satisfies Record<MyTeamEventType["schedulingType"], string>;
 
-/** A team's event type as a row of the one table: the owner column names the team and how it schedules. */
+/**
+ * The on switch of a team's event type, for those who run the team. It flips at once; the list then
+ * reloads so the status tabs count it in its new place, and a refused change flips back.
+ */
+function TeamEventTypeSwitch({ item }: { item: MyTeamEventType }) {
+  const t = useTranslations("eventTypes.rowActions");
+  const router = useRouter();
+  const [on, setOn] = useState(item.enabled);
+  const [pending, startTransition] = useTransition();
+  return (
+    <span className="flex h-7 items-center">
+      <Switch
+        checked={on}
+        disabled={pending}
+        aria-label={t("switchLabel", { title: item.title })}
+        onCheckedChange={(checked) => {
+          setOn(checked);
+          startTransition(async () => {
+            const state = await toggleTeamEventTypeAction(item.teamId, item.id, checked);
+            if (state.status === "error") setOn(!checked);
+            router.refresh();
+          });
+        }}
+      />
+    </span>
+  );
+}
+
+/**
+ * A team's event type as a row of the one table: the owner column names the team and how it schedules.
+ * Admins and the team's managers get the switch and ⋮ Edit, and the title opens the team's editor. A
+ * team member who only hosts it sees the row read only: plain title, its state as a word, no ⋮.
+ */
 export function TeamEventTypeRow({
   item,
   status,
@@ -35,21 +73,21 @@ export function TeamEventTypeRow({
 }) {
   const t = useTranslations("eventTypes.list");
   const locale = useLocale();
-  const href = item.canEdit ? `/teams/${item.teamId}/event-types/${item.id}` : `/teams/${item.teamId}`;
+  const manage = teamAccess(item) === "manage";
+  const href = `/teams/${item.teamId}/event-types/${item.id}`;
   const off = status === "off";
+  const titleClass = cn("truncate text-sm font-medium", off && "text-muted-foreground");
   return (
     <li className={className}>
       <div className="flex min-w-0 flex-col gap-0.5 @max-[60rem]:col-start-1 @max-[60rem]:row-start-1">
-        <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <Link
-            href={href}
-            className={cn("truncate text-sm font-medium hover:underline", off && "text-muted-foreground")}
-          >
+        {manage ? (
+          <Link href={href} className={cn(titleClass, "hover:underline")}>
             {item.title}
           </Link>
-          {off && <Badge variant="chip">{t("teamOff")}</Badge>}
-        </span>
-        <span className="truncate text-xs text-muted-foreground">{item.teamName}</span>
+        ) : (
+          <span className={titleClass}>{item.title}</span>
+        )}
+        {item.isHost && <span className="truncate text-xs text-muted-foreground">{t("teamYouHost")}</span>}
       </div>
       {/* The team list query carries no location and no weekly count, so Where and This week stay empty. */}
       <div className={cellsClassName}>
@@ -60,15 +98,24 @@ export function TeamEventTypeRow({
         </span>
         <span className="@max-[60rem]:hidden" />
       </div>
-      <span className="text-xs text-muted-foreground @max-[60rem]:col-start-2 @max-[60rem]:row-start-1">
-        {off ? t("teamOff") : t("teamOn")}
-      </span>
+      <div className="@max-[60rem]:col-start-2 @max-[60rem]:row-start-1">
+        {manage ? (
+          <TeamEventTypeSwitch key={String(item.enabled)} item={item} />
+        ) : (
+          <span className="text-xs text-muted-foreground">{off ? t("teamOff") : t("teamOn")}</span>
+        )}
+      </div>
       <div className="@max-[60rem]:col-start-3 @max-[60rem]:row-start-1">
-        <RowMenu label={item.title}>
-          <DropdownMenuItem asChild>
-            <Link href={href}>{item.canEdit ? t("teamEdit") : t("teamOpen")}</Link>
-          </DropdownMenuItem>
-        </RowMenu>
+        {manage && (
+          <RowMenu label={item.title}>
+            <DropdownMenuItem asChild>
+              <Link href={href}>
+                <Pencil aria-hidden />
+                {t("teamEdit")}
+              </Link>
+            </DropdownMenuItem>
+          </RowMenu>
+        )}
       </div>
     </li>
   );
@@ -93,7 +140,7 @@ export function OwnerFilter({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-44">
         {options.map((o) => (
-          <DropdownMenuItem key={o.label} asChild>
+          <DropdownMenuItem key={o.value ?? ""} asChild>
             <Link href={o.href} scroll={false}>
               {o.label}
             </Link>

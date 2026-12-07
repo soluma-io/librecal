@@ -39,6 +39,7 @@
     "badgeMonthly": "Monthly",
     "badgeRecurring": "Recurring",
     "badgeSeats": "{count, plural, one {# seat} other {# seats}}",
+    "badgeManaged": "Managed by team",
     "weekNotBookable": "not bookable",
     "weekByLink": "by link",
     "weekThisWeek": "this week",
@@ -46,10 +47,10 @@
     "teamRoundRobin": "round robin",
     "teamManaged": "managed",
     "teamOwner": "{team}, {kind}",
+    "teamYouHost": "You host this",
     "teamOn": "On",
     "teamOff": "Off",
-    "teamEdit": "Edit",
-    "teamOpen": "Open team"
+    "teamEdit": "Edit"
   },
   "rowActions": {
     "switchLabel": "{title} can be booked",

@@ -9,13 +9,13 @@ import { createEventType } from "@/features/event-types/server/service";
 import { saveUserLimits } from "@/features/settings/server/service";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { removeMember } from "@/features/teams/server/removal";
-import { updateTeam } from "@/features/teams/server/service";
+import { updateTeam, updateTeamLimits } from "@/features/teams/server/service";
 import { testDatabase } from "./helpers";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { booker, form, MON, NOW, adminWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
-/** The person acting, as a signed-in session would carry them. */
-const who = (id: string): TeamActor => ({ id, role: "user" });
+/** The person acting, as a signed-in session would carry them ("ada" is a server admin). */
+const who = (id: string): TeamActor => ({ id, role: id === "ada" ? "admin" : "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -40,7 +40,7 @@ async function personalSlots(username: string, slug: string) {
 const userLimit = (userId: string, bookingLimits: object, durationLimits: object = {}) => saveUserLimits(db, userId, { bookingLimits, durationLimits });
 
 beforeEach(async () => {
-  teamId = await world(db);
+  teamId = await adminWorld(db);
   await createEventType(db, "cy", form({ title: "Own", slug: "own" }));
   await createEventType(db, "cy", form({ title: "Other", slug: "other" }));
 });
@@ -64,7 +64,7 @@ describe("saved limits apply when slots are computed (TEAM-017)", () => {
   it("the team's saved limit applies to team slots", async () => {
     const rr = await createTeamEventType(db, who("ada"), teamId, "round_robin", form({ slug: "rr" }));
     await setHosts(db, who("ada"), teamId, rr, rrHosts(["cy"]));
-    await updateTeam(db, who("ada"), teamId, acme({ bookingLimits: { day: 1 } }));
+    await updateTeamLimits(db, who("bob"), teamId, { bookingLimits: { day: 1 }, durationLimits: {} });
     const t = await target({ team: "acme", slug: "rr" });
     const slots = () => getTeamSlots(db, { eventType: t.eventType, hosts: t.hosts!, durationMin: 30, window: MONDAY, now: NOW });
     expect((await slots()).length).toBeGreaterThan(0);
@@ -89,7 +89,7 @@ describe("saved limits apply when slots are computed (TEAM-017)", () => {
     expect(user.slots.find((s) => s.start === MON("10:00"))).toMatchObject({ status: "limit_reached", source: "user" });
 
     await userLimit("cy", {});
-    await updateTeam(db, who("ada"), teamId, acme({ bookingLimits: { day: 1 } }));
+    await updateTeamLimits(db, who("bob"), teamId, { bookingLimits: { day: 1 }, durationLimits: {} });
     await bookOn({ team: "acme", slug: "rr" }, MON("11:00"), 2);
     const t = await target({ team: "acme", slug: "rr" });
     const out = await explainDay(db, { host: own.host, eventType: t.eventType, date: "2026-10-05", now: NOW });
