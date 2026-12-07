@@ -29,6 +29,8 @@ import { fromActionState } from "@/lib/autosave";
 import { cn } from "@/lib/cn";
 import { useServerText } from "@/lib/i18n/server-text-client";
 import { useAutosave } from "@/lib/use-autosave";
+import { canOfferImpersonation } from "@/lib/auth/impersonation-policy";
+import { StartImpersonation } from "@/features/impersonation/components/start-impersonation";
 import { deleteUserAction, setUserDisabledAction, setUserRoleAction } from "../server/actions";
 import { ResetTwoFactor } from "./reset-two-factor";
 import { type UserTeam, UserTeamsTab } from "./user-teams-tab";
@@ -37,6 +39,7 @@ import { type UserTeam, UserTeamsTab } from "./user-teams-tab";
 export type UserPageData = {
   id: string; name: string; email: string; username: string | null; image: string | null;
   role: "user" | "admin"; disabled: boolean; emailVerified: boolean; twoFactorEnabled: boolean;
+  impersonationConsent: "none" | "read" | "write";
   joined: string; lastActive: string | null;
 };
 
@@ -135,6 +138,10 @@ function AdminActions({ user }: { user: UserPageData }) {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+      )}
+      {/* ADM-016: offered only where the server would allow it (it checks again). */}
+      {user.impersonationConsent !== "none" && canOfferImpersonation({ self: false, target: { ...user, disabledAt: user.disabled ? new Date(0) : null } }) && (
+        <StartImpersonation userId={user.id} name={user.name} consent={user.impersonationConsent} className={ACTION_BUTTON} />
       )}
       <DeleteAccount user={user} />
     </ConfigActions>

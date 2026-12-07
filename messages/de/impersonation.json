@@ -1,0 +1,53 @@
+{
+  "banner": {
+    "title": "Sie sind als {name} angemeldet ({mode, select, write {Änderungen erlaubt} other {Nur ansehen}}). Endet um {time}.",
+    "detail": "Angemeldet durch {admin}. Alles, was Sie tun, wird festgehalten.",
+    "refusedReadOnly": "Sie sehen das Konto von {name} nur an; Änderungen sind ausgeschaltet.",
+    "refusedAccount": "Als {name} angemeldet, können Sie nicht ändern, wie sich dieses Konto anmeldet.",
+    "stop": "Beenden",
+    "stopping": "Wird beendet…"
+  },
+  "start": {
+    "button": "Als {name} anmelden",
+    "title": "Als {name} anmelden",
+    "description": "Sie sehen Meetpad so wie {name}, für höchstens eine Stunde. Dieses Mitglied hat das in den Einstellungen erlaubt und sieht jedes Mal, dass Sie es getan haben.",
+    "modeLabel": "Zugriff",
+    "modeRead": "Nur ansehen",
+    "modeWrite": "Änderungen erlauben",
+    "modeHintRead": "{name} erlaubt nur das Ansehen.",
+    "modeHintWrite": "Änderungen werden im Prüfprotokoll festgehalten. Passwörter, Zwei-Faktor-Anmeldung und Sitzungen bleiben unberührt.",
+    "reasonLabel": "Grund",
+    "reasonHint": "Wird im Prüfprotokoll festgehalten und {name} angezeigt.",
+    "cancel": "Abbrechen",
+    "submitting": "Anmeldung läuft…"
+  },
+  "consent": {
+    "title": "Administratoren dürfen sich zur Hilfe als Sie anmelden",
+    "description": "Ein Administrator kann Meetpad so sehen wie Sie, um bei einem Problem zu helfen. Jedes Mal wird festgehalten und unten aufgeführt. Ihr Passwort, Ihre Zwei-Faktor-Anmeldung und Ihre Sitzungen kann er nie ändern.",
+    "label": "Zugriff für Administratoren",
+    "none": "Aus",
+    "read": "Nur ansehen",
+    "write": "Ansehen und ändern",
+    "historyTitle": "Letzte Anmeldungen von Administratoren",
+    "historyDescription": "Wann sich ein Administrator als Sie angemeldet hat, wie und warum.",
+    "historyEmpty": "Noch kein Administrator hat sich als Sie angemeldet.",
+    "historyEntry": "{admin}, {mode, select, write {Änderungen erlaubt} other {nur ansehen}}",
+    "historyReason": "Grund: {reason}"
+  },
+  "server": {
+    "choose": "Bitte wählen Sie, ob sich Administratoren als Sie anmelden dürfen.",
+    "saved": "Gespeichert.",
+    "notAdmin": "Nur Administratoren der Instanz können sich als Mitglied anmelden.",
+    "twoFactorFirst": "Richten Sie zuerst die Zwei-Faktor-Anmeldung ein.",
+    "noSuchAccount": "Dieses Konto existiert nicht mehr.",
+    "notSelf": "Sie können sich nicht als sich selbst anmelden.",
+    "notAdmins": "Bei Administratoren ist das nicht möglich.",
+    "disabled": "Dieses Konto ist deaktiviert.",
+    "noConsent": "Dieses Mitglied hat die Anmeldung durch Administratoren nicht erlaubt.",
+    "viewOnly": "Dieses Mitglied erlaubt nur das Ansehen.",
+    "giveReason": "Bitte geben Sie an, warum Sie sich als dieses Mitglied anmelden.",
+    "reasonTooLong": "Der Grund darf höchstens 500 Zeichen lang sein.",
+    "fixFields": "Bitte korrigieren Sie die markierten Felder.",
+    "failed": "Das hat nicht funktioniert. Bitte versuchen Sie es erneut."
+  }
+}

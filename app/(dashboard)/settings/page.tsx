@@ -5,6 +5,7 @@ import { getDb } from "@/db/client";
 import { DeleteAccount } from "@/features/account/components/delete-account";
 import { TwoFactorSettings } from "@/features/account/components/two-factor-settings";
 import { hasPassword } from "@/features/account/server/two-factor";
+import { ImpersonationSecurity } from "@/features/impersonation/components/impersonation-security";
 import { getInstanceSettings } from "@/features/instance/server/service";
 import { AppsTab } from "@/features/settings/components/apps-tab";
 import { SettingsPage } from "@/features/settings/components/settings-page";
@@ -30,7 +31,12 @@ export default async function ProfileSettingsPage() {
       profile={profile}
       timeZones={listTimeZones()}
       host={host}
-      security={<TwoFactorSettings enabled={Boolean(user.twoFactorEnabled)} hasPassword={withPassword} email={profile.email} required={settings.requireTwoFactor} />}
+      security={
+        <>
+          <TwoFactorSettings enabled={Boolean(user.twoFactorEnabled)} hasPassword={withPassword} email={profile.email} required={settings.requireTwoFactor} />
+          <ImpersonationSecurity userId={user.id} timeZone={profile.timeZone} hour12={profile.timeFormat === 12} />
+        </>
+      }
       integrations={<AppsTab userId={user.id} timeZone={profile.timeZone} hour12={profile.timeFormat === 12} />}
     >
       <DeleteAccount email={profile.email} />
