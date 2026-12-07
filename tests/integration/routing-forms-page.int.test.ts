@@ -1,15 +1,22 @@
 import { sql } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { booking, eventType, membership, routingForm, routingFormResponse, team, user } from "@/db/schema";
 import type { RoutingAction } from "@/db/schema/routing";
 import { routingFormSchema } from "@/features/routing-forms/schemas";
 import { LATEST_RESPONSES, loadRoutingOverview } from "@/features/routing-forms/server/overview";
-import { createForm, getManagedForm, getPublicForm, RoutingError, setFormDisabled } from "@/features/routing-forms/server/service";
+import { createForm, getManagedForm, getPublicForm, listManageableTeams, RoutingError, setFormDisabled } from "@/features/routing-forms/server/service";
 import { resetDatabase, testDatabase } from "./helpers";
-import type { TeamActor } from "@/features/teams/server/access";
+import { TeamError, type TeamActor } from "@/features/teams/server/access";
+
+// The team tab's module reads its words through next-intl, which needs a request outside tests.
+// Its list's row controls import the server actions, which read the session.
+vi.mock("next-intl/server", () => ({ getTranslations: async () => (key: string) => key }));
+vi.mock("server-only", () => ({}));
+const { formsOf } = await import("@/features/routing-forms/components/forms-table");
+const { loadTeamForms } = await import("@/features/routing-forms/components/team-forms-tab");
 
 /** The person acting, as a signed-in session would carry them. */
-const who = (id: string): TeamActor => ({ id, role: "user" });
+const who = (id: string): TeamActor => ({ id, role: id === "dave" ? "admin" : "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -43,17 +50,27 @@ beforeEach(async () => {
     { id: "alice", name: "Alice", email: "alice@example.com", username: "alice", emailVerified: true, timeZone: "UTC" },
     { id: "bob", name: "Bob", email: "bob@example.com", username: "bob", emailVerified: true, timeZone: "UTC" },
     { id: "carol", name: "Carol", email: "carol@example.com", username: "carol", emailVerified: true, timeZone: "UTC" },
+    { id: "dave", name: "Dave", email: "dave@example.com", username: "dave", emailVerified: true, timeZone: "UTC", role: "admin" },
+    { id: "eve", name: "Eve", email: "eve@example.com", username: "eve", emailVerified: true, timeZone: "UTC" },
   ]);
   await db.insert(eventType).values([
     { id: "et-demo", ownerUserId: "alice", title: "Product demo", slug: "demo", durationMinutes: 30 },
     { id: "et-intro", ownerUserId: "alice", title: "Intro call", slug: "intro", durationMinutes: 30 },
   ]);
-  await db.insert(team).values({ id: "t1", name: "Robin Studio", slug: "robin" });
-  await db.insert(eventType).values({ id: "et-team", ownerUserId: "bob", teamId: "t1", schedulingType: "collective", title: "Team call", slug: "call", durationMinutes: 30 });
+  await db.insert(team).values([
+    { id: "t1", name: "Robin Studio", slug: "robin" },
+    { id: "t2", name: "Wren Works", slug: "wren" },
+  ]);
+  await db.insert(eventType).values([
+    { id: "et-team", ownerUserId: "bob", teamId: "t1", schedulingType: "collective", title: "Team call", slug: "call", durationMinutes: 30 },
+    { id: "et-wren", ownerUserId: "eve", teamId: "t2", schedulingType: "collective", title: "Wren call", slug: "call", durationMinutes: 30 },
+  ]);
+  // Alice and Bob manage Robin Studio, Carol is only in it; Eve manages Wren Works; Dave is an admin in no team.
   await db.insert(membership).values([
-    { teamId: "t1", userId: "alice", role: "admin" },
-    { teamId: "t1", userId: "bob", role: "owner" },
+    { teamId: "t1", userId: "alice", role: "member", isManager: true },
+    { teamId: "t1", userId: "bob", role: "member", isManager: true },
     { teamId: "t1", userId: "carol", role: "member" },
+    { teamId: "t2", userId: "eve", role: "member", isManager: true },
   ]);
 });
 
@@ -82,7 +99,7 @@ describe("loadRoutingOverview (routing forms page)", () => {
     expect(overview.trend[id]).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
   });
 
-  it("includes team forms of teams the user administers, not of teams they merely belong to", async () => {
+  it("includes team forms of teams the user manages, not of teams they merely belong to", async () => {
     const teamForm = await createForm(db, who("bob"), "t1", input("Support triage", msg("Hi"), "et-team"));
     await respond(teamForm, NOW - DAY, msg("Hi"));
     const alice = await loadRoutingOverview(db, who("alice"), NOW);
@@ -138,7 +155,7 @@ describe("setFormDisabled (the Accepting switch)", () => {
     expect(await getPublicForm(db, id)).not.toBeNull();
   });
 
-  it("lets team admins toggle team forms and hides forms from everyone else", async () => {
+  it("lets the team's managers toggle team forms and hides forms from everyone else", async () => {
     const teamForm = await createForm(db, who("bob"), "t1", input("Support", msg("Hi"), "et-team"));
     await setFormDisabled(db, who("alice"), teamForm, true);
     const [row] = await db.select({ disabled: routingForm.disabled }).from(routingForm).where(sql`${routingForm.id} = ${teamForm}`);
@@ -149,5 +166,58 @@ describe("setFormDisabled (the Accepting switch)", () => {
     await expect(setFormDisabled(db, who("carol"), teamForm, false)).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(setFormDisabled(db, who("alice"), "missing", true)).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect((await getManagedForm(db, who("alice"), personal)).disabled).toBe(false);
+  });
+});
+
+describe("where each form is listed: Routing forms for one's own, the team page for a team's", () => {
+  async function seedForms() {
+    const mine = await createForm(db, who("alice"), null, input("Mine", msg("Thanks")));
+    const robin = await createForm(db, who("bob"), "t1", input("Robin intake", msg("Hi"), "et-team"));
+    const wren = await createForm(db, who("eve"), "t2", input("Wren intake", msg("Hi"), "et-wren"));
+    await respond(robin, NOW - DAY, msg("Hi"));
+    await respond(wren, NOW - DAY, msg("Hi"));
+    return { mine, robin, wren };
+  }
+
+  it("lists only the person's own forms on Routing forms, even for a manager or an admin", async () => {
+    const { mine } = await seedForms();
+    const alice = formsOf(await loadRoutingOverview(db, who("alice"), NOW), null);
+    expect(alice.forms.map((f) => f.id)).toEqual([mine]);
+    expect(Object.keys(alice.trend)).toEqual([mine]);
+    expect(formsOf(await loadRoutingOverview(db, who("dave"), NOW), null).forms).toEqual([]);
+  });
+
+  it("lists a team's forms, and only them, for its manager", async () => {
+    const { robin } = await seedForms();
+    const tab = await loadTeamForms(db, who("alice"), "t1", NOW);
+    expect(tab.forms.map((f) => f.id)).toEqual([robin]);
+    expect(tab.trend[robin]).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    expect(tab.titles).toMatchObject({ "et-team": "Team call" });
+  });
+
+  it("lists any team's forms for an admin who is not in the team", async () => {
+    const { robin, wren } = await seedForms();
+    expect((await loadTeamForms(db, who("dave"), "t1", NOW)).forms.map((f) => f.id)).toEqual([robin]);
+    expect((await loadTeamForms(db, who("dave"), "t2", NOW)).forms.map((f) => f.id)).toEqual([wren]);
+  });
+
+  it("refuses a team member who does not manage it, someone outside it, and an app acting for an admin", async () => {
+    await seedForms();
+    await expect(loadTeamForms(db, who("carol"), "t1", NOW)).rejects.toEqual(new TeamError("FORBIDDEN"));
+    await expect(loadTeamForms(db, who("eve"), "t1", NOW)).rejects.toEqual(new TeamError("NOT_FOUND"));
+    await expect(loadTeamForms(db, { id: "dave", role: "admin", viaApp: true }, "t1", NOW)).rejects.toEqual(new TeamError("NOT_FOUND"));
+  });
+
+  it("offers a new team form only for the teams the person runs", async () => {
+    expect((await listManageableTeams(db, who("alice"))).map((t) => t.id)).toEqual(["t1"]);
+    expect(await listManageableTeams(db, who("carol"))).toEqual([]);
+    expect((await listManageableTeams(db, who("dave"))).map((t) => t.id)).toEqual(["t1", "t2"]);
+  });
+
+  it("lets a manager open, see the responses of and change the team's form, and a plain member none of it", async () => {
+    const { robin } = await seedForms();
+    expect((await getManagedForm(db, who("alice"), robin)).teamId).toBe("t1");
+    await expect(getManagedForm(db, who("carol"), robin)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(createForm(db, who("carol"), "t1", input("Sneaky", msg("x"), "et-team"))).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
