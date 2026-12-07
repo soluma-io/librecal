@@ -1,4 +1,4 @@
-import { Save } from "lucide-react";
+import { Inbox, type LucideIcon, Save, Share2, Split, TextCursorInput } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
@@ -28,6 +28,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const TABS = ["questions", "rules", "responses", "share"] as const;
 type Tab = (typeof TABS)[number];
+/** One glyph per view, at 16 px beside its word. */
+const TAB_ICONS: Record<Tab, LucideIcon> = { questions: TextCursorInput, rules: Split, responses: Inbox, share: Share2 };
 const DAY_MS = 86_400_000;
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -103,12 +105,17 @@ export default async function RoutingFormPage({ params, searchParams }: PageProp
       <ViewRow end={tab === "responses" ? t("endResponses", { recent, owner }) : t("end", { owner })}>
         <ViewTabs
           label={t("tabsLabel")}
-          tabs={[
-            { label: t("tabQuestions"), count: form.fields.length, href: base, current: tab === "questions" },
-            { label: t("tabRules"), count: form.rules.length, href: `${base}?tab=rules`, current: tab === "rules" },
-            { label: t("tabResponses"), count: rows.length, href: `${base}?tab=responses`, current: tab === "responses" },
-            { label: t("tabShare"), href: `${base}?tab=share`, current: tab === "share" },
-          ]}
+          tabs={(
+            [
+              { id: "questions", label: t("tabQuestions"), count: form.fields.length, href: base },
+              { id: "rules", label: t("tabRules"), count: form.rules.length, href: `${base}?tab=rules` },
+              { id: "responses", label: t("tabResponses"), count: rows.length, href: `${base}?tab=responses` },
+              { id: "share", label: t("tabShare"), href: `${base}?tab=share` },
+            ] as const
+          ).map(({ id, ...view }) => {
+            const Icon = TAB_ICONS[id];
+            return { ...view, current: tab === id, icon: <Icon strokeWidth={1.75} /> };
+          })}
         />
       </ViewRow>
 
