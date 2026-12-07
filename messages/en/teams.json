@@ -73,8 +73,8 @@
   "settings": {
     "nameUrlTitle": "Name and URL",
     "nameUrlDescription": "How the team shows on its booking page and in emails, and the address of that page. Links shared with the old address stop working when it changes.",
-    "logoColourTitle": "Logo and colour",
-    "logoColourDescription": "Shown beside the team's name on its pages; the colour is used for buttons and highlights there.",
+    "logoColourTitle": "Logo and color",
+    "logoColourDescription": "Shown beside the team's name on its pages; the color is used for buttons and highlights there.",
     "privateTitle": "Private",
     "privateSwitch": "Private team",
     "privateDescription": "Hides who is in the team: hosts see only themselves on its event types, and people booking cannot pick a host.",
