@@ -3,8 +3,9 @@
 import { ChevronDown, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { usePathname, useSearchParams } from "next/navigation";
-import { type MouseEvent, useLayoutEffect, useRef, useState } from "react";
+import { type MouseEvent, useRef } from "react";
 import { InvalidMark } from "@/components/section-layout";
+import { splitTabs, useTabFit } from "@/components/shell/use-tab-fit";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 export type ConfigTab<T extends string = string> = { id: T; label: string; icon: LucideIcon; invalid?: boolean };
@@ -33,27 +34,11 @@ export function ConfigTabs<T extends string>({ label, tabs, current }: { label: 
   const params = useSearchParams();
   const rowRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState(tabs.length);
-
-  useLayoutEffect(() => {
-    const row = rowRef.current;
-    const measure = measureRef.current;
-    if (!row || !measure) return;
-    const update = () => {
-      if (!window.matchMedia("(min-width: 37.5rem)").matches) return setFit(tabs.length);
-      const widths = [...measure.children].map((c) => (c as HTMLElement).offsetWidth + 4);
-      const room = row.clientWidth - 24;
-      if (widths.reduce((a, b) => a + b, 0) <= room) return setFit(tabs.length);
-      let used = MORE_WIDTH;
-      let n = 0;
-      while (n < widths.length && used + widths[n] <= room) used += widths[n++];
-      setFit(Math.max(1, n));
-    };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(row);
-    return () => observer.disconnect();
-  }, [tabs.length]);
+  const fit = useTabFit(rowRef, measureRef, tabs.length, {
+    gutter: 24,
+    moreWidth: MORE_WIDTH,
+    key: tabs.map((t) => `${t.label}\u0000${t.invalid ? 1 : 0}`).join("\u0001"),
+  });
 
   if (tabs.length < 2) return null;
 
@@ -70,11 +55,7 @@ export function ConfigTabs<T extends string>({ label, tabs, current }: { label: 
     window.history.pushState(null, "", href(id));
   };
 
-  // The picked tab always shows: it takes the last visible place when it would fold away.
-  let shown = tabs.slice(0, fit);
-  const currentIndex = tabs.findIndex((t) => t.id === current);
-  if (currentIndex >= fit) shown = [...tabs.slice(0, fit - 1), tabs[currentIndex]];
-  const folded = tabs.filter((t) => !shown.includes(t));
+  const { shown, folded } = splitTabs(tabs, fit, tabs.findIndex((t) => t.id === current));
 
   const tab = (t: ConfigTab<T>, props: Record<string, unknown> = {}) => {
     const Icon = t.icon;
