@@ -173,7 +173,7 @@
     "bookingsWrite": "Buchungen annehmen, ablehnen und absagen, einen neuen Zeitpunkt erfragen, Nichterscheinen markieren",
     "meetingsWrite": "Besprechungsräume für Sie erstellen, verschieben und absagen",
     "teamsRead": "Die Buchungen der Teams sehen, die Sie verwalten",
-    "teamsMembersRead": "Ihre Teams, die Namen und E-Mail-Adressen ihrer Mitglieder, Team-Terminarten mit ihren Gastgebern und ausstehende Einladungen sehen",
+    "teamsMembersRead": "Ihre Teams, die Namen und E-Mail-Adressen ihrer Mitglieder sowie Team-Terminarten mit ihren Gastgebern sehen",
     "bookingsCreate": "Zeiten für Ihre Terminarten und die Team-Terminarten, bei denen Sie Gastgeber sind oder die Sie verwalten, buchen, verschieben und reservieren, Orte ändern und Gäste hinzufügen (sendet E-Mails an die Teilnehmer)",
     "eventTypesWrite": "Ihre Terminarten und die Terminarten der Teams, die Sie verwalten, erstellen, ändern und löschen",
     "schedulesRead": "Ihre Zeitpläne, Abwesenheiten und Buchungslimits sehen",
