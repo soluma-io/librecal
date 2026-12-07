@@ -95,5 +95,15 @@ describe("connectionKind", () => {
     expect(connectionKind(conn({ provider: "ics_feed" }))).toBe("feed");
     expect(connectionKind(conn({ viaSignIn: true }))).toBe("signIn");
     expect(connectionKind(conn({ provider: "google" }))).toBe("account");
+    expect(connectionKind(conn({ provider: "google", delegated: true }))).toBe("organization");
+  });
+
+  it("says a connection an admin's delegation made was made by the organization (INT-020)", () => {
+    expect(accountDisplay(feedNameIn("en"), conn({ provider: "google", providerName: "Google Calendar", label: "ada@example.com", delegated: true }))).toEqual({
+      title: "Google Calendar",
+      subtitle: "ada@example.com",
+      via: "organization",
+      mark: "G",
+    });
   });
 });

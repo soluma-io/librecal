@@ -73,6 +73,20 @@ calendars checked for conflicts. Each later sign-in keeps it working.
   and disconnect the other. Events already written for upcoming bookings through the connection
   you remove stay in your calendar but are no longer moved or deleted when those bookings change.
 
+## Calendars connected by your organization
+
+If your administrator set up a delegation for your organization's Google Workspace or Microsoft 365,
+your work calendar is connected for you. It appears under **Calendars**, marked "connected by your
+organization". Your main calendar is checked for conflicts, and it becomes your destination
+calendar if you had none.
+
+- You can turn conflict checking on or off for each of its calendars and choose it as destination,
+  like any other calendar.
+- You can't disconnect it; ask your administrator.
+- If you connect the same account yourself, your own connection replaces it and keeps your choices.
+- If your organization turns it off, it shows "needs attention" and isn't checked until they turn it
+  on again.
+
 ## Subscribe to an ICS feed
 
 Read events from a read-only calendar feed (e.g., a public holiday calendar or a team events feed).

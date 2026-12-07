@@ -199,9 +199,10 @@ On an account's page, the **Security** tab shows whether two-factor is on. **Res
 
 ## Integrations
 
-**Integrations** has two tabs: **Webhooks** and **Apps**. Only administrators set them up; each
-member sees under **Settings**, tab **Integrations**, which apps may act for them and which webhooks
-receive their bookings.
+**Integrations** has three tabs: **Webhooks**, **Apps** and **Calendars**. Only administrators set
+them up; each member sees under **Settings**, tab **Integrations**, which apps may act for them and
+which webhooks receive their bookings, and under **Calendars** the calendar your organization
+connected for them.
 
 ### Webhooks
 
@@ -263,3 +264,53 @@ The list shows each app's **Name**, **Scopes** and **Last used**. Click one to o
 - **Revoke** stops the app for good.
 
 Disabling an account stops every app from acting for it.
+
+### Calendars
+
+With a delegation, Meetpad connects the work calendar of everyone whose email address is in a
+domain, without each person connecting it. Their calendar is checked for conflicts, and new bookings
+go to it when they have chosen no other calendar. It works with Google Workspace (domain-wide
+delegation) and Microsoft 365 (an app with application permissions). Each domain can have one
+delegation per provider.
+
+The **Calendars** tab lists each delegation's **Domain**, **Provider**, **Client** (the service
+account or app it uses), **Status** (**On**, **Off** or **Error**), **People** (how many are
+connected through it, and how many of those fail) and **Last check**. An error is also written out
+under the list.
+
+**Set up Google Workspace**
+
+1. In Google Cloud, create a service account and a JSON key for it.
+2. In the Google Admin console, open **Security > Access and data control > API controls >
+   Domain-wide delegation**, add the service account's client ID and these scopes:
+   `https://www.googleapis.com/auth/calendar.readonly,https://www.googleapis.com/auth/calendar.events`
+3. In Meetpad, click **Add delegation**, keep **Google Workspace**, enter the **Domain** (for
+   example `example.com`), choose the key file or paste its text, and click **Add delegation**.
+
+**Set up Microsoft 365**
+
+1. In Microsoft Entra, register an application and create a client secret for it.
+2. Under **API permissions**, add the Microsoft Graph *application* permission
+   `Calendars.ReadWrite`, then **Grant admin consent**. To limit the app to some mailboxes, use an
+   application access policy in Exchange Online.
+3. In Meetpad, click **Add delegation**, choose **Microsoft 365**, enter the **Domain**, the
+   **Directory (tenant) ID**, the **Application (client) ID** and the **Client secret**, and click
+   **Add delegation**.
+
+The key or secret is stored encrypted and is never shown again. Meetpad then connects everyone in
+the domain in the background, and later everyone who signs up or changes to an address in it.
+Someone who already connected the same account themselves keeps their own connection.
+
+Click a delegation to open it:
+
+- **Check access**: enter one address in the domain. Meetpad asks the provider for access to that
+  person's calendars and says how many it found, or what went wrong. Nothing is changed. A passing
+  check also retries everyone whose connection had failed.
+- **On**: turn it off to stop using it. The connections stay, with everyone's calendar choices,
+  but are not used until you turn it on again. Click **Save**.
+- **Replace key**: enter a new key or secret and click **Save**; leave it empty to keep the old one.
+- **Remove** (in the ⋮ menu): deletes the delegation and its key, and disconnects the calendars it
+  connected. People's own connections stay.
+
+Each change is recorded in the audit log. A delegation can read and write the calendars of everyone
+in the domain at Google or Microsoft, not only of people on this server: keep its key safe.
