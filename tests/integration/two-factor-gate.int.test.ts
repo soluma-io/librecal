@@ -20,6 +20,7 @@ vi.mock("@/lib/auth/session", () => ({
   requireSignedIn: async () => state.session?.user,
   getSession: async () => state.session,
   twoFactorSetupPending: async () => state.pending,
+  impersonationRefusal: async () => null,
 }));
 
 const { resetTwoFactorAction } = await import("@/features/account/server/two-factor-actions");

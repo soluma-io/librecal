@@ -50,10 +50,11 @@ async function passwordFrom(userId: string, formData: FormData): Promise<{ ok: t
 }
 
 // These use requireSignedIn, not requireUser: a member the instance holds back until they set up
-// two-factor must be able to do exactly this.
+// two-factor must be able to do exactly this. An administrator signed in as the member (ADM-016)
+// never may ("account" access).
 
 export async function startTwoFactorSetupAction(_prev: TwoFactorSetupState, formData: FormData): Promise<TwoFactorSetupState> {
-  const me = await requireSignedIn();
+  const me = await requireSignedIn({ access: "account" });
   const password = await passwordFrom(me.id, formData);
   if (!password.ok) return password.state;
   try {
@@ -65,7 +66,7 @@ export async function startTwoFactorSetupAction(_prev: TwoFactorSetupState, form
 }
 
 export async function confirmTwoFactorAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const me = await requireSignedIn();
+  const me = await requireSignedIn({ access: "account" });
   const parsed = codeSchema.safeParse({ code: formData.get("code") ?? "" });
   if (!parsed.success) return { status: "error", fieldErrors: fieldErrors(parsed.error) };
   try {
@@ -78,7 +79,7 @@ export async function confirmTwoFactorAction(_prev: ActionState, formData: FormD
 }
 
 export async function disableTwoFactorAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const me = await requireSignedIn();
+  const me = await requireSignedIn({ access: "account" });
   const password = await passwordFrom(me.id, formData);
   if (!password.ok) return password.state;
   try {
@@ -92,7 +93,7 @@ export async function disableTwoFactorAction(_prev: ActionState, formData: FormD
 }
 
 export async function regenerateBackupCodesAction(_prev: BackupCodesState, formData: FormData): Promise<BackupCodesState> {
-  const me = await requireSignedIn();
+  const me = await requireSignedIn({ access: "account" });
   const password = await passwordFrom(me.id, formData);
   if (!password.ok) return password.state;
   try {

@@ -63,7 +63,7 @@ export async function reassignAction(_prev: ActionState, formData: FormData): Pr
 
 /** The pool hosts a booking can move to, and whether each is free then; for the reassign dialog. Empty when the caller may not reassign it. */
 export async function loadReassignCandidates(bookingId: string): Promise<ReassignCandidate[]> {
-  const user = await requireUser();
+  const user = await requireUser({ access: "read" });
   if (!bookingId || bookingId.length > 64) return [];
   try {
     return await listReassignCandidates(getDb(), sessionActor(user), bookingId, Date.now());
