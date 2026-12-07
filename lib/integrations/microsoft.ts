@@ -1,6 +1,7 @@
-import { ensureOk, IntegrationError } from "./errors";
+import { DELEGATION_ERRORS } from "./delegation";
+import { DelegationAuthError, ensureOk, IntegrationError } from "./errors";
 import { bearer, oauthCredentialSchema } from "./oauth";
-import type { BusyInterval, CalendarAdapter, CalendarEventInput, OAuthCredential, ProviderDefinition } from "./types";
+import type { BusyInterval, CalendarAdapter, CalendarEventInput, OAuthCredential, ProviderContext, ProviderDefinition } from "./types";
 
 /**
  * Microsoft 365 / Outlook.com via Microsoft Graph (INT-003) with Teams meetings (INT-008).
@@ -11,6 +12,12 @@ import type { BusyInterval, CalendarAdapter, CalendarEventInput, OAuthCredential
 const GRAPH = "https://graph.microsoft.com/v1.0";
 type Cred = OAuthCredential;
 const enc = encodeURIComponent;
+
+/**
+ * The account's root: `/me` with the person's own token; `/users/{mailbox}` with an app-only token
+ * from a delegation (INT-020).
+ */
+const root = (ctx: ProviderContext<Cred>) => (ctx.credential.mailbox ? `${GRAPH}/users/${enc(ctx.credential.mailbox)}` : `${GRAPH}/me`);
 
 /** showAs values that block time. "free" and "unknown" don't. */
 // "unknown" counts as busy: when Graph can't say, blocking is the safe side.
@@ -40,12 +47,26 @@ function eventBody(e: CalendarEventInput) {
   };
 }
 
+/**
+ * Listing a person's calendars with an app-only token is the delegation's test: 404 = no such
+ * mailbox in the tenant (the person), 401/403 = the app lacks the permission or consent (the
+ * delegation). Other failures are reported as usual.
+ */
+function delegatedListError(res: Response): DelegationAuthError | null {
+  if (res.status === 404) return new DelegationAuthError("person", DELEGATION_ERRORS.microsoftNoMailbox, 404);
+  if (res.status === 401 || res.status === 403) return new DelegationAuthError("delegation", DELEGATION_ERRORS.microsoftForbidden, res.status);
+  return null;
+}
+
 export const microsoftCalendar: CalendarAdapter<Cred> = {
   async listCalendars(ctx) {
-    const res = await ensureOk(
-      await ctx.fetch(`${GRAPH}/me/calendars?$select=id,name,hexColor,canEdit,isDefaultCalendar&$top=100`, { headers: bearer(ctx.credential) }),
-      "Graph calendars",
-    );
+    const listed = await ctx.fetch(`${root(ctx)}/calendars?$select=id,name,hexColor,canEdit,isDefaultCalendar&$top=100`, { headers: bearer(ctx.credential) });
+    const delegated = ctx.credential.mailbox && !listed.ok ? delegatedListError(listed) : null;
+    if (delegated) {
+      await listed.body?.cancel().catch(() => undefined);
+      throw delegated;
+    }
+    const res = await ensureOk(listed, "Graph calendars");
     const json = (await res.json()) as { value?: { id: string; name: string; hexColor?: string; canEdit?: boolean; isDefaultCalendar?: boolean }[] };
     return (json.value ?? []).map((c) => ({
       externalId: c.id,
@@ -66,7 +87,7 @@ export const microsoftCalendar: CalendarAdapter<Cred> = {
         $select: "id,start,end,showAs,isCancelled",
         $top: "500",
       });
-      let url: string | undefined = `${GRAPH}/me/calendars/${enc(id)}/calendarView?${params}`;
+      let url: string | undefined = `${root(ctx)}/calendars/${enc(id)}/calendarView?${params}`;
       while (url) {
         const res = await ensureOk(await ctx.fetch(url, { headers: bearer(ctx.credential, { prefer: 'outlook.timezone="UTC"' }) }), "Graph calendarView");
         const json = (await res.json()) as { value?: GraphEvent[]; "@odata.nextLink"?: string };
@@ -84,7 +105,7 @@ export const microsoftCalendar: CalendarAdapter<Cred> = {
   async createEvent(ctx, calendarId, e) {
     // transactionId makes retried creates idempotent on Graph's side.
     const res = await ensureOk(
-      await ctx.fetch(`${GRAPH}/me/calendars/${enc(calendarId)}/events`, {
+      await ctx.fetch(`${root(ctx)}/calendars/${enc(calendarId)}/events`, {
         method: "POST",
         headers: bearer(ctx.credential, { "content-type": "application/json" }),
         body: JSON.stringify({ ...eventBody(e), transactionId: e.uid }),
@@ -97,7 +118,7 @@ export const microsoftCalendar: CalendarAdapter<Cred> = {
 
   async updateEvent(ctx, _calendarId, externalId, e) {
     const res = await ensureOk(
-      await ctx.fetch(`${GRAPH}/me/events/${enc(externalId)}`, {
+      await ctx.fetch(`${root(ctx)}/events/${enc(externalId)}`, {
         method: "PATCH",
         headers: bearer(ctx.credential, { "content-type": "application/json" }),
         body: JSON.stringify(eventBody(e)),
@@ -109,7 +130,7 @@ export const microsoftCalendar: CalendarAdapter<Cred> = {
   },
 
   async deleteEvent(ctx, _calendarId, externalId) {
-    const res = await ctx.fetch(`${GRAPH}/me/events/${enc(externalId)}`, { method: "DELETE", headers: bearer(ctx.credential) });
+    const res = await ctx.fetch(`${root(ctx)}/events/${enc(externalId)}`, { method: "DELETE", headers: bearer(ctx.credential) });
     if (res.status === 404) return;
     await ensureOk(res, "Graph delete event");
   },

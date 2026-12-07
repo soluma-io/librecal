@@ -38,6 +38,12 @@ export type AuthDeps = {
    * fail the sign-in.
    */
   onOidcSignIn?: (signIn: OidcSignIn) => void;
+  /**
+   * INT-020: an account was created or changed (its address may be new), so its calendars from the
+   * organization's delegations may need connecting or removing. Must only schedule its work and
+   * is never allowed to fail the request.
+   */
+  onUserChanged?: (userId: string) => void;
 };
 
 const SIGN_IN_EMAIL = "/sign-in/email";
@@ -157,7 +163,14 @@ async function newUserDefaults(
   };
 }
 
-export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
+export function createAuth({ db, env, sendEmail, onOidcSignIn, onUserChanged }: AuthDeps) {
+  const userChanged = (userId: string) => {
+    try {
+      onUserChanged?.(userId);
+    } catch (error) {
+      logger.error("auth.user_changed_hook_failed", errorSummary(error));
+    }
+  };
   const socialProviders = {
     ...(env.oauth.google && { google: { ...env.oauth.google, prompt: "select_account" as const } }),
     ...(env.oauth.microsoft && { microsoft: env.oauth.microsoft }),
@@ -301,6 +314,7 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
           // First-run bootstrap happens after commit, under a lock: exactly one admin (AUTH-005).
           after: async (user) => {
             if (await promoteIfNoAdmin(db, user.id)) logger.info("auth.first_admin_created");
+            userChanged(user.id);
           },
         },
         update: {
@@ -310,6 +324,7 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
           before: async (data, context) => {
             if (isOidcCallback(context) && "email" in data) return { data: { email: undefined, emailVerified: undefined } };
           },
+          after: async (user) => userChanged(user.id),
         },
       },
       // INT-017: the sign-in's OAuth tokens go to the calendar credential; Better Auth keeps none

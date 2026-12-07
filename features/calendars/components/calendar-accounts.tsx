@@ -127,7 +127,11 @@ function AccountRow({ row, reconnect, onConflict, onDestination }: { row: Row; r
   const { conn, cal } = row;
   const feedName = useFeedName();
   const display = accountDisplay(feedName, conn);
-  const subtitle = display.via === "signIn" ? t("viaSignIn", { label: display.subtitle }) : display.via === "caldav" ? t("viaCaldav", { label: display.subtitle }) : display.subtitle;
+  const subtitle =
+    display.via === "signIn" ? t("viaSignIn", { label: display.subtitle })
+    : display.via === "caldav" ? t("viaCaldav", { label: display.subtitle })
+    : display.via === "organization" ? t("viaOrganization", { label: display.subtitle })
+    : display.subtitle;
   const isFeed = conn.provider === "ics_feed";
   const calName = cal && calendarName(feedName, cal.name);
   return (
@@ -165,7 +169,8 @@ function AccountRow({ row, reconnect, onConflict, onDestination }: { row: Row; r
           ))}
       </span>
       <span className="truncate text-xs text-muted-foreground max-medium:hidden">{isFeed ? t("calendarFeed") : display.title}</span>
-      <span>{row.first && <ConnectionMenu conn={conn} reconnect={reconnect} />}</span>
+      {/* A connection the organization made (INT-020) is not the person's to disconnect or reconnect. */}
+      <span>{row.first && !conn.delegated && <ConnectionMenu conn={conn} reconnect={reconnect} />}</span>
     </div>
   );
 }

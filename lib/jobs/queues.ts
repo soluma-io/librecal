@@ -221,6 +221,15 @@ export const bookingStartedPayload = z.object({ bookingId: z.string().min(1).max
 /** Fires after the grace period of a routing form submission that sent the visitor to an event type (API-014). */
 export const formNoBookingPayload = z.object({ responseId: z.string().min(1).max(64) });
 
+/**
+ * Delegated calendar connections (INT-020): everyone in a delegation's domain (fans out one job
+ * per person), or one person (sign-up, a changed address).
+ */
+export const delegationProvisionPayload = z.union([
+  z.object({ delegationId: z.string().min(1).max(64) }).strict(),
+  z.object({ userId: z.string().min(1).max(64) }).strict(),
+]);
+
 export const QUEUES = {
   emailSend: {
     name: "email.send",
@@ -272,6 +281,13 @@ export const QUEUES = {
     deadLetter: "form.no-booking.dead",
     schema: formNoBookingPayload,
     options: { retryLimit: 5, retryDelay: 30, retryBackoff: true, deleteAfterSeconds: 7 * 24 * 3600 },
+  },
+  delegationProvision: {
+    name: "delegation.provision",
+    deadLetter: "delegation.provision.dead",
+    schema: delegationProvisionPayload,
+    // Calls Google or Microsoft: transient failures are retried; the handler is idempotent.
+    options: { retryLimit: 5, retryDelay: 30, retryBackoff: true, retryDelayMax: 1800, deleteAfterSeconds: 24 * 3600 },
   },
   maintenance: {
     name: "maintenance.prune-auth",

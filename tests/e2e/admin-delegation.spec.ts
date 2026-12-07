@@ -1,0 +1,76 @@
+import { expect, test } from "@playwright/test";
+import { execSql, guardBrowserErrors, pickOption, signUpAs, waitForHydration } from "./helpers";
+
+/**
+ * Administration > Integrations > Calendars (INT-020): an admin adds a delegation in the sheet and
+ * sees it listed, opens it again (no key is shown) and removes it. The domain is one nobody on the
+ * server has an address in, so provisioning connects no one and no provider is ever called.
+ */
+test.describe.configure({ mode: "serial" });
+guardBrowserErrors();
+
+const DOMAIN = `delegation-${Date.now()}.example`;
+const TENANT = "11111111-2222-3333-4444-555555555555";
+const CLIENT = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+const SECRET = "e2e-client-secret-value";
+
+test.afterAll(async () => {
+  await execSql("DELETE FROM delegation_credential WHERE domain = $1", [DOMAIN]);
+});
+
+test("a member can't open the Calendars tab", async ({ page }) => {
+  await signUpAs(page, "user", "Member Mia", "delegmember");
+  await page.goto("/admin/integrations?tab=calendars");
+  await expect(page).toHaveURL(/\/home$/);
+});
+
+test("an admin adds a Microsoft 365 delegation, sees it listed, and removes it", async ({ page }) => {
+  await signUpAs(page, "admin", "Admin Ida", "delegadmin");
+  await page.goto("/admin/integrations?tab=calendars");
+  await waitForHydration(page);
+  await expect(page.getByRole("heading", { name: "Calendar delegation" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Add delegation" }).click();
+  const sheet = page.locator("[data-shell=sheet]");
+  await expect(sheet.getByRole("heading", { name: "Add delegation" })).toBeVisible();
+  await expect(sheet.getByText("Set up in Google Workspace")).toBeVisible();
+  await pickOption(page, sheet.getByLabel("Provider"), "Microsoft 365");
+  await expect(sheet.getByText("Set up in Microsoft Entra")).toBeVisible();
+  await sheet.getByLabel("Domain").fill(DOMAIN);
+  await sheet.getByLabel("Directory (tenant) ID").fill(TENANT);
+  await sheet.getByLabel("Application (client) ID").fill(CLIENT);
+  await sheet.getByLabel("Client secret").fill(SECRET);
+  await sheet.getByRole("button", { name: /Add delegation/ }).click();
+
+  const row = page.getByTestId(`delegation-row-${DOMAIN}-microsoft`);
+  await expect(row).toBeVisible();
+  await expect(row).toContainText("Microsoft 365");
+  await expect(row).toContainText(CLIENT);
+  await expect(row).toContainText("On");
+  await expect(page.locator("[data-shell=sheet]")).toHaveCount(0);
+
+  // A second one for the same provider and domain is refused at the domain.
+  await page.getByRole("link", { name: "Add delegation" }).click();
+  await pickOption(page, sheet.getByLabel("Provider"), "Microsoft 365");
+  await sheet.getByLabel("Domain").fill(DOMAIN);
+  await sheet.getByLabel("Directory (tenant) ID").fill(TENANT);
+  await sheet.getByLabel("Application (client) ID").fill(CLIENT);
+  await sheet.getByLabel("Client secret").fill(SECRET);
+  await sheet.getByRole("button", { name: /Add delegation/ }).click();
+  await expect(sheet.getByText("This domain already has a delegation for this provider.")).toBeVisible();
+
+  // Opened again: the client, never the secret.
+  await page.goto("/admin/integrations?tab=calendars");
+  await row.getByRole("link", { name: `Open ${DOMAIN}` }).click();
+  await expect(sheet.getByRole("heading", { name: DOMAIN })).toBeVisible();
+  await expect(sheet).toContainText(CLIENT);
+  await expect(sheet.getByRole("switch", { name: "On" })).toBeChecked();
+  expect(await page.content()).not.toContain(SECRET);
+
+  // Remove, after confirming.
+  await sheet.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText(`Remove the delegation for ${DOMAIN}?`);
+  await page.getByRole("button", { name: "Remove delegation" }).click();
+  await expect(row).toHaveCount(0);
+});

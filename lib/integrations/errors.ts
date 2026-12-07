@@ -36,3 +36,19 @@ export function toIntegrationError(error: unknown, what: string): IntegrationErr
   const name = error instanceof Error ? error.name : "Error";
   return new IntegrationError("transient", `${what} failed (${name})`);
 }
+
+/**
+ * An `auth` failure of a delegated credential (INT-020), with whom it concerns: the delegation
+ * itself (the key, the app or its grants: the admin fixes it) or one person (not in the domain or
+ * the tenant, no mailbox). Either way the person's credential stops being used.
+ */
+export class DelegationAuthError extends IntegrationError {
+  constructor(
+    public readonly target: "delegation" | "person",
+    message: string,
+    status?: number,
+  ) {
+    super("auth", message, status);
+    this.name = "DelegationAuthError";
+  }
+}
