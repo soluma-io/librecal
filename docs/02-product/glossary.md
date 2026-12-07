@@ -2,7 +2,7 @@
 
 Definitions of the scheduling terms used across LibreCal's documentation, code and UI.
 
-Last updated: 2026-09-28
+Last updated: 2026-12-07
 
 Related: [Requirements](./requirements.md) · [User flows](./user-flows.md) · [Data model](../03-architecture/data-model.md) · [Availability engine](../03-architecture/availability-engine.md)
 
@@ -10,8 +10,11 @@ Related: [Requirements](./requirements.md) · [User flows](./user-flows.md) · [
 
 Terms are listed alphabetically. Where the code uses a different identifier from the UI label, the identifier is shown in `code`. Requirement IDs refer to [requirements.md](./requirements.md).
 
-**API key**
-: A personal secret used to authenticate against the REST API. It has a name, scopes and an optional expiry. It is shown only once and stored hashed (API-007).
+**Admin / Member**
+: The two server roles. An *admin* sets the organization up: teams and who manages them, users, sign-ups, security, branding and integrations. A *member* (stored as `user.role = 'user'`) controls what is theirs. `user.role`.
+
+**App**
+: An integration an admin installed. It calls the REST API with a secret shown once (stored hashed) and acts for one person per request, named in the `LibreCal-Act-As` header, with that person's member and manager rights and never admin rights (API-007, API-013). It replaced personal API keys in 0.11.
 
 **Attendee / Booker**
 : The person who books a meeting. *Booker* means the person using the booking page. *Attendee* means every non-host participant stored on a booking, including the booker and any guests they add. Attendees don't need an account. `Attendee`.
@@ -89,7 +92,10 @@ Terms are listed alphabetically. Where the code uses a different identifier from
 : Where a meeting takes place: a video provider (Google Meet, Teams, Zoom, Jitsi), a static link, an in-person address or a phone call. An event type can offer several locations (EVT-007, EVT-008).
 
 **Managed event type**
-: An event type template that a team admin defines and assigns to members. Locked fields can't be changed by members, and template updates propagate to members' copies (TEAM-008).
+: An event type template that a team's manager or an admin defines and assigns to members. Locked fields can't be changed by members, and template updates propagate to members' copies (TEAM-008).
+
+**Manager**
+: A team member an admin marked as managing that team. Managers run the team's event types and hosts, schedules, routing forms, workflows, attributes and limits. A team has zero or more. `membership.is_manager`.
 
 **Meeting poll**
 : A scheduling mode where the host proposes candidate times, participants vote, and the winning time is booked (EVT-019).
@@ -143,13 +149,13 @@ Terms are listed alphabetically. Where the code uses a different identifier from
 : The spacing between consecutive slot start times, such as every 15 minutes. It defaults to the event duration (EVT-006). It is also called *start time increment*.
 
 **Team**
-: A group of users with roles (Owner, Admin, Member) that shares event types, workflows, routing forms and branding (TEAM-001–003).
+: A group of people that shares event types, schedules, workflows, routing forms and branding. Admins create teams and decide who is in them and who manages them; there are no team roles (TEAM-001–003).
 
 **Travel schedule**
 : A temporary timezone override for a date range. A host who travels keeps the same local working hours in the new timezone (AVL-011).
 
 **Webhook**
-: An HTTP POST that LibreCal sends to a subscriber URL when a booking or form event happens. Each request is signed with HMAC-SHA256, and failed deliveries are retried (API-001–005).
+: An HTTP POST that LibreCal sends to a subscriber URL when a booking or form event happens. Each request is signed with HMAC-SHA256, and failed deliveries are retried (API-001–005). Only admins set webhooks up; each covers the whole organization, a team, one person's bookings or one event type.
 
 **Weight / Priority**
 : Round-robin tuning. *Weight* sets a host's proportional share of bookings. *Priority* breaks ties between equally loaded hosts (TEAM-006).

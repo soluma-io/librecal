@@ -46,7 +46,10 @@ On a phone the tabs scroll sideways.
 
 Click **Filter** at the right of the tab row (on a phone, the funnel icon). It opens three filters:
 - **Event type** — Show only bookings for one of your event types.
-- **Team** (when you're in a team) — **Personal and team**, **Personal only**, or one team's bookings.
+- **Team** (when you're in a team, and always for an administrator) — **Personal and team**, **Personal only**, or one
+  team. For a team you're only a host in, it narrows the list to your bookings of that team; for a team you run
+  (an administrator runs every team, a manager the teams they manage) it lists every host's bookings of it. See
+  [A team's bookings](#a-teams-bookings).
 - **Date** — Show bookings in a date range: pick the first and last day, then click **Apply**.
 
 An event type or team applies as soon as you pick it. Each filter in use shows as a chip in a line under the tabs,
@@ -59,6 +62,24 @@ requested**, **Recurring**, the number of guests and **Calendar sync failed** (t
 be written to your calendar).
 
 Bookings of team event types (collective and round robin) carry a badge with the team's name, here and on the dashboard home. You see the team bookings you host: every collective booking of an event type you're a host of, and the round-robin bookings assigned to you.
+
+### A team's bookings
+
+Administrators and a team's managers can see all of that team's bookings, whoever hosts them. Click **Filter**
+and pick the team under **Team**. The chip reads **Team: Sales, all hosts**, the tabs count the team's
+bookings, and the event type filter offers the team's event types. Each row adds a line such as **Hosted by
+Ada Lovelace, Grace Hopper**, and the booking's sheet lists its **Hosts**.
+
+In the ⋮ menu of a booking's sheet you can:
+- **Cancel booking**, for an upcoming booking.
+- **Mark no-show**, for a past booking; the host is named, such as **Ada Lovelace (host)**.
+- **Reassign**, for a round-robin booking or request that hasn't started, when another host of its event type
+  is in the team. Choose the **New host** (a host who is busy then shows as **(busy)** and can't be picked) or **Pick
+  automatically**, add an optional reason, and click **Reassign**. A pending request just changes hands; a
+  confirmed meeting emails the attendees and both hosts and moves the calendar event.
+
+Accepting or declining a request, asking for a new time and joining the call stay with the booking's hosts.
+Remove the team filter to go back to your own bookings.
 
 ### Booking details
 
