@@ -1,5 +1,5 @@
 /** The dashboard panel's places. Pure: icons are names, mapped to glyphs in components/shell/nav-icons.ts. */
-export type NavIcon = "home" | "bookings" | "event-types" | "availability" | "teams" | "routing-forms"
+export type NavIcon = "home" | "bookings" | "event-types" | "availability" | "teams"
   | "calendars" | "webhooks" | "apps" | "users" | "branding" | "integrations";
 export type NavNode = {
   href: string; label: string; icon?: NavIcon; count?: number; countLabel?: string;

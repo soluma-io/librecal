@@ -8,7 +8,7 @@ import { BarLabel, PageHeader } from "@/components/page-header";
 import { ShellView } from "@/components/shell/shell-view";
 import { ViewChips, ViewRow, ViewTabs } from "@/components/shell/view-row";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { getDb } from "@/db/client";
 import { EmbedSheet } from "@/features/embed/components/embed-sheet";
 import { eventTypeTarget, profileTarget } from "@/features/embed/targets";
@@ -216,19 +216,21 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
                   className={`h-7 rounded-md border pl-7 text-sm transition-[width] placeholder:text-muted-foreground focus:w-44 focus:border-input focus:bg-background focus:pr-2 medium:focus:w-56 ${
                     q
                       ? "w-32 border-input bg-background pr-2 medium:w-56"
-                      : "w-7 border-transparent bg-transparent pr-0 placeholder:text-transparent hover:bg-muted focus:placeholder:text-muted-foreground medium:w-44 medium:pr-2 medium:placeholder:text-muted-foreground"
+                      : "w-7 border-transparent bg-transparent pr-0 placeholder:text-transparent max-medium:[&:not(:placeholder-shown):not(:focus)]:w-32 max-medium:[&:not(:placeholder-shown):not(:focus)]:border-input max-medium:[&:not(:placeholder-shown):not(:focus)]:pr-2 hover:bg-muted focus:placeholder:text-muted-foreground medium:w-44 medium:pr-2 medium:placeholder:text-muted-foreground"
                   }`}
                 />
               </form>
               {teams.length > 0 && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="bar" aria-label={t("ownerFilter", { label: ownerLabel })} className={END_CONTROL}>
+                    <Button variant="ghost" size="bar" aria-label={owner ? t("filterApplied", { count: 1 }) : t("filter")} className={END_CONTROL}>
                       <Funnel className="size-4" strokeWidth={1.75} aria-hidden />
-                      <span className="max-medium:sr-only">{t("colOwner")}</span>
+                      <span className="max-medium:sr-only">{t("filter")}</span>
+                      {owner && <span className="text-xs text-foreground tabular-nums">{1}</span>}
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="min-w-44">
+                    <DropdownMenuLabel>{t("colOwner")}</DropdownMenuLabel>
                     {ownerOptions.map((o) => (
                       <DropdownMenuItem key={o.value ?? ""} asChild>
                         <Link href={o.href} scroll={false} aria-current={o.value === owner ? "true" : undefined}>
