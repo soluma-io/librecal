@@ -313,6 +313,13 @@
     "typeEmail": "Geben Sie zur Bestätigung die E-Mail-Adresse des Kontos genau ein.",
     "doesntMatch": "Stimmt nicht überein",
     "deleteFailed": "Das Konto wurde deaktiviert, das Löschen ist aber fehlgeschlagen. Versuchen Sie erneut, es zu löschen.",
-    "accountDeleted": "Konto gelöscht."
+    "accountDeleted": "Konto gelöscht.",
+    "tooCloseLightBackgroundAt45": "Zu nah am hellen Hintergrund (erforderlicher Kontrast: 4,5:1)",
+    "tooCloseLightSurfaceAt45": "Zu nah an der hellen Fläche (erforderlicher Kontrast: 4,5:1)",
+    "tooCloseLightSidebarAt45": "Zu nah an der hellen Seitenleiste (erforderlicher Kontrast: 4,5:1)",
+    "tooCloseDarkBackgroundAt45": "Zu nah am dunklen Hintergrund (erforderlicher Kontrast: 4,5:1)",
+    "tooCloseDarkSurfaceAt45": "Zu nah an der dunklen Fläche (erforderlicher Kontrast: 4,5:1)",
+    "tooCloseDarkSidebarAt45": "Zu nah an der dunklen Seitenleiste (erforderlicher Kontrast: 4,5:1)",
+    "tooLightForEmailAt45": "Zu hell für eine Schaltfläche in einer weißen E-Mail (erforderlicher Kontrast: 4,5:1)"
   }
 }

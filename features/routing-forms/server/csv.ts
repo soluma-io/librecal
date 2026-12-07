@@ -1,3 +1,5 @@
+import type { Locale } from "@/lib/i18n/config";
+import { translator } from "@/lib/i18n/translator";
 import type { RoutingAnswers, RoutingField, RoutingAction, RoutingTraceStep } from "@/db/schema/routing";
 
 /** CSV export of routing-form responses (RTE-005), RFC 4180 with spreadsheet formula neutralization. */
@@ -21,15 +23,15 @@ export function csvCell(value: string | number): string {
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
-export function describeAction(action: RoutingAction): string {
-  if (action.kind === "event_type") return `event type ${action.eventTypeId}`;
+export function describeAction(action: RoutingAction, locale: Locale = "en"): string {
+  if (action.kind === "event_type") return translator(locale, "routingForms")("responses.eventType", { id: action.eventTypeId });
   return action.kind === "external_url" ? action.url : action.message;
 }
 
 const answerCell = (value: RoutingAnswers[string] | undefined): string | number =>
   value === undefined ? "" : Array.isArray(value) ? value.join("; ") : value;
 
-export function responsesCsv(fields: readonly RoutingField[], rows: readonly CsvResponse[]): string {
+export function responsesCsv(fields: readonly RoutingField[], rows: readonly CsvResponse[], locale: Locale = "en"): string {
   const header = ["submitted_at", ...fields.map((f) => f.key), "matched_rule", "trace", "target"];
   const lines = rows.map((r) =>
     [
@@ -37,7 +39,7 @@ export function responsesCsv(fields: readonly RoutingField[], rows: readonly Csv
       ...fields.map((f) => answerCell(r.answers[f.key])),
       r.matchedRuleId ?? "fallback",
       r.trace.map((s) => `${s.ruleId}:${s.matched ? "match" : "no"}`).join(" "),
-      describeAction(r.action),
+      describeAction(r.action, locale),
     ]
       .map(csvCell)
       .join(","),

@@ -83,7 +83,7 @@
     "timesLabel": "Zeiten des Tages",
     "summary": "{date} · {zone} · {minutes} Min.",
     "summaryHost": "{date} · {zone} · {minutes} Min. · {host}",
-    "colTime": "Zeit",
+    "colTime": "Uhrzeit",
     "colStatus": "Status",
     "colReason": "Grund",
     "offered": "Angeboten",
@@ -127,6 +127,11 @@
     "badForward": "Wählen Sie ein Teammitglied aus einem Ihrer Teams",
     "oooSaved": "Abwesenheit gespeichert.",
     "oooUpdated": "Abwesenheit aktualisiert.",
-    "oooRemoved": "Abwesenheit entfernt."
+    "oooRemoved": "Abwesenheit entfernt.",
+    "unknownCountry": "Unbekanntes Land",
+    "badHolidaySettings": "Ungültige Feiertagseinstellungen.",
+    "holidaysSaved": "Feiertage gespeichert.",
+    "scheduleCreated": "Zeitplan erstellt.",
+    "scheduleDeleted": "Zeitplan gelöscht."
   }
 }

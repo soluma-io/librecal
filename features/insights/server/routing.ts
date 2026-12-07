@@ -1,7 +1,10 @@
 import { type SQL, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import type { RoutingRule } from "@/db/schema/routing";
-import { actionLabel } from "@/features/routing-forms/overview";
+import { actionLabel, sayIn } from "@/features/routing-forms/overview";
+import type { Locale } from "@/lib/i18n/config";
+import { requestLocale } from "@/lib/i18n/request";
+import { translator } from "@/lib/i18n/translator";
 import type { QueryRange } from "./queries";
 import type { InsightsScope } from "./scope";
 
@@ -60,12 +63,22 @@ export async function routingFunnel(db: Database, scope: InsightsScope, range: Q
   return result.rows.map((r) => ({ formId: r.formId, formName: r.formName, ...toFigures(r) }));
 }
 
-/** The same figures per route (`matched_rule_id`); the fallback route has `ruleId` null. */
+/** The language of the route labels: the request's, English outside a request (jobs, tests). */
+async function labelLocale(): Promise<Locale> {
+  try {
+    return await requestLocale();
+  } catch {
+    return "en";
+  }
+}
+
+/** The same figures per route (`matched_rule_id`); the fallback route has `ruleId` null. Labels are in `locale`, default the request's. */
 export async function routingByRoute(
   db: Database,
   scope: InsightsScope,
   range: QueryRange,
   formId: string | null,
+  locale?: Locale,
 ): Promise<(Omit<FunnelRow, "formName"> & { ruleId: string | null; label: string })[]> {
   const result = await db.execute<Figures & { formId: string; ruleId: string | null; rules: RoutingRule[]; eventTitles: Record<string, string> }>(sql`
     SELECT f.id AS "formId", r.matched_rule_id AS "ruleId", f.rules AS "rules", ${figures},
@@ -75,9 +88,12 @@ export async function routingByRoute(
     WHERE ${responseFilter(scope, range, formId)}
     GROUP BY f.id, f.rules, r.matched_rule_id
     ORDER BY f.id, "submissions" DESC, r.matched_rule_id`);
+  const language = locale ?? (await labelLocale());
+  const t = translator(language, "routingForms");
+  const say = sayIn(language);
   return result.rows.map((r) => {
     const found = r.ruleId === null ? null : r.rules.find((x) => x.id === r.ruleId);
-    const label = r.ruleId === null ? "Fallback" : found ? actionLabel(found.action, r.eventTitles) : "Deleted route";
+    const label = r.ruleId === null ? t("responses.fallback") : found ? actionLabel(found.action, r.eventTitles, say) : t("responses.deletedRule");
     return { formId: r.formId, ruleId: r.ruleId, label, ...toFigures(r) };
   });
 }

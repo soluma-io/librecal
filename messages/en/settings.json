@@ -107,6 +107,7 @@
     "checkConflicts": "Check {name} for conflicts",
     "readOnlyNoBookings": "Read-only: bookings can't be added",
     "addBookingsTo": "Add new bookings to {name}",
+    "feedName": "{host} (read-only feed)",
     "calendarFeed": "Calendar feed",
     "reconnect": "Reconnect",
     "signInAgain": "Sign in again",

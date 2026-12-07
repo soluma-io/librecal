@@ -225,7 +225,10 @@ export async function listResponses(
 /** RTE-005: CSV of all responses (capped) for a form the user manages. */
 export async function exportResponsesCsv(db: DbOrTx, userId: string, formId: string): Promise<{ filename: string; csv: string }> {
   const { form, rows } = await listResponses(db, userId, formId, 10_000);
-  return { filename: `routing-responses-${form.id}.csv`, csv: responsesCsv(form.fields, rows) };
+  // The target column is in the exporter's language; English outside a request (tests).
+  // Loaded here, not at the top: request.ts reads the session, which needs a Next server context.
+  const locale = await import("@/lib/i18n/request").then((m) => m.requestLocale()).catch(() => "en" as const);
+  return { filename: `routing-responses-${form.id}.csv`, csv: responsesCsv(form.fields, rows, locale) };
 }
 
 // --- public side ----------------------------------------------------------------------------

@@ -89,5 +89,5 @@ components/ui/            # shadcn/ui components (owned source) + DatePicker/Tim
 - [ ] `npm run lint && npm run typecheck && npm test` green
 - [ ] Authorization tested (a user cannot read or modify another user's resources)
 - [ ] No secrets in code; inputs validated
-- [ ] i18n strings externalized (from M5 on; keep them centralized before that)
+- [ ] UI and email strings are in `messages/<locale>/<area>.json` (en and de); see [i18n.md](i18n.md)
 - [ ] Docs and requirement status updated

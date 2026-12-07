@@ -1,1 +1,742 @@
-[]
+[
+  {
+    "file": "features/account/server/service.ts",
+    "text": "The host deleted their account.",
+    "why": "TRACKED GAP, shown in English to German users: cancellation reason stored on bookings the host's account deletion cancels: needs features/account/server/service.ts"
+  },
+  {
+    "file": "features/account/server/two-factor.ts",
+    "text": "Unexpected two-factor method",
+    "why": "internal error, never shown"
+  },
+  {
+    "file": "features/api/server/booking-actions.ts",
+    "text": "No such booking of yours.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-actions.ts",
+    "text": "This booking is already cancelled or was declined.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-actions.ts",
+    "text": "This booking is over, cancelled or declined already.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-actions.ts",
+    "text": "The invitee can't move this booking online (recurring, seated, or rescheduling is turned off). Write to them, or cancel it.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-actions.ts",
+    "text": "Only the organizer or a team admin can reassign this booking.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-actions.ts",
+    "text": "Only round-robin bookings can be reassigned.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-actions.ts",
+    "text": "This booking has already started or is over.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-actions.ts",
+    "text": "That person isn't another host of this event type.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-actions.ts",
+    "text": "That host is busy at this time.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-actions.ts",
+    "text": "No other host is free at this time.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-create.ts",
+    "text": "Enter the number in international format, e.g. +14155550100",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-create.ts",
+    "text": "Book outside the host's availability (working hours, overrides, out of office, minimum notice, horizon and booking limits). Other bookings, buffers, holds and calendar conflicts still block.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-create.ts",
+    "text": "That time is no longer available.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-create.ts",
+    "text": "That time is in the past.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-create.ts",
+    "text": "That number of occurrences isn't available.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-create.ts",
+    "text": "This booking can't be moved (it has started, is recurring, seated or cancelled).",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-create.ts",
+    "text": "No such booking or event type.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-create.ts",
+    "text": "The booking could not be read back.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-create.ts",
+    "text": "This attendee already has a booking at that time.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-create.ts",
+    "text": "Too many bookings for this email address. Try again later.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-create.ts",
+    "text": "Invalid answers.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-create.ts",
+    "text": "This event type asks for firstName and lastName.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-create.ts",
+    "text": "No such booking of yours.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-edits.ts",
+    "text": "Enter the number in international format, e.g. +14155550100",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-edits.ts",
+    "text": "A link must start with https://",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-edits.ts",
+    "text": "No such booking of yours.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-edits.ts",
+    "text": "This booking is cancelled or was declined.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-edits.ts",
+    "text": "This booking is over.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-edits.ts",
+    "text": "A seated booking can't be edited: its attendees are separate seats.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-edits.ts",
+    "text": "That would be more guests than this event type allows.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/bookings.ts",
+    "text": "Phone call",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/connect.ts",
+    "text": "An app",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/event-types.ts",
+    "text": "Invalid body.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/event-types.ts",
+    "text": "Send a JSON object.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/event-types.ts",
+    "text": "Expected true or false",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/event-types.ts",
+    "text": "You already have an event type with that slug.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/event-types.ts",
+    "text": "This event type has upcoming bookings. Cancel them or turn it off instead.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/event-types.ts",
+    "text": "No such schedule of yours",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/ooo.ts",
+    "text": "No such out-of-office entry.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/ooo.ts",
+    "text": "You can't manage that person's out-of-office entries.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/ooo.ts",
+    "text": "That overlaps another out-of-office entry.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/ooo.ts",
+    "text": "Forward to someone who shares a team with you.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/ooo.ts",
+    "text": "Invalid query.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/ooo.ts",
+    "text": "Send a JSON object.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/route-kit.ts",
+    "text": "That time is no longer available.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/route-kit.ts",
+    "text": "The meeting server could not be reached. Try again.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/routing-forms.ts",
+    "text": "No such routing form.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/routing-forms.ts",
+    "text": "Invalid cursor.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/schedules.ts",
+    "text": "No such schedule of yours.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/schedules.ts",
+    "text": "This is your default schedule. Make another one the default first.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/schedules.ts",
+    "text": "Send a JSON object.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/schedules.ts",
+    "text": "Invalid body.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/schedules.ts",
+    "text": "Unknown field",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/schedules.ts",
+    "text": "Only true is accepted; make another schedule the default instead",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/slots.ts",
+    "text": "The window must end after it starts and be at most {0} days",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/slots.ts",
+    "text": "That time is no longer available.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/slots.ts",
+    "text": "That time is in the past.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/slots.ts",
+    "text": "That time can't be reserved.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/slots.ts",
+    "text": "Only the event type's owner or a team admin can ask for reasons.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/slots.ts",
+    "text": "Team event types can't be reserved",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/slots.ts",
+    "text": "No such reservation.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/team-event-types.ts",
+    "text": "No such team or event type.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/team-event-types.ts",
+    "text": "This event type has upcoming bookings. Cancel them or turn it off instead.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/team-event-types.ts",
+    "text": "Use the managed assignees for managed event types.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/team-event-types.ts",
+    "text": "Only team admins can change team event types.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/team-event-types.ts",
+    "text": "The team already has an event type with that slug.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/team-event-types.ts",
+    "text": "Not a member of the team",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/team-event-types.ts",
+    "text": "Invalid body.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/team-event-types.ts",
+    "text": "Not one of the team's schedules",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/teams.ts",
+    "text": "No such team.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/teams.ts",
+    "text": "No such member of this team.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/teams.ts",
+    "text": "No such invitation.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/teams.ts",
+    "text": "The team has upcoming bookings. Cancel them or turn the event types off first.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/teams.ts",
+    "text": "That slug is already taken.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/teams.ts",
+    "text": "Already taken",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/teams.ts",
+    "text": "That person is already a member of this team.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/teams.ts",
+    "text": "Too many invitations. Wait a while, or cancel pending ones first.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/teams.ts",
+    "text": "Send a JSON object.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/teams.ts",
+    "text": "Invalid body.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/teams.ts",
+    "text": "Unknown field",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/webhooks.ts",
+    "text": "No such webhook.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/webhooks.ts",
+    "text": "Invalid body.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/webhooks.ts",
+    "text": "Not one of your event types",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/webhooks.ts",
+    "text": "Only team admins can manage team webhooks.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/webhooks.ts",
+    "text": "No such team.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/webhooks.ts",
+    "text": "Invalid query.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/webhooks.ts",
+    "text": "Expected a team id",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/webhooks.ts",
+    "text": "A team webhook covers all of the team's event types",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/webhooks.ts",
+    "text": "Invalid cursor.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/webhooks.ts",
+    "text": "No such delivery.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/workflows.ts",
+    "text": "Invalid query.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/workflows.ts",
+    "text": "Send exactly one of eventTypeId, teamId or routingFormId",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/workflows.ts",
+    "text": "Expected an id",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/workflows.ts",
+    "text": "No such routing form.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/workflows.ts",
+    "text": "Only team admins can see team workflows.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/workflows.ts",
+    "text": "No such team.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/attributes/server/actions.ts",
+    "text": "Updated {0}.",
+    "why": "composite of the Updated {count} member(s) patterns in teams.server"
+  },
+  {
+    "file": "features/attributes/server/actions.ts",
+    "text": "Updated {0}. {1} failed. {2}",
+    "why": "composite of the Updated {count} member(s) patterns in teams.server"
+  },
+  {
+    "file": "features/bookings/server/core.ts",
+    "text": "SELECT pg_advisory_xact_lock(hashtext({0}))",
+    "why": "SQL fragment"
+  },
+  {
+    "file": "features/bookings/server/core.ts",
+    "text": "EXISTS (SELECT 1 FROM booking_host bh WHERE bh.booking_id = \"booking\".\"id\" AND bh.user_id = {0})",
+    "why": "SQL fragment"
+  },
+  {
+    "file": "features/bookings/server/explain.ts",
+    "text": "Too soon (minimum notice)",
+    "why": "unused English duplicate: the troubleshooter page translates reasons from availability.troubleshoot.reasons"
+  },
+  {
+    "file": "features/bookings/server/explain.ts",
+    "text": "Outside the booking window",
+    "why": "unused English duplicate: the troubleshooter page translates reasons from availability.troubleshoot.reasons"
+  },
+  {
+    "file": "features/bookings/server/explain.ts",
+    "text": "Outside your working hours",
+    "why": "unused English duplicate: the troubleshooter page translates reasons from availability.troubleshoot.reasons"
+  },
+  {
+    "file": "features/bookings/server/explain.ts",
+    "text": "Date override",
+    "why": "unused English duplicate: the troubleshooter page translates reasons from availability.troubleshoot.reasons"
+  },
+  {
+    "file": "features/bookings/server/explain.ts",
+    "text": "Out of office",
+    "why": "unused English duplicate: the troubleshooter page translates reasons from availability.troubleshoot.reasons"
+  },
+  {
+    "file": "features/bookings/server/explain.ts",
+    "text": "Another booking",
+    "why": "unused English duplicate: the troubleshooter page translates reasons from availability.troubleshoot.reasons"
+  },
+  {
+    "file": "features/bookings/server/explain.ts",
+    "text": "Busy in a connected calendar",
+    "why": "unused English duplicate: the troubleshooter page translates reasons from availability.troubleshoot.reasons"
+  },
+  {
+    "file": "features/bookings/server/explain.ts",
+    "text": "Buffer around another booking",
+    "why": "unused English duplicate: the troubleshooter page translates reasons from availability.troubleshoot.reasons"
+  },
+  {
+    "file": "features/bookings/server/explain.ts",
+    "text": "Held by someone filling in the form",
+    "why": "unused English duplicate: the troubleshooter page translates reasons from availability.troubleshoot.reasons"
+  },
+  {
+    "file": "features/bookings/server/explain.ts",
+    "text": "Booking limit reached",
+    "why": "unused English duplicate: the troubleshooter page translates reasons from availability.troubleshoot.reasons"
+  },
+  {
+    "file": "features/bookings/server/explain.ts",
+    "text": "All seats taken",
+    "why": "unused English duplicate: the troubleshooter page translates reasons from availability.troubleshoot.reasons"
+  },
+  {
+    "file": "features/bookings/server/explain.ts",
+    "text": "Schedule “{0}”",
+    "why": "TRACKED GAP, shown in English to German users: troubleshooter source label, shown by the page without translation: needs app/(dashboard)/availability/troubleshoot/page.tsx"
+  },
+  {
+    "file": "features/bookings/server/notifications.ts",
+    "text": "The location of this booking changed.",
+    "why": "TRACKED GAP, shown in English to German users: plain-text body and cancellation reason of booking update emails, English fallback: needs features/bookings/server/notifications.ts"
+  },
+  {
+    "file": "features/bookings/server/notifications.ts",
+    "text": "Guests were added to this booking.",
+    "why": "TRACKED GAP, shown in English to German users: plain-text body and cancellation reason of booking update emails, English fallback: needs features/bookings/server/notifications.ts"
+  },
+  {
+    "file": "features/bookings/server/notifications.ts",
+    "text": "Where: {0}",
+    "why": "TRACKED GAP, shown in English to German users: plain-text body and cancellation reason of booking update emails, English fallback: needs features/bookings/server/notifications.ts"
+  },
+  {
+    "file": "features/bookings/server/notifications.ts",
+    "text": "The attached invitation replaces the earlier one.",
+    "why": "TRACKED GAP, shown in English to German users: plain-text body and cancellation reason of booking update emails, English fallback: needs features/bookings/server/notifications.ts"
+  },
+  {
+    "file": "features/bookings/server/notifications.ts",
+    "text": "Updated: {0}",
+    "why": "TRACKED GAP, shown in English to German users: plain-text body and cancellation reason of booking update emails, English fallback: needs features/bookings/server/notifications.ts"
+  },
+  {
+    "file": "features/bookings/server/notifications.ts",
+    "text": "Handed over to {0}.",
+    "why": "TRACKED GAP, shown in English to German users: plain-text body and cancellation reason of booking update emails, English fallback: needs features/bookings/server/notifications.ts"
+  },
+  {
+    "file": "features/bookings/server/reassign.ts",
+    "text": "Reassigned by {0}{1}{2}",
+    "why": "TRACKED GAP, shown in English to German users: audit note or cancellation reason stored on the booking"
+  },
+  {
+    "file": "features/bookings/server/service.ts",
+    "text": "NOT EXISTS (SELECT 1 FROM event_type et WHERE et.id = {0} AND et.team_id IS NOT NULL)",
+    "why": "SQL fragment"
+  },
+  {
+    "file": "features/bookings/server/service.ts",
+    "text": "EXISTS (SELECT 1 FROM event_type et WHERE et.id = {0} AND et.team_id = {1})",
+    "why": "SQL fragment"
+  },
+  {
+    "file": "features/bookings/server/team-list.ts",
+    "text": "EXISTS (SELECT 1 FROM event_type et LEFT JOIN event_type p ON p.id = et.parent_id WHERE et.id = {0} AND (et.team_id = {1} OR p.team_id = {2}))",
+    "why": "SQL fragment"
+  },
+  {
+    "file": "features/bookings/server/team-list.ts",
+    "text": "Invalid query.",
+    "why": "REST API error text (GET /api/v1/teams/{id}/bookings)"
+  },
+  {
+    "file": "features/bookings/server/team-list.ts",
+    "text": "Invalid cursor.",
+    "why": "REST API error text (GET /api/v1/teams/{id}/bookings)"
+  },
+  {
+    "file": "features/bookings/server/team-list.ts",
+    "text": "Only team admins and owners can list the team's bookings.",
+    "why": "REST API error text (GET /api/v1/teams/{id}/bookings)"
+  },
+  {
+    "file": "features/bookings/server/team-list.ts",
+    "text": "No such team.",
+    "why": "REST API error text (GET /api/v1/teams/{id}/bookings)"
+  },
+  {
+    "file": "features/calendars/server/credentials.ts",
+    "text": "SELECT pg_advisory_xact_lock(hashtext({0}))",
+    "why": "SQL fragment"
+  },
+  {
+    "file": "features/calendars/server/credentials.ts",
+    "text": "Credential not found",
+    "why": "operational error kept in booking_reference.last_error and calendar event bodies for external calendars; English by design"
+  },
+  {
+    "file": "features/calendars/server/sync.ts",
+    "text": "Join: {0}",
+    "why": "operational error kept in booking_reference.last_error and calendar event bodies for external calendars; English by design"
+  },
+  {
+    "file": "features/calendars/server/sync.ts",
+    "text": "Unexpected error",
+    "why": "operational error kept in booking_reference.last_error and calendar event bodies for external calendars; English by design"
+  },
+  {
+    "file": "features/calendars/server/sync.ts",
+    "text": "The meeting server is not configured (MEETING_SERVER_URL, MEETING_SERVER_SECRET)",
+    "why": "operational error kept in booking_reference.last_error and calendar event bodies for external calendars; English by design"
+  },
+  {
+    "file": "features/calendars/server/sync.ts",
+    "text": "Zoom is not connected",
+    "why": "operational error kept in booking_reference.last_error and calendar event bodies for external calendars; English by design"
+  },
+  {
+    "file": "features/calendars/server/sync.ts",
+    "text": "Meeting server",
+    "why": "operational error kept in booking_reference.last_error and calendar event bodies for external calendars; English by design"
+  },
+  {
+    "file": "features/calendars/server/sync.ts",
+    "text": "No destination calendar for the video link",
+    "why": "operational error kept in booking_reference.last_error and calendar event bodies for external calendars; English by design"
+  },
+  {
+    "file": "features/insights/schemas.ts",
+    "text": "At most {0} days",
+    "why": "insights API validation message"
+  },
+  {
+    "file": "features/insights/server/queries.ts",
+    "text": "SELECT {0}::text AS user_id",
+    "why": "SQL fragment"
+  },
+  {
+    "file": "features/insights/server/queries.ts",
+    "text": "SELECT user_id FROM membership WHERE team_id = {0}{1}",
+    "why": "SQL fragment"
+  },
+  {
+    "file": "features/insights/server/routing.ts",
+    "text": "EXISTS (\n  SELECT 1 FROM booking b\n  WHERE b.routing_form_response_id = r.id AND NOT (b.status = 'cancelled' AND NOT b.rescheduled))",
+    "why": "SQL fragment"
+  },
+  {
+    "file": "features/schedules/server/service.ts",
+    "text": "Working hours",
+    "why": "name of the default schedule, stored as user data"
+  },
+  {
+    "file": "features/teams/server/removal.ts",
+    "text": "The host is no longer available.",
+    "why": "TRACKED GAP, shown in English to German users: audit note or cancellation reason stored on the booking"
+  },
+  {
+    "file": "features/teams/server/removal.ts",
+    "text": "Reassigned after the previous host left the team. {0}",
+    "why": "TRACKED GAP, shown in English to German users: audit note or cancellation reason stored on the booking"
+  },
+  {
+    "file": "features/webhooks/server/deliver.ts",
+    "text": "Request failed ({0})",
+    "why": "delivery log entry or developer error, never shown in a page"
+  },
+  {
+    "file": "features/webhooks/server/deliver.ts",
+    "text": "Webhook is disabled",
+    "why": "delivery log entry or developer error, never shown in a page"
+  },
+  {
+    "file": "features/webhooks/server/emit.ts",
+    "text": "Use emitPing for PING deliveries",
+    "why": "delivery log entry or developer error, never shown in a page"
+  },
+  {
+    "file": "features/workflows/server/service.ts",
+    "text": "A cipher is needed to create a webhook step",
+    "why": "stored name or developer error"
+  },
+  {
+    "file": "features/workflows/server/service.ts",
+    "text": "Copy of {0}",
+    "why": "stored name or developer error"
+  }
+]

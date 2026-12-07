@@ -313,6 +313,13 @@
     "typeEmail": "Type the account's email address exactly to confirm.",
     "doesntMatch": "Doesn't match",
     "deleteFailed": "The account was disabled, but deleting it failed. Try deleting it again.",
-    "accountDeleted": "Account deleted."
+    "accountDeleted": "Account deleted.",
+    "tooCloseLightBackgroundAt45": "Too close to the light background (needs 4.5:1 contrast)",
+    "tooCloseLightSurfaceAt45": "Too close to the light surface (needs 4.5:1 contrast)",
+    "tooCloseLightSidebarAt45": "Too close to the light sidebar (needs 4.5:1 contrast)",
+    "tooCloseDarkBackgroundAt45": "Too close to the dark background (needs 4.5:1 contrast)",
+    "tooCloseDarkSurfaceAt45": "Too close to the dark surface (needs 4.5:1 contrast)",
+    "tooCloseDarkSidebarAt45": "Too close to the dark sidebar (needs 4.5:1 contrast)",
+    "tooLightForEmailAt45": "Too light for a button on a white email (needs 4.5:1 contrast)"
   }
 }

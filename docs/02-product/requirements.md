@@ -230,7 +230,7 @@ Related: [Vision](./vision.md) · [User flows](./user-flows.md) · [Glossary](./
 |---|---|---|---|
 | I18N-001 | All dates, times, weekday names and durations are formatted with `Intl` APIs using the viewer's locale, timezone and 12h/24h preference. The first day of the week follows the user setting. | Must | M1 |
 | I18N-002 | All UI and email strings are externalized as ICU MessageFormat messages. CI fails when a key is missing in the default locale. | Must | M5 |
-| I18N-003 | English (`en`) and Turkish (`tr`) ship at 100% coverage. The locale comes from user preference, then `Accept-Language`, then the instance default. Booking pages can be forced to a locale through a URL parameter. | Must | M5 |
+| I18N-003 | English (`en`) and German (`de`) ship at 100% coverage. The locale comes from `?lang=`, then the user's setting, then `Accept-Language`, then the instance default (admin setting, then `DEFAULT_LOCALE`), then English. Turkish was planned but has no translation yet. | Must | M5 |
 | I18N-004 | Layouts use CSS logical properties so right-to-left languages can be added without layout changes. | Could | M5 |
 
 ---

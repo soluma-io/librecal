@@ -152,6 +152,18 @@
     "addedGuest": "{count} Gast hinzugefügt.",
     "added": "{count} {noun} hinzugefügt.",
     "everyoneOnBooking": "Alle sind bereits Teil dieser Buchung.",
-    "newHost": "Die Buchung hat einen neuen Gastgeber."
+    "newHost": "Die Buchung hat einen neuen Gastgeber.",
+    "bulkLimit": "Höchstens {max} Buchungen auf einmal.",
+    "otherHosts": "Weitere Gastgeber",
+    "noEventType": "Diese Terminart gibt es bei Ihnen nicht.",
+    "slotNotAvailable": "Dieser Zeitpunkt ist nicht verfügbar.",
+    "bookerLimit": "Dieser Teilnehmer hat bereits die höchste Anzahl anstehender Buchungen, die diese Terminart zulässt.",
+    "durationNotOffered": "Diese Dauer wird für diese Terminart nicht angeboten.",
+    "tooManyGuests": "Zu viele Gäste für diese Terminart.",
+    "noSchedule": "Der Gastgeber hat keine Verfügbarkeit eingerichtet.",
+    "alreadySubmitted": "Diese Buchung wurde bereits übermittelt.",
+    "namesRequired": "Vor- und Nachname sind erforderlich",
+    "bookingNotCreated": "Diese Buchung konnte nicht erstellt werden.",
+    "teamAdminsCancel": "Nur Team-Administratoren können Team-Buchungen absagen."
   }
 }

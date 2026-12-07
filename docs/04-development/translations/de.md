@@ -2,7 +2,7 @@
 
 The terms and rules for LibreCal's German UI and emails. Every German string in `messages/de/*.json` follows this page. To add a string or a language, see [i18n.md](../i18n.md).
 
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 
 Related: [i18n guide](../i18n.md) · [ADR-0018](../../adr/0018-ui-translations-next-intl.md) · [Product glossary](../../02-product/glossary.md)
 
@@ -91,6 +91,16 @@ Found by counting the nouns, verbs and `label=`, `placeholder=`, `title=` litera
 | Embed | Einbettung | noun, as a title; "einbetten" is the verb |
 | Event types (page title) | Terminarten | |
 | Connected apps (page title) | Verbundene Apps | |
+| Language / Instance default | Sprache / Serverstandard | the instance's default language (Administration) |
+| Sign-ups (admin tab) / Sign up | Registrierung / Registrieren | |
+| Magic link / Reset link | Anmeldelink / Link zum Zurücksetzen | |
+| Identity provider | Identitätsanbieter | OIDC |
+| Neutral base / Corner radius | Neutrale Basis / Eckenradius | theme settings |
+| Default colour mode | Standard-Farbmodus | |
+| Quick filter / Info | Schnellfilter / Infos | |
+| Fallback (routing form) | Auffangregel | the rule that applies when none matches; "Sonst" inside a rule row |
+| Attribute (team member attribute) | Attribut | |
+| Time (column heading) | Uhrzeit | never "Zeit" alone |
 
 ### Terms not in the tables
 
@@ -127,5 +137,9 @@ Ten pairs from today's UI. The English column is the current literal and stays e
 ## Checks the glossary relies on
 
 - `lib/i18n/messages.test.ts` fails when a German key is missing, has other ICU arguments than English, or equals the English text without being listed in `identical-ok.json`.
-- `grep -n 'Ereignis\|Event-Typ\|Absagen"\|Uhr"' messages/de/*.json` prints nothing.
+- `grep -n 'Event-Typ\|Ereignistyp' messages/de/*.json` prints nothing. "Ereignis" is right for a webhook event (`automation.json`), "Uhr" for the clock (`settings.json`) and "Absagen" for the verb in a sentence (`teams.json`); only a dialog button "Cancel" must not be "Absagen" (it is "Abbrechen").
 - The Sie check above prints nothing.
+
+## Known English left in German
+
+Listed in `lib/i18n/server-text-ignore.json` with a `why` that starts "TRACKED GAP": booking update email bodies and some stored cancellation reasons (`features/bookings/server/notifications.ts`, `reassign.ts`, `features/teams/server/removal.ts`, `features/account/server/service.ts`) and the troubleshooter's schedule label. The callers sit outside the catalog's reach and need a locale passed in; the coverage test keeps them visible until then.
