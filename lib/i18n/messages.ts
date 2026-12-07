@@ -24,6 +24,7 @@ import enApps from "../../messages/en/apps.json";
 import enTeamMembers from "../../messages/en/team-members.json";
 import enTeamSchedules from "../../messages/en/team-schedules.json";
 import enAttributes from "../../messages/en/attributes.json";
+import enAudit from "../../messages/en/audit.json";
 
 import deAdmin from "../../messages/de/admin.json";
 import deAuth from "../../messages/de/auth.json";
@@ -49,6 +50,7 @@ import deApps from "../../messages/de/apps.json";
 import deTeamMembers from "../../messages/de/team-members.json";
 import deTeamSchedules from "../../messages/de/team-schedules.json";
 import deAttributes from "../../messages/de/attributes.json";
+import deAudit from "../../messages/de/audit.json";
 
 const EN = {
   common: enCommon,
@@ -75,6 +77,7 @@ const EN = {
   teamMembers: enTeamMembers,
   teamSchedules: enTeamSchedules,
   attributes: enAttributes,
+  audit: enAudit,
 };
 
 const DE: Record<Namespace, unknown> = {
@@ -102,6 +105,7 @@ const DE: Record<Namespace, unknown> = {
   teamMembers: deTeamMembers,
   teamSchedules: deTeamSchedules,
   attributes: deAttributes,
+  audit: deAudit,
 };
 
 export type Messages = typeof EN;

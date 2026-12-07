@@ -46,14 +46,14 @@ describe("buildNav: the three menus", () => {
     expect(teams.href).toBe("/teams");
     expect(isCurrent(teams, at("/teams"))).toBe(true);
   });
-  it("gives an admin Administration with Teams, Users, Branding and Integrations, and no Teams item of their own", () => {
+  it("gives an admin Administration with Teams, Users, Branding, Integrations and Security, and no Teams item of their own", () => {
     const nav = build(admin);
     expect(labels(nav)).toEqual([
       [undefined, ["Home", "Bookings", "Event types", "Availability", "Calendars"]],
-      ["Administration", ["Teams", "Users", "Branding", "Integrations"]],
+      ["Administration", ["Teams", "Users", "Branding", "Integrations", "Security"]],
     ]);
     expect(nav[1].items.map((i) => [i.href, i.icon])).toEqual([
-      ["/admin/teams", "teams"], ["/admin/users", "users"], ["/admin/branding", "branding"], ["/admin/integrations", "integrations"],
+      ["/admin/teams", "teams"], ["/admin/users", "users"], ["/admin/branding", "branding"], ["/admin/integrations", "integrations"], ["/admin/security", "security"],
     ]);
     expect(labels(build({ ...admin, managedTeams: manager.managedTeams }))).toEqual(labels(nav));
   });
@@ -100,7 +100,7 @@ describe("buildNav in German", () => {
     expect(de.find((n) => n.label === "Working hours")?.mark).toBe("Standard");
     expect(de.find((n) => n.label === "Buchungen")?.countLabel).toBe("anstehend");
     const adminDe = build(admin, "de");
-    expect(labels(adminDe)[1]).toEqual(["Verwaltung", ["Teams", "Benutzer", "Branding", "Integrationen"]]);
+    expect(labels(adminDe)[1]).toEqual(["Verwaltung", ["Teams", "Benutzer", "Branding", "Integrationen", "Sicherheit"]]);
   });
 });
 
@@ -152,6 +152,7 @@ describe("isCurrent and isOpen", () => {
     expect(isCurrent(find("Branding", nav), at("/admin/branding?tab=theme"))).toBe(true);
     expect(isCurrent(find("Integrations", nav), at("/admin/integrations?tab=apps"))).toBe(true);
     expect(isCurrent(find("Integrations", nav), at("/admin/integrations/webhooks/new"))).toBe(true);
+    expect(isCurrent(find("Security", nav), at("/admin/security?tab=audit"))).toBe(true);
   });
   it("names the place: Bookings for every tab, a child with its parent's icon", () => {
     const past = currentNode(build(member), at("/bookings?tab=past"))!;
