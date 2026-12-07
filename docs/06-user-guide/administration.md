@@ -1,13 +1,14 @@
 # Administration
 
 A Meetpad server is one organization. Its administrators set it up and run it: the teams and who
-manages them, the accounts, how the app looks, and what it sends to other services. Only
-administrators see the **Administration** group in the sidebar, with four items:
+manages them, the accounts, how the app looks, what it sends to other services, and how people
+sign in. Only administrators see the **Administration** group in the sidebar:
 
 - **Teams**: every team, who is in it and who manages it.
 - **Users**: every account, a page for each one, who can sign up, and whether two-factor sign-in is required.
 - **Branding**: the app's name, logo, colors, emails and the landing page.
 - **Integrations**: the webhooks that send bookings to other services, and the apps that use the API.
+- **Security**: single sign-on through your organization's SAML identity providers.
 
 **Last updated:** 2026-12-07
 
@@ -263,3 +264,34 @@ The list shows each app's **Name**, **Scopes** and **Last used**. Click one to o
 - **Revoke** stops the app for good.
 
 Disabling an account stops every app from acting for it.
+
+## Single sign-on
+
+People can sign in through your organization's SAML identity provider (Entra ID, Okta, ADFS,
+Keycloak and others). Open **Administration > Security**, tab **Single sign-on**. The list shows
+each provider's **Name**, **Domains**, **Entity ID** and when it was **Created**.
+
+To add one:
+
+1. Click **Add provider** at the foot of the list. The sheet opens.
+2. Under **For the identity provider**, copy the **Entity ID (audience)** and the **ACS URL
+   (reply URL)** into a new SAML app at your identity provider. Have it send the email address as
+   an attribute named `email`, and sign its responses.
+3. Back in Meetpad, enter a **Name** and the **Email domains** the provider signs in, separated by
+   commas. Subdomains are included, and a domain can belong to one provider only.
+4. Under **Identity provider**, paste its **Metadata XML**, or choose to enter its **Entity ID**,
+   **Sign-in URL** and **Signing certificate**.
+5. Click **Save** in the sheet's footer. Meetpad checks the details and shows what's wrong at the
+   field.
+
+The sign-in page now shows **Sign in with SSO**. People enter their work email and continue at
+their identity provider. The first time, Meetpad makes their account, whatever **Who can create an
+account** says. Someone who already has an account with that address is refused until it is
+joined to the provider; see
+[Single sign-on (SAML)](../03-architecture/self-hosting.md#single-sign-on-saml) for how.
+
+Click a provider to change it, for example to paste a new certificate before the old one expires.
+To remove it, open **⋮** in the sheet's footer, choose **Remove provider** and confirm. Its people
+can no longer sign in through it; their accounts stay. When the server is set to sign in only
+through its OpenID Connect provider (`OIDC_ONLY`), SAML sign-in is off and the tab says so.
+Every change is recorded in the audit log.
