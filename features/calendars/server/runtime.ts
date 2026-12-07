@@ -10,13 +10,13 @@ import { BOOKING_MAX_AGE_MS, getExternalBusy } from "./busy";
 import { createIntegrationDeps } from "./deps";
 
 /** Web-process singleton of the integration layer. */
-const globalForIntegrations = globalThis as unknown as { __opencalIntegrations?: IntegrationDeps };
+const globalForIntegrations = globalThis as unknown as { __meetpadIntegrations?: IntegrationDeps };
 
 export function getIntegrationDeps(): IntegrationDeps {
-  if (!globalForIntegrations.__opencalIntegrations) {
+  if (!globalForIntegrations.__meetpadIntegrations) {
     const env = getEnv();
     const cipher = cipherFromEnv(env);
-    globalForIntegrations.__opencalIntegrations = createIntegrationDeps({
+    globalForIntegrations.__meetpadIntegrations = createIntegrationDeps({
       db: getDb(),
       env,
       cipher,
@@ -25,7 +25,7 @@ export function getIntegrationDeps(): IntegrationDeps {
       },
     });
   }
-  return globalForIntegrations.__opencalIntegrations;
+  return globalForIntegrations.__meetpadIntegrations;
 }
 
 /**

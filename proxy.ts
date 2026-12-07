@@ -48,7 +48,7 @@ export function proxy(request: NextRequest) {
   const requestId = incoming && /^[A-Za-z0-9._-]{8,128}$/.test(incoming) ? incoming : crypto.randomUUID();
   requestHeaders.set("x-request-id", requestId);
   // Lets the root layout drop page chrome (the source footer) inside the compact embed view.
-  requestHeaders.set("x-opencal-embed", searchParams.get("embed") === "1" ? "1" : "0");
+  requestHeaders.set("x-meetpad-embed", searchParams.get("embed") === "1" ? "1" : "0");
   requestHeaders.set("Content-Security-Policy", csp);
   // The page being opened, so the two-factor requirement can send the member back to it after setup.
   requestHeaders.set(REQUEST_PATH_HEADER, `${pathname}${search}`);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SIGNATURE_HEADER, verifySignature } from "@/features/webhooks/signature";
+import { LEGACY_SIGNATURE_HEADER, SIGNATURE_HEADER, verifySignature } from "@/features/webhooks/signature";
 import { createCipher } from "@/lib/crypto/encryption";
 import type { WorkflowRow, WorkflowStepRow } from "../server/service";
 import type { StepDeps, StepSubject } from "./types";
@@ -33,8 +33,16 @@ describe("webhook step (NTF-011)", () => {
     const [{ url, init }] = d.calls;
     expect(url).toBe("https://hooks.example.com/in");
     const body = String(init.body);
-    const header = new Headers(init.headers).get(SIGNATURE_HEADER);
+    const headers = new Headers(init.headers);
+    const header = headers.get(SIGNATURE_HEADER);
     expect(verifySignature({ secret: SECRET, body, header, nowSeconds: NOW / 1000 })).toBe(true);
+    // The older X-OpenCalendar-* names are sent too, for receivers written before the rename.
+    expect(SIGNATURE_HEADER).toBe("X-Meetpad-Signature");
+    expect(headers.get(LEGACY_SIGNATURE_HEADER)).toBe(header);
+    expect(headers.get("x-meetpad-event")).toBe("form_submitted");
+    expect(headers.get("x-opencalendar-event")).toBe("form_submitted");
+    expect(headers.get("x-meetpad-delivery")).toBe("job-1");
+    expect(headers.get("x-opencalendar-delivery")).toBe("job-1");
     expect(JSON.parse(body)).toMatchObject({ version: 1, id: "job-1", trigger: "form_submitted", workflowId: "w1", payload: { form: { id: "f1" }, response: { id: "r1" } } });
   });
 

@@ -18,12 +18,14 @@ export type EmailTemplateInput = EmailContent;
 export type RenderedEmail = { subject: string; html: string; text: string; calendar?: CalendarPart; headers?: Record<string, string> };
 
 /** The header that names the booking an email is about (INT-019), for mail clients and their add-ons. */
-export const BOOKING_HEADER = "X-OpenCalendar-Booking";
+export const BOOKING_HEADER = "X-Meetpad-Booking";
+/** The same header under the project's original name; deprecated, still sent for existing add-ons. */
+export const LEGACY_BOOKING_HEADER = "X-OpenCalendar-Booking";
 const UID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 function headersFor(input: EmailTemplateInput): Record<string, string> | undefined {
   const uid = (input.props as { bookingUid?: unknown }).bookingUid;
-  return typeof uid === "string" && UID_RE.test(uid) ? { [BOOKING_HEADER]: uid } : undefined;
+  return typeof uid === "string" && UID_RE.test(uid) ? { [BOOKING_HEADER]: uid, [LEGACY_BOOKING_HEADER]: uid } : undefined;
 }
 
 type T = ReturnType<typeof translator>;

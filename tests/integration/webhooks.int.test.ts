@@ -156,13 +156,18 @@ describe("webhook delivery (API-002, API-003)", () => {
 
     expect(received).toHaveLength(1);
     const [{ headers, body }] = received;
-    expect(headers["x-opencalendar-event"]).toBe("BOOKING_CREATED");
-    expect(headers["x-opencalendar-delivery"]).toBe(ids[0]);
-    expect(headers["user-agent"]).toBe("OpenCalendar-Webhooks/1");
+    expect(headers["x-meetpad-event"]).toBe("BOOKING_CREATED");
+    expect(headers["x-meetpad-delivery"]).toBe(ids[0]);
+    expect(headers["user-agent"]).toBe("Meetpad-Webhooks/1 OpenCalendar-Webhooks/1");
     expect(headers["content-type"]).toBe("application/json");
-    const header = String(headers["x-opencalendar-signature"]);
+    const header = String(headers["x-meetpad-signature"]);
     expect(verifySignature({ secret, body, header, nowSeconds: Math.floor(Date.now() / 1000) })).toBe(true);
     expect(verifySignature({ secret: "whsec_wrong", body, header, nowSeconds: Math.floor(Date.now() / 1000) })).toBe(false);
+    // Receivers written before the rename read the X-OpenCalendar-* headers: still sent, same values.
+    expect(headers["x-opencalendar-event"]).toBe("BOOKING_CREATED");
+    expect(headers["x-opencalendar-delivery"]).toBe(ids[0]);
+    expect(headers["x-opencalendar-signature"]).toBe(header);
+    expect(verifySignature({ secret, body, header: String(headers["x-opencalendar-signature"]), nowSeconds: Math.floor(Date.now() / 1000) })).toBe(true);
     expect(JSON.parse(body)).toMatchObject({ id: ids[0], trigger: "BOOKING_CREATED" });
 
     expect(await delivery(ids[0])).toMatchObject({ status: "success", attempts: 1, responseStatus: 200, error: null });
@@ -234,6 +239,7 @@ describe("ping, redeliver and secrets", () => {
     const id = await emitPing({ db, enqueue }, created.id, "u1");
     expect(ids).toEqual([id]);
     await createWebhookDeliverHandler({ db, cipher, allowPrivate: true })([job(id)]);
+    expect(received[0].headers["x-meetpad-event"]).toBe("PING");
     expect(received[0].headers["x-opencalendar-event"]).toBe("PING");
     expect(JSON.parse(received[0].body)).toMatchObject({ version: 1, trigger: "PING", payload: { ping: true, webhookId: created.id } });
     await expect(emitPing({ db, enqueue }, created.id, "u2")).rejects.toBeInstanceOf(WebhookError);

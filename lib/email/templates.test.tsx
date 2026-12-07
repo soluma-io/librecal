@@ -97,7 +97,7 @@ describe("renderEmail", () => {
     expect(email.headers).toBeUndefined();
   });
 
-  it("names the booking in an X-OpenCalendar-Booking header (INT-019)", async () => {
+  it("names the booking in an X-Meetpad-Booking header, and the older X-OpenCalendar-Booking (INT-019)", async () => {
     const props = {
       audience: "host" as const,
       title: "Intro",
@@ -112,7 +112,7 @@ describe("renderEmail", () => {
       manageUrl: "https://x.test/bookings",
     };
     const email = await renderEmail({ template: "booking-requested", props: { ...props, bookingUid: "hTq3_x-Y9" } });
-    expect(email.headers).toEqual({ "X-OpenCalendar-Booking": "hTq3_x-Y9" });
+    expect(email.headers).toEqual({ "X-Meetpad-Booking": "hTq3_x-Y9", "X-OpenCalendar-Booking": "hTq3_x-Y9" });
     const odd = await renderEmail({ template: "booking-requested", props: { ...props, bookingUid: "a b\r\nBcc: x" } });
     expect(odd.headers).toBeUndefined();
   });

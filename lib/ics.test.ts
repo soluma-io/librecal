@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildIcs, type IcsEvent } from "./ics";
 
 const base: IcsEvent = {
-  uid: "abc123@opencalendar",
+  uid: "abc123@meetpad",
   sequence: 0,
   method: "REQUEST",
   start: Date.parse("2026-10-05T09:00:00Z"),
@@ -26,7 +26,7 @@ describe("buildIcs (NTF-002, NTF-003)", () => {
     const text = unfold(ics);
     for (const line of [
       "METHOD:REQUEST",
-      "UID:abc123@opencalendar",
+      "UID:abc123@meetpad",
       "SEQUENCE:0",
       "DTSTART:20261005T090000Z",
       "DTEND:20261005T093000Z",

@@ -26,4 +26,13 @@ describe("OAuth state cookie", () => {
     const other = createCipher({ current: Buffer.alloc(32, 4).toString("base64") });
     expect(checkOAuthState(cipher, sealOAuthState(other, state), expected)).toMatchObject({ reason: "tampered" });
   });
+
+  it("seals under the Meetpad label and still opens a cookie sealed before the rename", () => {
+    const sealed = sealOAuthState(cipher, state);
+    expect(() => cipher.decrypt(sealed, "meetpad:oauth-state")).not.toThrow();
+    const before = cipher.encrypt(JSON.stringify(state), "opencalendar:oauth-state");
+    expect(checkOAuthState(cipher, before, expected)).toEqual({ ok: true, state });
+    const otherLabel = cipher.encrypt(JSON.stringify(state), "something-else");
+    expect(checkOAuthState(cipher, otherLabel, expected)).toMatchObject({ reason: "tampered" });
+  });
 });

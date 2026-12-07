@@ -90,6 +90,7 @@ describe("custom headers and payload template (API-014)", () => {
     expect(headers.get("content-type")).toBe("application/json");
     const body = String(sent[0].init.body);
     expect(JSON.parse(body)).toEqual({ who: 'Ann "A" Lee', t: "BOOKING_CREATED" });
+    expect(verifySignature({ secret, body, header: headers.get("x-meetpad-signature"), nowSeconds: Math.floor(NOW / 1000) })).toBe(true);
     expect(verifySignature({ secret, body, header: headers.get("x-opencalendar-signature"), nowSeconds: Math.floor(NOW / 1000) })).toBe(true);
   });
 

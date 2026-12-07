@@ -99,7 +99,7 @@ export type PaymentEvent =
  */
 export interface PaymentAdapter<C> {
   createCheckout(ctx: ProviderContext<C>, input: CheckoutInput): Promise<{ redirectUrl: string; externalId: string; expiresAt: number }>;
-  /** Verifies the provider's signature; null for events that don't concern OpenCalendar. */
+  /** Verifies the provider's signature; null for events that don't concern Meetpad. */
   parseWebhook(request: Request, secret: string): Promise<PaymentEvent | null>;
   refund(ctx: ProviderContext<C>, externalId: string, amount?: number): Promise<void>;
 }

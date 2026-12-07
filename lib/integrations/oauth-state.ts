@@ -9,7 +9,9 @@ import type { Cipher } from "@/lib/crypto/encryption";
 
 export const OAUTH_COOKIE = "oc_oauth";
 export const OAUTH_STATE_TTL_MS = 10 * 60_000;
-const AAD = "opencalendar:oauth-state";
+const AAD = "meetpad:oauth-state";
+/** The label of cookies sealed before the rename (they live ten minutes); still opened. */
+const LEGACY_AAD = "opencalendar:oauth-state";
 
 const stateSchema = z.object({
   state: z.string().min(16),
@@ -21,6 +23,14 @@ const stateSchema = z.object({
 export type OAuthState = z.infer<typeof stateSchema>;
 
 export const sealOAuthState = (cipher: Cipher, value: OAuthState) => cipher.encrypt(JSON.stringify(value), AAD);
+
+function open(cipher: Cipher, cookie: string): string {
+  try {
+    return cipher.decrypt(cookie, AAD);
+  } catch {
+    return cipher.decrypt(cookie, LEGACY_AAD);
+  }
+}
 
 export type StateCheck =
   | { ok: true; state: OAuthState }
@@ -35,7 +45,7 @@ export function checkOAuthState(
   if (!cookie) return { ok: false, reason: "missing" };
   let parsed: OAuthState;
   try {
-    parsed = stateSchema.parse(JSON.parse(cipher.decrypt(cookie, AAD)));
+    parsed = stateSchema.parse(JSON.parse(open(cipher, cookie)));
   } catch {
     return { ok: false, reason: "tampered" };
   }

@@ -2,15 +2,41 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 /**
  * Webhook request signing (API-002): `v1 = hex(HMAC-SHA256(secret, "<t>.<rawBody>"))`, sent as
- * `X-OpenCalendar-Signature: t=<unix seconds>,v1=<hex>`. Pure helpers, shared by the worker,
+ * `X-Meetpad-Signature: t=<unix seconds>,v1=<hex>`. Pure helpers, shared by the worker,
  * the tests and the documentation snippet.
  */
 
-export const SIGNATURE_HEADER = "X-OpenCalendar-Signature";
-export const EVENT_HEADER = "X-OpenCalendar-Event";
-export const DELIVERY_HEADER = "X-OpenCalendar-Delivery";
-export const WEBHOOK_USER_AGENT = "OpenCalendar-Webhooks/1";
+export const SIGNATURE_HEADER = "X-Meetpad-Signature";
+export const EVENT_HEADER = "X-Meetpad-Event";
+export const DELIVERY_HEADER = "X-Meetpad-Delivery";
+
+/**
+ * The same headers under the project's original name. Deprecated, but still sent with identical
+ * values: receivers written before the rename verify X-OpenCalendar-Signature.
+ */
+export const LEGACY_SIGNATURE_HEADER = "X-OpenCalendar-Signature";
+export const LEGACY_EVENT_HEADER = "X-OpenCalendar-Event";
+export const LEGACY_DELIVERY_HEADER = "X-OpenCalendar-Delivery";
+
+/** Both product tokens, so a receiver that matches on either name still recognizes the sender. */
+export const WEBHOOK_USER_AGENT = "Meetpad-Webhooks/1 OpenCalendar-Webhooks/1";
 export const DEFAULT_TOLERANCE_SECONDS = 300;
+
+/**
+ * Sets the fixed webhook headers on `headers`, under the Meetpad names and the older OpenCalendar
+ * ones. Call it after any custom headers so the fixed ones always win.
+ */
+export function setWebhookHeaders(headers: Headers, input: { event: string; deliveryId: string; signature: string }): void {
+  headers.set("user-agent", WEBHOOK_USER_AGENT);
+  for (const [name, legacy, value] of [
+    [EVENT_HEADER, LEGACY_EVENT_HEADER, input.event],
+    [DELIVERY_HEADER, LEGACY_DELIVERY_HEADER, input.deliveryId],
+    [SIGNATURE_HEADER, LEGACY_SIGNATURE_HEADER, input.signature],
+  ] as const) {
+    headers.set(name, value);
+    headers.set(legacy, value);
+  }
+}
 
 export function computeSignature(secret: string, timestamp: number, body: string): string {
   return createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");

@@ -42,10 +42,13 @@ export function gauge(name: string, help: string, samples: { labels?: Record<str
   return lines.join("\n");
 }
 
-const globalForMetrics = globalThis as unknown as { __opencalSlotLatency?: Histogram };
+const globalForMetrics = globalThis as unknown as { __meetpadSlotLatency?: Histogram };
 
-/** Latency of GET/POST /api/public/slots, observed by the route. */
+/**
+ * Latency of GET/POST /api/public/slots, observed by the route. Metric names keep their original
+ * opencalendar_ prefix (also in app/api/metrics/route.ts): operators' dashboards and alerts query them.
+ */
 export function slotLatency(): Histogram {
-  globalForMetrics.__opencalSlotLatency ??= new Histogram("opencalendar_slot_request_duration_seconds", "Slot API request duration");
-  return globalForMetrics.__opencalSlotLatency;
+  globalForMetrics.__meetpadSlotLatency ??= new Histogram("opencalendar_slot_request_duration_seconds", "Slot API request duration");
+  return globalForMetrics.__meetpadSlotLatency;
 }

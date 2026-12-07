@@ -7,7 +7,7 @@ import { createSafeFetch } from "@/lib/integrations/safe-fetch";
 import type { FetchLike } from "@/lib/integrations/types";
 import { webhookDeliverPayload } from "@/lib/jobs/queues";
 import { logger } from "@/lib/logger";
-import { DELIVERY_HEADER, EVENT_HEADER, SIGNATURE_HEADER, signatureHeader, WEBHOOK_USER_AGENT } from "../signature";
+import { setWebhookHeaders, signatureHeader } from "../signature";
 import { webhookEnvelopeSchema } from "../payload";
 import { renderPayloadTemplate } from "../template";
 import { openHeaders } from "./options";
@@ -95,10 +95,11 @@ export function createWebhookDeliverHandler(deps: WebhookDeliverDeps) {
       // two spellings of one name cannot both be sent. Values are never logged.
       const headers = new Headers(openHeaders(deps.cipher, hook.id, hook.customHeadersSealed));
       headers.set("content-type", "application/json");
-      headers.set("user-agent", WEBHOOK_USER_AGENT);
-      headers.set(EVENT_HEADER, delivery.trigger);
-      headers.set(DELIVERY_HEADER, delivery.id);
-      headers.set(SIGNATURE_HEADER, signatureHeader(openSecret(deps.cipher, hook.id, hook.encryptedSecret), timestamp, body));
+      setWebhookHeaders(headers, {
+        event: delivery.trigger,
+        deliveryId: delivery.id,
+        signature: signatureHeader(openSecret(deps.cipher, hook.id, hook.encryptedSecret), timestamp, body),
+      });
       const started = now();
       const result = await attempt(fetchFn, hook.url, headers, body);
       const latencyMs = Math.max(0, Math.round(now() - started));

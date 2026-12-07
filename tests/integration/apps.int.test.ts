@@ -124,7 +124,9 @@ describe("acting for a person", () => {
 
   it("refuses a missing, malformed or unknown secret with 401", async () => {
     const { secret } = await install();
-    expect((await me.GET(new Request("https://cal.test/api/v1/me", { headers: { "meetpad-act-as": "cy@example.com" } }))).status).toBe(401);
+    const missing = await me.GET(new Request("https://cal.test/api/v1/me", { headers: { "meetpad-act-as": "cy@example.com" } }));
+    expect(missing.status).toBe(401);
+    expect(missing.headers.get("www-authenticate")).toBe('Bearer realm="meetpad"');
     expect((await me.GET(get("/api/v1/me", "oc_live_abcdefgh_" + "x".repeat(43), "cy@example.com"))).status).toBe(401);
     const forged = secret.slice(0, -4) + (secret.endsWith("AAAA") ? "BBBB" : "AAAA");
     expect((await me.GET(get("/api/v1/me", forged, "cy@example.com"))).status).toBe(401);

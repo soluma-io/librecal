@@ -27,7 +27,7 @@ const REFUSED_NAMES: ReadonlySet<string> = new Set([
 export function refusedHeaderName(name: string): string | null {
   const lower = name.toLowerCase();
   if (REFUSED_NAMES.has(lower) || lower.startsWith("proxy-")) return `${name} is set by Meetpad or the HTTP client and cannot be overridden`;
-  if (lower.startsWith("x-opencalendar-")) return "Headers starting with X-OpenCalendar- are reserved for the signature";
+  if (lower.startsWith("x-meetpad-") || lower.startsWith("x-opencalendar-")) return "Headers starting with X-Meetpad- or X-OpenCalendar- are reserved for the signature";
   return null;
 }
 

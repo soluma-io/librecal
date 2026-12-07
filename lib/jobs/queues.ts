@@ -27,7 +27,7 @@ const bookingView = z.object({
   attendeeEmail: z.string().email(),
   location: z.string().max(500).optional(),
   ics: calendarPart,
-  /** The booking's uid, sent as the X-OpenCalendar-Booking header (INT-019). */
+  /** The booking's uid, sent as the X-Meetpad-Booking header, and the older X-OpenCalendar-Booking (INT-019). */
   bookingUid: z.string().max(64).optional(),
 });
 

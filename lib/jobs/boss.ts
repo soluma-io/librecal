@@ -37,12 +37,12 @@ export async function ensureQueues(boss: PgBoss): Promise<void> {
 }
 
 // Producer singleton for the web process, kept on globalThis to survive dev hot reloads.
-const globalForBoss = globalThis as unknown as { __opencalBoss?: Promise<PgBoss> };
+const globalForBoss = globalThis as unknown as { __meetpadBoss?: Promise<PgBoss> };
 
 export function getProducer(connectionString: string): Promise<PgBoss> {
-  globalForBoss.__opencalBoss ??= startBoss(connectionString, "producer").catch((error) => {
-    globalForBoss.__opencalBoss = undefined;
+  globalForBoss.__meetpadBoss ??= startBoss(connectionString, "producer").catch((error) => {
+    globalForBoss.__meetpadBoss = undefined;
     throw error;
   });
-  return globalForBoss.__opencalBoss;
+  return globalForBoss.__meetpadBoss;
 }

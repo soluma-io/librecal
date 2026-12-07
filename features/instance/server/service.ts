@@ -50,8 +50,8 @@ export async function loadInstanceSettings(db: Database): Promise<ResolvedSettin
  */
 export const INSTANCE_SETTINGS_TTL_MS = 15_000;
 
-const globalCaches = globalThis as typeof globalThis & { __ocInstanceSettingsCache?: TtlCache<ResolvedSettings> };
-const cache = (globalCaches.__ocInstanceSettingsCache ??= new TtlCache<ResolvedSettings>(INSTANCE_SETTINGS_TTL_MS, 1));
+const globalCaches = globalThis as typeof globalThis & { __meetpadInstanceSettingsCache?: TtlCache<ResolvedSettings> };
+const cache = (globalCaches.__meetpadInstanceSettingsCache ??= new TtlCache<ResolvedSettings>(INSTANCE_SETTINGS_TTL_MS, 1));
 
 export function getInstanceSettings(db: Database): Promise<ResolvedSettings> {
   return cache.get("settings", () => loadInstanceSettings(db));

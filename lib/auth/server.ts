@@ -8,7 +8,7 @@ import { type Auth, createAuth } from "./auth";
 import type { OidcSignIn } from "./oidc-tokens";
 
 // One Better Auth instance per process, created lazily so env is only read at runtime.
-const globalForAuth = globalThis as unknown as { __opencalAuth?: Auth };
+const globalForAuth = globalThis as unknown as { __meetpadAuth?: Auth };
 
 /**
  * INT-017: connects the sign-in provider's calendars once the sign-in response is sent (Next's
@@ -26,10 +26,10 @@ function connectCalendarsAfterResponse(signIn: OidcSignIn): void {
 }
 
 export function getAuth(): Auth {
-  if (!globalForAuth.__opencalAuth) {
+  if (!globalForAuth.__meetpadAuth) {
     const env = getEnv();
     const cipher = cipherFromEnv(env);
-    globalForAuth.__opencalAuth = createAuth({
+    globalForAuth.__meetpadAuth = createAuth({
       db: getDb(),
       env,
       // Links carry one-time tokens: they are sealed before they reach the job table.
@@ -39,5 +39,5 @@ export function getAuth(): Auth {
       onOidcSignIn: connectCalendarsAfterResponse,
     });
   }
-  return globalForAuth.__opencalAuth;
+  return globalForAuth.__meetpadAuth;
 }

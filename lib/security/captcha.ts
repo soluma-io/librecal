@@ -16,7 +16,9 @@ export const CAPTCHA_TTL_MS = 10 * 60_000;
 const MAX_NUMBER = 100_000;
 
 /** A key only for this purpose, derived from AUTH_SECRET. */
-const hmacKey = (secret: string) => createHmac("sha256", secret).update("opencalendar:captcha:v1").digest("hex");
+const hmacKey = (secret: string, label = "meetpad:captcha:v1") => createHmac("sha256", secret).update(label).digest("hex");
+/** Challenges issued before the rename (they live ten minutes) were signed with this label; still accepted. */
+const LEGACY_LABEL = "opencalendar:captcha:v1";
 
 export async function newChallenge(secret: string, now = Date.now()) {
   return createChallenge({ hmacKey: hmacKey(secret), maxnumber: MAX_NUMBER, expires: new Date(now + CAPTCHA_TTL_MS) });
@@ -36,7 +38,7 @@ export async function verifyCaptcha(db: Database, secret: string, payload: strin
   const signature = signatureOf(payload);
   if (!signature) return false;
   try {
-    if (!(await verifySolution(payload, hmacKey(secret), true))) return false;
+    if (!(await verifySolution(payload, hmacKey(secret), true)) && !(await verifySolution(payload, hmacKey(secret, LEGACY_LABEL), true))) return false;
   } catch {
     return false;
   }

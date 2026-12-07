@@ -28,6 +28,10 @@ describe("customHeadersSchema", () => {
     "X-OpenCalendar-Signature",
     "x-opencalendar-event",
     "X-OpenCalendar-Delivery",
+    "X-Meetpad-Signature",
+    "x-meetpad-event",
+    "X-Meetpad-Delivery",
+    "X-Meetpad-Anything",
   ])("refuses the name %s", (name) => {
     expect(customHeadersSchema.safeParse({ [name]: "v" }).success).toBe(false);
   });
