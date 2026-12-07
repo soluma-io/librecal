@@ -35,7 +35,6 @@ const oooList = await import("@/app/api/v1/ooo/route");
 const oooOne = await import("@/app/api/v1/ooo/[id]/route");
 const limits = await import("@/app/api/v1/me/booking-limits/route");
 
-
 const req = (key: ApiAuth, method: string, path: string, body?: unknown) =>
   new Request(`https://cal.test${path}`, {
     method,
