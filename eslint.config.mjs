@@ -2,12 +2,11 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
-// Hard-coded UI text is a lint error on every screen (I18N-002). eslint.i18n.config.mjs carries the
-// same two rule sets for `eslint -c` runs on single files (it imports this file, so this file cannot
-// import it back without a cycle): change them in both places.
+// Hard-coded UI text is a lint error on every screen (I18N-002). eslint.i18n.config.mjs imports these
+// two rule sets for `eslint -c` runs on any .tsx file, so there is one copy.
 const UI_ATTR = "/^(aria-label|placeholder|title|alt|label|description|hint|heading|emptyText)$/";
 
-const i18nRules = {
+export const i18nRules = {
   "react/jsx-no-literals": [
     "error",
     {
@@ -27,7 +26,7 @@ const i18nRules = {
   ],
 };
 
-const publicPageRules = {
+export const publicPageRules = {
   "no-restricted-imports": [
     "error",
     { paths: [{ name: "next-intl", importNames: ["useFormatter"], message: "Public pages format dates with Intl and the booker's zone (lib/format.ts)." }] },

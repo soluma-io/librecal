@@ -32,6 +32,7 @@ function applyChange(connections: ConnectionView[], change: Change): ConnectionV
 }
 
 const PRESET_BY_TITLE: Record<string, string> = { iCloud: "icloud", Fastmail: "fastmail", Nextcloud: "nextcloud" };
+const FEED_SUFFIX = / \(read-only feed\)$/;
 
 /** Calendar and account, then the two switches, the provider (from 600 px), the row's ⋮. */
 const GRID =
@@ -121,13 +122,15 @@ function AccountRow({ row, reconnect, onConflict, onDestination }: { row: Row; r
   const display = accountDisplay(conn);
   const subtitle = display.via === "signIn" ? t("viaSignIn", { label: display.subtitle }) : display.via === "caldav" ? t("viaCaldav", { label: display.subtitle }) : display.subtitle;
   const isFeed = conn.provider === "ics_feed";
+  // A feed's calendar is stored as "<host> (read-only feed)" (lib/integrations/caldav.ts): say it in the page's language.
+  const calName = cal && isFeed ? t("feedName", { host: cal.name.replace(FEED_SUFFIX, "") }) : cal?.name;
   return (
     <div className={cn(GRID, "min-h-12 border-b border-border py-1.5 text-sm")}>
       <span className="flex min-w-0 items-center gap-2">
         <ColorDot color={cal?.color ?? null} />
         <span className="flex min-w-0 flex-col">
           <span className={cn("flex min-w-0 items-center gap-2", cal?.readOnly && "text-muted-foreground")}>
-            <span className="truncate">{cal?.name ?? display.title}</span>
+            <span className="truncate">{calName ?? display.title}</span>
             {cal?.readOnly && !isFeed && <Badge variant="chip">{t("readOnly")}</Badge>}
           </span>
           <span className={cn("truncate text-xs", conn.invalid ? "text-attention" : "text-muted-foreground")}>
@@ -137,7 +140,7 @@ function AccountRow({ row, reconnect, onConflict, onDestination }: { row: Row; r
       </span>
       <span>
         {cal && (
-          <Switch checked={cal.checkConflicts} onCheckedChange={(enabled) => onConflict(cal, enabled)} aria-label={t("checkConflicts", { name: cal.name })} />
+          <Switch checked={cal.checkConflicts} onCheckedChange={(enabled) => onConflict(cal, enabled)} aria-label={t("checkConflicts", { name: calName ?? cal.name })} />
         )}
       </span>
       <span>
@@ -151,7 +154,7 @@ function AccountRow({ row, reconnect, onConflict, onDestination }: { row: Row; r
             <Switch
               checked={cal.isDestination}
               onCheckedChange={(on) => on && onDestination(cal.id)}
-              aria-label={t("addBookingsTo", { name: cal.name })}
+              aria-label={t("addBookingsTo", { name: calName ?? cal.name })}
             />
           ))}
       </span>

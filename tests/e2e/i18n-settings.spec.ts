@@ -82,7 +82,7 @@ test("an English host picks Deutsch in Settings and finds settings, calendars, a
     await page.getByLabel(de("settings", "connect.feedLabel")).fill(`http://${process.env.E2E_HOST_FROM_APP ?? "localhost"}:5298/feed.ics`);
     await page.keyboard.press("ControlOrMeta+Enter");
     await expect(page.getByText(de("settings", "server.feedAdded"))).toBeVisible({ timeout: 30_000 });
-    await expectNoEnglish(page, [...namespaces], [...fixtures, "5298", "feed.ics", "read-only feed"]);
+    await expectNoEnglish(page, [...namespaces], [...fixtures, "5298", "feed.ics"]);
   } finally {
     await new Promise<void>((resolve) => feedServer.close(() => resolve()));
   }

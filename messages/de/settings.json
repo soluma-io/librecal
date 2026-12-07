@@ -107,6 +107,7 @@
     "checkConflicts": "{name} auf Konflikte prüfen",
     "readOnlyNoBookings": "Schreibgeschützt: Buchungen können nicht eingetragen werden",
     "addBookingsTo": "Neue Buchungen in {name} eintragen",
+    "feedName": "{host} (Feed, schreibgeschützt)",
     "calendarFeed": "Kalender-Feed",
     "reconnect": "Erneut verbinden",
     "signInAgain": "Erneut anmelden",

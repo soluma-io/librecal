@@ -137,5 +137,9 @@ Ten pairs from today's UI. The English column is the current literal and stays e
 ## Checks the glossary relies on
 
 - `lib/i18n/messages.test.ts` fails when a German key is missing, has other ICU arguments than English, or equals the English text without being listed in `identical-ok.json`.
-- `grep -n 'Ereignis\|Event-Typ\|Absagen"\|Uhr"' messages/de/*.json` prints nothing.
+- `grep -n 'Event-Typ\|Ereignistyp' messages/de/*.json` prints nothing. "Ereignis" is right for a webhook event (`automation.json`), "Uhr" for the clock (`settings.json`) and "Absagen" for the verb in a sentence (`teams.json`); only a dialog button "Cancel" must not be "Absagen" (it is "Abbrechen").
 - The Sie check above prints nothing.
+
+## Known English left in German
+
+Listed in `lib/i18n/server-text-ignore.json` with a `why` that starts "TRACKED GAP": booking update email bodies and some stored cancellation reasons (`features/bookings/server/notifications.ts`, `reassign.ts`, `features/teams/server/removal.ts`, `features/account/server/service.ts`) and the troubleshooter's schedule label. The callers sit outside the catalog's reach and need a locale passed in; the coverage test keeps them visible until then.
