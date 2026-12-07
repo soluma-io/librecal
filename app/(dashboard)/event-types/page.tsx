@@ -216,7 +216,7 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
                   className={`h-7 rounded-md border pl-7 text-sm transition-[width] placeholder:text-muted-foreground focus:w-44 focus:border-input focus:bg-background focus:pr-2 medium:focus:w-56 ${
                     q
                       ? "w-32 border-input bg-background pr-2 medium:w-56"
-                      : "w-7 border-transparent bg-transparent pr-0 placeholder:text-transparent hover:bg-muted focus:placeholder:text-muted-foreground medium:w-40 medium:pr-2 medium:placeholder:text-muted-foreground"
+                      : "w-7 border-transparent bg-transparent pr-0 placeholder:text-transparent hover:bg-muted focus:placeholder:text-muted-foreground medium:w-44 medium:pr-2 medium:placeholder:text-muted-foreground"
                   }`}
                 />
               </form>
