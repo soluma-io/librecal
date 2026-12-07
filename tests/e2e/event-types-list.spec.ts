@@ -44,7 +44,7 @@ test("event types: one table with tabs and search in the view row, row menu, and
   }
   const search = row.getByRole("searchbox", { name: "Search event types" });
   await expect(search).toBeVisible();
-  expect((await search.boundingBox())?.height).toBe(32);
+  expect((await search.boundingBox())?.height).toBe(28); // as tall as the row's other controls (Filter)
 
   // ?tab=hidden lists one row.
   await page.goto("/event-types?tab=hidden");
