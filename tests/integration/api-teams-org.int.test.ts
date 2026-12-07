@@ -75,7 +75,7 @@ describe("POST /api/v1/teams", () => {
 describe("GET /api/v1/teams", () => {
   it("lists the teams the person manages: none for a member, every team for a signed-in admin", async () => {
     const other = await createTeam(db, "ada", { name: "Beta", slug: "beta", logoUrl: null, brandColor: null });
-    await db.insert(membership).values({ teamId: other, userId: "bob", role: "member" });
+    await db.insert(membership).values({ teamId: other, userId: "bob" });
 
     const list = async (id: string) => (await json(await teams.GET(req(await apiAuth(db, id, ALL), "GET", "/api/v1/teams")))).data as { slug: string; isManager: boolean }[];
     expect(await list("bob")).toEqual([expect.objectContaining({ slug: "acme", isManager: true })]);
@@ -96,7 +96,7 @@ describe("team membership writes", () => {
     const ada = await apiAuth(db, "ada", ALL);
     const patch = () => member.PATCH(req(ada, "PATCH", `/api/v1/teams/${teamId}/memberships/cy`, { isManager: true }), memberCtx(teamId, "cy"));
     expect((await patch()).status).toBe(404);
-    await db.insert(membership).values({ teamId, userId: "ada", role: "member" });
+    await db.insert(membership).values({ teamId, userId: "ada" });
     expect((await patch()).status).toBe(403);
     // Even as the team's manager the app may not change who manages it.
     await manager(db, teamId, "ada");

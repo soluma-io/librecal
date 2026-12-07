@@ -80,13 +80,3 @@ export function bearerToken(header: string | null | undefined): string | null {
   if (!match) return null;
   return APP_TOKEN_RE.test(match[1]) ? match[1] : null;
 }
-
-/**
- * A key of the old personal shape (`oc_live_<prefix>_<secret>`). Nothing issues or accepts these
- * any more; this stays only while a test still imports it, and goes with the `api_key` table.
- */
-export function generateApiKey(): { key: string; prefix: string; hash: string } {
-  const prefix = randomBytes(6).toString("hex").slice(0, 8);
-  const key = `oc_live_${prefix}_${randomBytes(32).toString("base64url")}`;
-  return { key, prefix: `oc_live_${prefix}`, hash: hashToken(key) };
-}

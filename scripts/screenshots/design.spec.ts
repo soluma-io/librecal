@@ -68,24 +68,24 @@ const SCREENS: Screen[] = [
   { name: "event-type-new", path: at("/event-types/new") },
   { name: "availability", path: at("/availability") },
   { name: "troubleshoot", path: at("/availability/troubleshoot") },
-  { name: "teams-index", path: at("/teams") },
-  { name: "teams", path: (p) => firstHref(p, "/teams", 'main a[href^="/teams/"]') },
-  { name: "team-members", path: async (p) => `${await firstHref(p, "/teams", 'main a[href^="/teams/"]')}?tab=members` },
-  { name: "team-availability", path: async (p) => `${await firstHref(p, "/teams", 'main a[href^="/teams/"]')}/availability` },
+  { name: "teams-index", path: at("/admin/teams") },
+  { name: "teams", path: (p) => firstHref(p, "/admin/teams", 'main a[href^="/teams/"]') },
+  { name: "team-members", path: async (p) => `${await firstHref(p, "/admin/teams", 'main a[href^="/teams/"]')}?tab=members` },
+  { name: "team-availability", path: async (p) => `${await firstHref(p, "/admin/teams", 'main a[href^="/teams/"]')}?tab=availability` },
   { name: "routing-forms", path: at("/routing-forms") },
   { name: "routing-form", path: async (p) => `${await firstHref(p, "/routing-forms", 'main a[href^="/routing-forms/"]:not([href$="/new"])')}?tab=rules` },
   { name: "routing-form-questions", path: (p) => firstHref(p, "/routing-forms", 'main a[href^="/routing-forms/"]:not([href$="/new"])') },
   { name: "calendars", path: at("/settings/calendars") },
   { name: "calendar-connect", path: at("/settings/calendars?sheet=connect") },
-  { name: "apps", path: at("/settings/apps") },
+  { name: "apps", path: at("/settings/profile?tab=apps") },
+  { name: "webhooks", path: at("/admin/integrations") },
   {
-    name: "webhooks",
+    name: "webhook-deliveries",
     path: async () => {
       const [row] = await rows<{ id: string }>(`SELECT w.id FROM webhook w JOIN "user" u ON u.id = w.owner_user_id WHERE u.email = $1 ORDER BY w.created_at LIMIT 1`, [EMAIL]);
-      return `/settings/webhooks?webhook=${row?.id ?? ""}`;
+      return `/admin/integrations/webhooks/${row?.id ?? ""}`;
     },
   },
-  { name: "webhook-deliveries", path: at("/settings/webhooks?tab=deliveries") },
   { name: "settings", path: at("/settings/profile") },
   { name: "account-menu", path: at("/dashboard"), open: async (p) => { await p.getByRole("button", { name: /account menu/i }).first().click({ timeout: 5000 }).catch(() => undefined); } },
   // Configuration pages (rule 13), compared with designs/config-page.
@@ -103,7 +103,7 @@ const SCREENS: Screen[] = [
   { name: "config-admin-branding-theme", path: at("/admin/branding?tab=theme") },
   { name: "config-admin-branding-emails", path: at("/admin/branding?tab=emails") },
   { name: "config-admin-branding-pages", path: at("/admin/branding?tab=pages") },
-  { name: "config-team-settings", path: async (p) => `${await firstHref(p, "/teams", 'main a[href^="/teams/"]')}?tab=settings` },
+  { name: "config-team-settings", path: async (p) => `${await firstHref(p, "/admin/teams", 'main a[href^="/teams/"]')}?tab=settings` },
   { name: "booking", guest: true, path: at(`/${USER}/demo`) },
   {
     name: "booking-form",

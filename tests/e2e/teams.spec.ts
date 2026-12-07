@@ -1,14 +1,27 @@
 import { expect, type Page, test } from "@playwright/test";
-import { configureProfile, expectAccessible, expectSaved, firstSlotButton, guardBrowserErrors, pickFirstAvailableDay, pickOption, signUpVerified, waitForHydration } from "./helpers";
+import {
+  addMemberAsAdmin,
+  configureProfile,
+  createTeamAsAdmin,
+  expectAccessible,
+  firstSlotButton,
+  guardBrowserErrors,
+  pickFirstAvailableDay,
+  pickOption,
+  signUpAs,
+  waitForHydration,
+} from "./helpers";
 import { uniqueEmail, waitForEmail } from "./mailpit";
 
 /**
- * M4 teams end to end (critical flow 7): create a team, invite a member who accepts (TEAM-001/002),
- * create a round-robin event type with weighted/prioritised hosts (TEAM-005/006), and check each
- * booking lands on the right host. Also the team availability view (TEAM-010).
+ * Teams end to end (critical flow 7): an admin makes a team and puts two people in it, a
+ * round-robin event type with weighted and prioritised hosts sends each booking to the right host
+ * (TEAM-005/006), and the team page's tabs work as one page (rules 13 and 14): Members, Invite,
+ * Availability on request, Settings saved as they change.
  */
 
 guardBrowserErrors();
+test.describe.configure({ timeout: 150_000 });
 
 async function book(page: Page, path: string, name: string) {
   await page.goto(path);
@@ -23,53 +36,41 @@ async function book(page: Page, path: string, name: string) {
 }
 
 test("round robin assigns each booking to the correct host (flow 7)", async ({ browser }) => {
-  test.setTimeout(120_000); // a long flow; a dev server compiles each page on first use
   const stamp = Date.now().toString(36);
-  const memberContext = await browser.newContext();
-  const member = await memberContext.newPage();
-  const memberEmail = await signUpVerified(member, "Rui Robin", "rrmember");
+  const ruiContext = await browser.newContext();
+  const rui = await ruiContext.newPage();
+  const ruiEmail = await signUpAs(rui, "user", "Rui Robin", "rrmember");
+  const olgaContext = await browser.newContext();
+  const olga = await olgaContext.newPage();
+  const olgaEmail = await signUpAs(olga, "user", "Olga Host", "rrhost");
+  await configureProfile(olga, `olga${stamp}`, "UTC");
 
-  const ownerContext = await browser.newContext();
-  const owner = await ownerContext.newPage();
-  await signUpVerified(owner, "Olga Owner", "rrowner");
-  await configureProfile(owner, `olga${stamp}`, "UTC");
-
-  // Team (TEAM-001)
-  await owner.goto("/teams");
-  await owner.getByRole("link", { name: "New team" }).click();
-  await owner.getByLabel("Team name").fill(`Robin ${stamp}`);
-  await owner.getByRole("button", { name: /^Create team/ }).click();
-  await expect(owner).toHaveURL(/\/teams\/[^/]+$/);
-  const teamPath = new URL(owner.url()).pathname;
+  // The admin makes the team and puts both in it; the admin is not in it.
+  const adminContext = await browser.newContext();
+  const admin = await adminContext.newPage();
+  await signUpAs(admin, "admin", "Ari Admin", "rradmin");
+  const teamId = await createTeamAsAdmin(admin, `Robin ${stamp}`);
+  const teamPath = `/teams/${teamId}`;
   const teamSlug = `robin-${stamp}`;
-  await expectAccessible(owner);
+  await expectAccessible(admin);
+  await addMemberAsAdmin(admin, teamId, olgaEmail);
+  await addMemberAsAdmin(admin, teamId, ruiEmail);
 
-  // Invitation (TEAM-002): the member accepts with their verified email.
-  await owner.goto(`${teamPath}?tab=members`);
-  await owner.getByRole("link", { name: "Invite" }).click();
-  await owner.getByLabel("Email", { exact: true }).fill(memberEmail);
-  await owner.getByRole("button", { name: /^Send invite/ }).click();
-  await expect(owner.getByText(`Invitation sent to ${memberEmail}.`)).toBeVisible();
-  await waitForEmail(memberEmail, /invited you to Robin/);
-  await member.goto("/teams?tab=invitations");
-  await member.getByRole("link", { name: new RegExp(`Robin ${stamp}`) }).first().click();
-  await member.getByRole("button", { name: /^Accept/ }).click();
-  await expect(member).toHaveURL(new RegExp(`${teamPath}$`));
+  // Round-robin event type with both hosts; Rui has the higher priority (TEAM-006).
+  await admin.goto(`${teamPath}/event-types/new?type=round_robin`);
+  await waitForHydration(admin);
+  await admin.getByLabel("Title").fill("Team intro");
+  await admin.getByLabel("Minimum notice", { exact: true }).fill("0");
+  await admin.getByRole("button", { name: "Create event type" }).click();
+  await expect(admin.locator("[data-shell=top-bar]")).toContainText("Team intro");
+  await admin.getByLabel("Olga Host").check();
+  await admin.getByLabel("Rui Robin").check();
+  await pickOption(admin, admin.getByLabel("Priority for Rui Robin"), "highest");
+  await admin.getByRole("button", { name: "Save hosts" }).click();
+  await expect(admin.getByText("Hosts saved.")).toBeVisible();
+  await expectAccessible(admin);
 
-  // Round-robin event type with both hosts; the member has the higher priority (TEAM-006).
-  await owner.goto(`${teamPath}/event-types/new?type=round_robin`);
-  await owner.getByLabel("Title").fill("Team intro");
-  await owner.getByLabel("Minimum notice", { exact: true }).fill("0");
-  await owner.getByRole("button", { name: "Create event type" }).click();
-  await expect(owner.locator("[data-shell=top-bar]")).toContainText("Team intro");
-  await owner.getByLabel("Olga Owner").check();
-  await owner.getByLabel("Rui Robin").check();
-  await pickOption(owner, owner.getByLabel("Priority for Rui Robin"), "highest");
-  await owner.getByRole("button", { name: "Save hosts" }).click();
-  await expect(owner.getByText("Hosts saved.")).toBeVisible();
-  await expectAccessible(owner);
-
-  // Public team page lists it (TEAM-001).
+  // The public team page lists it (TEAM-001).
   const guestContext = await browser.newContext({ timezoneId: "UTC" });
   const guest = await guestContext.newPage();
   await guest.goto(`/team/${teamSlug}`);
@@ -77,7 +78,7 @@ test("round robin assigns each booking to the correct host (flow 7)", async ({ b
   await expect(guest.getByRole("link", { name: /Team intro/ })).toBeVisible();
   await expectAccessible(guest);
 
-  // 1st booking: tie on load → priority → Rui.
+  // 1st booking: tie on load, so priority decides: Rui.
   const firstEmail = await book(guest, `/team/${teamSlug}/team-intro`, "First Guest");
   await expect(guest.getByText("Rui Robin", { exact: true })).toBeVisible();
   await expectAccessible(guest);
@@ -88,11 +89,11 @@ test("round robin assigns each booking to the correct host (flow 7)", async ({ b
   await reschedule.click();
   await expect(guest.getByText(/Rescheduling your booking from/)).toBeVisible();
   await waitForEmail(firstEmail, /^Confirmed: Team intro/);
-  await waitForEmail(memberEmail, /^Confirmed: Team intro/);
+  await waitForEmail(ruiEmail, /^Confirmed: Team intro/);
 
   // 2nd booking of the same earliest slot: Rui is busy then, so Olga gets it.
   await book(guest, `/team/${teamSlug}/team-intro`, "Second Guest");
-  await expect(guest.getByText("Olga Owner", { exact: true })).toBeVisible();
+  await expect(guest.getByText("Olga Host", { exact: true })).toBeVisible();
 
   // After cancelling, "Book again" also points at the team's booking page.
   await guest.getByRole("button", { name: "Cancel booking" }).click();
@@ -100,143 +101,128 @@ test("round robin assigns each booking to the correct host (flow 7)", async ({ b
   await expect(guest.getByRole("heading", { name: "This booking is cancelled" })).toBeVisible();
   await expect(guest.getByRole("link", { name: "Book again" })).toHaveAttribute("href", `/team/${teamSlug}/team-intro`);
 
-  // The assignment reason is on the host's dashboard; the availability view shows both members.
-  await member.goto("/bookings");
-  await expect(member.getByText("First Guest").first()).toBeVisible();
-  // Team bookings carry the team's badge, and the team filter separates them from personal ones.
-  await expect(member.getByText(`Team: Robin ${stamp}`).first()).toBeAttached();
-  await member.locator("[data-shell=view-row]").getByRole("button", { name: /^Filter/ }).click();
-  await pickOption(member, member.getByLabel("Team", { exact: true }), "Personal only");
-  await expect(member).toHaveURL(/team=personal/);
-  await expect(member.getByText("First Guest")).toHaveCount(0);
-  await member.locator("[data-shell=view-row]").getByRole("button", { name: /^Filter/ }).click();
-  await pickOption(member, member.getByLabel("Team", { exact: true }), `Robin ${stamp}`);
-  await expect(member.getByText("First Guest").first()).toBeVisible();
-  await expectAccessible(member);
-  await owner.goto(`${teamPath}/availability`);
-  await expect(owner.getByRole("rowheader", { name: /Rui Robin/ })).toBeVisible();
-  await expect(owner.getByRole("rowheader", { name: /Olga Owner/ })).toBeVisible();
-  await expectAccessible(owner);
+  // The host's Bookings: the team's badge, and the team filter separates team from personal bookings.
+  await rui.goto("/bookings");
+  await expect(rui.getByText("First Guest").first()).toBeVisible();
+  await expect(rui.getByText(`Team: Robin ${stamp}`).first()).toBeAttached();
+  await rui.locator("[data-shell=view-row]").getByRole("button", { name: /^Filter/ }).click();
+  await pickOption(rui, rui.getByLabel("Team", { exact: true }), "Personal only");
+  await expect(rui).toHaveURL(/team=personal/);
+  await expect(rui.getByText("First Guest")).toHaveCount(0);
+  await rui.locator("[data-shell=view-row]").getByRole("button", { name: /^Filter/ }).click();
+  await pickOption(rui, rui.getByLabel("Team", { exact: true }), `Robin ${stamp}`);
+  await expect(rui.getByText("First Guest").first()).toBeVisible();
+  await expectAccessible(rui);
 
   // A new collective event type starts without hosts: both pages warn until hosts are set; "assign
   // all team members" fixes it for everyone, including people who join later.
-  await owner.goto(`${teamPath}/event-types/new?type=collective`);
-  await owner.getByLabel("Title").fill("All hands");
-  await owner.getByRole("button", { name: "Create event type" }).click();
-  await expect(owner.getByRole("heading", { name: "All hands" })).toBeVisible();
-  await expect(owner.getByText(/No hosts yet, so the booking page shows no times/)).toBeVisible();
-  await owner.goto(teamPath);
-  await expect(owner.getByText("No hosts · no times offered")).toBeVisible();
-  await owner.getByRole("link", { name: "All hands" }).click();
-  await owner.getByRole("switch", { name: "Assign all team members" }).click();
-  await expect(owner.getByLabel("Rui Robin")).toBeChecked();
-  await expect(owner.getByLabel("Rui Robin")).toBeDisabled();
-  await owner.getByRole("button", { name: "Save hosts" }).click();
-  await expect(owner.getByText("Hosts saved.")).toBeVisible();
-  await expect(owner.getByText(/No hosts yet/)).toHaveCount(0);
-  await expectAccessible(owner);
-  await owner.goto(teamPath);
-  await expect(owner.getByText("No hosts · no times offered")).toHaveCount(0);
-  await expect(owner.getByText("All team members")).toBeVisible();
+  await admin.goto(`${teamPath}/event-types/new?type=collective`);
+  await waitForHydration(admin);
+  await admin.getByLabel("Title").fill("All hands");
+  await admin.getByRole("button", { name: "Create event type" }).click();
+  await expect(admin.getByText(/No hosts yet, so the booking page shows no times/)).toBeVisible();
+  await admin.goto(teamPath);
+  await expect(admin.getByText("No hosts · no times offered")).toBeVisible();
+  await admin.getByRole("link", { name: "All hands" }).click();
+  await admin.getByRole("switch", { name: "Assign all team members" }).click();
+  await expect(admin.getByLabel("Rui Robin")).toBeChecked();
+  await expect(admin.getByLabel("Rui Robin")).toBeDisabled();
+  await admin.getByRole("button", { name: "Save hosts" }).click();
+  await expect(admin.getByText("Hosts saved.")).toBeVisible();
+  await expect(admin.getByText(/No hosts yet/)).toHaveCount(0);
+  await expectAccessible(admin);
+  await admin.goto(teamPath);
+  await expect(admin.getByText("No hosts · no times offered")).toHaveCount(0);
+  await expect(admin.getByText("All team members")).toBeVisible();
 
-  await Promise.all([guestContext.close(), ownerContext.close(), memberContext.close()]);
+  await Promise.all([guestContext.close(), adminContext.close(), olgaContext.close(), ruiContext.close()]);
 });
 
-test("team page: tabs, members menu, invitations in a sheet, settings saved as they change", async ({ browser }) => {
-  test.setTimeout(120_000);
+test("team page: tabs, Availability from another tab, invitations, Settings saved as they change", async ({ browser }) => {
   const stamp = Date.now().toString(36);
-  const ownerPage = await (await browser.newContext()).newPage();
-  const acceptPage = await (await browser.newContext()).newPage();
-  const declinePage = await (await browser.newContext()).newPage();
-  await signUpVerified(ownerPage, "Tess Tabs", "tabsowner");
-  const acceptEmail = await signUpVerified(acceptPage, "Abel Accept", "tabsaccept");
-  const declineEmail = await signUpVerified(declinePage, "Dina Decline", "tabsdecline");
+  const admin = await (await browser.newContext()).newPage();
+  const invited = await (await browser.newContext()).newPage();
+  await signUpAs(admin, "admin", "Tess Tabs", "tabsadmin");
+  const invitedEmail = await signUpAs(invited, "user", "Abel Accept", "tabsaccept");
+  await admin.setViewportSize({ width: 1440, height: 900 });
 
-  // New team: the sheet closes with Escape, and its footer creates the team.
-  await ownerPage.goto("/teams");
-  await ownerPage.getByRole("link", { name: "New team" }).click();
-  await expect(ownerPage.getByRole("complementary", { name: "New team" })).toBeVisible();
-  await ownerPage.keyboard.press("Escape");
-  await expect(ownerPage.getByRole("complementary", { name: "New team" })).toHaveCount(0);
-  await ownerPage.getByRole("link", { name: "New team" }).click();
-  await ownerPage.getByLabel("Team name").fill(`Tabs ${stamp}`);
-  await ownerPage.getByRole("button", { name: /^Create team/ }).click();
-  await expect(ownerPage).toHaveURL(/\/teams\/[^/?]+$/);
-  const teamPath = new URL(ownerPage.url()).pathname;
-  await expect(ownerPage.getByRole("heading", { level: 1 })).toHaveText(`Tabs ${stamp}`);
-  await expect(ownerPage.getByText("Your role: Owner")).toBeVisible();
-  await expect(ownerPage.getByText("No team event types yet.")).toBeVisible();
+  const teamId = await createTeamAsAdmin(admin, `Tabs ${stamp}`);
+  const teamPath = `/teams/${teamId}`;
+  const bar = admin.locator("[data-shell=top-bar]");
+  await expect(bar.getByRole("heading", { level: 1 })).toHaveText(`Tabs ${stamp}`);
+  await expect(admin.getByText("No team event types yet.")).toBeVisible();
+  // Eight tabs; the ones that do not fit fold into "+N More" (rule 13).
+  const tabs = admin.getByRole("navigation", { name: `Tabs ${stamp}` });
+  await expect(tabs.getByRole("link", { name: /^Event types/ })).toHaveAttribute("aria-current", "page");
 
-  // Invite two people from the Members tab's sheet.
-  await ownerPage.getByRole("link", { name: "Members" }).click();
-  for (const email of [acceptEmail, declineEmail]) {
-    await ownerPage.getByRole("link", { name: "Invite" }).click();
-    await ownerPage.getByLabel("Email", { exact: true }).fill(email);
-    await ownerPage.getByRole("button", { name: /^Send invite/ }).click();
-    await expect(ownerPage.getByText(`Invitation sent to ${email}.`)).toBeVisible();
-    await ownerPage.keyboard.press("Escape");
-  }
-  await expect(ownerPage.getByText("Pending invitations")).toBeVisible();
+  // The admin adds themselves from the quiet line, and is then a team member like anyone else.
+  await expect(admin.getByText("You are not in this team.")).toBeVisible();
+  await admin.getByRole("button", { name: "Add me" }).click();
+  await expect(admin.getByText("You are not in this team.")).toHaveCount(0);
 
-  // One person declines from the invitation's sheet (its ⋮), the other accepts.
-  await declinePage.goto("/teams?tab=invitations");
-  await declinePage.getByRole("link", { name: new RegExp(`Tabs ${stamp}`) }).first().click();
-  await expect(declinePage.getByRole("complementary", { name: "Invitation" })).toBeVisible();
-  await declinePage.getByRole("button", { name: "More actions for Invitation", exact: true }).click();
-  await declinePage.getByRole("menuitem", { name: "Decline" }).click();
-  await expect(declinePage.getByText("No invitations waiting.")).toBeVisible();
-  await acceptPage.goto("/teams?tab=invitations");
-  await acceptPage.getByRole("link", { name: new RegExp(`Tabs ${stamp}`) }).first().click();
-  await acceptPage.getByRole("button", { name: /^Accept/ }).click();
-  await expect(acceptPage).toHaveURL(new RegExp(`${teamPath}$`));
+  // Availability is loaded on request: opening it from another tab shows the members' grid.
+  await admin.goto(`${teamPath}?tab=members`);
+  await tabs.getByRole("link", { name: /^Availability/ }).click();
+  await expect(admin).toHaveURL(/tab=availability/);
+  await expect(admin.getByRole("rowheader", { name: /Tess Tabs/ })).toBeVisible();
+  await expectAccessible(admin);
 
-  // A member sees no admin tabs; the owner makes them an admin from the row's ⋮.
-  await expect(acceptPage.getByRole("link", { name: /^Workflows/ })).toHaveCount(0);
-  await expect(acceptPage.getByText("Your role: Member")).toBeVisible();
-  await ownerPage.goto(`${teamPath}?tab=members`);
-  const row = ownerPage.getByRole("listitem").filter({ hasText: "Abel Accept" });
+  // Invite by email from the Members tab's sheet; the person answers on their Home.
+  await admin.goto(`${teamPath}?tab=members`);
+  await bar.getByRole("link", { name: /^Invite/ }).click();
+  const sheet = admin.locator("[data-shell=sheet]");
+  await waitForHydration(admin);
+  await sheet.getByLabel("Email address").fill(invitedEmail);
+  await sheet.getByRole("button", { name: /^Send invite/ }).click();
+  await expect(sheet.getByText(`Invitation sent to ${invitedEmail}.`)).toBeVisible();
+  await waitForEmail(invitedEmail, /invited you to Tabs/);
+  await admin.goto(`${teamPath}?tab=members`);
+  await expect(admin.getByRole("table", { name: "Pending invitations" })).toContainText(invitedEmail);
+  await invited.goto("/dashboard");
+  await invited.getByRole("button", { name: `Accept the invitation to Tabs ${stamp}` }).click();
+  await expect(invited.getByText(`You joined Tabs ${stamp}.`)).toBeVisible();
+  // A team member who does not manage the team does not get its page.
+  expect((await invited.goto(teamPath))?.status()).toBe(404);
+
+  // The admin makes them a manager from the row's ⋮, then removes them, which asks first.
+  await admin.goto(`${teamPath}?tab=members`);
+  const row = admin.getByRole("table", { name: "Team members" }).getByRole("row").filter({ hasText: invitedEmail });
   await row.getByRole("button", { name: "More actions for Abel Accept" }).click();
-  await ownerPage.getByRole("menuitem", { name: "Make admin" }).click();
-  await expect(row.getByText("Admin", { exact: true })).toBeVisible();
-  await expect(row.getByText(/\d+ this week/)).toBeVisible();
-  await expectAccessible(ownerPage);
+  await admin.getByRole("menuitem", { name: "Make manager" }).click();
+  await expect(row).toContainText("Manager");
+  await expect((await invited.goto(teamPath))?.status()).toBe(200);
+  await row.getByRole("button", { name: "More actions for Abel Accept" }).click();
+  await admin.getByRole("menuitem", { name: "Remove" }).click();
+  await admin.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await expect(row).toHaveCount(0);
 
-  // Settings (rule 13): one centred column, no Save button; each field saves by itself.
-  await ownerPage.getByRole("link", { name: /^Settings/ }).click();
-  await expect(ownerPage).toHaveURL(/\?tab=settings$/);
-  await waitForHydration(ownerPage);
-  await expect(ownerPage.getByRole("button", { name: /^Save/ })).toHaveCount(0);
-  await expectAccessible(ownerPage);
+  // Settings (rule 13): one column, no Save button; each field saves by itself.
+  await admin.goto(`${teamPath}?tab=settings`);
+  await waitForHydration(admin);
+  await expect(admin.getByRole("button", { name: /^Save/ })).toHaveCount(0);
+  await expect(admin.getByRole("link", { name: "Webhooks for this team" })).toHaveAttribute(
+    "href",
+    `/admin/integrations?tab=webhooks&scope=team:${teamId}`,
+  );
+  await expectAccessible(admin);
   // A refused value stays in its field with the reason under it, and holds back nothing else.
-  const color = ownerPage.getByLabel("Brand color", { exact: true });
+  const color = admin.getByLabel("Brand color", { exact: true });
   await color.fill("blue");
-  await expect(ownerPage.getByText("Use a hex color like #2563eb")).toBeVisible();
+  await expect(admin.getByText("Use a hex color like #2563eb")).toBeVisible();
   await expect(color).toHaveAttribute("aria-invalid", "true");
-  await ownerPage.getByLabel("Team name").fill(`Tabs ${stamp} renamed`);
-  await expect(ownerPage.locator("main form > [role=status]")).toHaveText("Not saved.");
+  await admin.getByLabel("Team name").fill(`Tabs ${stamp} renamed`);
+  await expect(admin.locator("main form > [role=status]").first()).toHaveText("Not saved.");
   await color.fill("#2563eb");
-  await expectSaved(ownerPage);
-  await ownerPage.reload();
-  await expect(ownerPage.getByRole("heading", { level: 1 })).toHaveText(`Tabs ${stamp} renamed`);
-  await expect(ownerPage.getByLabel("Brand color", { exact: true })).toHaveValue("#2563eb");
+  await expect(admin.locator("main form[data-saving]")).toHaveCount(0);
+  await expect(admin.locator("main form > [role=status]").first()).toHaveText("Saved.");
+  await admin.reload();
+  await expect(bar.getByRole("heading", { level: 1 })).toHaveText(`Tabs ${stamp} renamed`);
+  await expect(admin.getByLabel("Brand color", { exact: true })).toHaveValue("#2563eb");
   // Delete team is the Danger zone, behind a confirm.
-  await expect(ownerPage.getByRole("heading", { name: "Danger zone" })).toBeVisible();
-  await ownerPage.getByRole("button", { name: "Delete team" }).click();
-  await expect(ownerPage.getByRole("alertdialog")).toBeVisible();
-  await ownerPage.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
-  await expect(ownerPage.getByRole("alertdialog")).toHaveCount(0);
-  await expect(ownerPage).toHaveURL(/\?tab=settings$/);
-
-  // The last owner can't leave: the refusal shows on the page, not inside the closed menu.
-  await ownerPage.getByRole("button", { name: "More actions", exact: true }).click();
-  await ownerPage.getByRole("menuitem", { name: "Leave team" }).click();
-  await ownerPage.getByRole("alertdialog").getByRole("button", { name: "Leave team" }).click();
-  await expect(ownerPage.getByRole("alert").filter({ hasText: /at least one owner/ })).toBeVisible();
-
-  // Removing a member asks first.
-  await ownerPage.goto(`${teamPath}?tab=members`);
-  await row.getByRole("button", { name: "More actions for Abel Accept" }).click();
-  await ownerPage.getByRole("menuitem", { name: "Remove from team" }).click();
-  await ownerPage.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
-  await expect(ownerPage.getByRole("listitem").filter({ hasText: "Abel Accept" })).toHaveCount(0);
+  await expect(admin.getByRole("heading", { name: "Danger zone" })).toBeVisible();
+  await admin.getByRole("button", { name: "Delete team" }).click();
+  await expect(admin.getByRole("alertdialog")).toBeVisible();
+  await admin.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(admin.getByRole("alertdialog")).toHaveCount(0);
+  await expect(admin).toHaveURL(/\?tab=settings$/);
 });

@@ -1,14 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { configureProfile, createEventType, pickOption, queryValue, signUpVerified, waitForHydration } from "./helpers";
+import { configureProfile, createEventType, pickOption, queryValue, signUpAs, signUpVerified, waitForHydration } from "./helpers";
 import { de, expectNoEnglish, makeGerman } from "./i18n";
 
 test.describe.configure({ timeout: 150_000 });
 
 const URL_ONE = "https://1.1.1.1/hooks/librecal";
 
-test("a German host sees routing forms, webhooks and workflows in German", async ({ page }) => {
+test("a German admin sees routing forms, webhooks and workflows in German", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const email = await signUpVerified(page, "Gerda Gastgeber", "i18nauto");
+  const email = await signUpAs(page, "admin", "Gerda Gastgeber", "i18nauto");
   const username = `aut${Date.now().toString(36)}`;
   await configureProfile(page, username, "Europe/Berlin");
   // Made in English: the data (names, titles, the address) stays as the host wrote it.
@@ -27,21 +27,25 @@ test("a German host sees routing forms, webhooks and workflows in German", async
   await expect(page).toHaveURL(/\/routing-forms\/(?!new$)[^/]+$/);
   const formId = new URL(page.url()).pathname.split("/").at(-1)!;
 
-  await page.goto("/settings/webhooks?webhook=new");
-  await page.locator("[data-shell=sheet]").getByLabel("Endpoint URL").fill(URL_ONE);
-  await page.locator("[data-shell=sheet]").getByRole("button", { name: /^Save/ }).click();
-  await expect(page.locator("[data-shell=sheet]").getByLabel("Signing secret")).toContainText("whsec_", { timeout: 15_000 });
+  // A webhook for every booking on the server, made in Administration > Integrations.
+  await page.goto("/admin/integrations/webhooks/new");
+  await waitForHydration(page);
+  await page.getByLabel("Endpoint URL").fill(URL_ONE);
+  await pickOption(page, page.getByLabel("Covers"), "Every booking on this server");
+  await page.locator("[data-shell=top-bar]").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByLabel("Signing secret")).toHaveValue(/^whsec_/, { timeout: 15_000 });
+  await page.locator("[data-shell=top-bar]").getByRole("link", { name: "Done" }).click();
+  await expect(page).toHaveURL(/\/admin\/integrations\/webhooks\/(?!new$)[^/]+$/);
+  const hookPath = new URL(page.url()).pathname;
   // A test ping puts one row in the delivery log, so the German log renders a row, not just its empty state.
-  await page.goto("/settings/webhooks");
-  await page.locator('[data-shell="main"]').getByRole("link", { name: /1\.1\.1\.1\/hooks\/librecal/ }).click();
-  await page.locator("[data-shell=sheet-foot]").getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("menuitem", { name: "Send test" }).click();
-  const pings = 'select count(*)::text from webhook_delivery d join webhook w on w.id = d.webhook_id join "user" u on u.id = w.owner_user_id where u.email = $1 and d.trigger = $2';
-  await expect.poll(() => queryValue<string>(pings, [email, "PING"]), { timeout: 15_000 }).toBe("1");
+  await waitForHydration(page);
+  await page.getByRole("button", { name: "Send test" }).click();
+  const pings = "select count(*)::text from webhook_delivery where webhook_id = $1 and trigger = $2";
+  await expect.poll(() => queryValue<string>(pings, [hookPath.split("/").at(-1)!, "PING"]), { timeout: 15_000 }).toBe("1");
 
   await makeGerman(email);
   const fixtures = ["Anfragen", "Firma", "firma", "Wir melden uns.", "Erstgespräch", "erstgespraech", "Gerda Gastgeber", email, username, "localhost", "1.1.1.1/hooks/librecal", URL_ONE, "24-hour reminder", "whsec_"];
-  const namespaces = ["routingForms", "automation", "shell", "ui", "common"] as const;
+  const namespaces = ["routingForms", "automation", "integrations", "shell", "ui", "common"] as const;
   const main = page.locator('[data-shell="main"]');
   const bar = page.locator('[data-shell="top-bar"]');
 
@@ -66,7 +70,7 @@ test("a German host sees routing forms, webhooks and workflows in German", async
 
   await page.goto(`/routing-forms/${formId}?tab=rules`);
   await waitForHydration(page);
-  await expect(main.getByText(de("routingForms", "rules.heading"), { exact: true })).toBeVisible();
+  await expect(main.getByRole("heading", { name: de("routingForms", "rules.heading"), exact: true })).toBeVisible();
   await expect(main.getByRole("button", { name: de("routingForms", "rules.add") })).toBeVisible();
   await main.getByRole("button", { name: de("routingForms", "rules.add") }).click();
   await expect(main.getByRole("combobox", { name: de("routingForms", "rules.when") })).toContainText(de("routingForms", "rules.matchAll"));
@@ -82,31 +86,24 @@ test("a German host sees routing forms, webhooks and workflows in German", async
   await expect(main.getByText(de("routingForms", "share.headlessHint"))).toBeVisible();
   await expectNoEnglish(page, [...namespaces], fixtures);
 
-  // The webhook list, its sheet and the deliveries tab.
-  await page.goto("/settings/webhooks");
-  await expect(page).toHaveTitle(new RegExp(de("automation", "webhooks.title")));
-  await expect(bar.getByRole("heading", { name: de("automation", "webhooks.title"), level: 1 })).toBeVisible();
-  await expect(bar.getByRole("link", { name: de("automation", "webhooks.newWebhook") })).toBeVisible();
-  await expect(main.getByRole("link", { name: /1\.1\.1\.1\/hooks\/librecal/ })).toBeVisible();
-  await expect(main.getByText("Erstellt, Abgesagt, Verschoben")).toBeVisible();
+  // Administration > Integrations: the webhook list, then the webhook's page and its delivery log.
+  await page.goto("/admin/integrations");
+  await expect(bar.getByRole("heading", { name: de("integrations", "title"), level: 1 })).toBeVisible();
+  await expect(main.getByText(de("integrations", "webhooks.description"))).toBeVisible();
+  await expect(main.locator(`a[href="${hookPath}"]`)).toHaveAccessibleName(de("integrations", "webhooks.open").replace("{url}", "1.1.1.1/hooks/librecal"));
+  await expect(main.getByText(de("integrations", "webhooks.scope.organization"), { exact: true }).first()).toBeVisible();
+  await expect(main.getByRole("link", { name: de("integrations", "webhooks.create") })).toBeVisible();
   await expectNoEnglish(page, [...namespaces], fixtures);
 
-  await main.getByRole("link", { name: /1\.1\.1\.1\/hooks\/librecal/ }).click();
-  const sheet = page.locator('[data-shell="sheet"]');
-  await expect(sheet.getByLabel(de("automation", "webhooks.sheet.endpointUrl"))).toHaveValue(URL_ONE);
-  await expect(sheet.getByRole("checkbox", { name: de("automation", "webhooks.triggers.BOOKING_REQUESTED"), exact: true })).toBeVisible();
-  await expect(sheet.getByText(de("automation", "webhooks.sheet.signingSecret"), { exact: true })).toBeVisible();
-  await expect(sheet.locator("[data-shell=sheet-foot]").getByRole("button", { name: de("automation", "webhooks.sheet.save") })).toBeVisible();
-  await expectNoEnglish(page, [...namespaces], fixtures);
-  await sheet.locator("[data-shell=sheet-foot]").getByRole("button", { name: de("automation", "webhooks.sheet.moreActions") }).click();
-  await expect(page.getByRole("menuitem", { name: de("automation", "webhooks.sheet.sendTest") })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: de("automation", "webhooks.sheet.rollItem") })).toBeVisible();
-  await page.keyboard.press("Escape");
-
-  await page.goto("/settings/webhooks?tab=deliveries");
-  await expect(page.locator('[data-shell="view-row"]').getByRole("link", { name: new RegExp(`^${de("automation", "webhooks.tabDeliveries")}`) })).toBeVisible();
+  await page.goto(hookPath);
+  await expect(page.getByLabel(de("integrations", "webhook.endpointLabel"))).toHaveValue(URL_ONE);
+  await expect(page.getByLabel(de("integrations", "webhook.eventLabel").replace("{number}", "1"))).toHaveText(de("automation", "webhooks.triggerShort.BOOKING_CREATED"));
+  await expect(page.getByRole("button", { name: de("integrations", "webhook.roll") })).toBeVisible();
+  await expect(page.getByRole("button", { name: de("integrations", "webhook.sendTest") })).toBeVisible();
+  await expect(bar.getByRole("button", { name: de("integrations", "webhook.save") })).toBeVisible();
   await expect(main.getByText(de("automation", "webhooks.log.testEvent"), { exact: true })).toBeVisible();
   await expectNoEnglish(page, [...namespaces], fixtures);
+  const sheet = page.locator('[data-shell="sheet"]');
 
   // The workflow panel and its sheet (an event type brings the 24-hour reminder).
   const eventTypeId = await queryValue<string>('select e.id from event_type e join "user" u on u.id = e.owner_user_id where u.email = $1 and e.title = $2', [email, "Erstgespräch"]);
@@ -131,6 +128,5 @@ test("?lang=en shows the automation pages in English for a German account", asyn
   await makeGerman(email);
   await page.goto("/routing-forms?lang=en");
   await expect(page.getByRole("heading", { name: "Routing forms", level: 1 })).toBeVisible();
-  await page.goto("/settings/webhooks?lang=en");
-  await expect(page.getByRole("heading", { name: "Webhooks", level: 1 })).toBeVisible();
+  expect((await page.goto("/settings/webhooks?lang=en"))?.status()).toBe(404);
 });
