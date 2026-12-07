@@ -78,7 +78,7 @@ test("a German host sees the bookings tabs, the filters and a booking's sheet in
   await page.goto("/bookings?tab=past&from=2026-09-29&to=2026-10-12");
   const chips = page.locator('[data-shell="view-chips"]');
   await expect(chips.locator('[data-shell="view-chip"]')).toHaveText([`${de("bookings", "filters.date")}: 29. Sept. bis 12. Okt. 2026`]);
-  await expect(chips.getByRole("link", { name: de("ui", "viewRow.reset") })).toHaveAttribute("href", "/bookings?tab=past");
+  await expect(chips.getByRole("link", { name: de("ui", "viewRow.reset"), exact: true })).toHaveAttribute("href", "/bookings?tab=past");
   await expect(page.getByText(de("bookings", "page.emptyFiltered.past"))).toBeVisible();
   await expectNoEnglish(page, ["bookings", "shell", "ui", "common"], fixtures);
 });
