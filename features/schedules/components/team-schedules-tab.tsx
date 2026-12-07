@@ -3,14 +3,21 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ConfigCell, ConfigTable, ConfigTableRow } from "@/components/config-list";
-import { ConfigSection } from "@/components/config-page";
+import { ConfigSection, type Crumb } from "@/components/config-page";
 import { BarLabel } from "@/components/page-header";
 import { SheetAction } from "@/components/shell/sheet-shortcut";
 import { ShellSheet } from "@/components/shell/shell-sheet";
 import { Button } from "@/components/ui/button";
 import { hoursSummary, workingDaysLabel } from "@/features/dashboard/overview";
 import { listTimeZones } from "@/features/settings/schemas";
-import { type TeamPanel, type TeamTabContext, teamTabHref } from "@/features/teams/components/team-tabs";
+import {
+  type TeamPanel,
+  type TeamTabContext,
+  type TeamTabId,
+  type TeamViewer,
+  teamCrumbs,
+  teamTabHref,
+} from "@/features/teams/components/team-tabs";
 import { getTeamScheduleView } from "../server/service";
 import { createTeamScheduleAction } from "../server/team-actions";
 import { listTeamSchedules } from "../server/team-schedules";
@@ -27,6 +34,27 @@ export const teamScheduleHref = (teamId: string, id: string) => `/teams/${teamId
 
 /** The tab with its New schedule sheet open. */
 export const newTeamScheduleHref = (teamId: string) => `${teamTabHref(teamId, "schedules")}&schedule=new`;
+
+/**
+ * The top bar of a page under a team's page (a team schedule, a team event type), as PageHeader
+ * takes it: the viewer's way to the team (Administration / Teams for an admin, Teams for a
+ * manager), the team linking back to the tab the item lives on, then the item when given. The
+ * first level names the place (the title); the icon is the Teams item's, the panel item picked.
+ */
+export async function teamEditorPlace(
+  viewer: TeamViewer,
+  team: { id: string; name: string },
+  tab: TeamTabId,
+  item?: string,
+): Promise<{ icon: "teams"; title: string; crumbs: Crumb[] }> {
+  const t = await getTranslations("teams.page");
+  const [first, ...rest]: Crumb[] = [
+    ...teamCrumbs(viewer).map((c) => ({ label: t(`crumbs.${c.key}`), href: c.href })),
+    { label: team.name, href: teamTabHref(team.id, tab) },
+    ...(item === undefined ? [] : [{ label: item }]),
+  ];
+  return { icon: "teams", title: first!.label, crumbs: rest };
+}
 
 export type TeamScheduleRow = { id: string; name: string; timeZone: string; hours: string };
 

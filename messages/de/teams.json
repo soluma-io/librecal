@@ -32,10 +32,6 @@
       "managerMark": "Manager",
       "empty": "Keine Mitglieder"
     },
-    "schedules": {
-      "aria": "Team-Zeitpläne",
-      "empty": "Keine Team-Zeitpläne"
-    },
     "forms": {
       "aria": "Routing-Formulare des Teams",
       "empty": "Keine Routing-Formulare",

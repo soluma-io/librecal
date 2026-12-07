@@ -6,11 +6,13 @@ import deAvailability from "@/messages/de/availability.json";
 import deCommon from "@/messages/de/common.json";
 import deShell from "@/messages/de/shell.json";
 import deTeamSchedules from "@/messages/de/team-schedules.json";
+import deTeams from "@/messages/de/teams.json";
 import deUi from "@/messages/de/ui.json";
 import enAvailability from "@/messages/en/availability.json";
 import enCommon from "@/messages/en/common.json";
 import enShell from "@/messages/en/shell.json";
 import enTeamSchedules from "@/messages/en/team-schedules.json";
+import enTeams from "@/messages/en/teams.json";
 import enUi from "@/messages/en/ui.json";
 import type { Database } from "@/db/client";
 import { TeamError, type TeamActor } from "@/features/teams/server/access";
@@ -18,8 +20,8 @@ import type { TeamTabContext } from "@/features/teams/components/team-tabs";
 import type { ScheduleView } from "../server/service";
 
 const MESSAGES = {
-  en: { teamSchedules: enTeamSchedules, availability: enAvailability, common: enCommon, shell: enShell, ui: enUi },
-  de: { teamSchedules: deTeamSchedules, availability: deAvailability, common: deCommon, shell: deShell, ui: deUi },
+  en: { teams: enTeams, teamSchedules: enTeamSchedules, availability: enAvailability, common: enCommon, shell: enShell, ui: enUi },
+  de: { teams: deTeams, teamSchedules: deTeamSchedules, availability: deAvailability, common: deCommon, shell: deShell, ui: deUi },
 };
 
 const { state, list, view, created } = vi.hoisted(() => ({
@@ -65,7 +67,7 @@ vi.mock("../server/team-schedules", () => ({ listTeamSchedules: list }));
 vi.mock("../server/service", () => ({ getTeamScheduleView: view }));
 vi.mock("../server/team-actions", () => ({ createTeamScheduleAction: created }));
 
-const { teamSchedulesTab, TeamSchedulesList } = await import("./team-schedules-tab");
+const { teamEditorPlace, teamSchedulesTab, TeamSchedulesList } = await import("./team-schedules-tab");
 const { ScheduleEditor } = await import("./schedule-editor");
 
 const WEEKDAYS = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start: "09:00", end: "17:00" }));
@@ -221,5 +223,32 @@ describe("the schedule editor", () => {
     expect(html).toContain('href="/availability?sheet=new"');
     expect(html).toContain("Set as default");
     expect(html).toContain("switch to your default schedule");
+  });
+});
+
+describe("the path of a page under a team's page", () => {
+  const team = { id: "t1", name: "Support" };
+
+  it("reads Administration / Teams / <team> / <item> for an admin, the team leading back to the item's tab", async () => {
+    expect(await teamEditorPlace({ admin: true, manager: false, inTeam: false }, team, "event-types", "30 min")).toEqual({
+      icon: "teams",
+      title: "Administration",
+      crumbs: [{ label: "Teams", href: "/admin/teams" }, { label: "Support", href: "/teams/t1" }, { label: "30 min" }],
+    });
+  });
+
+  it("reads Teams / <team> for a manager, the item left to the editor", async () => {
+    expect(await teamEditorPlace({ admin: false, manager: true, inTeam: true }, team, "schedules")).toEqual({
+      icon: "teams",
+      title: "Teams",
+      crumbs: [{ label: "Support", href: "/teams/t1?tab=schedules" }],
+    });
+  });
+
+  it("reads in German", async () => {
+    state.locale = "de";
+    const place = await teamEditorPlace({ admin: true, manager: true, inTeam: true }, team, "schedules");
+    expect(place.title).toBe("Verwaltung");
+    expect(place.crumbs[0]).toEqual({ label: "Teams", href: "/admin/teams" });
   });
 });

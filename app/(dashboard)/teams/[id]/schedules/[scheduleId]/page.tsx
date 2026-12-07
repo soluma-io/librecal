@@ -3,11 +3,10 @@ import { getTranslations } from "next-intl/server";
 import { ShellView } from "@/components/shell/shell-view";
 import { getDb } from "@/db/client";
 import { ScheduleEditor } from "@/features/schedules/components/schedule-editor";
-import { newTeamScheduleHref } from "@/features/schedules/components/team-schedules-tab";
+import { newTeamScheduleHref, teamEditorPlace } from "@/features/schedules/components/team-schedules-tab";
 import { deleteTeamScheduleAction, saveTeamScheduleAction } from "@/features/schedules/server/team-actions";
 import { getTeamSchedule } from "@/features/schedules/server/team-schedules";
 import { listTimeZones } from "@/features/settings/schemas";
-import { teamCrumbs, teamTabHref } from "@/features/teams/components/team-tabs";
 import { sessionActor } from "@/features/teams/server/actor";
 import { listTeamEventTypes } from "@/features/teams/server/event-types";
 import { orNotFound } from "@/features/teams/server/load";
@@ -31,16 +30,13 @@ export default async function TeamSchedulePage({ params }: PageProps<"/teams/[id
   const db = getDb();
   const actor = sessionActor(user);
   const { team, viewer } = await orNotFound(loadTeamPage(db, actor, id));
-  const [t, tPage, schedule, eventTypes] = await Promise.all([
+  const [t, place, schedule, eventTypes] = await Promise.all([
     getTranslations("teamSchedules"),
-    getTranslations("teams.page"),
+    // The schedule's name follows the path in the editor, which keeps it as saved.
+    teamEditorPlace(viewer, team, "schedules"),
     orNotFound(getTeamSchedule(db, actor, id, scheduleId)),
     orNotFound(listTeamEventTypes(db, actor, id)),
   ]);
-  const [first, ...path] = [
-    ...teamCrumbs(viewer).map((c) => ({ label: tPage(`crumbs.${c.key}`), href: c.href })),
-    { label: team.name, href: teamTabHref(id, "schedules") },
-  ];
   const { name, timeZone, rules, overrides } = schedule;
 
   return (
@@ -55,7 +51,7 @@ export default async function TeamSchedulePage({ params }: PageProps<"/teams/[id
         eventTypeCount={eventTypes.filter((et) => et.scheduleId === schedule.id).length}
         action={saveTeamScheduleAction.bind(null, id, schedule.id)}
         remove={deleteTeamScheduleAction.bind(null, id, schedule.id)}
-        team={{ icon: "teams", title: first!.label, crumbs: path, newHref: newTeamScheduleHref(id), deleteBody: t("editor.deleteBody") }}
+        team={{ ...place, newHref: newTeamScheduleHref(id), deleteBody: t("editor.deleteBody") }}
       />
     </ShellView>
   );
