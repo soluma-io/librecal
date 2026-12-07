@@ -19,6 +19,7 @@ import { createBookingEndedHandler } from "./booking-ended";
 import { createBookingStartedHandler } from "./booking-started";
 import { createFormNoBookingHandler } from "./form-no-booking";
 import { createBookingProcessHandler } from "./booking-process";
+import { createDelegationProvisionHandler } from "./delegation-provision";
 import { createEmailSendHandler } from "./email-send";
 import { createMaintenanceHandler } from "./maintenance";
 import { createSmsSendHandler } from "./sms-send";
@@ -94,6 +95,16 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
     QUEUES.webhookDeliver.name,
     { batchSize: 1, includeMetadata: true, localConcurrency: 4, ...polling },
     createWebhookDeliverHandler({ db: deps.db, cipher: deps.cipher, allowPrivate: deps.env.WEBHOOK_ALLOW_PRIVATE }),
+  );
+  await boss.work(
+    QUEUES.delegationProvision.name,
+    { batchSize: 1, localConcurrency: 2, ...polling },
+    createDelegationProvisionHandler({
+      integrations,
+      enqueuePerson: async (userId) => {
+        await enqueueWith(boss, "delegationProvision", { userId });
+      },
+    }),
   );
   await boss.work(QUEUES.maintenance.name, createMaintenanceHandler({ db: deps.db }));
   for (const { queue, cron } of SCHEDULES) await boss.schedule(queue, cron);

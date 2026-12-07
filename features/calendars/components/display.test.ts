@@ -23,6 +23,7 @@ const conn = (over: Partial<ConnectionView> = {}): ConnectionView => ({
   providerName: "CalDAV (iCloud, Fastmail, Nextcloud…)",
   label: "erin@caldav.icloud.com · 1a2b3c4d",
   viaSignIn: false,
+  delegated: false,
   invalid: false,
   lastError: null,
   calendars: [],
