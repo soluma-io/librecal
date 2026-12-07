@@ -129,6 +129,8 @@ export const webhook = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     eventTypeId: text("event_type_id").references(() => eventType.id, { onDelete: "cascade" }),
     teamId: text("team_id").references(() => team.id, { onDelete: "cascade" }),
+    /** Covers every booking on the server; made and managed by admins. */
+    instanceWide: boolean("instance_wide").notNull().default(false),
     url: text("url").notNull(),
     /** HMAC secret, AES-256-GCM encrypted with the row id as AAD (API-002). */
     encryptedSecret: text("encrypted_secret").notNull(),
@@ -143,7 +145,10 @@ export const webhook = pgTable(
   (t) => [
     index("webhook_owner_idx").on(t.ownerUserId),
     index("webhook_team_idx").on(t.teamId),
-    check("webhook_team_or_event_type", sql`${t.teamId} IS NULL OR ${t.eventTypeId} IS NULL`),
+    check(
+      "webhook_one_scope",
+      sql`(${t.instanceWide}::int + (${t.teamId} IS NOT NULL)::int + (${t.eventTypeId} IS NOT NULL)::int) <= 1`,
+    ),
     check("webhook_payload_template_length", sql`${t.payloadTemplate} IS NULL OR length(${t.payloadTemplate}) <= 10000`),
   ],
 );

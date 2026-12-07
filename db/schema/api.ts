@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, jsonb, pgEnum, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { check, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
 /**
@@ -31,6 +31,56 @@ export const apiKey = pgTable(
 );
 
 export const apiConnectStatus = pgEnum("api_connect_status", ["pending", "approved", "denied"]);
+
+/**
+ * An app an admin installed: it acts for people through the API with its scopes, never with
+ * admin rights. Only the SHA-256 of its secret is stored; the secret is shown once.
+ */
+export const app = pgTable("app", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  /** SHA-256 of the secret in `lc_app_<id>_<secret>`. */
+  secretHash: text("secret_hash").notNull(),
+  scopes: text("scopes").array().notNull(),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  rotatedAt: timestamp("rotated_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+});
+
+/** When an app last acted for a person; written at most once a minute. */
+export const appUsage = pgTable(
+  "app_usage",
+  {
+    appId: text("app_id")
+      .notNull()
+      .references(() => app.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.appId, t.userId] })],
+);
+
+/** One row per write an app made for a person; pruned after 90 days. */
+export const appRequest = pgTable(
+  "app_request",
+  {
+    id: text("id").primaryKey(),
+    appId: text("app_id")
+      .notNull()
+      .references(() => app.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    method: text("method").notNull(),
+    path: text("path").notNull(),
+    status: integer("status").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("app_request_app_at_idx").on(t.appId, t.at)],
+);
 
 /**
  * One "connect an app" request (API-013), like Nextcloud's Login Flow v2: the app gets a poll
@@ -91,6 +141,8 @@ export const apiIdempotency = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    /** The app that sent the request, when it came through one; part of the unique key. */
+    appId: text("app_id").references(() => app.id, { onDelete: "cascade" }),
     key: text("key").notNull(),
     /** Method and concrete path, e.g. `POST /api/v1/bookings/<uid>/reschedule`. */
     route: text("route").notNull(),
@@ -102,7 +154,7 @@ export const apiIdempotency = pgTable(
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   },
   (t) => [
-    uniqueIndex("api_idempotency_key_idx").on(t.userId, t.route, t.key),
+    uniqueIndex("api_idempotency_key_idx").on(t.userId, sql`coalesce(${t.appId}, '')`, t.route, t.key),
     index("api_idempotency_expires_idx").on(t.expiresAt),
     check("api_idempotency_key_length", sql`length(${t.key}) BETWEEN 1 AND 255`),
   ],

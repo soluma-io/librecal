@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { attendee, booking, bookingReference, webhookDelivery } from "@/db/schema";
-import { answerConnect, pollConnect, startConnect } from "@/features/api/server/connect";
 import { addGuests, changeLocation, type EditHook } from "@/features/bookings/server/edit";
 import { cancelByHost, createBooking } from "@/features/bookings/server/service";
 import { resolveBookingTarget } from "@/features/bookings/server/targets";
@@ -17,7 +16,7 @@ import { parseEnv } from "@/lib/env";
 import { getProvider } from "@/lib/integrations/registry";
 import { createFakeGoogle } from "./fakes/providers";
 import { testDatabase } from "./helpers";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { apiAuth, type ApiAuth, booker, form, MON, NOW, world } from "./team-fixtures";
 
 /** Changing the location of, and adding guests to, an existing booking (BKG-016). */
 
@@ -218,16 +217,9 @@ describe("adding guests (BKG-016)", () => {
 });
 
 describe("the REST API (BKG-016)", () => {
-  async function keyFor(userId: string, scopes: string[] = ["bookings:create"]) {
-    const flow = await startConnect(db, { appName: "Test app", scopes, now: NOW });
-    expect(await answerConnect(db, { loginToken: flow.loginToken, userId, allow: true, now: NOW })).toBe(true);
-    const polled = await pollConnect(db, { pollToken: flow.pollToken, now: NOW });
-    if (polled.state !== "approved") throw new Error(polled.state);
-    return polled.key;
-  }
-  const send = (handler: typeof patchLocation | typeof postGuests, method: string, key: string, uid: string, body: unknown) =>
+  const send = (handler: typeof patchLocation | typeof postGuests, method: string, key: ApiAuth, uid: string, body: unknown) =>
     handler(
-      new Request(`https://cal.test/api/v1/bookings/${uid}`, { method, headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify(body) }),
+      new Request(`https://cal.test/api/v1/bookings/${uid}`, { method, headers: { ...key, "content-type": "application/json" }, body: JSON.stringify(body) }),
       { params: Promise.resolve({ uid }) } as never,
     );
 
@@ -238,7 +230,7 @@ describe("the REST API (BKG-016)", () => {
   afterEach(() => vi.useRealTimers());
 
   it("answers 200 with the new location and guests, and queues the update jobs", async () => {
-    const key = await keyFor("ada");
+    const key = await apiAuth(db, "ada", ["bookings:create"]);
     const loc = await send(patchLocation, "PATCH", key, adas.uid, { kind: "link", value: "https://meet.example.com/api" });
     expect(loc.status).toBe(200);
     expect((await loc.json()).data.location).toMatchObject({ kind: "link", value: "https://meet.example.com/api" });
@@ -250,17 +242,17 @@ describe("the REST API (BKG-016)", () => {
   });
 
   it("lets a team admin edit a teammate's booking and answers with it", async () => {
-    const res = await send(patchLocation, "PATCH", await keyFor("bob"), teamCy.uid, { kind: "in_person", value: "Team HQ" });
+    const res = await send(patchLocation, "PATCH", await apiAuth(db, "bob", ["bookings:create"]), teamCy.uid, { kind: "in_person", value: "Team HQ" });
     expect(res.status).toBe(200);
     expect((await res.json()).data.location).toMatchObject({ value: "Team HQ" });
   });
 
   it("answers 404 for another user's booking, 403 for a key without bookings:create, 400 for a bad body, 409 when seated", async () => {
-    expect((await send(patchLocation, "PATCH", await keyFor("eve"), adas.uid, LINK)).status).toBe(404);
-    expect((await send(postGuests, "POST", await keyFor("dee"), teamCy.uid, { emails: ["x@example.com"] })).status).toBe(404);
-    expect((await send(patchLocation, "PATCH", await keyFor("ada", ["bookings:write"]), adas.uid, LINK)).status).toBe(403);
-    expect((await send(postGuests, "POST", await keyFor("ada", ["bookings:write"]), adas.uid, { emails: ["x@example.com"] })).status).toBe(403);
-    const key = await keyFor("ada");
+    expect((await send(patchLocation, "PATCH", await apiAuth(db, "eve", ["bookings:create"]), adas.uid, LINK)).status).toBe(404);
+    expect((await send(postGuests, "POST", await apiAuth(db, "dee", ["bookings:create"]), teamCy.uid, { emails: ["x@example.com"] })).status).toBe(404);
+    expect((await send(patchLocation, "PATCH", await apiAuth(db, "ada", ["bookings:write"]), adas.uid, LINK)).status).toBe(403);
+    expect((await send(postGuests, "POST", await apiAuth(db, "ada", ["bookings:write"]), adas.uid, { emails: ["x@example.com"] })).status).toBe(403);
+    const key = await apiAuth(db, "ada", ["bookings:create"]);
     expect((await send(patchLocation, "PATCH", key, adas.uid, { kind: "link", value: "http://nope.example.com" })).status).toBe(400);
     expect((await send(postGuests, "POST", key, adas.uid, { emails: [] })).status).toBe(400);
     expect((await send(postGuests, "POST", key, seated.uid, { emails: ["x@example.com"] })).status).toBe(409);
@@ -269,7 +261,7 @@ describe("the REST API (BKG-016)", () => {
   });
 
   it("counts each guest address against the guest limit", async () => {
-    const key = await keyFor("ada");
+    const key = await apiAuth(db, "ada", ["bookings:create"]);
     let last = 200;
     for (let i = 0; i < 12 && last === 200; i += 1) {
       last = (await send(postGuests, "POST", key, adas.uid, { emails: ["same@example.com"] })).status;
