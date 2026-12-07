@@ -8,6 +8,44 @@ image and restart"; migrations run automatically (see
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-07
+
+**Every page's address matches its name in the menu, every setting has one home, and one idea
+has one word**, in English, German and the docs. Old addresses keep working; the API is
+unchanged.
+
+### Changed
+- Home is at **`/home`**, Settings at **`/settings`** and Calendars at **`/calendars`**. The old
+  addresses (`/dashboard`, `/settings/profile`, `/settings/calendars`, `/settings/apps`) redirect,
+  query strings included, so bookmarks and links in old emails still land.
+- Settings' **Apps** tab is now **Integrations**. `?tab=apps` still opens it.
+- The theme is chosen in one place, **Settings > Appearance**. The account menu's theme switch is
+  gone: it changed the look only until the next page load.
+- Managers have a **Teams** page at `/teams` listing the teams they run, and a team's path leads
+  back to it. A team's ⋮ opens its **Bookings**, and its **Copy public link** is now **Copy link**.
+- The event type and routing form editors' titles lead back to their lists.
+- Emails to hosts open the booking itself in Bookings, on the tab that holds it.
+- Home's "Set your time zone" step opens Settings > Region & time. Bookings' empty Upcoming tab
+  and the troubleshooter's empty state link to the page that fills them.
+- Words: a request is **declined** (not rejected) everywhere in the app, its emails and the
+  webhook trigger's label; Branding's **Home page** is the **Landing page**; German uses
+  "Seite ansehen", "Einbettung" and "Administrator" throughout. Webhook trigger ids and stored
+  values are unchanged (`BOOKING_REJECTED`, `rejected`).
+- `home`, `calendars`, `join` and `two-factor` are reserved and can no longer be chosen as a
+  username.
+
+### For hosts: upgrading
+Pull the image and restart; no migration runs. One check: a person whose username is `home` or
+`calendars` loses their booking page at that address, because the app's pages now live there.
+Find them with
+
+```sql
+SELECT email, username FROM "user" WHERE username IN ('home', 'calendars', 'join', 'two-factor');
+```
+
+and ask them to choose another username in Settings > Profile. Their event types and bookings
+stay as they are.
+
 ## [0.12.0] - 2026-12-07
 
 **LibreCal is now Meetpad.** Same app, same data, new name: the app, its emails, booking pages,
