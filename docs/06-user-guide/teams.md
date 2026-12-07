@@ -1,59 +1,141 @@
 # Teams
 
-Work with colleagues on shared event types, workflows, webhooks and routing forms.
+Work with colleagues on shared event types, schedules, routing forms and workflows.
+
+A LibreCal server is one organization. Its administrators create the teams, decide who is in each
+team and who manages it. Each team has zero or more **managers**: people in the team who run how it
+works. Everyone else in a team is a **team member**, who hosts the team's event types they are
+picked for.
+
+## Who does what
+
+| | Administrator | Manager (of this team) | Team member |
+|---|---|---|---|
+| Create and delete teams | yes | no | no |
+| Add and remove people, make someone a manager | yes | no | no |
+| Invite people (email, link, CSV file) | yes | no | accepts their own invitation |
+| Team name, URL, logo, color, private | yes | no | no |
+| Team event types, hosts and managed event types | yes | yes | sees the ones they host |
+| Team schedules, routing forms, workflows, attributes and limits | yes | yes | no |
+| Attribute values of the team's members | yes | yes | no |
+| Webhooks that send the team's bookings elsewhere | yes (Administration > Integrations) | no | no |
+
+An administrator opens and changes any team without being in it. A manager is always someone in
+the team, either an administrator or a member. A team works without a manager; then only
+administrators change it.
+
+## Where teams are
+
+- **Administrators**: **Administration > Teams** lists every team, with its members, managers,
+  event types and whether it is private. **Search** finds a team by name or URL. Click a team to
+  open its page. The top bar reads **Administration / Teams / <name>**.
+- **Managers**: **Teams** at the foot of the sidebar's first section lists the teams you manage.
+  Click one to open its page. The top bar reads **Teams / <name>**.
+- **Team members** have no team page. The team event types you host are listed under **Event
+  types**, read only, with "You host this". A copy of a managed event type is your own and shows
+  there with "Managed by team".
+
+Someone who is in a team but doesn't manage it gets "page not found" at the team page's address.
 
 ## Create a team
 
-1. Click **Teams** in the sidebar, then **New team** in the top bar. A sheet opens.
-2. Enter a **Team name** (e.g., "Sales team").
-3. Check the **Team URL** (e.g., `sales`); it's filled in from the name. It creates a public team page at `/team/sales`.
-4. Click **Create team**.
+Only administrators create teams.
 
-You're now the team's **owner**. After creating the team, you can add a **Logo URL** (https:// only) and a **Brand color** (hex code like #2563eb) on the team page's **Settings** tab (each is saved as you change it). The logo is shown on the public team page, and the brand color is used on the team's booking pages.
+1. Open **Administration > Teams** and click **New team** in the top bar. A sheet opens.
+2. Enter a **Name** (e.g., "Sales team").
+3. Check the **URL** (e.g., `sales`); it's filled in from the name. It creates a public team page
+   at `/team/sales`.
+4. Optionally turn on **Private** (off by default): only administrators and the team's managers
+   then see who is in the team.
+5. Click **Create team**. The team's page opens.
+
+A team starts with nobody in it, not even you. Add its people on the **Members** tab, and make one
+or more of them managers. Every new team starts with a "24-hour reminder" workflow sent to
+attendees.
 
 ## The team page
 
-Click your team in the sidebar, under **Teams**. The team page has tabs: **Event types**,
-**Members** and **Availability** for everyone, and **Workflows**, **Webhooks** and **Settings** for
-admins and owners. The ⋮ menu of the top bar has **Embed**, **Copy public link** and **Leave team**.
+The team page has eight tabs: **Event types**, **Members**, **Availability**, **Schedules**,
+**Routing forms**, **Workflows**, **Attributes** and **Settings**. Tabs that don't fit fold into
+**More**. Each tab has its own address (for example `/teams/<id>?tab=members`). The ⋮ menu of the
+top bar has **Embed** and **Copy public link**.
 
-## Invite team members
+An administrator who is not in the team sees "You are not in this team." at the top, with **Add
+me**. You don't need to join to change the team.
 
-1. Open your team, tab **Members**.
-2. Click **Invite** in the top bar. A sheet opens.
-3. Enter the member's **Email** and choose a **Role** (owner, admin or member).
-4. Click **Send invite**.
+## Members
 
-They receive an email with a link. They sign in (or create an account) with the invited email address; the invitation is listed under **Teams** → **Invitations** in their sidebar. Opening it shows who invited them and as what, with **Accept**, or **Decline** in the ⋮ menu. Invitations expire after 14 days. Pending invitations are listed on the **Members** tab, where **Cancel invitation** in an invitation's ⋮ menu withdraws it.
+The **Members** tab lists who is in the team, with **Name**, **Email**, **Manager** and
+**Attributes**.
 
-## Roles and permissions
+### Add someone who has an account
 
-Teams have three roles:
+Administrators only.
 
-### Owner
-- Everything an admin can do.
-- Invite owners, make members owners, and change or remove other owners.
-- Delete the team (not possible while it has upcoming bookings).
+1. Open the team, tab **Members**, and click **Add member** in the top bar. A sheet opens.
+2. Pick the **Person** (search by name or email).
+3. Turn on **Manager** if they should run the team (off by default).
+4. Click **Add member**. They are in the team at once.
 
-A team always keeps at least one owner.
+### Make someone a manager
 
-### Admin
-- Invite members and admins.
-- Switch members between member and admin, and remove members and admins.
-- Create, edit, turn off and delete team event types.
-- Manage team workflows, team webhooks and team routing forms.
-- Edit the team's name, URL, logo and brand color.
+Administrators only. In the person's ⋮ menu, click **Make manager**, or **Not a manager** to take it
+back. You can make yourself a manager too.
 
-### Member
-- See the team's members and event types.
-- See the team availability view.
-- Leave the team.
+### Invite people
 
-Members work with managed event types through their own personal copies (see [Managed](#managed)).
+Administrators only. Click **Invite** in the top bar. The sheet offers three ways under **Invite
+by**. Everyone invited joins as a team member; make them a manager afterwards.
+
+- **Email**: enter one **Email address** and click **Send invite**. We email an invitation. It
+  stays open for 14 days. Once they sign in (or create an account) with that address, the
+  invitation shows on their **Home** page with **Accept** and **Decline**.
+- **Link**: set **Expires after** (1 to 30 days, default 7) and **Max uses** (empty for no limit,
+  or 1 to 1,000), then click **Create link**. Anyone with the link and a verified account can join:
+  the link opens a page that names the team, with **Join**. Signed out, they sign in first and come
+  back. Share it only where the right people see it.
+- **CSV file**: upload a file with an `email` column (other columns are ignored; up to 100 rows,
+  64 KB) and click **Send invitations**. The sheet shows how many were invited and skipped, and
+  each line that failed.
+
+Below the members table, **Pending invitations** lists the email invitations not yet answered
+(**Cancel invitation** in a row's ⋮ menu withdraws one), and **Invite links** lists the links with
+when they expire and how often they were used. **Copy** copies an open link; **Revoke** in its ⋮
+menu stops it (people who already joined stay).
+
+### Remove someone
+
+Administrators only.
+
+1. In the person's ⋮ menu, click **Remove**.
+2. Choose what happens to their upcoming bookings of the team's event types:
+   - **Hand them to other hosts**: a round-robin booking goes to another pool host who is free at
+     that time; a collective booking continues without them. If nobody is free, the booking is
+     cancelled.
+   - **Cancel them**: their upcoming team bookings are cancelled and the attendees are emailed.
+3. Click **Remove**.
+
+People can't leave a team themselves; an administrator removes them. When an account is deleted,
+it leaves all its teams.
+
+What happens on removal:
+- Their personal event types are unaffected.
+- They stop hosting the team's event types.
+- Pending booking requests change hands quietly: the new host finds them under **Unconfirmed**, and
+  the attendee isn't emailed.
+- Reassigned confirmed meetings email the attendees and hosts and move the calendar event.
+- When a collective co-host leaves, the meeting continues without them and nobody is emailed.
+
+### Attribute values
+
+Managers and administrators set each member's attribute values: **Set attributes** in the
+person's ⋮ menu opens a sheet with one field per attribute (see [Attributes](#attributes)).
 
 ## Event type scheduling types
 
-Admins create team event types from the team page: click **New team event type** in the top bar and choose **Collective**, **Round robin** or **Managed**. Each kind changes how availability is calculated.
+Administrators and the team's managers create team event types: on the **Event types** tab, click
+**New team event type** in the top bar and choose **Collective**, **Round robin** or **Managed**.
+Each kind changes how availability is calculated. Hosts must be in the team.
 
 ### Collective
 
@@ -68,7 +150,7 @@ All hosts attend each booking. A time is offered only when all of them are free.
 
 A new team event type has no hosts, so its booking page shows no times until you add some. The event type page and the team page warn about this (**No hosts · no times offered**).
 
-**Assign all team members** makes everyone in the team a host, including people who join later (they're added when they accept their invitation, and removed when they leave). For collective event types this means a time is offered only when the whole team is free, which gets harder as the team grows. Turning it off keeps today's hosts; tick or untick members from there.
+**Assign all team members** makes everyone in the team a host, including people who join later (they're added when they join, and dropped when they're removed). For collective event types this means a time is offered only when the whole team is free, which gets harder as the team grows. Turning it off keeps today's hosts; tick or untick members from there.
 
 ### Round robin
 
@@ -87,11 +169,9 @@ Each booking goes to one free host from the pool. Bookers see a time if any pool
 
 The host is picked by weighted load first; **Priority** breaks ties between equally loaded hosts (higher priority wins), then fewer recent bookings.
 
-**Limitation:** Team event types have no per-type schedule; each host uses their own default schedule.
-
 ### Managed
 
-A template that is copied to each assigned member. Admins decide which fields members can't change.
+A template that is copied to each assigned member. The team's managers and administrators decide which fields members can't change.
 
 **Use case:** Standardized event types across the team.
 
@@ -119,37 +199,94 @@ Now visitors can open `/alice+bob` to see the first person's event types and boo
 
 ## Team availability view
 
-See at a glance when team members are available.
+See at a glance when the team's members are available.
 
-1. Open your team, tab **Availability**.
+1. Open the team, tab **Availability**.
 2. View each member's working hours (from their default schedule) and busy blocks (from bookings and connected calendars), in your time zone.
 3. Switch between **Day** and **Week**, and use **Previous** and **Next**.
 
 This view shows busy time only, not meeting details.
 
+## Schedules
+
+A team schedule is one set of working hours that hosts of a team event type can share, instead of
+each keeping their own in step.
+
+1. Open the team, tab **Schedules**. The list shows each schedule's name, hours and time zone.
+2. Click **New schedule** in the top bar, enter a name, check the time zone and click **Create**.
+3. The schedule editor opens: set the weekly hours and date overrides as for your own schedules
+   (see [Availability](./availability.md)), then click **Save**.
+
+Click a schedule in the list to change it. The editor's ⋮ menu deletes it; team event types that
+used it go back to each host's own hours. The event type editor doesn't pick a team schedule yet; a
+team event type gets one through the API (`scheduleId`).
+
+## Routing forms
+
+The **Routing forms** tab lists the team's forms. **New form** in the top bar makes one for the
+team; it can send people to the team's event types. A team form opens under its team: its top bar
+names the team, which links back to this tab. See [Routing forms](./routing-forms.md) for questions, rules and
+responses.
+
 ## Team workflows and reminders
 
-Send automated emails for every event type of your team (e.g., a reminder 24 hours before the meeting). Team workflows are managed by admins and owners.
+Send automated emails for every event type of your team (e.g., a reminder 24 hours before the meeting).
 
-1. Open your team, tab **Workflows**.
+1. Open the team, tab **Workflows**.
 2. Click **New workflow** in the top bar. A sheet opens.
 3. Enter a **Name**.
 4. Choose **When**, **Send to**, and for timed workflows the minutes before or after.
 5. Enter the **Subject** and **Message** (template variables are listed under the message).
 6. Click **Save workflow**.
 
-Every new team starts with a "24-hour reminder" workflow sent to attendees. See [Workflows and reminders](./event-types.md#workflows-and-reminders) for all options.
+See [Workflows and reminders](./event-types.md#workflows-and-reminders) for all options. Workflow
+steps that send booking data to a URL (webhook steps) are for administrators only.
 
-## Remove a team member
+## Attributes
 
-1. Open your team, tab **Members**.
-2. In the member's ⋮ menu, click **Remove from team**. (The same menu has **Make owner**, **Make admin** or **Make member** to change their role.)
-3. Choose what happens to their future team bookings:
-   - **Reassign to other hosts** — A round-robin booking goes to another pool host who is free at that time; a collective booking continues without them. If nobody is free, the booking is cancelled.
-   - **Cancel them** — Their future team bookings are cancelled and the attendees are emailed.
-4. Confirm.
+Attributes describe what sets the team's members apart, such as region, languages or seniority.
+Routing forms and managed event types use them to choose hosts.
 
-Members can leave a team themselves with **Leave team** in the ⋮ menu of the team page's top bar; their future team bookings are reassigned to the other hosts.
+1. Open the team, tab **Attributes**, and click **New attribute** in the top bar.
+2. Enter a **Name** and check the **Key** (the column name in CSV files: lowercase letters, digits
+   and `_`, starting with a letter).
+3. Choose the **Type**: text, number, single select or multiple select. For a select, enter the
+   **Options**.
+4. Click **Create**.
+
+Click an attribute in the list to open its page, where you change it and click **Save**, or delete
+it (every member's values for it go too).
+
+To set many values at once, the team page's ⋮ menu has **Export CSV** (a file with the current
+values) and **Import CSV**. The file's first row reads `email`, then each attribute's key; each
+further row is one member. For a select attribute, separate options with `|` and add a weight with
+`*`, as in `EMEA*200|APAC`. An empty cell removes that value. The import lists any lines it
+couldn't use.
+
+## Team settings
+
+On the **Settings** tab, each setting is saved as soon as you change it.
+
+Administrators see:
+- **Name and URL**: the **Team name** and **Team URL**. Links shared with the old address stop
+  working when the URL changes.
+- **Logo and color**: a **Logo URL** (https:// only) shown on the public team page, and a **Brand
+  color** (a hex code like #2563eb) used on the team's booking pages.
+- **Private**: hides who is in the team. Hosts see only themselves on its event types, and people
+  booking can't pick a host.
+- **Limits** (below).
+- **Webhooks**: **Webhooks for this team** opens **Administration > Integrations** filtered to this
+  team.
+- **Danger zone**: **Delete team** deletes the team, its event types and routing forms after you
+  confirm. It isn't possible while there are upcoming bookings.
+
+Managers see **Limits** only.
+
+### Limits
+
+Caps for each host across all of the team's event types, on top of each event type's own:
+**Bookings per host** and **Booked minutes per host**, each **Per day**, **Per week**, **Per
+month** and **Per year**. Leave a field empty for no limit.
 
 ## Public team page
 
@@ -158,25 +295,3 @@ Your team page at `/team/{slug}` shows:
 - All collective and round-robin event types that are turned on and not hidden.
 
 It works just like a personal profile, but for the team. Managed event types are booked through each member's own copy instead.
-
-## Team settings
-
-From the team page, admins and owners can:
-- Edit the **Name**, **Team URL**, **Logo** and **Brand color** on the **Settings** tab. Like your own settings, each one is saved as soon as you change it.
-- Manage **Members** (invite, remove, change roles).
-- Create team event types and turn them on or off on the **Event types** tab.
-- Manage team **Workflows** and **Webhooks** on their tabs.
-- Copy the public page's address with **Copy public link** in the ⋮ menu.
-
-Owners can also delete the team with **Delete team** at the bottom of the **Settings** tab, after confirming. This deletes the team, its event types and routing forms, and isn't possible while there are upcoming bookings.
-
-Team routing forms are created from **Routing forms** by choosing the team as **Owner** (see [Routing forms](./routing-forms.md)).
-
-## Member removal details
-
-When a member is removed:
-- Their personal event types are unaffected.
-- Their future bookings of the team's event types are reassigned or cancelled, as chosen.
-- Pending booking requests change hands quietly: the new host finds them under **Unconfirmed**, and the attendee isn't emailed.
-- Reassigned confirmed meetings email the attendees and hosts and move the calendar event.
-- When a collective co-host leaves, the meeting continues without them and nobody is emailed.

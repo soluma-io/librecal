@@ -2,14 +2,20 @@
 
 Ask qualifying questions and automatically route visitors to the right event type, an external URL, or a message.
 
+## Your forms and a team's forms
+
+- **Your own forms**: click **Event types** in the sidebar, then **Routing forms** under it. The
+  list shows your forms, with their responses over the last 30 days. Everyone has their own.
+- **A team's forms**: open the team's page, tab **Routing forms** (see [Teams](./teams.md)). Only
+  the team's managers and administrators see and change them. A team form opens under its team.
+
 ## Create a routing form
 
-1. Click **Routing forms** in the sidebar.
-2. Click **New form** in the top bar.
-3. Enter a **Name** (e.g., "Inquiry form").
-4. Choose the **Owner**: **Me**, or a team you're an admin or owner of. A team form is managed by the team's admins.
-5. Add questions, rules and a fallback (see below).
-6. Click **Create form** in the top bar.
+1. Click **New form** in the top bar: under **Event types > Routing forms** for a form of your own,
+   or on a team page's **Routing forms** tab for a form of that team.
+2. Enter a **Name** (e.g., "Inquiry form").
+3. Add questions, rules and a fallback (see below).
+4. Click **Create form** in the top bar.
 
 The form is live at `/forms/{id}` while **Accepting responses** is ticked in the ⋮ menu of the form's top bar.
 
@@ -85,7 +91,7 @@ The booking is linked to the form response.
 
 ## View responses
 
-1. Open the form (the sidebar lists your forms under **Routing forms**, with their response counts) and click its **Responses** tab.
+1. Open the form from **Event types > Routing forms** (or a team's **Routing forms** tab) and click its **Responses** tab.
 
 You'll see a table with:
 - The **Time** of each submission (UTC).

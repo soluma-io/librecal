@@ -8,7 +8,7 @@ Set up your account and publish your booking page in a few minutes.
 2. Enter your **Name**, **Email** and **Password** (at least 10 characters). If your administrator has set them up, you can instead click **Continue with Google** or **Continue with Microsoft**.
 3. Click **Create account**.
 
-Some instances are invite-only or have sign-ups turned off. In that case the sign-up page says **Sign-ups are closed**. On an invite-only instance, ask a team on it to invite your email address; then open the sign-in page, choose **Sign in with an email link instead**, enter the invited address and click **Email me a sign-in link** — the link creates your account.
+Some instances are invite-only or have sign-ups turned off. In that case the sign-up page says **Sign-ups are closed**. On an invite-only instance, ask an administrator to invite your email address to a team; then open the sign-in page, choose **Sign in with an email link instead**, enter the invited address and click **Email me a sign-in link** — the link creates your account.
 
 If your organization signs you in through its own login (single sign-on), the sign-in and sign-up pages show a **Sign in with …** button first. Click it and sign in there: the first time, it creates your account, even when sign-ups are otherwise closed. Some instances offer only that button.
 
@@ -32,7 +32,10 @@ To let people book you, you need a verified email address, a username and at lea
 ### Your settings
 
 Open the account menu (your email address at the top of the sidebar) and click **Settings**. The page
-has five tabs: **Profile**, **Region & time**, **Appearance**, **Booking** and **Danger zone**.
+has seven tabs: **Profile**, **Region & time**, **Appearance**, **Booking**, **Security**, **Apps**
+and **Danger zone**. **Apps** is read only: it lists the apps an administrator installed that may
+act for you, and the webhooks that receive your bookings (see
+[Apps](./embedding-and-integrations.md#apps)).
 
 There is no Save button: each setting is saved as soon as you change it, and the page says
 **Saved.** If a value is refused (a username that is taken, for example), it stays in its field
@@ -82,7 +85,14 @@ Once your email is verified and you have a username, the event type is bookable 
 - [Set your availability](./availability.md) — Define your working hours so people know when they can book you.
 - [Configure event type details](./event-types.md) — Add buffers, minimum notice, booking limits, booking questions, and more.
 - [Connect your calendar](./calendars.md) — Block your availability when you have other commitments.
-- [Invite a team](./teams.md) — Work with colleagues on shared event types.
+- [Teams](./teams.md) — Work with colleagues on shared event types. An administrator adds you to a team.
+
+### Team invitations
+
+When an administrator invites you to a team by email, the invitation shows on your **Home** page,
+with who invited you and until when it is open. Click **Accept** to join or **Decline**. An invite
+link someone sent you opens a page that names the team, with **Join**. Once you are in a team, the
+team event types you host are listed under **Event types**.
 
 ## Manage your account
 
