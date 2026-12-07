@@ -263,3 +263,50 @@ The list shows each app's **Name**, **Scopes** and **Last used**. Click one to o
 - **Revoke** stops the app for good.
 
 Disabling an account stops every app from acting for it.
+
+## Security
+
+### Blocklist
+
+The blocklist stops email addresses and whole domains from booking anyone on this server. Open
+**Administration** → **Security**, tab **Blocklist** (`/admin/security?tab=blocklist`).
+
+The list shows each entry's **Address or domain**, **Kind**, **Reason**, **Added by** and **Added
+on**, newest first. **Search** finds an entry by its address, domain or reason.
+
+To add entries:
+
+1. Click **Add**. A panel opens beside the list.
+2. Under **Block**, pick **Domains** or **Email addresses**.
+3. Enter one or more values, one per line. You can paste a whole list; commas and spaces separate
+   values too. A domain may start with `@` or `*.`; both are dropped, so `@example.com`,
+   `*.example.com` and `example.com` are the same entry. Case is ignored.
+4. Optionally enter a **Reason**. Only administrators see it.
+5. Click **Save**. If a value is not a valid address or domain, or is already on the list, nothing
+   is added and the panel names those values.
+
+To remove an entry, click its bin icon and confirm. It can book again right away.
+
+How entries match:
+
+- A **domain** blocks every address at that domain and at its subdomains: `example.com` blocks
+  `ada@example.com` and `ada@mail.example.com`, but not `ada@notexample.com`. A domain needs at
+  least two parts; a whole top-level domain such as `com` can't be blocked.
+- An **email address** blocks exactly that address, ignoring case. Sub-addresses are not folded:
+  blocking `ada@example.com` does not block `ada+news@example.com`, and the other way round. To
+  block every address of a provider or company, block its domain.
+
+Where it applies: everywhere a person is put on a booking, by anyone. The public booking page and
+embeds (for the booker and every guest they list), bookings made through the API, a host booking a
+meeting for someone (any time included), guests added to an existing booking from the dashboard or
+the API, and reschedules: the booker's address is checked again, so a blocked booker can't move a
+booking either (guests carried over from the old booking are not checked again). Bookings that exist when you add an entry stay as they
+are; cancel them from **Bookings** if needed.
+
+What the person sees: "This email address can't be used to book here." (or, for a guest, "A guest's
+email address can't be used to book here."). The message does not mention the blocklist, and no
+code or confirmation email is sent to a blocked address.
+
+Every addition and removal is recorded in the audit log with who made it. Each refused booking is
+recorded as **Booking blocked**, with the address and the entry that matched, at most once an hour
+per entry and address, so repeated attempts can't flood the log.
