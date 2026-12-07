@@ -84,6 +84,10 @@ can't be changed here; they change them in their own settings. Below them:
 | **Enable account** | Undoes **Disable account**. |
 | **Delete account** | Cancels the account's upcoming bookings (invitees are notified) and deletes the account with its schedules, event types and bookings permanently. Type the account's email to confirm. |
 
+**Sign in as <name>** (under the admin actions) appears only for a member who allows it in their
+settings, who isn't an administrator, isn't disabled and isn't you; see [Signing in as a
+member](#signing-in-as-a-member).
+
 **Security** shows when the account was last active and when it joined. Disabling the account
 ends every session, and no app can act for it any more.
 
@@ -95,6 +99,28 @@ Two rules keep the instance manageable:
 - You can't remove your own access (demote, disable or delete yourself). Ask another administrator.
 - The last active administrator can't be demoted, disabled or deleted. Make someone else an
   administrator first.
+
+### Signing in as a member
+
+To help someone, you can see Meetpad as they do, if they allowed it under **Settings > Security**
+(**Let admins sign in as you to help**: Off, View only, or View and make changes).
+
+1. Open the member's page and click **Sign in as <name>**.
+2. Choose **View only** (the default) or, when the member allows it, **Allow changes**.
+3. Give a reason. It is kept in the audit log and the member sees it.
+
+You land on their **Home**. A banner at the top says whose account you are in, whether changes are
+allowed and when it ends. **Stop** takes you back to your own account, on the member's page.
+
+- **View only** means nothing can be saved. A change you try is refused and the banner says why.
+- **Allow changes** lets you save for them; each change is recorded in the audit log with your name
+  behind theirs. Their password, two-factor sign-in, email, sessions, their consent and deleting
+  their account stay off limits either way.
+- It lasts an hour at most. After that you are signed out and sign in again as yourself.
+- It ends at once when the member lowers their consent, is disabled or becomes an administrator.
+- Signing out while signed in as a member signs you out of your own account too.
+- Starting, stopping and every change are in the audit log (`impersonation.started`,
+  `impersonation.stopped`, `impersonation.write`), and the member sees each time in their settings.
 
 ### Sign-ups
 
