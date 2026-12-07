@@ -5,7 +5,7 @@ import Link from "next/link";
 import { BarLabel, PageHeader, PAGE_CLASS } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db/client";
-import { FormsTable } from "@/features/routing-forms/components/forms-table";
+import { FormsTable, formsOf } from "@/features/routing-forms/components/forms-table";
 import { loadRoutingOverview } from "@/features/routing-forms/server/overview";
 import { requireUser } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
@@ -17,16 +17,20 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
+/**
+ * Routing forms, under Event types in the panel: the person's own forms. A team's forms are on
+ * its team page (Routing forms tab), for the people who run that team.
+ */
 export default async function RoutingFormsPage() {
-  const t = await getTranslations("routingForms.index");
+  const [t, table] = await Promise.all([getTranslations("routingForms.index"), getTranslations("routingForms.table")]);
   const user = await requireUser();
-  const { forms, titles, trend } = await loadRoutingOverview(getDb(), sessionActor(user), requestTime());
+  const { forms, titles, trend } = formsOf(await loadRoutingOverview(getDb(), sessionActor(user), requestTime()), null);
   const appUrl = getEnv().APP_URL.replace(/\/$/, "");
 
   return (
     <div className={PAGE_CLASS}>
       <PageHeader
-        icon="routing-forms"
+        icon="event-types"
         title={t("title")}
         actions={
           <Button asChild size="bar">
@@ -40,7 +44,7 @@ export default async function RoutingFormsPage() {
       {forms.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("empty")}</p>
       ) : (
-        <FormsTable forms={forms} titles={titles} trend={trend} appUrl={appUrl} />
+        <FormsTable forms={forms} titles={titles} trend={trend} appUrl={appUrl} label={table("label")} />
       )}
     </div>
   );

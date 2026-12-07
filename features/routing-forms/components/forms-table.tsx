@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { routeLabels, type Say, type Titles } from "../overview";
+import type { RoutingOverview } from "../server/overview";
 import type { FormListItem } from "../server/service";
 import { AcceptingSwitch } from "./accepting-switch";
 import { FormRowMenu } from "./delete-form-button";
@@ -31,7 +32,7 @@ type T = Awaited<ReturnType<typeof getTranslations<"routingForms">>>;
 function FormRow({ form, titles, trend, appUrl, t, say }: { form: FormListItem; titles: Titles; trend: readonly number[]; appUrl: string; t: T; say: Say }) {
   const total = trend.reduce((a, b) => a + b, 0);
   const path = `/forms/${form.id}`;
-  const meta = [t("table.questions", { count: form.fields.length }), form.teamName].filter(Boolean).join(" · ");
+  const meta = t("table.questions", { count: form.fields.length });
   return (
     <li className={cn("flex min-h-14 flex-col gap-2 border-b border-border px-2 py-2", COLS)}>
       <div className="flex min-w-0 flex-col">
@@ -67,21 +68,36 @@ function FormRow({ form, titles, trend, appUrl, t, say }: { form: FormListItem; 
   );
 }
 
-/** Every routing form the user manages, as a bare table (RTE-001). */
+/** One owner's part of the overview: a person's own forms (`null`) or one team's. */
+export function formsOf(overview: Pick<RoutingOverview, "forms" | "titles" | "trend">, teamId: string | null): Pick<RoutingOverview, "forms" | "titles" | "trend"> {
+  const forms = overview.forms.filter((f) => f.teamId === teamId);
+  return {
+    forms,
+    titles: overview.titles,
+    trend: Object.fromEntries(forms.flatMap((f) => (overview.trend[f.id] ? [[f.id, overview.trend[f.id]!]] : []))),
+  };
+}
+
+/**
+ * One owner's routing forms as a bare table (RTE-001): a person's own on Routing forms, a team's
+ * on the team page. `label` names the list for assistive technology.
+ */
 export async function FormsTable({
   forms,
   titles,
   trend,
   appUrl,
+  label,
 }: {
   forms: readonly FormListItem[];
   titles: Titles;
   trend: Readonly<Record<string, number[]>>;
   appUrl: string;
+  label: string;
 }) {
   const [t, say] = await Promise.all([getTranslations("routingForms"), getTranslations("routingForms.text")]);
   return (
-    <section aria-label={t("table.label")}>
+    <section aria-label={label}>
       <div aria-hidden className={cn("hidden h-8 border-b border-border px-2 text-xs font-medium text-muted-foreground", COLS)}>
         <span>{t("table.colForm", { count: forms.length })}</span>
         <span>{t("table.colRoutes")}</span>
