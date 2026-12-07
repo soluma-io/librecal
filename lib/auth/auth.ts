@@ -14,7 +14,9 @@ import type { Env, OidcProvider } from "@/lib/env";
 import type { EmailRequest } from "@/lib/jobs/queues";
 import { errorSummary, logger } from "@/lib/logger";
 import { defaultLocale, negotiateLocale } from "@/lib/i18n/resolve";
+import { mustSetUpTwoFactor } from "@/features/account/server/two-factor";
 import { promoteIfNoAdmin } from "./admin";
+import { impersonation } from "./impersonation";
 import { clearFailedLogins, hitAccountLimit, releaseLatestAttempt, reserveSignInAttempt } from "./lockout";
 import { isOidcCallback, isOidcIdTokenSignIn, OIDC_PROVIDER_ID, oidcProfileToUser, refusedWhenOidcOnly } from "./oidc";
 import { type OidcSignIn, takeOidcTokens, withholdOidcTokens } from "./oidc-tokens";
@@ -174,10 +176,21 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
         timeFormat: { type: "number", required: false, defaultValue: 24, input: false },
         role: { type: "string", required: false, defaultValue: "user", input: false },
         disabledAt: { type: "date", required: false, input: false },
+        /** ADM-016: changed only through Settings > Security (the consent action). */
+        impersonationConsent: { type: "string", required: false, defaultValue: "none", input: false },
       },
     },
     // Sessions end after 7 days without use; each day of use extends them (documented in security.md).
-    session: { expiresIn: 7 * 24 * 60 * 60, updateAge: 24 * 60 * 60 },
+    // An admin signed in as a member (ADM-016) has a session marked with who and whether changes are
+    // allowed; only the impersonation plugin sets these.
+    session: {
+      expiresIn: 7 * 24 * 60 * 60,
+      updateAge: 24 * 60 * 60,
+      additionalFields: {
+        impersonatedBy: { type: "string", required: false, input: false },
+        impersonationWrite: { type: "boolean", required: false, defaultValue: false, input: false },
+      },
+    },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
@@ -326,6 +339,8 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
       // anyone with a password must give it. Email-link sign-ins get the same challenge
       // (lib/auth/two-factor-challenge.ts).
       twoFactor({ issuer: "Meetpad", allowPasswordless: true }),
+      // ADM-016: admins sign in as members who allowed it; see lib/auth/impersonation.ts.
+      impersonation({ db, twoFactorPending: (person) => mustSetUpTwoFactor(db, person, { oidcOnly: env.OIDC_ONLY }) }),
       nextCookies(), // must stay last
     ],
   });
