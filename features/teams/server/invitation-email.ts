@@ -13,7 +13,8 @@ export function invitationEmail(env: Env, invite: { teamName: string; inviterNam
       teamName: invite.teamName,
       inviterName: invite.inviterName,
       role: "member",
-      url: `${env.APP_URL}/teams`,
+      // Home, where a pending invitation shows with Accept and Decline.
+      url: `${env.APP_URL}/dashboard`,
       // OIDC_ONLY: invited people join through the identity provider, not an email link.
       ...(env.OIDC_ONLY && env.oidc && { signInWith: env.oidc.name }),
     },

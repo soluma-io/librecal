@@ -1,11 +1,12 @@
 "use client";
 
-import { Code2, Copy, LogOut, UserMinus, UserPlus } from "lucide-react";
+import { ShieldCheck, ShieldOff, Tags, UserMinus, UserPlus } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useState, useTransition } from "react";
-import { FormField } from "@/components/form-field";
-import { RowMenu, TopBarMenu } from "@/components/overflow-menu";
+import { type FormEvent, type ReactNode, useActionState, useState, useTransition } from "react";
+import { CONFIG_FIELD_CLASS, ConfigField, SwitchList } from "@/components/config-fields";
+import { RowMenu } from "@/components/overflow-menu";
 import { ShellSheet } from "@/components/shell/shell-sheet";
 import { SheetAction } from "@/components/shell/sheet-shortcut";
 import {
@@ -18,278 +19,363 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { type ActionState, idle } from "@/lib/actions";
-import { cn } from "@/lib/cn";
 import { useServerText } from "@/lib/i18n/server-text-client";
-import { TEAM_ROLES, type TeamRole } from "../roles";
-import { type MemberRow, MEMBER_ROW, MembersTable } from "./members-table";
-import { PayloadForm } from "./payload-form";
-import { RolePill } from "./team-cards";
+import { submitWithoutReset } from "@/lib/submit-without-reset";
+import { type MemberView, MembersTable } from "./members-table";
 
-type Invitation = { id: string; email: string; role: TeamRole; expires: string };
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 type FutureBookings = "reassign" | "cancel";
 
-const INVITE_FORM_ID = "invite-form";
-
-/** Calls a payload-form server action from a menu item; the error, if any, comes back as text. */
-async function submitPayload(action: Action, payload: unknown, text: { fallback: string; server: (message: string) => string }): Promise<string | null> {
+/** Sends a payload-form action from a menu or a dialog. */
+function sendPayload(action: Action, payload: unknown): Promise<ActionState> {
   const data = new FormData();
   data.set("payload", JSON.stringify(payload));
-  const result = await action(idle, data);
-  return result.status === "error" ? text.server(result.message ?? text.fallback) : null;
-}
-
-function RoleSelect({ id, value, onValueChange, className }: { id: string; value: TeamRole; onValueChange: (role: TeamRole) => void; className?: string }) {
-  const t = useTranslations("teams.roleNames");
-  return (
-    <Select value={value} onValueChange={(v) => onValueChange(v as TeamRole)}>
-      <SelectTrigger id={id} className={className}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {TEAM_ROLES.map((r) => (
-          <SelectItem key={r} value={r}>
-            {t(r)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
+  return action(idle, data);
 }
 
 /**
- * The Members tab (TEAM-002/003): the table, each row's ⋮ (change role, remove or leave), pending
- * invitations. An error from a menu action shows above the table, where the user is looking.
+ * The Members tab's column: the table and each row's ⋮. An admin's ⋮ has Make manager or Not a
+ * manager, Set attributes (when the team has attributes) and Remove; a manager's has Set
+ * attributes only. What an action says back shows above the table, where the person is looking.
  */
 export function MembersPanel({
+  teamName,
   members,
-  invitations,
   selfId,
-  canManage,
+  attributesHref,
   actions,
 }: {
-  members: MemberRow[];
-  invitations: Invitation[];
+  teamName: string;
+  members: MemberView[];
   selfId: string;
-  canManage: boolean;
-  actions: { changeRole: Action; remove: Action; cancelInvitation: (invitationId: string) => Promise<void> };
+  /** The address that opens a member's attributes sheet, the member's id following it; none when the team has no attributes. */
+  attributesHref?: string;
+  /** An admin's: who manages the team and who is in it. A manager gets none. */
+  actions?: { setManager: Action; remove: Action };
 }) {
-  const t = useTranslations("teams.members");
+  const t = useTranslations("teamMembers");
   const st = useServerText();
-  const text = { fallback: t("failed"), server: st };
-  const [error, setError] = useState<string | null>(null);
+  const [state, setState] = useState<ActionState>(idle);
   const [busy, startTransition] = useTransition();
-  const [removing, setRemoving] = useState<MemberRow | null>(null);
+  const [removing, setRemoving] = useState<MemberView | null>(null);
   const [future, setFuture] = useState<FutureBookings>("reassign");
-  const isSelf = removing?.userId === selfId;
 
-  const run = (action: Action, payload: unknown) =>
+  /** `quiet`: a success needs no line of its own, the table already shows the change. */
+  const run = (action: Action, payload: unknown, quiet = false) =>
     startTransition(async () => {
-      setError(await submitPayload(action, payload, text));
+      const result = await sendPayload(action, payload);
+      setState(quiet && result.status !== "error" ? idle : result);
     });
 
-  const menu = (m: MemberRow): ReactNode => {
-    if (!canManage) return null;
-    const self = m.userId === selfId;
+  const menu = (m: MemberView): ReactNode => {
+    if (!actions && !attributesHref) return null;
     return (
       <RowMenu label={m.name}>
-        {TEAM_ROLES.filter((r) => r !== m.role).map((r) => (
-          <DropdownMenuItem key={r} disabled={busy} onSelect={() => run(actions.changeRole, { userId: m.userId, role: r })}>
-            {t("makeRole", { role: r })}
+        {actions && (
+          <DropdownMenuItem disabled={busy} onSelect={() => run(actions.setManager, { userId: m.userId, isManager: !m.isManager }, true)}>
+            {m.isManager ? <ShieldOff aria-hidden /> : <ShieldCheck aria-hidden />}
+            {m.isManager ? t("row.notManager") : t("row.makeManager")}
           </DropdownMenuItem>
-        ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          variant="destructive"
-          onSelect={() => {
-            setFuture("reassign");
-            setRemoving(m);
-          }}
-        >
-          {self ? <LogOut aria-hidden /> : <UserMinus aria-hidden />}
-          {self ? t("leaveTeam") : t("removeFromTeam")}
-        </DropdownMenuItem>
+        )}
+        {attributesHref && (
+          <DropdownMenuItem asChild>
+            <Link href={`${attributesHref}${encodeURIComponent(m.userId)}`} scroll={false}>
+              <Tags aria-hidden />
+              {t("row.setAttributes")}
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {actions && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => {
+                setFuture("reassign");
+                setRemoving(m);
+              }}
+            >
+              <UserMinus aria-hidden />
+              {t("row.remove")}
+            </DropdownMenuItem>
+          </>
+        )}
       </RowMenu>
     );
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
+    <div className="flex min-w-0 flex-col gap-3">
+      {state.message && (
+        <p role={state.status === "error" ? "alert" : "status"} className={state.status === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
+          {st(state.message) ?? t("row.failed")}
         </p>
       )}
-      <MembersTable members={members} selfId={selfId} menu={menu} />
-      {canManage && invitations.length > 0 && (
-        <section aria-label={t("pendingInvitations")} className="flex flex-col">
-          <h2 className="flex h-8 items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            {t("pendingInvitations")} <span className="tabular-nums">{invitations.length}</span>
-          </h2>
-          <ul>
-            {invitations.map((i) => (
-              <li key={i.id} className={cn(MEMBER_ROW, "min-h-12 border-b border-border py-2")}>
-                <span aria-hidden />
-                <span className="min-w-0 truncate text-sm">
-                  {i.email}
-                  <span className="block text-xs text-muted-foreground">{t("pendingUntil", { date: i.expires })}</span>
-                </span>
-                <span>
-                  <RolePill role={i.role} />
-                </span>
-                <span className="col-start-4 row-start-1 medium:col-start-6">
-                  <RowMenu label={t("invitationFor", { email: i.email })}>
-                    <DropdownMenuItem variant="destructive" disabled={busy} onSelect={() => startTransition(() => actions.cancelInvitation(i.id))}>
-                      {t("cancelInvitation")}
-                    </DropdownMenuItem>
-                  </RowMenu>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+      <MembersTable members={members} selfId={selfId} showAttributes={Boolean(attributesHref)} menu={menu} />
+      {actions && (
+        <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t("remove.title", { name: removing?.name ?? "", team: teamName })}</AlertDialogTitle>
+              <AlertDialogDescription>{t("remove.body")}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <RadioGroup value={future} onValueChange={(v) => setFuture(v as FutureBookings)} aria-label={t("remove.futureBookings")}>
+              <div className="flex items-center gap-2">
+                <RadioGroupItem id="remove-reassign" value="reassign" />
+                <Label htmlFor="remove-reassign">{t("remove.reassign")}</Label>
+              </div>
+              <div className="flex items-center gap-2">
+                <RadioGroupItem id="remove-cancel" value="cancel" />
+                <Label htmlFor="remove-cancel">{t("remove.cancel")}</Label>
+              </div>
+            </RadioGroup>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t("remove.keep")}</AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                disabled={busy}
+                onClick={() => removing && run(actions.remove, { userId: removing.userId, futureBookings: future })}
+              >
+                {t("remove.confirm")}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       )}
-      <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{isSelf ? t("leaveTitle") : t("removeTitle", { name: removing?.name ?? "" })}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {isSelf ? t("removeBodySelf") : t("removeBodyOther")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <RadioGroup value={future} onValueChange={(v) => setFuture(v as FutureBookings)} aria-label={t("futureBookings")}>
-            <div className="flex items-center gap-2">
-              <RadioGroupItem id="future-reassign" value="reassign" />
-              <Label htmlFor="future-reassign">{t("reassign")}</Label>
-            </div>
-            <div className="flex items-center gap-2">
-              <RadioGroupItem id="future-cancel" value="cancel" />
-              <Label htmlFor="future-cancel">{t("cancelThem")}</Label>
-            </div>
-          </RadioGroup>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => removing && run(actions.remove, { userId: removing.userId, futureBookings: future })}
-            >
-              {isSelf ? t("leaveTeam") : t("remove")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }
 
-/** The invite sheet (TEAM-002): email and role in the body, "Send invite" in the footer (Mod+Enter). */
-export function InviteSheet({ action, closeHref }: { action: Action; closeHref: string }) {
-  const t = useTranslations("teams.invite");
-  const [invite, setInvite] = useState<{ email: string; role: TeamRole }>({ email: "", role: "member" });
+// ------------------------------------------------------------------ Add member
+
+const ADD_FORM_ID = "add-member-form";
+
+export type Candidate = { id: string; name: string; email: string };
+
+/**
+ * Add member (an admin's, rules 2 and 3): someone who already has an account joins the team at
+ * once. Manager is off unless switched on. "Add member" in the footer (Mod+Enter); the sheet closes
+ * when they are in.
+ */
+export function AddMemberSheet({ candidates, add, closeHref }: { candidates: Candidate[]; add: Action; closeHref: string }) {
+  const t = useTranslations("teamMembers.add");
+  const st = useServerText();
+  const router = useRouter();
+  const [values, setValues] = useState({ userId: "", isManager: false });
+  const [state, action] = useActionState<ActionState, FormData>(async (prev, formData) => {
+    const result = await add(prev, formData);
+    if (result.status === "success") router.replace(closeHref, { scroll: false });
+    return result;
+  }, idle);
+  const personError = state.fieldErrors?.userId;
+  const empty = candidates.length === 0;
   return (
-    <ShellSheet icon={UserPlus} title={t("title")} closeHref={closeHref} footer={{ action: <SheetAction form={INVITE_FORM_ID}>{t("send")}</SheetAction> }}>
-      <PayloadForm action={action} payload={invite} submitLabel={t("send")} formId={INVITE_FORM_ID} className="flex flex-col gap-4">
-        {(errors) => (
-          <>
-            <FormField label={t("email")} htmlFor="invite-email" error={errors.email}>
-              <Input id="invite-email" type="email" value={invite.email} onChange={(e) => setInvite((v) => ({ ...v, email: e.target.value }))} />
-            </FormField>
-            <FormField label={t("role")} htmlFor="invite-role">
-              <RoleSelect id="invite-role" value={invite.role} onValueChange={(role) => setInvite((v) => ({ ...v, role }))} className="w-full" />
-            </FormField>
-          </>
-        )}
-      </PayloadForm>
+    <ShellSheet
+      icon={UserPlus}
+      title={t("title")}
+      closeHref={closeHref}
+      footer={empty ? undefined : { action: <SheetAction form={ADD_FORM_ID}>{t("submit")}</SheetAction> }}
+    >
+      {empty ? (
+        <p className="text-sm text-muted-foreground">{t("noCandidates")}</p>
+      ) : (
+        <form id={ADD_FORM_ID} action={action} onSubmit={submitWithoutReset(action)} className="flex flex-col gap-4">
+          <input type="hidden" name="payload" value={JSON.stringify(values)} />
+          <p className="text-sm text-muted-foreground">{t("intro")}</p>
+          <ConfigField name="add-member-person" label={t("person")} error={personError ? st(personError) : undefined}>
+            <Combobox
+              id="add-member-person"
+              options={candidates.map((c) => ({ value: c.id, label: `${c.name} (${c.email})` }))}
+              value={values.userId}
+              onValueChange={(userId) => setValues((v) => ({ ...v, userId }))}
+              placeholder={t("pick")}
+              searchPlaceholder={t("search")}
+              emptyText={t("noResults")}
+              className={CONFIG_FIELD_CLASS}
+              aria-invalid={personError ? true : undefined}
+              aria-describedby={personError ? "add-member-person-error" : undefined}
+            />
+          </ConfigField>
+          <SwitchList>
+            <div className="flex min-h-14 items-center gap-3 px-3 py-2">
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <label htmlFor="add-member-manager" className="text-sm font-medium">
+                  {t("manager")}
+                </label>
+                <span id="add-member-manager-hint" className="text-xs text-muted-foreground">
+                  {t("managerDescription")}
+                </span>
+              </div>
+              <Switch
+                id="add-member-manager"
+                checked={values.isManager}
+                onCheckedChange={(isManager) => setValues((v) => ({ ...v, isManager }))}
+                aria-describedby="add-member-manager-hint"
+              />
+            </div>
+          </SwitchList>
+          {state.status === "error" && state.message && !personError && (
+            <Alert variant="destructive">
+              <AlertDescription>{st(state.message)}</AlertDescription>
+            </Alert>
+          )}
+        </form>
+      )}
     </ShellSheet>
   );
 }
 
+// ------------------------------------------------------------------ a member's attribute values
+
+const ATTRIBUTES_FORM_ID = "member-attributes-form";
+const NONE = "__none";
+
+export type AttributeField = {
+  id: string;
+  name: string;
+  type: "text" | "number" | "single_select" | "multi_select";
+  options: { id: string; value: string }[];
+};
+export type MemberValue = { attributeId: string; optionId: string | null; value: string | null; weight: number | null };
+
+/** The form's state: a text per text or number attribute, the picked option ids per select. */
+type Draft = Record<string, string | string[]>;
+
+function draftOf(attributes: AttributeField[], values: MemberValue[]): Draft {
+  const draft: Draft = {};
+  for (const a of attributes) {
+    const mine = values.filter((v) => v.attributeId === a.id);
+    draft[a.id] = a.type === "text" || a.type === "number" ? (mine[0]?.value ?? "") : mine.flatMap((v) => (v.optionId ? [v.optionId] : []));
+  }
+  return draft;
+}
+
+/** Back to the stored shape; an option kept keeps its routing weight. */
+function valuesOf(attributes: AttributeField[], draft: Draft, before: MemberValue[]): MemberValue[] {
+  const weight = (attributeId: string, optionId: string) => before.find((v) => v.attributeId === attributeId && v.optionId === optionId)?.weight ?? null;
+  return attributes.flatMap((a): MemberValue[] => {
+    const value = draft[a.id];
+    if (typeof value === "string") return value.trim() ? [{ attributeId: a.id, optionId: null, value: value.trim(), weight: null }] : [];
+    return value.map((optionId) => ({ attributeId: a.id, optionId, value: null, weight: weight(a.id, optionId) }));
+  });
+}
+
 /**
- * The team page's top bar ⋮: Embed, Copy public link, Leave team (after a confirmation). A refusal
- * (the last owner can't leave) shows beside the menu, since the menu has closed by then.
+ * A member's attribute values (admins and the team's managers): one field per attribute, in the
+ * team's order. "Save" in the footer (Mod+Enter); the sheet closes once saved.
  */
-export function TeamActionsMenu({
-  teamName,
-  publicUrl,
-  embedHref,
-  selfId,
-  leave,
+export function MemberAttributesSheet({
+  name,
+  attributes,
+  values,
+  save,
+  closeHref,
 }: {
-  teamName: string;
-  publicUrl: string;
-  embedHref: string | null;
-  selfId: string;
-  leave: Action;
+  name: string;
+  attributes: AttributeField[];
+  values: MemberValue[];
+  save: (payload: unknown) => Promise<ActionState>;
+  closeHref: string;
 }) {
-  const t = useTranslations("teams.menu");
+  const t = useTranslations("teamMembers.attributes");
   const st = useServerText();
-  const tm = useTranslations("teams.members");
-  const text = { fallback: tm("failed"), server: st };
-  const [confirming, setConfirming] = useState(false);
+  const router = useRouter();
+  const [draft, setDraft] = useState<Draft>(() => draftOf(attributes, values));
   const [error, setError] = useState<string | null>(null);
-  const [busy, startTransition] = useTransition();
+  const [pending, startTransition] = useTransition();
+  const set = (id: string, value: string | string[]) => setDraft((d) => ({ ...d, [id]: value }));
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    startTransition(async () => {
+      const result = await save(valuesOf(attributes, draft, values));
+      if (result.status === "error") setError(st(result.message) ?? t("failed"));
+      else router.replace(closeHref, { scroll: false });
+    });
+  };
   return (
-    <>
-      {error && (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      )}
-      <TopBarMenu>
-        {embedHref && (
-          <DropdownMenuItem asChild>
-            <Link href={embedHref} scroll={false}>
-              <Code2 aria-hidden />
-              {t("embed")}
-            </Link>
-          </DropdownMenuItem>
+    <ShellSheet
+      icon={Tags}
+      title={t("title", { name })}
+      closeHref={closeHref}
+      footer={{ action: <SheetAction form={ATTRIBUTES_FORM_ID}>{t("submit")}</SheetAction> }}
+    >
+      <form id={ATTRIBUTES_FORM_ID} onSubmit={submit} aria-busy={pending || undefined} className="flex flex-col gap-4">
+        <p className="text-sm text-muted-foreground">{t("intro")}</p>
+        {attributes.map((a) => {
+          const id = `attribute-${a.id}`;
+          const value = draft[a.id];
+          if (a.type === "text" || a.type === "number") {
+            return (
+              <ConfigField key={a.id} name={id} label={a.name}>
+                <Input
+                  id={id}
+                  type={a.type === "number" ? "number" : "text"}
+                  inputMode={a.type === "number" ? "decimal" : undefined}
+                  maxLength={200}
+                  value={typeof value === "string" ? value : ""}
+                  onChange={(e) => set(a.id, e.target.value)}
+                  className={CONFIG_FIELD_CLASS}
+                />
+              </ConfigField>
+            );
+          }
+          const picked = Array.isArray(value) ? value : [];
+          if (a.type === "single_select") {
+            return (
+              <ConfigField key={a.id} name={id} label={a.name}>
+                <Select value={picked[0] ?? NONE} onValueChange={(v) => set(a.id, v === NONE ? [] : [v])}>
+                  <SelectTrigger id={id} className={`${CONFIG_FIELD_CLASS} data-[size=default]:h-8 max-medium:data-[size=default]:h-10`}>
+                    <SelectValue placeholder={t("pick")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>{t("none")}</SelectItem>
+                    {a.options.map((o) => (
+                      <SelectItem key={o.id} value={o.id}>
+                        {o.value}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </ConfigField>
+            );
+          }
+          return (
+            <fieldset key={a.id} className="flex min-w-0 flex-col gap-1.5">
+              <legend className="mb-1.5 text-xs text-muted-foreground">{a.name}</legend>
+              {a.options.map((o) => {
+                const optionId = `${id}-${o.id}`;
+                return (
+                  <div key={o.id} className="flex min-h-8 items-center gap-2">
+                    <Checkbox
+                      id={optionId}
+                      checked={picked.includes(o.id)}
+                      onCheckedChange={(checked) => set(a.id, checked ? [...picked, o.id] : picked.filter((p) => p !== o.id))}
+                    />
+                    <Label htmlFor={optionId} className="font-normal">
+                      {o.value}
+                    </Label>
+                  </div>
+                );
+              })}
+            </fieldset>
+          );
+        })}
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         )}
-        <DropdownMenuItem
-          onSelect={async () => {
-            try {
-              await navigator.clipboard.writeText(publicUrl);
-            } catch {
-              // Clipboard access denied (insecure context or permissions): nothing to confirm.
-            }
-          }}
-        >
-          <Copy aria-hidden />
-          {t("copyPublicLink")}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
-          <LogOut aria-hidden />
-          {t("leaveTeam")}
-        </DropdownMenuItem>
-      </TopBarMenu>
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("leaveTitle", { teamName })}</AlertDialogTitle>
-            <AlertDialogDescription>{t("leaveBody")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={busy}
-              onClick={() =>
-                startTransition(async () => {
-                  setError(await submitPayload(leave, { userId: selfId, futureBookings: "reassign" }, text));
-                })
-              }
-            >
-              {t("leaveTeam")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+      </form>
+    </ShellSheet>
   );
 }

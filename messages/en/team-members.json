@@ -1,1 +1,151 @@
-{}
+{
+  "tab": {
+    "title": "Members",
+    "descriptionAdmin": "Who is in the team and who manages it. Add someone who already has an account, or invite people by email, link or file.",
+    "descriptionManager": "Who is in the team and who manages it. An admin adds and removes people; you set their attribute values.",
+    "tableLabel": "Team members",
+    "columns": {
+      "name": "Name",
+      "email": "Email",
+      "manager": "Manager",
+      "attributes": "Attributes"
+    },
+    "you": "(you)",
+    "managerMark": "Manager",
+    "empty": "No members",
+    "addMember": "Add member",
+    "invite": "Invite"
+  },
+  "row": {
+    "makeManager": "Make manager",
+    "notManager": "Not a manager",
+    "setAttributes": "Set attributes",
+    "remove": "Remove",
+    "failed": "That didn’t work. Try again."
+  },
+  "remove": {
+    "title": "Remove {name} from {team}?",
+    "body": "They leave the team at once and stop hosting its event types. Choose what happens to their upcoming bookings of the team’s event types.",
+    "futureBookings": "Their upcoming team bookings",
+    "reassign": "Hand them to other hosts",
+    "cancel": "Cancel them",
+    "keep": "Keep",
+    "confirm": "Remove"
+  },
+  "add": {
+    "title": "Add member",
+    "intro": "Someone who already has an account joins the team at once. To bring in someone new, use Invite.",
+    "person": "Person",
+    "pick": "Pick a person",
+    "search": "Search by name or email",
+    "noResults": "No one found",
+    "noCandidates": "Everyone with an account is already in this team. Use Invite to bring in someone new.",
+    "manager": "Manager",
+    "managerDescription": "Runs how the team works: its event types, schedules, routing forms, workflows, attributes and limits.",
+    "submit": "Add member"
+  },
+  "attributes": {
+    "title": "Attributes of {name}",
+    "intro": "Routing forms and managed event types use these values to pick hosts.",
+    "none": "None",
+    "pick": "Pick one",
+    "submit": "Save",
+    "failed": "Couldn’t save the values. Try again."
+  },
+  "invite": {
+    "title": "Invite",
+    "how": "Invite by",
+    "email": "Email",
+    "link": "Link",
+    "csv": "CSV file",
+    "asMember": "Everyone invited joins as a team member. You can make them a manager afterwards.",
+    "emailIntro": "We email an invitation. It shows on their Home once they sign in with this address, and stays open for 14 days.",
+    "emailField": "Email address",
+    "send": "Send invite",
+    "linkIntro": "Anyone with the link and a verified account can join. Share it where only the right people see it.",
+    "expires": "Expires after",
+    "expiresHint": "Days, from 1 to 30.",
+    "maxUses": "Max uses",
+    "maxUsesHint": "Leave empty for no limit, or 1 to 1,000.",
+    "noLimit": "No limit",
+    "createLink": "Create link",
+    "linkCreated": "Link created. Copy it from Invite links, under the members.",
+    "csvIntro": "One column is read: email. The header row names it; other columns are ignored. Up to 100 rows, 64 KB.",
+    "file": "CSV file",
+    "sendAll": "Send invitations",
+    "failed": "That didn’t work. Try again."
+  },
+  "csv": {
+    "noFile": "Choose a CSV file to upload.",
+    "tooLarge": "The file is larger than 64 KB.",
+    "forbidden": "Only an admin can invite people.",
+    "notVerified": "Verify your email address first.",
+    "gone": "This team no longer exists.",
+    "invited": "{count, plural, one {# invited} other {# invited}}",
+    "skipped": "{count, plural, one {# skipped} other {# skipped}}",
+    "errors": "{count, plural, one {# error} other {# errors}}",
+    "line": "Line {line}",
+    "file": "File",
+    "nothing": "The file has no rows to invite."
+  },
+  "links": {
+    "title": "Invite links",
+    "description": "Anyone with a link joins as a team member until it expires, is used up or is revoked.",
+    "tableLabel": "Invite links",
+    "columns": {
+      "link": "Link",
+      "expires": "Expires",
+      "uses": "Uses"
+    },
+    "uses": "{uses} of {max}",
+    "usesNoLimit": "{uses}, no limit",
+    "expired": "Expired",
+    "usedUp": "Used up",
+    "copy": "Copy",
+    "copied": "Copied",
+    "revoke": "Revoke",
+    "menuLabel": "invite link created {date}",
+    "revokeTitle": "Revoke this link?",
+    "revokeBody": "Nobody can join with it any more. People who already joined stay in the team.",
+    "keep": "Keep"
+  },
+  "pending": {
+    "title": "Pending invitations",
+    "description": "Sent by email and not yet answered.",
+    "tableLabel": "Pending invitations",
+    "columns": {
+      "email": "Email",
+      "until": "Open until"
+    },
+    "cancel": "Cancel invitation",
+    "menuLabel": "invitation for {email}"
+  },
+  "home": {
+    "title": "Team invitations",
+    "description": "{count, plural, one {You are invited to join a team.} other {You are invited to join # teams.}}",
+    "invitedBy": "Invited by {inviter} · open until {date}",
+    "openUntil": "Open until {date}",
+    "accept": "Accept",
+    "decline": "Decline",
+    "acceptFor": "Accept the invitation to {team}",
+    "declineFor": "Decline the invitation to {team}",
+    "joined": "You joined {team}.",
+    "declined": "You declined the invitation to {team}.",
+    "failed": "That didn’t work. Try again."
+  },
+  "join": {
+    "metaTitle": "Join a team",
+    "title": "Join {team}",
+    "intro": "You were sent a link to join {team} on {appName}. You join as a team member.",
+    "signedInAs": "Signed in as {email}.",
+    "join": "Join {team}",
+    "joined": "You joined {team}.",
+    "already": "You are already in {team}.",
+    "next": "Team event types you host show under Event types.",
+    "invalid": "This invite link is no longer valid. Ask the person who sent it for a new one.",
+    "verify": "Verify your email address first, then open this link again.",
+    "rateLimited": "Too many attempts. Please wait a while and try again.",
+    "failed": "Couldn’t join the team. Try again.",
+    "home": "Go to Home"
+  }
+}
