@@ -1,0 +1,150 @@
+import { createTranslator, NextIntlClientProvider } from "next-intl";
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import deAvailability from "@/messages/de/availability.json";
+import deCommon from "@/messages/de/common.json";
+import deShell from "@/messages/de/shell.json";
+import deTeamSchedules from "@/messages/de/team-schedules.json";
+import deUi from "@/messages/de/ui.json";
+import enAvailability from "@/messages/en/availability.json";
+import enCommon from "@/messages/en/common.json";
+import enShell from "@/messages/en/shell.json";
+import enTeamSchedules from "@/messages/en/team-schedules.json";
+import enUi from "@/messages/en/ui.json";
+import type { Database } from "@/db/client";
+import { TeamError, type TeamActor } from "@/features/teams/server/access";
+import type { TeamTabContext } from "@/features/teams/components/team-tabs";
+import type { ScheduleView } from "../server/service";
+
+const MESSAGES = {
+  en: { teamSchedules: enTeamSchedules, availability: enAvailability, common: enCommon, shell: enShell, ui: enUi },
+  de: { teamSchedules: deTeamSchedules, availability: deAvailability, common: deCommon, shell: deShell, ui: deUi },
+};
+
+const { state, list, view, created } = vi.hoisted(() => ({
+  state: { locale: "en" as "en" | "de" },
+  list: vi.fn(),
+  view: vi.fn(),
+  created: vi.fn(async (_teamId: string, _formData: FormData) => {}),
+}));
+
+vi.mock("next-intl/server", () => ({
+  getLocale: async () => state.locale,
+  getTranslations: async (namespace: string) => createTranslator({ locale: state.locale, messages: MESSAGES[state.locale], namespace: namespace as never }),
+}));
+// The sheet's close button reads the router; a static render has none mounted.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {} }) }));
+vi.mock("../server/team-schedules", () => ({ listTeamSchedules: list }));
+vi.mock("../server/service", () => ({ getTeamScheduleView: view }));
+vi.mock("../server/team-actions", () => ({ createTeamScheduleAction: created }));
+
+const { teamSchedulesTab, TeamSchedulesList } = await import("./team-schedules-tab");
+
+const WEEKDAYS = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start: "09:00", end: "17:00" }));
+const SCHEDULES: ScheduleView[] = [
+  { id: "s1", name: "Support hours", timeZone: "America/New_York", isDefault: false, rules: WEEKDAYS, overrides: [] },
+  { id: "s2", name: "Weekend desk", timeZone: "Europe/Berlin", isDefault: false, rules: [{ weekday: 6, start: "10:00", end: "14:00" }], overrides: [] },
+];
+
+const ctx = (query: Record<string, string | undefined> = {}, actor: TeamActor = { id: "boss", role: "user" }): TeamTabContext => ({
+  db: {} as Database,
+  actor,
+  viewer: { admin: false, manager: true, inTeam: true },
+  team: { id: "t1", name: "Support", slug: "support" } as TeamTabContext["team"],
+  user: { id: "boss", timeZone: "Europe/Berlin", weekStart: 1 },
+  query,
+  appUrl: "https://cal.test",
+});
+
+const render = (node: ReactNode) =>
+  renderToStaticMarkup(
+    <NextIntlClientProvider locale={state.locale} messages={MESSAGES[state.locale]} timeZone="UTC">
+      {node}
+    </NextIntlClientProvider>,
+  );
+
+beforeEach(() => {
+  state.locale = "en";
+  list.mockReset().mockResolvedValue(SCHEDULES.map(({ id, name, timeZone, isDefault }) => ({ id, name, timeZone, isDefault })));
+  view.mockReset().mockImplementation(async (_db: unknown, _teamId: string, id: string) => SCHEDULES.find((s) => s.id === id) ?? null);
+  created.mockClear();
+});
+
+describe("the Schedules tab", () => {
+  it("lists the team's schedules with their hours and time zone, each row opening its editor", async () => {
+    const panel = await teamSchedulesTab(ctx());
+    expect(list).toHaveBeenCalledWith(expect.anything(), { id: "boss", role: "user" }, "t1");
+    const html = render(panel.content);
+    expect(html).toContain("Team schedules");
+    expect(html).toContain("Support hours");
+    expect(html).toContain("Mon – Fri · 09:00 – 17:00");
+    expect(html).toContain("America/New York");
+    expect(html).toContain('href="/teams/t1/schedules/s1"');
+    expect(html).toContain('aria-label="Open Support hours"');
+    expect(html).toContain('href="/teams/t1/schedules/s2"');
+    expect(html).toContain("Sat · 10:00 – 14:00");
+  });
+
+  it("puts New schedule in the top bar, opening the tab's sheet", async () => {
+    const panel = await teamSchedulesTab(ctx());
+    expect(Object.keys(panel.actions ?? {})).toEqual(["new-schedule"]);
+    const bar = render(panel.actions!["new-schedule"]);
+    expect(bar).toContain('href="/teams/t1?tab=schedules&amp;schedule=new"');
+    expect(bar).toContain("New schedule");
+    expect(panel.sheet).toBeUndefined();
+  });
+
+  it("opens the New schedule sheet with a name, the viewer's time zone and Create in its footer", async () => {
+    const panel = await teamSchedulesTab(ctx({ tab: "schedules", schedule: "new" }));
+    const sheet = render(panel.sheet);
+    expect(sheet).toContain('data-shell="sheet"');
+    expect(sheet).toContain('aria-label="New schedule"');
+    expect(sheet).toContain('id="new-team-schedule-form"');
+    expect(sheet).toContain('name="name"');
+    expect(sheet).toContain("Europe/Berlin");
+    expect(sheet).toMatch(/data-shell="sheet-foot"[^]*form="new-team-schedule-form"[^]*Create/);
+    expect(sheet).toContain('href="/teams/t1?tab=schedules"');
+  });
+
+  it("creates through the team's action, bound to this team", async () => {
+    const panel = await teamSchedulesTab(ctx({ schedule: "new" }));
+    const form = new FormData();
+    const sheet = panel.sheet as { props: { children: { props: { action: (f: FormData) => Promise<void> } } } };
+    await sheet.props.children.props.action(form);
+    expect(created).toHaveBeenCalledWith("t1", form);
+  });
+
+  it("says so in one quiet line when the team has none", async () => {
+    list.mockResolvedValue([]);
+    const html = render((await teamSchedulesTab(ctx())).content);
+    expect(html).toContain("No team schedules yet.");
+    expect(html).not.toContain('role="row" class="relative');
+  });
+
+  it("is refused to someone who may not manage the team: the page answers it", async () => {
+    list.mockRejectedValue(new TeamError("FORBIDDEN"));
+    await expect(teamSchedulesTab(ctx({}, { id: "member", role: "user" }))).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(view).not.toHaveBeenCalled();
+  });
+
+  it("reads in German", async () => {
+    state.locale = "de";
+    const panel = await teamSchedulesTab(ctx({ schedule: "new" }));
+    const html = render(panel.content);
+    expect(html).toContain("Team-Zeitpläne");
+    expect(html).toContain("Mo – Fr · 09:00 – 17:00");
+    expect(html).toContain('aria-label="Support hours öffnen"');
+    expect(render(panel.actions!["new-schedule"])).toContain("Neuer Zeitplan");
+    expect(render(panel.sheet)).toContain("Erstellen");
+  });
+});
+
+describe("TeamSchedulesList", () => {
+  it("cuts each cell with its full text as a tooltip and keeps only the name on a phone", () => {
+    const html = render(<TeamSchedulesList teamId="t1" rows={[{ id: "s1", name: "Support hours", timeZone: "Asia/Ho_Chi_Minh", hours: "Mon – Fri · 09:00 – 17:00" }]} />);
+    expect(html).toContain('title="Support hours"');
+    expect(html).toContain('title="Asia/Ho Chi Minh"');
+    expect(html.match(/max-medium:hidden/g)?.length).toBeGreaterThanOrEqual(4);
+  });
+});

@@ -1,1 +1,23 @@
-{}
+{
+  "list": {
+    "title": "Team schedules",
+    "description": "Working hours that belong to the team rather than to one person. A team event type that uses one offers these hours for every host; each host's own bookings and calendars still block their time.",
+    "tableLabel": "Team schedules",
+    "columns": {
+      "name": "Name",
+      "hours": "Hours",
+      "timeZone": "Time zone"
+    },
+    "open": "Open {name}",
+    "empty": "No team schedules yet.",
+    "noDays": "No working days",
+    "hoursVary": "Hours vary by day"
+  },
+  "newSchedule": "New schedule",
+  "create": "Create",
+  "server": {
+    "scheduleGone": "This schedule no longer exists.",
+    "forbidden": "Only an administrator or a manager of this team can change its schedules.",
+    "scheduleSaved": "Schedule saved."
+  }
+}
