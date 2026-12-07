@@ -23,8 +23,25 @@ function Chips({ b, now }: { b: HostBooking; now: number }) {
   );
 }
 
-/** One booking in the list: time, who, where and its chips. The row is a link that opens the booking's sheet. */
-export function BookingListRow({ b, href, selected, prefs, now }: { b: HostBooking; href: string; selected: boolean; prefs: FormatPrefs; now: number }) {
+/**
+ * One booking in the list: time, who, where and its chips. The row is a link that opens the booking's sheet.
+ * `hosts`, in a team's view of every host: who hosts it, a quiet line under the invitee.
+ */
+export function BookingListRow({
+  b,
+  href,
+  selected,
+  prefs,
+  now,
+  hosts,
+}: {
+  b: HostBooking;
+  href: string;
+  selected: boolean;
+  prefs: FormatPrefs;
+  now: number;
+  hosts?: string[];
+}) {
   const t = useTranslations("bookings.row");
   const locationText = useLocationText();
   const primary = b.attendees.find((a) => !a.isGuest) ?? b.attendees[0];
@@ -47,6 +64,9 @@ export function BookingListRow({ b, href, selected, prefs, now }: { b: HostBooki
         <span className="order-3 col-span-2 flex min-w-0 flex-col gap-0.5 medium:order-none medium:col-span-1">
           <span className="truncate font-medium">{t("withInvitee", { title: b.eventTitle, name })}</span>
           <span className="truncate text-xs text-muted-foreground">{primary?.email}</span>
+          {hosts && hosts.length > 0 && (
+            <span className="truncate text-xs text-muted-foreground">{t("hostedBy", { names: hosts.join(", ") })}</span>
+          )}
         </span>
         <span className="hidden truncate text-muted-foreground medium:block">{locationText(b.locationKind, b.locationValue)}</span>
         <span className="flex flex-wrap justify-self-start gap-1">

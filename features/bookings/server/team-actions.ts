@@ -19,7 +19,7 @@ const schema = z.object({
   reason: z.string().trim().max(500).optional(),
 });
 
-/** A team admin or owner cancels any booking of the team's event types (TEAM-013). */
+/** An admin or the team's manager cancels any booking of the team's event types (TEAM-013). */
 export async function teamAdminCancelAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const parsed = schema.safeParse({ teamId: formData.get("teamId"), bookingId: formData.get("bookingId"), reason: formData.get("reason") || undefined });
@@ -37,10 +37,11 @@ export async function teamAdminCancelAction(_prev: ActionState, formData: FormDa
       },
     });
   } catch (error) {
-    if (error instanceof TeamError) return { status: "error", message: "Only team admins can cancel team bookings." };
+    if (error instanceof TeamError) return { status: "error", message: "Only an admin or the team's manager can do that." };
     if (error instanceof BookingFailure) return { status: "error", message: "This booking can't be cancelled anymore." };
     throw error;
   }
   revalidatePath("/bookings");
-  redirect("/bookings?notice=cancelled");
+  // Back to the team's list, where the confirmation is shown.
+  redirect(`/bookings?${new URLSearchParams({ team: parsed.data.teamId, notice: "cancelled" })}`);
 }

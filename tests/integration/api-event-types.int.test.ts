@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { eventType } from "@/db/schema";
+import { eventType, membership } from "@/db/schema";
 import { type ApiResult, createApiEventType, deleteApiEventType, getApiEventType, patchApiEventType } from "@/features/api/server/event-types";
 import {
   createApiTeamEventType,
@@ -16,13 +16,13 @@ import { createTeamEventType, setHosts, setManaged } from "@/features/teams/serv
 import { updateTeam } from "@/features/teams/server/service";
 import { authenticate, resetApiRates } from "@/lib/api/auth";
 import { testDatabase } from "./helpers";
-import { apiAuth, booker, form, MON, NOW, world } from "./team-fixtures";
+import { adminActor, apiAuth, booker, form, manager, MON, NOW, world } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** The person acting, as a signed-in session would carry them. */
 const who = (id: string): TeamActor => ({ id, role: "user" });
 
-/** Event types through the API (API-009): the editor's schemas, ownership, team roles. */
+/** Event types through the API (API-009): the editor's schemas, ownership, the team's managers. */
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -49,9 +49,14 @@ function data<T>(result: ApiResult<T>): T {
 }
 
 let teamId: string;
+/** ada, a server admin who is not in the team, signed in. */
+let admin: TeamActor;
 
 beforeEach(async () => {
   teamId = await world(db);
+  // bob manages the team; cy and dee are members; ada (an admin) and eve are not in it.
+  await manager(db, teamId, "bob");
+  admin = await adminActor(db, "ada");
 });
 
 describe("personal event types (API-009)", () => {
@@ -104,12 +109,12 @@ describe("personal event types (API-009)", () => {
   it("keeps the template's value for a locked field on a managed copy", async () => {
     const template = await createTeamEventType(
       db,
-      who("ada"),
+      admin,
       teamId,
       "managed",
       form({ title: "Template", slug: "tpl" }),
     );
-    await setManaged(db, who("ada"), teamId, template, { lockedFields: ["title"], assignees: ["cy"], now: NOW });
+    await setManaged(db, admin, teamId, template, { lockedFields: ["title"], assignees: ["cy"], now: NOW });
     const [copy] = await db.select().from(eventType).where(eq(eventType.parentId, template));
     const patched = data(await patchApiEventType(db, "cy", copy.id, { title: "Mine" }, { appUrl: ctx.appUrl, username: "cy" }));
     expect(patched.title).toBe("Template");
@@ -117,7 +122,7 @@ describe("personal event types (API-009)", () => {
 });
 
 describe("team event types (API-009)", () => {
-  it("lets an admin create a round-robin type and set weighted hosts; members read only", async () => {
+  it("lets the team's manager create a round-robin type and set weighted hosts; members read only", async () => {
     const created = data(await createApiTeamEventType(db, who("bob"), teamId, body({ schedulingType: "round_robin" })));
     expect(created.schedulingType).toBe("round_robin");
 
@@ -159,14 +164,27 @@ describe("team event types (API-009)", () => {
     expect(data(await deleteApiTeamEventType(db, who("bob"), teamId, created.id, NOW))).toBeNull();
   });
 
-  it("shows a member of a private team only themselves as a host, and an admin everyone", async () => {
-    const id = await createTeamEventType(db, who("ada"), teamId, "round_robin", form());
+  it("lets a signed-in admin outside the team change its event types, but not an app acting for them", async () => {
+    const created = data(await createApiTeamEventType(db, admin, teamId, body({ schedulingType: "round_robin" })));
+    expect(data(await patchApiTeamEventType(db, admin, teamId, created.id, { title: "Renamed" })).title).toBe("Renamed");
+    const viaApp: TeamActor = { ...admin, viaApp: true };
+    expect(failure(await createApiTeamEventType(db, viaApp, teamId, body({ slug: "x", schedulingType: "collective" }))).code).toBe("not_found");
+    expect(failure(await patchApiTeamEventType(db, viaApp, teamId, created.id, { title: "x" })).code).toBe("not_found");
+    // In the team but not its manager, the app still gets no more than a member.
+    await db.insert(membership).values({ teamId, userId: "ada", role: "member" });
+    expect(failure(await patchApiTeamEventType(db, viaApp, teamId, created.id, { title: "x" })).code).toBe("forbidden");
+    await manager(db, teamId, "ada");
+    expect(data(await patchApiTeamEventType(db, viaApp, teamId, created.id, { title: "Managed" })).title).toBe("Managed");
+  });
+
+  it("shows a member of a private team only themselves as a host, and its manager and an admin everyone", async () => {
+    const id = await createTeamEventType(db, admin, teamId, "round_robin", form());
     const host = (userId: string) => ({ userId, isFixed: true, weight: 100, priority: 2 });
-    await setHosts(db, who("ada"), teamId, id, {
+    await setHosts(db, admin, teamId, id, {
       hosts: [host("bob"), host("cy"), host("dee")],
       roundRobinWindowDays: 30,
     });
-    await updateTeam(db, who("ada"), teamId, {
+    await updateTeam(db, admin, teamId, {
       name: "Acme",
       slug: "acme",
       logoUrl: null,
@@ -179,6 +197,7 @@ describe("team event types (API-009)", () => {
     expect(seen.otherHostCount).toBe(2);
     const all = data(await getApiTeamEventType(db, who("bob"), teamId, id));
     expect(all.hosts.map((h) => h.userId).sort()).toEqual(["bob", "cy", "dee"]);
+    expect(data(await getApiTeamEventType(db, admin, teamId, id)).hosts).toHaveLength(3);
   });
 
   it("refuses hosts on a managed type", async () => {

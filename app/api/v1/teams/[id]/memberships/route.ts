@@ -5,7 +5,7 @@ import { listApiMembers } from "@/features/api/server/teams";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/v1/teams/{id}/memberships (teams:members:read): members see only themselves in a private team. */
+/** GET /api/v1/teams/{id}/memberships (teams:members:read): the team's managers, with who manages it. */
 export async function GET(request: Request, ctx: RouteContext<"/api/v1/teams/[id]/memberships">) {
   const { id } = await ctx.params;
   return withCaller(request, "teams:members:read", async (caller) =>

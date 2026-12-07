@@ -6,14 +6,14 @@ import { BookingFailure, HOLD_TTL_MS } from "@/features/bookings/server/core";
 import { explainDay } from "@/features/bookings/server/explain";
 import { getAvailableSlots, getTeamSlots, holdSlot } from "@/features/bookings/server/service";
 import { cachedExternalBusyFor, externalBusyFor } from "@/features/calendars/server/runtime";
-import { roleIn } from "@/features/teams/server/access";
-import { atLeast } from "@/features/teams/roles";
+import { mayTeam } from "@/features/teams/server/actor";
 import type { ApiCaller } from "@/lib/api/auth";
 import { fail } from "@/lib/api/respond";
 import { addDays, formatDate, isValidTimeZone, localDateOf } from "@/lib/availability/tz";
 import type { ExclusionReason } from "@/lib/availability/types";
 import { hashToken, randomToken } from "@/lib/ids";
 import { ApiWriteError, apiBookingTarget } from "./booking-create";
+import { actorOf } from "./route-kit";
 
 /** Slots and slot reservations through the REST API (API-009). */
 
@@ -54,14 +54,13 @@ function refusal(error: unknown): never {
 
 /** Slots of an event type the caller may book; with `explain`, why each other time is not offered. */
 export async function listApiSlots(db: Database, caller: ApiCaller, query: SlotsQuery, now: number): Promise<ApiSlots> {
-  const target = await apiBookingTarget(db, caller.user.id, query.eventTypeId);
+  const target = await apiBookingTarget(db, actorOf(caller), query.eventTypeId);
   if (!target) throw new ApiWriteError("not_found", "No such event type of yours.");
   const { eventType, host, hosts } = target;
   const wantsReasons = query.explain === "true";
   if (wantsReasons) {
-    // Reasons name the owner's own calendar, so only the owner or a team admin sees them (AVL-008).
-    const role = eventType.teamId ? await roleIn(db, caller.user.id, eventType.teamId) : null;
-    if (eventType.teamId && !(role && atLeast(role, "admin")))throw new ApiWriteError("forbidden", "Only the event type's owner or a team admin can ask for reasons.");
+    // Reasons name the hosts' own calendars, so only the owner or the team's managers see them (AVL-008).
+    if (eventType.teamId && !(await mayTeam(db, actorOf(caller), eventType.teamId, "manage"))) throw new ApiWriteError("forbidden", "Your role in this team doesn't allow that.");
   }
   const start = Date.parse(query.start);
   const end = Date.parse(query.end);
@@ -104,7 +103,7 @@ export async function listApiSlots(db: Database, caller: ApiCaller, query: Slots
 
 /** Holds a slot of a personal event type so nobody else can book it while the caller fills in a form. */
 export async function reserveApiSlot(db: Database, caller: ApiCaller, input: ReserveInput, now: number): Promise<{ reservationUid: string; expiresAt: string }> {
-  const target = await apiBookingTarget(db, caller.user.id, input.eventTypeId);
+  const target = await apiBookingTarget(db, actorOf(caller), input.eventTypeId);
   if (!target) throw new ApiWriteError("not_found", "No such event type of yours.");
   // `holdSlot` holds one host only; a team slot's host is chosen at booking time.
   if (target.hosts || target.eventType.teamId) throw new ApiWriteError("validation_failed", "Team event types can't be reserved");
@@ -129,7 +128,7 @@ export async function reserveApiSlot(db: Database, caller: ApiCaller, input: Res
 export async function releaseApiSlot(db: Database, caller: ApiCaller, reservationUid: string): Promise<void> {
   const hash = hashToken(reservationUid);
   const [row] = await db.select().from(slotReservation).where(eq(slotReservation.sessionTokenHash, hash));
-  const target = row ? await apiBookingTarget(db, caller.user.id, row.eventTypeId) : null;
+  const target = row ? await apiBookingTarget(db, actorOf(caller), row.eventTypeId) : null;
   const holds = target && (target.host.id === row.userId || target.hosts?.some((h) => h.host.id === row.userId));
   if (!row || !holds) throw new ApiWriteError("not_found", "No such reservation.");
   await db.delete(slotReservation).where(and(eq(slotReservation.sessionTokenHash, hash), eq(slotReservation.userId, row.userId)));

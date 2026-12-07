@@ -22,8 +22,8 @@ export type BookingFilterValues = { tab: string; eventType?: string; team?: stri
 export type BookingFilterProps = {
   values: BookingFilterValues;
   eventTypes: { id: string; title: string }[];
-  /** The host's teams; with none, the team filter is left out. */
-  teams?: { id: string; name: string }[];
+  /** The person's teams (every team for an admin); with none, the team filter is left out. `allHosts`: choosing it lists every host's bookings. */
+  teams?: { id: string; name: string; allHosts?: boolean }[];
   weekStartsOn?: number;
 };
 
@@ -259,11 +259,18 @@ export function BookingFilterChips(props: BookingFilterProps) {
     });
   }
   if (values.team) {
+    const chosen = teams.find((x) => x.id === values.team);
     chips.push({
       id: "team",
       name: t("team"),
       value:
-        values.team === PERSONAL ? t("personalOnly") : (teams.find((x) => x.id === values.team)?.name ?? t("unknown")),
+        values.team === PERSONAL
+          ? t("personalOnly")
+          : chosen
+            ? chosen.allHosts
+              ? t("teamAllHosts", { team: chosen.name })
+              : chosen.name
+            : t("unknown"),
       clearHref: bookingsUrl({ ...values, team: undefined }),
     });
   }

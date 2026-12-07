@@ -9,13 +9,19 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { meetingJoinUrl } from "@/features/dashboard/overview";
 import type { FormatPrefs } from "@/lib/format";
 import type { BookingTab, HostBooking } from "../server/service";
+import { sheetActions } from "../team-view";
 import { AcceptAction } from "./decision-form";
 import { BookingMenu } from "./host-booking-actions";
 import { HostBookingDetails } from "./host-booking-row";
 
+/** A team's view of every host (the person runs the team): who hosts the booking and what the list knows of it. */
+export type SheetTeamView = { teamId: string; hosts: { id: string; name: string }[]; canReassign: boolean };
+
 /**
  * One booking beside the list (`/bookings?booking=<uid>`): its details in the body, and in the
  * footer the one action that fits (Accept a request, or Join the call) with a ⋮ for the rest.
+ * `team`: the booking as seen in a team's view of every host, by `viewerId`; only what the server
+ * allows that viewer is offered.
  */
 export function BookingSheet({
   b,
@@ -24,6 +30,8 @@ export function BookingSheet({
   now,
   closeHref,
   defaultOpen,
+  viewerId,
+  team,
 }: {
   b: HostBooking;
   tab: BookingTab;
@@ -31,20 +39,23 @@ export function BookingSheet({
   now: number;
   closeHref: string;
   defaultOpen: boolean;
+  viewerId?: string;
+  team?: SheetTeamView;
 }) {
   const t = useTranslations("bookings");
   const [sent, setSent] = useState<string | null>(null);
   const primary = b.attendees.find((a) => !a.isGuest) ?? b.attendees[0];
   const invitee = { name: primary?.name ?? t("row.invitee"), email: primary?.email ?? "" };
-  const live = b.endAt.getTime() > now;
-  const decidable = b.status === "pending" && live && (tab === "upcoming" || tab === "unconfirmed");
-  const joinUrl = b.status === "accepted" && live ? meetingJoinUrl(b.locationValue) : null;
-  const upcomingAccepted = tab === "upcoming" && b.status === "accepted";
-  const reschedule = upcomingAccepted && b.canRequestReschedule && Boolean(primary);
-  const noShow = tab === "past" && b.status === "accepted";
+  const isHost = !team || team.hosts.some((h) => h.id === viewerId);
+  const can = sheetActions(
+    { status: b.status, endAt: b.endAt, canRequestReschedule: b.canRequestReschedule, hasInvitee: Boolean(primary) },
+    { tab, now, isHost, runsTeam: Boolean(team), canReassign: team?.canReassign ?? false },
+  );
+  const joinUrl = can.join ? meetingJoinUrl(b.locationValue) : null;
+  const organizer = team?.hosts.find((h) => h.id === b.organizerId);
 
-  const menuItems = decidable || reschedule || upcomingAccepted || noShow;
-  const action = decidable ? (
+  const menuItems = can.decline || can.reschedule || can.reassign || can.cancel !== null || can.noShow !== null;
+  const action = can.accept ? (
     <AcceptAction bookingId={b.id} />
   ) : joinUrl ? (
     <SheetAction type="button" onClick={() => window.open(joinUrl, "_blank", "noopener,noreferrer")}>
@@ -54,13 +65,19 @@ export function BookingSheet({
   const menu = menuItems ? (
     <BookingMenu
       bookingId={b.id}
+      teamId={team?.teamId}
       invitee={invitee}
-      decline={decidable}
-      reschedule={reschedule}
-      cancel={upcomingAccepted}
+      decline={can.decline}
+      reschedule={can.reschedule}
+      reassign={can.reassign}
+      cancel={can.cancel !== null}
       noShow={
-        noShow
-          ? { host: { noShow: b.hostNoShow }, attendees: b.attendees.map((a) => ({ id: a.id, label: a.isGuest ? a.email : a.name, noShow: a.noShow })) }
+        can.noShow
+          ? {
+              // The viewer's own booking reads "You (host)"; someone else's names its organizer.
+              host: { noShow: b.hostNoShow, name: b.organizerId === viewerId ? undefined : organizer?.name },
+              attendees: b.attendees.map((a) => ({ id: a.id, label: a.isGuest ? a.email : a.name, noShow: a.noShow })),
+            }
           : undefined
       }
       onSent={setSent}
@@ -80,7 +97,7 @@ export function BookingSheet({
           <AlertDescription>{sent}</AlertDescription>
         </Alert>
       )}
-      <HostBookingDetails b={b} prefs={prefs} />
+      <HostBookingDetails b={b} prefs={prefs} hosts={team?.hosts.map((h) => h.name)} />
     </ShellSheet>
   );
 }
