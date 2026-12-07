@@ -11,11 +11,11 @@ import { routingFormSchema } from "@/features/routing-forms/schemas";
 import { createForm, submitResponse, updateForm } from "@/features/routing-forms/server/service";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { testDatabase } from "./helpers";
-import { booker, code, form, MON, NOW, world } from "./team-fixtures";
+import { booker, code, form, MON, NOW, adminWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
-/** The person acting, as a signed-in session would carry them. */
-const who = (id: string): TeamActor => ({ id, role: "user" });
+/** The person acting, as a signed-in session would carry them ("ada" is a server admin). */
+const who = (id: string): TeamActor => ({ id, role: id === "ada" ? "admin" : "user" });
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -67,7 +67,7 @@ const rule = (patch: Record<string, unknown> = {}) => ({
 });
 
 beforeEach(async () => {
-  teamId = await world(db);
+  teamId = await adminWorld(db);
   etId = await createTeamEventType(db, who("ada"), teamId, "round_robin", form({ slug: "demo", title: "Demo" }));
   await setHosts(db, who("ada"), teamId, etId, {
     hosts: [host("bob"), host("cy"), host("dee")],

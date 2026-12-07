@@ -7,7 +7,7 @@ import { createEventType } from "@/features/event-types/server/service";
 import { createTeamEventType, setManaged } from "@/features/teams/server/event-types";
 import { templateContext } from "@/features/workflows/steps/context";
 import { renderTemplate } from "@/features/workflows/render";
-import { booker, code, form, MON, NOW, world } from "./team-fixtures";
+import { booker, code, form, MON, NOW, managedWorld } from "./team-fixtures";
 import { testDatabase } from "./helpers";
 import type { TeamActor } from "@/features/teams/server/access";
 
@@ -38,7 +38,7 @@ afterEach(() => vi.useRealTimers());
 const question = (key: string, type: string, extra: Record<string, unknown> = {}) => ({ key, type, label: key, placeholder: null, required: false, hidden: false, options: [], condition: null, ...extra });
 
 async function setup(patch: Record<string, unknown> = {}) {
-  await world(db);
+  await managedWorld(db);
   return createEventType(db, "ada", form(patch), { defaultReminder: false });
 }
 
@@ -103,7 +103,7 @@ describe("address and multi-email answers (EVT-009)", () => {
 
 describe("managed templates (EVT-023)", () => {
   it("locking policies pushes hideOrganizerEmail and the reschedule cutoff to the copies", async () => {
-    const teamId = await world(db);
+    const teamId = await managedWorld(db);
     const id = await createTeamEventType(
       db,
       who("ada"),
@@ -117,7 +117,7 @@ describe("managed templates (EVT-023)", () => {
   });
 
   it("locking questions pushes splitName", async () => {
-    const teamId = await world(db);
+    const teamId = await managedWorld(db);
     const id = await createTeamEventType(db, who("ada"), teamId, "managed", form({ slug: "demo", splitName: true }));
     await setManaged(db, who("ada"), teamId, id, { lockedFields: ["questions"], assignees: ["cy"], now: NOW });
     const [copy] = await db.select().from(eventType).where(eq(eventType.parentId, id));

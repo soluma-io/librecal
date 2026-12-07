@@ -10,7 +10,7 @@ import { createTeamEventType, setHosts, setManaged } from "@/features/teams/serv
 import { computeSlots } from "@/lib/availability/slots";
 import type { EventTypeInput } from "@/lib/availability/types";
 import { testDatabase } from "./helpers";
-import { booker, form, MON, NOW, world } from "./team-fixtures";
+import { booker, form, MON, NOW, managedWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** The person acting, as a signed-in session would carry them. */
@@ -43,7 +43,7 @@ async function load(hostId: string, scopes: Parameters<typeof loadHostInput>[1][
 }
 
 beforeEach(async () => {
-  teamId = await world(db);
+  teamId = await managedWorld(db);
   const rr = await createTeamEventType(db, who("ada"), teamId, "round_robin", form({ slug: "rr" }));
   await setHosts(db, who("ada"), teamId, rr, {
     hosts: [{ userId: "cy", isFixed: false, weight: 100, priority: 2 }],

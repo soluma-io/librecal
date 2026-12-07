@@ -14,7 +14,7 @@ import { createWorkflowRunHandler } from "@/jobs/workflow-run";
 import { stableJobId } from "@/lib/jobs/job-id";
 import type { EmailRequest } from "@/lib/jobs/queues";
 import { resetDatabase, testDatabase } from "./helpers";
-import { booker, code, form, MON, NOW, world } from "./team-fixtures";
+import { booker, code, form, MON, NOW, managedWorld } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
 
 /** The person acting, as a signed-in session would carry them. */
@@ -60,7 +60,7 @@ const runQueued = async () => {
 };
 
 async function setup(patch: Record<string, unknown> = {}) {
-  await world(db);
+  await managedWorld(db);
   queue.clear();
   emails.length = 0;
   const id = await createEventType(db, "ada", form(patch));
@@ -190,7 +190,7 @@ const submit = (formId: string, email = "lead@example.com") => submitResponse(db
 
 describe("routing form workflow triggers (NTF-011)", () => {
   beforeEach(async () => {
-    await world(db);
+    await managedWorld(db);
     queue.clear();
     emails.length = 0;
   });
