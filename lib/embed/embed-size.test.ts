@@ -28,7 +28,10 @@ type FakeElement = {
 
 /** Matches the only selectors the loader uses on host markup: a list of `[attribute]`. */
 function matches(el: FakeElement, selector: string): boolean {
-  return selector.split(",").some((part) => /^\[([\w-]+)\]$/.exec(part.trim())?.[1]! in el.attributes);
+  return selector.split(",").some((part) => {
+    const name = /^\[([\w-]+)\]$/.exec(part.trim())?.[1];
+    return name !== undefined && name in el.attributes;
+  });
 }
 
 function element(tagName: string): FakeElement {
