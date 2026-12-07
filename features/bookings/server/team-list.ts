@@ -72,6 +72,10 @@ async function hostsOf(db: Database, rows: { id: string; organizerId: string; or
   );
 }
 
+/** The event type has a non-fixed host besides the organizer who is in its team: someone to reassign to. */
+const otherPoolHost = () =>
+  sql<boolean>`exists (select 1 from event_type_host eth join membership m on m.user_id = eth.user_id and m.team_id = ${eventType.teamId} where eth.event_type_id = ${booking.eventTypeId} and not eth.is_fixed and eth.user_id <> ${booking.organizerId})`;
+
 export async function listTeamBookings(
   db: Database,
   actor: TeamActor,
@@ -81,7 +85,7 @@ export async function listTeamBookings(
   await requireTeamFor(db, actor, teamId, "manage");
   const now = new Date(filter.now);
   const rows = await db
-    .select(selection)
+    .select({ ...selection, otherPoolHost: otherPoolHost() })
     .from(booking)
     .innerJoin(eventType, eq(eventType.id, booking.eventTypeId))
     .innerJoin(user, eq(user.id, booking.organizerId))
@@ -98,7 +102,11 @@ export async function listTeamBookings(
     organizerName: rows[i].organizerName,
     hosts: hosts.get(b.id) ?? [],
     // ceiling: a round-robin booking that has not started; the reassignment service owns the exact rule.
-    canReassign: rows[i].schedulingType === "round_robin" && (b.status === "accepted" || b.status === "pending") && b.startAt.getTime() > filter.now,
+    canReassign:
+      rows[i].schedulingType === "round_robin" &&
+      rows[i].otherPoolHost &&
+      (b.status === "accepted" || b.status === "pending") &&
+      b.startAt.getTime() > filter.now,
   }));
 }
 
