@@ -42,6 +42,14 @@ export function bookingsUrl(values: BookingFilterValues): string {
   return `/bookings?${params}`;
 }
 
+/**
+ * The filters with another team: an event type belongs to the list of the view it was picked in (a team the
+ * person runs offers that team's types), so changing the team drops it.
+ */
+export function withTeam(values: BookingFilterValues, team: string | undefined): BookingFilterValues {
+  return team === values.team ? values : { ...values, team, eventType: undefined };
+}
+
 /** How many filters are set: event type, team and the date range count one each. */
 export function appliedCount(values: BookingFilterValues): number {
   return Number(Boolean(values.eventType)) + Number(Boolean(values.team)) + Number(Boolean(values.from || values.to));
@@ -148,7 +156,7 @@ export function BookingFilterFields({
           </label>
           <Select
             value={values.team ?? ALL_BOOKINGS}
-            onValueChange={(v) => go({ team: v === ALL_BOOKINGS ? undefined : v })}
+            onValueChange={(v) => go(withTeam(values, v === ALL_BOOKINGS ? undefined : v))}
           >
             <SelectTrigger id="filter-team" className="w-full bg-card">
               <SelectValue />
@@ -271,7 +279,7 @@ export function BookingFilterChips(props: BookingFilterProps) {
               ? t("teamAllHosts", { team: chosen.name })
               : chosen.name
             : t("unknown"),
-      clearHref: bookingsUrl({ ...values, team: undefined }),
+      clearHref: bookingsUrl(withTeam(values, undefined)),
     });
   }
   const range = rangeLabel(t, locale, values.from, values.to);
