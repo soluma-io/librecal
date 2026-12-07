@@ -215,7 +215,9 @@ describe("memberships (API-009)", () => {
     const id = await deeBooking();
     const bob = await apiAuth(db, "bob", TEAM_SCOPES);
     expect((await member.DELETE(req(bob, "DELETE", `/api/v1/teams/${teamId}/memberships/dee?futureBookings=cancel`), memberCtx(teamId, "dee"))).status).toBe(403);
-    expect((await member.DELETE(req(bob, "DELETE", `/api/v1/teams/${teamId}/memberships/cy?futureBookings=maybe`), memberCtx(teamId, "cy"))).status).toBe(400);
+    // Who may ask comes before what was asked.
+    expect((await member.DELETE(req(bob, "DELETE", `/api/v1/teams/${teamId}/memberships/cy?futureBookings=maybe`), memberCtx(teamId, "cy"))).status).toBe(403);
+    expect(codeOf(await deleteApiMember(db, admin, teamId, "cy", "maybe", NOW))).toBe("validation_failed");
     expect(queued.jobs).toEqual([]);
 
     expect(data(await deleteApiMember(db, admin, teamId, "dee", "cancel", NOW))).toEqual({ cancelled: 1, reassigned: 0 });

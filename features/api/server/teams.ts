@@ -221,18 +221,24 @@ const bookingJob = (event: "cancelled" | "reassigned") => async (tx: Tx, row: { 
   await enqueue("bookingProcess", { bookingId: row.id, event, ...(previousOrganizerId && { previousOrganizerId }) }, { db: fromDrizzle(tx, sql) });
 };
 
-/** Removes a member (admins); their future team bookings are reassigned or cancelled. */
+/**
+ * Removes a member (admins); their future team bookings are reassigned or cancelled, as
+ * `futureBookings` (the raw query value, default reassign) says. Who may ask is checked first.
+ */
 export function deleteApiMember(
   db: Database,
   actor: TeamActor,
   teamId: string,
   userId: string,
-  futureBookings: "reassign" | "cancel",
+  futureBookings: string | undefined,
   now: number,
 ): Promise<ApiResult<{ cancelled: number; reassigned: number }>> {
   return guarded(async () => {
     if (!validId(teamId) || !validId(userId)) return bad("not_found", NO_TEAM);
-    const result = await removeMember(db, { actorId: actor, teamId, userId, futureBookings, now }, { onCancelled: bookingJob("cancelled"), onReassigned: bookingJob("reassigned") });
+    await requireTeam(db, actor, teamId, "admin");
+    const query = removeQuery.safeParse({ futureBookings });
+    if (!query.success) return bad("validation_failed", "futureBookings must be reassign or cancel.", [{ path: "futureBookings", issue: "Use reassign or cancel" }]);
+    const result = await removeMember(db, { actorId: actor, teamId, userId, futureBookings: query.data.futureBookings, now }, { onCancelled: bookingJob("cancelled"), onReassigned: bookingJob("reassigned") });
     return good(result);
   });
 }

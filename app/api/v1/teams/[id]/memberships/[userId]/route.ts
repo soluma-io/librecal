@@ -1,7 +1,7 @@
 import { getDb } from "@/db/client";
 import { respond } from "@/features/api/server/event-types";
 import { actorOf, fail, withCaller } from "@/features/api/server/route-kit";
-import { deleteApiMember, patchApiMember, removeQuery } from "@/features/api/server/teams";
+import { deleteApiMember, patchApiMember } from "@/features/api/server/teams";
 import { readJson } from "@/lib/api/respond";
 
 export const dynamic = "force-dynamic";
@@ -23,11 +23,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/v1/teams/[
 export async function DELETE(request: Request, ctx: RouteContext<"/api/v1/teams/[id]/memberships/[userId]">) {
   const { id, userId } = await ctx.params;
   return withCaller(request, null, async (caller) => {
-    const query = removeQuery.safeParse({ futureBookings: new URL(request.url).searchParams.get("futureBookings") ?? undefined });
-    if (!query.success) return fail(request, "validation_failed", "futureBookings must be reassign or cancel.", { details: [{ path: "futureBookings", issue: "Use reassign or cancel" }] });
-    return respond(
-      request,
-      await deleteApiMember(getDb(), actorOf(caller), id, userId, query.data.futureBookings, Date.now()),
-    );
+    const futureBookings = new URL(request.url).searchParams.get("futureBookings") ?? undefined;
+    return respond(request, await deleteApiMember(getDb(), actorOf(caller), id, userId, futureBookings, Date.now()));
   });
 }

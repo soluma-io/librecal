@@ -107,11 +107,9 @@ async function inTeam(db: Database, userId: string, teamId: string): Promise<boo
 /**
  * The event type the caller may book, as the booking page would resolve it: their own personal
  * event type, a team event type of a team they may manage (an admin any team, unless through an
- * app), or one they host in a team they are in. Disabled ones give null. A bare id is a person
- * without admin rights.
+ * app), or one they host in a team they are in. Disabled ones give null.
  */
-export async function apiBookingTarget(db: Database, caller: TeamActor | string, eventTypeId: string): Promise<BookingTarget | null> {
-  const actor: TeamActor = typeof caller === "string" ? { id: caller, role: "user" } : caller;
+export async function apiBookingTarget(db: Database, actor: TeamActor, eventTypeId: string): Promise<BookingTarget | null> {
   const callerId = actor.id;
   if (!eventTypeId || eventTypeId.length > 64) return null;
   const [row] = await db.select().from(eventType).where(and(eq(eventType.id, eventTypeId), eq(eventType.enabled, true)));

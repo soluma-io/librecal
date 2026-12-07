@@ -38,10 +38,10 @@ export const SCOPE_LABELS: Record<ApiScope, string> = {
   "teams:read": "See the bookings of teams you administer",
   "teams:members:read": "See your teams, their members' names and email addresses, team event types with their hosts, and pending invitations",
   "bookings:create":
-    "Book, reschedule and reserve times on your event types and the team event types you host or administer, change locations and add guests (sends email to attendees)",
-  "event_types:write": "Create, change and delete your event types and your teams' event types",
+    "Book, reschedule and reserve times on your event types and the team event types you host or manage, change locations and add guests (sends email to attendees)",
+  "event_types:write": "Create, change and delete your event types and the event types of teams you manage",
   "schedules:read": "See your schedules, out-of-office entries and booking limits",
-  "schedules:write": "Change your schedules, out-of-office entries and booking limits",
+  "schedules:write": "Change your schedules, out-of-office entries and booking limits, and the limits of teams you manage",
   "slots:read": "See open times on event types you can book",
   "routing_forms:read": "See your routing forms and their responses",
   "workflows:read": "See your workflows",

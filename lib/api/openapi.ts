@@ -105,7 +105,7 @@ const ACT_AS_HEADER: Json = {
 const AUTH_ANSWERS: Partial<Record<ApiErrorCode, string>> = {
   validation_failed: "validation_failed (reason act_as_required: no LibreCal-Act-As header)",
   unauthorized: "unauthorized (an unknown, revoked or rotated app secret)",
-  forbidden: "forbidden (reason not_in_app_audience: no such active person, or the app lacks the scope)",
+  forbidden: "forbidden (reason not_in_app_audience: no such active person; without a reason: the app lacks the scope)",
 };
 const AUTH_CODES = Object.keys(AUTH_ANSWERS) as ApiErrorCode[];
 const operationId = (summary: string) =>
