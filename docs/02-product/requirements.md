@@ -188,8 +188,10 @@ State after the payments release (unreleased, [ADR-0016](../adr/0016-payments-ad
   duration. Paid event types can't have seats or be recurring.
 - **PAY-003: shipped.** Paid bookings are `awaiting_payment` and hold the slot; only Stripe's signed
   webhook (or the hold's expiry job asking Stripe) confirms them. The hold is 15 minutes,
-  configurable with `PAYMENT_HOLD_MINUTES` (5–1440). A payment that arrives after the release is
-  refunded in full.
+  configurable with `PAYMENT_HOLD_MINUTES` (5–1380). A payment that arrives after the release is
+  refunded in full. Checkout offers cards and wallets, not methods that settle days later; a
+  checkout that still finishes unpaid keeps its hold until Stripe reports the outcome. A booking
+  awaiting payment can't be rescheduled, only cancelled.
 - **PAY-004: shipped.** Refund policy per event type: full, none, or full up to N hours before the
   start and a percentage after. Host cancellations, declines and released holds always refund in
   full. Refunds are sent automatically.

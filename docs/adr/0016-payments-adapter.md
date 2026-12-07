@@ -76,6 +76,11 @@ signed body. `checkout.session.completed` (when `payment_status` is `paid`) and
 host confirms bookings. Only then do the usual emails, calendar events, workflows and webhooks run,
 and `BOOKING_PAID` fires next to `BOOKING_CREATED` or `BOOKING_REQUESTED`.
 `checkout.session.async_payment_failed` and `checkout.session.expired` release the slot.
+Checkout excludes payment methods that settle days later (`excluded_payment_method_types`: bank
+debits, US and NZ bank accounts, Boleto, OXXO, Konbini, Sofort, bank transfers), so a booker pays
+with a card or wallet while the slot is held. A checkout that still finishes unpaid (a delayed
+method not on that list) is `processing`: its hold stays until Stripe reports
+`async_payment_succeeded` or `async_payment_failed`.
 `charge.refunded` mirrors refunds made in the Stripe dashboard. Redirects back from Checkout
 (`success_url`) only show a page; they never confirm anything.
 
@@ -84,7 +89,7 @@ and `BOOKING_PAID` fires next to `BOOKING_CREATED` or `BOOKING_REQUESTED`.
 The pending payment row and its `payment.expire` job are written in the booking's own transaction,
 so every hold ends even if the checkout never opens. `payment.expire` runs at the end of the hold (`PAYMENT_HOLD_MINUTES`, default 15). It asks Stripe
 for the session first, so a payment that was made but whose webhook is late or lost still confirms
-the booking. Otherwise it expires the session and asks once more (closing the race with a payment in
+the booking, and a `processing` checkout keeps its hold. Otherwise it expires the session and asks once more (closing the race with a payment in
 flight), and only then releases the booking: cancelled by the system, with no emails, since the
 booker never had a confirmation. The session's own `expires_at` is a minute after the hold (within
 the 30 minutes to 24 hours Stripe accepts), so Meetpad, not Stripe, decides when it ends. A
@@ -102,7 +107,10 @@ twice, and a refund already made in the Stripe dashboard counts towards the deci
 
 **Scope cuts.** One price per event type for all durations. Paid event types can't have seats or
 be recurring. Bookings a host makes for someone (REST API, booking any time) are not charged. A
-reschedule moves the payment to the new booking; nobody pays twice.
+paid booking's reschedule moves the payment to the new booking; nobody pays twice. A booking still
+awaiting payment can't be rescheduled (it would come out confirmed and unpaid), only cancelled.
+`PAYMENT_HOLD_MINUTES` is 5 to 1380 minutes: a Checkout Session lasts 24 hours at most and must
+outlive the hold.
 
 ## Consequences
 
@@ -127,7 +135,7 @@ reschedule moves the payment to the new booking; nobody pays twice.
 - We track Stripe's API ourselves instead of getting typed updates from an SDK. Reading only
   stable fields and the contract tests keep that small, but a Stripe change can still need a fix.
 - A hold blocks the slot for up to `PAYMENT_HOLD_MINUTES` even when the booker abandons the
-  checkout at once (unless they cancel from the booking page).
+  checkout at once.
 - In a rare race a booker pays just as the hold ends and the slot is released; that payment is
   refunded in full instead of confirming a booking whose time may be gone.
 

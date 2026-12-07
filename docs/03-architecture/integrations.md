@@ -260,7 +260,9 @@ What was built ([ADR-0016](../adr/0016-payments-adapter.md)); the draft's per-us
      and queues `payment.expire` at `hold_until` (`PAYMENT_HOLD_MINUTES`, default 15), so every hold
      ends even if the checkout never opens. No emails, calendar events or webhooks yet.
   2. `startCheckout` creates a Checkout Session (`mode=payment`, one line item with the event type's
-     title and price, `customer_email`, `metadata[bookingUid|paymentId]`, idempotency key
+     title and price, `customer_email`, `metadata[bookingUid|paymentId]`,
+     `excluded_payment_method_types` for methods that settle days later (bank debits, US/NZ bank
+     accounts, Boleto, OXXO, Konbini, Sofort, `customer_balance`), idempotency key
      `checkout:<paymentId>`, `success_url` = the booking page with `&paid=1`, `cancel_url` = the
      booking page) and records its id and URL on the row. The booker is redirected to Stripe. If
      Stripe refuses or can't be reached, the payment is `failed`, the booking is released at once
@@ -271,7 +273,7 @@ What was built ([ADR-0016](../adr/0016-payments-adapter.md)); the draft's per-us
      | Stripe event | Meetpad |
      |---|---|
      | `checkout.session.completed` (`payment_status=paid`) | Confirm: `accepted`, or `pending` when the host confirms bookings; then `booking.process` runs the usual effects and fires `BOOKING_PAID` |
-     | `checkout.session.completed` (unpaid, e.g. SEPA debit) | Ignored; the result comes later |
+     | `checkout.session.completed` (unpaid: a method that settles later) | Ignored; the hold stays until the result comes |
      | `checkout.session.async_payment_succeeded` | Confirm, as above |
      | `checkout.session.async_payment_failed` | Payment `failed`, slot released |
      | `checkout.session.expired` | Payment `expired`, slot released |
@@ -280,7 +282,8 @@ What was built ([ADR-0016](../adr/0016-payments-adapter.md)); the draft's per-us
      Replies: `200` once handled or ignored, `400` for a bad signature, `404` when payments are not
      configured. Duplicates are harmless (the payment row is locked and checked).
   4. `payment.expire` at the end of the hold asks Stripe for the session (a late or lost webhook
-     still confirms), expires it, asks again, and only then releases the booking: `cancelled` by
+     still confirms; a checkout finished with a method that settles later is `processing` and keeps
+     its hold until Stripe reports the outcome), expires it, asks again, and only then releases the booking: `cancelled` by
      `system`, no emails. The session's own `expires_at` is a minute after the hold, within the
      30 minutes to 24 hours Stripe accepts, so Meetpad (not Stripe) ends it; with a hold under 30
      minutes Meetpad expires the session early itself.
@@ -296,9 +299,9 @@ What was built ([ADR-0016](../adr/0016-payments-adapter.md)); the draft's per-us
   booking cancelled before it was paid gets its checkout closed (`payment.expire` right away) and
   no emails.
 - **Reschedule** moves the paid `payment` row to the new booking (`carryPayment`); nothing is
-  charged again. Bookings a host makes for someone (REST API, booking any time) are never
+  charged again. A booking still `awaiting_payment` can't be rescheduled, only cancelled. Bookings a host makes for someone (REST API, booking any time) are never
   `awaiting_payment`.
-- **Limits.** One price for all durations; no seats or recurring bookings on paid event types;
+- **Limits.** `PAYMENT_HOLD_MINUTES` 5–1380 (a Checkout Session lasts 24 h at most); one price for all durations; no seats or recurring bookings on paid event types;
   18 currencies with Stripe's minimum charge each (`CURRENCIES` in `lib/payments/money.ts`).
 - **Tests.** `lib/payments/stripe.test.ts` (requests, signatures, event mapping),
   `lib/payments/money.test.ts`, `tests/integration/stripe-contract.int.test.ts` (every request

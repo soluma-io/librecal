@@ -256,7 +256,11 @@ booking page says the booking is awaiting payment, with a **Pay now** link.
 - **Refunds**: your refund policy applies only when the booker cancels. When you cancel a paid
   booking, the booker always gets the full price back. Refunds are sent automatically to the card
   or account they paid with.
-- **Rescheduling** keeps the payment; nobody pays twice.
+- **Rescheduling** a paid booking keeps the payment; nobody pays twice. A booking still awaiting
+  payment can't be rescheduled.
+- **Payment methods**: cards and wallets such as Apple Pay, Google Pay and Link, as enabled in the
+  server's Stripe account. Methods that take days to settle (bank debits, vouchers, bank transfers)
+  aren't offered, because the time is held only briefly.
 - **Bookings you make for someone** (for example through the REST API) are not charged.
 - **Limitations:** a paid event type can't have seats and can't be recurring. People and teams
   can't connect their own Stripe accounts: one account takes the payments for the whole server.

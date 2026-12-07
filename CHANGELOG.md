@@ -23,9 +23,12 @@ confirmed, and get money back automatically when a booking is cancelled.
   released without emails; a payment that arrives after that is refunded in full.
 - **Refunds**: cancelling a paid booking refunds what the policy says; cancellations by the host,
   declined requests and released holds are always refunded in full. Refunds made in the Stripe
-  dashboard show in Meetpad too.
-- **Payment status** on the booking page, in Bookings and in the emails. Rescheduling keeps the
-  payment, and bookings a host makes for someone (REST API, booking any time) are not charged.
+  dashboard show in Meetpad too, and count towards what the policy gives back.
+- **Payment methods**: cards and wallets (Apple Pay, Google Pay, Link). Methods that settle days
+  later (bank debits, bank transfers, vouchers) aren't offered while a time is held.
+- **Payment status** on the booking page, in Bookings and in the emails. Rescheduling a paid
+  booking keeps its payment (a booking awaiting payment can't be rescheduled), and bookings a
+  host makes for someone (REST API, booking any time) are not charged.
 - **Settings > Payments** (administrators): enter the server's Stripe secret key and webhook
   signing secret, stored encrypted with `ENCRYPTION_KEY`. The page shows test or live mode.
 - **Webhooks**: the `BOOKING_PAID` trigger can now be subscribed to; it fires next to
@@ -39,7 +42,7 @@ Payments stay off until you configure them. New, optional environment variables:
 
 - `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`: the server's Stripe account (set both or
   neither). They win over keys an administrator saves under Settings > Payments.
-- `PAYMENT_HOLD_MINUTES`: how long an unpaid booking holds its time (5–1440, default 15).
+- `PAYMENT_HOLD_MINUTES`: how long an unpaid booking holds its time (5–1380, default 15).
 - `STRIPE_API_BASE`: for tests and local mocks only.
 
 To take payments, create a Stripe webhook endpoint at `{APP_URL}/api/payments/stripe/webhook` for

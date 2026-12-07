@@ -160,7 +160,7 @@ sheet and on the booker's booking page.
 checkout page until the payment is confirmed. It already holds its time, so nobody else can book
 it. If the booker closes the checkout page or comes back without paying, their booking page says
 **Complete your payment**, marked **Awaiting payment**, with the time it is held until and a
-**Pay now** link back to the checkout; they can also cancel it there. When the hold ends (15
+**Pay now** link back to the checkout. A booking awaiting payment can't be rescheduled. When the hold ends (15
 minutes unless the server's administrator set another time) the booking is released: the time is
 free again, it shows as cancelled by the system, and the booker's page says **Payment not
 completed** and that they can book again. Nobody gets an email about it, because nothing was
@@ -185,7 +185,7 @@ refunded, for example **€50.00 paid, refunded**, or **€50.00 paid, €25.00 
 went back. A refund you make yourself in the Stripe dashboard shows here too. It
 takes a few days to reach the booker's card or account.
 
-**Rescheduling** a paid booking keeps its payment: the new booking shows as paid and nothing is
+**Rescheduling** a paid booking (by the booker, or when you ask for a new time) keeps its payment: the new booking shows as paid and nothing is
 charged again. The cancellation emails say what is refunded.
 
 ## Calendar sync

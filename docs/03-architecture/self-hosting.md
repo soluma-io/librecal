@@ -170,7 +170,7 @@ with a readable error listing missing/invalid values.
 | `SMS_PER_NUMBER_DAILY` / `SMS_DAILY_LIMIT` | no | `5` / `500` | Most SMS per number per day, and in total per day |
 | `STRIPE_SECRET_KEY` | no | `sk_test_…` / `sk_live_…` | Stripe secret (or restricted `rk_…`) key for paid event types (PAY-001). Set together with `STRIPE_WEBHOOK_SECRET`; both win over keys saved under Settings > Payments ([below](#taking-payments)) |
 | `STRIPE_WEBHOOK_SECRET` | no | `whsec_…` | Signing secret of the Stripe webhook endpoint `{APP_URL}/api/payments/stripe/webhook` |
-| `PAYMENT_HOLD_MINUTES` | no | `15` | How long an unpaid booking holds its slot before it is released (5–1440) |
+| `PAYMENT_HOLD_MINUTES` | no | `15` | How long an unpaid booking holds its slot before it is released (5–1380) |
 | `STRIPE_API_BASE` | no | | Tests and local mocks only (stripe-mock, the E2E fake): Stripe's API origin. Never set it in production |
 | `DATABASE_POOL_MAX` | no | `20` | Postgres connections per app process; keep replicas × this + worker below `max_connections` |
 | `SOURCE_URL` | no | `https://github.com/soluma-io/meetpad` | Target of the "Source code" link in every page footer (AGPL-3.0 §13). **Point it at your fork if you modify Meetpad** ([below](#modified-builds-agpl)). |
@@ -310,7 +310,12 @@ How it behaves:
   host, declined requests and released holds are refunded in full. Refunds are sent by the worker
   (`payment.refund` queue), retried with backoff (12 attempts over about half a day) and never sent
   twice: each carries an idempotency key.
-- Rescheduling keeps the payment. Bookings a host makes for someone (the REST API, booking any
+- Checkout offers cards and wallets (Apple Pay, Google Pay, Link, as enabled in your Stripe
+  account), not methods that settle days later (SEPA and other bank debits, bank transfers,
+  vouchers such as Boleto or OXXO, Sofort): the slot is held only briefly. If a checkout still
+  finishes unpaid with a delayed method, its hold stays until Stripe reports the outcome.
+- Rescheduling a paid booking keeps the payment; a booking awaiting payment can't be rescheduled.
+  Bookings a host makes for someone (the REST API, booking any
   time) are not charged.
 - The worker must run (or `WORKER_MODE=inline`): holds are released and refunds sent by the
   `payment.expire` and `payment.refund` jobs.
