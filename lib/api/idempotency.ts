@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, eq, lt } from "drizzle-orm";
+import { and, eq, isNull, lt } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { apiIdempotency } from "@/db/schema";
 import { newId } from "@/lib/ids";
@@ -9,6 +9,7 @@ import { fail } from "./respond";
 /**
  * `Idempotency-Key` (API-011). A replay with the same key and body returns the stored answer for
  * 24 hours; the same key with another body, or while the first request still runs, is refused.
+ * A key belongs to the app and the person it acts for.
  */
 
 export const IDEMPOTENCY_LEASE_MS = 60_000;
@@ -32,11 +33,11 @@ export const requestHash = (body: unknown): string => createHash("sha256").updat
 
 type Run = (ctx: { key: string; hash: string }) => Promise<Response>;
 
-async function claim(db: Database, userId: string, route: string, key: string, hash: string, now: number): Promise<string | null> {
+async function claim(db: Database, userId: string, appId: string | null, route: string, key: string, hash: string, now: number): Promise<string | null> {
   const id = newId();
   const inserted = await db
     .insert(apiIdempotency)
-    .values({ id, userId, key, route, requestHash: hash, expiresAt: new Date(now + IDEMPOTENCY_LEASE_MS), createdAt: new Date(now) })
+    .values({ id, userId, appId, key, route, requestHash: hash, expiresAt: new Date(now + IDEMPOTENCY_LEASE_MS), createdAt: new Date(now) })
     .onConflictDoNothing()
     .returning({ id: apiIdempotency.id });
   return inserted.length === 1 ? id : null;
@@ -62,15 +63,22 @@ export async function withIdempotency(
 
   const route = `${request.method} ${new URL(request.url).pathname}`;
   const userId = caller.user.id;
-  const where = and(eq(apiIdempotency.userId, userId), eq(apiIdempotency.route, route), eq(apiIdempotency.key, key));
+  // Keys are per app and person: two apps acting for one person never see each other's answers.
+  const appId = caller.appId ?? null;
+  const where = and(
+    eq(apiIdempotency.userId, userId),
+    appId ? eq(apiIdempotency.appId, appId) : isNull(apiIdempotency.appId),
+    eq(apiIdempotency.route, route),
+    eq(apiIdempotency.key, key),
+  );
 
-  let claimId = await claim(db, userId, route, key, hash, opts.now);
+  let claimId = await claim(db, userId, appId, route, key, hash, opts.now);
   if (!claimId) {
     const [existing] = await db.select().from(apiIdempotency).where(where);
     if (existing && existing.expiresAt.getTime() <= opts.now) {
       // Expired, finished or abandoned in flight (the process died holding the lease): claim once more.
       await db.delete(apiIdempotency).where(eq(apiIdempotency.id, existing.id));
-      claimId = await claim(db, userId, route, key, hash, opts.now);
+      claimId = await claim(db, userId, appId, route, key, hash, opts.now);
     } else if (existing) {
       if (existing.requestHash !== hash) return fail(request, "idempotency_conflict", "This Idempotency-Key was used with a different request.");
       if (existing.status === null) return fail(request, "idempotency_conflict", "A request with this Idempotency-Key is still being processed.");

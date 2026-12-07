@@ -8,7 +8,6 @@ describe("settings messages", () => {
         "features/settings/schemas.ts",
         "features/settings/server/actions.ts",
         "features/calendars/server/actions.ts",
-        "features/api/server/actions.ts",
         "features/account/server/actions.ts",
       ],
       "settings",

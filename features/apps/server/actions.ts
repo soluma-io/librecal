@@ -1,0 +1,63 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { getDb } from "@/db/client";
+import { fieldErrors } from "@/lib/actions";
+import { API_SCOPES } from "@/lib/api/keys";
+import { requireAdminAction } from "@/lib/auth/session";
+import { requestTime } from "@/lib/clock";
+import { logger } from "@/lib/logger";
+import { APP_NAME_MAX, type AppActionState, installApp, revokeApp, rotateAppSecret } from "./service";
+
+/** Administration > Integrations > Apps: install, rotate the secret, revoke. Admins only. */
+
+const FORBIDDEN: AppActionState = { status: "error", message: "Only instance administrators can change these settings." };
+const INVALID: AppActionState = { status: "error", message: "Invalid request." };
+
+const installInput = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "App name is required")
+    .max(APP_NAME_MAX, `At most ${APP_NAME_MAX} characters`)
+    .refine((v) => !/[\u0000-\u001f\u007f-\u009f]/.test(v), "Use a single line"),
+  scopes: z.array(z.enum(API_SCOPES)).min(1),
+});
+const appInput = z.object({ appId: z.string().min(1).max(64) });
+
+const refresh = () => revalidatePath("/admin/integrations", "layout");
+
+export async function installAppAction(_prev: AppActionState, formData: FormData): Promise<AppActionState> {
+  const admin = await requireAdminAction();
+  if (!admin) return FORBIDDEN;
+  const parsed = installInput.safeParse({ name: formData.get("name") ?? "", scopes: formData.getAll("scopes") });
+  if (!parsed.success) return { status: "error", message: "Please fix the highlighted fields.", fieldErrors: fieldErrors(parsed.error) };
+  const made = await installApp(getDb(), { ...parsed.data, createdBy: admin.id, now: requestTime() });
+  logger.info("apps.installed", { appId: made.app.id, actorId: admin.id, scopes: made.app.scopes });
+  refresh();
+  return { status: "success", appId: made.app.id, secret: made.secret };
+}
+
+export async function rotateAppSecretAction(_prev: AppActionState, formData: FormData): Promise<AppActionState> {
+  const admin = await requireAdminAction();
+  if (!admin) return FORBIDDEN;
+  const parsed = appInput.safeParse({ appId: formData.get("appId") });
+  if (!parsed.success) return INVALID;
+  const secret = await rotateAppSecret(getDb(), parsed.data.appId, requestTime());
+  if (!secret) return INVALID;
+  logger.info("apps.rotated", { appId: parsed.data.appId, actorId: admin.id });
+  refresh();
+  return { status: "success", appId: parsed.data.appId, secret };
+}
+
+export async function revokeAppAction(_prev: AppActionState, formData: FormData): Promise<AppActionState> {
+  const admin = await requireAdminAction();
+  if (!admin) return FORBIDDEN;
+  const parsed = appInput.safeParse({ appId: formData.get("appId") });
+  if (!parsed.success) return INVALID;
+  if (!(await revokeApp(getDb(), parsed.data.appId, requestTime()))) return INVALID;
+  logger.info("apps.revoked", { appId: parsed.data.appId, actorId: admin.id });
+  refresh();
+  return { status: "success", appId: parsed.data.appId };
+}

@@ -1,12 +1,11 @@
 import { eq, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { apiKey, membership, user } from "@/db/schema";
+import { membership, user } from "@/db/schema";
+import { installApp } from "@/features/apps/server/service";
 import { DEFAULT_EVENT_TYPE, eventTypeFormSchema } from "@/features/event-types/schemas";
 import { ensureDefaultSchedule } from "@/features/schedules/server/service";
 import { TeamError, type TeamActor } from "@/features/teams/server/access";
 import { createTeam } from "@/features/teams/server/service";
-import { generateApiKey } from "@/lib/api/keys";
-import { hashToken, newId } from "@/lib/ids";
 import { resetDatabase } from "./helpers";
 
 /** Shared setup for the team suites: a team "acme" with an owner, an admin and two members. */
@@ -63,14 +62,14 @@ export async function adminActor(db: Database, id: string): Promise<TeamActor> {
 }
 
 /** The headers that authenticate one API caller. */
-export type ApiAuth = { authorization: string };
+export type ApiAuth = { authorization: string; "librecal-act-as": string };
 
 /**
- * Request headers that authenticate API calls as `userId` with the given scopes. Today that is a
- * personal key; the headers are the only thing the suites depend on.
+ * Request headers that authenticate API calls as `userId` with the given scopes: a freshly
+ * installed app acting for the person by their (verified) email address.
  */
 export async function apiAuth(db: Database, userId: string, scopes: string[]): Promise<ApiAuth> {
-  const made = generateApiKey();
-  await db.insert(apiKey).values({ id: newId(), userId, name: "test", prefix: made.prefix, keyHash: hashToken(made.key), scopes });
-  return { authorization: `Bearer ${made.key}` };
+  const [person] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
+  const { secret } = await installApp(db, { name: "test", scopes, createdBy: null, now: Date.now() });
+  return { authorization: `Bearer ${secret}`, "librecal-act-as": person.email };
 }
