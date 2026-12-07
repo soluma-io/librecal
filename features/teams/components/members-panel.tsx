@@ -20,13 +20,12 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { type ActionState, idle } from "@/lib/actions";
 import { useServerText } from "@/lib/i18n/server-text-client";
@@ -167,18 +166,42 @@ export type Candidate = { id: string; name: string; email: string };
  * once. Manager is off unless switched on. "Add member" in the footer (Mod+Enter); the sheet closes
  * when they are in.
  */
-export function AddMemberSheet({ candidates, add, closeHref }: { candidates: Candidate[]; add: Action; closeHref: string }) {
+export function AddMemberSheet({
+  candidates,
+  capped,
+  find,
+  findHref,
+  add,
+  closeHref,
+}: {
+  candidates: Candidate[];
+  /** More people match than the list holds: the search below narrows it on the server. */
+  capped: boolean;
+  /** The search the list was narrowed by, if any. */
+  find: string;
+  /** The address that searches, the search following it. */
+  findHref: string;
+  add: Action;
+  closeHref: string;
+}) {
   const t = useTranslations("teamMembers.add");
   const st = useServerText();
   const router = useRouter();
   const [values, setValues] = useState({ userId: "", isManager: false });
+  const [query, setQuery] = useState(find);
   const [state, action] = useActionState<ActionState, FormData>(async (prev, formData) => {
     const result = await add(prev, formData);
     if (result.status === "success") router.replace(closeHref, { scroll: false });
     return result;
   }, idle);
   const personError = state.fieldErrors?.userId;
+  const searching = capped || find !== "";
   const empty = candidates.length === 0;
+  const search = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setValues((v) => ({ ...v, userId: "" }));
+    router.replace(`${findHref}${encodeURIComponent(query.trim())}`, { scroll: false });
+  };
   return (
     <ShellSheet
       icon={UserPlus}
@@ -186,8 +209,31 @@ export function AddMemberSheet({ candidates, add, closeHref }: { candidates: Can
       closeHref={closeHref}
       footer={empty ? undefined : { action: <SheetAction form={ADD_FORM_ID}>{t("submit")}</SheetAction> }}
     >
+      {searching && (
+        <form role="search" onSubmit={search} className="mb-4 flex flex-col gap-2">
+          <ConfigField name="add-member-find" label={t("find")}>
+            <div className="flex gap-2">
+              <Input
+                id="add-member-find"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t("search")}
+                className={CONFIG_FIELD_CLASS}
+                aria-describedby="add-member-find-hint"
+              />
+              <Button type="submit" variant="outline">
+                {t("findSubmit")}
+              </Button>
+            </div>
+          </ConfigField>
+          <p id="add-member-find-hint" className="text-xs text-muted-foreground">
+            {capped ? t("capped", { max: candidates.length }) : t("found", { count: candidates.length })}
+          </p>
+        </form>
+      )}
       {empty ? (
-        <p className="text-sm text-muted-foreground">{t("noCandidates")}</p>
+        <p className="text-sm text-muted-foreground">{find ? t("noResults") : t("noCandidates")}</p>
       ) : (
         <form id={ADD_FORM_ID} action={action} onSubmit={submitWithoutReset(action)} className="flex flex-col gap-4">
           <input type="hidden" name="payload" value={JSON.stringify(values)} />
@@ -231,151 +277,6 @@ export function AddMemberSheet({ candidates, add, closeHref }: { candidates: Can
           )}
         </form>
       )}
-    </ShellSheet>
-  );
-}
-
-// ------------------------------------------------------------------ a member's attribute values
-
-const ATTRIBUTES_FORM_ID = "member-attributes-form";
-const NONE = "__none";
-
-export type AttributeField = {
-  id: string;
-  name: string;
-  type: "text" | "number" | "single_select" | "multi_select";
-  options: { id: string; value: string }[];
-};
-export type MemberValue = { attributeId: string; optionId: string | null; value: string | null; weight: number | null };
-
-/** The form's state: a text per text or number attribute, the picked option ids per select. */
-type Draft = Record<string, string | string[]>;
-
-function draftOf(attributes: AttributeField[], values: MemberValue[]): Draft {
-  const draft: Draft = {};
-  for (const a of attributes) {
-    const mine = values.filter((v) => v.attributeId === a.id);
-    draft[a.id] = a.type === "text" || a.type === "number" ? (mine[0]?.value ?? "") : mine.flatMap((v) => (v.optionId ? [v.optionId] : []));
-  }
-  return draft;
-}
-
-/** Back to the stored shape; an option kept keeps its routing weight. */
-function valuesOf(attributes: AttributeField[], draft: Draft, before: MemberValue[]): MemberValue[] {
-  const weight = (attributeId: string, optionId: string) => before.find((v) => v.attributeId === attributeId && v.optionId === optionId)?.weight ?? null;
-  return attributes.flatMap((a): MemberValue[] => {
-    const value = draft[a.id];
-    if (typeof value === "string") return value.trim() ? [{ attributeId: a.id, optionId: null, value: value.trim(), weight: null }] : [];
-    return value.map((optionId) => ({ attributeId: a.id, optionId, value: null, weight: weight(a.id, optionId) }));
-  });
-}
-
-/**
- * A member's attribute values (admins and the team's managers): one field per attribute, in the
- * team's order. "Save" in the footer (Mod+Enter); the sheet closes once saved.
- */
-export function MemberAttributesSheet({
-  name,
-  attributes,
-  values,
-  save,
-  closeHref,
-}: {
-  name: string;
-  attributes: AttributeField[];
-  values: MemberValue[];
-  save: (payload: unknown) => Promise<ActionState>;
-  closeHref: string;
-}) {
-  const t = useTranslations("teamMembers.attributes");
-  const st = useServerText();
-  const router = useRouter();
-  const [draft, setDraft] = useState<Draft>(() => draftOf(attributes, values));
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-  const set = (id: string, value: string | string[]) => setDraft((d) => ({ ...d, [id]: value }));
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    startTransition(async () => {
-      const result = await save(valuesOf(attributes, draft, values));
-      if (result.status === "error") setError(st(result.message) ?? t("failed"));
-      else router.replace(closeHref, { scroll: false });
-    });
-  };
-  return (
-    <ShellSheet
-      icon={Tags}
-      title={t("title", { name })}
-      closeHref={closeHref}
-      footer={{ action: <SheetAction form={ATTRIBUTES_FORM_ID}>{t("submit")}</SheetAction> }}
-    >
-      <form id={ATTRIBUTES_FORM_ID} onSubmit={submit} aria-busy={pending || undefined} className="flex flex-col gap-4">
-        <p className="text-sm text-muted-foreground">{t("intro")}</p>
-        {attributes.map((a) => {
-          const id = `attribute-${a.id}`;
-          const value = draft[a.id];
-          if (a.type === "text" || a.type === "number") {
-            return (
-              <ConfigField key={a.id} name={id} label={a.name}>
-                <Input
-                  id={id}
-                  type={a.type === "number" ? "number" : "text"}
-                  inputMode={a.type === "number" ? "decimal" : undefined}
-                  maxLength={200}
-                  value={typeof value === "string" ? value : ""}
-                  onChange={(e) => set(a.id, e.target.value)}
-                  className={CONFIG_FIELD_CLASS}
-                />
-              </ConfigField>
-            );
-          }
-          const picked = Array.isArray(value) ? value : [];
-          if (a.type === "single_select") {
-            return (
-              <ConfigField key={a.id} name={id} label={a.name}>
-                <Select value={picked[0] ?? NONE} onValueChange={(v) => set(a.id, v === NONE ? [] : [v])}>
-                  <SelectTrigger id={id} className={`${CONFIG_FIELD_CLASS} data-[size=default]:h-8 max-medium:data-[size=default]:h-10`}>
-                    <SelectValue placeholder={t("pick")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NONE}>{t("none")}</SelectItem>
-                    {a.options.map((o) => (
-                      <SelectItem key={o.id} value={o.id}>
-                        {o.value}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </ConfigField>
-            );
-          }
-          return (
-            <fieldset key={a.id} className="flex min-w-0 flex-col gap-1.5">
-              <legend className="mb-1.5 text-xs text-muted-foreground">{a.name}</legend>
-              {a.options.map((o) => {
-                const optionId = `${id}-${o.id}`;
-                return (
-                  <div key={o.id} className="flex min-h-8 items-center gap-2">
-                    <Checkbox
-                      id={optionId}
-                      checked={picked.includes(o.id)}
-                      onCheckedChange={(checked) => set(a.id, checked ? [...picked, o.id] : picked.filter((p) => p !== o.id))}
-                    />
-                    <Label htmlFor={optionId} className="font-normal">
-                      {o.value}
-                    </Label>
-                  </div>
-                );
-              })}
-            </fieldset>
-          );
-        })}
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-      </form>
     </ShellSheet>
   );
 }

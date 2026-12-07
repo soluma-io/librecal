@@ -21,12 +21,19 @@ export type HomeInvitation = {
  * invited them, how long it stays open, Accept and Decline. An answered row leaves the card, and
  * one quiet line says what happened; with nothing pending and nothing to say, there is no card.
  */
-export function InvitationsCard({ invitations }: { invitations: HomeInvitation[] }) {
+export function InvitationsCard({
+  invitations,
+  unverified = 0,
+}: {
+  invitations: HomeInvitation[];
+  /** Invitations to an address this account has not verified: counted only, never shown. */
+  unverified?: number;
+}) {
   const t = useTranslations("teamMembers.home");
   const st = useServerText();
   const [busy, startTransition] = useTransition();
   const [said, setSaid] = useState<{ tone: "status" | "alert"; text: string } | null>(null);
-  if (!invitations.length && !said) return null;
+  if (!invitations.length && !said && !unverified) return null;
 
   const answer = (invitation: HomeInvitation, accept: boolean) =>
     startTransition(async () => {
@@ -41,6 +48,7 @@ export function InvitationsCard({ invitations }: { invitations: HomeInvitation[]
         {t("title")}
       </h2>
       {invitations.length > 0 && <p className="text-xs text-muted-foreground">{t("description", { count: invitations.length })}</p>}
+      {unverified > 0 && <p className="pt-1 text-sm text-muted-foreground">{t("verifyFirst", { count: unverified })}</p>}
       {said && (
         <p role={said.tone} className={said.tone === "alert" ? "pt-2 text-sm text-destructive" : "pt-2 text-sm text-muted-foreground"}>
           {said.text}

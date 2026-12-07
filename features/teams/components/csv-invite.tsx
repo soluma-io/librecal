@@ -5,20 +5,10 @@ import { useActionState } from "react";
 import { ConfigField } from "@/components/config-fields";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
+import type { CsvInviteOutcome } from "@/features/teams/server/invites";
 import { useServerText } from "@/lib/i18n/server-text-client";
 
-/**
- * What a CSV import did: who was invited, who was skipped (already in the team) and which rows
- * could not be read or sent, each with its line in the file (line 0 is about the whole file).
- * `error` is a problem with the upload itself; nothing was sent then.
- */
-export type CsvOutcome = {
-  status: "idle" | "done" | "error";
-  error?: "noFile" | "tooLarge" | "forbidden" | "notVerified" | "gone";
-  invited: string[];
-  skipped: { line: number; email: string; reason: string }[];
-  errors: { line: number; email?: string; message: string }[];
-};
+type CsvOutcome = CsvInviteOutcome;
 
 const IDLE: CsvOutcome = { status: "idle", invited: [], skipped: [], errors: [] };
 

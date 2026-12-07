@@ -3,6 +3,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { membership, teamInvitation, teamInviteLink, user } from "@/db/schema";
 import { saveAttribute, setMemberAttributes } from "@/features/attributes/server/service";
 import { invitationEmail } from "@/features/teams/server/invitation-email";
+import { createInviteLink, inviteLinkForJoin, joinByLink } from "@/features/teams/server/invites";
 import { listMyInvitations } from "@/features/teams/server/service";
 import { idle } from "@/lib/actions";
 import type { Env } from "@/lib/env";
@@ -26,6 +27,7 @@ vi.mock("@/lib/auth/session", async () => {
     },
   };
 });
+vi.mock("server-only", () => ({}));
 vi.mock("@/db/client", async (orig) => ({ ...(await orig<typeof import("@/db/client")>()), getDb: () => db }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("next/navigation", () => ({ redirect: () => {}, notFound: () => {} }));
@@ -42,9 +44,9 @@ vi.mock("@/lib/jobs/enqueue", () => ({
 }));
 vi.mock("next-intl/server", () => ({ getTranslations: async () => (key: string) => key, getLocale: async () => "en" }));
 
-const { importCsvInvitesAction, linkState, loadMembers } = await import("@/features/teams/components/members-tab");
+const { linkState, loadMembers, MAX_CANDIDATES } = await import("@/features/teams/components/members-tab");
 const { addMemberAction, respondToInvitationAction, setManagerAction, inviteMemberAction } = await import("@/features/teams/server/actions");
-const { createInviteLinkAction } = await import("@/features/teams/server/invite-actions");
+const { createInviteLinkAction, importInvitesCsvAction: importCsvInvitesAction } = await import("@/features/teams/server/invite-actions");
 
 const identity = { encrypt: (s: string) => s, decrypt: (s: string) => s } as unknown as import("@/lib/crypto/encryption").Cipher;
 const DAY = 86_400_000;
@@ -93,6 +95,21 @@ describe("the Members tab's data", () => {
     expect(data.invitations.map((i) => i.email)).toEqual(["new@example.com"]);
     // A disabled account and the team's own people are not offered.
     expect(data.candidates.map((c) => c.id)).toEqual(["ada", "eve"]);
+    expect(data.capped).toBe(false);
+  });
+
+  it("searches who can be added on the server, and says when the list is cut short", async () => {
+    const found = await loadMembers(db, bob, viewer.admin, teamId, { cipher: identity, appUrl: "", candidates: true, find: "EVE@" });
+    expect(found.candidates.map((c) => c.id)).toEqual(["eve"]);
+    // "%" and "_" are matched as themselves, not as wildcards.
+    const literal = await loadMembers(db, bob, viewer.admin, teamId, { cipher: identity, appUrl: "", candidates: true, find: "%" });
+    expect(literal.candidates).toEqual([]);
+    await db.insert(user).values(
+      Array.from({ length: MAX_CANDIDATES }, (_, i) => ({ id: `p${i}`, name: `Person ${i}`, email: `p${i}@example.com`, username: `p${i}`, timeZone: "UTC" })),
+    );
+    const many = await loadMembers(db, bob, viewer.admin, teamId, { cipher: identity, appUrl: "", candidates: true });
+    expect(many.candidates).toHaveLength(MAX_CANDIDATES);
+    expect(many.capped).toBe(true);
   });
 
   it("gives a manager the table and the attribute values, and never loads the admin's parts", async () => {
@@ -186,6 +203,17 @@ describe("invite links", () => {
     }
     expect((await createInviteLinkAction(teamId, idle, payload({ expiresInDays: 30, maxUses: 1000 }))).status).toBe("success");
     expect((await createInviteLinkAction(teamId, idle, payload({ expiresInDays: 1, maxUses: 1 }))).status).toBe("success");
+  });
+
+  it("tells the person whose join took a link's last use that they joined, and anyone after that that it is used up", async () => {
+    const { url } = await createInviteLink(db, identity, bob, teamId, { expiresInDays: 7, maxUses: 1 }, Date.now(), "https://cal.test");
+    const token = url.split("/join/")[1];
+    expect(await inviteLinkForJoin(db, "eve", token, Date.now())).toEqual({ teamId, teamName: "Acme", open: true, member: false });
+    await joinByLink(db, { id: "eve", emailVerified: true }, token, Date.now());
+    expect(await inviteLinkForJoin(db, "eve", token, Date.now())).toEqual({ teamId, teamName: "Acme", open: false, member: true });
+    expect(await inviteLinkForJoin(db, "fay", token, Date.now())).toMatchObject({ open: false, member: false });
+    expect(await inviteLinkForJoin(db, "eve", "not-a-link-token-at-all", Date.now())).toBeNull();
+    expect(await inviteLinkForJoin(db, "eve", "../../etc", Date.now())).toBeNull();
   });
 
   it("shows a link as open, expired or used up", () => {

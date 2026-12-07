@@ -36,6 +36,10 @@
     "title": "Add member",
     "intro": "Someone who already has an account joins the team at once. To bring in someone new, use Invite.",
     "person": "Person",
+    "find": "Find people",
+    "findSubmit": "Search",
+    "capped": "Only the first {max} people are listed. Search by name or email to find someone else.",
+    "found": "{count, plural, =0 {No one matches.} one {# person matches.} other {# people match.}}",
     "pick": "Pick a person",
     "search": "Search by name or email",
     "noResults": "No one found",
@@ -43,14 +47,6 @@
     "manager": "Manager",
     "managerDescription": "Runs how the team works: its event types, schedules, routing forms, workflows, attributes and limits.",
     "submit": "Add member"
-  },
-  "attributes": {
-    "title": "Attributes of {name}",
-    "intro": "Routing forms and managed event types use these values to pick hosts.",
-    "none": "None",
-    "pick": "Pick one",
-    "submit": "Save",
-    "failed": "Couldn’t save the values. Try again."
   },
   "invite": {
     "title": "Invite",
@@ -72,8 +68,7 @@
     "linkCreated": "Link created. Copy it from Invite links, under the members.",
     "csvIntro": "One column is read: email. The header row names it; other columns are ignored. Up to 100 rows, 64 KB.",
     "file": "CSV file",
-    "sendAll": "Send invitations",
-    "failed": "That didn’t work. Try again."
+    "sendAll": "Send invitations"
   },
   "csv": {
     "noFile": "Choose a CSV file to upload.",
@@ -123,6 +118,7 @@
   "home": {
     "title": "Team invitations",
     "description": "{count, plural, one {You are invited to join a team.} other {You are invited to join # teams.}}",
+    "verifyFirst": "{count, plural, one {A team invitation is waiting for your email address.} other {# team invitations are waiting for your email address.}} Verify your email address to see and answer them.",
     "invitedBy": "Invited by {inviter} · open until {date}",
     "openUntil": "Open until {date}",
     "accept": "Accept",

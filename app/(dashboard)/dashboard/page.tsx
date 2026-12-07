@@ -59,8 +59,14 @@ export default async function DashboardPage() {
   return (
     <ShellView>
       <PageHeader icon="home" title={t("title")} />
+      {/* Only a verified owner of the address sees who invited it where; anyone else gets a count. */}
       <InvitationsCard
-        invitations={invitations.map((i) => ({ id: i.id, teamName: i.teamName, inviterName: i.inviterName, until: until.format(i.expiresAt) }))}
+        invitations={
+          user.emailVerified
+            ? invitations.map((i) => ({ id: i.id, teamName: i.teamName, inviterName: i.inviterName, until: until.format(i.expiresAt) }))
+            : []
+        }
+        unverified={user.emailVerified ? 0 : invitations.length}
       />
       {stepsLeft > 0 && <SetupCard steps={steps} firstName={firstName} stepsLeft={t(left.key, left.values)} />}
       <StatTiles today={data.today} data={data} />
