@@ -32,6 +32,7 @@ import { calendarName } from "@/features/calendars/components/display";
 import { requestFeedName } from "@/features/calendars/server/feed-name";
 import { getEventTypeCalendars, listConnections } from "@/features/calendars/server/connections";
 import { listSchedules } from "@/features/schedules/server/service";
+import { paymentsAvailable } from "@/features/payments/server/config";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 
@@ -64,11 +65,12 @@ export default async function EditEventTypePage({ params, searchParams }: PagePr
     calendarProps(user.id),
   ]);
   if (!et) notFound();
-  const [calendarSettings, workflows, links, parent] = await Promise.all([
+  const [calendarSettings, workflows, links, parent, payments] = await Promise.all([
     getEventTypeCalendars(db, id),
     listWorkflows(db, user.id, id),
     listPrivateLinks(db, cipherFromEnv(getEnv()), user.id, id),
     et.parentId ? managedParentOf(db, et.parentId) : null,
+    paymentsAvailable(db, getEnv()),
   ]);
   const now = requestTime();
   const appUrl = getEnv().APP_URL;
@@ -124,6 +126,7 @@ export default async function EditEventTypePage({ params, searchParams }: PagePr
             {...calendars}
             calendarSettings={calendarSettings}
             action={saveEventTypeAction.bind(null, id)}
+            paymentsAvailable={payments}
             section={section}
           />
           {section === "workflows" && (

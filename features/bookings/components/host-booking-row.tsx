@@ -1,7 +1,8 @@
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { locationMessage, meetingJoinUrl } from "@/features/dashboard/overview";
+import { paymentLine } from "@/features/payments/host-view";
 import { type FormatPrefs, formatDateLong, formatTime } from "@/lib/format";
 import type { HostBooking } from "../server/service";
 
@@ -45,6 +46,7 @@ const isOneOf = <T extends string>(list: readonly T[], value: string): value is 
 export function HostBookingDetails({ b, prefs, hosts }: { b: HostBooking; prefs: FormatPrefs; hosts?: string[] }) {
   const t = useTranslations("bookings.details");
   const locationText = useLocationText();
+  const locale = useLocale();
   const startAt = b.startAt.getTime();
   const endAt = b.endAt.getTime();
   const primary = b.attendees.find((a) => !a.isGuest) ?? b.attendees[0];
@@ -94,6 +96,7 @@ export function HostBookingDetails({ b, prefs, hosts }: { b: HostBooking; prefs:
         </Detail>
         {source && <Detail label={t("source")}>{source}</Detail>}
         <Detail label={t("status")}>{isOneOf(STATUSES, b.status) ? t(`statuses.${b.status}`) : b.status}</Detail>
+        {b.payment && <Detail label={t("payment")}>{t("paymentValue", paymentLine(b.payment, locale))}</Detail>}
       </dl>
       {ended && <p className="text-destructive">{ended}</p>}
       {answers.length > 0 && (

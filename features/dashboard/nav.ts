@@ -1,6 +1,6 @@
 /** The dashboard panel's places. Pure: icons are names, mapped to glyphs in components/shell/nav-icons.ts. */
 export type NavIcon = "home" | "bookings" | "event-types" | "availability" | "teams"
-  | "calendars" | "webhooks" | "apps" | "users" | "branding" | "integrations";
+  | "calendars" | "webhooks" | "apps" | "users" | "branding" | "integrations" | "payments";
 export type NavNode = {
   href: string; label: string; icon?: NavIcon; count?: number; countLabel?: string;
   /** A quiet word after the label ("Default"). */ mark?: string;
@@ -24,7 +24,7 @@ type At = { pathname: string; search: URLSearchParams };
 /** The words of the panel: keys of `shell.nav`. The caller passes its translator, so this stays pure. */
 export type NavKey =
   | "home" | "bookings" | "eventTypes" | "availability" | "default" | "troubleshooter" | "teams" | "routingForms"
-  | "integrations" | "calendars" | "administration" | "users" | "branding" | "calendarNeedsAttention" | "countUpcoming";
+  | "integrations" | "calendars" | "administration" | "users" | "branding" | "payments" | "calendarNeedsAttention" | "countUpcoming";
 export type NavText = (key: NavKey) => string;
 
 export function buildNav(i: NavInput, t: NavText): NavSection[] {
@@ -56,6 +56,8 @@ export function buildNav(i: NavInput, t: NavText): NavSection[] {
     { href: "/admin/users", label: t("users"), icon: "users" },
     { href: "/admin/branding", label: t("branding"), icon: "branding" },
     { href: "/admin/integrations", label: t("integrations"), icon: "integrations" },
+    // Interim: Payments lives at Settings > Payments; until Settings has its sections, Administration links it.
+    { href: "/settings/payments", label: t("payments"), icon: "payments" },
   ] });
   return sections;
 }

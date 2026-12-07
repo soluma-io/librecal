@@ -183,7 +183,7 @@ export async function handleTeamBookings(
   const data = enriched.map((b, i) =>
     serializeBooking(
       page[i].booking,
-      { eventTitle: b.eventTitle, teamName: b.teamName, attendees: b.attendees, questionLabels: b.questionLabels, policy: { disableRescheduling: page[i].disableRescheduling, seatsPerSlot: page[i].seatsPerSlot } },
+      { eventTitle: b.eventTitle, teamName: b.teamName, attendees: b.attendees, questionLabels: b.questionLabels, policy: { disableRescheduling: page[i].disableRescheduling, seatsPerSlot: page[i].seatsPerSlot }, payment: b.payment },
       ctx,
     ),
   );
