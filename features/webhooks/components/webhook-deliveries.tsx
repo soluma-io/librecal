@@ -6,7 +6,7 @@ import type { FormatPrefs } from "@/lib/format";
 import { type DeliveryFacts, deliveryRow } from "../overview";
 import { SUBSCRIBABLE_TRIGGERS, type SubscribableTrigger } from "../payload";
 import { MAX_DELIVERY_ATTEMPTS } from "../server/overview";
-import { RetryDelivery } from "./retry-delivery";
+import { RetryDelivery, RetryErrors } from "./retry-delivery";
 import { type TriggerT, triggerNames } from "./trigger-text";
 
 /** Time, event, response, duration, attempt, the row's ⋮; a phone keeps time, event, response and the ⋮. */
@@ -56,77 +56,79 @@ export async function WebhookDeliveries({
   const failed = rows.filter((r) => r.failed);
   const shown = show === "failed" ? failed : rows;
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      {rows.length > 0 && (
-        <ConfigChips
-          label={t("deliveriesFilter")}
-          chips={[
-            { label: t("allDeliveries"), count: rows.length, href: baseHref, current: show === "all" },
-            {
-              label: t("failedDeliveries"),
-              count: failed.length,
-              href: `${baseHref}?show=failed`,
-              current: show === "failed",
-            },
-          ]}
-        />
-      )}
-      {shown.length === 0 ? (
-        <p className="px-2 text-sm text-muted-foreground">
-          {show === "failed" && rows.length > 0 ? t("emptyFailed") : t("emptyDeliveries")}
-        </p>
-      ) : (
-        <div role="table" aria-label={log("label")} className="flex min-w-0 flex-col">
-          <div role="row" className={cn("h-8 border-b border-border text-xs text-muted-foreground", GRID)}>
-            <span role="columnheader">{log("time")}</span>
-            <span role="columnheader">{log("event")}</span>
-            <span role="columnheader">{log("response")}</span>
-            <span role="columnheader" className={WIDE}>
-              {log("duration")}
-            </span>
-            <span role="columnheader" className={WIDE}>
-              {log("attempt")}
-            </span>
-            <span role="columnheader" className="sr-only">
-              {log("actions")}
-            </span>
-          </div>
-          {shown.map((d) => (
-            <div
-              key={d.id}
-              role="row"
-              className={cn("min-h-8 border-b border-border py-1 pointer-coarse:min-h-11", GRID)}
-            >
-              <time role="cell" dateTime={d.whenIso} className="truncate tabular-nums">
-                {d.when}
-              </time>
-              <span role="cell" className="truncate" title={labelOf(d.trigger)}>
-                {labelOf(d.trigger)}
+    <RetryErrors>
+      <div className="flex min-w-0 flex-col gap-4">
+        {rows.length > 0 && (
+          <ConfigChips
+            label={t("deliveriesFilter")}
+            chips={[
+              { label: t("allDeliveries"), count: rows.length, href: baseHref, current: show === "all" },
+              {
+                label: t("failedDeliveries"),
+                count: failed.length,
+                href: `${baseHref}?show=failed`,
+                current: show === "failed",
+              },
+            ]}
+          />
+        )}
+        {shown.length === 0 ? (
+          <p className="px-2 text-sm text-muted-foreground">
+            {show === "failed" && rows.length > 0 ? t("emptyFailed") : t("emptyDeliveries")}
+          </p>
+        ) : (
+          <div role="table" aria-label={log("label")} className="flex min-w-0 flex-col">
+            <div role="row" className={cn("h-8 border-b border-border text-xs text-muted-foreground", GRID)}>
+              <span role="columnheader">{log("time")}</span>
+              <span role="columnheader">{log("event")}</span>
+              <span role="columnheader">{log("response")}</span>
+              <span role="columnheader" className={WIDE}>
+                {log("duration")}
               </span>
-              <span
-                role="cell"
-                title={d.response.label}
-                className={cn("tabular-nums", d.failed ? "font-semibold text-attention" : "text-muted-foreground")}
-              >
-                {d.response.short}
+              <span role="columnheader" className={WIDE}>
+                {log("attempt")}
               </span>
-              <span role="cell" className={cn(WIDE, "tabular-nums text-muted-foreground")}>
-                {d.duration}
-              </span>
-              <span role="cell" className={cn(WIDE, "truncate text-muted-foreground")} title={d.attempt}>
-                {d.attempt}
-              </span>
-              <span role="cell" className="flex justify-end">
-                {d.retryable && (
-                  <RowMenu label={log("rowMenu", { event: labelOf(d.trigger), when: d.when })}>
-                    <RetryDelivery deliveryId={d.id} />
-                  </RowMenu>
-                )}
+              <span role="columnheader" className="sr-only">
+                {log("actions")}
               </span>
             </div>
-          ))}
-        </div>
-      )}
-    </div>
+            {shown.map((d) => (
+              <div
+                key={d.id}
+                role="row"
+                className={cn("min-h-8 border-b border-border py-1 pointer-coarse:min-h-11", GRID)}
+              >
+                <time role="cell" dateTime={d.whenIso} className="truncate tabular-nums">
+                  {d.when}
+                </time>
+                <span role="cell" className="truncate" title={labelOf(d.trigger)}>
+                  {labelOf(d.trigger)}
+                </span>
+                <span
+                  role="cell"
+                  title={d.response.label}
+                  className={cn("tabular-nums", d.failed ? "font-semibold text-attention" : "text-muted-foreground")}
+                >
+                  {d.response.short}
+                </span>
+                <span role="cell" className={cn(WIDE, "tabular-nums text-muted-foreground")}>
+                  {d.duration}
+                </span>
+                <span role="cell" className={cn(WIDE, "truncate text-muted-foreground")} title={d.attempt}>
+                  {d.attempt}
+                </span>
+                <span role="cell" className="flex justify-end">
+                  {d.retryable && (
+                    <RowMenu label={log("rowMenu", { event: labelOf(d.trigger), when: d.when })}>
+                      <RetryDelivery deliveryId={d.id} />
+                    </RowMenu>
+                  )}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </RetryErrors>
   );
 }

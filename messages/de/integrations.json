@@ -122,6 +122,7 @@
     "deleteTitle": "Diesen Webhook löschen?",
     "deleteBody": "{url} erhält keine Ereignisse mehr, und sein Zustellprotokoll wird gelöscht.",
     "deleteFailed": "Der Webhook konnte nicht gelöscht werden. Laden Sie die Seite neu und versuchen Sie es erneut.",
+    "retryFailed": "Die Zustellung konnte nicht erneut versucht werden. Laden Sie die Seite neu und versuchen Sie es erneut.",
     "confirmCancel": "Abbrechen"
   },
   "apps": {

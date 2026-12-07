@@ -332,11 +332,12 @@ function SendTest({ id }: { id: string }) {
   );
 }
 
-/** Delete, last and red, behind a confirm; then back to the list. */
+/** Delete, last and red, behind a confirm; then back to the list. A refusal keeps the page and says why. */
 function DeleteWebhook({ id, url }: { id: string; url: string }) {
   const t = useTranslations("integrations.webhook");
+  const serverText = useServerText();
   const router = useRouter();
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState<string>();
   const [pending, start] = useTransition();
   return (
     <DangerZone description={t("deleteDescription")}>
@@ -364,11 +365,13 @@ function DeleteWebhook({ id, url }: { id: string; url: string }) {
               className="h-8 rounded-md"
               onClick={() =>
                 start(async () => {
+                  setError(undefined);
                   try {
-                    await deleteWebhookAction(id);
-                    router.replace(LIST_HREF);
+                    const result = await deleteWebhookAction(id);
+                    if (result.status === "success") router.replace(LIST_HREF);
+                    else setError(serverText(result.message) ?? t("deleteFailed"));
                   } catch {
-                    setFailed(true);
+                    setError(t("deleteFailed"));
                   }
                 })
               }
@@ -378,9 +381,9 @@ function DeleteWebhook({ id, url }: { id: string; url: string }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      {failed && (
+      {error && (
         <p role="alert" className="mt-2 text-sm text-destructive">
-          {t("deleteFailed")}
+          {error}
         </p>
       )}
     </DangerZone>

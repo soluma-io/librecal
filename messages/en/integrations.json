@@ -122,6 +122,7 @@
     "deleteTitle": "Delete this webhook?",
     "deleteBody": "{url} stops receiving events and its delivery log is deleted.",
     "deleteFailed": "The webhook could not be deleted. Reload the page and try again.",
+    "retryFailed": "The delivery could not be retried. Reload the page and try again.",
     "confirmCancel": "Cancel"
   },
   "apps": {

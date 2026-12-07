@@ -199,8 +199,28 @@ describe("who may manage webhooks", () => {
     expect((await adminGetWebhook(db, cipher, ADMIN, created.id!))?.scope).toMatchObject({ kind: "eventType", eventTypeId: "et-acme" });
 
     signedIn = { id: "cy", role: "user" };
-    await actions.deleteWebhookAction(created.id!);
+    expect(await actions.deleteWebhookAction(created.id!)).toEqual({ status: "error", message: "Only instance administrators can change these settings." });
     expect(await db.$count(webhook)).toBe(1);
+  });
+
+  it("answers a failed delete or retry with its error, not as if it worked", async () => {
+    const actions = await import("@/features/webhooks/server/actions");
+    signedIn = { id: "ada", role: "admin" };
+    const hook = await adminCreateWebhook(db, cipher, ADMIN, { url: "https://hooks.example.com/in", triggers: ["BOOKING_CREATED"], scope: { kind: "organization" } });
+    expect(await actions.deleteWebhookAction("no-such-hook")).toEqual({ status: "error", message: "That webhook no longer exists." });
+    expect(await db.$count(webhook)).toBe(1);
+
+    await db.insert(webhookDelivery).values({ id: "dl-ok", webhookId: hook.id, trigger: "BOOKING_CREATED", payload: {}, status: "success", attempts: 1 });
+    expect(await actions.redeliverAction("dl-ok")).toEqual({ status: "error", message: "Only failed deliveries can be retried." });
+    expect(await actions.redeliverAction("no-such-delivery")).toMatchObject({ status: "error" });
+
+    signedIn = { id: "cy", role: "user" };
+    expect(await actions.setWebhookActiveAction(hook.id, false)).toEqual({ status: "error", message: "Only instance administrators can change these settings." });
+    expect((await adminGetWebhook(db, cipher, ADMIN, hook.id))?.active).toBe(true);
+
+    signedIn = { id: "ada", role: "admin" };
+    expect(await actions.deleteWebhookAction(hook.id)).toEqual({ status: "success" });
+    expect(await db.$count(webhook)).toBe(0);
   });
 });
 

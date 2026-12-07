@@ -118,10 +118,15 @@ export async function setWebhookOptionsAction(id: string, _prev: WebhookActionSt
   return { status: "success", message: "Delivery options saved." };
 }
 
-export async function setWebhookActiveAction(id: string, active: boolean): Promise<void> {
+export async function setWebhookActiveAction(id: string, active: boolean): Promise<WebhookActionState> {
   const who = await actor();
-  await adminUpdateWebhook(getDb(), cipherFromEnv(getEnv()), who, idSchema.parse(id), { active: Boolean(active) }).catch(failure);
+  try {
+    await adminUpdateWebhook(getDb(), cipherFromEnv(getEnv()), who, idSchema.parse(id), { active: Boolean(active) });
+  } catch (error) {
+    return failure(error);
+  }
   revalidate();
+  return { status: "success" };
 }
 
 export async function updateTriggersAction(id: string, _prev: WebhookActionState, formData: FormData): Promise<WebhookActionState> {
@@ -137,10 +142,16 @@ export async function updateTriggersAction(id: string, _prev: WebhookActionState
   return { status: "success", message: "Triggers saved." };
 }
 
-export async function deleteWebhookAction(id: string): Promise<void> {
+/** Deletes one webhook. A refusal comes back as an error state (the page stays and says why). */
+export async function deleteWebhookAction(id: string): Promise<WebhookActionState> {
   const who = await actor();
-  await adminDeleteWebhook(getDb(), who, idSchema.parse(id)).catch(failure);
+  try {
+    await adminDeleteWebhook(getDb(), who, idSchema.parse(id));
+  } catch (error) {
+    return failure(error);
+  }
   revalidate();
+  return { status: "success" };
 }
 
 export async function rollSecretAction(id: string, _prev: WebhookActionState): Promise<WebhookActionState> {
@@ -165,8 +176,14 @@ export async function pingWebhookAction(id: string, _prev: WebhookActionState): 
   return { status: "success", message: "Test ping queued. Refresh to see the result in the delivery log." };
 }
 
-export async function redeliverAction(deliveryId: string): Promise<void> {
+/** Queues a failed delivery again. A refusal comes back as an error state, like `deleteWebhookAction`. */
+export async function redeliverAction(deliveryId: string): Promise<WebhookActionState> {
   const who = await actor();
-  await adminRedeliver({ db: getDb(), enqueue: enqueueDelivery }, who, idSchema.parse(deliveryId)).catch(failure);
+  try {
+    await adminRedeliver({ db: getDb(), enqueue: enqueueDelivery }, who, idSchema.parse(deliveryId));
+  } catch (error) {
+    return failure(error);
+  }
   revalidate();
+  return { status: "success" };
 }
