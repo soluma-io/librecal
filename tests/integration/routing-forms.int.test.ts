@@ -66,9 +66,9 @@ async function seed(): Promise<void> {
   ]);
   await db.insert(membership).values([
     // alice is a server admin, bob the team's manager, carol a member.
-    { teamId: "t1", userId: "alice", role: "member" },
-    { teamId: "t1", userId: "bob", role: "member", isManager: true },
-    { teamId: "t1", userId: "carol", role: "member" },
+    { teamId: "t1", userId: "alice" },
+    { teamId: "t1", userId: "bob", isManager: true },
+    { teamId: "t1", userId: "carol" },
   ]);
   await db.insert(eventTypeQuestion).values([
     { id: "q1", eventTypeId: "et-intro", key: "company", type: "short_text", label: "Company" },

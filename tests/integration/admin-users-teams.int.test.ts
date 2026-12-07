@@ -23,9 +23,9 @@ beforeEach(async () => {
     { id: "t-ops", name: "Ops", slug: "ops" },
   ]);
   await db.insert(membership).values([
-    { teamId: "t-sales", userId: "grace", role: "member" },
-    { teamId: "t-zeta", userId: "grace", role: "member" },
-    { teamId: "t-ops", userId: "linus", role: "member" },
+    { teamId: "t-sales", userId: "grace" },
+    { teamId: "t-zeta", userId: "grace" },
+    { teamId: "t-ops", userId: "linus" },
   ]);
   await manager(db, "t-acme", "grace");
 });

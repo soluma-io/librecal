@@ -124,7 +124,7 @@ describe("out of office (API-009)", () => {
 
   it("creates an entry that forwards to bob and queues an OOO_CREATED delivery; an overlap is 409", async () => {
     // Forwarding goes to someone who shares a team.
-    await db.insert(membership).values({ teamId, userId: "ada", role: "member" });
+    await db.insert(membership).values({ teamId, userId: "ada" });
     await createWebhook(db, cipher, "ada", { url: "https://hooks.example.com/x", eventTypeId: null, triggers: ["OOO_CREATED"] });
     const key = await apiAuth(db, "ada", ["schedules:read", "schedules:write"]);
     const res = await oooList.POST(req(key, "POST", "/api/v1/ooo", entry({ forwardToUserId: "bob", notes: "Back soon" })));
@@ -171,7 +171,7 @@ describe("out of office (API-009)", () => {
 
   it("gives an admin no out of office for someone else: in cy's team but not its manager, 403", async () => {
     await adminActor(db, "ada");
-    await db.insert(membership).values({ teamId, userId: "ada", role: "member" });
+    await db.insert(membership).values({ teamId, userId: "ada" });
     const ada = await apiAuth(db, "ada", ["schedules:read", "schedules:write"]);
     expect((await oooList.POST(req(ada, "POST", "/api/v1/ooo", { ...entry(), subjectId: "cy" }))).status).toBe(403);
     expect((await oooList.GET(req(ada, "GET", "/api/v1/ooo?subjectId=cy"))).status).toBe(403);

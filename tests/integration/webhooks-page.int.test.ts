@@ -50,8 +50,8 @@ beforeEach(async () => {
   await db.insert(eventType).values({ id: "et1", ownerUserId: "u1", title: "Product demo", slug: "demo", durationMinutes: 30 });
   await db.insert(team).values({ id: "t1", name: "Acme", slug: "acme" });
   await db.insert(membership).values([
-    { teamId: "t1", userId: "u1", role: "owner" },
-    { teamId: "t1", userId: "u2", role: "member" },
+    { teamId: "t1", userId: "u1" },
+    { teamId: "t1", userId: "u2" },
   ]);
   hookA = (await createWebhook(db, cipher, "u1", { url: "https://hooks.example.com/oc", eventTypeId: null, triggers: ["BOOKING_CREATED"] })).id;
   hookB = (await createWebhook(db, cipher, "u1", { url: "https://crm.acme.dev/intake", eventTypeId: "et1", triggers: ["BOOKING_CREATED", "FORM_SUBMITTED"] })).id;

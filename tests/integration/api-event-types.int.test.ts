@@ -171,7 +171,7 @@ describe("team event types (API-009)", () => {
     expect(failure(await createApiTeamEventType(db, viaApp, teamId, body({ slug: "x", schedulingType: "collective" }))).code).toBe("not_found");
     expect(failure(await patchApiTeamEventType(db, viaApp, teamId, created.id, { title: "x" })).code).toBe("not_found");
     // In the team but not its manager, the app still gets no more than a member.
-    await db.insert(membership).values({ teamId, userId: "ada", role: "member" });
+    await db.insert(membership).values({ teamId, userId: "ada" });
     expect(failure(await patchApiTeamEventType(db, viaApp, teamId, created.id, { title: "x" })).code).toBe("forbidden");
     await manager(db, teamId, "ada");
     expect(data(await patchApiTeamEventType(db, viaApp, teamId, created.id, { title: "Managed" })).title).toBe("Managed");

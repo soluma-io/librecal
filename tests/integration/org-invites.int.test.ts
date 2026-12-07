@@ -84,7 +84,7 @@ beforeEach(async () => {
 
 describe("the Members tab's data", () => {
   it("gives an admin the members, pending invitations, links and, while Add member is open, who can be added", async () => {
-    await db.insert(teamInvitation).values({ id: "inv1", teamId, email: "new@example.com", role: "member", invitedBy: "bob", expiresAt: new Date(NOW + DAY) });
+    await db.insert(teamInvitation).values({ id: "inv1", teamId, email: "new@example.com", invitedBy: "bob", expiresAt: new Date(NOW + DAY) });
     await db.update(user).set({ disabledAt: new Date(NOW) }).where(eq(user.id, "fay"));
     const data = await loadMembers(db, bob, viewer.admin, teamId, { cipher: identity, appUrl: "https://cal.test", candidates: true });
     expect(data.members.map((m) => [m.userId, m.isManager])).toEqual([

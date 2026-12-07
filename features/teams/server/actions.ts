@@ -17,13 +17,13 @@ import { sealEmail } from "@/lib/jobs/queues";
 import { logger } from "@/lib/logger";
 import { z } from "zod";
 import { periodLimitsSchema } from "@/features/settings/schemas";
-import { hostsSchema, managedSchema, removeMemberSchema, roleChangeSchema, SCHEDULING_TYPES, type SchedulingType, teamFormSchema } from "../schemas";
+import { hostsSchema, managedSchema, removeMemberSchema, SCHEDULING_TYPES, type SchedulingType, teamFormSchema } from "../schemas";
 import { TeamError } from "./access";
 import { isAdmin, sessionActor } from "./actor";
 import { createTeamEventType, type TakenOver, deleteTeamEventType, setHosts, setManaged, setTeamEventTypeEnabled, updateTeamEventType } from "./event-types";
 import { invitationEmail } from "./invitation-email";
 import { removeMember } from "./removal";
-import { acceptInvitation, addMember, cancelInvitation, changeRole, createTeam, declineInvitation, deleteTeam, inviteMember, setManager, updateTeam, updateTeamLimits } from "./service";
+import { acceptInvitation, addMember, cancelInvitation, createTeam, declineInvitation, deleteTeam, inviteMember, setManager, updateTeam, updateTeamLimits } from "./service";
 
 /** Team server actions (TEAM-001…008). Authentication here; who may do what is checked in the services. */
 
@@ -33,7 +33,6 @@ const MESSAGES: Record<TeamError["code"], ActionState> = {
   NOT_FOUND: { status: "error", message: "This team or item no longer exists." },
   FORBIDDEN: { status: "error", message: "Your role in this team doesn't allow that." },
   SLUG_TAKEN: { status: "error", message: FAILED, fieldErrors: { slug: "This URL is already taken" } },
-  LAST_OWNER: { status: "error", message: "Your role in this team doesn't allow that." },
   ALREADY_MEMBER: { status: "error", message: FAILED, fieldErrors: { email: "Already a member of this team", userId: "Already a member of this team" } },
   INVITATION_NOT_FOUND: { status: "error", message: "This invitation is no longer valid." },
   MEMBER_NOT_FOUND: { status: "error", message: "This person is no longer a member." },
@@ -163,16 +162,6 @@ export async function setManagerAction(teamId: string, _prev: ActionState, formD
   const parsed = parsePayload(formData, managerInput);
   if (!parsed.ok) return parsed.state;
   const state = await run(() => setManager(getDb(), sessionActor(user), teamId, parsed.data.userId, parsed.data.isManager), "Saved.");
-  revalidatePath(teamPath(teamId));
-  return state;
-}
-
-/** The old role menu of the team page, until it shows the manager flag: "member" unmarks, any other role marks a manager. */
-export async function changeRoleAction(teamId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
-  const user = await requireUser();
-  const parsed = parsePayload(formData, roleChangeSchema);
-  if (!parsed.ok) return parsed.state;
-  const state = await run(() => changeRole(getDb(), sessionActor(user), teamId, parsed.data.userId, parsed.data.role), "Saved.");
   revalidatePath(teamPath(teamId));
   return state;
 }

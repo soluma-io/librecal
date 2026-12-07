@@ -176,7 +176,7 @@ describe("round robin (TEAM-005/006/007)", () => {
     const rows = await db.select().from(bookingHost).where(eq(bookingHost.bookingId, created.booking.id));
     expect(rows.map((r) => r.userId).toSorted()).toEqual(["bob", "cy"]);
     // bob is busy at 10:00 now, so nobody can take it even with a free pool host.
-    await db.insert(membership).values({ teamId, userId: "eve", role: "member" });
+    await db.insert(membership).values({ teamId, userId: "eve" });
     await setHosts(db, who("ada"), teamId, et, {
       hosts: [
         { userId: "bob", isFixed: true, weight: 100, priority: 2 },

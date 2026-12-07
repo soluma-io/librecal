@@ -68,10 +68,10 @@ beforeEach(async () => {
   ]);
   // Alice and Bob manage Robin Studio, Carol is only in it; Eve manages Wren Works; Dave is an admin in no team.
   await db.insert(membership).values([
-    { teamId: "t1", userId: "alice", role: "member", isManager: true },
-    { teamId: "t1", userId: "bob", role: "member", isManager: true },
-    { teamId: "t1", userId: "carol", role: "member" },
-    { teamId: "t2", userId: "eve", role: "member", isManager: true },
+    { teamId: "t1", userId: "alice", isManager: true },
+    { teamId: "t1", userId: "bob", isManager: true },
+    { teamId: "t1", userId: "carol" },
+    { teamId: "t2", userId: "eve", isManager: true },
   ]);
 });
 

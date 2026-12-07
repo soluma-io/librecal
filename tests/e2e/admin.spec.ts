@@ -56,7 +56,7 @@ test("members can't reach the admin area", async ({ browser }) => {
   }
 });
 
-test("Administration is two menu items, Users and Branding, each with tabs (rule 15)", async ({ browser }) => {
+test("Administration holds Teams, Users, Branding and Integrations; Users and Branding have tabs (rule 15)", async ({ browser }) => {
   admin = await freshPage(browser);
   adminEmail = await signUpVerified(admin, "Admin Ada", "admin");
   await execSql(`UPDATE "user" SET role = 'admin' WHERE email = $1`, [adminEmail]);

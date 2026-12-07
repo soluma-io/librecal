@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avatarStack, firstManagedTeam, hostsSummary, initials, plural, ROLE_KEYS, todayWindow } from "./overview";
+import { avatarStack, firstManagedTeam, hostsSummary, initials, plural, todayWindow } from "./overview";
 
 describe("initials", () => {
   it("takes the first and last name's first letters", () => {
@@ -70,8 +70,3 @@ describe("hostsSummary", () => {
   });
 });
 
-describe("ROLE_KEYS", () => {
-  it("has a label and a name key per role", () => {
-    expect(ROLE_KEYS.owner).toEqual({ label: "roles.owner", name: "roleNames.owner" });
-  });
-});

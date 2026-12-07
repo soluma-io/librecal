@@ -83,7 +83,7 @@ beforeEach(async () => {
   await adminActor(db, "ada");
   await manager(db, teamId, "bob");
   await person(db, "fay", "Fay");
-  await db.insert(membership).values({ teamId, userId: "fay", role: "member" });
+  await db.insert(membership).values({ teamId, userId: "fay" });
   await adminActor(db, "fay");
   et = await createTeamEventType(db, who("bob"), teamId, "round_robin", form());
   await setHosts(db, who("bob"), teamId, et, rr(["cy", "dee"]));

@@ -217,3 +217,47 @@ export async function execSql(text: string, values: unknown[] = []): Promise<voi
     await pool.end();
   }
 }
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Signs up and gives the account its server role. On an empty database the first account becomes
+ * the admin, so a member is set to "user" explicitly.
+ */
+export async function signUpAs(page: Page, role: "admin" | "user", name: string, prefix: string): Promise<string> {
+  const email = await signUpVerified(page, name, prefix);
+  await execSql(`UPDATE "user" SET role = $1 WHERE email = $2`, [role, email]);
+  await page.reload();
+  return email;
+}
+
+/** An admin makes a team in Administration > Teams (nobody in it yet); returns its id. */
+export async function createTeamAsAdmin(page: Page, name: string): Promise<string> {
+  await page.goto("/admin/teams?sheet=new");
+  const sheet = page.locator("[data-shell=sheet]");
+  await waitForHydration(page);
+  await sheet.getByLabel("Name", { exact: true }).fill(name);
+  await sheet.getByRole("button", { name: /^Create team/ }).click();
+  await expect(page).toHaveURL(/\/teams\/[^/?]+$/);
+  return new URL(page.url()).pathname.split("/")[2];
+}
+
+/** An admin adds an existing account to a team from the Members tab's Add member sheet. */
+export async function addMemberAsAdmin(page: Page, teamId: string, email: string, options: { manager?: boolean } = {}) {
+  await page.goto(`/teams/${teamId}?tab=members&sheet=add&find=${encodeURIComponent(email)}`);
+  const sheet = page.locator("[data-shell=sheet]");
+  await waitForHydration(page);
+  await sheet.getByRole("combobox").click();
+  await page.getByRole("option", { name: new RegExp(escapeRegExp(email)) }).click();
+  if (options.manager) await sheet.getByRole("switch", { name: "Manager" }).click();
+  await sheet.getByRole("button", { name: /^Add member/ }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole("table", { name: "Team members" }).getByRole("row").filter({ hasText: email })).toBeVisible();
+}
+
+/** The labels of the panel's top-level items, as shown on Home (where no parent is open). */
+export async function topLevelMenu(page: Page): Promise<string[]> {
+  return page
+    .locator("[data-shell=panel] [data-shell=nav-item]")
+    .evaluateAll((items) => items.map((item) => item.querySelector("span.flex-1")?.textContent?.trim() ?? ""));
+}

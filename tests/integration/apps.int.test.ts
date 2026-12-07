@@ -176,7 +176,7 @@ describe("never admin", () => {
     const res = await memberships.PATCH(send("PATCH", `/api/v1/teams/${teamId}/memberships/dee`, secret, "cy@example.com", { role: "admin" }), ctx);
     expect(res.status).toBe(403);
     const [row] = await db.select().from(membership).where(eq(membership.userId, "dee"));
-    expect(row.role).toBe("member");
+    expect(row.isManager).toBe(false);
   });
 
   it("has no team rights outside the person's teams", async () => {
