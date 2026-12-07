@@ -1,4 +1,7 @@
+import { getDb } from "@/db/client";
+import { recordAppRequest } from "@/features/apps/server/service";
 import { BookingFailure } from "@/features/bookings/server/core";
+import type { TeamActor } from "@/features/teams/server/access";
 import { DECISION_MESSAGES } from "@/features/bookings/server/decide";
 import { type ApiCaller, authenticate, rateHeaders } from "@/lib/api/auth";
 import type { ApiScope } from "@/lib/api/keys";
@@ -15,6 +18,26 @@ export function apiContext(caller?: ApiCaller) {
   return { appUrl: env.APP_URL, meetingServerName: env.meetingServer?.name ?? null, username: caller?.user.username ?? null, now: Date.now() };
 }
 
+/**
+ * The caller as the actor of a team check. It came through an app, so an admin counts as a
+ * member who manages the teams they manage, never as an admin.
+ */
+export function actorOf(caller: ApiCaller): TeamActor {
+  return { id: caller.user.id, role: caller.user.role, viaApp: caller.viaApp };
+}
+
+const READS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/** Logs a write an app made (any method but a read) with the answer's status; a failed log never fails the request. */
+async function audit(request: Request, caller: ApiCaller, status: number): Promise<void> {
+  if (READS.has(request.method)) return;
+  try {
+    await recordAppRequest(getDb(), { appId: caller.appId, userId: caller.user.id, method: request.method, path: new URL(request.url).pathname, status, now: Date.now() });
+  } catch (error) {
+    logger.error("api.audit_failed", errorSummary(error));
+  }
+}
+
 export async function withCaller(request: Request, scope: ApiScope | null, handler: (caller: ApiCaller) => Promise<Response>): Promise<Response> {
   const caller = await authenticate(request, scope);
   if (caller instanceof Response) return caller;
@@ -24,6 +47,7 @@ export async function withCaller(request: Request, scope: ApiScope | null, handl
   } catch (error) {
     response = mapError(request, error);
   }
+  await audit(request, caller, response.status);
   for (const [name, value] of Object.entries(rateHeaders(caller.rate))) response.headers.set(name, value);
   return response;
 }

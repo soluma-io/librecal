@@ -1,7 +1,7 @@
 import { and, isNotNull, lt } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { booking, rateLimit } from "@/db/schema";
-import { pruneConnects } from "@/features/api/server/connect";
+import { pruneAppRequests } from "@/features/apps/server/service";
 import { pruneExpiredHolds } from "@/features/bookings/server/service";
 import { pruneBookerCodes } from "@/features/bookings/server/verify-email";
 import { pruneBusyCache } from "@/features/calendars/server/busy";
@@ -25,7 +25,7 @@ export function createMaintenanceHandler(deps: { db: Database; now?: () => Date 
     await pruneCaptchaSolutions(deps.db, now.getTime());
     await pruneBookerCodes(deps.db, now.getTime());
     await pruneIdempotency(deps.db, now.getTime());
-    await pruneConnects(deps.db, now.getTime());
+    await pruneAppRequests(deps.db, now.getTime());
     await deps.db.delete(rateLimit).where(lt(rateLimit.lastRequest, now.getTime() - RATE_LIMIT_RETENTION_MS));
     await deps.db
       .update(booking)
