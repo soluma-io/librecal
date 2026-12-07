@@ -1,8 +1,7 @@
-import { Plus } from "lucide-react";
+import { Route } from "lucide-react";
 import { getTranslations } from "next-intl/server";
-import Link from "next/link";
-import { BarLabel } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/shell/empty-state";
+import { PrimaryAction } from "@/components/shell/primary-action";
 import type { DbOrTx } from "@/db/client";
 import type { TeamPanel, TeamTabContext } from "@/features/teams/components/team-tabs";
 import { requireTeamFor, type TeamActor } from "@/features/teams/server/actor";
@@ -21,7 +20,7 @@ export async function loadTeamForms(db: DbOrTx, actor: TeamActor, teamId: string
 }
 
 /**
- * The team page's Routing forms tab: the team's forms, New form in the top bar. A row and New form
+ * The team page's Routing forms tab: the team's forms, "+ Form" in the top bar. A row and New form
  * open under the team, so a team's form never leaves it.
  */
 export async function teamFormsTab({ db, actor, team, appUrl }: TeamTabContext): Promise<TeamPanel> {
@@ -29,19 +28,14 @@ export async function teamFormsTab({ db, actor, team, appUrl }: TeamTabContext):
   return {
     content:
       forms.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("empty")}</p>
+        <EmptyState icon={Route} title={t("emptyTitle")}>
+          {t("empty")}
+        </EmptyState>
       ) : (
         <FormsTable forms={forms} titles={titles} trend={trend} appUrl={appUrl} label={t("label", { team: team.name })} />
       ),
     actions: {
-      "new-form": (
-        <Button asChild size="bar">
-          <Link href={newFormHref(team.id)}>
-            <Plus aria-hidden />
-            <BarLabel>{t("new")}</BarLabel>
-          </Link>
-        </Button>
-      ),
+      "new-form": <PrimaryAction href={newFormHref(team.id)} label={t("new")} />,
     },
   };
 }

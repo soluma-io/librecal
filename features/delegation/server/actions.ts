@@ -18,7 +18,7 @@ const FORBIDDEN: DelegationActionState = { status: "error", message: "Only insta
 const INVALID: DelegationActionState = { status: "error", message: "Invalid request." };
 const FIX = "Please fix the highlighted fields.";
 
-const refresh = () => revalidatePath("/admin/integrations", "layout");
+const refresh = () => revalidatePath("/settings/integrations", "layout");
 
 async function signedInAdmin(): Promise<DelegationActor | null> {
   const admin = await requireAdminAction();

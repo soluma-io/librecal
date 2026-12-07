@@ -131,9 +131,20 @@ describe("TeamsList", () => {
     expect(out).not.toContain("Filter");
   });
 
-  it("says so in one quiet line when there are no teams, or none match", () => {
-    expect(html(createElement(TeamsList, { rows: [] }))).toContain("No teams yet.");
-    expect(html(createElement(TeamsList, { rows: [], query: "zzz" }))).toContain("No teams match your search.");
+  it("shows the standard empty state when there are no teams, and one quiet line when none match", () => {
+    const none = html(createElement(TeamsList, { rows: [] }));
+    expect(none).toContain("data-empty-state");
+    expect(none).toContain("No teams yet");
+    const unmatched = html(createElement(TeamsList, { rows: [], query: "zzz" }));
+    expect(unmatched).not.toContain("data-empty-state");
+    expect(unmatched).toContain("No teams match your search.");
+  });
+
+  it("shows the team's whole public address on its own line under the name, uncut", () => {
+    const out = html(createElement(TeamsList, { rows: [row({ name: "Customer success", slug: "customer-success-emea" })] }));
+    expect(out).toContain(">Customer success<");
+    expect(out).toContain(">/team/customer-success-emea<");
+    expect(out).not.toMatch(/class="[^"]*truncate[^"]*"[^>]*>\/team\//);
   });
 
   it("for a manager, names the teams as theirs and has no search", () => {

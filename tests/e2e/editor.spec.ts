@@ -1,35 +1,42 @@
 import { expect, test } from "@playwright/test";
 import { configureProfile, createEventType, pickOption, signUpVerified, waitForHydration } from "./helpers";
 
-/** The event type editor: top bar, section list, workflow and single-use link sheets. */
+/** The event type editor: top bar, Save footer, section list, workflow and single-use link sheets. */
 
-test("the editor's top bar, section list and sheets", async ({ page }) => {
+test("the editor's top bar, Save footer, section list and sheets", async ({ page }) => {
   test.setTimeout(60_000); // one long walk through every section and both sheets
   await page.setViewportSize({ width: 1440, height: 900 });
   await signUpVerified(page, "Edda Editor", "editor");
   await configureProfile(page, `edda${Date.now().toString(36)}`, "Europe/Istanbul");
 
-  // A new event type: the top bar's button creates it, and every section is in one scroll.
+  // A new event type: the footer's Save creates it (Save is never in the top bar), beside Cancel.
   await page.goto("/event-types/new");
   await waitForHydration(page);
   const bar = page.locator('[data-shell="top-bar"]');
-  await expect(bar.getByRole("button", { name: "Create event type" })).toBeVisible();
-  // The only such button is the bar's: the form has none of its own.
-  await expect(page.getByRole("button", { name: "Create event type" })).toHaveCount(1);
+  const footer = page.locator("[data-shell=save-footer]");
+  const save = footer.getByRole("button", { name: "Save" });
+  await expect(save).toBeVisible();
+  await expect(footer.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/event-types");
+  await expect(bar.getByRole("button", { name: /Save/ })).toHaveCount(0);
+  // The only such button is the footer's: the form has none of its own.
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(1);
   await page.goto("/event-types");
   await createEventType(page, "Onboarding", { minNotice: "0" });
   await page.getByRole("link", { name: "Onboarding", exact: true }).click();
   await waitForHydration(page);
 
-  // Top bar: the place, the event type as the crumb, Save and a ⋮; no link out.
+  // Top bar: the place, the event type as the crumb and a ⋮; no link out. Save and the unsaved
+  // note are in the footer, which stays at the foot of the window.
   await expect(bar.getByRole("heading", { level: 1 })).toHaveText("Event types");
   await expect(bar.locator('[data-icon="event-types"]')).toBeVisible();
   await expect(bar).toContainText("Onboarding");
-  await expect(bar.getByRole("button", { name: "Save changes" })).toHaveText("Save");
+  await expect(bar.getByRole("button", { name: /Save/ })).toHaveCount(0);
   await expect(bar.locator("a[target=_blank]")).toHaveCount(0);
-  await expect(bar).not.toContainText("Unsaved changes");
+  await expect(save).toBeInViewport();
+  await expect(footer.getByRole("link", { name: "Cancel" })).toHaveCount(0);
+  await expect(footer).not.toContainText("Unsaved changes");
   await page.getByLabel("Title").fill("Onboarding call");
-  await expect(bar).toContainText("Unsaved changes");
+  await expect(footer).toContainText("Unsaved changes");
 
   // The ⋮ holds Preview, Embed, Copy link, Duplicate and Delete.
   await bar.getByRole("button", { name: "More actions" }).click();
@@ -38,10 +45,10 @@ test("the editor's top bar, section list and sheets", async ({ page }) => {
   }
   await page.keyboard.press("Escape");
 
-  // Saving clears the status.
-  await bar.getByRole("button", { name: "Save changes" }).click();
+  // Saving clears the note.
+  await save.click();
   await expect(page.getByText("Event type saved.")).toBeVisible();
-  await expect(bar).not.toContainText("Unsaved changes");
+  await expect(footer).not.toContainText("Unsaved changes");
 
   // The section list: ten sections, one shown at a time, in the URL.
   const sections = page.getByRole("navigation", { name: "Sections" });
@@ -62,7 +69,7 @@ test("the editor's top bar, section list and sheets", async ({ page }) => {
   await sections.getByRole("link", { name: "Basics" }).click();
   await expect(page).toHaveURL(/section=basics/);
   await page.getByLabel("Title").fill("Onboarding chat");
-  await bar.getByRole("button", { name: "Save changes" }).click();
+  await save.click();
   await expect(page.getByText("Please fix the highlighted fields.")).toBeVisible();
   await expect(page).toHaveURL(/section=locations/);
   await expect(page.getByText("Enter the location details")).toBeVisible();
@@ -70,7 +77,7 @@ test("the editor's top bar, section list and sheets", async ({ page }) => {
   await expect(sections.getByRole("link", { name: "Locations" })).toHaveAttribute("data-invalid", "true");
   // Fixing it and saving clears the mark.
   await page.getByLabel("Meeting link").fill("https://meet.example.com/onboarding");
-  await bar.getByRole("button", { name: "Save changes" }).click();
+  await save.click();
   await expect(page.getByText("Event type saved.")).toBeVisible();
   await expect(sections.locator("[data-invalid]")).toHaveCount(0);
 
@@ -103,12 +110,15 @@ test("the editor's top bar, section list and sheets", async ({ page }) => {
   await expect(sheet).toHaveCount(1);
 });
 
-test("a new event type's top bar says Create event type; below 1100 px the sections are a row of tabs", async ({ page }) => {
+test("a new event type's Save is in its footer; below 1100 px the sections are a row of tabs", async ({ page }) => {
   await signUpVerified(page, "Nia New", "editornew");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/event-types/new");
   await waitForHydration(page);
   await expect(page.locator("header")).toHaveCount(1);
   await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Create event type" })).toBeVisible();
+  const save = page.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" });
+  await expect(save).toBeInViewport();
+  // The footer lines up with the window's edges: nothing scrolls sideways.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

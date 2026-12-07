@@ -140,10 +140,10 @@ function AccountRow({ row, reconnect, onConflict, onDestination }: { row: Row; r
         <ColorDot color={cal?.color ?? null} />
         <span className="flex min-w-0 flex-col">
           <span className={cn("flex min-w-0 items-center gap-2", cal?.readOnly && "text-muted-foreground")}>
-            <span className="truncate">{calName ?? display.title}</span>
+            <span className="min-w-0 break-words">{calName ?? display.title}</span>
             {cal?.readOnly && !isFeed && <Badge variant="chip">{t("readOnly")}</Badge>}
           </span>
-          <span className={cn("truncate text-xs", conn.invalid ? "text-attention" : "text-muted-foreground")}>
+          <span className={cn("text-xs break-words", conn.invalid ? "text-attention" : "text-muted-foreground")}>
             {conn.invalid ? t("needsAttention") : subtitle}
           </span>
         </span>
@@ -168,7 +168,7 @@ function AccountRow({ row, reconnect, onConflict, onDestination }: { row: Row; r
             />
           ))}
       </span>
-      <span className="truncate text-xs text-muted-foreground max-medium:hidden">{isFeed ? t("calendarFeed") : display.title}</span>
+      <span className="min-w-0 text-xs break-words text-muted-foreground max-medium:hidden">{isFeed ? t("calendarFeed") : display.title}</span>
       {/* A connection the organization made (INT-020) is not the person's to disconnect or reconnect. */}
       <span>{row.first && !conn.delegated && <ConnectionMenu conn={conn} reconnect={reconnect} />}</span>
     </div>

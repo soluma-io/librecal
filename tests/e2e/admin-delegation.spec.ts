@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { execSql, guardBrowserErrors, pickOption, signUpAs, waitForHydration } from "./helpers";
 
 /**
- * Administration > Integrations > Calendars (INT-020): an admin adds a delegation in the sheet and
+ * Settings > Integrations > Calendars (INT-020): an admin adds a delegation in the sheet and
  * sees it listed, opens it again (no key is shown) and removes it. The domain is one nobody on the
  * server has an address in, so provisioning connects no one and no provider is ever called.
  */
@@ -20,13 +20,15 @@ test.afterAll(async () => {
 
 test("a member can't open the Calendars tab", async ({ page }) => {
   await signUpAs(page, "user", "Member Mia", "delegmember");
-  await page.goto("/admin/integrations?tab=calendars");
-  await expect(page).toHaveURL(/\/home$/);
+  // A member's Integrations is their own read-only list: no tabs, no delegations.
+  await page.goto("/settings/integrations?tab=calendars");
+  await expect(page.locator("[data-shell=top-bar] h1")).toHaveText("Integrations");
+  await expect(page.getByRole("heading", { name: "Calendar delegation" })).toHaveCount(0);
 });
 
 test("an admin adds a Microsoft 365 delegation, sees it listed, and removes it", async ({ page }) => {
   await signUpAs(page, "admin", "Admin Ida", "delegadmin");
-  await page.goto("/admin/integrations?tab=calendars");
+  await page.goto("/settings/integrations?tab=calendars");
   await waitForHydration(page);
   await expect(page.getByRole("heading", { name: "Calendar delegation" })).toBeVisible();
 
@@ -60,7 +62,7 @@ test("an admin adds a Microsoft 365 delegation, sees it listed, and removes it",
   await expect(sheet.getByText("This domain already has a delegation for this provider.")).toBeVisible();
 
   // Opened again: the client, never the secret.
-  await page.goto("/admin/integrations?tab=calendars");
+  await page.goto("/settings/integrations?tab=calendars");
   await row.getByRole("link", { name: `Open ${DOMAIN}` }).click();
   await expect(sheet.getByRole("heading", { name: DOMAIN })).toBeVisible();
   await expect(sheet).toContainText(CLIENT);

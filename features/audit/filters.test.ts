@@ -28,9 +28,9 @@ describe("parseAuditFilter (ADM-010)", () => {
   });
 
   it("writes a filter back as the page's address, without the defaults", () => {
-    expect(auditFilterHref("/admin/security", { category: "auth", from: "2026-12-01" })).toBe("/admin/security?action=auth.*&from=2026-12-01");
-    expect(auditFilterHref("/admin/security", { action: "user.deleted", cursor: "abc" }, { tab: "audit" })).toBe("/admin/security?tab=audit&action=user.deleted&cursor=abc");
-    expect(auditFilterHref("/admin/security", {})).toBe("/admin/security");
+    expect(auditFilterHref("/settings/audit-log", { category: "auth", from: "2026-12-01" })).toBe("/settings/audit-log?action=auth.*&from=2026-12-01");
+    expect(auditFilterHref("/settings/audit-log", { action: "user.deleted", cursor: "abc" }, { tab: "audit" })).toBe("/settings/audit-log?tab=audit&action=user.deleted&cursor=abc");
+    expect(auditFilterHref("/settings/audit-log", {})).toBe("/settings/audit-log");
   });
 });
 

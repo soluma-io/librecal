@@ -13,6 +13,7 @@
     "noDays": "Keine Arbeitstage",
     "hoursVary": "Zeiten je nach Tag verschieden"
   },
+  "add": "Zeitplan",
   "newSchedule": "Neuer Zeitplan",
   "create": "Erstellen",
   "meta": {

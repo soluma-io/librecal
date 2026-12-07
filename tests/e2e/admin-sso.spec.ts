@@ -4,7 +4,7 @@ import { execSql, expectAccessible, queryValue, signUpAs, waitForHydration } fro
 
 /**
  * SAML single sign-on (AUTH-007, ADR-0020): an admin adds an identity provider under
- * Administration > Security > Single sign-on, someone signs in with "Sign in with SSO" through a
+ * Settings > Access, section Single sign-on, someone signs in with "Sign in with SSO" through a
  * test identity provider (the browser's trip to it is answered in the test, with a signed
  * response), and the admin removes the provider again. Members can't reach the page.
  */
@@ -12,7 +12,7 @@ test.describe.configure({ mode: "serial" });
 
 const DOMAIN = `sso-${Date.now()}.test`;
 const idp = createTestIdp(`https://idp.${DOMAIN}/metadata`, `https://idp.${DOMAIN}/sso`);
-const SSO_PAGE = "/admin/security?tab=sso";
+const SSO_PAGE = "/settings/access";
 
 let admin: Page;
 

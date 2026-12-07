@@ -4,16 +4,6 @@
     "calendars": "Calendars"
   },
   "profile": {
-    "title": "Settings",
-    "tabs": {
-      "profile": "Profile",
-      "region": "Region & time",
-      "appearance": "Appearance",
-      "booking": "Booking",
-      "security": "Security",
-      "integrations": "Integrations",
-      "danger": "Danger zone"
-    },
     "dangerDescription": "Deletes your account, its schedules, event types and bookings. Upcoming bookings are cancelled and invitees told. You type your email to confirm.",
     "nameTitle": "Name",
     "nameDescription": "How people see you when they book.",
@@ -52,11 +42,17 @@
     "groupDescription": "Whether others can add you to a booking with several hosts.",
     "groupSwitch": "Allow group bookings with you",
     "groupHint": "Teammates can be booked together with you, e.g. {host}/{username}+teammate, on your default schedule.",
-    "usernameExample": "you"
+    "usernameExample": "you",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "openPage": "Open page",
+    "signOutTitle": "Sign out",
+    "signOutDescription": "Ends your session on this device.",
+    "signOut": "Sign out"
   },
   "calendars": {
     "title": "Calendars",
-    "connectCalendar": "Connect calendar",
+    "add": "Calendar",
     "connectCaldav": "Connect with CalDAV",
     "addFeed": "Add a calendar feed",
     "attentionTitle": "{name} ({kind}) needs attention.",
@@ -78,7 +74,8 @@
       "unknownProvider": "Unknown provider.",
       "other": "Something went wrong."
     },
-    "empty": "No calendars connected yet. Use Connect calendar so its busy times block your slots.",
+    "emptyTitle": "No calendars yet",
+    "empty": "Connect one so its busy times block your slots.",
     "summary": {
       "aria": "Summary",
       "checked": "Checked for conflicts",
@@ -225,5 +222,41 @@
     "accountDeleted": "Your account was deleted.",
     "doesntMatch": "Doesn't match",
     "delegationTurnedOff": "Your organization turned this calendar connection off."
+  },
+  "nav": {
+    "title": "Settings",
+    "label": "Settings",
+    "groups": {
+      "account": "Your account",
+      "organization": "Organization"
+    },
+    "sections": {
+      "profile": "Profile",
+      "preferences": "Preferences",
+      "security": "Security",
+      "integrations": "Integrations",
+      "help": "Help",
+      "general": "General",
+      "users": "Users",
+      "access": "Access",
+      "branding": "Branding",
+      "audit-log": "Audit log"
+    }
+  },
+  "help": {
+    "guideTitle": "Guides",
+    "guideDescription": "How Meetpad works, page by page.",
+    "guide": "User guide",
+    "report": "Report a problem",
+    "keysTitle": "Keyboard",
+    "keysDescription": "Anywhere in the app, while nothing is being typed.",
+    "keys": {
+      "new": "New item on the page you are on",
+      "close": "Close the side panel",
+      "save": "Save the side panel"
+    },
+    "aboutTitle": "About",
+    "aboutDescription": "Meetpad {version}, free software under the AGPL.",
+    "source": "Source code"
   }
 }

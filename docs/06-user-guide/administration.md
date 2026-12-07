@@ -1,17 +1,19 @@
 # Administration
 
 A Meetpad server is one organization. Its administrators set it up and run it: the teams and who
-manages them, the accounts, how the app looks, what it sends to other services, and how people
-sign in. Only administrators see the **Administration** group in the sidebar:
-manages them, the accounts, how the app looks, and what it sends to other services. Only
-administrators see the **Administration** group in the sidebar, with five items:
+manages them, the accounts, how the app looks, what it sends to other services, how people sign in,
+and the record of what happened. Only administrators see:
 
-- **Teams**: every team, who is in it and who manages it.
-- **Users**: every account, a page for each one, who can sign up, and whether two-factor sign-in is required.
-- **Branding**: the app's name, logo, colors, emails and the landing page.
-- **Integrations**: the webhooks that send bookings to other services, and the apps that use the API.
-- **Security**: single sign-on through your organization's SAML identity providers.
-- **Security**: the audit log of sign-ins and administrative changes.
+- **Teams** in the sidebar: every team, who is in it and who manages it.
+- The **Organization** group in **Settings**:
+  - **Integrations**: the webhooks that send bookings to other services, the apps that use the API,
+    and the calendars your organization connects for everyone in a domain.
+  - **General**: the server's default language, and the time zone, week start and clock new accounts start with.
+  - **Users**: every account, a page for each one, invitations, and signing in as a member to help.
+  - **Access**: who can sign up, which sign-in buttons show, whether two-factor sign-in is required,
+    single sign-on through SAML identity providers, and the blocklist.
+  - **Branding**: the app's name, logo, colors, emails and the landing page.
+  - **Audit log**: sign-ins and administrative changes, with who, when and from where.
 
 **Last updated:** 2026-12-07
 
@@ -30,7 +32,7 @@ schedules, routing forms, workflows, attributes and limits (see [Teams](./teams.
 
 ## How saving works
 
-The Administration pages save each setting as soon as you change it; there is no Save button. The
+The Organization sections save each setting as soon as you change it; there is no Save button. The
 page says **Saved.** when it is done. A value that is refused (a color with too little contrast,
 for example) stays in its field with the reason under it, and its tab is marked; your other
 changes are still saved.
@@ -38,30 +40,51 @@ changes are still saved.
 Changes apply immediately on the server you saved them on, and within about 15 seconds on other
 replicas.
 
-Addresses from older versions still work: `/admin` opens **Users**, `/admin/theme` and
-`/admin/emails` open the matching **Branding** tabs, and `/admin/platform` opens **Users** →
-**Sign-ups**. `/dashboard` opens **Home** (`/home`), `/settings/profile` opens **Settings**
-(`/settings`) and `/settings/calendars` opens **Calendars** (`/calendars`). The old personal pages
-`/settings/webhooks`, `/settings/apps` and `/settings/connect/...` are gone: webhooks and apps are
-now set up under **Integrations**, and those addresses open the **Integrations** tab of each
-person's **Settings** (`/settings?tab=integrations`), which lists them read only. The redirects
-are temporary and keep the query string. API paths did not change.
+Addresses from older versions still work, with their query strings:
+
+| Old address | Opens |
+|---|---|
+| `/admin`, `/admin/users` | **Settings > Users** (`/settings/users`) |
+| `/admin/users/<id>` | that account's page (`/settings/users/<id>`) |
+| `/admin/users?tab=signups`, `?tab=security`, `/admin/platform` | **Settings > Access** |
+| `/admin/teams` | **Teams** (`/teams`) |
+| `/admin/branding`, `/admin/theme`, `/admin/emails` | **Settings > Branding** (and its tab) |
+| `/admin/integrations/...` | **Settings > Integrations** (`/settings/integrations/...`) |
+| `/admin/security` | **Settings > Audit log** (`/settings/audit-log`) |
+| `/admin/security?tab=blocklist`, `?tab=sso` | **Settings > Access** |
+| `/settings?tab=region`, `?tab=appearance` | **Settings > Preferences** |
+| `/settings?tab=security` | **Settings > Security** |
+| `/settings?tab=integrations`, `/settings/webhooks`, `/settings/apps`, `/settings/connect/...` | **Settings > Integrations** |
+| `/dashboard`, `/settings/profile`, `/settings/calendars` | **Home**, **Settings**, **Calendars** |
+
+The redirects are temporary. API paths did not change.
 
 ## Teams
 
-**Teams** lists every team on the server with **Name** (and its URL), **Members**, **Managers**,
-**Event types** and **Private**. **Search** finds a team by name or URL. **New team** in the top bar
+**Teams** in the sidebar lists every team on the server with **Name** (and its URL), **Members**, **Managers**,
+**Event types** and **Private**. **Search** finds a team by name or URL. **+ Team** in the top bar
 creates one; it starts with nobody in it. Click a team to open its page, where you add people, make
 managers, invite by email, link or CSV file, and change everything about the team, without joining
 it. See [Teams](./teams.md) for the team page.
 
 ## Users
 
-**Users** has three tabs: **Users**, **Sign-ups** and **Security**.
+**Settings > Users** lists the accounts, and the invitations that are still open.
+
+### Invite people
+
+**+ Invite** in the top bar opens a side panel: enter up to 20 email addresses and the role
+(**Member** or **Admin**), then send. Each person gets an email asking them to sign in with
+**Email me a sign-in link** at the sign-in page; that creates their account, even when **Access**
+is set to **Invite only**, and gives it the role. An invitation lasts 14 days; inviting the same
+address again renews it. Addresses that already have an account are refused. **Pending
+invitations** under the accounts lists who hasn't joined yet (expired ones included), with
+**Resend** and **Revoke**. To add someone to a team as well, invite them from the team's
+**Members** tab.
 
 ### The account list
 
-The **Users** tab lists everyone who can sign in, newest first, with their role (**Admin** or
+The list shows everyone who can sign in, newest first, with their role (**Admin** or
 **Member**), their status
 (**Active**, **Unverified** or **Disabled**), when they joined and when they were last active.
 
@@ -73,30 +96,26 @@ The **Users** tab lists everyone who can sign in, newest first, with their role 
 
 ### An account's page
 
-Each account has its own page, with three tabs: **Infos**, **Security** and **Teams**.
+An account's page shows, on one page, its picture, name, email and username, whether it is active,
+and when it joined and was last active. These belong to the person and can't be changed here; they
+change them in their own Settings. Below them:
 
-**Infos** shows the account's picture, name, username and email. These belong to the person and
-can't be changed here; they change them in their own settings. Below them:
-
-- **Role**: **Member** or **Admin**. An admin can open Administration and change any team. The
-  change is saved at once and the account is signed out, so it applies right away.
+- **Role**: **Member** or **Admin**. An admin can open the Organization sections and change any
+  team. The change is saved at once and the account is signed out, so it applies right away.
+- **Teams**: the teams the person is in, with a check where they are a manager. Click a team to
+  open it; who is in it and who manages it are set on its **Members** tab.
+- **Two-factor**: whether it is on, and **Reset two-factor** (see [Access](#access)).
 - **Admin actions**:
 
 | Action | What happens |
 |---|---|
-| **Disable account** | Asks first. The account can't sign in, is signed out everywhere, and can't be booked until it is enabled again. |
+| **Disable account** | Asks first. The account can't sign in, is signed out everywhere, no app can act for it, and it can't be booked until it is enabled again. |
 | **Enable account** | Undoes **Disable account**. |
 | **Delete account** | Cancels the account's upcoming bookings (invitees are notified) and deletes the account with its schedules, event types and bookings permanently. Type the account's email to confirm. |
 
-**Sign in as <name>** (under the admin actions) appears only for a member who allows it in their
+**Sign in as <name>** (in the page's **⋮** menu) appears only for a member who allows it in their
 settings, who isn't an administrator, isn't disabled and isn't you; see [Signing in as a
 member](#signing-in-as-a-member).
-
-**Security** shows when the account was last active and when it joined. Disabling the account
-ends every session, and no app can act for it any more.
-
-**Teams** lists the teams the person is in, with a check where they are a manager. Click a team to
-open it; who is in it and who manages it are set on its **Members** tab.
 
 Two rules keep the instance manageable:
 
@@ -109,7 +128,7 @@ Two rules keep the instance manageable:
 To help someone, you can see Meetpad as they do, if they allowed it under **Settings > Security**
 (**Let admins sign in as you to help**: Off, View only, or View and make changes).
 
-1. Open the member's page and click **Sign in as <name>**.
+1. Open the member's page (**Settings > Users**), open **⋮** in the top bar and choose **Sign in as <name>**.
 2. Choose **View only** (the default) or, when the member allows it, **Allow changes**.
 3. Give a reason. It is kept in the audit log and the member sees it.
 
@@ -126,32 +145,108 @@ allowed and when it ends. **Stop** takes you back to your own account, on the me
 - Starting, stopping and every change are in the audit log (`impersonation.started`,
   `impersonation.stopped`, `impersonation.write`), and the member sees each time in their settings.
 
-### Sign-ups
+## General
+
+- **Default language** is the language of new accounts, of the sign-in pages, and of visitors whose
+  browser asks for one Meetpad doesn't have. Its server default is the `DEFAULT_LOCALE`
+  environment variable, else English. Each person chooses their own under **Settings >
+  Preferences**.
+- **Time zone**, **First day of the week** and **Time format** for accounts created from now on.
+  People can change their own later.
+
+## Access
 
 - **Who can create an account**: **Server default** follows the `SIGNUP_MODE` environment
   variable (the choice shows which one it is); **Open to everyone**, **Invite only** and
-  **Closed** override it. With **Invite only**, people a team invited can join with a sign-in
-  link or with Google or Microsoft. The first account can always be created, and people who sign
-  in through the instance's single sign-on provider (`OIDC_*` variables) always get an account.
-  The section also shows how many accounts were created this month.
+  **Closed** override it. With **Invite only**, people invited under **Users** or by a team can
+  join with a sign-in link or with Google or Microsoft. The first account can always be created,
+  and people who sign in through the instance's single sign-on provider (`OIDC_*` variables)
+  always get an account. The section also shows how many accounts were created this month.
 - **Sign-in options** (only when Google or Microsoft sign-in is set up on the server): **Hide
   "Continue with Google"** and **Hide "Continue with Microsoft"** hide a button on the sign-in
   page. To turn a provider off completely, remove its credentials from the server environment.
-- **New account defaults**: time zone, first day of the week, time format and language for
-  accounts created from now on. People can change their own later. The language is also used for
-  visitors whose browser asks for one Meetpad doesn't have; its server default is the
-  `DEFAULT_LOCALE` environment variable, else English.
+- **Require two-factor** (off by default) sends every member without two-factor sign-in to its setup when they next open the app; the app's pages, and connecting a calendar, wait until it is on. The section counts the active accounts that haven't set it up. Some things are outside it:
+  - Sign-ins through Google, Microsoft or single sign-on don't ask for the code; the provider's own second factor applies there. Members who only sign in that way are still asked to set it up, but the code protects their password and email-link sign-ins only. On an instance that signs in only through single sign-on, the switch has no effect.
+  - Apps installed under **Integrations** act for people through the API without a second factor;
+    the app's secret is the credential. Revoke an app if it must not.
 
-### Security
+On an account's page, **Two-factor** shows whether it is on. **Reset two-factor** turns it off for someone who lost their authenticator app and backup codes, and signs them out everywhere; they set it up again at their next sign-in. You can't reset your own. If you are the only administrator and have lost your app and your codes, whoever runs the server resets it with `node cli.js reset-two-factor <email>` (see [Locked out of two-factor](../03-architecture/self-hosting.md#locked-out-of-two-factor)). Keep your backup codes somewhere safe, or make a second administrator.
 
-**Require two-factor** (off by default) sends every member without two-factor sign-in to its setup when they next open the app; the app's pages, and connecting a calendar, wait until it is on. The tab counts the active accounts that haven't set it up. Some things are outside it:
+### Single sign-on
 
-- Sign-ins through Google, Microsoft or single sign-on don't ask for the code; the provider's own second factor applies there. Members who only sign in that way are still asked to set it up, but the code protects their password and email-link sign-ins only. On an instance that signs in only through single sign-on, the switch has no effect.
-- Apps installed under **Integrations** act for people through the API without a second factor;
-  the app's secret is the credential. Revoke an app if it must not.
+People can sign in through your organization's SAML identity provider (Entra ID, Okta, ADFS,
+Keycloak and others). Open **Settings > Access**, section **Single sign-on**. The list shows
+each provider's **Name**, **Domains**, **Entity ID** and when it was **Created**.
 
-On an account's page, the **Security** tab shows whether two-factor is on. **Reset two-factor** turns it off for someone who lost their authenticator app and backup codes, and signs them out everywhere; they set it up again at their next sign-in. You can't reset your own. If you are the only administrator and have lost your app and your codes, whoever runs the server resets it with `node cli.js reset-two-factor <email>` (see [Locked out of two-factor](../03-architecture/self-hosting.md#locked-out-of-two-factor)). Keep your backup codes somewhere safe, or make a second administrator.
+To add one:
 
+1. Click **Add provider** at the foot of the list. The sheet opens.
+2. Under **For the identity provider**, copy the **Entity ID (audience)** and the **ACS URL
+   (reply URL)** into a new SAML app at your identity provider. Have it send the email address as
+   an attribute named `email`, and sign its responses.
+3. Back in Meetpad, enter a **Name** and the **Email domains** the provider signs in, separated by
+   commas. Subdomains are included, and a domain can belong to one provider only.
+4. Under **Identity provider**, paste its **Metadata XML**, or choose to enter its **Entity ID**,
+   **Sign-in URL** and **Signing certificate**.
+5. Click **Save** in the sheet's footer. Meetpad checks the details and shows what's wrong at the
+   field.
+
+The sign-in page now shows **Sign in with SSO**. People enter their work email and continue at
+their identity provider. The first time, Meetpad makes their account, whatever **Who can create an
+account** says. Someone who already has an account with that address is refused until it is
+joined to the provider; see
+[Single sign-on (SAML)](../03-architecture/self-hosting.md#single-sign-on-saml) for how.
+
+Click a provider to change it, for example to paste a new certificate before the old one expires.
+To remove it, open **⋮** in the sheet's footer, choose **Remove provider** and confirm. Its people
+can no longer sign in through it; their accounts stay. When the server is set to sign in only
+through its OpenID Connect provider (`OIDC_ONLY`), SAML sign-in is off and the section says so.
+Every change is recorded in the audit log.
+
+### Blocklist
+
+The blocklist stops email addresses and whole domains from booking anyone on this server. Open
+**Settings > Access**, section **Blocklist** (`/settings/access`).
+
+The list shows each entry's **Address or domain**, **Kind**, **Reason**, **Added by** and **Added
+on**, newest first. **Search** finds an entry by its address, domain or reason.
+
+To add entries:
+
+1. Click **Add**. A panel opens beside the list.
+2. Under **Block**, pick **Domains** or **Email addresses**.
+3. Enter one or more values, one per line. You can paste a whole list; commas and spaces separate
+   values too. A domain may start with `@` or `*.`; both are dropped, so `@example.com`,
+   `*.example.com` and `example.com` are the same entry. Case is ignored.
+4. Optionally enter a **Reason**. Only administrators see it.
+5. Click **Save**. If a value is not a valid address or domain, or is already on the list, nothing
+   is added and the panel names those values.
+
+To remove an entry, click its bin icon and confirm. It can book again right away.
+
+How entries match:
+
+- A **domain** blocks every address at that domain and at its subdomains: `example.com` blocks
+  `ada@example.com` and `ada@mail.example.com`, but not `ada@notexample.com`. A domain needs at
+  least two parts; a whole top-level domain such as `com` can't be blocked.
+- An **email address** blocks exactly that address, ignoring case. Sub-addresses are not folded:
+  blocking `ada@example.com` does not block `ada+news@example.com`, and the other way round. To
+  block every address of a provider or company, block its domain.
+
+Where it applies: everywhere a person is put on a booking, by anyone. The public booking page and
+embeds (for the booker and every guest they list), bookings made through the API, a host booking a
+meeting for someone (any time included), guests added to an existing booking from the dashboard or
+the API, and reschedules: the booker's address is checked again, so a blocked booker can't move a
+booking either (guests carried over from the old booking are not checked again). Bookings that exist when you add an entry stay as they
+are; cancel them from **Bookings** if needed.
+
+What the person sees: "This email address can't be used to book here." (or, for a guest, "A guest's
+email address can't be used to book here."). The message does not mention the blocklist, and no
+code or confirmation email is sent to a blocked address.
+
+Every addition and removal is recorded in the audit log with who made it. Each refused booking is
+recorded as **Booking blocked**, with the address and the entry that matched, at most once an hour
+per entry and address, so repeated attempts can't flood the log.
 ## Branding
 
 **Branding** has four tabs: **Identity**, **Theme**, **Emails** and **Pages**.
@@ -208,7 +303,7 @@ On an account's page, the **Security** tab shows whether two-factor is on. **Res
   setting.
 - A team's brand color and an embed's `brand` parameter still win on their booking pages.
 - The theme reaches every page: the dashboard, booking pages, embeds (also those with
-  `theme=light` or `theme=dark`), sign-in and Administration. Emails keep their own light look;
+  `theme=light` or `theme=dark`), sign-in and Settings. Emails keep their own light look;
   their button color is set under **Emails**.
 
 ### Emails
@@ -229,10 +324,10 @@ On an account's page, the **Security** tab shows whether two-factor is on. **Res
 
 ## Integrations
 
-**Integrations** has three tabs: **Webhooks**, **Apps** and **Calendars**. Only administrators set
-them up; each member sees under **Settings**, tab **Integrations**, which apps may act for them and
-which webhooks receive their bookings, and under **Calendars** the calendar your organization
-connected for them.
+**Settings > Integrations** has three tabs for administrators: **Webhooks**, **Apps** and
+**Calendars**. Only administrators set them up; each member sees under **Settings > Integrations**
+which apps may act for them and which webhooks receive their bookings, and under **Calendars** the
+calendar your organization connected for them.
 
 ### Webhooks
 
@@ -259,7 +354,7 @@ To add one, click **Create webhook** at the foot of the list. The webhook's page
    **Routing forms**, **Out of office**) and one event, or **All**. A new webhook starts with
    booking created, cancelled and rescheduled.
 4. **Active** is on: turn it off to pause deliveries.
-5. Click **Save** in the top bar (it stays disabled until the URL, a scope and a filter are set).
+5. Click **Save** at the foot of the page (it stays disabled until the URL, a scope and a filter are set).
    The **Signing secret** shows once: copy it, your receiver needs it to check requests.
 
 Click a webhook in the list to open its page again. There you change it and click **Save**, roll
@@ -282,7 +377,7 @@ webmail that shows bookings and booking links. You install it once; nobody else 
 
 An app acts for one person at a time, named in each request, with that person's rights and never
 with administrator rights, even when it acts for an administrator. It can act for every active
-account. Each person's **Settings**, tab **Integrations**, lists it with when it last acted for them.
+account. Each person's **Settings > Integrations** lists it with when it last acted for them.
 
 The list shows each app's **Name**, **Scopes** and **Last used**. Click one to open its page:
 
@@ -295,84 +390,7 @@ The list shows each app's **Name**, **Scopes** and **Last used**. Click one to o
 
 Disabling an account stops every app from acting for it.
 
-## Security
-
-### Blocklist
-
-The blocklist stops email addresses and whole domains from booking anyone on this server. Open
-**Administration** → **Security**, tab **Blocklist** (`/admin/security?tab=blocklist`).
-
-The list shows each entry's **Address or domain**, **Kind**, **Reason**, **Added by** and **Added
-on**, newest first. **Search** finds an entry by its address, domain or reason.
-
-To add entries:
-
-1. Click **Add**. A panel opens beside the list.
-2. Under **Block**, pick **Domains** or **Email addresses**.
-3. Enter one or more values, one per line. You can paste a whole list; commas and spaces separate
-   values too. A domain may start with `@` or `*.`; both are dropped, so `@example.com`,
-   `*.example.com` and `example.com` are the same entry. Case is ignored.
-4. Optionally enter a **Reason**. Only administrators see it.
-5. Click **Save**. If a value is not a valid address or domain, or is already on the list, nothing
-   is added and the panel names those values.
-
-To remove an entry, click its bin icon and confirm. It can book again right away.
-
-How entries match:
-
-- A **domain** blocks every address at that domain and at its subdomains: `example.com` blocks
-  `ada@example.com` and `ada@mail.example.com`, but not `ada@notexample.com`. A domain needs at
-  least two parts; a whole top-level domain such as `com` can't be blocked.
-- An **email address** blocks exactly that address, ignoring case. Sub-addresses are not folded:
-  blocking `ada@example.com` does not block `ada+news@example.com`, and the other way round. To
-  block every address of a provider or company, block its domain.
-
-Where it applies: everywhere a person is put on a booking, by anyone. The public booking page and
-embeds (for the booker and every guest they list), bookings made through the API, a host booking a
-meeting for someone (any time included), guests added to an existing booking from the dashboard or
-the API, and reschedules: the booker's address is checked again, so a blocked booker can't move a
-booking either (guests carried over from the old booking are not checked again). Bookings that exist when you add an entry stay as they
-are; cancel them from **Bookings** if needed.
-
-What the person sees: "This email address can't be used to book here." (or, for a guest, "A guest's
-email address can't be used to book here."). The message does not mention the blocklist, and no
-code or confirmation email is sent to a blocked address.
-
-Every addition and removal is recorded in the audit log with who made it. Each refused booking is
-recorded as **Booking blocked**, with the address and the entry that matched, at most once an hour
-per entry and address, so repeated attempts can't flood the log.
-## Single sign-on
-
-People can sign in through your organization's SAML identity provider (Entra ID, Okta, ADFS,
-Keycloak and others). Open **Administration > Security**, tab **Single sign-on**. The list shows
-each provider's **Name**, **Domains**, **Entity ID** and when it was **Created**.
-
-To add one:
-
-1. Click **Add provider** at the foot of the list. The sheet opens.
-2. Under **For the identity provider**, copy the **Entity ID (audience)** and the **ACS URL
-   (reply URL)** into a new SAML app at your identity provider. Have it send the email address as
-   an attribute named `email`, and sign its responses.
-3. Back in Meetpad, enter a **Name** and the **Email domains** the provider signs in, separated by
-   commas. Subdomains are included, and a domain can belong to one provider only.
-4. Under **Identity provider**, paste its **Metadata XML**, or choose to enter its **Entity ID**,
-   **Sign-in URL** and **Signing certificate**.
-5. Click **Save** in the sheet's footer. Meetpad checks the details and shows what's wrong at the
-   field.
-
-The sign-in page now shows **Sign in with SSO**. People enter their work email and continue at
-their identity provider. The first time, Meetpad makes their account, whatever **Who can create an
-account** says. Someone who already has an account with that address is refused until it is
-joined to the provider; see
-[Single sign-on (SAML)](../03-architecture/self-hosting.md#single-sign-on-saml) for how.
-
-Click a provider to change it, for example to paste a new certificate before the old one expires.
-To remove it, open **⋮** in the sheet's footer, choose **Remove provider** and confirm. Its people
-can no longer sign in through it; their accounts stay. When the server is set to sign in only
-through its OpenID Connect provider (`OIDC_ONLY`), SAML sign-in is off and the tab says so.
-Every change is recorded in the audit log.
-
-## Calendars connected by your organization
+### Calendars
 
 With a delegation, Meetpad connects the work calendar of everyone whose email address is in a
 domain, without each person connecting it. Their calendar is checked for conflicts, and new bookings
@@ -421,9 +439,8 @@ Click a delegation to open it:
 
 Each change is recorded in the audit log. A delegation can read and write the calendars of everyone
 in the domain at Google or Microsoft, not only of people on this server: keep its key safe.
-Administration > **Security** gathers what protects the server. Its first tab is the audit log.
 
-### Audit log
+## Audit log
 
 The audit log lists who signed in and who changed something that matters, newest first, with the
 time in your time zone, the action, the person who did it, what it was done to and the address it
@@ -452,4 +469,3 @@ after the person in them is deleted, with the name and email they had. Meetpad n
 events by itself; whoever runs the server can prune them deliberately (see
 [ADR-0017](../adr/0017-audit-log.md)). The log holds names, email addresses and IP addresses of
 everyone who signs in, so mention it in your privacy notice.
-

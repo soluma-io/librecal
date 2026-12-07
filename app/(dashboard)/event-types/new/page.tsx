@@ -6,11 +6,10 @@ import { getDb } from "@/db/client";
 import { SectionLayout } from "@/components/section-layout";
 import { editorSections } from "@/features/event-types/components/editor-sections";
 import {
+  EditorFooter,
   EditorProvider,
   EventTypeFormView,
-  SaveButton,
   SectionNav,
-  UnsavedStatus,
 } from "@/features/event-types/components/event-type-form";
 import { DEFAULT_EVENT_TYPE } from "@/features/event-types/schemas";
 import { createEventTypeAction } from "@/features/event-types/server/actions";
@@ -52,8 +51,6 @@ export default async function NewEventTypePage() {
           title={t("list.title")}
           titleHref="/event-types"
           crumbs={[{ label: t("editor.newTitle") }]}
-          status={<UnsavedStatus />}
-          actions={<SaveButton isNew />}
         />
         {/* A new event type shows every section in one scroll; the list jumps to them. */}
         <SectionLayout nav={<SectionNav sections={sections} current={null} basePath="/event-types/new" counts={{}} />}>
@@ -69,6 +66,7 @@ export default async function NewEventTypePage() {
             section={null}
           />
         </SectionLayout>
+        <EditorFooter cancelHref="/event-types" />
       </ShellView>
     </EditorProvider>
   );

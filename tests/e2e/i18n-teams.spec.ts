@@ -34,7 +34,7 @@ test("a German admin sees Administration > Teams, a team's page and its tabs in 
   const teamPath = new URL(page.url()).pathname;
 
   // The team page: path, tabs and the line for an admin who is not in the team.
-  await expect(bar).toContainText(de("teams", "page.crumbs.administration"));
+  await expect(bar).toContainText(de("teams", "page.crumbs.teams"));
   await expect(page.getByText(de("teams", "types.empty"))).toBeVisible();
   await expect(page.getByText(de("teams", "page.notInTeam"))).toBeVisible();
   const tabs = page.getByRole("navigation", { name: teamName });
@@ -49,7 +49,10 @@ test("a German admin sees Administration > Teams, a team's page and its tabs in 
   await expect(page.getByRole("table", { name: de("teamMembers", "tab.tableLabel") })).toContainText("Erika Mustermann");
   await expect(page.getByText(de("teamMembers", "tab.you"))).toBeVisible();
   await expectNoEnglish(page, [...namespaces], fixtures);
-  await bar.getByRole("link", { name: new RegExp(`^${de("teamMembers", "tab.invite")}`) }).click();
+  // "+ Member" is the top bar's one action; Invite is in its ⋮.
+  await expect(bar.locator("[data-primary-action]")).toHaveText(de("teamMembers", "tab.add"));
+  await bar.getByRole("button", { name: de("common", "moreActions"), exact: true }).click();
+  await page.getByRole("menuitem", { name: de("teamMembers", "tab.invite") }).click();
   await waitForHydration(page);
   await expect(sheet.getByText(de("teamMembers", "invite.asMember"))).toBeVisible();
   await sheet.getByLabel(de("teamMembers", "invite.emailField")).fill(invitee);
@@ -81,7 +84,7 @@ test("a German admin sees Administration > Teams, a team's page and its tabs in 
   await page.goto(`${teamPath}/event-types/new?type=round_robin`);
   await expect(bar).toContainText(de("teams", "meta.newEventType"));
   await page.getByLabel(de("eventTypes", "basics.title"), { exact: true }).fill("Erstgespräch");
-  await bar.getByRole("button", { name: de("eventTypes", "editor.create") }).click();
+  await page.locator("[data-shell=save-footer]").getByRole("button", { name: de("eventTypes", "editor.save") }).click();
   const hosts = page.locator('[data-shell="main"]');
   await expect(hosts.getByRole("heading", { name: de("teams", "hosts.title"), exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(hosts.getByText(de("teams", "hosts.none"))).toBeVisible();

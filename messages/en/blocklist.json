@@ -44,11 +44,6 @@
     "reason": "Reason (optional)",
     "reasonHint": "Only administrators see it."
   },
-  "securityPage": {
-    "tabs": {
-      "blocklist": "Blocklist"
-    }
-  },
   "server": {
     "forbidden": "Only admins can manage the blocklist.",
     "empty": "Enter at least one email address or domain.",

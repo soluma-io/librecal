@@ -9,8 +9,8 @@ import type { InstalledApp } from "../server/service";
 /** Name, Scopes, Last used, the chevron; a phone keeps Name, Last used and the chevron. */
 const GRID = "grid-cols-[minmax(0,1fr)_96px_16px] medium:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_150px_16px]";
 const WIDE = "max-medium:hidden";
-export const INSTALL_APP_HREF = "/admin/integrations/apps/new";
-export const appHref = (id: string) => `/admin/integrations/apps/${id}`;
+export const INSTALL_APP_HREF = "/settings/integrations/apps/new";
+export const appHref = (id: string) => `/settings/integrations/apps/${id}`;
 
 /**
  * Administration > Integrations > Apps (rule 14's list): the installed apps with their scopes and

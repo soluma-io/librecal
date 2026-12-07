@@ -1,14 +1,4 @@
 {
-  "meta": {
-    "title": "Sicherheit"
-  },
-  "page": {
-    "administration": "Verwaltung",
-    "title": "Sicherheit",
-    "tabs": {
-      "audit": "Prüfprotokoll"
-    }
-  },
   "log": {
     "title": "Prüfprotokoll",
     "description": "Wer sich angemeldet hat und wer Konten, Teams, Apps, Webhooks und Servereinstellungen geändert hat. Zeiten in Ihrer Zeitzone.",

@@ -3,9 +3,9 @@ import { parseSsoSheet, SSO_SHEET_NEW, ssoHref, ssoProviderSheet } from "./hrefs
 
 describe("SSO sheet links", () => {
   it("adds and removes the sheet on the hosting page's address", () => {
-    expect(ssoHref("/admin/security?tab=sso", SSO_SHEET_NEW)).toBe("/admin/security?tab=sso&sheet=sso-new");
-    expect(ssoHref("/settings/access", ssoProviderSheet("saml-0123456789ab"))).toBe("/settings/access?sheet=sso%3Asaml-0123456789ab");
-    expect(ssoHref("/admin/security?tab=sso&sheet=sso-new")).toBe("/admin/security?tab=sso");
+    expect(ssoHref("/settings/access", SSO_SHEET_NEW)).toBe("/settings/access?sheet=sso-new");
+    expect(ssoHref("/settings/access?bq=x", ssoProviderSheet("saml-0123456789ab"))).toBe("/settings/access?bq=x&sheet=sso%3Asaml-0123456789ab");
+    expect(ssoHref("/settings/access?sheet=sso-new")).toBe("/settings/access");
   });
 
   it("reads which sheet is open", () => {

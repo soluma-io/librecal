@@ -1,14 +1,15 @@
-import { Plus } from "lucide-react";
+import { Calendar } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { TopBarMenu } from "@/components/overflow-menu";
 import { Banner } from "@/components/banner";
-import { BarLabel, PageHeader } from "@/components/page-header";
+import { PageHeader } from "@/components/page-header";
+import { EmptyState } from "@/components/shell/empty-state";
+import { PrimaryAction } from "@/components/shell/primary-action";
 import { ShellView } from "@/components/shell/shell-view";
 import { StatTile } from "@/components/stat-tile";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { getDb } from "@/db/client";
 import { CalendarAccounts } from "@/features/calendars/components/calendar-accounts";
@@ -78,12 +79,7 @@ export default async function CalendarsPage({ searchParams }: PageProps<"/calend
           title={t("title")}
           actions={
             <>
-              <Button size="bar" asChild>
-                <Link href={`${CALENDARS_PATH}?sheet=connect`} scroll={false}>
-                  <Plus aria-hidden />
-                  <BarLabel>{t("connectCalendar")}</BarLabel>
-                </Link>
-              </Button>
+              <PrimaryAction href={`${CALENDARS_PATH}?sheet=connect`} label={t("add")} />
               <TopBarMenu>
                 <DropdownMenuItem asChild>
                   <Link href={`${CALENDARS_PATH}?sheet=connect&how=caldav`} scroll={false}>
@@ -118,14 +114,16 @@ export default async function CalendarsPage({ searchParams }: PageProps<"/calend
         <ConnectStatus />
 
         {connections.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("empty")}</p>
+          <EmptyState icon={Calendar} title={t("emptyTitle")}>
+            {t("empty")}
+          </EmptyState>
         ) : (
           <>
             <section aria-label={t("summary.aria")} className="grid grid-cols-3 gap-3">
               <StatTile label={t("summary.checked")} value={t("summary.calendarCount", { count: summary.checked })} />
               <StatTile
                 label={t("summary.destination")}
-                value={summary.destination ? <span className="block truncate">{summary.destination}</span> : <span className="text-muted-foreground">{t("summary.notSet")}</span>}
+                value={summary.destination ? <span className="block break-words">{summary.destination}</span> : <span className="text-muted-foreground">{t("summary.notSet")}</span>}
               />
               <StatTile label={t("summary.connections")} value={summary.connections}>
                 {summary.needsAttention > 0 && t("summary.needsAttention", { count: summary.needsAttention })}

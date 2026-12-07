@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brandingSchema, emailSchema, homePageSchema, platformSchema, securitySchema, signupsSchema, themeSchema } from "./schemas";
+import { accessSchema, brandingSchema, defaultsSchema, emailSchema, homePageSchema, platformSchema, securitySchema, themeSchema } from "./schemas";
 
 describe("brandingSchema", () => {
   it("parses form data with checkboxes and blank optional text", () => {
@@ -112,21 +112,22 @@ describe("platformSchema", () => {
   });
 });
 
-describe("homePageSchema and signupsSchema", () => {
-  it("each holds only its own fields, so saving one never blanks the other", () => {
+describe("homePageSchema, accessSchema and defaultsSchema", () => {
+  it("each holds only its own fields, so saving one never blanks another", () => {
     const home = homePageSchema.parse({ landingHeadline: "Book us", loginMessage: "", signupMode: "open", oauthGoogleHidden: "on" });
     expect(home).toEqual({ landingHeadline: "Book us", landingBody: null, loginMessage: null });
-    const signups = signupsSchema.parse({ signupMode: "invite_only", landingHeadline: "ignored", defaultWeekStart: "0" });
-    expect(Object.keys(signups).sort()).toEqual(
-      ["defaultLocale", "defaultTimeFormat", "defaultTimeZone", "defaultWeekStart", "oauthGoogleHidden", "oauthMicrosoftHidden", "signupMode"],
-    );
-    expect(signups).toMatchObject({ signupMode: "invite_only", defaultWeekStart: 0, oauthGoogleHidden: false });
+    const access = accessSchema.parse({ signupMode: "invite_only", landingHeadline: "ignored", defaultWeekStart: "0" });
+    expect(Object.keys(access).sort()).toEqual(["oauthGoogleHidden", "oauthMicrosoftHidden", "signupMode"]);
+    expect(access).toMatchObject({ signupMode: "invite_only", oauthGoogleHidden: false });
+    const defaults = defaultsSchema.parse({ defaultLocale: "de", defaultWeekStart: "0", signupMode: "open", oauthGoogleHidden: "on" });
+    expect(Object.keys(defaults).sort()).toEqual(["defaultLocale", "defaultTimeFormat", "defaultTimeZone", "defaultWeekStart"]);
+    expect(defaults).toMatchObject({ defaultLocale: "de", defaultWeekStart: 0 });
   });
 
   it("keeps the platform rules", () => {
     expect(homePageSchema.safeParse({ landingHeadline: "x".repeat(121) }).success).toBe(false);
-    expect(signupsSchema.safeParse({ signupMode: "open", defaultTimeZone: "Mars/Base" }).success).toBe(false);
-    expect(signupsSchema.safeParse({}).success).toBe(false);
+    expect(defaultsSchema.safeParse({ defaultTimeZone: "Mars/Base" }).success).toBe(false);
+    expect(accessSchema.safeParse({}).success).toBe(false);
   });
 });
 

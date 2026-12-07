@@ -40,11 +40,11 @@ export function PageHeader({ title, titleHref, icon, crumbs, path, status, actio
         {back?.href && <BackLink href={back.href} name={back.label} />}
         {Icon && <Icon data-icon={icon} className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />}
         {path && path.length > 0 && <PathTrail path={path} />}
-        <h1 className="min-w-0 shrink truncate text-sm font-medium">
+        <h1 className="min-w-0 shrink truncate text-[15px] font-semibold">
           {up.length > 0 ? <Link href={titleHref!} className="hover:underline underline-offset-4">{title}</Link> : title}
         </h1>
         {crumbs?.map((c, i) => (
-          <span key={`${c.label}-${i}`} className="hidden min-w-0 truncate medium:inline">
+          <span key={`${c.label}-${i}`} className="hidden min-w-0 truncate text-[15px] medium:inline">
             <span className="text-muted-foreground">{"/ "}</span>{c.href ? <Link href={c.href}>{c.label}</Link> : c.label}
           </span>
         ))}
@@ -60,7 +60,7 @@ export function PageHeader({ title, titleHref, icon, crumbs, path, status, actio
 function PathTrail({ path }: { path: Crumb[] }) {
   const t = useTranslations("ui.configPage");
   return (
-    <nav aria-label={t("path")} className="hidden min-w-0 shrink items-center gap-1.5 text-sm text-muted-foreground medium:flex">
+    <nav aria-label={t("path")} className="hidden min-w-0 shrink items-center gap-1.5 text-[15px] text-muted-foreground medium:flex">
       {path.map((c, i) => (
         <Fragment key={`${c.label}-${i}`}>
           {c.href ? (
@@ -108,3 +108,12 @@ export function BarLabel({ children }: { children: ReactNode }) {
 
 /** The main view's body: 16 px padding, edge to edge. Reading forms put max-w-[46rem] on the body under the bars. */
 export const PAGE_CLASS = "flex w-full min-w-0 flex-1 flex-col gap-4 px-4 pb-6";
+
+/**
+ * Holds an editor's SaveFooter as the last thing in a PAGE_CLASS body: it has no box of its own,
+ * so the footer pins to the foot of the whole body, and it lines the footer's edges up with the
+ * body's 16 px sides at every width (the footer itself is made for the 32 px sides of a
+ * configuration column) and its foot with the body's.
+ */
+export const PAGE_FOOTER_CLASS =
+  "contents medium:[&>[data-shell=save-footer]]:-mx-4 medium:[&>[data-shell=save-footer]]:px-4 [&>[data-shell=save-footer]]:-mb-6";

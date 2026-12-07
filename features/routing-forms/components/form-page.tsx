@@ -1,7 +1,9 @@
-import { Inbox, type LucideIcon, Save, Share2, Split, TextCursorInput } from "lucide-react";
+import { Inbox, type LucideIcon, Share2, Split, TextCursorInput } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { BarLabel, headerFor, PageHeader, PAGE_CLASS, type Place } from "@/components/page-header";
+import { headerFor, PageHeader, PAGE_CLASS, PAGE_FOOTER_CLASS, type Place } from "@/components/page-header";
+import { EmptyState } from "@/components/shell/empty-state";
+import { SaveFooter } from "@/components/shell/save-footer";
 import { ShellView } from "@/components/shell/shell-view";
 import { ViewRow, ViewTabs } from "@/components/shell/view-row";
 import { Button } from "@/components/ui/button";
@@ -87,17 +89,7 @@ export async function RoutingFormView({
         className="-mb-4"
         {...headerFor(place, form.name)}
         status={form.disabled ? t("notAccepting") : t("accepting")}
-        actions={
-          <>
-            {editing && (
-              <Button type="submit" form={ROUTING_FORM_ID} size="bar">
-                <Save aria-hidden />
-                <BarLabel>{t("save")}</BarLabel>
-              </Button>
-            )}
-            <FormActionsMenu formId={form.id} name={form.name} accepting={!form.disabled} />
-          </>
-        }
+        actions={<FormActionsMenu formId={form.id} name={form.name} accepting={!form.disabled} />}
       />
       <ViewRow
         end={
@@ -137,7 +129,7 @@ export async function RoutingFormView({
 
       {tab === "responses" &&
         (rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{tr("empty")}</p>
+          <EmptyState icon={Inbox} title={tr("emptyTitle")}>{tr("empty")}</EmptyState>
         ) : (
           <section aria-label={tr("label", { name: form.name })}>
             <div aria-hidden className={`hidden h-8 items-center gap-x-3 border-b border-border px-2 text-xs font-medium text-muted-foreground medium:grid ${RESPONSE_COLS}`}>
@@ -204,6 +196,12 @@ export async function RoutingFormView({
           <p className="py-2 text-xs text-muted-foreground">{tf("headlessHint")}</p>
         </section>
       )}
+
+      {editing && (
+        <div className={PAGE_FOOTER_CLASS}>
+          <SaveFooter form={ROUTING_FORM_ID} label={t("save")} />
+        </div>
+      )}
     </ShellView>
   );
 }
@@ -217,16 +215,10 @@ export async function NewRoutingFormView({ db, userId, teamId, place }: { db: Db
   const t = await getTranslations("routingForms.newPage");
   const ownerKey = teamId ?? "personal";
   const eventTypes = await listEventTypeOptions(db, { userId, teamId });
+  const list = "path" in place ? place.path.findLast((c) => c.href)?.href : place.href;
   return (
     <div className={PAGE_CLASS}>
-      <PageHeader
-        {...headerFor(place, t("crumb"))}
-        actions={
-          <Button type="submit" form={ROUTING_FORM_ID} size="bar">
-            <BarLabel>{t("create")}</BarLabel>
-          </Button>
-        }
-      />
+      <PageHeader {...headerFor(place, t("crumb"))} />
       <RoutingFormBuilder
         view="all"
         initial={DEFAULT_ROUTING_FORM}
@@ -234,6 +226,9 @@ export async function NewRoutingFormView({ db, userId, teamId, place }: { db: Db
         eventTypesByOwner={{ [ownerKey]: eventTypes }}
         action={createRoutingFormAction.bind(null, teamId)}
       />
+      <div className={PAGE_FOOTER_CLASS}>
+        <SaveFooter form={ROUTING_FORM_ID} label={t("save")} cancel={list ? { href: list, label: t("cancel") } : undefined} />
+      </div>
     </div>
   );
 }

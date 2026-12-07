@@ -1,14 +1,4 @@
 {
-  "meta": {
-    "title": "Security"
-  },
-  "page": {
-    "administration": "Administration",
-    "title": "Security",
-    "tabs": {
-      "audit": "Audit log"
-    }
-  },
   "log": {
     "title": "Audit log",
     "description": "Who signed in, and who changed accounts, teams, apps, webhooks and server settings. Times are in your time zone.",

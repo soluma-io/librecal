@@ -1,14 +1,19 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/page-header";
+import { PrimaryAction } from "@/components/shell/primary-action";
 import { ShellView } from "@/components/shell/shell-view";
+import { Button } from "@/components/ui/button";
 import { getDb } from "@/db/client";
 import { listConnections } from "@/features/calendars/server/connections";
-import { InvitationsCard } from "@/features/dashboard/components/invitations-card";
-import { EmptyBookings, SetupCard, type SetupStep } from "@/features/dashboard/components/setup-card";
-import { StatTiles } from "@/features/dashboard/components/stat-tiles";
-import { UpcomingCard } from "@/features/dashboard/components/upcoming-card";
-import { dayGroups, stepsLeft as stepsLeftMessage } from "@/features/dashboard/overview";
+import { BookingPageLine } from "@/features/dashboard/components/booking-page-line";
+import { ComingUp } from "@/features/dashboard/components/coming-up";
+import { NeedsRow, ROW_ACTION_CLASS } from "@/features/dashboard/components/needs-row";
+import { NeedsYou } from "@/features/dashboard/components/needs-you";
+import { openSteps, SetupSteps, type SetupStep } from "@/features/dashboard/components/setup-steps";
+import { weekNumbers } from "@/features/dashboard/components/week-numbers";
+import { greeting, type HomeMessage, todaySummary } from "@/features/dashboard/overview";
 import { loadDashboard } from "@/features/dashboard/server/overview";
 import { listEventTypes } from "@/features/event-types/server/service";
 import { getProfile } from "@/features/settings/server/service";
@@ -22,7 +27,15 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/** Home (ADM-005): a set-up checklist until it is done, then the numbers and the next two days. */
+// The pure helpers name a key of `shell.home`; these are the only ones they return.
+type GreetingKey = Extract<HomeMessage["key"], `greeting.${string}`>;
+type SummaryKey = Extract<HomeMessage["key"], `summary.${string}`>;
+
+/**
+ * Home (ADM-005): what needs the person (requests to confirm, calendars to connect again, team
+ * invitations, set-up steps still open) beside the next seven days of bookings, under a greeting
+ * and one line of this week's numbers. Two columns from 1024 px, one below.
+ */
 export default async function DashboardPage() {
   const user = await requireUser();
   const db = getDb();
@@ -41,10 +54,10 @@ export default async function DashboardPage() {
   ]);
   const until = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone });
 
-  const host = getEnv().APP_URL.replace(/\/$/, "").replace(/^https?:\/\//, "");
+  const appUrl = getEnv().APP_URL.replace(/\/$/, "");
+  const host = appUrl.replace(/^https?:\/\//, "");
   const username = profile?.username ?? null;
   const firstName = (profile?.name ?? user.name).split(" ")[0];
-  const groups = dayGroups(data.upcoming, now, timeZone);
 
   const steps: SetupStep[] = [
     { id: "email", done: Boolean(profile?.emailVerified), description: t("setup.description.email", { email: profile?.email ?? user.email }) },
@@ -53,24 +66,72 @@ export default async function DashboardPage() {
     { id: "eventType", done: eventTypes.length > 0, description: t("setup.description.eventType") },
     { id: "calendar", done: connections.length > 0, description: t("setup.description.calendar") },
   ];
-  const stepsLeft = steps.filter((s) => !s.done).length;
-  const left = stepsLeftMessage(stepsLeft);
+  const broken = connections.filter((c) => c.invalid);
+  const needsCount = (data.pendingCount > 0 ? 1 : 0) + broken.length + openSteps(steps).length;
+
+  const hello = greeting(now, timeZone);
+  const summary = todaySummary(data.today, now, locale);
+  const week = weekNumbers(data.week, data.noShows);
 
   return (
     <ShellView>
-      <PageHeader icon="home" title={t("title")} />
-      {/* Only a verified owner of the address sees who invited it where; anyone else gets a count. */}
-      <InvitationsCard
-        invitations={
-          user.emailVerified
-            ? invitations.map((i) => ({ id: i.id, teamName: i.teamName, inviterName: i.inviterName, until: until.format(i.expiresAt) }))
-            : []
-        }
-        unverified={user.emailVerified ? 0 : invitations.length}
-      />
-      {stepsLeft > 0 && <SetupCard steps={steps} firstName={firstName} stepsLeft={t(left.key, left.values)} />}
-      <StatTiles today={data.today} data={data} />
-      {groups.length > 0 ? <UpcomingCard groups={groups} prefs={prefs} now={now} /> : <EmptyBookings />}
+      <PageHeader icon="home" title={t("title")} actions={<PrimaryAction href="/event-types/new" label={t("newEventType")} />} />
+      <div data-home="greeting" className="flex flex-col gap-0.5 pt-2">
+        <p className="text-[15px]">
+          <span className="font-semibold">{t(hello.key as GreetingKey, { firstName })}</span> {t(summary.key as SummaryKey, summary.values as { count: number; wait: string })}
+        </p>
+        {week.length > 0 && (
+          <p data-home="week" className="text-[13px] text-muted-foreground">
+            {week.map((part) => t(`week.${part.key}`, part.values ?? {})).join(" · ")}
+          </p>
+        )}
+      </div>
+      <div className="grid grid-cols-1 gap-8 wide:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] wide:gap-12">
+        <div className="flex min-w-0 flex-col gap-8">
+          <NeedsYou
+            count={needsCount}
+            rows={
+              <>
+                {data.pendingCount > 0 && (
+                  <NeedsRow
+                    id="requests"
+                    title={t("needs.requests", { count: data.pendingCount })}
+                    subline={t("needs.requestsHint")}
+                    action={
+                      <Button asChild variant="outline" className={ROW_ACTION_CLASS}>
+                        <Link href="/bookings?tab=unconfirmed">{t("needs.review")}</Link>
+                      </Button>
+                    }
+                  />
+                )}
+                {broken.map((c) => (
+                  <NeedsRow
+                    key={c.id}
+                    id="reconnect"
+                    title={t("needs.reconnect", { provider: c.providerName })}
+                    subline={c.label}
+                    action={
+                      <Button asChild variant="outline" className={ROW_ACTION_CLASS}>
+                        <Link href="/calendars">{t("needs.reconnectAction")}</Link>
+                      </Button>
+                    }
+                  />
+                ))}
+                <SetupSteps steps={steps} />
+              </>
+            }
+            // Only a verified owner of the address sees who invited it where; anyone else gets a count.
+            invitations={
+              user.emailVerified
+                ? invitations.map((i) => ({ id: i.id, teamName: i.teamName, inviterName: i.inviterName, until: until.format(i.expiresAt) }))
+                : []
+            }
+            unverified={user.emailVerified ? 0 : invitations.length}
+          />
+          {username && <BookingPageLine url={`${appUrl}/${username}`} />}
+        </div>
+        <ComingUp bookings={data.upcoming} prefs={prefs} now={now} />
+      </div>
     </ShellView>
   );
 }

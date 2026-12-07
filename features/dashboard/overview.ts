@@ -2,7 +2,7 @@
  * Pure helpers behind the dashboard home (ADM-005): grouping, wording and summaries. All time
  * math goes through the host's IANA time zone; nothing here reads the clock or the database.
  */
-import { addDays, compareDates, type LocalDate, localDateOf, localParts, parseDate, wallToUtc, weekdayOf } from "@/lib/availability/tz";
+import { addDays, localDateOf, localParts, wallToUtc, weekdayOf } from "@/lib/availability/tz";
 import { LOCATION_LABELS, type LocationKind } from "@/features/event-types/schemas";
 import { formatDuration } from "@/lib/format";
 
@@ -12,9 +12,13 @@ const MINUTE = 60_000;
 export type HomeMessage = {
   key:
     | "greeting.morning" | "greeting.afternoon" | "greeting.evening"
-    | "summary.none" | "summary.live" | "summary.done" | "summary.next"
-    | "startsIn" | "startsNow" | "delta.more" | "delta.fewer" | "delta.same" | "stepsLeft"
-    | "hoursVary" | "noWorkingDays"
+    | "summary.none" | "summary.live" | "summary.done" | "summary.next";
+  values?: Record<string, string | number>;
+};
+
+/** A message of `bookings.location` with its arguments. */
+export type LocationMessage = {
+  key:
     | "location.videoCall" | "location.phoneCall" | "location.phoneCallValue" | "location.inPerson"
     | "location.inPersonValue" | "location.meetingLink" | "location.noLocation";
   values?: Record<string, string | number>;
@@ -50,35 +54,12 @@ function hoursAndMinutes(minutes: number, locale: string): string {
   return h ? `${h} h` : `${m} min`;
 }
 
-/** "In 25 min", "In 1 h 35 min", or "Now" once it has started. */
-export function relativeStart(startAt: number, now: number, locale = "en"): HomeMessage {
-  if (startAt <= now) return { key: "startsNow" };
-  return { key: "startsIn", values: { duration: hoursAndMinutes(Math.max(1, Math.round((startAt - now) / MINUTE)), locale) } };
-}
-
 /** A length in minutes only, short: "90 min" (Intl, so "90 Min." in German). */
 export const minutesText = (minutes: number, locale = "en"): string =>
   new Intl.NumberFormat(locale, { style: "unit", unit: "minute", unitDisplay: "short" }).format(minutes);
 
 /** Total booked time: "2 h 15 min". */
 export const bookedMinutes = (minutes: number, locale = "en"): string => hoursAndMinutes(minutes, locale);
-
-export type DayGroup = { day: "today" | "tomorrow"; date: LocalDate; bookings: OverviewBooking[] };
-
-/** Today's and tomorrow's bookings (host time zone), empty days left out. */
-export function dayGroups(bookings: readonly OverviewBooking[], now: number, timeZone: string): DayGroup[] {
-  const today = localDateOf(now, timeZone);
-  const days: DayGroup[] = [
-    { day: "today", date: today, bookings: [] },
-    { day: "tomorrow", date: addDays(today, 1), bookings: [] },
-  ];
-  return days
-    .map((group) => ({
-      ...group,
-      bookings: bookings.filter((b) => compareDates(localDateOf(b.startAt, timeZone), group.date) === 0),
-    }))
-    .filter((group) => group.bookings.length > 0);
-}
 
 /** A wait in words ("25 minutes", "2 hours"), from Intl. */
 const waitText = (minutes: number, locale: string): string =>
@@ -108,17 +89,10 @@ export function weekWindow(now: number, timeZone: string, weekStart: number): { 
   };
 }
 
-export function weekDelta(thisWeek: number, lastWeek: number): { message: HomeMessage; tone: "up" | "down" | "flat" } {
-  const diff = thisWeek - lastWeek;
-  if (diff > 0) return { message: { key: "delta.more", values: { count: diff } }, tone: "up" };
-  if (diff < 0) return { message: { key: "delta.fewer", values: { count: -diff } }, tone: "down" };
-  return { message: { key: "delta.same" }, tone: "flat" };
-}
-
 export type LocationIcon = "video" | "phone" | "pin";
 
-/** The same summary as `locationSummary`, as a message for the page's translator (`label` is set for brand names). */
-export function locationMessage(kind: OverviewBooking["locationKind"], value: string | null): { icon: LocationIcon; message: HomeMessage | { label: string } } {
+/** A booking's location as a message for the page's translator (`label` is set for brand names). */
+export function locationMessage(kind: OverviewBooking["locationKind"], value: string | null): { icon: LocationIcon; message: LocationMessage | { label: string } } {
   switch (kind) {
     case "phone":
     case "phone_host":
@@ -134,24 +108,6 @@ export function locationMessage(kind: OverviewBooking["locationKind"], value: st
       return { icon: "video", message: { key: "location.videoCall" } };
     default:
       return { icon: "video", message: { label: LOCATION_LABELS[kind] } };
-  }
-}
-
-/** ceiling: English only; the dashboard uses `locationMessage`. The bookings list still calls this until its task moves to the message form. */
-export function locationSummary(kind: OverviewBooking["locationKind"], value: string | null): { icon: LocationIcon; label: string } {
-  switch (kind) {
-    case "phone":
-    case "phone_host":
-    case "phone_attendee":
-      return { icon: "phone", label: value ? `Phone call · ${value}` : "Phone call" };
-    case "in_person":
-      return { icon: "pin", label: value ? `In person · ${value}` : "In person" };
-    case "link":
-      return { icon: "video", label: "Meeting link" };
-    case null:
-      return { icon: "video", label: "No location" };
-    default:
-      return { icon: "video", label: LOCATION_LABELS[kind] };
   }
 }
 
@@ -172,7 +128,7 @@ type Rule = { weekday: number; start: string; end: string };
 const weekdayName = (weekday: number, locale: string, width: "long" | "short"): string =>
   new Intl.DateTimeFormat(locale, { weekday: width, timeZone: "UTC" }).format(Date.UTC(2024, 0, 7 + weekday));
 
-export function weekdayChips(rules: readonly Rule[], weekStart: number, locale = "en"): { weekday: number; letter: string; name: string; on: boolean }[] {
+function weekdayChips(rules: readonly Rule[], weekStart: number, locale = "en"): { weekday: number; letter: string; name: string; on: boolean }[] {
   return Array.from({ length: 7 }, (_, i) => {
     const weekday = (weekStart + i) % 7;
     const name = weekdayName(weekday, locale, "long");
@@ -188,17 +144,6 @@ export function hoursSummary(rules: readonly Rule[], varies = "Hours vary by day
   return days.size === rules.length && ranges.size === 1 ? [...ranges][0] : varies;
 }
 
-export function nextOverride(
-  overrides: readonly { date: string; ranges: readonly unknown[] }[],
-  today: LocalDate,
-): { date: LocalDate; unavailable: boolean } | null {
-  const upcoming = overrides
-    .map((o) => ({ date: parseDate(o.date), unavailable: o.ranges.length === 0 }))
-    .filter((o) => compareDates(o.date, today) >= 0)
-    .toSorted((a, b) => compareDates(a.date, b.date));
-  return upcoming[0] ?? null;
-}
-
 /** "Mon – Fri" for a run of working days (in week order), else "Mon, Wed, Fri". */
 export function workingDaysLabel(rules: readonly Rule[], weekStart: number, locale = "en", none = "No working days"): string {
   const on = weekdayChips(rules, weekStart, locale).filter((d) => d.on);
@@ -209,8 +154,4 @@ export function workingDaysLabel(rules: readonly Rule[], weekStart: number, loca
   const position = (weekday: number) => (weekday - weekStart + 7) % 7;
   const isRun = on.length > 2 && position(last.weekday) - position(first.weekday) === on.length - 1;
   return isRun ? `${short(first)} – ${short(last)}` : on.map(short).join(", ");
-}
-
-export function stepsLeft(left: number): HomeMessage {
-  return { key: "stepsLeft", values: { count: left } };
 }

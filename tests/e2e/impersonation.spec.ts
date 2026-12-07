@@ -25,7 +25,7 @@ test("a member lets admins view their account", async ({ browser }) => {
   member = await freshPage(browser);
   memberEmail = await signUpAs(member, "user", MEMBER, "imp-member");
   memberId = (await queryValue<string>(`SELECT id FROM "user" WHERE email = $1`, [memberEmail])) ?? "";
-  await member.goto("/settings?tab=security");
+  await member.goto("/settings/security");
   await expect(member.getByRole("heading", { name: "Let admins sign in as you to help" })).toBeVisible();
   await expect(member.getByText("No administrator has signed in as you.")).toBeVisible();
   await pickOption(member, member.getByRole("combobox", { name: "Admin access" }), "View only");
@@ -35,8 +35,10 @@ test("a member lets admins view their account", async ({ browser }) => {
 test("an admin signs in as the member, view only, and sees the banner", async ({ browser }) => {
   admin = await freshPage(browser);
   await signUpAs(admin, "admin", "Admin Ada", "imp-admin");
-  await admin.goto(`/admin/users/${memberId}`);
-  await admin.getByRole("button", { name: `Sign in as ${MEMBER}` }).click();
+  await admin.goto(`/settings/users/${memberId}`);
+  await waitForHydration(admin);
+  await admin.locator("[data-shell=top-bar]").getByRole("button", { name: "More actions" }).click();
+  await admin.getByRole("menuitem", { name: `Sign in as ${MEMBER}` }).click();
   const dialog = admin.getByRole("dialog");
   await expect(dialog.getByRole("radio", { name: "View only" })).toBeChecked();
   // The member allowed viewing only: no choice to allow changes.
@@ -58,7 +60,7 @@ test("a change is refused while viewing only", async () => {
   // Account security is off limits too: the consent can't be changed from here. (In-app navigation:
   // the refused name is still unsaved, so a full page load would ask to leave.)
   await admin.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Security" }).click();
-  await expect(admin).toHaveURL(/tab=security/);
+  await expect(admin).toHaveURL(/\/settings\/security$/);
   await pickOption(admin, admin.getByRole("combobox", { name: "Admin access" }), "View and make changes");
   await expect(admin).toHaveURL(/impersonation=account/);
   expect(await consentOf()).toBe("read");
@@ -66,10 +68,10 @@ test("a change is refused while viewing only", async () => {
 
 test("Stop returns the admin to their own session, and the member sees who signed in", async () => {
   await admin.getByRole("button", { name: "Stop" }).click();
-  await expect(admin).toHaveURL(new RegExp(`/admin/users/${memberId}$`));
+  await expect(admin).toHaveURL(new RegExp(`/settings/users/${memberId}$`));
   await expect(admin.getByText(/You’re signed in as/)).toHaveCount(0);
   await expect(admin.locator("[data-shell=top-bar] h1")).toHaveText(MEMBER);
-  await member.goto("/settings?tab=security");
+  await member.goto("/settings/security");
   await expect(member.getByText(/Admin Ada .*view only/)).toBeVisible();
   await expect(member.getByText("Reason: Checking why bookings fail")).toBeVisible();
 });

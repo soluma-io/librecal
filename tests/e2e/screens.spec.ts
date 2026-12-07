@@ -26,7 +26,7 @@ const WIDTHS = [
 ].filter((w) => only<number>([390, 768, 1440], process.env.COMPARE_WIDTHS).includes(w.width));
 const SCHEMES = only(["light", "dark"] as const, process.env.COMPARE_SCHEMES);
 /** Below this width the panel is a drawer (the shell's `wide` breakpoint). */
-const WIDE = 1100;
+const WIDE = 1024;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
@@ -322,14 +322,14 @@ const SCREENS: Screen[] = [
   { name: "bookings-upcoming", as: "manager", path: () => "/bookings" },
   { name: "bookings-unconfirmed-chip", as: "manager", path: (w) => `/bookings?tab=unconfirmed&eventType=${w.teamType}` },
   { name: "event-types", as: "manager", path: () => "/event-types" },
-  { name: "admin-teams", as: "admin", path: () => "/admin/teams" },
+  { name: "admin-teams", as: "admin", path: () => "/teams" },
   { name: "team-members-admin", as: "admin", path: (w) => `/teams/${w.team}?tab=members` },
   { name: "team-settings-manager", as: "manager", path: (w) => `/teams/${w.team}?tab=settings` },
-  { name: "integrations-webhooks", as: "admin", path: () => "/admin/integrations?tab=webhooks" },
-  { name: "integrations-apps", as: "admin", path: () => "/admin/integrations?tab=integrations" },
-  { name: "webhook-new", as: "admin", path: () => "/admin/integrations/webhooks/new" },
-  { name: "app-page", as: "admin", path: (w) => `/admin/integrations/apps/${w.app}` },
-  { name: "settings-apps-member", as: "member", path: () => "/settings?tab=integrations" },
+  { name: "integrations-webhooks", as: "admin", path: () => "/settings/integrations?tab=webhooks" },
+  { name: "integrations-apps", as: "admin", path: () => "/settings/integrations?tab=apps" },
+  { name: "webhook-new", as: "admin", path: () => "/settings/integrations/webhooks/new" },
+  { name: "app-page", as: "admin", path: (w) => `/settings/integrations/apps/${w.app}` },
+  { name: "settings-apps-member", as: "member", path: () => "/settings/integrations" },
   { name: "join", as: "member", path: (w) => w.joinPath },
   // The rest of the organization's places, for the information architecture check.
   { name: "member-menu", as: "member", path: () => "/home", menu: true, widths: [390, 768] },
@@ -345,16 +345,9 @@ const SCREENS: Screen[] = [
   { name: "team-schedule", as: "admin", path: (w) => `/teams/${w.team}/schedules/${w.teamSchedule}` },
   { name: "routing-forms-manager", as: "manager", path: () => "/routing-forms" },
   { name: "bookings-team", as: "admin", path: (w) => `/bookings?team=${w.team}` },
-  { name: "admin-users", as: "admin", path: () => "/admin/users" },
-  { name: "admin-user-teams", as: "admin", path: (w) => `/admin/users/${w.ids.manager}?tab=teams` },
+  { name: "admin-users", as: "admin", path: () => "/settings/users" },
+  { name: "admin-user-teams", as: "admin", path: (w) => `/settings/users/${w.ids.manager}` },
 ];
-
-/** Opens the account menu, from the drawer where the panel is not beside the page. */
-async function accountMenu(page: Page) {
-  if ((page.viewportSize()?.width ?? 0) < WIDE) await page.getByRole("button", { name: "Open menu" }).click();
-  await page.getByRole("button", { name: "Account menu" }).click();
-  await expect(page.getByRole("menu")).toBeVisible();
-}
 
 /** Opens the top bar's ⋮. */
 async function barMenu(page: Page) {
@@ -377,7 +370,6 @@ const IA_SCREENS: Screen[] = [
   // Member.
   { name: "member-home", as: "member", path: () => "/home" },
   { name: "member-menu", as: "member", path: () => "/home", menu: true, widths: [390] },
-  { name: "member-account-menu", as: "member", path: () => "/home", open: accountMenu },
   { name: "member-bookings", as: "member", path: () => "/bookings" },
   { name: "member-event-types", as: "member", path: () => "/event-types" },
   { name: "member-routing-forms", as: "member", path: () => "/routing-forms" },
@@ -385,8 +377,10 @@ const IA_SCREENS: Screen[] = [
   { name: "member-troubleshooter", as: "member", path: () => "/availability/troubleshoot" },
   { name: "member-calendars", as: "member", path: () => "/calendars" },
   { name: "member-settings", as: "member", path: () => "/settings" },
-  { name: "member-settings-booking", as: "member", path: () => "/settings?tab=booking" },
-  { name: "member-settings-apps", as: "member", path: () => "/settings?tab=integrations" },
+  { name: "member-settings-preferences", as: "member", path: () => "/settings/preferences" },
+  { name: "member-settings-security", as: "member", path: () => "/settings/security" },
+  { name: "member-settings-integrations", as: "member", path: () => "/settings/integrations" },
+  { name: "member-settings-help", as: "member", path: () => "/settings/help" },
   // Manager: a member who runs a team.
   { name: "manager-home", as: "manager", path: () => "/home" },
   { name: "manager-menu", as: "manager", path: () => "/home", menu: true, widths: [390] },
@@ -402,15 +396,16 @@ const IA_SCREENS: Screen[] = [
   // Admin.
   { name: "admin-home", as: "admin", path: () => "/home" },
   { name: "admin-menu", as: "admin", path: () => "/home", menu: true, widths: [390] },
-  { name: "admin-account-menu", as: "admin", path: () => "/home", open: accountMenu },
-  { name: "admin-teams", as: "admin", path: () => "/admin/teams" },
+  { name: "admin-teams", as: "admin", path: () => "/teams" },
   { name: "admin-team", as: "admin", path: (w) => `/teams/${w.team}` },
   { name: "admin-team-members", as: "admin", path: (w) => `/teams/${w.team}?tab=members` },
   { name: "admin-team-settings", as: "admin", path: (w) => `/teams/${w.team}?tab=settings` },
-  { name: "admin-users", as: "admin", path: () => "/admin/users" },
-  { name: "admin-user", as: "admin", path: (w) => `/admin/users/${w.ids.manager}` },
-  { name: "admin-branding", as: "admin", path: () => "/admin/branding" },
-  { name: "admin-integrations", as: "admin", path: () => "/admin/integrations" },
+  { name: "admin-users", as: "admin", path: () => "/settings/users" },
+  { name: "admin-user", as: "admin", path: (w) => `/settings/users/${w.ids.manager}` },
+  { name: "admin-general", as: "admin", path: () => "/settings/general" },
+  { name: "admin-access", as: "admin", path: () => "/settings/access" },
+  { name: "admin-branding", as: "admin", path: () => "/settings/branding" },
+  { name: "admin-integrations", as: "admin", path: () => "/settings/integrations" },
   { name: "admin-calendars", as: "admin", path: () => "/calendars" },
   { name: "admin-settings", as: "admin", path: () => "/settings" },
 ];

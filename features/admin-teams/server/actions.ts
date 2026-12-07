@@ -40,6 +40,6 @@ export async function createTeamAction(_prev: ActionState, formData: FormData): 
     throw error;
   }
   logger.info("admin.team_created", { teamId: id, actorId: admin.id });
-  revalidatePath("/admin/teams");
+  revalidatePath("/teams");
   redirect(`/teams/${id}`);
 }

@@ -23,6 +23,9 @@ export type StartImpersonationProps = {
   consent: "read" | "write";
   /** The trigger's classes, so each page can fit it among its own actions. */
   className?: string;
+  /** Controlled from a menu item: no button of its own, the caller opens the dialog. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 /**
@@ -30,19 +33,21 @@ export type StartImpersonationProps = {
  * it, Allow changes, and a reason that the audit log keeps and the member sees. On success the
  * action opens the member's Home. Self-contained: any admin screen can place it.
  */
-export function StartImpersonation({ userId, name, consent, className }: StartImpersonationProps) {
+export function StartImpersonation({ userId, name, consent, className, open, onOpenChange }: StartImpersonationProps) {
   const t = useTranslations("impersonation.start");
   const st = useServerText();
   const [mode, setMode] = useState<ImpersonationMode>("read");
   const [state, dispatch, pending] = useActionState<ActionState, FormData>(startImpersonationAction, idle);
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button type="button" variant="outline" className={className}>
-          <LogIn aria-hidden />
-          {t("button", { name })}
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open === undefined && (
+        <DialogTrigger asChild>
+          <Button type="button" variant="outline" className={className}>
+            <LogIn aria-hidden />
+            {t("button", { name })}
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("title", { name })}</DialogTitle>

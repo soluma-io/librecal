@@ -122,6 +122,6 @@ export async function resetTwoFactorAction(_prev: ActionState, formData: FormDat
   if (!row) return { status: "error", message: "This account no longer exists." };
   await resetTwoFactor(db, target, await requestAuditSource(admin));
   logger.info("admin.user_updated", { action: "reset_two_factor", targetId: target, actorId: admin.id });
-  revalidatePath("/admin", "layout");
+  revalidatePath("/settings", "layout");
   return { status: "success", message: "Two-factor sign-in reset. They are signed out everywhere." };
 }

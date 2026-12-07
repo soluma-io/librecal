@@ -65,7 +65,7 @@ async function actor(): Promise<TeamActor> {
 }
 
 function revalidate(): void {
-  revalidatePath("/admin/integrations", "layout");
+  revalidatePath("/settings/integrations", "layout");
 }
 
 const formSchema = z.object({ url: z.string().trim().url("Enter a valid URL").max(2048), triggers: triggersSchema });

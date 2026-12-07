@@ -13,7 +13,7 @@ import {
 import { uniqueEmail } from "./mailpit";
 
 /**
- * The server's blocklist (ADM-015): an admin adds a domain in Administration > Security >
+ * The server's blocklist (ADM-015): an admin adds a domain in Settings > Access, section
  * Blocklist; a booker with an address on it is refused on a public booking page without being told
  * why, and a booker from another domain books as usual. The domain is unique to this run, so other
  * specs are never affected; the entry is removed at the end (afterAll as a backstop).
@@ -41,16 +41,16 @@ async function book(browser: Browser, email: string) {
   return page;
 }
 
-test("an admin adds a domain to the blocklist from Administration > Security", async ({ browser }) => {
+test("an admin adds a domain to the blocklist from Settings > Access", async ({ browser }) => {
   admin = await (await browser.newContext()).newPage();
   await signUpAs(admin, "admin", "Ada Admin", "blocklist-admin");
   username = `ada${Date.now().toString(36)}`;
   await configureProfile(admin, username, "UTC");
   await createEventType(admin, "Blocklist check", { minNotice: "0" });
 
-  await admin.goto("/admin/security?tab=blocklist");
+  await admin.goto("/settings/access");
   await expect(admin.getByRole("heading", { name: "Blocklist" })).toBeVisible();
-  await admin.getByRole("link", { name: "Add" }).click();
+  await admin.getByRole("link", { name: "Add", exact: true }).click();
   const sheet = admin.locator("[data-shell=sheet]");
   await expect(sheet.getByRole("heading", { name: "Add to the blocklist" })).toBeVisible();
   await waitForHydration(admin);
@@ -68,10 +68,10 @@ test("an admin adds a domain to the blocklist from Administration > Security", a
   await expect(row).toContainText("Ada Admin");
   await expectAccessible(admin);
 
-  // Search narrows the list and keeps the tab.
+  // Search narrows the list and stays on the page.
   await admin.getByLabel("Search the blocklist").fill("spam wave");
   await admin.keyboard.press("Enter");
-  await expect(admin).toHaveURL(/tab=blocklist/);
+  await expect(admin).toHaveURL(/\/settings\/access\?bq=spam/);
   await expect(admin.getByTestId(`blocklist-row-${DOMAIN}`)).toBeVisible();
 });
 
@@ -87,7 +87,9 @@ test("a booker on the blocked domain is refused; another domain books", async ({
 });
 
 test("the admin removes the entry after confirming", async () => {
+  // The old address leads to the section's new home.
   await admin.goto("/admin/security?tab=blocklist");
+  await expect(admin).toHaveURL(/\/settings\/access/);
   await admin.getByRole("button", { name: `Remove ${DOMAIN}` }).click();
   const dialog = admin.getByRole("alertdialog");
   await expect(dialog).toContainText(`Remove ${DOMAIN} from the blocklist?`);

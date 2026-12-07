@@ -44,11 +44,6 @@
     "reason": "Grund (optional)",
     "reasonHint": "Nur Administratoren sehen ihn."
   },
-  "securityPage": {
-    "tabs": {
-      "blocklist": "Sperrliste"
-    }
-  },
   "server": {
     "forbidden": "Nur Administratoren können die Sperrliste verwalten.",
     "empty": "Geben Sie mindestens eine E-Mail-Adresse oder Domain ein.",

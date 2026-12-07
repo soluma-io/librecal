@@ -19,7 +19,7 @@ picked for.
 | Team schedules, routing forms, workflows, attributes and limits | yes | yes | no |
 | Attribute values of the team's members | yes | yes | no |
 | See every host's bookings; cancel, mark no-shows, reassign | yes | yes | their own bookings |
-| Webhooks that send the team's bookings elsewhere | yes (Administration > Integrations) | no | no |
+| Webhooks that send the team's bookings elsewhere | yes (Settings > Integrations) | no | no |
 
 An administrator opens and changes any team without being in it. A manager is always someone in
 the team, either an administrator or a member. A team works without a manager; then only
@@ -27,12 +27,10 @@ administrators change it.
 
 ## Where teams are
 
-- **Administrators**: **Administration > Teams** lists every team, with its members, managers,
-  event types and whether it is private. **Search** finds a team by name or URL. Click a team to
-  open its page. The top bar reads **Administration / Teams / <name>**. An administrator who opens
-  `/teams` lands on **Administration > Teams**.
-- **Managers**: **Teams** at the foot of the sidebar's first section opens **Teams you manage**
-  (`/teams`), and while you are there the sidebar lists your teams under it. Click a row to open
+- **Administrators**: **Teams** in the sidebar (`/teams`) lists every team, with its members,
+  managers, event types and whether it is private. **Search** finds a team by name or URL. Click a
+  team to open its page. The top bar reads **Teams / <name>**, and **Teams** leads back to the list.
+- **Managers**: **Teams** in the sidebar opens **Teams you manage** (`/teams`). Click a row to open
   the team's page. The top bar reads **Teams / <name>**, and **Teams** leads back to the list.
 - **Team members** who manage no team have no **Teams** item and no team page. The team event
   types you host are listed under **Event types**, read only, with "You host this". A copy of a managed event type is your own and shows
@@ -44,7 +42,7 @@ Someone who is in a team but doesn't manage it gets "page not found" at the team
 
 Only administrators create teams.
 
-1. Open **Administration > Teams** and click **New team** in the top bar. A sheet opens.
+1. Open **Teams** and click **+ Team** in the top bar. A side panel opens.
 2. Enter a **Name** (e.g., "Sales team").
 3. Check the **URL** (e.g., `sales`); it's filled in from the name. It creates a public team page
    at `/team/sales`.
@@ -196,7 +194,7 @@ Let people book several colleagues together without a team event type. For examp
 
 Everyone in the link must be in a shared team and have opted in:
 
-1. Each person opens **Settings**, tab **Booking**.
+1. Each person opens **Settings** (**Profile**).
 2. Turns on **Allow group bookings with you** (saved at once).
 
 Now visitors can open `/alice+bob` to see the first person's event types and book them with everyone, each on their default schedule. A group link can have up to 5 people. Event types with seats, recurring bookings or single-use links can't be booked as a group.
@@ -287,7 +285,7 @@ Administrators see:
 - **Private**: hides who is in the team. Hosts see only themselves on its event types, and people
   booking can't pick a host.
 - **Limits** (below).
-- **Webhooks**: **Webhooks for this team** opens **Administration > Integrations** filtered to this
+- **Webhooks**: **Webhooks for this team** opens **Settings > Integrations** filtered to this
   team.
 - **Danger zone**: **Delete team** deletes the team, its event types and routing forms after you
   confirm. It isn't possible while there are upcoming bookings.

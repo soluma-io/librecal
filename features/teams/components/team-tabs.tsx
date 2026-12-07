@@ -60,22 +60,22 @@ export function teamTabHref(teamId: string, tab: TeamTabId): string {
 export type TeamAction =
   | "new-event-type"
   | "add-member"
-  | "invite"
   | "new-schedule"
   | "new-form"
   | "new-workflow"
   | "attributes-menu";
 
 /**
- * What each tab offers in the top bar. Adding people to the team (Add member, Invite) is an
- * admin's; everything else runs how the team works, so managers have it too.
+ * What each tab offers in the top bar: at most its one "+ <object>" (other actions go in the
+ * team's ⋮). Adding people to the team ("+ Member", and Invite in the ⋮) is an admin's;
+ * everything else runs how the team works, so managers have it too.
  */
 export function tabActions(viewer: TeamViewer, tab: TeamTabId): readonly TeamAction[] {
   switch (tab) {
     case "event-types":
       return ["new-event-type"];
     case "members":
-      return viewer.admin ? ["add-member", "invite"] : [];
+      return viewer.admin ? ["add-member"] : [];
     case "schedules":
       return ["new-schedule"];
     case "routing-forms":
@@ -101,12 +101,12 @@ export function settingsSections(viewer: TeamViewer): readonly SettingsSection[]
   return viewer.manager ? ["limits"] : [];
 }
 
-/** Where the team's webhooks are kept: Administration > Integrations > Webhooks, filtered to the team. */
-export const teamWebhooksHref = (teamId: string) => `/admin/integrations?tab=webhooks&scope=team:${teamId}`;
+/** Where the team's webhooks are kept: Settings > Integrations > Webhooks, filtered to the team. */
+export const teamWebhooksHref = (teamId: string) => `/settings/integrations?tab=webhooks&scope=team:${teamId}`;
 
-/** The path before the team's name: an admin's reads Administration / Teams, a manager's Teams (the teams they manage). */
-export function teamCrumbs(viewer: TeamViewer): readonly { key: "administration" | "teams"; href?: string }[] {
-  return viewer.admin ? [{ key: "administration" }, { key: "teams", href: "/admin/teams" }] : [{ key: "teams", href: "/teams" }];
+/** The path before the team's name: Teams (every team for an admin, the ones they manage for a manager). */
+export function teamCrumbs(_viewer: TeamViewer): readonly { key: "teams"; href: string }[] {
+  return [{ key: "teams", href: "/teams" }];
 }
 
 /** An admin who is not in the team gets one quiet line with Add me. */

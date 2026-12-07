@@ -11,7 +11,7 @@ const GRID =
   "grid-cols-[minmax(0,1fr)_88px_16px] medium:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1fr)_88px_64px_minmax(0,0.9fr)_16px]";
 const WIDE = "max-medium:hidden";
 
-export const DELEGATIONS_HREF = "/admin/integrations?tab=calendars";
+export const DELEGATIONS_HREF = "/settings/integrations?tab=calendars";
 export const NEW_DELEGATION_HREF = `${DELEGATIONS_HREF}&sheet=new`;
 export const delegationHref = (id: string) => `${DELEGATIONS_HREF}&sheet=${encodeURIComponent(id)}`;
 

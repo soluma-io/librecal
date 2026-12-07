@@ -28,7 +28,7 @@ const providerIdSchema = z.string().regex(SAML_PROVIDER_ID);
 const saveInput = providerInputSchema.and(z.object({ providerId: providerIdSchema, isNew: z.boolean() }));
 
 const refresh = () => {
-  revalidatePath("/admin/security", "layout");
+  revalidatePath("/settings/access", "layout");
   revalidatePath("/login");
 };
 

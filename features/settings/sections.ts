@@ -1,36 +1,37 @@
 /**
- * The Settings page's tabs, in order (`?tab=<id>`; none is Profile), and the tab of each saved field.
- * Integrations was "Apps" before 0.13, so `?tab=apps` still opens it.
+ * Settings (the sidebar's pinned A3): one home for every setting, in two groups. "Your account" is
+ * everyone's; "Organization" is the instance administrators' (it was Administration before 0.14).
+ * Integrations has one home: an admin manages every webhook and app there (Organization); anyone else
+ * reads the ones that act for them (Your account). Pure, so the nav, the pages and the tests agree.
  */
-export const SETTINGS_TABS = [
-  { id: "profile", label: "Profile" },
-  { id: "region", label: "Region & time" },
-  { id: "appearance", label: "Appearance" },
-  { id: "booking", label: "Booking" },
-  { id: "security", label: "Security" },
-  { id: "integrations", label: "Integrations" },
-  { id: "danger", label: "Danger zone" },
+export const SETTINGS_SECTIONS = [
+  { id: "profile", group: "account", href: "/settings" },
+  { id: "preferences", group: "account", href: "/settings/preferences" },
+  { id: "security", group: "account", href: "/settings/security" },
+  { id: "integrations", group: "either", href: "/settings/integrations" },
+  { id: "help", group: "account", href: "/settings/help" },
+  { id: "general", group: "organization", href: "/settings/general" },
+  { id: "users", group: "organization", href: "/settings/users" },
+  { id: "access", group: "organization", href: "/settings/access" },
+  { id: "branding", group: "organization", href: "/settings/branding" },
+  { id: "audit-log", group: "organization", href: "/settings/audit-log" },
 ] as const;
 
-export type SettingsTab = (typeof SETTINGS_TABS)[number]["id"];
+export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
+export type SettingsGroupId = "account" | "organization";
+export type SettingsGroup = { id: SettingsGroupId; sections: { id: SettingsSectionId; href: string }[] };
 
-const FIELD_TAB: Record<string, SettingsTab> = {
-  name: "profile",
-  username: "profile",
-  timeZone: "region",
-  locale: "region",
-  weekStart: "region",
-  timeFormat: "region",
-  theme: "appearance",
-  allowDynamicGroup: "booking",
-};
-
-/** The tabs holding a field whose save was refused, so the tab can say so. */
-export function tabsWithErrors(errors: Partial<Record<string, string>>): Set<SettingsTab> {
-  return new Set(Object.keys(errors).flatMap((field) => (FIELD_TAB[field] ? [FIELD_TAB[field]] : [])));
+/** The groups and sections a person sees: members get theirs only; admins get Organization too. */
+export function settingsGroups(isAdmin: boolean): SettingsGroup[] {
+  const pick = (group: SettingsGroupId) =>
+    SETTINGS_SECTIONS.filter((s) => s.group === group || (s.group === "either" && (isAdmin ? group === "organization" : group === "account")))
+      .map(({ id, href }) => ({ id, href }));
+  const account: SettingsGroup = { id: "account", sections: pick("account") };
+  return isAdmin ? [account, { id: "organization", sections: pick("organization") }] : [account];
 }
 
-/** The tab an address asks for, with the old names of renamed tabs read as the new ones. */
-export function askedSettingsTab(asked: string | null): string | null {
-  return asked === "apps" ? "integrations" : asked;
+/** The section an address is in: the longest matching prefix ("/settings/users/u1" is Users). */
+export function sectionAt(pathname: string): SettingsSectionId | null {
+  const hit = SETTINGS_SECTIONS.filter((s) => (s.href === "/settings" ? pathname === "/settings" : pathname === s.href || pathname.startsWith(`${s.href}/`)));
+  return hit[0]?.id ?? null;
 }

@@ -1,7 +1,7 @@
 # ADR-0017: An append-only audit log of sign-ins and administrative changes
 
 Meetpad records who signed in, and who changed accounts, teams, apps, webhooks and server settings,
-in one append-only table that administrators read under Administration > Security (ADM-010).
+in one append-only table that administrators read under Settings > Audit log (ADM-010).
 
 Last updated: 2026-12-07
 

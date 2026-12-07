@@ -27,7 +27,7 @@ async function openSection(page: Page, name: string) {
 }
 
 async function save(page: Page) {
-  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Event type saved.")).toBeVisible();
 }
 

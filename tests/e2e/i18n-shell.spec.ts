@@ -4,7 +4,7 @@ import { de, expectNoEnglish, makeGerman } from "./i18n";
 
 guardBrowserErrors();
 
-test("a German host sees the panel, the home page and the account menu in German", async ({ page }) => {
+test("a German host sees the panel and the home page in German", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const email = await signUpVerified(page, "Gerda Gastgeber", "i18nshell");
   await makeGerman(email);
@@ -17,14 +17,10 @@ test("a German host sees the panel, the home page and the account menu in German
   await expect(page.locator("[data-shell=top-bar] h1")).toHaveText(de("shell", "home.title"));
 
   const main = page.locator("[data-shell=main]");
-  await expect(main.getByRole("heading", { name: de("shell", "home.setup.title") })).toBeVisible();
-  await expect(main.getByRole("region", { name: de("shell", "home.stats.label") })).toBeVisible();
-
-  await page.getByRole("button", { name: de("shell", "account.menu") }).click();
-  const menu = page.getByRole("menu");
-  await expect(menu.getByRole("menuitem", { name: de("shell", "account.settings") })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: de("shell", "account.signOut") })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(main.getByRole("heading", { name: de("shell", "home.needs.title") })).toBeVisible();
+  await expect(main.getByRole("heading", { name: de("shell", "home.comingUp.title") })).toBeVisible();
+  await expect(panel.getByRole("link", { name: de("shell", "chrome.profile").replace("{name}", "Gerda Gastgeber") })).toBeVisible();
+  await expect(panel.getByRole("link", { name: de("shell", "nav.settings") })).toBeVisible();
 
   await expectNoEnglish(page, ["shell", "ui", "common"], ["Gerda Gastgeber", email, "localhost"]);
 });

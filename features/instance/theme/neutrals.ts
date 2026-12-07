@@ -28,17 +28,17 @@ type Surfaces = Omit<Neutrals, "sidebar" | "sidebarAccent" | "sidebarBorder">;
 /** app/tokens.css as it is: an instance with no neutral base or surface colors looks exactly like this. */
 export const BUILT_IN: Record<Scheme, Neutrals> = {
   light: {
-    background: "#fffdf8",
-    card: "#fffdf8",
-    muted: "#f6f0e6",
-    border: "#ede4d6",
+    background: "#fefdf8",
+    card: "#fefdf8",
+    muted: "#f7f4ee",
+    border: "#e9e5dc",
     input: "#96928a",
-    foreground: "#202125",
-    mutedForeground: "#625e58",
-    primary: "#202125",
-    sidebar: "#f6f0e6",
+    foreground: "#1c1b17",
+    mutedForeground: "#5c5954",
+    primary: "#1c1b17",
+    sidebar: "#f7f0e6",
     sidebarAccent: "#ede4d6",
-    sidebarBorder: "#ede4d6",
+    sidebarBorder: "#e9e5dc",
   },
   dark: {
     background: "#131416",
@@ -57,7 +57,7 @@ export const BUILT_IN: Record<Scheme, Neutrals> = {
 
 /** Other text app/tokens.css draws on the page and on cards: errors, confirmations and links. */
 export const ACCENT_TEXT = {
-  light: { destructive: "#b7191c", success: "#126635", highlightText: "#202125" },
+  light: { destructive: "#b7191c", success: "#126635", highlightText: "#1c1b17" },
   dark: { destructive: "#fe8b83", success: "#79cd91", highlightText: "#f6f0e6" },
 } as const satisfies Record<Scheme, Record<string, string>>;
 

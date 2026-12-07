@@ -1,32 +1,52 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ConfigPage } from "@/components/config-page";
+import { PrimaryAction } from "@/components/shell/primary-action";
 import { getDb } from "@/db/client";
+import { NewTeamSheet } from "@/features/admin-teams/components/new-team-sheet";
 import { TeamsList } from "@/features/admin-teams/components/teams-list";
-import { listTeams } from "@/features/admin-teams/server/list";
+import { listTeams, parseTeamFilter } from "@/features/admin-teams/server/list";
 import { listMyTeams } from "@/features/teams/server/service";
 import { requireUser } from "@/lib/auth/session";
+import { getEnv } from "@/lib/env";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("adminTeams"))("title") };
 }
 
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
 /**
- * A manager's Teams (the panel item and the first level of a team page's path): the teams they
- * manage, each row opening the team. An admin runs every team from Administration > Teams; anyone
- * who manages no team gets the 404 page, as on a team's own page.
+ * Teams (a sidebar place): an admin sees every team, searches them and makes one ("+ Team" opens the
+ * side panel, `?sheet=new`); a manager sees the teams they manage. A row opens the team. Anyone who
+ * manages no team gets the 404 page, as on a team's own page.
  */
-export default async function ManagedTeamsPage() {
+export default async function TeamsPage({ searchParams }: PageProps<"/teams">) {
   const user = await requireUser();
-  if (user.role === "admin") redirect("/admin/teams");
+  const params = await searchParams;
   const db = getDb();
-  const managed = (await listMyTeams(db, user.id)).filter((team) => team.isManager).map((team) => team.id);
-  if (managed.length === 0) notFound();
-  const [t, rows] = await Promise.all([getTranslations("adminTeams"), listTeams(db, { teamIds: managed })]);
+  const t = await getTranslations("adminTeams");
+  if (user.role !== "admin") {
+    const managed = (await listMyTeams(db, user.id)).filter((team) => team.isManager).map((team) => team.id);
+    if (managed.length === 0) notFound();
+    const rows = await listTeams(db, { teamIds: managed });
+    return (
+      <ConfigPage crumbs={[{ label: t("title") }]} title={t("title")}>
+        <TeamsList rows={rows} managed />
+      </ConfigPage>
+    );
+  }
+  const filter = parseTeamFilter(params);
+  const rows = await listTeams(db, filter);
+  const list = filter.query ? `/teams?${new URLSearchParams({ q: filter.query })}` : "/teams";
+  const sheetHref = `${list}${filter.query ? "&" : "?"}sheet=new`;
   return (
-    <ConfigPage crumbs={[{ label: t("title") }]} title={t("title")}>
-      <TeamsList rows={rows} managed />
-    </ConfigPage>
+    <>
+      <ConfigPage crumbs={[{ label: t("title") }]} title={t("title")} actions={<PrimaryAction href={sheetHref} label={t("newTeamShort")} />}>
+        <TeamsList rows={rows} query={filter.query} />
+      </ConfigPage>
+      {one(params.sheet) === "new" && <NewTeamSheet appUrl={getEnv().APP_URL.replace(/\/$/, "")} closeHref={list} />}
+    </>
   );
 }

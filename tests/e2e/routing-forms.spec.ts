@@ -35,7 +35,7 @@ test("routing form: rule to a prefilled booking page, fallback message, headless
   await page.getByRole("button", { name: "Add question" }).click();
   await page.getByLabel("Question", { exact: true }).fill("Company");
   await page.getByLabel("Identifier").fill("company");
-  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Event type saved.")).toBeVisible();
 
   // Builder (RTE-001/002/003)
@@ -52,7 +52,7 @@ test("routing form: rule to a prefilled booking page, fallback message, headless
   await pickOption(page, page.locator("#rule-0-action-event"), "Sales demo (/sales-demo)");
   await pickOption(page, page.locator("#fallback-kind"), "A custom message");
   await page.locator("#fallback-message").fill("Thanks! We will email you.");
-  await page.getByRole("button", { name: "Create form" }).click();
+  await page.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect(page).toHaveURL(/\/routing-forms\/(?!new$)[^/]+$/);
   const formId = new URL(page.url()).pathname.split("/").at(-1)!;
   await expectAccessible(page);
@@ -140,9 +140,9 @@ test("a team's routing form opens under its team, for its manager", async ({ bro
   const teamId = await createTeamAsAdmin(admin, `Forms ${stamp}`);
   await addMemberAsAdmin(admin, teamId, managerEmail, { manager: true });
 
-  // The team page's Routing forms tab: New form opens under the team.
+  // The team page's Routing forms tab: "+ Form" opens a new form under the team.
   await manager.goto(`/teams/${teamId}?tab=routing-forms`);
-  await manager.locator("[data-shell=top-bar]").getByRole("link", { name: "New form" }).click();
+  await manager.locator("[data-shell=top-bar]").getByRole("link", { name: "Form", exact: true }).click();
   await expect(manager).toHaveURL(`/teams/${teamId}/routing-forms/new`);
   await waitForHydration(manager);
   await manager.getByLabel("Name", { exact: true }).fill("Team intake");
@@ -152,7 +152,7 @@ test("a team's routing form opens under its team, for its manager", async ({ bro
   await manager.locator("#f-key-0").fill("topic");
   await pickOption(manager, manager.locator("#fallback-kind"), "A custom message");
   await manager.locator("#fallback-message").fill("The team will reply.");
-  await manager.getByRole("button", { name: "Create form" }).click();
+  await manager.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect(manager).toHaveURL(new RegExp(`/teams/${teamId}/routing-forms/(?!new$)[^/]+$`));
   const formId = new URL(manager.url()).pathname.split("/").at(-1)!;
   expect(await queryValue<string>("SELECT team_id FROM routing_form WHERE id = $1", [formId])).toBe(teamId);

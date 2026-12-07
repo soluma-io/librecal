@@ -22,7 +22,7 @@ async function hostWithOneBooking(page: Page, browser: Browser, options: { confi
     await expect(page.locator("[data-shell=top-bar]")).toContainText("Intro call");
     await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Advanced" }).click();
     await page.getByLabel("Requires confirmation").check();
-    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Event type saved.")).toBeVisible();
   }
   const context = await browser.newContext({ timezoneId: "Europe/Istanbul", locale: "en-US" });

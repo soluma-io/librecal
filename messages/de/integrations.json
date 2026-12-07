@@ -1,6 +1,5 @@
 {
   "title": "Integrationen",
-  "administration": "Verwaltung",
   "tabs": {
     "webhooks": "Webhooks",
     "apps": "Apps",

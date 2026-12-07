@@ -52,7 +52,8 @@
   --color-tile: var(--tile);
   --color-mark: var(--mark);
   --breakpoint-medium: 37.5rem;
-  --breakpoint-wide: 68.75rem;
+  --breakpoint-wide: 64rem;
+  --breakpoint-full: 80rem;
   --text-xs: 0.8125rem;
   --text-xs--line-height: calc(1.125 / 0.8125);
   --text-sm: 0.8125rem;

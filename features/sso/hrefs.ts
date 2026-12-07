@@ -1,6 +1,6 @@
 /**
  * The SSO section's sheets are addressed by a `sheet` search parameter on whatever page hosts the
- * section (today `/admin/security?tab=sso`), so the section can move without changing its links.
+ * section (`/settings/access`), so the section can move without changing its links.
  */
 export const SSO_SHEET_NEW = "sso-new";
 const PROVIDER_PREFIX = "sso:";

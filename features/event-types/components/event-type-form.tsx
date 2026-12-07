@@ -18,6 +18,8 @@ import {
 } from "react";
 import { useTimeZones } from "@/lib/use-time-zones";
 import { FormField } from "@/components/form-field";
+import { PAGE_FOOTER_CLASS } from "@/components/page-header";
+import { SaveFooter } from "@/components/shell/save-footer";
 import { TopBarMenu } from "@/components/overflow-menu";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -37,7 +39,6 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdow
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { type ActionState, idle } from "@/lib/actions";
 import { minutesText } from "@/features/dashboard/overview";
@@ -87,10 +88,10 @@ const num = (value: string) => (value === "" ? 0 : Number(value));
 const NONE = "__none";
 const fromSelect = (value: string) => (value === NONE ? null : value);
 
-/** The form's id: the top bar's Save button submits it from outside. */
+/** The form's id: the footer's Save submits it from outside. */
 const FORM_ID = "event-type-form";
 
-// ------------------------------------------------------------------------ what the bars show
+// ------------------------------------------------------------------------ what the bars and the footer show
 
 type EditorState = {
   dirty: boolean;
@@ -113,7 +114,7 @@ const EditorContext = createContext<{ state: EditorState; report: (patch: Partia
   report: () => {},
 });
 
-/** Wraps the whole page: the form reports its state here so the top bar and the section list can show it. */
+/** Wraps the whole page: the form reports its state here so the footer and the section list can show it. */
 export function EditorProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState(INITIAL_STATE);
   const report = useCallback(
@@ -128,22 +129,23 @@ export function EditorProvider({ children }: { children: ReactNode }) {
   return <EditorContext.Provider value={value}>{children}</EditorContext.Provider>;
 }
 
-/** The top bar's quiet status: "Unsaved changes" once a field differs from what was last saved. */
-export function UnsavedStatus() {
-  const { state } = useContext(EditorContext);
-  const t = useTranslations("eventTypes.editor");
-  return state.dirty ? t("unsaved") : null;
-}
-
-/** The top bar's Save: submits the form from outside it. The name says "Save changes" for editing. */
-export function SaveButton({ isNew }: { isNew: boolean }) {
+/**
+ * The page's foot (Save is never in the top bar): what is unsaved on the left, then Cancel (a new
+ * event type only) and Save with its ⌘↵. It submits the form from outside it.
+ */
+export function EditorFooter({ cancelHref }: { cancelHref?: string }) {
   const { state } = useContext(EditorContext);
   const t = useTranslations("eventTypes.editor");
   return (
-    <Button size="bar" type="submit" form={FORM_ID} disabled={state.pending} aria-label={isNew ? undefined : t("saveChanges")}>
-      {state.pending && <Spinner />}
-      {isNew ? t("create") : t("save")}
-    </Button>
+    <div className={PAGE_FOOTER_CLASS}>
+      <SaveFooter
+        form={FORM_ID}
+        label={t("save")}
+        saving={state.pending}
+        note={state.dirty ? t("unsaved") : null}
+        cancel={cancelHref ? { href: cancelHref, label: t("cancel") } : undefined}
+      />
+    </div>
   );
 }
 

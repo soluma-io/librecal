@@ -50,9 +50,8 @@ async function turnOn(page: Page): Promise<string> {
 }
 
 async function signOut(page: Page) {
-  await page.goto("/home");
-  await page.getByRole("button", { name: "Account menu" }).first().click();
-  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login/);
 }
 
@@ -60,7 +59,7 @@ test("a member turns two-factor on, signs out, and signs in again with a code", 
   test.setTimeout(120_000);
   const email = await signUpVerified(page, "Tess Twofactor", "two-factor");
 
-  await page.goto("/settings?tab=security");
+  await page.goto("/settings/security");
   await expect(page.getByRole("heading", { name: "Two-factor sign-in" })).toBeVisible();
   await startSetup(page);
   // Checked once the QR code is up: while Continue is pending its button is dimmed on purpose.
@@ -85,10 +84,10 @@ test("a member turns two-factor on, signs out, and signs in again with a code", 
   await expect(page).toHaveURL(/\/home$/);
 });
 
-test("the account menu's Help opens the user guide", async ({ page }) => {
+test("Settings > Help opens the user guide", async ({ page }) => {
   await signUpVerified(page, "Hal Help", "help");
-  await page.getByRole("button", { name: "Account menu" }).first().click();
-  const help = page.getByRole("menuitem", { name: "Help" });
+  await page.goto("/settings/help");
+  const help = page.getByRole("link", { name: "User guide" });
   await expect(help).toHaveAttribute("href", /^https:\/\/github\.com\/soluma-io\/meetpad\/blob\/(v\d+\.\d+\.\d+|main)\/docs\/06-user-guide\/README\.md$/);
   await expect(help).toHaveAttribute("target", "_blank");
 });

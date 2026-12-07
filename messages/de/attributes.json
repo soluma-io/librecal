@@ -15,9 +15,10 @@
       "type": "Typ",
       "options": "Optionen"
     },
-    "empty": "Keine Attribute",
+    "emptyTitle": "Noch keine Attribute",
+    "empty": "Routing-Formulare und verwaltete Terminarten wählen damit Gastgeber aus, etwa nach Region oder Sprache.",
     "open": "{name} öffnen",
-    "newAttribute": "Neues Attribut"
+    "add": "Attribut"
   },
   "menu": {
     "import": "CSV importieren",

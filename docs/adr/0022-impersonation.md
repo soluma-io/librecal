@@ -91,8 +91,9 @@ decisions as pure functions (`lib/auth/impersonation-policy.ts`):
 
 ### Follow-ups
 
-- When Administration moves into Settings, move `StartImpersonation` and `ImpersonationSecurity`
-  (self-contained components) and update `memberPageHref`.
+- Done with the move into Settings: "Sign in as" is in the member page's ⋮ menu
+  (Settings > Users), the consent and history on Settings > Security, and `memberPageHref` leads to
+  `/settings/users/<id>`.
 - The audit log viewer shows `impersonator_id` on events.
 
 ## Alternatives considered

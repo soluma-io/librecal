@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Code2, Copy, CopyPlus, Pencil, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Code2, Copy, CopyPlus, ExternalLink, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useOptimistic, useState, useTransition } from "react";
-import { RowMenu } from "@/components/overflow-menu";
+import { RowMenu, TopBarMenu } from "@/components/overflow-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,7 +16,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
 import {
   deleteEventTypeAction,
@@ -47,22 +47,49 @@ export function EventTypeSwitch({ id, title, enabled }: { id: string; title: str
   );
 }
 
-/** The top bar ⋮'s "Copy page link": writes the booking page's address to the clipboard. */
-export function CopyPageLinkItem({ url }: { url: string }) {
+/**
+ * The Event types top bar's ⋮ (the person's booking page, under its own heading): Copy link (the
+ * page's address, said in full), Preview page in a new tab, and Embed (the Embed sheet for the
+ * whole page). Only for someone with a username: without one there is no page yet. "Link copied"
+ * is spoken after the menu closes.
+ */
+export function BookingPageMenu({ pageUrl, previewHref, embedHref }: { pageUrl: string; previewHref: string; embedHref: string }) {
   const t = useTranslations("eventTypes.list");
+  const [copied, setCopied] = useState(false);
   return (
-    <DropdownMenuItem
-      onSelect={async () => {
-        try {
-          await navigator.clipboard.writeText(url);
-        } catch {
-          // Clipboard access denied (insecure context or permissions): nothing to confirm.
-        }
-      }}
-    >
-      <Copy aria-hidden />
-      {t("copyPageLink")}
-    </DropdownMenuItem>
+    <>
+      <TopBarMenu>
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{t("bookingPage")}</DropdownMenuLabel>
+        <DropdownMenuItem
+          onSelect={async () => {
+            try {
+              await navigator.clipboard.writeText(pageUrl);
+              setCopied(true);
+            } catch {
+              // Clipboard access denied (insecure context or permissions): nothing to confirm.
+            }
+          }}
+        >
+          <Copy aria-hidden />
+          <span className="min-w-0 break-words">{t("copyLink", { url: pageUrl.replace(/^https?:\/\//, "") })}</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a href={previewHref} target="_blank" rel="noopener">
+            <ExternalLink aria-hidden />
+            {t("previewPage")}
+          </a>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href={embedHref} scroll={false}>
+            <Code2 aria-hidden />
+            {t("embed")}
+          </Link>
+        </DropdownMenuItem>
+      </TopBarMenu>
+      <span className="sr-only" aria-live="polite">
+        {copied ? t("linkCopied") : ""}
+      </span>
+    </>
   );
 }
 

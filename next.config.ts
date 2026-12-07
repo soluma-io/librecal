@@ -22,23 +22,39 @@ const nextConfig: NextConfig = {
     return [{ source: "/favicon.ico", destination: "/api/branding/favicon" }];
   },
   // Old addresses keep working (bookmarks, links in sent emails); the query string is carried over.
-  // Administration's old pages (rule 15): Theme and Emails are tabs of Branding; Platform's sign-up
-  // settings are Users' Sign-ups tab (its landing page text and sign-in notice are Branding's Pages tab);
-  // the Overview's counts are on Users' filters. Before 0.13 Home was /dashboard, Settings was
-  // /settings/profile and Calendars sat under Settings; before 0.11 webhooks, API keys and their connect
-  // flow were personal settings, and what is left of them is Settings' read-only Integrations tab.
+  // Old addresses (nothing that was bookmarked breaks). 0.14 moved Administration into Settings'
+  // Organization group (Users, Access, Branding, Integrations), split Settings' tabs into pages
+  // (Profile, Preferences, Security, Integrations) and gave admins every team on /teams. Before
+  // that: Theme and Emails became Branding tabs and Platform became Sign-ups (0.12); Home was
+  // /dashboard, Settings was /settings/profile and Calendars sat under Settings (before 0.13);
+  // webhooks, API keys and their connect flow were personal settings (before 0.11); the audit log,
+  // blocklist and single sign-on sat under Administration > Security before they had a Settings home.
   async redirects() {
+    const tab = (value: string) => [{ type: "query" as const, key: "tab", value }];
+    const moved = (source: string, destination: string, has?: ReturnType<typeof tab>) => ({ source, destination, permanent: false, ...(has && { has }) });
     return [
-      { source: "/dashboard", destination: "/home", permanent: false },
-      { source: "/settings/profile", destination: "/settings", permanent: false },
-      { source: "/settings/calendars", destination: "/calendars", permanent: false },
-      { source: "/settings/apps", destination: "/settings?tab=integrations", permanent: false },
-      { source: "/settings/webhooks", destination: "/settings?tab=integrations", permanent: false },
-      { source: "/settings/connect/:path*", destination: "/settings?tab=integrations", permanent: false },
-      { source: "/admin", destination: "/admin/users", permanent: false },
-      { source: "/admin/theme", destination: "/admin/branding?tab=theme", permanent: false },
-      { source: "/admin/emails", destination: "/admin/branding?tab=emails", permanent: false },
-      { source: "/admin/platform", destination: "/admin/users?tab=signups", permanent: false },
+      moved("/dashboard", "/home"),
+      moved("/settings/profile", "/settings"),
+      moved("/settings/calendars", "/calendars"),
+      moved("/settings/apps", "/settings/integrations"),
+      moved("/settings/webhooks", "/settings/integrations"),
+      moved("/settings/connect/:path*", "/settings/integrations"),
+      moved("/settings", "/settings/preferences", tab("(region|appearance)")),
+      moved("/settings", "/settings/security", tab("security")),
+      moved("/settings", "/settings/integrations", tab("(integrations|apps)")),
+      moved("/admin/users", "/settings/access", tab("(signups|security)")),
+      moved("/admin", "/settings/users"),
+      moved("/admin/users", "/settings/users"),
+      moved("/admin/users/:id", "/settings/users/:id"),
+      moved("/admin/platform", "/settings/access"),
+      moved("/admin/teams", "/teams"),
+      moved("/admin/theme", "/settings/branding?tab=theme"),
+      moved("/admin/emails", "/settings/branding?tab=emails"),
+      moved("/admin/branding", "/settings/branding"),
+      moved("/admin/integrations", "/settings/integrations"),
+      moved("/admin/integrations/:path*", "/settings/integrations/:path*"),
+      moved("/admin/security", "/settings/access", tab("(blocklist|sso)")),
+      moved("/admin/security", "/settings/audit-log"),
     ];
   },
   async headers() {

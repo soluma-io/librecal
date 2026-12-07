@@ -220,7 +220,7 @@ How it behaves:
 ## Single sign-on (SAML)
 
 Administrators add SAML 2.0 identity providers (Entra ID, Okta, ADFS, Keycloak, Shibboleth and
-similar) under **Administration > Security**, tab **Single sign-on**, with no restart (AUTH-007,
+similar) under **Settings > Access**, section **Single sign-on**, with no restart (AUTH-007,
 [ADR-0020](../adr/0020-saml-single-sign-on.md)). Each provider signs in the email domains it is
 given; the sign-in page then shows **Sign in with SSO**, which asks for the work email and sends
 the browser to that domain's provider. Steps for admins:

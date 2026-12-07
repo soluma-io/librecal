@@ -27,48 +27,48 @@ On the sign-in page, enter your **Email** and **Password** and click **Sign in**
 
 ## Publish your booking page
 
-To let people book you, you need a verified email address, a username and at least one event type that is turned on. The **Home** page shows a **Get set up** checklist with these steps (and setting your time zone and connecting a calendar), each with a link to where it is done. For the time zone, a button such as **Use Europe/Berlin** takes the zone your browser reports, or **Set time zone** opens **Settings**, tab **Region & time**. **Connect calendar** opens **Calendars**.
+To let people book you, you need a verified email address, a username and at least one event type that is turned on. The **Home** page shows a **Get set up** checklist with these steps (and setting your time zone and connecting a calendar), each with a link to where it is done. For the time zone, a button such as **Use Europe/Berlin** takes the zone your browser reports, or **Set time zone** opens **Settings > Preferences**. **Connect calendar** opens **Calendars**.
 
 ### Your settings
 
-Open the account menu (your email address at the top of the sidebar) and click **Settings**. The page
-(`/settings`) has seven tabs: **Profile**, **Region & time**, **Appearance**, **Booking**,
-**Security**, **Integrations** and **Danger zone**. **Integrations** is read only: it lists the apps
-an administrator installed that may act for you, and the webhooks that receive your bookings (see
-[Apps](./embedding-and-integrations.md#apps)).
+Click your picture at the top of the sidebar, or **Settings** at its foot. **Settings**
+(`/settings`) lists its sections on the left: **Profile**, **Preferences**, **Security**,
+**Integrations** and **Help** (on a phone, a row of tabs). **Integrations** is read only: it lists
+the apps an administrator installed that may act for you, and the webhooks that receive your
+bookings (see [Apps](./embedding-and-integrations.md#apps)).
 
 There is no Save button: each setting is saved as soon as you change it, and the page says
 **Saved.** If a value is refused (a username that is taken, for example), it stays in its field
-with the reason under it, the tab is marked, and your other changes are still saved.
+with the reason under it, and your other changes are still saved.
 
 ### Set your username
 
-1. Open **Settings**, tab **Profile**.
+1. Open **Settings** (it opens on **Profile**).
 2. Under **Booking page address**, enter a **Username** (3–32 characters: lowercase letters, numbers and hyphens, not starting or ending with a hyphen). For example, `alice` gives you a booking page at `/alice`. Some names, such as `admin`, `settings`, `home` or `calendars`, are reserved because they are the app's own pages.
-3. On the **Region & time** tab, set your **Time zone**.
+3. Under **Settings > Preferences**, set your **Time zone**.
 
-Your public page is now at `/{username}`. The account menu shows it under **Your booking page**,
-with a button to copy the link.
+Your public page is now at `/{username}`. **Profile** shows its address with **Copy link** and
+**Open page**; **Event types** has **Embed** and the page's link in its ⋮ menu.
 
 On **Profile** you can also set your **Name**, which is shown on your booking page and in emails.
 Your **Email** is shown there too; it is the address you sign in with.
 
 ### Time zone and display preferences
 
-On the **Region & time** tab:
+Under **Settings > Preferences**:
 - **Time zone** — your local time. Your availability and bookings are shown in it, and it is used for new schedules and in your emails.
 - **Language** — English or Deutsch. The app and your emails use it, and it formats dates and times.
 - **Week starts on** — Sunday, Monday, or Saturday.
 - **Time format** — 12-hour (2:30 PM) or 24-hour (14:30).
 
-On the **Appearance** tab, **Theme** is System, Light or Dark. It only changes how the app looks
+Also there, **Theme** is System, Light or Dark. It only changes how the app looks
 to you.
 
 People who book you see times in their own time zone, unless the event type always shows times in a fixed zone (see [Event types → Always show times in](./event-types.md#lock-time-zone)).
 
 ### Allow group bookings with teammates
 
-To let people book you together with members of your teams (e.g., `/you+colleague`), open **Settings**, tab **Booking**, and turn on **Allow group bookings with you**. Everyone in the link must share a team and have this turned on. See [Teams → Dynamic group links](./teams.md#dynamic-group-links) for details.
+To let people book you together with members of your teams (e.g., `/you+colleague`), open **Settings** (**Profile**) and turn on **Allow group bookings with you**. Everyone in the link must share a team and have this turned on. See [Teams → Dynamic group links](./teams.md#dynamic-group-links) for details.
 
 ## Create your first event type
 
@@ -104,13 +104,13 @@ There is no password change screen yet. Sign out, click **Forgot your password?*
 
 Two-factor sign-in asks for a code from an authenticator app (such as 1Password, Google Authenticator or Aegis) after your password or an email sign-in link.
 
-1. Open **Settings**, then the **Security** tab, and click **Set up two-factor**.
+1. Open **Settings > Security** and click **Set up two-factor**.
 2. Enter your password (accounts without one skip this step) and click **Continue**.
 3. Scan the QR code with your app, or type the key shown beside it.
 4. Enter the 6-digit code from the app and click **Turn on**.
 5. Copy or download the backup codes and click **I've saved them**. They are shown only once; each signs you in once if you lose your phone.
 
-On the same tab, **New backup codes** replaces the old ones, and **Turn off two-factor** asks for your password. If you have lost both your app and your codes, an administrator can reset two-factor for you from **Administration > Users**. An administrator can't reset their own: another administrator does, or, for the only one, whoever runs the server (`node cli.js reset-two-factor <email>`, see [Locked out of two-factor](../03-architecture/self-hosting.md#locked-out-of-two-factor)).
+On the same page, **New backup codes** replaces the old ones, and **Turn off two-factor** asks for your password. If you have lost both your app and your codes, an administrator can reset two-factor for you from **Settings > Users**. An administrator can't reset their own: another administrator does, or, for the only one, whoever runs the server (`node cli.js reset-two-factor <email>`, see [Locked out of two-factor](../03-architecture/self-hosting.md#locked-out-of-two-factor)).
 
 When the instance requires two-factor, signing in takes you to the setup first; the rest of the app opens once it is on.
 
@@ -132,7 +132,7 @@ changes allowed) and the reason they gave.
 
 ### Delete your account
 
-1. Open **Settings**, tab **Danger zone**.
+1. Open **Settings** (**Profile**); **Danger zone** is at the foot of the page.
 2. Click **Delete account**; a dialog asks **Delete your account?**
 3. Type your email address to confirm and click **Delete my account**.
 

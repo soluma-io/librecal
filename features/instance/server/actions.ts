@@ -9,7 +9,7 @@ import { requireAdminAction } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
 import { checkAsset } from "../assets";
 import { ASSET_KINDS, type AssetKind } from "../defaults";
-import { brandingSchema, emailSchema, homePageSchema, securitySchema, signupsSchema, themeSchema } from "../schemas";
+import { accessSchema, brandingSchema, defaultsSchema, emailSchema, homePageSchema, securitySchema, themeSchema } from "../schemas";
 import { deleteAsset, putAsset, type SettingsPatch, updateInstanceSettings } from "./service";
 
 const FORBIDDEN: ActionState = { status: "error", message: "Only instance administrators can change these settings." };
@@ -45,12 +45,17 @@ export async function saveHomePageAction(_prev: ActionState, formData: FormData)
   return saveSection(homePageSchema, formData, "home_page");
 }
 
-/** Sign-ups, sign-in buttons and new account defaults (Users, Sign-ups tab). */
-export async function saveSignupsAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  return saveSection(signupsSchema, formData, "signups");
+/** Who may make an account and the sign-in buttons (Settings > Access). */
+export async function saveAccessAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return saveSection(accessSchema, formData, "access");
 }
 
-/** Whether every member must set up two-factor sign-in (Users, Security tab). */
+/** What a new account starts with (Settings > General). */
+export async function saveDefaultsAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return saveSection(defaultsSchema, formData, "defaults");
+}
+
+/** Whether every member must set up two-factor sign-in (Settings > Access). */
 export async function saveSecurityAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   return saveSection(securitySchema, formData, "security");
 }

@@ -2,18 +2,19 @@ import { expect, test } from "@playwright/test";
 import { expectAccessible, guardBrowserErrors, pickOption, signUpAs } from "./helpers";
 
 /**
- * Administration > Security, tab Audit log (ADM-010): an admin finds their own sign-in and filters
- * the log by action; a member never reaches the page.
+ * Settings > Audit log (ADM-010): an admin finds their own sign-in and filters the log by action; a
+ * member never reaches the page, and the old Administration > Security address leads here.
  */
 guardBrowserErrors();
 
 test("an admin sees their own sign-in in the audit log and filters it by action", async ({ page }) => {
   const email = await signUpAs(page, "admin", "Audit Ada", "audit-admin");
-  await page.locator("[data-shell=panel]").getByRole("link", { name: "Security", exact: true }).click();
-  await expect(page).toHaveURL(/\/admin\/security$/);
+  await page.goto("/settings");
+  await page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Audit log" }).click();
+  await expect(page).toHaveURL(/\/settings\/audit-log$/);
   const bar = page.locator("[data-shell=top-bar]");
-  await expect(bar.locator("h1")).toHaveText("Security");
-  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/Administration\s*\/\s*Security/);
+  await expect(bar.locator("h1")).toHaveText("Audit log");
+  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/Settings\s*\/\s*Audit log/);
 
   const log = page.getByRole("table", { name: "Audit log" });
   const mine = log.getByRole("row").filter({ hasText: email });
@@ -35,13 +36,18 @@ test("an admin sees their own sign-in in the audit log and filters it by action"
   await expect(page).toHaveURL(/action=delegation\.\*/);
   await expect(page.getByText("No events match these filters.")).toBeVisible();
   await page.getByRole("link", { name: "Clear filters" }).click();
-  await expect(page).toHaveURL(/\/admin\/security$/);
+  await expect(page).toHaveURL(/\/settings\/audit-log$/);
+
+  // The address it had before it moved into Settings.
+  await page.goto("/admin/security");
+  await expect(page).toHaveURL(/\/settings\/audit-log$/);
 });
 
-test("members can't open Administration > Security", async ({ page }) => {
+test("members can't open Settings > Audit log", async ({ page }) => {
   await signUpAs(page, "user", "Member Max", "audit-member");
-  await expect(page.locator("[data-shell=panel]").getByRole("link", { name: "Security", exact: true })).toHaveCount(0);
-  await page.goto("/admin/security");
+  await page.goto("/settings");
+  await expect(page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Audit log" })).toHaveCount(0);
+  await page.goto("/settings/audit-log");
   await expect(page).toHaveURL(/\/home$/);
   const res = await page.request.get("/api/admin/audit-log");
   expect(res.status()).toBe(403);
