@@ -48,7 +48,7 @@ test("Bookings is one menu item; its views are tabs, Filter sets chips, a row op
   await expect(bar.getByRole("link", { name: /New booking/ })).toHaveCount(0);
   // The menu: one Bookings item with what needs attention, and no children.
   const panel = page.locator("[data-shell=panel]").first();
-  await expect(panel.locator("[aria-current=page]")).toHaveText(/^Bookings\s*1/);
+  await expect(panel.locator("[aria-current=page]")).toHaveText(/^Bookings\s*1\b/);
   for (const name of ["Upcoming", "Unconfirmed", "Past", "Cancelled"]) await expect(panel.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveCount(0);
   // The view row: the four tabs on the left, Upcoming picked with its count; Filter at the end.
   const row = page.locator("[data-shell=view-row]");
@@ -112,6 +112,8 @@ test("Unconfirmed: Accept is the footer action and Mod+Enter runs it", async ({ 
   await page.setViewportSize({ width: 1440, height: 900 });
   await hostWithOneBooking(page, browser, { confirm: true });
   await page.goto("/bookings?tab=unconfirmed");
+  // The menu counts the request once: Upcoming already holds it.
+  await expect(page.locator("[data-shell=panel]").first().locator("[aria-current=page]")).toHaveText(/^Bookings\s*1\b/);
   const action = page.locator("[data-shell=sheet-foot] [data-sheet-action]");
   await expect(action).toHaveText(/Accept/);
   await page.keyboard.press("ControlOrMeta+Enter");

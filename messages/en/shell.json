@@ -14,7 +14,7 @@
     "users": "Users",
     "branding": "Branding",
     "calendarNeedsAttention": "A calendar needs attention",
-    "countNeedAttention": "need attention"
+    "countUpcoming": "upcoming"
   },
   "chrome": {
     "main": "Main",

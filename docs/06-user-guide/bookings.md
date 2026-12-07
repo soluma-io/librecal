@@ -24,8 +24,8 @@ View, manage, and respond to all bookings.
 
 ### Access your bookings
 
-Click **Bookings** in the sidebar. Its number adds up the counts of the **Upcoming** and **Unconfirmed** tabs. The
-page opens on **Upcoming**. Times are shown in your time zone, named on the first line of the list. The
+Click **Bookings** in the sidebar. Its number is the **Upcoming** tab's count: every booking still ahead, requests
+waiting for your decision included. The page opens on **Upcoming**. Times are shown in your time zone, named on the first line of the list. The
 **Troubleshooter** is in the ⋮ menu of the top bar.
 
 ### Booking tabs

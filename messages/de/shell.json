@@ -14,7 +14,7 @@
     "users": "Benutzer",
     "branding": "Branding",
     "calendarNeedsAttention": "Ein Kalender benötigt Aufmerksamkeit",
-    "countNeedAttention": "brauchen Aufmerksamkeit"
+    "countUpcoming": "anstehend"
   },
   "chrome": {
     "main": "Hauptmenü",

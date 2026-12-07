@@ -66,14 +66,14 @@ describe("buildNav: the three menus", () => {
 });
 
 describe("buildNav: the children", () => {
-  it("keeps Bookings one item: no children, its count the sum that needs attention, none at zero", () => {
+  it("keeps Bookings one item: no children, its count the Upcoming tab's (requests already in it), none at zero", () => {
     const bookings = find("Bookings");
     expect([bookings.href, bookings.icon, bookings.children]).toEqual(["/bookings", "bookings", undefined]);
-    expect([bookings.count, bookings.countLabel]).toEqual([6, "need attention"]);
+    expect([bookings.count, bookings.countLabel]).toEqual([5, "upcoming"]);
     for (const label of ["Upcoming", "Unconfirmed", "Past", "Cancelled"]) expect(() => find(label)).toThrow();
     const none = find("Bookings", build({ ...member, counts: { upcoming: 0, unconfirmed: 0 } }));
     expect([none.count, none.countLabel]).toEqual([undefined, undefined]);
-    expect(find("Bookings", build({ ...member, counts: { upcoming: 0, unconfirmed: 2 } })).count).toBe(2);
+    expect(find("Bookings", build({ ...member, counts: { upcoming: 3, unconfirmed: 3 } })).count).toBe(3);
   });
   it("puts Routing forms under Event types", () => {
     expect(find("Event types").children!.map((c) => [c.label, c.href])).toEqual([["Routing forms", "/routing-forms"]]);
@@ -97,7 +97,7 @@ describe("buildNav in German", () => {
     expect(words).toEqual(expect.arrayContaining(["Übersicht", "Buchungen", "Terminarten", "Routing-Formulare", "Verfügbarkeit", "Kalender", "Teams", "Northwind", "Working hours"]));
     expect(words).not.toContain("Event types");
     expect(de.find((n) => n.label === "Working hours")?.mark).toBe("Standard");
-    expect(de.find((n) => n.label === "Buchungen")?.countLabel).toBe("brauchen Aufmerksamkeit");
+    expect(de.find((n) => n.label === "Buchungen")?.countLabel).toBe("anstehend");
     const adminDe = build(admin, "de");
     expect(labels(adminDe)[1]).toEqual(["Verwaltung", ["Teams", "Benutzer", "Branding", "Integrationen"]]);
   });

@@ -24,18 +24,19 @@ type At = { pathname: string; search: URLSearchParams };
 /** The words of the panel: keys of `shell.nav`. The caller passes its translator, so this stays pure. */
 export type NavKey =
   | "home" | "bookings" | "eventTypes" | "availability" | "default" | "troubleshooter" | "teams" | "routingForms"
-  | "integrations" | "calendars" | "administration" | "users" | "branding" | "calendarNeedsAttention" | "countNeedAttention";
+  | "integrations" | "calendars" | "administration" | "users" | "branding" | "calendarNeedsAttention" | "countUpcoming";
 export type NavText = (key: NavKey) => string;
 
 export function buildNav(i: NavInput, t: NavText): NavSection[] {
-  // One item: its views are tabs on the page. Its count is what needs attention, upcoming and awaiting confirmation.
-  const attention = i.counts.upcoming + i.counts.unconfirmed;
+  // One item: its views are tabs on the page. Its count is the Upcoming tab's, which already holds the
+  // requests awaiting confirmation (Unconfirmed is a part of it), so nothing is counted twice.
+  const upcoming = i.counts.upcoming;
   const managed = i.isAdmin ? [] : (i.managedTeams ?? []);
   const sections: NavSection[] = [
     { items: [
       { href: "/dashboard", label: t("home"), icon: "home" },
       { href: "/bookings", label: t("bookings"), icon: "bookings",
-        ...(attention > 0 && { count: attention, countLabel: t("countNeedAttention") }) },
+        ...(upcoming > 0 && { count: upcoming, countLabel: t("countUpcoming") }) },
       { href: "/event-types", label: t("eventTypes"), icon: "event-types", children: [
         { href: "/routing-forms", label: t("routingForms") },
       ] },
