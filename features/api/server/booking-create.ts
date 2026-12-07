@@ -77,10 +77,14 @@ export type ApiWriteDeps = { cipher: Cipher; enqueue: typeof enqueue; now: numbe
 type Idem = { key: string; hash: string } | null;
 export type ApiWriteResult = { booking: ApiBooking; replayed: boolean };
 
+/** ADM-015: a guest on the server's blocklist; like the booker's message, it does not name the blocklist. */
+export const BLOCKED_GUEST = "A guest's email address can't be used to book here.";
+
 const FAILURE: Partial<Record<BookingFailure["code"], [ApiErrorCode, string]>> = {
   SLOT_UNAVAILABLE: ["slot_unavailable", "That time is no longer available."],
   BOOKER_LIMIT: ["slot_unavailable", "This attendee already holds the most upcoming bookings this event type allows."],
   EMAIL_DOMAIN: ["validation_failed", "Bookings from this email address are not accepted for this event."],
+  BLOCKED: ["validation_failed", "This email address can't be used to book here."],
   INVALID_DURATION: ["validation_failed", "That duration isn't offered by this event type."],
   TOO_MANY_GUESTS: ["validation_failed", "Too many guests for this event type."],
   IN_PAST: ["validation_failed", "That time is in the past."],
@@ -192,6 +196,7 @@ async function book(
       if (idempotencyKey && uid) return { booking: await viewByUid(db, caller, uid, deps.now), replayed: true };
       throw new ApiWriteError("conflict", "This attendee already has a booking at that time.");
     }
+    if (error.code === "BLOCKED" && error.detail === "guest") throw new ApiWriteError("validation_failed", BLOCKED_GUEST, [{ path: "guests", issue: "not accepted" }]);
     const mapped = FAILURE[error.code];
     throw new ApiWriteError(mapped?.[0] ?? "conflict", mapped?.[1] ?? "This booking can't be changed that way.");
   }

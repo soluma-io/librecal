@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { Tx } from "@/db/client";
 import { attendee, booking, bookingHost } from "@/db/schema";
 import type { HostInput, Interval } from "@/lib/availability/types";
+import type { BlockMatch } from "@/features/blocklist/server/check";
 
 /** Shared booking-service building blocks (errors, locks, validation windows). */
 
@@ -32,7 +33,9 @@ export type BookingError =
   /** The booker holds the most active future bookings this event type allows; `detail` is the uid of one (to reschedule). */
   | "BOOKER_LIMIT"
   /** The booker's email domain is excluded by the event type's allow or block list (EVT-022). */
-  | "EMAIL_DOMAIN";
+  | "EMAIL_DOMAIN"
+  /** The booker (or, `detail` "guest", a guest) is on the server's blocklist (ADM-015); the message never says so. */
+  | "BLOCKED";
 
 export class BookingFailure extends Error {
   constructor(
@@ -41,6 +44,13 @@ export class BookingFailure extends Error {
   ) {
     super(code);
     this.name = "BookingFailure";
+  }
+}
+
+/** A blocklist hit inside a transaction; the caller records it once the transaction has rolled back (ADM-015). */
+export class BlockedFailure extends BookingFailure {
+  constructor(public readonly match: BlockMatch) {
+    super("BLOCKED", match.role === "guest" ? "guest" : undefined);
   }
 }
 

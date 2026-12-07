@@ -1,0 +1,61 @@
+{
+  "title": "Blocklist",
+  "description": "Email addresses and domains that can't book anyone on this server. A domain also blocks its subdomains. Bookers see only that their address can't be used.",
+  "search": "Search the blocklist",
+  "searchPlaceholder": "Search addresses, domains and reasons",
+  "add": "Add",
+  "tableLabel": "Blocked addresses and domains",
+  "columns": {
+    "value": "Address or domain",
+    "kind": "Kind",
+    "reason": "Reason",
+    "addedBy": "Added by",
+    "addedOn": "Added on",
+    "actions": "Actions"
+  },
+  "kind": { "email": "Email", "domain": "Domain" },
+  "removedAccount": "Deleted account",
+  "empty": "Nothing is blocked. Add an email address or a domain to stop it from booking.",
+  "noMatches": "No entry matches this search.",
+  "showing": "Showing {shown} of {total}. Search to narrow the list.",
+  "remove": {
+    "label": "Remove {value}",
+    "title": "Remove {value} from the blocklist?",
+    "body": "It can book again right away. The audit log keeps a record of the removal.",
+    "cancel": "Cancel",
+    "confirm": "Remove"
+  },
+  "sheet": {
+    "title": "Add to the blocklist",
+    "save": "Save",
+    "intro": "Blocked people can't book, reschedule into a new address or be added as guests, by anyone, hosts included.",
+    "kind": "Block",
+    "kindDomain": "Domains",
+    "kindEmail": "Email addresses",
+    "domains": "Domains to block",
+    "emails": "Email addresses to block",
+    "domainsHint": "One per line, or paste a list. example.com also blocks mail.example.com.",
+    "emailsHint": "One per line, or paste a list. Matched exactly, ignoring case: ada+news@example.com is a separate address. To block every address of a domain, add the domain.",
+    "domainsPlaceholder": "example.com",
+    "emailsPlaceholder": "name@example.com",
+    "reason": "Reason (optional)",
+    "reasonHint": "Only administrators see it."
+  },
+  "securityPage": {
+    "title": "Security",
+    "tabs": { "audit": "Audit log", "blocklist": "Blocklist" },
+    "auditPlaceholder": "The audit log is not available yet."
+  },
+  "server": {
+    "forbidden": "Only admins can manage the blocklist.",
+    "empty": "Enter at least one email address or domain.",
+    "tooMany": "Add at most 100 entries at a time.",
+    "duplicate": "Already on the blocklist: {values}",
+    "invalidEmail": "Not a valid email address: {values}",
+    "invalidDomain": "Not a valid domain: {values}",
+    "added": "Added to the blocklist.",
+    "removed": "Removed from the blocklist.",
+    "alreadyRemoved": "This entry was already removed.",
+    "invalidRequest": "Invalid request."
+  }
+}
