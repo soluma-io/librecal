@@ -1,8 +1,10 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
-import { connectedCalendar, credential, delegationCredential, destinationCalendar, user } from "@/db/schema";
+import { account, connectedCalendar, credential, delegationCredential, destinationCalendar, ssoProvider, user } from "@/db/schema";
 import { ensureDestination, reconcileCalendars } from "@/features/calendars/server/connections";
 import { DELEGATED_PAYLOAD, type IntegrationDeps, withCredential } from "@/features/calendars/server/credentials";
+import { splitDomains } from "@/features/sso/server/lookup";
+import { domainCovers } from "@/lib/auth/saml";
 import { IntegrationError } from "@/lib/integrations/errors";
 import { newId } from "@/lib/ids";
 import { logger } from "@/lib/logger";
@@ -25,10 +27,50 @@ export const emailDomain = (email: string): string | null => {
 
 const domainOfEmail = sql`lower(split_part(${user.email}, '@', 2))`;
 
-/** Everyone whose address is in the domain, for the fan-out job. */
+/** Everyone whose address is in the domain, for the fan-out job (each is checked by `addressProven`). */
 export async function peopleInDomain(db: Database, domain: string): Promise<string[]> {
   const rows = await db.select({ id: user.id }).from(user).where(sql`${domainOfEmail} = ${domain}`).orderBy(asc(user.id));
   return rows.map((r) => r.id);
+}
+
+/**
+ * Sign-in methods whose address Meetpad may take as proven: a password (signing up needs Meetpad's
+ * own verification link), Google (it confirms an address before marking it verified) and a SAML
+ * provider of the person's domain (ADR-0020). Microsoft and the OpenID Connect provider are not
+ * enough on their own: either may vouch for an address its own tenant or organisation set.
+ */
+const PROVEN_BY = new Set(["credential", "google"]);
+
+export type ProofInput = { emailVerified: boolean; disabled: boolean; providers: string[]; samlProvidersForDomain: string[] };
+
+/**
+ * Whether a person's address is proven well enough to connect their organization's calendar for
+ * it (INT-020): a delegation reads and writes whichever mailbox the address names, so a claimed
+ * address is not enough. Verified and active, and either signed in only by Meetpad's own email
+ * links (no sign-in account rows), or with at least one method in `PROVEN_BY` or a SAML provider
+ * of the domain.
+ */
+export function addressProven({ emailVerified, disabled, providers, samlProvidersForDomain }: ProofInput): boolean {
+  if (!emailVerified || disabled) return false;
+  if (providers.length === 0) return true;
+  return providers.some((p) => PROVEN_BY.has(p) || samlProvidersForDomain.includes(p));
+}
+
+
+type Person = { id: string; email: string; emailVerified: boolean; disabledAt: Date | null };
+const personColumns = { id: user.id, email: user.email, emailVerified: user.emailVerified, disabledAt: user.disabledAt };
+
+async function personProven(db: Database | Tx, person: Person, domain: string): Promise<boolean> {
+  const [accounts, saml] = await Promise.all([
+    db.select({ providerId: account.providerId }).from(account).where(eq(account.userId, person.id)),
+    db.select({ providerId: ssoProvider.providerId, domain: ssoProvider.domain }).from(ssoProvider),
+  ]);
+  return addressProven({
+    emailVerified: person.emailVerified,
+    disabled: person.disabledAt !== null,
+    providers: accounts.map((a) => a.providerId),
+    samlProvidersForDomain: saml.filter((p) => splitDomains(p.domain).some((claimed) => domainCovers(claimed, domain))).map((p) => p.providerId),
+  });
 }
 
 export type ProvisionResult = { connected: string[]; keptOwn: string[]; failed: string[]; removed: number };
@@ -105,11 +147,13 @@ async function connect(deps: IntegrationDeps, userId: string, credentialId: stri
 
 export async function provisionPerson(deps: IntegrationDeps, userId: string): Promise<ProvisionResult> {
   const result: ProvisionResult = { connected: [], keptOwn: [], failed: [], removed: 0 };
-  const [person] = await deps.db.select({ id: user.id, email: user.email }).from(user).where(eq(user.id, userId));
+  const [person] = await deps.db.select(personColumns).from(user).where(eq(user.id, userId));
   if (!person) return result;
   const email = person.email.trim().toLowerCase();
   const domain = emailDomain(email);
-  const delegations = domain ? await deps.db.select().from(delegationCredential).where(eq(delegationCredential.domain, domain)) : [];
+  // An address that isn't proven gets no delegated calendar, and loses any it had.
+  const proven = domain ? await personProven(deps.db, person, domain) : false;
+  const delegations = domain && proven ? await deps.db.select().from(delegationCredential).where(eq(delegationCredential.domain, domain)) : [];
   result.removed = await removeStale(deps.db, userId, email, new Set(delegations.map((d) => d.id)));
   let retry: unknown = null;
   // A turned-off delegation keeps its people's settings and is not used (their credentials are invalid).
@@ -137,12 +181,13 @@ export async function provisionPerson(deps: IntegrationDeps, userId: string): Pr
  * sign-up and email change hooks call it before queueing a job.
  */
 export async function needsProvisioning(db: Database, userId: string): Promise<boolean> {
-  const [person] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
+  const [person] = await db.select(personColumns).from(user).where(eq(user.id, userId));
   if (!person) return false;
   const email = person.email.trim().toLowerCase();
   const domain = emailDomain(email);
+  const proven = domain ? await personProven(db, person, domain) : false;
   const [delegations, mine] = await Promise.all([
-    domain
+    domain && proven
       ? db.select({ id: delegationCredential.id, provider: delegationCredential.provider, enabled: delegationCredential.enabled }).from(delegationCredential).where(eq(delegationCredential.domain, domain))
       : Promise.resolve([]),
     db.select({ provider: credential.provider, label: credential.label, delegationId: credential.delegationCredentialId }).from(credential).where(eq(credential.userId, userId)),

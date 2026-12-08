@@ -369,14 +369,17 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn, onUserChanged }: 
       session: {
         create: {
           // Disabled accounts can't obtain a session through any sign-in method.
-          before: async (session) => {
+          before: async (session, context) => {
             const [row] = await db
-              .select({ disabledAt: schema.user.disabledAt })
+              .select({ disabledAt: schema.user.disabledAt, email: schema.user.email })
               .from(schema.user)
               .where(eq(schema.user.id, session.userId));
             if (row?.disabledAt) {
               throw new APIError("FORBIDDEN", { message: "This account has been disabled.", code: "ACCOUNT_DISABLED" });
             }
+            // SAML (ADR-0020): every sign-in, not only the first, must be inside the provider's
+            // domains, so taking a domain away from a provider takes its sign-ins away at once.
+            if (row && isSamlSignIn(context)) await assertSamlDomain(db, row.email, samlAcsProviderId(context));
           },
         },
         // ADM-010: signing out (sign-ins are recorded by the audit plugin below).

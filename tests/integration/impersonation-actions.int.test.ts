@@ -1,6 +1,7 @@
 import { eq, isNotNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { auditEvent, session, user } from "@/db/schema";
+import { setUserDisabled, setUserRole } from "@/features/admin-users/server/service";
 import { authRequest, clearAuditLog, resetDatabase, testAuth, testDatabase } from "./helpers";
 
 /**
@@ -68,6 +69,10 @@ async function impersonating(consent: "read" | "write", write: boolean) {
 function asServerAction(cookie: string, path = "/settings?tab=profile") {
   request.headers = new Headers({ cookie, "next-action": "7f00aa", "x-meetpad-path": path, "user-agent": "vitest" });
 }
+/** A form posted before JavaScript loaded: Next.js runs the action from the form body, no `next-action`. */
+function asFormPost(cookie: string, path = "/settings?tab=profile") {
+  request.headers = new Headers({ cookie, "content-type": "multipart/form-data; boundary=----meetpad", "x-meetpad-path": path });
+}
 function asPage(cookie: string) {
   request.headers = new Headers({ cookie, "x-meetpad-path": "/settings" });
 }
@@ -114,6 +119,18 @@ describe("Server Actions while an admin views as a member (ADM-016)", () => {
     expect((await db.select().from(user).where(eq(user.id, member.id)))[0].impersonationConsent).toBe("write");
   });
 
+  it("a form posted without JavaScript is judged like any Server Action", async () => {
+    const { member, cookie } = await impersonating("read", false);
+    asFormPost(cookie);
+    await expect(saveSettingsAction({ name: "Changed" })).rejects.toMatchObject({ href: "/settings?tab=profile&impersonation=read-only" });
+    const confirm = new FormData();
+    confirm.set("confirm", "mo@example.com");
+    await expect(deleteAccountAction({ status: "idle" }, confirm)).rejects.toMatchObject({ href: "/settings?tab=profile&impersonation=account" });
+    await expect(saveImpersonationConsentAction("write")).rejects.toMatchObject({ href: "/settings?tab=profile&impersonation=account" });
+    expect(await nameOf(member.id)).toBe("mo");
+    expect((await db.select().from(user).where(eq(user.id, member.id)))[0].impersonationConsent).toBe("read");
+  });
+
   it("an impersonated session is never an admin, and calendar connections follow the mode", async () => {
     const { cookie } = await impersonating("read", false);
     asServerAction(cookie);
@@ -121,6 +138,23 @@ describe("Server Actions while an admin views as a member (ADM-016)", () => {
     const current = await getSession();
     if (!current) throw new Error("no session");
     expect(await impersonationRefusal(current, "/api/integrations/connect")).toBe("read_only");
+  });
+
+  it("ends at once when the admin behind it is demoted or disabled", async () => {
+    const { admin, cookie } = await impersonating("write", true);
+    const other = await person("root@example.com", "admin");
+    expect(await setUserRole(db, other.id, admin.id, "user")).toMatchObject({ allowed: true });
+    asPage(cookie);
+    expect(await getSession()).toBeNull();
+    expect(await db.select().from(session).where(isNotNull(session.impersonatedBy))).toHaveLength(0);
+
+    await db.update(user).set({ role: "admin" }).where(eq(user.id, admin.id));
+    const again = await auth.handler(authRequest("/sign-in/email", { email: "ada@example.com", password: PASSWORD }));
+    const start = authRequest("/impersonation/start", { userId: (await db.select().from(user).where(eq(user.email, "mo@example.com")))[0].id, write: false, reason: "Again" });
+    start.headers.set("cookie", cookieOf(again));
+    expect((await auth.handler(start)).status).toBe(200);
+    expect(await setUserDisabled(db, other.id, admin.id, true)).toMatchObject({ allowed: true });
+    expect(await db.select().from(session).where(isNotNull(session.impersonatedBy))).toHaveLength(0);
   });
 
   it("the session counts as ended once the member is disabled or withdraws consent elsewhere", async () => {

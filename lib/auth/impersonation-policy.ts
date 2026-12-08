@@ -123,6 +123,18 @@ export function authEndpointVerdict(path: string, write: boolean): "allow" | Ref
  */
 export type ActionAccess = "write" | "read" | "account";
 
+/**
+ * Whether a request may run a Server Action, judged the way Next.js does: one sent by the client
+ * runtime carries `next-action`; a form posted before JavaScript loads carries only a form body
+ * (the action id is a form field). Either must count, or a form posted without the header would
+ * pass as a page render. A page render (GET) has neither. Fails closed: any form body counts.
+ */
+export function isServerActionRequest(headers: Headers): boolean {
+  if (headers.has("next-action")) return true;
+  const type = headers.get("content-type")?.toLowerCase() ?? "";
+  return type.startsWith("multipart/form-data") || type.startsWith("application/x-www-form-urlencoded");
+}
+
 /** What to do with a request under `status`: page renders always pass; Server Actions are judged. */
 export function actionVerdict({ status, serverAction, access }: { status: ImpersonationStatus; serverAction: boolean; access: ActionAccess }): "allow" | "record" | Refusal {
   if (status.kind !== "active" || !serverAction || access === "read") return "allow";
