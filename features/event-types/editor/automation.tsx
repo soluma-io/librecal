@@ -1,0 +1,96 @@
+import { getTranslations } from "next-intl/server";
+import Link from "next/link";
+import { ConfigCell, ConfigTable, ConfigTableRow } from "@/components/config-list";
+import { Badge } from "@/components/ui/badge";
+import type { CoveringWebhook } from "@/features/webhooks/server/emit";
+import { SectionHeading } from "./editor-sections";
+import type { ConnectionOption } from "./state";
+
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+};
+
+/** Account, Status. */
+const APP_GRID = "grid-cols-[minmax(0,1fr)_110px]";
+/** Address host, Where it was made, Status. */
+const HOOK_GRID = "grid-cols-[minmax(0,1fr)_110px] medium:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_110px]";
+
+/**
+ * Apps: the accounts this event type's bookings use, its calendars and video meetings. They are
+ * connected once for every event type (in Calendars); there are no per-event-type app settings.
+ */
+export async function AppsSection({ connections, team }: { connections: ConnectionOption[] | null; team: boolean }) {
+  const t = await getTranslations("eventTypes.apps");
+  return (
+    <section aria-labelledby="apps-title" className="flex flex-col gap-4">
+      <SectionHeading id="apps" />
+      {team || !connections ? (
+        <p className="text-sm text-muted-foreground">{t("team")}</p>
+      ) : (
+        <ConfigTable
+          label={t("table")}
+          grid={APP_GRID}
+          columns={[{ label: t("columns.account") }, { label: t("columns.status") }]}
+          empty={connections.length ? undefined : t("empty")}
+        >
+          {connections.map((c) => (
+            <ConfigTableRow key={c.id} grid={APP_GRID} data-testid="editor-app">
+              <ConfigCell title={c.label}>
+                <span className="font-medium">{c.providerName}</span> <span className="text-muted-foreground">{c.label}</span>
+              </ConfigCell>
+              <ConfigCell>
+                <Badge variant={c.invalid ? "attention" : "chip"}>{c.invalid ? t("broken") : t("connected")}</Badge>
+              </ConfigCell>
+            </ConfigTableRow>
+          ))}
+        </ConfigTable>
+      )}
+      <Link href="/calendars" className="self-start text-sm underline underline-offset-4">
+        {t("manage")}
+      </Link>
+    </section>
+  );
+}
+
+/**
+ * Webhooks: every webhook a booking of this event type reaches, wherever it was made (for the whole
+ * organization, its team, its owner, this event type). Only an admin makes and changes them, in
+ * Settings > Integrations; the list names the host of each address, never the whole address.
+ */
+export async function WebhooksSection({ hooks, manageHref }: { hooks: CoveringWebhook[]; manageHref: string | null }) {
+  const t = await getTranslations("eventTypes.webhooks");
+  return (
+    <section aria-labelledby="webhooks-title" className="flex flex-col gap-4">
+      <SectionHeading id="webhooks" />
+      <ConfigTable
+        label={t("table")}
+        grid={HOOK_GRID}
+        columns={[{ label: t("columns.host") }, { label: t("columns.scope"), className: "max-medium:hidden" }, { label: t("columns.status") }]}
+        empty={hooks.length ? undefined : t("empty")}
+      >
+        {hooks.map((h) => (
+          <ConfigTableRow key={h.id} grid={HOOK_GRID} data-testid="editor-webhook">
+            <ConfigCell title={hostOf(h.url)} className="font-mono text-xs">
+              {hostOf(h.url)}
+            </ConfigCell>
+            <ConfigCell className="text-muted-foreground max-medium:hidden">{t(`scope.${h.scope}`)}</ConfigCell>
+            <ConfigCell>
+              <Badge variant="chip">{h.active ? t("active") : t("paused")}</Badge>
+            </ConfigCell>
+          </ConfigTableRow>
+        ))}
+      </ConfigTable>
+      {manageHref ? (
+        <Link href={manageHref} className="self-start text-sm underline underline-offset-4">
+          {t("manage")}
+        </Link>
+      ) : (
+        <p className="text-xs text-muted-foreground">{t("readOnly")}</p>
+      )}
+    </section>
+  );
+}

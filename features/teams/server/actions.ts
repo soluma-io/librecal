@@ -225,7 +225,7 @@ export async function saveTeamEventTypeAction(teamId: string, id: string, _prev:
   if (!parsed.ok) return parsed.state;
   const state = await run(() => updateTeamEventType(getDb(), sessionActor(user), teamId, id, parsed.data), "Saved.");
   invalidatePublicContext();
-  revalidatePath(`${teamPath(teamId)}/event-types/${id}`);
+  revalidatePath(`${teamPath(teamId)}/event-types/${id}`, "layout");
   return state;
 }
 
@@ -251,7 +251,7 @@ export async function saveHostsAction(teamId: string, id: string, _prev: ActionS
   if (!parsed.ok) return parsed.state;
   const state = await run(() => setHosts(getDb(), sessionActor(user), teamId, id, { ...parsed.data, now: Date.now() }), "Hosts saved.");
   invalidatePublicContext();
-  revalidatePath(`${teamPath(teamId)}/event-types/${id}`);
+  revalidatePath(`${teamPath(teamId)}/event-types/${id}`, "layout");
   return state;
 }
 
@@ -267,7 +267,7 @@ export async function saveManagedAction(teamId: string, id: string, _prev: Actio
   }, "Assignments saved.");
   if (state.status === "success") await emailTakeovers(takenOver);
   invalidatePublicContext();
-  revalidatePath(`${teamPath(teamId)}/event-types/${id}`);
+  revalidatePath(`${teamPath(teamId)}/event-types/${id}`, "layout");
   if (state.status === "success" && detached.length) {
     return { status: "success", message: `Saved. ${detached.length} member copy(ies) with upcoming bookings were kept as personal event types.`, matched };
   }

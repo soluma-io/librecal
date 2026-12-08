@@ -95,20 +95,22 @@
     "newLink": "Neuer Link"
   },
   "sections": {
-    "nav": "Bereiche",
     "basics": "Grundlagen",
     "hosts": "Gastgeber",
     "assignment": "Zuweisung",
-    "duration": "Dauer",
-    "limits": "Begrenzungen",
-    "locations": "Orte",
-    "questions": "Buchungsfragen",
-    "advanced": "Erweitert",
-    "policies": "Richtlinien",
-    "payments": "Zahlung",
-    "calendars": "Kalender",
+    "limits": "Begrenzungen & Puffer",
+    "payments": "Zahlung & Plätze",
     "workflows": "Workflows",
-    "links": "Einmal-Links"
+    "availability": "Verfügbarkeit",
+    "booking-form": "Buchungsformular",
+    "confirmation": "Bestätigung",
+    "appearance": "Darstellung",
+    "paymentsOnly": "Zahlung",
+    "recurring": "Wiederholung",
+    "reschedule": "Verschieben & Absagen",
+    "privacy": "Datenschutz & Sicherheit",
+    "apps": "Apps",
+    "webhooks": "Webhooks"
   },
   "editor": {
     "editTitle": "Terminart bearbeiten",
@@ -123,7 +125,9 @@
     "delete": "Löschen",
     "managedTitle": "Verwaltet von {team}",
     "managedFields": "Die URL und diese Einstellungen folgen dem Team: {fields}. Änderungen daran werden hier ignoriert.",
-    "managedUrl": "Die URL folgt dem Team. Änderungen daran werden hier ignoriert."
+    "managedUrl": "Die URL folgt dem Team. Änderungen daran werden hier ignoriert.",
+    "hidden": "Verborgen",
+    "newIntro": "Gib ihr einen Namen und eine Dauer. Die übrigen Einstellungen öffnen sich nach dem Speichern."
   },
   "basics": {
     "title": "Titel",
@@ -131,13 +135,15 @@
     "description": "Beschreibung",
     "descriptionHint": "Wird auf Ihrer Buchungsseite angezeigt. Unterstützt Markdown: **fett**, *kursiv*, `Code`, [Links](https://…), Listen (- oder 1.) und #-Überschriften.",
     "onMyPage": "Auf meiner Seite",
-    "hidden": "Auf meiner Buchungsseite ausblenden (weiterhin per direktem Link buchbar)"
+    "hidden": "Auf meiner Buchungsseite ausblenden (weiterhin per direktem Link buchbar)",
+    "copyUrl": "Link kopieren"
   },
   "duration": {
     "default": "Standarddauer (Minuten)",
     "alsoChoose": "Zusätzlich zur Auswahl anbieten",
     "interval": "Startzeiten alle (Minuten)",
-    "intervalHint": "Leer lassen, um die Dauer des Termins zu verwenden."
+    "intervalHint": "Leer lassen, um die Dauer des Termins zu verwenden.",
+    "multiple": "Mehrere Dauern erlauben"
   },
   "limits": {
     "bufferBefore": "Puffer davor (Minuten)",
@@ -166,7 +172,11 @@
     "perDay": "{unit} pro Tag",
     "perWeek": "{unit} pro Woche",
     "perMonth": "{unit} pro Monat",
-    "perYear": "{unit} pro Jahr"
+    "perYear": "{unit} pro Jahr",
+    "buffers": "Puffer",
+    "buffersHint": "Freie Zeit vor und nach jeder Buchung.",
+    "perBooker": "Anstehende Buchungen pro Buchendem",
+    "perBookerHint": "Leer lassen für keine Begrenzung."
   },
   "locations": {
     "intro": "Fügen Sie einen oder mehrere hinzu. Bei mehreren wählt der Teilnehmer bei der Buchung.",
@@ -184,7 +194,8 @@
     "needZoom": "Verbinden Sie Zoom, um Links automatisch zu erzeugen.",
     "add": "Ort hinzufügen",
     "choose": "Auswählen…",
-    "addButton": "Hinzufügen"
+    "addButton": "Hinzufügen",
+    "label": "Orte"
   },
   "questions": {
     "intro": "Name und E-Mail-Adresse werden immer abgefragt. Antworten lassen sich über URL-Parameter vorbelegen, die wie die Kennung heißen (z. B. <code>?company=ACME</code>).",
@@ -234,7 +245,10 @@
     "redirect": "Nach der Buchung weiterleiten an",
     "redirectHint": "Eine eigene https://-Seite statt der Bestätigungsseite.",
     "redirectForward": "Buchungsdetails an die Weiterleitungs-URL anhängen",
-    "redirectForwardHint": "uid, title, start, end, status, type, name und email als Abfrageparameter."
+    "redirectForwardHint": "uid, title, start, end, status, type, name und email als Abfrageparameter.",
+    "cutoffHint": "Leer lassen, um Änderungen bis zum Beginn zu erlauben.",
+    "rescheduleCutoff": "Kein Verschieben innerhalb von (Stunden vor Beginn)",
+    "rescheduleCutoffHint": "Leer lassen, um die Grenze darüber zu verwenden."
   },
   "payments": {
     "paidBookings": "Kostenpflichtige Buchungen",
@@ -325,5 +339,131 @@
     "priceTooLow": "Der Preis liegt unter dem kleinsten Betrag, der in dieser Währung abgerechnet werden kann",
     "priceSeats": "Bezahlte Termine können keine Plätze haben",
     "priceRecurring": "Bezahlte Termine können nicht wiederkehrend sein"
+  },
+  "sectionIntros": {
+    "basics": "Was Buchende zuerst sehen: der Name, die Adresse der Buchungsseite, die Dauer und der Ort.",
+    "hosts": "Wer diese Buchungen übernimmt.",
+    "assignment": "Wer eine Kopie dieser Terminart erhält und was daran nicht geändert werden kann.",
+    "availability": "Wann gebucht werden kann und welche Kalender Zeiten blockieren.",
+    "booking-form": "Was Buchende ausfüllen. Name und E-Mail werden immer abgefragt.",
+    "confirmation": "Was nach einer Buchung passiert.",
+    "appearance": "Wie die Buchungsseite Zeiten anzeigt.",
+    "payments": "Ein Preis, der beim Buchen zu zahlen ist, und mehrere Buchende zur selben Zeit.",
+    "recurring": "Buchende können eine Serie derselben Zeit buchen.",
+    "limits": "Die freie Zeit rund um eine Buchung, wie kurzfristig und wie weit im Voraus gebucht werden kann und wie oft.",
+    "reschedule": "Ob Buchende eine Buchung selbst ändern können und bis wann.",
+    "privacy": "Wer buchen darf, was Buchende über dich erfahren und ob du jede Buchung zuerst bestätigst.",
+    "apps": "Die Konten, die Buchungen dieser Terminart für Kalender und Videotermine nutzen.",
+    "workflows": "E-Mails und Erinnerungen zu den Buchungen dieser Terminart.",
+    "webhooks": "Adressen, die über Buchungen dieser Terminart sofort informiert werden."
+  },
+  "sectionKeywords": {
+    "basics": "titel name url link slug beschreibung dauer länge minuten orte ort video meeting kalender organisator",
+    "hosts": "mitglieder personen round robin kollektiv gewichtung priorität",
+    "assignment": "verwaltet mitglieder kopie gesperrte felder",
+    "availability": "zeitplan stunden arbeitswoche zeitzone konflikte kalender belegt",
+    "booking-form": "fragen felder gäste telefon e-mail pflicht optional versteckt",
+    "confirmation": "terminname weiterleitung danke seite nach der buchung",
+    "appearance": "layout monat woche spalte zeitzone ansicht",
+    "payments": "preis geld stripe erstattung plätze gruppe teilnehmer",
+    "recurring": "wiederholen serie wöchentlich monatlich termine",
+    "limits": "puffer davor danach vorlauf intervall startzeiten häufigkeit pro tag woche monat jahr gesamtzeit zukunft voraus zeitraum pro buchendem",
+    "reschedule": "absagen absage verschieben frist stunden ändern",
+    "privacy": "bestätigung annehmen erforderlich domains erlauben sperren organisator e-mail verbergen private einmal-links geheim",
+    "apps": "integrationen konten verbunden google microsoft zoom",
+    "workflows": "erinnerungen e-mails benachrichtigungen sms automatisierung",
+    "webhooks": "api integrationen http ereignisse"
+  },
+  "editorNav": {
+    "label": "Einstellungen der Terminart",
+    "back": "Terminarten",
+    "backTo": "Zurück zu {name}",
+    "help": "Hilfe",
+    "search": "Einstellungen suchen",
+    "noMatch": "Keine Einstellung passt.",
+    "hasErrors": "enthält Fehler",
+    "groups": {
+      "setup": "Einrichtung",
+      "booking": "Buchungserlebnis",
+      "policies": "Richtlinien",
+      "automation": "Automatisierung"
+    }
+  },
+  "editorFrame": {
+    "views": "Einstellungen oder Vorschau",
+    "settings": "Einstellungen",
+    "preview": "Vorschau"
+  },
+  "preview": {
+    "stage": {
+      "page": "Buchungsseite",
+      "form": "Buchungsformular",
+      "confirmation": "Bestätigungsseite"
+    },
+    "timesFromSave": "Zeiten vom letzten Speichern",
+    "noPage": "Die Buchungsseite erscheint, sobald du einen Benutzernamen hast (Einstellungen > Profil).",
+    "noPageManaged": "Eine verwaltete Terminart hat keine eigene Buchungsseite: Jede Kopie eines zugewiesenen Mitglieds hat eine.",
+    "linkOnly": "Nur mit einem Einmal-Link buchbar, daher zeigt die öffentliche Seite keine Zeiten.",
+    "sampleName": "Alex Beispiel",
+    "sampleEmail": "alex.beispiel@example.com",
+    "redirects": "Buchende werden statt zu dieser Seite zu {url} weitergeleitet."
+  },
+  "apps": {
+    "table": "Verbundene Konten",
+    "columns": {
+      "account": "Konto",
+      "status": "Status"
+    },
+    "connected": "Verbunden",
+    "broken": "Neu verbinden",
+    "empty": "Es sind keine Konten verbunden.",
+    "manage": "Verbundene Kalender verwalten",
+    "team": "Für ihre Buchungen werden die eigenen verbundenen Kalender und Videokonten jedes Gastgebers genutzt."
+  },
+  "webhooks": {
+    "table": "Webhooks",
+    "columns": {
+      "host": "Sendet an",
+      "scope": "Angelegt für",
+      "status": "Status"
+    },
+    "scope": {
+      "organization": "Die ganze Organisation",
+      "team": "Das Team",
+      "person": "Buchungen der Inhaberin oder des Inhabers",
+      "eventType": "Diese Terminart"
+    },
+    "active": "Aktiv",
+    "paused": "Pausiert",
+    "empty": "Kein Webhook erfasst Buchungen dieser Terminart.",
+    "manage": "Webhooks verwalten",
+    "readOnly": "Nur Admins legen Webhooks an oder ändern sie."
+  },
+  "privacy": {
+    "domains": "Wer buchen kann",
+    "domainsAny": "Alle",
+    "domainsAllow": "Nur diese E-Mail-Domains",
+    "domainsBlock": "Alle außer diesen E-Mail-Domains",
+    "domainsList": "Domains",
+    "domainsHint": "Eine pro Zeile, z. B. example.com.",
+    "organizer": "Deine Angaben",
+    "hideOrganizerEmail": "Meine E-Mail-Adresse vor Buchenden verbergen",
+    "hideOrganizerEmailHint": "Bestätigungs-E-Mails und Kalendereinladungen zeigen sie nicht.",
+    "linkOnlyHint": "Lege die Links unten an. Jeder Link bucht einmal."
+  },
+  "appearance": {
+    "layouts": "Layouts",
+    "layoutsBody": "Buchende sehen einen Monat und können zu einer Woche oder einer Spalte von Tagen wechseln. Ein Link kann mit ?layout=week oder ?layout=column eine andere Ansicht öffnen."
+  },
+  "availability": {
+    "team": "Die Zeiten kommen aus dem eigenen Zeitplan jedes Gastgebers. Wähle die Gastgeber unter <link>Gastgeber</link>.",
+    "brokenTitle": "Ein Kalender muss neu verbunden werden",
+    "brokenBody": "Konflikte können nicht geprüft werden in: {accounts}.",
+    "reconnect": "Neu verbinden",
+    "unavailable": "Nicht verfügbar",
+    "editSchedule": "Zeitplan bearbeiten"
+  },
+  "bookingForm": {
+    "guestsHint": "Wie viele weitere Personen Buchende hinzufügen dürfen."
   }
 }

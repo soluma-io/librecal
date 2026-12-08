@@ -28,6 +28,7 @@ export function HostsPanel({
   windowDays,
   roundRobin,
   action,
+  inEditor,
 }: {
   members: Member[];
   initial: HostForm[];
@@ -36,6 +37,8 @@ export function HostsPanel({
   windowDays: number;
   roundRobin: boolean;
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
+  /** A section of the event type editor: its Save, at the foot, sends this too. */
+  inEditor?: boolean;
 }) {
   const t = useTranslations("teams.hosts");
   const tp = useTranslations("teams.priorities");
@@ -64,7 +67,7 @@ export function HostsPanel({
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-medium">{t("title")}</h2>
+      <h2 className={inEditor ? "text-base font-semibold" : "font-medium"}>{t("title")}</h2>
       <p className="text-sm text-muted-foreground">
         {roundRobin ? t("introRoundRobin") : t("introCollective")}
       </p>
@@ -73,7 +76,7 @@ export function HostsPanel({
           <AlertDescription>{t("none")}</AlertDescription>
         </Alert>
       )}
-      <PayloadForm action={action} payload={{ hosts, roundRobinWindowDays: rrWindow, assignAll }} submitLabel={t("save")}>
+      <PayloadForm action={action} payload={{ hosts, roundRobinWindowDays: rrWindow, assignAll }} submitLabel={t("save")} editorExtra={inEditor}>
         {(errors) => (
           <>
             <div className="flex items-start gap-3 rounded-lg border border-border bg-card p-3">

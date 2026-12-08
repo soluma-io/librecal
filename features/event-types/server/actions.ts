@@ -74,7 +74,8 @@ export async function createEventTypeAction(_prev: ActionState, formData: FormDa
   if (calendarsFailed) return calendarsFailed;
   invalidatePublicContext();
   revalidatePath("/event-types");
-  redirect("/event-types");
+  // On into its editor: the rest of its settings are there.
+  redirect(`/event-types/${id}/basics`);
 }
 
 export async function saveEventTypeAction(id: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -85,6 +86,8 @@ export async function saveEventTypeAction(id: string, _prev: ActionState, formDa
   if (failed) return failed;
   invalidatePublicContext();
   revalidatePath("/event-types");
+  // Every section of the editor (and its sidebar) reads the saved event type.
+  revalidatePath(`/event-types/${id}`, "layout");
   return { status: "success", message: "Event type saved." };
 }
 

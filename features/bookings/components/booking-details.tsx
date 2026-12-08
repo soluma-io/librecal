@@ -18,6 +18,8 @@ type Props = {
   duration: number;
   seated: boolean;
   hideDetails?: boolean;
+  /** In the event type editor's preview the title is not the page's h1. */
+  preview?: boolean;
   /** Stacked above the calendar (column layout) instead of beside it. */
   stacked: boolean;
   form: BookingFormConfig;
@@ -33,6 +35,7 @@ type Props = {
 export function BookingDetails(props: Props) {
   const { form, prefs, duration, ready } = props;
   const t = useTranslations("booking");
+  const Title = props.preview ? "h2" : "h1";
   const meta: { key: string; icon: typeof Clock; label: string }[] = [
     { key: "length", icon: Clock, label: formatDuration(duration, prefs.locale) },
     ...(form.price ? [{ key: "price", icon: Banknote, label: formatMoney(form.price.amount, form.price.currency, prefs.locale) }] : []),
@@ -55,9 +58,9 @@ export function BookingDetails(props: Props) {
       )}
     >
       <p className="text-sm text-muted-foreground">{props.hostName}</p>
-      <h1 data-type-exception className="text-xl font-semibold">
+      <Title data-type-exception className="text-xl font-semibold">
         {props.title}
-      </h1>
+      </Title>
       {ready && form.reschedule && (
         <Alert>
           <AlertDescription>

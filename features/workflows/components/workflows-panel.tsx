@@ -30,8 +30,10 @@ function describe(w: WorkflowItem, t: SummaryT): string {
  * A workflow here sends email only: the sheet offers no other step, so nobody adds a webhook step
  * from it (webhook steps are an admin's integration, refused on the server for anyone else).
  */
-export function WorkflowsPanel({ scope, workflows, newInTopBar = false }: {
+export function WorkflowsPanel({ scope, workflows, newInTopBar = false, inEditor = false }: {
   scope: WorkflowScope;
+  /** The event type editor's Workflows section: its heading is the section's. */
+  inEditor?: boolean;
   workflows: WorkflowItem[];
   /** The page's top bar holds New workflow (the team page), so the list draws no button of its own. */
   newInTopBar?: boolean;
@@ -55,7 +57,7 @@ export function WorkflowsPanel({ scope, workflows, newInTopBar = false }: {
 
   return (
     <section aria-labelledby="workflows-title" className="flex flex-col gap-2">
-      <h2 id="workflows-title" className="text-sm font-semibold">
+      <h2 id="workflows-title" className={inEditor ? "text-base font-semibold" : "text-sm font-semibold"}>
         {t("title")}
       </h2>
       <p className="text-sm text-muted-foreground">{scope.kind === "team" ? t("introTeam") : t("introEventType")}</p>
