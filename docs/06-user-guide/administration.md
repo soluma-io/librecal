@@ -398,6 +398,13 @@ go to it when they have chosen no other calendar. It works with Google Workspace
 delegation) and Microsoft 365 (an app with application permissions). Each domain can have one
 delegation per provider.
 
+Because a delegation reaches whichever mailbox an address names, Meetpad connects only active
+accounts whose address it has proven: confirmed through Meetpad's own email link (a password
+sign-up or an email sign-in link), signed in with Google, or signed in through this domain's
+single sign-on provider. An account that only signed in with Microsoft or the OpenID Connect
+provider is connected once the person also sets a password or uses an email link. Disabling an
+account removes its delegated connection.
+
 The **Calendars** tab lists each delegation's **Domain**, **Provider**, **Client** (the service
 account or app it uses), **Status** (**On**, **Off** or **Error**), **People** (how many are
 connected through it, and how many of those fail) and **Last check**. An error is also written out

@@ -213,8 +213,13 @@ sequenceDiagram
 ### Delegation credentials (INT-020)
 
 Decision and trade-offs: [ADR-0021](../adr/0021-delegation-credentials.md). An admin adds one
-delegation per provider and email domain (Administration > Integrations > Calendars); everyone whose
-address is in the domain gets a calendar connection made for them.
+delegation per provider and email domain (Settings > Integrations > Calendars); everyone whose
+address is in the domain and proven gets a calendar connection made for them. Proven
+(`addressProven` in `features/delegation/server/provision.ts`): the account is verified and not
+disabled, and it has no sign-in account row (Meetpad's email links only), a password, Google, or a
+SAML provider covering the domain. Microsoft and OIDC alone are not enough: their tenant or
+organisation sets the address. An account that stops qualifying loses its delegated connections on
+the next provisioning.
 
 - **Table** `delegation_credential`: `provider` (`google`|`microsoft`), lower-case `domain`
   (unique per provider), `client_label` (service account email or app client ID, the only part ever

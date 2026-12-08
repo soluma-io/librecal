@@ -46,6 +46,10 @@ We will add delegation as a **second token source for the existing adapters**, c
   sealed key (so a replaced key is never served an old token) and, for Google, the person. One
   request is in flight per key; failures are not cached. The Microsoft adapter takes an optional
   `mailbox` on the credential and switches its root path to `/users/{mailbox}`.
+- **Who is connected**: only active accounts whose address Meetpad has proven (its own email
+  link, a password, Google, or the domain's SAML provider). A social or OIDC provider's
+  `email_verified` alone is not trusted, because the delegation would then open whichever mailbox
+  that provider's tenant chose to name. Accounts that stop qualifying lose their connections.
 - **Credential rows**: a delegated connection is an ordinary `credential` row with
   `delegation_credential_id` set, label = the person's address and a placeholder payload
   (`{"delegated":true}`); no token is ever stored for it. Everything that reads calendars, busy

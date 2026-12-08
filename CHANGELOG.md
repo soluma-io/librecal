@@ -34,7 +34,8 @@ become Meetpad names.
 - **Calendars connected by your organization** (INT-020,
   [ADR-0021](docs/adr/0021-delegation-credentials.md)). With Google Workspace domain-wide delegation
   or a Microsoft 365 app, an admin connects the work calendar of everyone in a domain at once
-  (**Settings > Integrations**, tab **Calendars**).
+  (**Settings > Integrations**, tab **Calendars**). Only active accounts whose address Meetpad has
+  proven are connected.
 
 ### Changed
 - **Meetpad names for the embed, webhooks and emails.** `window.Meetpad`, `data-meetpad-*`
