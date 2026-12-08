@@ -64,7 +64,7 @@ export async function decideRefundAndTell(
   if (!decision || (decision.refunded <= before.refundedAmount && !before.owed)) return decision;
   if (before.owed) await tx.update(payment).set({ refundNoticeSealed: null }).where(eq(payment.id, before.id));
   if (!payments.cipher) {
-    logger.warn("payment.refund_notice_missing", { paymentId: before.id, reason: "key_unreadable" });
+    logger.warn("payment.refund_notice_missing", { paymentId: before.id, reason: "key_unreadable", owed: before.owed });
     return decision;
   }
   await queueDecidedRefundNotice(tx, { cipher: payments.cipher, enqueue: payments.enqueue }, before.id, bookingId, decision);

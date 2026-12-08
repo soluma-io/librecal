@@ -302,7 +302,7 @@ describe("deleting an event type", () => {
     type Sent = { id?: string; to: string; template: string; props: Record<string, unknown> };
 
     /** The worker's booking job, wired as `jobs/register.ts` wires it; `around` wraps its payment steps. */
-    function bookingJob(around: Partial<NonNullable<BookingProcessDeps["payments"]>> = {}) {
+    function bookingJob(around: Partial<NonNullable<BookingProcessDeps["payments"]>> = {}, mailQueueDown = false) {
       const sent: Sent[] = [];
       const run = (bookingId: string, attempt: number, calendars = integrations) =>
         createBookingProcessHandler({
@@ -312,7 +312,10 @@ describe("deleting an event type", () => {
           authSecret: "s".repeat(32),
           integrations: calendars,
           now: () => now,
-          enqueueEmail: async (email, id) => void sent.push({ id, ...(email as Omit<Sent, "id">) }),
+          enqueueEmail: async (email, id) => {
+            if (mailQueueDown) throw new Error("queue unavailable");
+            sent.push({ id, ...(email as Omit<Sent, "id">) });
+          },
           enqueueJob: async () => undefined,
           payments: {
             decideRefund: (id) => decideRefundForJob(db, { enqueue, cipher }, id, now),
@@ -392,6 +395,30 @@ describe("deleting an event type", () => {
       const job = bookingJob();
       await expect(job.run(bookingId, 0, unreachable)).rejects.toBeInstanceOf(RetrySyncError);
       await createMaintenanceHandler({ db, now: () => new Date(now + 10 * MIN) })();
+      expect((await paymentRow(made.payment.id)).refundNoticeSealed).toBeTruthy();
+      await deleteEventType(db, "ada", consult.eventType.id, now, payments());
+      expect(emails()).toEqual([notice(made.email, { cancelledBy: "attendee", ...fullRefund })]);
+    });
+
+    it("gives the booker's email one id on a retry after the job recorded it told them", async () => {
+      const { made, bookingId } = await cancelledPaid();
+      const job = bookingJob({
+        // Something after the emails fails, so the job is retried.
+        refundTold: async (id) => {
+          await refundTold(db, id);
+          throw new Error("worker stopped");
+        },
+      });
+      await expect(job.run(bookingId, 0)).rejects.toThrow("worker stopped");
+      await job.run(bookingId, 1);
+      const ids = job.toBooker(made.email).map((e) => e.id);
+      expect(ids).toHaveLength(2);
+      expect(new Set(ids).size).toBe(1);
+    });
+
+    it("keeps the notice when the job's last attempt could not queue the booker's email", async () => {
+      const { consult, made, bookingId } = await cancelledPaid();
+      await bookingJob({}, true).run(bookingId, 5);
       expect((await paymentRow(made.payment.id)).refundNoticeSealed).toBeTruthy();
       await deleteEventType(db, "ada", consult.eventType.id, now, payments());
       expect(emails()).toEqual([notice(made.email, { cancelledBy: "attendee", ...fullRefund })]);

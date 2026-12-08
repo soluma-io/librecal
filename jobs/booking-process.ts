@@ -193,7 +193,8 @@ export function createBookingProcessHandler(deps: BookingProcessDeps) {
       const syncedBefore = payload.event === "cancelled" ? await hostCalendarSynced(deps.db, all.map((d) => d.booking.id)) : false;
       const outcome = await sync(deps, payload, all);
       const fresh = await findBookingById(deps.db, payload.bookingId); // sync may set the meeting link
-      // A paid booking deleted while the sync ran: the deletion told its booker of the refund.
+      // A paid booking deleted while the sync ran: the deletion settled its refund, and told the
+      // booker of it unless it was told already or nothing goes back.
       if (!fresh && refunding) {
         logger.warn("booking.process_missing", { jobId: job.id });
         continue;
@@ -216,8 +217,8 @@ export function createBookingProcessHandler(deps: BookingProcessDeps) {
 
       const series = payload.seriesId ? all.map((d) => d.booking) : undefined;
       const inHostCalendar = payload.event === "cancelled" ? syncedBefore : await hostCalendarSynced(deps.db, all.map((d) => d.booking.id));
-      await sendEmails(deps, payload, emailEvent(deps, payload, details, series, now(), inHostCalendar), lastAttempt, owed);
-      if (owed) await deps.payments?.refundTold(owed.paymentId);
+      const bookerTold = await sendEmails(deps, payload, emailEvent(deps, payload, details, series, now(), inHostCalendar), lastAttempt, refunding);
+      if (owed && bookerTold) await deps.payments?.refundTold(owed.paymentId);
       if (payload.event === "reassigned" && payload.previousOrganizerId) await sendHandedOver(deps, payload, details, lastAttempt);
       // Seat joins don't restart the booking's workflows or webhooks (EVT-012).
       if (!payload.seatJoined) {
@@ -245,11 +246,12 @@ async function sendHandedOver(deps: BookingProcessDeps, payload: BookingProcessP
 }
 
 /**
- * Enqueues one email per participant. Job ids are deterministic, so when an enqueue fails the
- * whole job is retried and already-queued emails are not sent twice; only the last attempt
- * gives up (logged) rather than failing the job forever.
+ * Enqueues one email per participant; true when the booker's email about a refund was queued. Job
+ * ids are deterministic, so when an enqueue fails the whole job is retried and already-queued
+ * emails are not sent twice; only the last attempt gives up (logged) rather than failing the job
+ * forever.
  */
-async function sendEmails(deps: BookingProcessDeps, payload: BookingProcessPayload, event: BookingEmailEvent, lastAttempt: boolean, owed: OwedRefund | null) {
+async function sendEmails(deps: BookingProcessDeps, payload: BookingProcessPayload, event: BookingEmailEvent, lastAttempt: boolean, refunding: boolean): Promise<boolean> {
   const emails = buildBookingEmails(event, deps.appUrl, (deps.now ?? Date.now)());
   // A booking can be reassigned or updated more than once (TEAM-002, BKG-016): each change has its own sequence.
   const scope = payload.seatAttendeeId
@@ -257,22 +259,26 @@ async function sendEmails(deps: BookingProcessDeps, payload: BookingProcessPaylo
     : payload.event === "reassigned" || payload.event === "updated"
       ? `${payload.event}:${event.details.booking.sequence}`
       : payload.event;
+  let bookerTold = false;
   for (const [i, email] of emails.entries()) {
     try {
       // The index keeps ids apart when two recipients share an address (e.g. host books themself).
-      // The booker's email about a refund this job decided shares its id with the notice a
-      // deletion landing meanwhile sends, so the booker gets one of the two.
-      const id = owed && tellsBookerOfRefund(email) ? refundDecidedJobId(owed.paymentId, owed.refunded) : stableJobId(`${payload.bookingId}:${scope}:${email.template}:${email.to}:${i}`);
+      // The booker's email about the refund is keyed by the payment and what goes back, as the
+      // notice a deletion landing meanwhile sends is, so the booker gets one of the two.
+      const refund = refunding && event.details.payment ? bookerRefund(email) : null;
+      const id = refund ? refundDecidedJobId(event.details.payment!.id, refund.refunded) : stableJobId(`${payload.bookingId}:${scope}:${email.template}:${email.to}:${i}`);
       await deps.enqueueEmail(email, id);
+      if (refund) bookerTold = true;
     } catch (error) {
       logger.error("booking.email_enqueue_failed", { bookingId: payload.bookingId, template: email.template, lastAttempt, ...errorSummary(error) });
       if (!lastAttempt) throw error;
     }
   }
+  return bookerTold;
 }
 
-/** The booker's email with the refund line (guests are never told of the payment, hosts are not the booker). */
-function tellsBookerOfRefund(email: EmailRequest): boolean {
-  const props = email.props as { audience?: string; refund?: unknown };
-  return props.audience === "attendee" && props.refund !== undefined;
+/** The refund line of the booker's email (guests are never told of the payment, hosts are not the booker). */
+function bookerRefund(email: EmailRequest): { refunded: number } | null {
+  const props = email.props as { audience?: string; refund?: { refunded: number } };
+  return props.audience === "attendee" && props.refund ? props.refund : null;
 }

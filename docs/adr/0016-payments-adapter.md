@@ -157,11 +157,11 @@ calendar sync and emails after it, so a sync that fails transiently leaves a ref
 not told while the job waits to retry; a deletion then found it decided and stayed silent, and the
 retry found the booking gone. The job now decides through `decideRefundForJob`, which, when it is
 the call that raises the refund, seals the booker's notice on the paid payment
-(`refund_notice_sealed`) in the deciding transaction. The job clears it (`refundTold`) once its
-emails are queued. `settleBeforeDelete` treats a paid payment carrying a notice as owed: it queues
-the notice and clears it. The job's email to the booker and the deletion's notice share one job id
-(`refundDecidedJobId`), so if the deletion lands between the job's emails and its clearing, the
-queue keeps one of them. A job that finds its paid booking deleted after the sync stops, as it
+(`refund_notice_sealed`) in the deciding transaction. The job clears it (`refundTold`) once the
+booker's email is queued (on a last attempt that could not queue it, the notice stays). `settleBeforeDelete` treats a paid payment carrying a notice as owed: it queues
+the notice and clears it. The job's email to the booker about a refund and the deletion's notice share one job id
+(`refundDecidedJobId`: the payment and the amount going back), so if the deletion lands between
+the job's emails and its clearing, or the job is retried after its emails, the queue keeps one. A job that finds its paid booking deleted after the sync stops, as it
 does after deciding. Maintenance counts such a notice's 30 days from the refund decision
 (`refunded_at`), not from the payment, so a booking paid long before keeps it through the retries.
 
