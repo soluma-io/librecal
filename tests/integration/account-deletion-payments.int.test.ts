@@ -249,6 +249,16 @@ describe("deleting a host while a booker is at the checkout", () => {
     expect(emails()).toEqual([refundNotice(open.email, { reason: DELETION_REASON })]);
   });
 
+  it("emails a booker who cancelled before paying, whose checkout was still open when the account went", async () => {
+    const open = await bookAndCheckout(MONDAY);
+    // The booker cancels; the close queued for it can't run while payments are off.
+    await cancelByAttendee(db, { uid: open.created.booking.uid, token: open.created.token, now });
+    await deleteAccount(db, "host1", now, { payments: { enqueue, closeCheckout: null, cipher } });
+    jobs = [];
+    expect((await webhook(fake.pay(open.payment.externalId!, now))).body).toMatchObject({ outcome: "refunded" });
+    expect(emails()).toEqual([refundNotice(open.email, { cancelledBy: "attendee" })]);
+  });
+
   it("forgets the booker's notice once no payment can come in any more", async () => {
     const open = await bookAndCheckout(MONDAY);
     await deleteAccount(db, "host1", now, { payments: { enqueue, closeCheckout: null, cipher } });

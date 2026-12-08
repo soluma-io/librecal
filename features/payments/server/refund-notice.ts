@@ -58,17 +58,16 @@ export async function buildRefundNotice(db: DbOrTx, bookingId: string, refund: R
 }
 
 /**
- * Kept on each open payment of a booking that is about to be deleted (its host's account goes):
- * if the booker still pays, the booking is gone, and this is what tells them. Runs in the
- * cancelling transaction, after the cancellation, so the notice names who cancelled and why.
+ * Kept on each open payment of a booking about to be deleted (its host's account goes): if the
+ * booker still pays, the booking is gone, and this is what tells them. The caller holds the
+ * payment rows' lock (taken before the bookings', as `confirmPaid` does) and the bookings still exist.
  */
-export async function keepRefundNotice(tx: Tx, cipher: Cipher, bookingId: string): Promise<void> {
-  const open = await tx
-    .select({ id: payment.id, amount: payment.amount, currency: payment.currency })
-    .from(payment)
-    .where(and(eq(payment.bookingId, bookingId), eq(payment.status, "pending")));
+export async function keepRefundNotices(tx: Tx, cipher: Cipher, open: readonly { id: string; bookingId: string | null }[]): Promise<void> {
   for (const p of open) {
-    const notice = await buildRefundNotice(tx, bookingId, { amount: p.amount, refunded: p.amount, currency: p.currency });
+    if (!p.bookingId) continue;
+    const [row] = await tx.select({ amount: payment.amount, currency: payment.currency }).from(payment).where(eq(payment.id, p.id));
+    if (!row) continue;
+    const notice = await buildRefundNotice(tx, p.bookingId, { amount: row.amount, refunded: row.amount, currency: row.currency });
     if (!notice) continue;
     await tx.update(payment).set({ refundNoticeSealed: cipher.encrypt(JSON.stringify(notice), p.id) }).where(eq(payment.id, p.id));
   }
@@ -92,7 +91,8 @@ export async function queueRefundNotice(
 ): Promise<void> {
   let job: ReturnType<typeof sealEmail> | null = null;
   try {
-    let email = p.bookingId ? await buildRefundNotice(tx, p.bookingId, refund) : null;
+    // In a savepoint: a failed query here must not leave the refund's transaction unusable.
+    let email = p.bookingId ? await tx.transaction((sp) => buildRefundNotice(sp, p.bookingId!, refund)) : null;
     if (!email && p.refundNoticeSealed) email = openNotice(deps.cipher, p.id, p.refundNoticeSealed);
     if (email?.template === "booking-cancelled") email = { ...email, props: { ...email.props, refund } };
     job = email ? sealEmail(deps.cipher, email) : null;

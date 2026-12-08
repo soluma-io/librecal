@@ -346,7 +346,7 @@ export const QUEUES = {
     name: "payment.refund",
     deadLetter: "payment.refund.dead",
     schema: paymentRefundPayload,
-    // A refund must not be lost: about a day of retries while the provider is unreachable.
+    // A refund must not be lost: about 13 hours of retries while the provider is unreachable.
     options: { retryLimit: 12, retryDelay: 30, retryBackoff: true, retryDelayMax: 3 * 3600, deleteAfterSeconds: 30 * 24 * 3600 },
   },
   maintenance: {

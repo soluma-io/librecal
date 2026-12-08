@@ -3,7 +3,7 @@ import type { Database, Tx } from "@/db/client";
 import { booking, eventType, membership, payment, routingForm, user, webhook, workflow } from "@/db/schema";
 import { BookingFailure, type BookingDetails, cancelBySystem, listFutureActiveBookingIds, lockHost } from "@/features/bookings/server/service";
 import { closeUnpaidCheckout, decideRefund, decideRefundIn, PAID_STATES, paymentForBooking, type TxEnqueue } from "@/features/payments/server/service";
-import { keepRefundNotice } from "@/features/payments/server/refund-notice";
+import { keepRefundNotices } from "@/features/payments/server/refund-notice";
 import type { Cipher } from "@/lib/crypto/encryption";
 import { errorSummary, logger } from "@/lib/logger";
 
@@ -34,8 +34,9 @@ export const DELETION_REASON = "The host deleted their account.";
  *    to close with: the checkout stays payable until Stripe expires it, and a payment made then is
  *    refunded when Stripe's webhook (retried for days) or the queued close reaches a configured
  *    server, because the payment row stays. Each open checkout's payment keeps the booker's
- *    refund notice (sealed), so a payment that comes in after the booking is gone is still
- *    followed by an email; one that comes in during step 3 is emailed from the booking itself.
+ *    refund notice (sealed in the final transaction, under the payment rows' lock), so a payment that
+ *    comes in after the booking is gone is still followed by an email; one that comes in before
+ *    is emailed from the booking itself.
  *    A queued close that gives up lands in `payment.expire.dead` and in the audit log.
  * Deletion waits for 1–3 (the decisions, the queue and the provider's answer), not for the refunds
  * to reach the provider.
@@ -74,11 +75,7 @@ async function cancelOne(db: Database, bookingId: string, now: number, options: 
           .where(and(eq(payment.bookingId, row.id), inArray(payment.status, [...PAID_STATES])))
           .limit(1);
         if (paid) await decideRefundIn(tx, options.payments.enqueue, row.id, now);
-        else {
-          await closeUnpaidCheckout(tx, options.payments.enqueue, row.id);
-          // The booking goes with the account: a payment that still comes in finds the booker's email here.
-          if (options.payments.cipher) await keepRefundNotice(tx, options.payments.cipher, row.id);
-        }
+        else await closeUnpaidCheckout(tx, options.payments.enqueue, row.id);
       },
     });
   } catch (error) {
@@ -197,7 +194,15 @@ export async function deleteAccount(
     // Payment rows first, then the bookings (through the cascade): the order a webhook's
     // confirmPaid takes them in, so the two can't deadlock.
     const hostBookings = tx.select({ id: booking.id }).from(booking).where(eq(booking.organizerId, userId));
-    await tx.select({ id: payment.id }).from(payment).where(inArray(payment.bookingId, hostBookings)).for("update");
+    const locked = await tx
+      .select({ id: payment.id, bookingId: payment.bookingId, status: payment.status })
+      .from(payment)
+      .where(inArray(payment.bookingId, hostBookings))
+      .for("update");
+    // Every payment not paid (a checkout still open while payments are off or Stripe is unreachable,
+    // a booking cancelled earlier whose close hasn't run, or one just closed) keeps its booker's refund notice: the booking goes now, and a payment that
+    // still comes in finds the email here. Sealed under the payment rows' lock, before the cascade.
+    if (options.payments.cipher) await keepRefundNotices(tx, options.payments.cipher, locked.filter((p) => (UNPAID_STATES as readonly string[]).includes(p.status)));
     await keepTeamResources(tx, userId);
     await tx.delete(membership).where(eq(membership.userId, userId));
     await tx.delete(user).where(eq(user.id, userId));
