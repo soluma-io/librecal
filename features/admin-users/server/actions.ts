@@ -27,7 +27,7 @@ const REFUSALS = {
   NOT_FOUND: "This account no longer exists.",
 } as const;
 
-const PAYMENTS_OFF = "This account's bookings have payments to refund or close ({count}), but payments are switched off. Turn them on in Settings > Payments, then delete the account again.";
+const PAYMENTS_OFF = "This account’s bookings have payments to refund or close ({count}), but payments are switched off. Turn them on in Settings > Payments, then delete the account again.";
 const PROVIDER_FAILED =
   "The account was not deleted: Stripe did not accept {count} refunds or checkout closes. It is disabled and its upcoming bookings are cancelled, with their attendees told. Try deleting it again in a few minutes.";
 

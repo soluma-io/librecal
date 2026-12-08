@@ -175,6 +175,14 @@ export async function seed(browser: Browser): Promise<World> {
     await sql(`INSERT INTO booking_host (booking_id, user_id, blocked_start, blocked_end, active) VALUES ($1, $2, $3, $4, $5)`, [
       bookingId, b.host, b.start, end, b.status !== "cancelled",
     ]);
+    // One consultation was paid at another amount than its price: it waits for a check (PAY-003).
+    if (b.who === "Priya Nair") {
+      await sql(
+        `INSERT INTO payment (id, booking_id, provider, external_id, external_payment_id, amount, currency, status, hold_until, paid_at, expected_amount, expected_currency)
+         VALUES ($1, $2, 'stripe', $3, $4, 4500, 'EUR', 'paid', now(), now(), 5000, 'EUR')`,
+        [id(), bookingId, `cs_test_${id().slice(0, 8)}`, `pi_test_${id().slice(0, 8)}`],
+      );
+    }
   }
 
   // A team schedule.
