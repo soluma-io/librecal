@@ -20,7 +20,7 @@ import { z } from "zod";
 import { periodLimitsSchema } from "@/features/settings/schemas";
 import { hostsSchema, managedSchema, removeMemberSchema, SCHEDULING_TYPES, type SchedulingType, teamFormSchema } from "../schemas";
 import { TeamError } from "./access";
-import { isAdmin, sessionActor, type TeamActor } from "./actor";
+import { isAdmin, sessionActor } from "./actor";
 import { audited } from "./audited";
 import { createTeamEventType, type TakenOver, deleteTeamEventType, setHosts, setManaged, setTeamEventTypeEnabled, updateTeamEventType } from "./event-types";
 import { invitationEmail } from "./invitation-email";
