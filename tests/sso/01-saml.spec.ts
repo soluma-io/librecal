@@ -52,7 +52,7 @@ async function postAgain(browser: Browser, providerId: string, form: URLSearchPa
 
 const expectRefused = async (page: Page, email: string) => {
   await expect(page).toHaveURL(/\/login\?error=/);
-  await expect(page.getByRole("alert")).toContainText(/Single sign-on didn't complete|can't sign in this email address/);
+  await expect(page.locator("[data-slot=alert]")).toContainText(/Single sign-on didn't complete|can't sign in this email address/);
   expect(await userByEmail(email)).toBeUndefined();
 };
 
@@ -138,7 +138,7 @@ test("IdP-initiated: a provider that doesn't allow it refuses Keycloak's unsolic
   await page.goto(`${lab.realmUrl}/protocol/saml/clients/${PROVIDERS.globex.idpInitiated}`);
   await signInAtKeycloak(page, "carl");
   await expect(page).toHaveURL(/\/login\?error=unsolicited_response/);
-  await expect(page.getByRole("alert")).toContainText("Start from Meetpad's sign-in page");
+  await expect(page.locator("[data-slot=alert]")).toContainText("Start from Meetpad's sign-in page");
   expect(await userByEmail("carl@globex.test")).toBeUndefined();
 });
 
@@ -173,7 +173,7 @@ test("a person Keycloak asserts outside the provider's domains is refused", asyn
   await startSamlSignIn(page, "mallory@acme.test");
   await signInAtKeycloak(page, "mallory");
   await expect(page).toHaveURL(/\/login\?error=SSO_DOMAIN_MISMATCH/);
-  await expect(page.getByRole("alert")).toContainText("can't sign in this email address");
+  await expect(page.locator("[data-slot=alert]")).toContainText("can't sign in this email address");
   expect(await userByEmail("mallory@elsewhere.test")).toBeUndefined();
 });
 

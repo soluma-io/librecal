@@ -65,7 +65,7 @@ test("the same person through SAML and OIDC stays two sign-ins: nothing is joine
   await startOidcSignIn(page);
   await signInAtKeycloak(page, "ada");
   await expect(page).toHaveURL(/\/login\?error=account_not_linked/);
-  await expect(page.getByRole("alert")).toContainText("isn't joined to this sign-in");
+  await expect(page.locator("[data-slot=alert]")).toContainText("isn't joined to this sign-in");
   expect((await accountsOf(ada.id)).map((a) => a.provider_id)).not.toContain("oidc");
 });
 
