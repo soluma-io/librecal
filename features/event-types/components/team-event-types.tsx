@@ -89,7 +89,7 @@ export function TeamEventTypeRow({
           <span className={titleClass}>{item.title}</span>
         )}
         <span className="flex min-w-0 flex-wrap gap-x-2 text-xs text-muted-foreground">
-          <span className="break-all">{teamLinkPath(item)}</span>
+          <span title={teamLinkPath(item)} className="min-w-0 truncate">{teamLinkPath(item)}</span>
           {item.isHost && <span>{t("teamYouHost")}</span>}
         </span>
       </div>
