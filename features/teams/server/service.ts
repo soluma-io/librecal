@@ -12,6 +12,7 @@ import type { TeamForm } from "../schemas";
 import { TeamError } from "./access";
 import { type TeamActor, requireTeamFor } from "./actor";
 import { hitAccountLimit } from "@/lib/auth/lockout";
+import { closeAfterDelete, type DeletionPayments, deletionPaymentsFor, NOTHING_SETTLED, settleBeforeDelete } from "@/features/payments/server/deletion";
 import { addToAssignAllEventTypes, detachCopies } from "./event-types";
 import { changedKeys, personLabel, recordTeamEvent } from "./audit";
 
@@ -99,12 +100,15 @@ export async function updateTeamLimits(
  * Admins only (TEAM-003). Refused while team event types have upcoming bookings (they'd cascade).
  * Members' managed copies are personal event types: they are detached and kept, bookings and all.
  * The team's event types are row-locked first, so a booking can't be added between check and delete.
+ * The bookings that do go with them (past, cancelled, declined) have their money settled first
+ * (`settleBeforeDelete`): refunds not decided yet, open checkouts, the bookers' refund notices.
  */
-export async function deleteTeam(db: Database, actor: TeamActor, teamId: string, now: number): Promise<void> {
+export async function deleteTeam(db: Database, actor: TeamActor, teamId: string, now: number, payments?: DeletionPayments): Promise<void> {
   await requireTeamFor(db, actor, teamId, "admin");
-  await db.transaction(async (tx) => {
+  const settled = await db.transaction(async (tx) => {
     const types = await tx.select({ id: eventType.id }).from(eventType).where(eq(eventType.teamId, teamId)).for("update");
     const ids = types.map((t) => t.id);
+    let done = NOTHING_SETTLED;
     if (ids.length) {
       const [upcoming] = await tx
         .select({ id: booking.id })
@@ -113,10 +117,13 @@ export async function deleteTeam(db: Database, actor: TeamActor, teamId: string,
         .limit(1);
       if (upcoming) throw new TeamError("FORBIDDEN", "has_upcoming_bookings");
       await detachCopies(tx, inArray(eventType.parentId, ids));
+      done = await settleBeforeDelete(tx, deletionPaymentsFor(db, payments), inArray(booking.eventTypeId, ids), now);
     }
     const [gone] = await tx.delete(team).where(eq(team.id, teamId)).returning({ name: team.name, slug: team.slug });
     if (gone) await recordTeamEvent(tx, teamAuditSource(actor), "team.deleted", { id: teamId, name: gone.name }, { slug: gone.slug });
+    return done;
   });
+  await closeAfterDelete(settled);
 }
 
 /** The teams the person is in, with whether they manage each. */

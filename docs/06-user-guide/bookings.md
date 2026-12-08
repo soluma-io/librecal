@@ -200,8 +200,25 @@ bookings as the host would, so each paid one is refunded in full, and the booker
 emails say so. A booker who is at the checkout at that moment can't pay any more: the checkout is
 closed before the account goes, and nobody is emailed about a booking that was never paid. Should
 a payment still go through, it is refunded in full and the booker is emailed that the booking was
-cancelled and the money goes back, even when that happens after the account is gone. Meetpad keeps the record of each payment after
+cancelled and the money goes back, even when that happens after the account is gone. A booking the
+booker cancelled shortly before, whose refund was not sent yet, gets it as the refund policy says,
+and the booker is emailed what goes back. Meetpad keeps the record of each payment after
 the account is gone, without the booking, so refunds and Stripe's notifications still complete.
+
+**Deleting an event type or a team with paid bookings.** An event type (or a team) can only be
+deleted when it has no upcoming bookings, so the bookings deleted with it are past, cancelled or
+declined. The same goes for a managed event type's copy taken away from a member, and for the
+copies deleted with their template. Before they go:
+- A cancelled or declined paid booking whose refund was not sent yet gets it, as its refund policy
+  says, and the booker is emailed what goes back.
+- A checkout a booker still has open is closed. Should a payment still go through, it is refunded
+  in full and the booker is emailed, even after the event type is gone.
+- A paid request whose time passed without your confirmation is declined: it is refunded in full
+  and the booker is told.
+- A past paid booking that took place keeps its payment: nothing is refunded.
+
+Removing a member from a team deletes none of their bookings: their copies of managed event types
+stay as their own event types.
 
 **Rescheduling** a paid booking (by the booker, or when you ask for a new time) keeps its payment: the new booking shows as paid and nothing is
 charged again. The cancellation emails say what is refunded.

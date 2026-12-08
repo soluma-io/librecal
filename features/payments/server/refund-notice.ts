@@ -34,22 +34,29 @@ export async function buildRefundNotice(db: DbOrTx, bookingId: string, refund: R
     .limit(1);
   if (!booker) return null;
   const b = row.booking;
+  const view = {
+    audience: "attendee" as const,
+    title: b.title,
+    start: b.startAt.getTime(),
+    end: b.endAt.getTime(),
+    timeZone: booker.timeZone,
+    locale: booker.locale,
+    hour12: prefers12Hour(booker.locale),
+    hostName: row.hostName,
+    attendeeName: booker.name,
+    attendeeEmail: booker.email,
+    bookingUid: b.uid,
+    ...(b.locationValue && { location: b.locationValue }),
+  };
+  // A declined booking is told so, as the booking job would have (PAY-004: declined means refunded in full).
+  if (b.status === "rejected") {
+    return { to: booker.email, template: "booking-rejected", props: { ...view, ...(b.rejectionReason && { reason: b.rejectionReason }), refund } };
+  }
   return {
     to: booker.email,
     template: "booking-cancelled",
     props: {
-      audience: "attendee",
-      title: b.title,
-      start: b.startAt.getTime(),
-      end: b.endAt.getTime(),
-      timeZone: booker.timeZone,
-      locale: booker.locale,
-      hour12: prefers12Hour(booker.locale),
-      hostName: row.hostName,
-      attendeeName: booker.name,
-      attendeeEmail: booker.email,
-      bookingUid: b.uid,
-      ...(b.locationValue && { location: b.locationValue }),
+      ...view,
       cancelledBy: b.cancelledBy ?? "system",
       ...(b.cancellationReason && { reason: b.cancellationReason }),
       refund,
@@ -58,9 +65,31 @@ export async function buildRefundNotice(db: DbOrTx, bookingId: string, refund: R
 }
 
 /**
- * Kept on each open payment of a booking about to be deleted (its host's account goes): if the
- * booker still pays, the booking is gone, and this is what tells them. The caller holds the
- * payment rows' lock (taken before the bookings', as `confirmPaid` does) and the bookings still exist.
+ * A refund decided while the booking is being deleted (with its host's account, its event type or
+ * its team) instead of by the booking's own job, which would have told the booker but now finds
+ * the booking gone. Queued in the deciding transaction, while the booking still exists.
+ */
+export async function queueDecidedRefundNotice(
+  tx: Tx,
+  deps: { cipher: Cipher; enqueue: TxEnqueue },
+  paymentId: string,
+  bookingId: string,
+  refund: Refund,
+): Promise<void> {
+  const email = await buildRefundNotice(tx, bookingId, refund);
+  if (!email) {
+    logger.warn("payment.refund_notice_missing", { paymentId });
+    return;
+  }
+  await deps.enqueue(tx, "emailSend", sealEmail(deps.cipher, email), { id: stableJobId(`payment-refund-decided:${paymentId}:${refund.refunded}`) });
+  logger.info("payment.refund_notice_queued", { paymentId });
+}
+
+/**
+ * Kept on each open payment of a booking about to be deleted (with its host's account, its event
+ * type or its team): if the booker still pays, the booking is gone, and this is what tells them.
+ * The caller holds the payment rows' lock (taken before the bookings', as `confirmPaid` does) and
+ * the bookings still exist.
  */
 export async function keepRefundNotices(tx: Tx, cipher: Cipher, open: readonly { id: string; bookingId: string | null }[]): Promise<void> {
   for (const p of open) {
@@ -94,7 +123,7 @@ export async function queueRefundNotice(
     // In a savepoint: a failed query here must not leave the refund's transaction unusable.
     let email = p.bookingId ? await tx.transaction((sp) => buildRefundNotice(sp, p.bookingId!, refund)) : null;
     if (!email && p.refundNoticeSealed) email = openNotice(deps.cipher, p.id, p.refundNoticeSealed);
-    if (email?.template === "booking-cancelled") email = { ...email, props: { ...email.props, refund } };
+    if (email?.template === "booking-cancelled" || email?.template === "booking-rejected") email = { ...email, props: { ...email.props, refund } } as EmailRequest;
     job = email ? sealEmail(deps.cipher, email) : null;
   } catch (error) {
     logger.error("payment.refund_notice_unreadable", { paymentId: p.id, ...errorSummary(error) });

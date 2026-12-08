@@ -6,6 +6,31 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.20.1] - 2026-12-08
+
+Deleting an event type or a team settles its paid bookings the way deleting an account does. No
+migration.
+
+### Fixed
+- **Deleting an event type no longer loses track of a booker's money** (PAY-003/004). The bookings
+  deleted with an event type are past, cancelled or declined (upcoming ones still block the
+  deletion). A cancelled booking whose checkout was still open (payments switched off, or Stripe
+  unreachable) was deleted without its booker's refund notice, so a payment made then was refunded
+  without an email; a paid booking cancelled moments before had its refund decided by a job that
+  then found the booking gone. Now, before the bookings go, every open checkout is closed (at once,
+  or by a queued retry) and keeps the booker's notice, and a refund not decided yet is decided by
+  the refund policy and emailed to the booker. A paid request whose time passed without the host
+  confirming it is declined, so it is refunded in full and the booker told. A past paid booking
+  keeps its payment.
+- **The same for every deletion that takes bookings with it**: a team event type with its members'
+  managed copies, a managed copy taken away from a member, and a team. Removing a member deletes no
+  booking (their copies stay as their own event types).
+- **Deleting an account** now also emails the booker of a paid booking they cancelled shortly
+  before whose refund was not sent yet, and declines and refunds a paid request never confirmed.
+
+### Upgrade notes
+- No migration and no new setting. Rolling back to 0.20.0 needs no schema change.
+
 ## [0.20.0] - 2026-12-08
 
 Every booker whose money goes back is told so, and payments the server gives up on show in the

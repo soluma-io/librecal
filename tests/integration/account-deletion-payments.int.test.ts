@@ -172,6 +172,10 @@ describe("deleting a host with paid upcoming bookings", () => {
     expect(await paymentRow(made.payment.id)).toMatchObject({ bookingId: null, status: "partially_refunded", refundedAmount: 2500 });
     await runRefunds();
     expect(fake.refunds.map((r) => r.amount)).toEqual([2500]);
+    // The job that would have told the booker finds the booking gone: the deletion tells them.
+    expect(emails()).toEqual([
+      expect.objectContaining({ to: made.email, template: "booking-cancelled", props: expect.objectContaining({ cancelledBy: "attendee", refund: { amount: 5000, refunded: 2500, currency: "EUR" } }) }),
+    ]);
   });
 });
 
@@ -228,7 +232,9 @@ describe("deleting a host while a booker is at the checkout", () => {
     jobs = [];
     await deleteAccount(db, "host1", now, { payments: { enqueue, closeCheckout: null, cipher } });
     expect(await db.select().from(user)).toHaveLength(0);
-    expect(jobs.filter((j) => j.key === "paymentExpire").map((j) => j.payload)).toEqual([{ paymentId: open.payment.id }]);
+    // Queued with the cancellation and again in the final transaction (closing twice is a no-op).
+    expect(jobs.filter((j) => j.key === "paymentExpire").map((j) => j.options?.id)).toEqual([expect.any(String), expect.any(String)]);
+    expect(new Set(jobs.filter((j) => j.key === "paymentExpire").map((j) => j.payload.paymentId))).toEqual(new Set([open.payment.id]));
     expect(await paymentRow(open.payment.id)).toMatchObject({ bookingId: null, status: "pending" });
     expect(emails()).toEqual([]);
 
