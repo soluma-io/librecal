@@ -13,10 +13,9 @@ and the record of what happened. Only administrators see:
   - **Access**: who can sign up, which sign-in buttons show, whether two-factor sign-in is required,
     single sign-on through SAML identity providers, and the blocklist.
   - **Branding**: the app's name, logo, colors, emails and the landing page.
+  - **Payments**: the server's Stripe account, which takes payments for paid event types (see
+    [Payments](#payments)).
   - **Audit log**: sign-ins and administrative changes, with who, when and from where.
-
-The server's Stripe account, which takes payments for paid event types, is set up under
-**Settings > Payments**, a tab only administrators see (see [Payments](#payments)).
 
 **Last updated:** 2026-12-07
 

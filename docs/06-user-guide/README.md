@@ -49,6 +49,8 @@ Start here if you're new to Meetpad: [Getting started](./getting-started.md) cov
 | **Users** | administrators | Every account, invitations |
 | **Access** | administrators | Who can sign up, sign-in options, required two-factor |
 | **Branding** | administrators | Name, logo, colors, emails, landing page |
+| **Payments** | administrators | The Stripe account for paid event types |
+| **Audit log** | administrators | Sign-ins and administrative changes |
 
 See [Administration](./administration.md) for the sections only administrators see.
 
@@ -62,7 +64,7 @@ See [Administration](./administration.md) for the sections only administrators s
 | **Teams**: the teams they manage (event types, schedules, routing forms, workflows, attributes, limits) | no | yes | every team |
 | Create and delete teams, add people, make managers | no | no | yes |
 | Set up webhooks and apps | no | no | yes |
-| Users, invitations, Access, General, Branding | no | no | yes |
+| Users, invitations, Access, General, Branding, Payments, Audit log | no | no | yes |
 
 A page or control a person can't use is not shown to them; its address opens Home or "not found".
 
@@ -94,7 +96,7 @@ A page or control a person can't use is not shown to them; its address opens Hom
 - **Embedding** - Place your booking page on your own website. See [Embedding and integrations](./embedding-and-integrations.md).
 - **Webhooks** - Notifications to other services when bookings happen, set up by administrators. See [Webhooks](./embedding-and-integrations.md#webhooks) and the [webhook reference](../03-architecture/api-and-webhooks.md#webhooks).
 - **Apps** - Services an administrator installed, such as your webmail, can read and change your bookings and event types through the REST API, never with administrator rights. **Settings > Integrations** lists them. See [Apps](./embedding-and-integrations.md#apps).
-- **Administration** - Administrators run every team under **Teams**, and the server under **Settings**: accounts and invitations under **Users**, sign-ups under **Access**, defaults and language under **General**, the look under **Branding**, and webhooks and apps under **Integrations**. See [Administration](./administration.md).
+- **Administration** - Administrators run every team under **Teams**, and the server under **Settings**: accounts and invitations under **Users**, sign-ups under **Access**, defaults and language under **General**, the look under **Branding**, webhooks and apps under **Integrations**, Stripe under **Payments**, and the record of sign-ins and changes under **Audit log**. See [Administration](./administration.md).
 - **Self-hosting** - Run Meetpad on your own infrastructure. See the [Self-hosting guide](../03-architecture/self-hosting.md).
 
 ## Need help?
