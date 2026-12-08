@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { booking, eventType, payment, user } from "@/db/schema";
-import { type DeletionPayments, deleteAccount } from "@/features/account/server/service";
+import { DELETION_REASON, type DeletionPayments, deleteAccount } from "@/features/account/server/service";
 import { queueCreatedEffects } from "@/features/bookings/server/after-create";
 import { cancelByAttendee, createBooking } from "@/features/bookings/server/service";
 import { DEFAULT_EVENT_TYPE, eventTypeFormSchema } from "@/features/event-types/schemas";
@@ -10,7 +10,9 @@ import type { PaymentConfig } from "@/features/payments/server/config";
 import { expirePayment, holdForPayment, sendRefund, startCheckout, type TxEnqueue } from "@/features/payments/server/service";
 import { handlePaymentWebhook } from "@/features/payments/server/webhook";
 import { ensureDefaultSchedule } from "@/features/schedules/server/service";
+import { createMaintenanceHandler, REFUND_NOTICE_RETENTION_MS } from "@/jobs/maintenance";
 import { createCipher } from "@/lib/crypto/encryption";
+import { emailJobPayload, openEmail } from "@/lib/jobs/queues";
 import { stripe } from "@/lib/payments/stripe";
 import { createFakeStripe, type FakeStripe } from "./fakes/stripe";
 import { resetDatabase, testDatabase } from "./helpers";
@@ -38,7 +40,7 @@ let now: number;
 const enqueue: TxEnqueue = async (_tx, key, payload, options) => void jobs.push({ key, payload: payload as Record<string, unknown>, options });
 const deps = () => ({ db, cipher, config, fetch: fake.fetch, enqueue, now: () => now, appUrl: APP });
 /** What the web process hands the deletion: the queue, and closing a checkout as `payment.expire` does. */
-const payments = (): DeletionPayments => ({ enqueue, closeCheckout: (paymentId) => expirePayment(deps(), paymentId) });
+const payments = (): DeletionPayments => ({ enqueue, closeCheckout: (paymentId) => expirePayment(deps(), paymentId), cipher });
 const webhook = (req: { body: string; headers: Headers }) => handlePaymentWebhook({ db, cipher, config, enqueue, now: () => now }, req.body, req.headers);
 
 let host: PublicHost;
@@ -66,12 +68,13 @@ beforeEach(async () => {
 let n = 0;
 /** Books like the booking page and opens the checkout. */
 async function bookAndCheckout(start: number) {
+  const email = `grace${++n}@example.com`;
   const created = await createBooking(db, {
     host,
     eventType: paid,
     start,
     durationMin: 30,
-    booker: { name: "Grace", email: `grace${++n}@example.com`, timeZone: "UTC", locale: "en" },
+    booker: { name: "Grace", email, timeZone: "UTC", locale: "en" },
     guests: [],
     now,
     onCommit: async (tx, result) => {
@@ -81,7 +84,7 @@ async function bookAndCheckout(start: number) {
   });
   await startCheckout(deps(), { bookingId: created.booking.id, token: created.token });
   const [row] = await db.select().from(payment).where(eq(payment.bookingId, created.booking.id));
-  return { created, payment: row };
+  return { created, payment: row, email };
 }
 
 /** …and the booker pays: the signed webhook confirms the booking. */
@@ -92,6 +95,15 @@ async function paidBooking(start: number) {
 }
 
 const paymentRow = async (id: string) => (await db.select().from(payment).where(eq(payment.id, id)))[0];
+
+/** The emails queued so far, opened as the worker would. */
+const emails = () => jobs.filter((j) => j.key === "emailSend").map((j) => ({ id: j.options?.id, ...openEmail(cipher, emailJobPayload.parse(j.payload)) }));
+const refundNotice = (to: string, extra: Record<string, unknown> = {}) =>
+  expect.objectContaining({
+    to,
+    template: "booking-cancelled",
+    props: expect.objectContaining({ audience: "attendee", title: "Consultation between Ada and Grace", cancelledBy: "system", refund: { amount: 5000, refunded: 5000, currency: "EUR" }, ...extra }),
+  });
 
 /** Runs the queued `payment.refund` jobs, as the worker would. */
 async function runRefunds() {
@@ -179,7 +191,9 @@ describe("deleting a host while a booker is at the checkout", () => {
     expect((await webhook(fake.pay(open.payment.externalId!, now))).body).toMatchObject({ received: true });
     await runRefunds();
     expect(fake.refunds).toEqual([{ payment_intent: `pi_${open.payment.externalId}`, amount: 5000, idempotencyKey: `refund:${open.payment.id}:5000` }]);
-    expect(await paymentRow(open.payment.id)).toMatchObject({ status: "refunded", refundedAmount: 5000 });
+    expect(await paymentRow(open.payment.id)).toMatchObject({ status: "refunded", refundedAmount: 5000, refundNoticeSealed: null });
+    // The account is gone, yet the booker still hears that the money goes back.
+    expect(emails()).toEqual([refundNotice(open.email, { reason: DELETION_REASON, hostName: "Ada" })]);
   });
 
   it("refunds a payment that went through just before, whose webhook had not arrived", async () => {
@@ -191,6 +205,8 @@ describe("deleting a host while a booker is at the checkout", () => {
     await runRefunds();
     expect(fake.refunds.map((r) => r.amount)).toEqual([5000]);
     expect(await paymentRow(open.payment.id)).toMatchObject({ bookingId: null, status: "refunded", refundedAmount: 5000 });
+    // Refunded during the deletion's own close of the checkout: the booker is emailed once.
+    expect(emails()).toEqual([refundNotice(open.email, { reason: DELETION_REASON })]);
   });
 
   it("still deletes when Stripe can't be reached, leaving the queued close to finish the job", async () => {
@@ -210,10 +226,46 @@ describe("deleting a host while a booker is at the checkout", () => {
   it("deletes with payments switched off, leaving the checkout's close queued and its payment on record", async () => {
     const open = await bookAndCheckout(MONDAY);
     jobs = [];
-    await deleteAccount(db, "host1", now, { payments: { enqueue, closeCheckout: null } });
+    await deleteAccount(db, "host1", now, { payments: { enqueue, closeCheckout: null, cipher } });
     expect(await db.select().from(user)).toHaveLength(0);
     expect(jobs.filter((j) => j.key === "paymentExpire").map((j) => j.payload)).toEqual([{ paymentId: open.payment.id }]);
     expect(await paymentRow(open.payment.id)).toMatchObject({ bookingId: null, status: "pending" });
+    expect(emails()).toEqual([]);
+
+    // Payments come back on and the booker, still on Stripe's page, pays: refunded and told so.
+    jobs = [];
+    expect((await webhook(fake.pay(open.payment.externalId!, now))).body).toMatchObject({ outcome: "refunded" });
+    expect(emails()).toEqual([refundNotice(open.email, { reason: DELETION_REASON })]);
+    expect(jobs.map((j) => j.key).sort()).toEqual(["emailSend", "paymentRefund"]);
+  });
+
+  it("emails a booker whose payment the queued close finds after the account is gone", async () => {
+    const open = await bookAndCheckout(MONDAY);
+    await deleteAccount(db, "host1", now, { payments: { enqueue, closeCheckout: null, cipher } });
+    fake.pay(open.payment.externalId!, now); // paid at Stripe, the webhook lost
+    jobs = [];
+    await expirePayment(deps(), open.payment.id);
+    expect(await paymentRow(open.payment.id)).toMatchObject({ status: "refunded", refundedAmount: 5000 });
+    expect(emails()).toEqual([refundNotice(open.email, { reason: DELETION_REASON })]);
+  });
+
+  it("forgets the booker's notice once no payment can come in any more", async () => {
+    const open = await bookAndCheckout(MONDAY);
+    await deleteAccount(db, "host1", now, { payments: { enqueue, closeCheckout: null, cipher } });
+    const maintenance = (at: number) => createMaintenanceHandler({ db, now: () => new Date(at) })();
+    await maintenance(Date.now() + 2 * DAY);
+    expect((await paymentRow(open.payment.id)).refundNoticeSealed).toBeTruthy();
+    await maintenance(Date.now() + REFUND_NOTICE_RETENTION_MS + DAY);
+    expect((await paymentRow(open.payment.id)).refundNoticeSealed).toBeNull();
+  });
+
+  it("keeps the booker's notice sealed, not in clear", async () => {
+    const open = await bookAndCheckout(MONDAY);
+    await deleteAccount(db, "host1", now, { payments: { enqueue, closeCheckout: null, cipher } });
+    const row = await paymentRow(open.payment.id);
+    expect(row.refundNoticeSealed).toBeTruthy();
+    expect(row.refundNoticeSealed).not.toContain("@example.com");
+    expect(row.refundNoticeSealed).not.toContain("Consultation");
   });
 });
 

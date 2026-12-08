@@ -49,6 +49,8 @@ export const ACTION_LABEL_KEYS = {
   "delegation.added": "delegationAdded",
   "delegation.updated": "delegationUpdated",
   "delegation.removed": "delegationRemoved",
+  "payment.checkout_close_failed": "paymentCheckoutCloseFailed",
+  "payment.refund_failed": "paymentRefundFailed",
 } as const satisfies Record<AuditAction, string>;
 
 /** The message key of each category's "All … events" option (audit.log.categories.*). */
@@ -65,4 +67,5 @@ export const CATEGORY_LABEL_KEYS = {
   impersonation: "impersonation",
   sso: "sso",
   delegation: "delegation",
+  payment: "payment",
 } as const satisfies Record<AuditCategory, string>;

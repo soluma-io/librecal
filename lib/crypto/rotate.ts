@@ -1,6 +1,6 @@
 import { eq, isNotNull } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { booking, credential, delegationCredential, paymentSettings, privateLink, webhook } from "@/db/schema";
+import { booking, credential, delegationCredential, payment, paymentSettings, privateLink, webhook } from "@/db/schema";
 import { type Cipher, DecryptionError } from "./encryption";
 
 /**
@@ -48,6 +48,12 @@ const TARGETS: readonly Target[] = [
     name: "booking",
     load: (db) => db.select({ id: booking.id, value: booking.pendingTokenSealed }).from(booking).where(isNotNull(booking.pendingTokenSealed)),
     save: (db, id, value) => db.update(booking).set({ pendingTokenSealed: value }).where(eq(booking.id, id)),
+  },
+  {
+    // The booker's refund notice kept on an open checkout whose booking was deleted (0.20.0).
+    name: "payment_refund_notice",
+    load: (db) => db.select({ id: payment.id, value: payment.refundNoticeSealed }).from(payment).where(isNotNull(payment.refundNoticeSealed)),
+    save: (db, id, value) => db.update(payment).set({ refundNoticeSealed: value }).where(eq(payment.id, id)),
   },
   {
     name: "booking_manage_token",

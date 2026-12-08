@@ -3,6 +3,8 @@ import type { Database, Tx } from "@/db/client";
 import { booking, eventType, membership, payment, routingForm, user, webhook, workflow } from "@/db/schema";
 import { BookingFailure, type BookingDetails, cancelBySystem, listFutureActiveBookingIds, lockHost } from "@/features/bookings/server/service";
 import { closeUnpaidCheckout, decideRefund, decideRefundIn, PAID_STATES, paymentForBooking, type TxEnqueue } from "@/features/payments/server/service";
+import { keepRefundNotice } from "@/features/payments/server/refund-notice";
+import type { Cipher } from "@/lib/crypto/encryption";
 import { errorSummary, logger } from "@/lib/logger";
 
 export const DELETION_REASON = "The host deleted their account.";
@@ -31,7 +33,10 @@ export const DELETION_REASON = "The host deleted their account.";
  *    goes on and the close queued in step 1 retries. With payments switched off there is nothing
  *    to close with: the checkout stays payable until Stripe expires it, and a payment made then is
  *    refunded when Stripe's webhook (retried for days) or the queued close reaches a configured
- *    server, because the payment row stays.
+ *    server, because the payment row stays. Each open checkout's payment keeps the booker's
+ *    refund notice (sealed), so a payment that comes in after the booking is gone is still
+ *    followed by an email; one that comes in during step 3 is emailed from the booking itself.
+ *    A queued close that gives up lands in `payment.expire.dead` and in the audit log.
  * Deletion waits for 1–3 (the decisions, the queue and the provider's answer), not for the refunds
  * to reach the provider.
  */
@@ -44,6 +49,8 @@ export type DeletionPayments = {
   enqueue: TxEnqueue;
   /** Closes an open checkout now, as `payment.expire` does; null when payments are switched off. */
   closeCheckout: ((paymentId: string) => Promise<void>) | null;
+  /** Seals the refund notice kept on an open checkout's payment; null when the key can't be read. */
+  cipher?: Cipher | null;
 };
 
 export type DeleteAccountOptions = {
@@ -67,7 +74,11 @@ async function cancelOne(db: Database, bookingId: string, now: number, options: 
           .where(and(eq(payment.bookingId, row.id), inArray(payment.status, [...PAID_STATES])))
           .limit(1);
         if (paid) await decideRefundIn(tx, options.payments.enqueue, row.id, now);
-        else await closeUnpaidCheckout(tx, options.payments.enqueue, row.id);
+        else {
+          await closeUnpaidCheckout(tx, options.payments.enqueue, row.id);
+          // The booking goes with the account: a payment that still comes in finds the booker's email here.
+          if (options.payments.cipher) await keepRefundNotice(tx, options.payments.cipher, row.id);
+        }
       },
     });
   } catch (error) {

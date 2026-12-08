@@ -44,7 +44,8 @@
       "blocklist": "All blocklist events",
       "impersonation": "All impersonation events",
       "sso": "All single sign-on events",
-      "delegation": "All delegation events"
+      "delegation": "All delegation events",
+      "payment": "All payment events"
     },
     "actions": {
       "authSignIn": "Signed in",
@@ -93,7 +94,9 @@
       "ssoProviderRemoved": "Single sign-on provider removed",
       "delegationAdded": "Calendar delegation added",
       "delegationUpdated": "Calendar delegation changed",
-      "delegationRemoved": "Calendar delegation removed"
+      "delegationRemoved": "Calendar delegation removed",
+      "paymentCheckoutCloseFailed": "Checkout could not be closed",
+      "paymentRefundFailed": "Refund could not be sent"
     },
     "export": "Download CSV"
   }

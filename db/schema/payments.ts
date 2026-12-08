@@ -44,6 +44,13 @@ export const payment = pgTable(
     holdUntil: timestamp("hold_until", { withTimezone: true }).notNull(),
     paidAt: timestamp("paid_at", { withTimezone: true }),
     refundedAt: timestamp("refunded_at", { withTimezone: true }),
+    /**
+     * The booker's "your money goes back" email, sealed (AES-256-GCM, the row id as associated
+     * data), kept while a checkout is open on a booking that is about to be deleted with its host:
+     * a payment that still comes in is refunded, and this tells the booker (0.20.0). Cleared once
+     * sent, and by maintenance once no payment can arrive any more.
+     */
+    refundNoticeSealed: text("refund_notice_sealed"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()

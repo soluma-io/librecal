@@ -1,6 +1,6 @@
 import { and, isNotNull, lt } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { booking, rateLimit } from "@/db/schema";
+import { booking, payment, rateLimit } from "@/db/schema";
 import { pruneAppRequests } from "@/features/apps/server/service";
 import { pruneExpiredHolds } from "@/features/bookings/server/service";
 import { pruneBookerCodes } from "@/features/bookings/server/verify-email";
@@ -14,6 +14,12 @@ import { pruneCaptchaSolutions } from "@/lib/security/captcha";
 export const RATE_LIMIT_RETENTION_MS = 24 * 60 * 60 * 1000;
 /** Workflow steps run up to 30 days after a booking ends; after that its sealed token goes. */
 export const SEALED_TOKEN_RETENTION_MS = 31 * 24 * 60 * 60 * 1000;
+
+/**
+ * A Stripe checkout lives at most 24 hours and Stripe retries its webhook for 3 days: after that no
+ * payment can still come in, so the refund notice kept for it (the booker's address) goes.
+ */
+export const REFUND_NOTICE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Scheduled every 15 minutes: bounds the growth of auth and booking-hold bookkeeping tables. */
 export function createMaintenanceHandler(deps: { db: Database; now?: () => Date }) {
@@ -31,6 +37,10 @@ export function createMaintenanceHandler(deps: { db: Database; now?: () => Date 
       .update(booking)
       .set({ manageTokenSealed: null })
       .where(and(isNotNull(booking.manageTokenSealed), lt(booking.endAt, new Date(now.getTime() - SEALED_TOKEN_RETENTION_MS))));
+    await deps.db
+      .update(payment)
+      .set({ refundNoticeSealed: null })
+      .where(and(isNotNull(payment.refundNoticeSealed), lt(payment.createdAt, new Date(now.getTime() - REFUND_NOTICE_RETENTION_MS))));
     logger.info("maintenance.pruned");
   };
 }

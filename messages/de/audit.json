@@ -44,7 +44,8 @@
       "blocklist": "Alle Sperrlistenereignisse",
       "impersonation": "Alle Ereignisse zum Identitätswechsel",
       "sso": "Alle Single-Sign-on-Ereignisse",
-      "delegation": "Alle Delegierungsereignisse"
+      "delegation": "Alle Delegierungsereignisse",
+      "payment": "Alle Zahlungsereignisse"
     },
     "actions": {
       "authSignIn": "Angemeldet",
@@ -93,7 +94,9 @@
       "ssoProviderRemoved": "Single-Sign-on-Anbieter entfernt",
       "delegationAdded": "Kalenderdelegierung hinzugefügt",
       "delegationUpdated": "Kalenderdelegierung geändert",
-      "delegationRemoved": "Kalenderdelegierung entfernt"
+      "delegationRemoved": "Kalenderdelegierung entfernt",
+      "paymentCheckoutCloseFailed": "Checkout konnte nicht geschlossen werden",
+      "paymentRefundFailed": "Erstattung konnte nicht gesendet werden"
     },
     "export": "Als CSV herunterladen"
   }

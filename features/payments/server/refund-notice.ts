@@ -1,0 +1,109 @@
+import { and, asc, eq } from "drizzle-orm";
+import type { DbOrTx, Tx } from "@/db/client";
+import { attendee, booking, payment, user } from "@/db/schema";
+import type { Cipher } from "@/lib/crypto/encryption";
+import { prefers12Hour } from "@/lib/format";
+import { stableJobId } from "@/lib/jobs/job-id";
+import { type EmailRequest, emailContent, sealEmail } from "@/lib/jobs/queues";
+import { errorSummary, logger } from "@/lib/logger";
+import type { TxEnqueue } from "./service";
+
+/**
+ * The booker's email when a payment that came in after its booking ended goes back in full
+ * (PAY-003/004): a released hold, a booking cancelled before it was paid, or one cancelled with
+ * its host's account. It is the cancellation email with the refund line, to the booker only:
+ * they never had an invitation, so it carries no calendar cancellation, and the host and guests
+ * were never told about the payment.
+ */
+
+type Refund = { amount: number; refunded: number; currency: string };
+
+/** Builds the notice from the booking as it is now; null when the booking or its booker is gone. */
+export async function buildRefundNotice(db: DbOrTx, bookingId: string, refund: Refund): Promise<EmailRequest | null> {
+  const [row] = await db
+    .select({ booking, hostName: user.name })
+    .from(booking)
+    .innerJoin(user, eq(user.id, booking.organizerId))
+    .where(eq(booking.id, bookingId));
+  if (!row) return null;
+  const [booker] = await db
+    .select()
+    .from(attendee)
+    .where(and(eq(attendee.bookingId, bookingId), eq(attendee.isGuest, false)))
+    .orderBy(asc(attendee.createdAt))
+    .limit(1);
+  if (!booker) return null;
+  const b = row.booking;
+  return {
+    to: booker.email,
+    template: "booking-cancelled",
+    props: {
+      audience: "attendee",
+      title: b.title,
+      start: b.startAt.getTime(),
+      end: b.endAt.getTime(),
+      timeZone: booker.timeZone,
+      locale: booker.locale,
+      hour12: prefers12Hour(booker.locale),
+      hostName: row.hostName,
+      attendeeName: booker.name,
+      attendeeEmail: booker.email,
+      bookingUid: b.uid,
+      ...(b.locationValue && { location: b.locationValue }),
+      cancelledBy: b.cancelledBy ?? "system",
+      ...(b.cancellationReason && { reason: b.cancellationReason }),
+      refund,
+    },
+  };
+}
+
+/**
+ * Kept on each open payment of a booking that is about to be deleted (its host's account goes):
+ * if the booker still pays, the booking is gone, and this is what tells them. Runs in the
+ * cancelling transaction, after the cancellation, so the notice names who cancelled and why.
+ */
+export async function keepRefundNotice(tx: Tx, cipher: Cipher, bookingId: string): Promise<void> {
+  const open = await tx
+    .select({ id: payment.id, amount: payment.amount, currency: payment.currency })
+    .from(payment)
+    .where(and(eq(payment.bookingId, bookingId), eq(payment.status, "pending")));
+  for (const p of open) {
+    const notice = await buildRefundNotice(tx, bookingId, { amount: p.amount, refunded: p.amount, currency: p.currency });
+    if (!notice) continue;
+    await tx.update(payment).set({ refundNoticeSealed: cipher.encrypt(JSON.stringify(notice), p.id) }).where(eq(payment.id, p.id));
+  }
+}
+
+function openNotice(cipher: Cipher, paymentId: string, sealed: string): EmailRequest {
+  const { to, ...content } = JSON.parse(cipher.decrypt(sealed, paymentId)) as { to: string };
+  return { to, ...emailContent.parse(content) };
+}
+
+/**
+ * Queues the notice in the transaction that records the refund, so the booker is told exactly
+ * once (the job id is the payment's). Uses the booking when it still exists, else the notice kept
+ * when it was deleted. A notice that can't be built is logged; it never holds up the refund.
+ */
+export async function queueRefundNotice(
+  tx: Tx,
+  deps: { cipher: Cipher; enqueue: TxEnqueue },
+  p: { id: string; bookingId: string | null; refundNoticeSealed: string | null },
+  refund: Refund,
+): Promise<void> {
+  let job: ReturnType<typeof sealEmail> | null = null;
+  try {
+    let email = p.bookingId ? await buildRefundNotice(tx, p.bookingId, refund) : null;
+    if (!email && p.refundNoticeSealed) email = openNotice(deps.cipher, p.id, p.refundNoticeSealed);
+    if (email?.template === "booking-cancelled") email = { ...email, props: { ...email.props, refund } };
+    job = email ? sealEmail(deps.cipher, email) : null;
+  } catch (error) {
+    logger.error("payment.refund_notice_unreadable", { paymentId: p.id, ...errorSummary(error) });
+  }
+  if (p.refundNoticeSealed) await tx.update(payment).set({ refundNoticeSealed: null }).where(eq(payment.id, p.id));
+  if (!job) {
+    logger.warn("payment.refund_notice_missing", { paymentId: p.id });
+    return;
+  }
+  await deps.enqueue(tx, "emailSend", job, { id: stableJobId(`payment-refund-notice:${p.id}`) });
+  logger.info("payment.refund_notice_queued", { paymentId: p.id });
+}
