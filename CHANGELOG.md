@@ -6,7 +6,7 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
-## [0.18.0] - 2026-12-08
+## [0.19.0] - 2026-12-08
 
 One app shell: every page has the same sidebar, the same top bar and the same content width.
 No migration.
@@ -32,6 +32,31 @@ No migration.
   is listed under **Hidden**.
 - A used or expired single-use link now says when ("Used 2026-09-28").
 - A routing form's **Responses** name the event type a response was routed to, instead of its ID.
+- **Set up two-factor** in **Settings > Security** is a secondary button, like the other buttons on that page.
+## [0.18.0] - 2026-12-08
+
+Money stays right when an account is deleted or a booking would change hands. One migration,
+applied automatically on start.
+
+### Fixed
+- **Deleting an account with paid bookings** (ADM-006, PAY-004). Deleting a host (by themselves or
+  by an administrator) cancels as the host: every upcoming paid booking is refunded in full, and the
+  bookers' cancellation emails say so. A checkout a booker still has open is closed before the
+  account goes, and nobody is emailed about a booking that was never paid; a payment that still
+  completes is refunded in full. A booker's own cancellation whose refund had not been worked out yet
+  is refunded by the event type's policy. Before, open checkouts stayed payable for a booking that
+  no longer existed, and paid bookings were never refunded.
+- **Payments outlive their booking** (PAY-003). The record of a payment is kept, without the
+  booking, when the booking goes with its host's account or its event type, so refunds, the end of
+  a hold and Stripe's notifications (a late payment, a refund made in Stripe) still resolve.
+- **Reassigning a booking awaiting payment** (TEAM-011, PAY-003) is refused by the server too, in
+  the dashboard and the REST API (409, "This booking is waiting for its payment and stays with its
+  host."). Removing its organizer from a team with "reassign" releases it instead of handing it on.
+
+### Upgrade notes
+- Migration `0034_payment_outlives_booking` makes `payment.booking_id` nullable and changes its
+  foreign key from `ON DELETE CASCADE` to `ON DELETE SET NULL`. No row is changed. Rolling back to
+  0.17.0 needs no schema change: the relaxed column and foreign key accept everything 0.17.0 writes.
 
 ## [0.17.0] - 2026-12-08
 

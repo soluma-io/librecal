@@ -13,6 +13,7 @@ import { sendBookingEmails } from "@/features/bookings/server/send";
 import { invalidatePublicContext } from "@/features/bookings/server/public-context";
 import { getIntegrationDeps } from "@/features/calendars/server/runtime";
 import { syncCancelled } from "@/features/calendars/server/sync";
+import { deletionPayments } from "@/features/payments/server/runtime";
 import type { ActionState } from "@/lib/actions";
 import { requireAdminAction } from "@/lib/auth/session";
 import { errorSummary, logger } from "@/lib/logger";
@@ -75,9 +76,12 @@ export async function deleteUserAction(_prev: ActionState, formData: FormData): 
   const source = await requestAuditSource(admin);
   const prepared = await prepareUserDeletion(db, admin.id, target, new Date(), source);
   if (!prepared.allowed) return { status: "error", message: REFUSALS[prepared.reason] };
-  let cancelled;
+  let deleted;
   try {
-    cancelled = await deleteAccount(db, target, Date.now(), (bookingId) => syncCancelled(getIntegrationDeps(), bookingId));
+    deleted = await deleteAccount(db, target, Date.now(), {
+      payments: await deletionPayments(db),
+      cleanupExternal: (bookingId) => syncCancelled(getIntegrationDeps(), bookingId),
+    });
   } catch (error) {
     // The account is already disabled and signed out; deleting again retries the rest.
     logger.error("admin.user_delete_failed", { targetId: target, actorId: admin.id, ...errorSummary(error) });
@@ -89,8 +93,8 @@ export async function deleteUserAction(_prev: ActionState, formData: FormData): 
     action: "user.deleted",
     ...sourceFields(source),
     target: { type: "user", id: target, label: row.email },
-    data: { cancelledBookings: cancelled.length },
+    data: { cancelledBookings: deleted.cancelled },
   });
-  for (const details of cancelled) await sendBookingEmails({ kind: "cancelled", details, skipHost: true });
-  return done({ allowed: true }, "Account deleted.", { action: "delete", targetId: target, actorId: admin.id, cancelledBookings: cancelled.length });
+  for (const details of deleted.notify) await sendBookingEmails({ kind: "cancelled", details, skipHost: true });
+  return done({ allowed: true }, "Account deleted.", { action: "delete", targetId: target, actorId: admin.id, cancelledBookings: deleted.cancelled });
 }

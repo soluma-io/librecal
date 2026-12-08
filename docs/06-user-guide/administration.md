@@ -118,7 +118,7 @@ change them in their own Settings. Below them:
 |---|---|
 | **Disable account** | Asks first. The account can't sign in, is signed out everywhere, no app can act for it, and it can't be booked until it is enabled again. |
 | **Enable account** | Undoes **Disable account**. |
-| **Delete account** | Cancels the account's upcoming bookings (invitees are notified) and deletes the account with its schedules, event types and bookings permanently. Type the account's email to confirm. |
+| **Delete account** | Cancels the account's upcoming bookings (invitees are notified; paid ones are refunded in full, open checkouts closed) and deletes the account with its schedules, event types and bookings permanently. Type the account's email to confirm. |
 
 **Sign in as <name>** (in the page's **⋮** menu) appears only for a member who allows it in their
 settings, who isn't an administrator, isn't disabled and isn't you; see [Signing in as a

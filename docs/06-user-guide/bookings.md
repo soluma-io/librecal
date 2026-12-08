@@ -187,11 +187,19 @@ confirmation email says it was paid. The booker's page shows, for example, **€
 | You cancel | The full price |
 | You decline a request | The full price |
 | The hold ends unpaid, then the payment arrives | The full price |
+| Your account is deleted (by you or an administrator) | The full price, for every upcoming paid booking |
 
 Before a booker cancels, the cancel form tells them what they get back. The payment then shows as
 refunded, for example **€50.00 paid, refunded**, or **€50.00 paid, €25.00 refunded** when only part
 went back. A refund you make yourself in the Stripe dashboard shows here too. It
 takes a few days to reach the booker's card or account.
+
+**Deleting an account with paid bookings.** Deleting a host's account cancels their upcoming
+bookings as the host would, so each paid one is refunded in full, and the bookers' cancellation
+emails say so. A booker who is at the checkout at that moment can't pay any more: the checkout is
+closed before the account goes, and nobody is emailed about a booking that was never paid. Should
+a payment still go through, it is refunded in full. Meetpad keeps the record of each payment after
+the account is gone, without the booking, so refunds and Stripe's notifications still complete.
 
 **Rescheduling** a paid booking (by the booker, or when you ask for a new time) keeps its payment: the new booking shows as paid and nothing is
 charged again. The cancellation emails say what is refunded.

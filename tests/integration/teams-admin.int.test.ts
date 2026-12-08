@@ -57,6 +57,7 @@ async function setup() {
 }
 
 const noHooks = { onCancelled: async () => {}, onReassigned: async () => {} };
+const noPayments = { payments: { enqueue: async () => {}, closeCheckout: null } };
 const rrHosts = (ids: string[]) => ({ hosts: ids.map((userId) => ({ userId, isFixed: false, weight: 100, priority: 2 })), roundRobinWindowDays: 30 });
 
 async function bookTeam(slug: string, start: number, n = 1) {
@@ -249,7 +250,7 @@ describe("workflows and team resources are safe when people leave (NTF-007, ADM-
     await createTeamWorkflow(db, who("bob"), teamId, { ...DEFAULT_REMINDER, name: "Bob's" });
     await db.insert(routingForm).values({ id: "rf1", ownerUserId: "bob", teamId, name: "Qualify", fallback: { kind: "message", message: "Hi" } });
 
-    await deleteAccount(db, "bob", NOW);
+    await deleteAccount(db, "bob", NOW, noPayments);
     const [kept] = await db.select().from(eventType).where(eq(eventType.id, et));
     expect(kept.ownerUserId).toBe("ada");
     expect((await db.select().from(booking).where(eq(booking.id, created.booking.id)))[0].status).toBe("accepted");
@@ -260,9 +261,9 @@ describe("workflows and team resources are safe when people leave (NTF-007, ADM-
   });
 
   it("deleting an account only removes its memberships; a team left with nobody stays", async () => {
-    await deleteAccount(db, "cy", NOW);
-    await deleteAccount(db, "dee", NOW);
-    await deleteAccount(db, "bob", NOW);
+    await deleteAccount(db, "cy", NOW, noPayments);
+    await deleteAccount(db, "dee", NOW, noPayments);
+    await deleteAccount(db, "bob", NOW, noPayments);
     expect(await db.select().from(membership).where(eq(membership.teamId, teamId))).toEqual([]);
     expect(await getTeam(db, who("ada"), teamId)).toMatchObject({ name: "Acme" });
   });
