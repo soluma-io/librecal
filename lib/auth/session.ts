@@ -10,7 +10,7 @@ import { recordAudit } from "@/features/audit/server/record";
 import { endImpersonatedSession } from "@/features/impersonation/server/service";
 import { requestTime } from "@/lib/clock";
 import { getEnv } from "@/lib/env";
-import { type ActionAccess, actionVerdict, auditActorFromSession, impersonationStatus, type Refusal, refusalHref } from "./impersonation-policy";
+import { type ActionAccess, actionVerdict, auditActorFromSession, impersonationStatus, isServerActionRequest, type Refusal, refusalHref } from "./impersonation-policy";
 import { getAuth } from "./server";
 
 export type SessionData = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>["api"]["getSession"]>>>;
@@ -63,7 +63,7 @@ const recordImpersonatedChange = cache(async (sessionId: string, actionId: strin
 
 /**
  * ADM-016: what an admin signed in as a member may do with this request. Page renders always pass;
- * a Server Action (a POST carrying `next-action`) that changes something is refused while viewing
+ * a Server Action (a POST carrying `next-action`, or a form body) that changes something is refused while viewing
  * only, and recorded when changes are allowed; one that touches the account's own security is
  * refused either way. A refusal goes back to the page, marked, and the banner says why.
  */
@@ -71,11 +71,11 @@ async function enforceImpersonation(session: SessionData, access: ActionAccess):
   const status = impersonationStatus(session, requestTime());
   if (status.kind !== "active") return;
   const requestHeaders = await headers();
-  const actionId = requestHeaders.get("next-action");
-  const verdict = actionVerdict({ status, serverAction: actionId !== null, access });
+  // A form posted before JavaScript loads runs its action without `next-action`; it counts too.
+  const verdict = actionVerdict({ status, serverAction: isServerActionRequest(requestHeaders), access });
   if (verdict === "allow") return;
   const path = requestHeaders.get(REQUEST_PATH_HEADER);
-  if (verdict === "record") return recordImpersonatedChange(session.session.id, actionId ?? "", path);
+  if (verdict === "record") return recordImpersonatedChange(session.session.id, requestHeaders.get("next-action") ?? "form", path);
   redirect(refusalHref(path, verdict));
 }
 

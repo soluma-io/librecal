@@ -177,8 +177,10 @@ async function guarded(
   });
 }
 
-// Sessions are dropped whenever access changes, so the new role or status applies at once.
-const dropSessions = (tx: Tx, userId: string) => tx.delete(session).where(eq(session.userId, userId));
+// Sessions are dropped whenever access changes, so the new role or status applies at once. That
+// includes the sessions this person opened as someone else (ADM-016): an admin who is demoted or
+// disabled stops impersonating at once.
+const dropSessions = (tx: Tx, userId: string) => tx.delete(session).where(or(eq(session.userId, userId), eq(session.impersonatedBy, userId)));
 
 /** The audit source of an admin action: the action's own, else the bare admin id. */
 const sourceOf = (actorId: string, source?: AuditSource): AuditSource => source ?? { actor: { id: actorId } };

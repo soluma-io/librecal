@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   actionVerdict,
+  isServerActionRequest,
   auditActorFromSession,
   authEndpointVerdict,
   canOfferImpersonation,
@@ -190,5 +191,21 @@ describe("auditActorFromSession", () => {
   it("names the member and carries the admin behind an impersonated session", () => {
     expect(auditActorFromSession(session())).toEqual({ id: "m1", label: "Mo <mo@example.com>", impersonatorId: "a1" });
     expect(auditActorFromSession(session({ impersonatedBy: null }))).toEqual({ id: "m1", label: "Mo <mo@example.com>", impersonatorId: null });
+  });
+});
+
+describe("isServerActionRequest", () => {
+  const h = (init: Record<string, string>) => new Headers(init);
+  it("sees a Server Action sent by the client runtime (the next-action header)", () => {
+    expect(isServerActionRequest(h({ "next-action": "abc123", "content-type": "text/plain;charset=UTF-8" }))).toBe(true);
+  });
+  it("sees a form posted before JavaScript loads (no header, a form body), as Next.js runs it", () => {
+    expect(isServerActionRequest(h({ "content-type": "multipart/form-data; boundary=----x" }))).toBe(true);
+    expect(isServerActionRequest(h({ "content-type": "application/x-www-form-urlencoded" }))).toBe(true);
+    expect(isServerActionRequest(h({ "content-type": "Multipart/Form-Data; boundary=y" }))).toBe(true);
+  });
+  it("lets a page render through", () => {
+    expect(isServerActionRequest(h({ accept: "text/html" }))).toBe(false);
+    expect(isServerActionRequest(h({}))).toBe(false);
   });
 });
