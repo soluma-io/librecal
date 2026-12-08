@@ -1,4 +1,4 @@
-import { and, isNotNull, lt } from "drizzle-orm";
+import { and, isNotNull, lt, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { booking, payment, rateLimit } from "@/db/schema";
 import { pruneAppRequests } from "@/features/apps/server/service";
@@ -17,7 +17,8 @@ export const SEALED_TOKEN_RETENTION_MS = 31 * 24 * 60 * 60 * 1000;
 
 /**
  * A Stripe checkout lives at most 24 hours and Stripe retries its webhook for 3 days: after that no
- * payment can still come in, so the refund notice kept for it (the booker's address) goes.
+ * payment can still come in, so the refund notice kept for it (the booker's address) goes. A
+ * notice a booking job keeps until it has emailed counts from its refund decision.
  */
 export const REFUND_NOTICE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -40,7 +41,8 @@ export function createMaintenanceHandler(deps: { db: Database; now?: () => Date 
     await deps.db
       .update(payment)
       .set({ refundNoticeSealed: null })
-      .where(and(isNotNull(payment.refundNoticeSealed), lt(payment.createdAt, new Date(now.getTime() - REFUND_NOTICE_RETENTION_MS))));
+      // A refund decided by a booking job keeps its notice from the decision (`refunded_at`), not the payment.
+      .where(and(isNotNull(payment.refundNoticeSealed), lt(sql`coalesce(${payment.refundedAt}, ${payment.createdAt})`, new Date(now.getTime() - REFUND_NOTICE_RETENTION_MS))));
     logger.info("maintenance.pruned");
   };
 }

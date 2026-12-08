@@ -16,6 +16,7 @@ import { createTeamEventType, deleteTeamEventType, setHosts, setManaged } from "
 import { removeMember } from "@/features/teams/server/removal";
 import { deleteTeam } from "@/features/teams/server/service";
 import type { IntegrationDeps } from "@/features/calendars/server/credentials";
+import { createMaintenanceHandler, REFUND_NOTICE_RETENTION_MS } from "@/jobs/maintenance";
 import { type BookingProcessDeps, createBookingProcessHandler, RetrySyncError } from "@/jobs/booking-process";
 import { createCipher } from "@/lib/crypto/encryption";
 import { parseEnv } from "@/lib/env";
@@ -383,6 +384,17 @@ describe("deleting an event type", () => {
       expect(await paymentRow(made.payment.id)).toMatchObject({ refundNoticeSealed: null });
       await deleteEventType(db, "ada", consult.eventType.id, now, payments());
       expect(emails()).toEqual([]);
+    });
+
+    it("keeps the job's notice through maintenance when the booking was paid more than 30 days before", async () => {
+      const { consult, made, bookingId } = await cancelledPaid();
+      await db.update(payment).set({ createdAt: new Date(now - REFUND_NOTICE_RETENTION_MS - DAY) }).where(eq(payment.id, made.payment.id));
+      const job = bookingJob();
+      await expect(job.run(bookingId, 0, unreachable)).rejects.toBeInstanceOf(RetrySyncError);
+      await createMaintenanceHandler({ db, now: () => new Date(now + 10 * MIN) })();
+      expect((await paymentRow(made.payment.id)).refundNoticeSealed).toBeTruthy();
+      await deleteEventType(db, "ada", consult.eventType.id, now, payments());
+      expect(emails()).toEqual([notice(made.email, { cancelledBy: "attendee", ...fullRefund })]);
     });
 
     it("gives the job's email and the deletion's notice one id when the deletion lands while the job emails", async () => {

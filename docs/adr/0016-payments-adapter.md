@@ -162,8 +162,8 @@ emails are queued. `settleBeforeDelete` treats a paid payment carrying a notice 
 the notice and clears it. The job's email to the booker and the deletion's notice share one job id
 (`refundDecidedJobId`), so if the deletion lands between the job's emails and its clearing, the
 queue keeps one of them. A job that finds its paid booking deleted after the sync stops, as it
-does after deciding. A notice left by a job that never finished is cleared by maintenance after
-30 days like any other.
+does after deciding. Maintenance counts such a notice's 30 days from the refund decision
+(`refunded_at`), not from the payment, so a booking paid long before keeps it through the retries.
 
 **Scope cuts.** One price per event type for all durations. Paid event types can't have seats or
 be recurring. Bookings a host makes for someone (REST API, booking any time) are not charged. A
