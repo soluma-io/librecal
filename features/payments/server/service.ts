@@ -204,9 +204,9 @@ export async function confirmPaid(
       .update(payment)
       .set({ status: "paid", externalPaymentId: event.externalPaymentId, paidAt: new Date(now), checkoutUrl: null })
       .where(eq(payment.id, p.id));
-    const [b] = await tx.select().from(booking).where(eq(booking.id, p.bookingId)).for("update");
+    const b = p.bookingId ? (await tx.select().from(booking).where(eq(booking.id, p.bookingId)).for("update"))[0] : undefined;
     if (b?.status !== "awaiting_payment") {
-      // Released (or cancelled by the booker) before the money arrived: give it all back.
+      // Released, cancelled, or gone with its host's account before the money arrived: give it all back.
       await recordRefund(tx, deps.enqueue, p, p.amount, now);
       logger.info("payment.refund_late_payment", { paymentId: p.id });
       return "refunded";
@@ -250,7 +250,8 @@ export async function markUnpaid(
 /** Ends a pending payment unpaid and frees the slot its booking held. */
 async function settleUnpaid(tx: Tx, p: PaymentRow, status: "expired" | "failed", now: number) {
   await tx.update(payment).set({ status, checkoutUrl: null }).where(eq(payment.id, p.id));
-  const [b] = await tx.select().from(booking).where(eq(booking.id, p.bookingId)).for("update");
+  // A payment whose booking is gone (its host's account was deleted) has no slot left to free.
+  const [b] = p.bookingId ? await tx.select().from(booking).where(eq(booking.id, p.bookingId)).for("update") : [];
   if (b?.status === "awaiting_payment") await release(tx, b, now);
   logger.info("payment.released", { paymentId: p.id, status });
 }

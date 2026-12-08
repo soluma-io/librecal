@@ -193,7 +193,7 @@ describe("account deletion (ADM-006)", () => {
       now,
     });
 
-    const cancelled = await deleteAccount(db, "u1", now);
+    const { notify: cancelled } = await deleteAccount(db, "u1", now, { payments: { enqueue: async () => {}, closeCheckout: null } });
     expect(cancelled).toHaveLength(1);
     expect(cancelled[0].booking).toMatchObject({ status: "cancelled", cancelledBy: "system" });
     expect(cancelled[0].attendees[0].email).toBe("grace@example.com");

@@ -20,5 +20,6 @@ export async function paymentsByBooking(db: Database | Tx, bookingIds: readonly 
     .from(payment)
     .where(inArray(payment.bookingId, [...bookingIds]))
     .orderBy(payment.bookingId, desc(payment.createdAt));
-  return new Map(rows.map(({ bookingId, ...p }) => [bookingId, p]));
+  // `bookingId` is never null here: the filter asks for these bookings.
+  return new Map(rows.map(({ bookingId, ...p }) => [bookingId!, p]));
 }

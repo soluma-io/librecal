@@ -30,7 +30,8 @@ async function reset(email: string, username: string): Promise<void> {
   await db.delete(team).where(eq(team.slug, teamSlug(username)));
   await db.delete(user).where(inArray(user.id, TEAMMATES.map((t) => t.id)));
   const [previous] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
-  if (previous) await deleteAccount(db, previous.id, Date.now());
+  // Demo data takes no real payments: nothing to refund or close.
+  if (previous) await deleteAccount(db, previous.id, Date.now(), { payments: { enqueue: async () => {}, closeCheckout: null } });
 }
 
 async function main(): Promise<void> {
