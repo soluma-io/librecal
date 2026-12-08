@@ -12,7 +12,7 @@ test("a German visitor sees the manage page, the cancel form and the decide page
   await configureProfile(page, username, "Europe/Berlin");
   await createEventType(page, "Kennenlernen", { minNotice: "0" });
   await page.getByRole("link", { name: "Kennenlernen", exact: true }).click();
-  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Advanced" }).click();
+  await page.getByRole("navigation", { name: "Event type settings" }).getByRole("link", { name: "Privacy & security" }).click();
   await page.getByLabel("Requires confirmation").check();
   await page.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Event type saved.")).toBeVisible();

@@ -59,13 +59,15 @@ type Props = {
   tokens: () => { hold: string; idempotencyKey: string };
   onBack: () => void;
   onTaken: () => void;
+  /** The event type editor's preview: the form is shown, never sent. */
+  preview?: boolean;
 };
 
 /** Booking fields are 36 px tall with 8 px corners. */
 const FIELD = "h-9 rounded-lg";
 
 /** The booker's details form: identity, guests, location, questions, series length (BKG-004). */
-export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onTaken }: Props) {
+export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onTaken, preview }: Props) {
   const router = useRouter();
   const t = useTranslations("booking");
   const serverText = useServerText();
@@ -88,6 +90,7 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (preview) return;
     const data = new FormData(event.currentTarget);
     const guests = String(data.get("guests") ?? "")
       .split(/[,\s]+/)

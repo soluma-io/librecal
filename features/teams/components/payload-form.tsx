@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ComponentProps, type ReactNode, useActionState, useRef } from "react";
+import { type ComponentProps, type ReactNode, useActionState, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { type ActionState, idle } from "@/lib/actions";
+import { useReportEditorDirty } from "@/features/event-types/editor/extra-dirty";
 import { useServerText } from "@/lib/i18n/server-text-client";
 import { submitWithoutReset } from "@/lib/submit-without-reset";
 
@@ -37,6 +38,11 @@ type Props = {
   formId?: string;
   /** Drawn before the label (an outline button with its icon, rule 9). */
   icon?: ReactNode;
+  /**
+   * Part of the event type editor (a team's hosts, a managed type's assignments): it draws no button,
+   * and the editor's Save sends it too while it has changes (`data-editor-extra`, `data-dirty`).
+   */
+  editorExtra?: boolean;
 };
 
 /** A form that posts its state as the JSON `payload` field (see `parsePayload`), with feedback. */
@@ -52,24 +58,41 @@ export function PayloadForm({
   confirm,
   formId,
   icon,
+  editorExtra,
 }: Props) {
   const t = useTranslations("teams.payload");
   const st = useServerText();
   const [state, formAction, pending] = useActionState(action, idle);
   const formRef = useRef<HTMLFormElement>(null);
+  const json = JSON.stringify(payload);
+  // Changes since the last successful save (what the editor's Save sends along).
+  const [baseline, setBaseline] = useState(json);
+  const [sent, setSent] = useState(json);
+  const [seen, setSeen] = useState(state);
+  if (seen !== state) {
+    setSeen(state);
+    if (state.status === "success") setBaseline(sent);
+  }
+  const dirty = Boolean(editorExtra) && json !== baseline;
+  useReportEditorDirty(editorExtra ? dirty : null);
   const errors = Object.fromEntries(Object.entries(state.fieldErrors ?? {}).map(([key, message]) => [key, st(message)]));
   return (
     <form
       id={formId}
       ref={formRef}
       action={formAction}
-      onSubmit={submitWithoutReset(formAction)}
+      data-editor-extra={editorExtra || undefined}
+      data-dirty={dirty || undefined}
+      onSubmit={(event) => {
+        setSent(json);
+        submitWithoutReset(formAction)(event);
+      }}
       className={className ?? "flex flex-col gap-3"}
     >
-      <input type="hidden" name="payload" value={JSON.stringify(payload)} />
+      <input type="hidden" name="payload" value={json} />
       {children?.(errors)}
       <div className="flex flex-wrap items-center gap-3">
-        {formId ? null : confirm ? (
+        {formId || editorExtra ? null : confirm ? (
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button type="button" variant={variant} className={buttonClassName} disabled={pending} aria-label={submitAriaLabel}>

@@ -79,7 +79,7 @@
     "heading": "Single-use links",
     "intro": "Each link can book this event once.",
     "introOnly": "This event type can only be booked with such a link.",
-    "introHint": "Turn on “Only bookable with a single-use link” under Advanced to require one.",
+    "introHint": "Turn on “Only bookable with a single-use link” above to require one.",
     "statusActive": "Unused",
     "statusUsed": "Used",
     "statusExpired": "Expired",
@@ -95,20 +95,22 @@
     "newLink": "New link"
   },
   "sections": {
-    "nav": "Sections",
     "basics": "Basics",
     "hosts": "Hosts",
     "assignment": "Assignment",
-    "duration": "Duration",
-    "limits": "Limits",
-    "locations": "Locations",
-    "questions": "Booking questions",
-    "advanced": "Advanced",
-    "policies": "Policies",
-    "payments": "Payment",
-    "calendars": "Calendars",
+    "limits": "Limits & buffers",
+    "payments": "Payments & seats",
     "workflows": "Workflows",
-    "links": "Single-use links"
+    "availability": "Availability",
+    "booking-form": "Booking form",
+    "confirmation": "Confirmation",
+    "appearance": "Appearance",
+    "paymentsOnly": "Payments",
+    "recurring": "Recurring",
+    "reschedule": "Reschedule & cancel",
+    "privacy": "Privacy & security",
+    "apps": "Apps",
+    "webhooks": "Webhooks"
   },
   "editor": {
     "editTitle": "Edit event type",
@@ -123,7 +125,9 @@
     "delete": "Delete",
     "managedTitle": "Managed by {team}",
     "managedFields": "The URL and these settings follow the team: {fields}. Changes to them here are ignored.",
-    "managedUrl": "The URL follows the team. Changes to them here are ignored."
+    "managedUrl": "The URL follows the team; a change to it here is ignored.",
+    "hidden": "Hidden",
+    "newIntro": "Give it a name and a length. Its other settings open after you save."
   },
   "basics": {
     "title": "Title",
@@ -131,13 +135,15 @@
     "description": "Description",
     "descriptionHint": "Shown on your booking page. Supports Markdown: **bold**, *italic*, `code`, [links](https://…), lists (- or 1.) and # headings.",
     "onMyPage": "On my page",
-    "hidden": "Hide from my booking page (still bookable by direct link)"
+    "hidden": "Hide from my booking page (still bookable by direct link)",
+    "copyUrl": "Copy link"
   },
   "duration": {
     "default": "Default duration (minutes)",
     "alsoChoose": "Also let bookers choose",
     "interval": "Start times every (minutes)",
-    "intervalHint": "Leave empty to use the meeting duration."
+    "intervalHint": "Leave empty to use the meeting duration.",
+    "multiple": "Allow multiple durations"
   },
   "limits": {
     "bufferBefore": "Buffer before (minutes)",
@@ -166,7 +172,11 @@
     "perDay": "{unit} per day",
     "perWeek": "{unit} per week",
     "perMonth": "{unit} per month",
-    "perYear": "{unit} per year"
+    "perYear": "{unit} per year",
+    "buffers": "Buffers",
+    "buffersHint": "Time kept free before and after each booking.",
+    "perBooker": "Upcoming bookings per booker",
+    "perBookerHint": "Leave empty for no limit."
   },
   "locations": {
     "intro": "Add one or more. With several, the invitee chooses when booking.",
@@ -184,7 +194,8 @@
     "needZoom": "Connect Zoom to generate links automatically.",
     "add": "Add a location",
     "choose": "Choose…",
-    "addButton": "Add"
+    "addButton": "Add",
+    "label": "Locations"
   },
   "questions": {
     "intro": "Name and email are always asked. Answers can be prefilled with URL parameters named after the identifier (e.g. <code>?company=ACME</code>).",
@@ -234,7 +245,10 @@
     "redirect": "After booking, redirect to",
     "redirectHint": "An https:// page of yours instead of the confirmation page.",
     "redirectForward": "Add booking details to the redirect URL",
-    "redirectForwardHint": "uid, title, start, end, status, type, name and email as query parameters."
+    "redirectForwardHint": "uid, title, start, end, status, type, name and email as query parameters.",
+    "cutoffHint": "Leave empty to allow changes until the start.",
+    "rescheduleCutoff": "No rescheduling within (hours of the start)",
+    "rescheduleCutoffHint": "Leave empty to use the limit above."
   },
   "payments": {
     "paidBookings": "Paid bookings",
@@ -325,5 +339,131 @@
     "priceTooLow": "The price is below the smallest amount this currency can be charged",
     "priceSeats": "Paid events can't have seats",
     "priceRecurring": "Paid events can't be recurring"
+  },
+  "sectionIntros": {
+    "basics": "What bookers see first: the name, the address of its booking page, how long it lasts and where it takes place.",
+    "hosts": "Who takes these bookings.",
+    "assignment": "Who gets a copy of this event type, and what they can't change.",
+    "availability": "When it can be booked, and which calendars block times.",
+    "booking-form": "What bookers fill in before they confirm a time.",
+    "confirmation": "What happens once a time is booked.",
+    "appearance": "How the booking page shows times.",
+    "payments": "A price to pay when booking, and several bookers at one time.",
+    "recurring": "Let bookers book a series of the same time.",
+    "limits": "The time kept free around a booking, how soon and how far ahead it can be booked, and how often.",
+    "reschedule": "Whether bookers change a booking themselves, and until when.",
+    "privacy": "Who may book, what they learn about you, and whether you confirm each booking first.",
+    "apps": "The accounts this event type's bookings use for calendars and video meetings.",
+    "workflows": "Emails and reminders sent for this event type's bookings.",
+    "webhooks": "Addresses told about this event type's bookings as they happen."
+  },
+  "sectionKeywords": {
+    "basics": "title name url link slug description duration length minutes locations place video meeting calendar organizer",
+    "hosts": "members people round robin collective weight priority",
+    "assignment": "managed members copy locked fields",
+    "availability": "schedule hours working week time zone conflicts calendars busy",
+    "booking-form": "questions fields guests phone email required optional hidden",
+    "confirmation": "event name redirect thank you page after booking",
+    "appearance": "layout month week column time zone view",
+    "payments": "price money stripe refund seats group attendees",
+    "recurring": "repeat series weekly monthly occurrences",
+    "limits": "buffer before after notice interval start times frequency per day week month year total time future ahead range per booker",
+    "reschedule": "cancel cancellation reschedule cutoff hours change",
+    "privacy": "confirmation approve requires domains allow block organizer email hide private single-use links secret",
+    "apps": "integrations accounts connected google microsoft zoom",
+    "workflows": "reminders emails notifications sms automation",
+    "webhooks": "api integrations http events"
+  },
+  "editorNav": {
+    "label": "Event type settings",
+    "back": "Event types",
+    "backTo": "Back to {name}",
+    "help": "Help",
+    "search": "Search settings",
+    "noMatch": "No setting matches.",
+    "hasErrors": "has errors",
+    "groups": {
+      "setup": "Setup",
+      "booking": "Booking experience",
+      "policies": "Policies",
+      "automation": "Automation"
+    }
+  },
+  "editorFrame": {
+    "views": "Settings or preview",
+    "settings": "Settings",
+    "preview": "Preview"
+  },
+  "preview": {
+    "stage": {
+      "page": "Booking page",
+      "form": "Booking form",
+      "confirmation": "Confirmation page"
+    },
+    "timesFromSave": "Times from the last save",
+    "noPage": "The booking page appears once you have a username (Settings > Profile).",
+    "noPageManaged": "A managed event type has no booking page of its own: each assigned member's copy has one.",
+    "linkOnly": "Only bookable with a single-use link, so the public page shows no times.",
+    "sampleName": "Alex Example",
+    "sampleEmail": "alex@example.com",
+    "redirects": "Bookers go to {url} instead of this page."
+  },
+  "apps": {
+    "table": "Connected accounts",
+    "columns": {
+      "account": "Account",
+      "status": "Status"
+    },
+    "connected": "Connected",
+    "broken": "Needs reconnecting",
+    "empty": "No accounts are connected.",
+    "manage": "Manage connected calendars",
+    "team": "Each host's own connected calendars and video accounts are used for their bookings."
+  },
+  "webhooks": {
+    "table": "Webhooks",
+    "columns": {
+      "host": "Sends to",
+      "scope": "Made for",
+      "status": "Status"
+    },
+    "scope": {
+      "organization": "The whole organization",
+      "team": "The team",
+      "person": "The owner's bookings",
+      "eventType": "This event type"
+    },
+    "active": "Active",
+    "paused": "Paused",
+    "empty": "No webhook covers this event type's bookings.",
+    "manage": "Manage webhooks",
+    "readOnly": "Only an admin adds or changes webhooks."
+  },
+  "privacy": {
+    "domains": "Who can book",
+    "domainsAny": "Anyone",
+    "domainsAllow": "Only these email domains",
+    "domainsBlock": "Anyone except these email domains",
+    "domainsList": "Domains",
+    "domainsHint": "One per line, e.g. example.com.",
+    "organizer": "Your details",
+    "hideOrganizerEmail": "Hide my email address from bookers",
+    "hideOrganizerEmailHint": "Confirmation emails and calendar invites don't show it.",
+    "linkOnlyHint": "Create the links below. Each link books once."
+  },
+  "appearance": {
+    "layouts": "Layouts",
+    "layoutsBody": "Bookers see a month and can switch to a week or a column of days. A link can open another one with ?layout=week or ?layout=column."
+  },
+  "availability": {
+    "team": "Times come from the schedule of each host. Choose the hosts in <link>Hosts</link>.",
+    "brokenTitle": "A calendar needs reconnecting",
+    "brokenBody": "Conflicts cannot be checked in: {accounts}.",
+    "reconnect": "Reconnect",
+    "unavailable": "Unavailable",
+    "editSchedule": "Edit schedule"
+  },
+  "bookingForm": {
+    "guestsHint": "How many more people a booker may add."
   }
 }

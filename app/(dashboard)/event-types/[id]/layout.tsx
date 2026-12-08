@@ -1,0 +1,83 @@
+import { getTranslations } from "next-intl/server";
+import { notFound } from "next/navigation";
+import { Banner } from "@/components/banner";
+import { EditorFrame } from "@/features/event-types/editor/editor-frame";
+import { EditorHeader } from "@/features/event-types/editor/editor-header";
+import { EditorSections } from "@/features/event-types/editor/editor-sections";
+import { loadPersonalEditor } from "@/features/event-types/editor/load";
+import { editorBase, editorSectionKeys } from "@/features/event-types/editor/sections";
+import { EditorFooter, EditorStateProvider } from "@/features/event-types/editor/state";
+import { eventTypeToForm } from "@/features/event-types/form-input";
+import { deleteEventTypeAction, duplicateEventTypeAction, saveEventTypeAction } from "@/features/event-types/server/actions";
+import { durationsOf } from "@/features/event-types/server/service";
+import { eventTypeTarget } from "@/features/embed/targets";
+import { LOCKABLE_LABELS, type LockableField } from "@/features/teams/schemas";
+import { getEnv } from "@/lib/env";
+
+/**
+ * A person's event type editor (docs/04-development/ui-shell.md, kind `editor`). The form lives here,
+ * above the section pages, so what is typed stays while moving between sections; each section is
+ * its own address under it, and the sidebar is the editor's own nav (the `@nav` slot).
+ */
+export default async function EventTypeEditorLayout({ params, children }: LayoutProps<"/event-types/[id]">) {
+  const { id } = await params;
+  const editor = await loadPersonalEditor(id);
+  if (!editor) notFound();
+  const { user, et, parent } = editor;
+  const t = await getTranslations("eventTypes");
+  const env = getEnv();
+  const base = editorBase({ kind: "personal", id });
+  const embed = eventTypeTarget(user.username, { slug: et.slug, title: et.title, durations: durationsOf(et) });
+  return (
+    <EditorStateProvider
+      initial={eventTypeToForm(et)}
+      calendarSettings={editor.calendarSettings}
+      action={saveEventTypeAction.bind(null, id)}
+      config={{
+        team: false,
+        isNew: false,
+        profileUrl: editor.profileUrl,
+        hostName: editor.hostName,
+        schedules: editor.schedules,
+        calendars: editor.calendars,
+        connections: editor.connections,
+        meetingServerName: env.meetingServer?.name ?? null,
+        paymentsAvailable: editor.payments,
+        weekStart: editor.weekStart,
+        bookingTarget: user.username ? { username: user.username } : null,
+        captcha: env.CAPTCHA === "altcha",
+      }}
+    >
+      <EditorFrame
+        header={
+          <EditorHeader
+            crumbs={[{ label: et.title }]}
+            menu={{
+              title: et.title,
+              previewUrl: user.username ? `/${user.username}/${et.slug}` : null,
+              copyUrl: user.username ? `${editor.profileUrl}/${et.slug}` : null,
+              embedTarget: embed ? `eventType:${id}` : null,
+              duplicate: duplicateEventTypeAction.bind(null, id),
+              remove: deleteEventTypeAction.bind(null, id),
+            }}
+          />
+        }
+        form={
+          <>
+            {parent && (
+              <Banner tone="info" title={t("editor.managedTitle", { team: parent.teamName })}>
+                {parent.lockedFields.length
+                  ? t("editor.managedFields", { fields: parent.lockedFields.map((f) => LOCKABLE_LABELS[f as LockableField] ?? f).join(", ") })
+                  : t("editor.managedUrl")}
+              </Banner>
+            )}
+            <EditorSections base={base} sections={editorSectionKeys({ kind: "personal" })} />
+          </>
+        }
+        footer={<EditorFooter cancelHref="/event-types" />}
+      >
+        {children}
+      </EditorFrame>
+    </EditorStateProvider>
+  );
+}

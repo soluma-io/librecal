@@ -24,6 +24,10 @@ export type World = {
   team: string;
   otherTeam: string;
   teamType: string;
+  /** The team's managed event type, the manager's copy of it, and the member's own event type. */
+  managedType: string;
+  managedCopy: string;
+  memberType: string;
   form: string;
   teamSchedule: string;
   attribute: string;
@@ -158,6 +162,14 @@ export async function seed(browser: Browser): Promise<World> {
       ($1, $2, $3, 'Product demo', 'product-demo', 30, 'A walk through the product.')`,
     [managedCopy, manager.id, managed],
   );
+  // The manager is assigned to the template: their copy above is what that assignment made.
+  await sql(`INSERT INTO event_type_host (event_type_id, user_id) VALUES ($1, $2)`, [managed, manager.id]);
+  const memberType = id();
+  await sql(
+    `INSERT INTO event_type (id, owner_user_id, title, slug, duration_minutes, description) VALUES
+      ($1, $2, 'Coffee chat', 'coffee', 30, 'Half an hour to get to know each other.')`,
+    [memberType, member.id],
+  );
 
   // The manager's bookings: upcoming, one awaiting confirmation, past and cancelled.
   const now = Date.now();
@@ -218,6 +230,12 @@ export async function seed(browser: Browser): Promise<World> {
   await sql(`INSERT INTO schedule (id, user_id, name, time_zone, is_default) VALUES ($1, $2, 'Working hours', $3, true)`, [memberSchedule, member.id, TZ]);
   for (const weekday of [1, 2, 3, 4, 5]) {
     await sql(`INSERT INTO schedule_rule (id, schedule_id, weekday, start_time, end_time) VALUES ($1, $2, $3, '09:00', '17:00')`, [id(), memberSchedule, weekday]);
+  }
+  // The manager's working hours, so the editor's preview and their booking pages show times.
+  const managerSchedule = id();
+  await sql(`INSERT INTO schedule (id, user_id, name, time_zone, is_default) VALUES ($1, $2, 'Working hours', $3, true)`, [managerSchedule, manager.id, TZ]);
+  for (const weekday of [1, 2, 3, 4, 5]) {
+    await sql(`INSERT INTO schedule_rule (id, schedule_id, weekday, start_time, end_time) VALUES ($1, $2, $3, '09:00', '17:00')`, [id(), managerSchedule, weekday]);
   }
 
   // Attributes with options, and the members' values.
@@ -315,6 +333,9 @@ export async function seed(browser: Browser): Promise<World> {
     team,
     otherTeam,
     teamType,
+    managedType: managed,
+    managedCopy,
+    memberType,
     form,
     teamSchedule,
     attribute,

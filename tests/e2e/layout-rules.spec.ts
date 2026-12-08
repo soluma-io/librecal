@@ -5,10 +5,12 @@ import { closeWorldPool, seed, TZ, type World } from "./world";
 /**
  * The shell's rules (docs/04-development/ui-shell.md), held on every signed-in page of routes.ts,
  * at 1440 and 390 px:
- *  - one nav column: the app's nav, or inside Settings the Settings nav in its place (in the drawer
- *    on a phone), never both;
+ *  - one nav column: the app's nav, or inside Settings or the event type editor that one's nav in
+ *    its place (in the drawer on a phone), never both;
  *  - one width system: a `list` page's content spans the main view less a 16 px gutter on each side,
- *    a `form` page's is one column of at most 760 px; both start 16 px in from the main view;
+ *    a `form` page's is one column of at most 760 px; the editor's settings column is 600 px with
+ *    the preview beside it from 1120 px of main view, and a form's width below that; all start
+ *    16 px in from the main view;
  *  - one header: the 48 px top bar flush with the main view, the icon and name of the sidebar row
  *    the page lights up, then its levels; the actions at the right end, the primary action first
  *    and the ⋮ last.
@@ -22,6 +24,9 @@ test.setTimeout(10 * 60_000);
 const SIGNED_IN = APP_ROUTES.filter((r): r is AppRoute & { kind: NonNullable<AppRoute["kind"]> } => r.kind !== undefined && !r.menu);
 const GUTTER = 16;
 const FORM_MAX = 760;
+/** The editor (features/event-types/editor/editor-frame.tsx): settings column and preview from this main view width. */
+const EDITOR_SETTINGS = 600;
+const EDITOR_SPLIT = 1120;
 /** Sub-pixel rounding between boxes. */
 const NEAR = 1;
 
@@ -70,8 +75,18 @@ async function checkWidth(page: Page, route: AppRoute & { kind: string }) {
   const content = await box(page, "[data-shell=content]");
   check(Math.abs(content.x - (main.x + GUTTER)), `${route.name}: content starts 16 px in`).toBeLessThanOrEqual(NEAR);
   const room = main.width - 2 * GUTTER;
-  const expected = route.kind === "list" ? room : Math.min(FORM_MAX, room);
+  const split = route.kind === "editor" && main.width >= EDITOR_SPLIT;
+  const expected = route.kind === "list" ? room : split ? EDITOR_SETTINGS : Math.min(FORM_MAX, room);
   check(Math.abs(content.width - expected), `${route.name}: ${route.kind} width ${expected}, got ${content.width}`).toBeLessThanOrEqual(NEAR);
+  if (route.kind !== "editor") return;
+  // The preview: beside the settings column with room, else behind the Settings / Preview switch.
+  const views = page.locator("[data-shell=editor-views]");
+  await check(page.locator("#editor-preview"), `${route.name}: the preview ${split ? "beside the settings" : "waits behind its tab"}`).toBeVisible({ visible: split });
+  await check(views, `${route.name}: the Settings / Preview switch ${split ? "hidden" : "shown"}`).toBeVisible({ visible: !split });
+  if (split) {
+    const preview = await box(page, "#editor-preview");
+    check(Math.round(preview.x + preview.width), `${route.name}: the preview ends 16 px before the main view's right`).toBeGreaterThanOrEqual(Math.round(main.x + main.width - GUTTER - NEAR));
+  }
 }
 
 async function checkHeader(page: Page, route: AppRoute) {
@@ -98,12 +113,21 @@ async function checkHeader(page: Page, route: AppRoute) {
   if (primary >= 0 && menu >= 0) check(primary, `${route.name}: the primary action before the ⋮`).toBeLessThan(menu);
 }
 
-/** The title and the icon are the ones of the row the sidebar lights up. */
+/**
+ * The title and the icon are the ones of the row the sidebar lights up. In the editor the sidebar is
+ * the editor's sections: it lights up the section, and the title stays the place the editor belongs to.
+ */
 async function checkPlace(page: Page, route: AppRoute) {
   const rows = page.locator("[data-shell=nav] [aria-current=page]").locator("visible=true");
   await check(rows, `${route.name}: the sidebar lights up one row`).toHaveCount(1);
   if ((await rows.count()) !== 1) return;
   const label = (await rows.getAttribute("title")) ?? "";
+  if (route.kind === "editor") {
+    const place = route.path(world).startsWith("/teams") ? "Teams" : "Event types";
+    check(label, `${route.name}: lights up ${route.place}`).toBe(route.place);
+    await check(page.locator("[data-shell=top-bar] h1"), `${route.name}: the title is ${place}`).toHaveText(place);
+    return;
+  }
   const icon = await rows.locator("[data-icon]").getAttribute("data-icon");
   await check(page.locator("[data-shell=top-bar] h1"), `${route.name}: the title is the lit row's name`).toHaveText(label);
   await check(page.locator("[data-shell=top-bar] [data-icon]"), `${route.name}: the icon is the lit row's`).toHaveAttribute("data-icon", icon ?? "");
@@ -143,6 +167,14 @@ async function checkBarsReach(page: Page, route: AppRoute) {
   const footer = page.locator("[data-shell=save-footer]");
   if ((await footer.count()) === 0) return;
   await check(footer.locator("[data-save-cancel]"), `${route.name}: the save footer has Cancel`).toHaveCount(1);
+  // The footer's Save is the page's only Save: no part of the editor saves on its own.
+  const saves = await page.locator("[data-shell=content] button, [data-shell=content] a").evaluateAll((els) =>
+    els
+      .filter((el) => (el as HTMLElement).offsetParent !== null && !el.closest("[data-shell=save-footer]"))
+      .map((el) => (el.textContent ?? "").trim())
+      .filter((text) => /^Save\b/.test(text)),
+  );
+  check(saves, `${route.name}: Save is only in the save footer`).toEqual([]);
   const last = await footer.locator("button, a").last().boundingBox();
   if (last) check(Math.abs(last.x + last.width - right), `${route.name}: the save footer's buttons end on the content's edge (${Math.round(right)}, got ${Math.round(last.x + last.width)})`).toBeLessThanOrEqual(NEAR);
   const cancel = await footer.locator("[data-save-cancel]").boundingBox();
@@ -200,14 +232,15 @@ async function checkPhone(page: Page, route: AppRoute) {
   check(filters, `${route.name}: filters are full width or half`).toEqual([]);
 }
 
-const inSettings = (route: AppRoute) => route.path(world).startsWith("/settings");
+/** The nav column a page shows: the app's, or the one that takes its place. */
+const navOf = (route: AppRoute) => (route.kind === "editor" ? "editor" : route.path(world).startsWith("/settings") ? "settings" : "app");
 
 test("every page keeps the shell's rules at 1440", async ({ browser }) => {
   for (const route of SIGNED_IN) {
     await test.step(route.name, async () => {
       const { context, page } = await open(browser, route, 1440);
       try {
-        check(await visibleNavs(page), `${route.name}: one nav column`).toEqual([inSettings(route) ? "settings" : "app"]);
+        check(await visibleNavs(page), `${route.name}: one nav column`).toEqual([navOf(route)]);
         await check(page.locator("[data-shell=main] [data-shell=nav], [data-shell=main] [data-settings-nav]"), `${route.name}: no nav in the page`).toHaveCount(0);
         await checkWidth(page, route);
         await checkHeader(page, route);
@@ -239,7 +272,7 @@ test("every page keeps the shell's rules at 390", async ({ browser }) => {
         await checkPhone(page, route);
         await page.getByRole("button", { name: "Open menu" }).click();
         await expect(page.getByRole("dialog")).toBeVisible();
-        check(await visibleNavs(page), `${route.name}: the drawer holds the one nav`).toEqual([inSettings(route) ? "settings" : "app"]);
+        check(await visibleNavs(page), `${route.name}: the drawer holds the one nav`).toEqual([navOf(route)]);
         await checkPlace(page, route);
       } catch (error) {
         // A page that cannot be measured at all is a failure of its own; the walk goes on.

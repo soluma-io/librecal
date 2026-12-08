@@ -6,6 +6,47 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.25.0] - 2026-12-08
+
+The event type editor takes over the sidebar, like Settings: its sections in four groups, each at
+its own address, with a live preview of what bookers see beside the settings. No migration.
+
+### Changed
+- **The event type editor has its own sidebar.** Opening an event type replaces the app's nav with
+  **Back to Event types**, a search over the settings, and the sections grouped as Setup (Basics,
+  Availability, or Hosts / Assignment for a team), Booking experience (Booking form, Confirmation,
+  Appearance, Payments & seats, Recurring), Policies (Limits & buffers, Reschedule & cancel,
+  Privacy & security) and Automation (Apps, Workflows, Webhooks), with **Help** at the foot. A
+  section holding a refused value gets a red dot. On a phone the same nav is in the menu.
+- **Each section has its own address** (`/event-types/<id>/limits`,
+  `/teams/<team>/event-types/<id>/hosts`). What you type stays while you move between sections,
+  and the Save bar at the foot of the settings saves them all at once, a team's hosts or a managed
+  type's assignments included ("Save hosts" and "Save assignments" are gone). The old addresses
+  (`/event-types/<id>` and its `?section=` tabs) redirect to the matching section.
+- **Every setting moved to the section it belongs to**: durations and locations under Basics; the
+  schedule and conflict calendars under Availability; questions and guests under Booking form;
+  event name and redirect under Confirmation; layouts and a fixed time zone under Appearance;
+  payment and seats together; buffers, notice, start times, the booking window and limits under
+  Limits & buffers; cancel and reschedule rules under Reschedule & cancel; requires confirmation,
+  email domains, hiding your email and single-use links under Privacy & security.
+- **Hidden is a switch in the editor's top bar**, beside the ⋮ menu, and is saved with the rest.
+- **A new event type** asks only for its title, length, description and locations; saving opens
+  the editor on Basics (a team's on Hosts or Assignment).
+
+### Added
+- **A live preview beside the settings**: the booking page as it will look (title, description,
+  durations, layouts and fixed time zone follow what you type; times come from the last save), the
+  filled-in booking form under Booking form, and the confirmation page under Confirmation and
+  Reschedule & cancel. Below 1120 px of room a Settings / Preview switch shows one at a time.
+- **Apps** lists the calendar and meeting accounts the event type uses, and **Webhooks** lists the
+  webhooks told about its bookings (by host; an admin manages them from there).
+
+### Fixed
+- **A calendar change shows on the booking page at once.** Connecting, removing or turning
+  conflict checking on or off for a calendar (or changing an event type's own list) no longer
+  waits out the few seconds the booking page keeps the busy times it read.
+- **Saving a team event type says "Event type saved."**, as a personal one does.
+
 ## [0.24.0] - 2026-12-08
 
 Deleting an account settles its money with Stripe before anything goes, a charge other than the

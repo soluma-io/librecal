@@ -13,7 +13,7 @@ const render = (value: string, hour12 = false) =>
 
 describe("TimePicker", () => {
   it("shows its time in the server's HTML, so the field is never empty before the page is interactive", () => {
-    expect(render("09:00")).toMatch(/<button[^>]*aria-label="Start"[^>]*>.*09:00.*<\/button>/s);
+    expect(render("09:00")).toMatch(/<button[^>]*aria-label="Start"[^>]*>[^]*09:00[^]*<\/button>/);
     expect(render("17:30", true)).toContain("5:30");
   });
 

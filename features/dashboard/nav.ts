@@ -3,17 +3,20 @@
  * mapped to glyphs in components/shell/nav-icons.ts. One flat list, no nested items: a place's own
  * records (schedules, teams) are on its page. A count means "needs you", never a total; zero shows nothing.
  */
+import type { SectionKey } from "@/features/event-types/editor/sections";
 import { sectionAt, SETTINGS_SECTIONS, type SettingsSectionId } from "@/features/settings/sections";
 
 /** The app's places and, inside Settings, each section: every sidebar row and every top bar has one. */
 export type NavIcon = "home" | "bookings" | "event-types" | "routing-forms" | "availability" | "teams"
-  | "calendars" | "settings" | SettingsSectionId;
+  | "calendars" | "settings" | SettingsSectionId | `section-${SectionKey}`;
 export type NavNode = {
   href: string; label: string; icon: NavIcon;
   /** What needs this person here; the label after it is spoken ("3 to confirm"). */
   count?: number; countLabel?: string;
   /** Also current on these paths and everything under them. */
   alsoUnder?: string[];
+  /** Something here needs fixing (an editor section holding a field with an error): a red dot, this label spoken. */
+  alert?: string;
 };
 export type NavInput = {
   /** Requests waiting for this person's confirmation, and their calendar connections that must be reconnected. */

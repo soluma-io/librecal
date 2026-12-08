@@ -213,6 +213,7 @@
     "memberRemoved": "Removed. {reassigned} booking(s) reassigned, {cancelled} cancelled.",
     "unknownKind": "Unknown event type kind.",
     "saved": "Saved.",
+    "eventTypeSaved": "Event type saved.",
     "hostsSaved": "Hosts saved.",
     "assignmentsSaved": "Assignments saved.",
     "copiesKept": "Saved. {count} member copy(ies) with upcoming bookings were kept as personal event types.",

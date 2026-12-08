@@ -9,8 +9,9 @@ choose their own chrome: the shell and two components (`PageFrame`, `PageHeader`
 │ Panel head   │ [≡] [icon] Place / level / level        [+ Primary] [⋮]  │  top bar, 48 px
 │              ├───────────────────────────────────────────────────────────┤
 │ nav          │ Tab  Tab  Tab                                   (end)    │  tab row, 40 px (optional)
-│ (app or      ├───────────────────────────────────────────────────────────┤
-│  Settings)   │ ↕16                                                      │
+│ (app,        ├───────────────────────────────────────────────────────────┤
+│  Settings or │ ↕16                                                      │
+│  the editor) │                                                           │
 │              │ ↔16 content: list = full width │ form = ≤ 760 px  ↔16   │
 │              │                                                           │
 │ foot         │ [ note …          Cancel  Save ]                         │  save footer (forms)
@@ -25,7 +26,7 @@ view (`[data-shell=main]`) beside it. From 1280 px the sidebar is 256 px wide; f
 it is a 64 px rail of icons; below 1024 px it is a drawer opened from the top bar's menu button.
 There is exactly one nav column on screen at any width. No page draws a second one.
 
-## 2. Settings swaps the sidebar
+## 2. Settings and the event type editor swap the sidebar
 
 Inside `/settings` the sidebar *becomes* the Settings nav (`PanelBody` in
 `features/dashboard/components/app-nav.tsx`): its first row is **Back to Meetpad** (to Home), then
@@ -36,6 +37,15 @@ the same Settings nav. Nothing in the page itself lists the Settings sections.
 Which nav is shown follows the address (`inSettings`), so a link into Settings from anywhere swaps
 it without the page doing anything.
 
+The **event type editor** takes the sidebar over the same way, at each of its section addresses
+(`/event-types/<id>/<section>`, `/teams/<team>/event-types/<id>/<section>`): **Back to Event types**
+(or back to the team) in the panel head, a search over the sections, the sections in their groups
+(Setup; Booking experience; Policies; Automation), and **Help** at the foot. It is the `@nav`
+parallel route slot of `app/(dashboard)/layout.tsx`, drawn by `PanelBody` only on an editor address
+(`isEditorPath`), because a soft navigation keeps a slot's last page. A section holding an error
+after a save gets a red dot. The sections, their groups and the redirects from the old `?section=`
+links are in `features/event-types/editor/sections.ts`.
+
 ## 3. One content width system
 
 Every page is wrapped in `PageFrame` (`components/shell/page-frame.tsx`) and names its kind:
@@ -43,7 +53,8 @@ Every page is wrapped in `PageFrame` (`components/shell/page-frame.tsx`) and nam
 | Kind   | For                                                        | Width                         | Gap between blocks |
 | ------ | ---------------------------------------------------------- | ----------------------------- | ------------------ |
 | `list` | tables, lists, calendars, the dashboard, log views         | the main view less 16 px each side | 16 px         |
-| `form` | configuration and editors (settings, an event type, a schedule) | one column, at most 760 px | 32 px              |
+| `form` | configuration and editors (settings, a schedule, a routing form) | one column, at most 760 px | 32 px              |
+| `editor` | the event type editor (`EditorFrame`)                    | a 600 px settings column, the live preview beside it | 32 px |
 
 Both kinds start **16 px in from the main view's left edge** at every width, and 16 px under the bars;
 neither is ever centred, so the left edge does not move when going from a list to one of its items.
@@ -55,6 +66,14 @@ Teams…) or a view you search or filter (Users, the audit log, Webhooks). Any o
 sections is a `form`, even when a section holds a short table of records added one at a time beside
 its description (Settings > Access, Integrations > Apps and Calendars, a member's Integrations):
 its tables stay inside the 760 px column. Nothing in the content runs past its right edge.
+
+The `editor` kind (`features/event-types/editor/editor-frame.tsx`) is a settings column of 600 px
+with its save footer at its own foot, and the live preview filling the rest, sticky under the top
+bar: the booking page, the filled-in form (Booking form) or the confirmation page (Confirmation;
+Reschedule & cancel). From 1120 px of main view both show; below that a **Settings | Preview** tab
+row shows one at a time, and the settings column is a form's width. The preview is never squeezed.
+The split is measured with a `ResizeObserver`, not a container query: a container would become the
+containing block of the shell's fixed sheets.
 
 Tab rows (`ViewRow`, `ConfigTabs`, `SectionNav`) are full-width 40 px rows under the top bar with
 8 px padding; the first tab's word lines up with the content's edge at 16 px. A form's save footer
@@ -126,7 +145,7 @@ ground above it with the 16 px gutter. A booking page keeps its way back to the 
 ```tsx
 <PageFrame
   kind="form"
-  header={<PageHeader crumbs={[{ label: et.title }]} actions={<EditorMenu … />} />}
+  header={<PageHeader crumbs={[{ label: schedule.name }]} actions={<TopBarMenu … />} />}
   tabs={<SectionNav … />}        // optional
   footer={<SaveFooter … />}      // forms that save
   sheet={open && <ShellSheet … />}
@@ -141,8 +160,9 @@ to `form`).
 ## Checking it
 
 - `tests/e2e/layout-rules.spec.ts` opens every signed-in page of `tests/e2e/routes.ts` at 1440 and
-  390 px and asserts one nav column (the Settings nav inside Settings, in the drawer on a phone), the
-  content's left edge and width for its kind, a 48 px top bar flush with the main view, the icon and
+  390 px and asserts one nav column (the Settings nav inside Settings, the editor's in the editor, in
+  the drawer on a phone), the content's left edge and width for its kind (and the editor's preview
+  beside it or behind its tab), a 48 px top bar flush with the main view, the icon and
   title of the lit sidebar row, and the actions at the right end with the primary action first.
   It also asserts that nothing runs past the content's right edge, that a tab row's end slot and the
   save footer's buttons end on it, that every save footer has Cancel the size of Save, and that no

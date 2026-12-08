@@ -52,71 +52,73 @@ export function QuestionsEditor({ questions, onChange, errors }: Props) {
           <AlertDescription>{st(errors.questions)}</AlertDescription>
         </Alert>
       )}
-      <ol className="flex flex-col gap-3">
-        {questions.map((q, i) => (
-          <li key={i} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-medium">{st(QUESTION_LABELS[q.type])}</span>
-              <div className="flex gap-1">
-                <Button type="button" variant="ghost" size="icon" aria-label={t("moveUp", { label: q.label || t("fallback") })} disabled={i === 0} onClick={() => move(i, -1)}>
-                  <ArrowUp className="size-4" aria-hidden />
-                </Button>
-                <Button type="button" variant="ghost" size="icon" aria-label={t("moveDown", { label: q.label || t("fallback") })} disabled={i === questions.length - 1} onClick={() => move(i, 1)}>
-                  <ArrowDown className="size-4" aria-hidden />
-                </Button>
-                <Button type="button" variant="ghost" size="icon" aria-label={t("remove", { label: q.label || t("fallback") })} onClick={() => onChange(questions.filter((_, j) => j !== i))}>
-                  <Trash2 className="size-4" aria-hidden />
-                </Button>
-              </div>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <FormField label={t("question")} htmlFor={`q-label-${i}`} error={st(errors[`questions.${i}.label`])}>
-                <Input id={`q-label-${i}`} value={q.label} maxLength={200} onChange={(e) => update(i, { label: e.target.value })} />
-              </FormField>
-              <FormField label={t("identifier")} htmlFor={`q-key-${i}`} error={st(errors[`questions.${i}.key`])} hint={t("identifierHint")}>
-                <Input id={`q-key-${i}`} value={q.key} maxLength={40} onChange={(e) => update(i, { key: e.target.value.toLowerCase() })} />
-              </FormField>
-              {QUESTION_HAS_OPTIONS.has(q.type) ? (
-                <div className="sm:col-span-2">
-                  <FormField label={t("options")} htmlFor={`q-options-${i}`} error={st(errors[`questions.${i}.options`])}>
-                    <Textarea
-                      id={`q-options-${i}`}
-                      className="min-h-20"
-                      value={q.options.join("\n")}
-                      onChange={(e) => update(i, { options: e.target.value.split("\n").map((o) => o.trimStart()).slice(0, 30) })}
-                    />
-                  </FormField>
+      {questions.length > 0 && (
+        <ol className="flex flex-col gap-3">
+          {questions.map((q, i) => (
+            <li key={i} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-medium">{st(QUESTION_LABELS[q.type])}</span>
+                <div className="flex gap-1">
+                  <Button type="button" variant="ghost" size="icon" aria-label={t("moveUp", { label: q.label || t("fallback") })} disabled={i === 0} onClick={() => move(i, -1)}>
+                    <ArrowUp className="size-4" aria-hidden />
+                  </Button>
+                  <Button type="button" variant="ghost" size="icon" aria-label={t("moveDown", { label: q.label || t("fallback") })} disabled={i === questions.length - 1} onClick={() => move(i, 1)}>
+                    <ArrowDown className="size-4" aria-hidden />
+                  </Button>
+                  <Button type="button" variant="ghost" size="icon" aria-label={t("remove", { label: q.label || t("fallback") })} onClick={() => onChange(questions.filter((_, j) => j !== i))}>
+                    <Trash2 className="size-4" aria-hidden />
+                  </Button>
                 </div>
-              ) : (
-                q.type !== "boolean" && (
-                  <FormField label={t("placeholder")} htmlFor={`q-placeholder-${i}`}>
-                    <Input id={`q-placeholder-${i}`} value={q.placeholder ?? ""} maxLength={200} onChange={(e) => update(i, { placeholder: e.target.value || null })} />
-                  </FormField>
-                )
-              )}
-            </div>
-            <div className="flex flex-wrap gap-4">
-              <Field orientation="horizontal" className="w-auto" data-disabled={q.hidden || undefined}>
-                <Checkbox id={`q-required-${i}`} checked={q.required} disabled={q.hidden} onCheckedChange={(v) => update(i, { required: v === true })} />
-                <FieldLabel htmlFor={`q-required-${i}`} className="font-normal">
-                  {t("required")}
-                </FieldLabel>
-              </Field>
-              <Field orientation="horizontal" className="w-auto">
-                <Checkbox
-                  id={`q-hidden-${i}`}
-                  checked={q.hidden}
-                  onCheckedChange={(v) => update(i, { hidden: v === true, required: v === true ? false : q.required })}
-                />
-                <FieldLabel htmlFor={`q-hidden-${i}`} className="font-normal">
-                  {t("hidden")}
-                </FieldLabel>
-              </Field>
-            </div>
-            {errors[`questions.${i}.required`] && <p className="text-sm text-destructive">{st(errors[`questions.${i}.required`])}</p>}
-          </li>
-        ))}
-      </ol>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <FormField label={t("question")} htmlFor={`q-label-${i}`} error={st(errors[`questions.${i}.label`])}>
+                  <Input id={`q-label-${i}`} value={q.label} maxLength={200} onChange={(e) => update(i, { label: e.target.value })} />
+                </FormField>
+                <FormField label={t("identifier")} htmlFor={`q-key-${i}`} error={st(errors[`questions.${i}.key`])} hint={t("identifierHint")}>
+                  <Input id={`q-key-${i}`} value={q.key} maxLength={40} onChange={(e) => update(i, { key: e.target.value.toLowerCase() })} />
+                </FormField>
+                {QUESTION_HAS_OPTIONS.has(q.type) ? (
+                  <div className="sm:col-span-2">
+                    <FormField label={t("options")} htmlFor={`q-options-${i}`} error={st(errors[`questions.${i}.options`])}>
+                      <Textarea
+                        id={`q-options-${i}`}
+                        className="min-h-20"
+                        value={q.options.join("\n")}
+                        onChange={(e) => update(i, { options: e.target.value.split("\n").map((o) => o.trimStart()).slice(0, 30) })}
+                      />
+                    </FormField>
+                  </div>
+                ) : (
+                  q.type !== "boolean" && (
+                    <FormField label={t("placeholder")} htmlFor={`q-placeholder-${i}`}>
+                      <Input id={`q-placeholder-${i}`} value={q.placeholder ?? ""} maxLength={200} onChange={(e) => update(i, { placeholder: e.target.value || null })} />
+                    </FormField>
+                  )
+                )}
+              </div>
+              <div className="flex flex-wrap gap-4">
+                <Field orientation="horizontal" className="w-auto" data-disabled={q.hidden || undefined}>
+                  <Checkbox id={`q-required-${i}`} checked={q.required} disabled={q.hidden} onCheckedChange={(v) => update(i, { required: v === true })} />
+                  <FieldLabel htmlFor={`q-required-${i}`} className="font-normal">
+                    {t("required")}
+                  </FieldLabel>
+                </Field>
+                <Field orientation="horizontal" className="w-auto">
+                  <Checkbox
+                    id={`q-hidden-${i}`}
+                    checked={q.hidden}
+                    onCheckedChange={(v) => update(i, { hidden: v === true, required: v === true ? false : q.required })}
+                  />
+                  <FieldLabel htmlFor={`q-hidden-${i}`} className="font-normal">
+                    {t("hidden")}
+                  </FieldLabel>
+                </Field>
+              </div>
+              {errors[`questions.${i}.required`] && <p className="text-sm text-destructive">{st(errors[`questions.${i}.required`])}</p>}
+            </li>
+          ))}
+        </ol>
+      )}
       {questions.length < 30 && (
         <div className="flex items-end gap-2">
           <FormField label={t("add")} htmlFor="newQuestionType">

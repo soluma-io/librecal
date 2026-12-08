@@ -213,6 +213,7 @@
     "memberRemoved": "Entfernt. {reassigned} Buchung(en) neu zugewiesen, {cancelled} abgesagt.",
     "unknownKind": "Unbekannte Art der Terminart.",
     "saved": "Gespeichert.",
+    "eventTypeSaved": "Terminart gespeichert.",
     "hostsSaved": "Gastgeber gespeichert.",
     "assignmentsSaved": "Zuweisungen gespeichert.",
     "copiesKept": "Gespeichert. {count} Mitgliederkopie(n) mit anstehenden Buchungen wurden als persönliche Terminarten behalten.",

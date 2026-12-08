@@ -18,11 +18,14 @@ export function ManagedPanel({
   assignees,
   lockedFields,
   action,
+  inEditor,
 }: {
   members: Member[];
   assignees: string[];
   lockedFields: LockableField[];
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
+  /** A section of the event type editor: its Save, at the foot, sends this too. */
+  inEditor?: boolean;
 }) {
   const t = useTranslations("teams");
   const [assigned, setAssigned] = useState(new Set(assignees));
@@ -35,12 +38,13 @@ export function ManagedPanel({
   };
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-medium">{t("managed.title")}</h2>
+      <h2 className={inEditor ? "text-base font-semibold" : "font-medium"}>{t("managed.title")}</h2>
       <p className="text-sm text-muted-foreground">{t("managed.intro")}</p>
       <PayloadForm
         action={action}
         payload={{ assignees: [...assigned], lockedFields: [...locked] }}
         submitLabel={t("managed.save")}
+        editorExtra={inEditor}
       >
         {() => (
           <div className="grid gap-4 sm:grid-cols-2">

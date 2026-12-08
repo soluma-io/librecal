@@ -1,13 +1,12 @@
 "use client";
 
-import { Copy, Plus, Trash2 } from "lucide-react";
+import { Copy, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
+import { SectionAdd } from "@/components/config-page";
 import { RowMenu } from "@/components/overflow-menu";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { deletePrivateLinkAction } from "../server/extras-actions";
 import { PrivateLinkSheet } from "./private-link-sheet";
@@ -46,9 +45,13 @@ export function PrivateLinksPanel({ eventTypeId, links, linkOnly }: { eventTypeI
 
   return (
     <section aria-labelledby="links-title" className="flex flex-col gap-2">
-      <h2 id="links-title" className="text-sm font-semibold">
-        {t("heading")}
-      </h2>
+      {/* The section's add button ends its heading's line (docs/04-development/ui-shell.md). */}
+      <div data-section-head className="flex min-w-0 items-center justify-between gap-3">
+        <h2 id="links-title" className="text-sm font-semibold">
+          {t("heading")}
+        </h2>
+        <SectionAdd href={`${pathname}?${openParams}`} label={t("newLink")} scroll={false} />
+      </div>
       <p className="text-sm text-muted-foreground">
         {t("intro")} {linkOnly ? t("introOnly") : t("introHint")}
       </p>
@@ -81,13 +84,6 @@ export function PrivateLinksPanel({ eventTypeId, links, linkOnly }: { eventTypeI
           ))}
         </ul>
       )}
-      {/* Inside a form section: a link styled as a button, not a quick action of the main view. */}
-      <Button asChild variant="outline" className="self-start">
-        <Link href={`${pathname}?${openParams}`} scroll={false}>
-          <Plus aria-hidden />
-          {t("newLink")}
-        </Link>
-      </Button>
       {search.get("link") === "new" && <PrivateLinkSheet eventTypeId={eventTypeId} closeHref={closeHref} />}
     </section>
   );
