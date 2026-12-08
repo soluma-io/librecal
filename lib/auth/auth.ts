@@ -239,6 +239,10 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn, onUserChanged }: 
     baseURL: env.APP_URL,
     secret: env.AUTH_SECRET,
     telemetry: { enabled: false },
+    // Failures that can't name their own error page (a replayed or stale OAuth callback whose
+    // state is spent) come back to the sign-in page, which explains known codes. Better Auth's
+    // default sends them to the landing page in production, with no word of what happened.
+    onAPIError: { errorURL: `${env.APP_URL}/login` },
     database: drizzleAdapter(db, {
       provider: "pg",
       schema: {

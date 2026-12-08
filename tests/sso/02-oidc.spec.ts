@@ -84,6 +84,7 @@ test("a code replayed after the sign-in is refused", async ({ browser }) => {
   const other = await freshPage(browser);
   await other.goto(callback);
   await expect(other).toHaveURL(/\/login\?error=/);
+  await expect(other.locator("[data-slot=alert]")).toContainText("Sign-in didn't complete");
   await other.goto("/home");
   await expect(other).toHaveURL(/\/login/);
 });

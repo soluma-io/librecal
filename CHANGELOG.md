@@ -34,6 +34,10 @@ provider. No migration.
   `WantAuthnRequestsSigned="true"` for every client, and Meetpad refused it ("asks for signed
   requests"). It is now saved with `false`; the guide has the Keycloak client setting that
   matters ("Client signature required" off).
+- **A sign-in link opened twice explains itself.** Opening a Google, Microsoft or single sign-on
+  callback again (a second tab, a link pasted into another browser) sent people to the landing
+  page with nothing said. They now come back to the sign-in page, which says "Sign-in didn't
+  complete" (AUTH-007).
 
 ### Upgrade notes
 - No migration and no new setting. Existing SAML providers keep refusing sign-ins started at the

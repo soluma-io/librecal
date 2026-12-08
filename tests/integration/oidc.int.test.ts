@@ -159,6 +159,23 @@ describe("OIDC sign-in (AUTH-007)", () => {
     expect(setsSession(res)).toBe(false);
   });
 
+  it("sends a callback it can't match to a sign-in back to the sign-in page", async () => {
+    // A replayed or stale callback (another browser, an old tab): no state cookie, so Better Auth
+    // doesn't know where the sign-in came from. Its default would be the landing page.
+    const { auth } = testAuth(db, { oidc });
+    const start = await auth.handler(authRequest("/sign-in/social", { provider: OIDC_PROVIDER_ID, callbackURL: "/home", errorCallbackURL: "/login" }));
+    const { url } = (await start.json()) as { url: string };
+    const callback = idp.login(url, ada);
+    const signedIn = await auth.handler(new Request(callback, { headers: { cookie: cookiesOf(start) } }));
+    expect(setsSession(signedIn)).toBe(true);
+
+    // The same callback again, from a browser that didn't start it: the state is spent.
+    const res = await auth.handler(new Request(callback));
+    expect(res.status).toBe(302);
+    expect(failure(res.headers.get("location"))).toMatchObject({ path: "/login", error: expect.any(String) });
+    expect(setsSession(res)).toBe(false);
+  });
+
   it("accepts ID tokens only from its own code exchange", async () => {
     const { auth } = testAuth(db, { oidc });
     const res = await auth.handler(authRequest("/sign-in/social", { provider: OIDC_PROVIDER_ID, idToken: { token: "a.b.c" } }));

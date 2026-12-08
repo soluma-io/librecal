@@ -50,6 +50,12 @@ async function postAgain(browser: Browser, providerId: string, form: URLSearchPa
   return { status: res.status(), location: new URL(location, lab.appUrl), signedIn: cookies.some((c) => /session_token$/.test(c.name)) };
 }
 
+/** The plugin's own refusal (signature, timestamps): Meetpad's general SSO notice. */
+const expectSsoFailed = async (page: Page) => {
+  await expect(page).toHaveURL(/\/login\?error=(saml_error|invalid_saml_response)\b/);
+  await expect(page.locator("[data-slot=alert]")).toContainText("Single sign-on didn't complete");
+};
+
 const expectRefused = async (page: Page, email: string) => {
   await expect(page).toHaveURL(/\/login\?error=/);
   await expect(page.locator("[data-slot=alert]")).toContainText(/Single sign-on didn't complete|can't sign in this email address/);
@@ -220,7 +226,7 @@ test("an expired assertion is refused: Meetpad's clock 10 minutes ahead of Keycl
   const page = await freshPage(browser);
   await startSamlSignIn(page, "bea@acme.test");
   await signInAtKeycloak(page, "bea");
-  await expect(page).toHaveURL(/\/login\?error=invalid_saml_response/);
+  await expectSsoFailed(page);
 });
 
 test("an assertion not yet valid is refused: Meetpad's clock 10 minutes behind Keycloak's", async ({ browser }) => {
@@ -228,5 +234,5 @@ test("an assertion not yet valid is refused: Meetpad's clock 10 minutes behind K
   const page = await freshPage(browser);
   await startSamlSignIn(page, "bea@acme.test");
   await signInAtKeycloak(page, "bea");
-  await expect(page).toHaveURL(/\/login\?error=invalid_saml_response/);
+  await expectSsoFailed(page);
 });
