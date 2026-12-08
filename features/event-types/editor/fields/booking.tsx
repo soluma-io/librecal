@@ -1,11 +1,12 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { FormField } from "@/components/form-field";
 import { FieldRow } from "@/components/section-layout";
 import { Combobox, timeZoneOptions } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { weekdayName } from "@/features/settings/display";
 import { useTimeZones } from "@/lib/use-time-zones";
 import { PaymentSettings } from "../../components/payment-settings";
 import { QuestionsEditor } from "../../components/questions-editor";
@@ -19,12 +20,20 @@ export const DEFAULT_EVENT_NAME = "{event} between {host} and {attendee}";
 /** Radix SelectItem values must be non-empty; stands in for "Off". */
 const OFF = "__off";
 
-/** Booking form: the questions after name and email, and how many guests a booker may add. */
+/** The days a week may start on, as in a person's own settings. */
+const WEEK_START_DAYS = [0, 1, 6] as const;
+/** Radix SelectItem values must be non-empty; stands in for "as the host has it". */
+const HOST = "__host";
+
+/** Booking form: one name field or two, the questions after name and email, and how many guests a booker may add. */
 export function BookingFormFields() {
   const { form, set, errors } = useEditorState();
   const t = useTranslations("eventTypes");
   return (
     <>
+      <FieldRow label={t("bookingForm.splitName")} hint={t("bookingForm.splitNameHint")}>
+        <Check id="splitName" label={t("bookingForm.splitNameLabel")} checked={Boolean(form.splitName)} onChange={(v) => set({ splitName: v })} />
+      </FieldRow>
       <div className="border-b border-border">
         <QuestionsEditor questions={(form.questions ?? []) as Question[]} onChange={(questions) => set({ questions })} errors={errors} />
       </div>
@@ -73,19 +82,54 @@ export function ConfirmationFields() {
           />
         )}
       </FieldRow>
+      <FieldRow label={t("replyTo")} htmlFor="replyToEmail" hint={t("replyToHint")} error={errors.replyToEmail}>
+        <Input
+          id="replyToEmail"
+          type="email"
+          autoComplete="off"
+          value={form.replyToEmail ?? ""}
+          aria-invalid={errors.replyToEmail ? true : undefined}
+          onChange={(e) => set({ replyToEmail: e.target.value || null })}
+        />
+      </FieldRow>
     </>
   );
 }
 
-/** Appearance: the time zone times are shown in, and the layouts a booker can switch between. */
+/** Appearance: the layout the booking page opens in, the first day of its week, and the time zone times are shown in. */
 export function AppearanceFields() {
   const { form, set, errors } = useEditorState();
   const t = useTranslations("eventTypes");
+  const locale = useLocale();
   const timeZones = useTimeZones();
   return (
     <>
-      <FieldRow label={t("appearance.layouts")}>
-        <p className="pt-1.5 text-sm text-muted-foreground">{t("appearance.layoutsBody")}</p>
+      <FieldRow label={t("appearance.defaultLayout")} htmlFor="defaultLayout" hint={t("appearance.layoutsBody")} error={errors.defaultLayout}>
+        <Select value={form.defaultLayout ?? "month"} onValueChange={(value) => set({ defaultLayout: value === "month" ? null : (value as "week" | "column") })}>
+          <SelectTrigger id="defaultLayout" className="w-full max-w-80">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="month">{t("appearance.layoutMonth")}</SelectItem>
+            <SelectItem value="week">{t("appearance.layoutWeek")}</SelectItem>
+            <SelectItem value="column">{t("appearance.layoutColumn")}</SelectItem>
+          </SelectContent>
+        </Select>
+      </FieldRow>
+      <FieldRow label={t("appearance.weekStart")} htmlFor="weekStart" error={errors.weekStart}>
+        <Select value={form.weekStart == null ? HOST : String(form.weekStart)} onValueChange={(value) => set({ weekStart: value === HOST ? null : Number(value) })}>
+          <SelectTrigger id="weekStart" className="w-full max-w-80">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={HOST}>{t("appearance.weekStartHost")}</SelectItem>
+            {WEEK_START_DAYS.map((day) => (
+              <SelectItem key={day} value={String(day)}>
+                {weekdayName(day, locale)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </FieldRow>
       <FieldRow label={t("policies.showTimeZone")} htmlFor="lockTimeZone" hint={t("policies.showTimeZoneHint")} error={errors.lockTimeZone}>
         <Combobox

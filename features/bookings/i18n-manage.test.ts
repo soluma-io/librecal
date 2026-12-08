@@ -18,6 +18,7 @@ describe("manage messages", () => {
     const table = serverTextTable("de", SITE_NAMESPACES);
     expect(applyServerText(table, "This booking is already cancelled.")).toBe("Diese Buchung wurde bereits abgesagt.");
     expect(applyServerText(table, "Cancellation failed.")).toBe("Die Absage ist fehlgeschlagen.");
+    expect(applyServerText(table, "Please give a reason for cancelling.")).toBe("Bitte geben Sie einen Grund für die Absage an.");
     expect(applyServerText(table, "This field is required")).toBe("Dieses Feld ist erforderlich");
     expect(applyServerText(table, "Please fix the highlighted fields.")).not.toBe("Please fix the highlighted fields.");
     expect(applyServerText(table, "Accepted. The invitee has been notified.")).toBe("Angenommen. Der Teilnehmer wurde benachrichtigt.");

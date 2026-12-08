@@ -107,7 +107,8 @@
       "buffer": "Puffer um eine andere Buchung",
       "slotHeld": "Reserviert, während jemand das Formular ausfüllt",
       "limitReached": "Buchungslimit erreicht",
-      "seatsFull": "Alle Plätze belegt"
+      "seatsFull": "Alle Plätze belegt",
+      "notFirstSlot": "Nicht die erste freie Zeit des Tages"
     }
   },
   "server": {

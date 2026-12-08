@@ -450,3 +450,53 @@ describe("paid bookings (PAY-004, PAY-005)", () => {
     expect(booker.template === "booking-rejected" && booker.props.refund).toEqual({ amount: 5000, refunded: 5000, currency: "EUR" });
   });
 });
+
+describe("event type reply-to address and calendar notes", () => {
+  const replyTos = (emails: { to: string; replyTo?: string }[]) => Object.fromEntries(emails.map((e) => [e.to, e.replyTo ?? null]));
+  const unfold = (s: string) => s.replace(/\r\n[ \t]/g, "");
+  const withSettings = (settings: { replyToEmail?: string | null; hideCalendarNotes?: boolean; hideOrganizerEmail?: boolean }, patch: Partial<BookingDetails["booking"]> = {}) => {
+    const d = details(patch);
+    d.eventType = Object.assign({ ...d.eventType }, settings);
+    return d;
+  };
+
+  it("attendee mail replies to the reply-to address; host mail still replies to the booker", () => {
+    for (const kind of ["scheduled", "requested", "cancelled"] as const) {
+      const d = withSettings({ replyToEmail: "team@x.test" }, kind === "cancelled" ? { status: "cancelled", sequence: 1, cancelledBy: "host" } : {});
+      const event = kind === "scheduled" ? { kind, details: d, token: "T", rescheduled: false } : kind === "requested" ? { kind, details: d, token: "T" } : { kind, details: d };
+      expect(replyTos(buildBookingEmails(event, APP, NOW))).toEqual({ "grace@x.test": "team@x.test", "guest@x.test": "team@x.test", "ada@x.test": "grace@x.test" });
+    }
+  });
+
+  it("the reply-to address wins over a hidden organizer email, and the invitation stays anonymous", () => {
+    const emails = buildBookingEmails({ kind: "scheduled", details: withSettings({ replyToEmail: "team@x.test", hideOrganizerEmail: true }), token: "T", rescheduled: false }, APP, NOW);
+    expect(replyTos(emails)).toEqual({ "grace@x.test": "team@x.test", "guest@x.test": "team@x.test", "ada@x.test": "grace@x.test" });
+    const ics = unfold((emails[0].props as { ics: { content: string } }).ics.content);
+    expect(ics).not.toContain("ada@x.test");
+  });
+
+  it("an empty or unset reply-to address keeps the host", () => {
+    for (const replyToEmail of [null, ""]) {
+      const emails = buildBookingEmails({ kind: "scheduled", details: withSettings({ replyToEmail }), token: "T", rescheduled: false }, APP, NOW);
+      expect(emails.find((e) => e.to === "grace@x.test")!.replyTo).toBe("ada@x.test");
+    }
+  });
+
+  it("hidden calendar notes: no invitation carries the notes, the email bodies still do", () => {
+    const d = withSettings({ hideCalendarNotes: true }, { responses: { company: "ACME" } });
+    const emails = buildBookingEmails({ kind: "scheduled", details: d, token: "T", rescheduled: false }, APP, NOW);
+    for (const e of emails) {
+      const props = e.props as { ics: { content: string }; notes?: string; answers?: unknown[] };
+      const ics = unfold(props.ics.content);
+      expect(ics).not.toContain("DESCRIPTION");
+      expect(ics).not.toContain("Agenda");
+      expect(ics).not.toContain("ACME");
+      expect(ics).toContain(`URL:${APP}/booking/UID123`);
+    }
+    const [booker, , host] = emails.map((e) => e.props as { notes?: string; answers?: unknown[] });
+    expect(booker.notes).toBe("Agenda");
+    expect(host).toMatchObject({ notes: "Agenda", answers: [{ label: "Company", value: "ACME" }] });
+    expect(unfold(bookingIcs(d, "REQUEST", APP, NOW))).not.toContain("Agenda");
+    expect(unfold(bookingIcs(details(), "REQUEST", APP, NOW))).toContain("DESCRIPTION:Agenda");
+  });
+});

@@ -45,6 +45,7 @@ export function toEngineEvent(et: EventTypeRow, durationMin = et.durationMinutes
     horizon,
     limits: { bookings: et.bookingLimits, minutes: et.durationLimits },
     seats: et.seatsPerSlot ?? undefined,
+    ...(et.onlyFirstSlot && { onlyFirstSlot: true }),
   };
 }
 

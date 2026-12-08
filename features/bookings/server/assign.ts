@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Database, DbOrTx, Tx } from "@/db/client";
 import { eventType, eventTypeHost, eventTypeHostGroup, membership, profileSettings, routingFormResponse, team, user } from "@/db/schema";
-import { isSlotAvailable, selectRoundRobinHost, withinMaxLead } from "@/lib/availability";
+import { isSlotAvailable, isTeamSlotOffered, selectRoundRobinHost, type TeamHostInput, withinMaxLead } from "@/lib/availability";
 import type { HostInput, SameTypeBooking } from "@/lib/availability/types";
 import { hashToken } from "@/lib/ids";
 import { type PublicHost, toEngineEvent } from "@/features/event-types/server/service";
@@ -43,7 +43,8 @@ export async function limitScopesFor(db: DbOrTx, hostId: string, et: { teamId: s
 
 /**
  * Checks every occurrence for one host; later ones also see the earlier ones (limits, overlaps).
- * Returns the failure detail, or null when the host can take them all.
+ * Returns the failure detail, or null when the host can take them all. For a team, "only the first
+ * slot of the day" is the team's rule, checked once over all hosts in `assign`, not per host.
  */
 export function checkOccurrences(
   input: CreateBookingInput,
@@ -54,7 +55,8 @@ export function checkOccurrences(
 ): string | null {
   // BKG-017: a host booking any time is checked against opened-up availability (bookings, buffers, holds, seats and external busy stay).
   const opened = input.anyTime ? openAvailability(toEngineEvent(input.eventType, input.durationMin), base) : null;
-  const engineEvent = opened?.event ?? toEngineEvent(input.eventType, input.durationMin);
+  const own = toEngineEvent(input.eventType, input.durationMin);
+  const engineEvent = opened?.event ?? (input.hosts ? { ...own, onlyFirstSlot: false } : own);
   let host = opened?.host ?? base;
   for (const [i, o] of occurrences.entries()) {
     const check = isSlotAvailable(engineEvent, { ...host, externalBusy: external[i] ?? host.externalBusy }, o, { now: input.now, rescheduleUid });
@@ -125,6 +127,7 @@ export async function assign(tx: Tx, input: CreateBookingInput, hosts: LoadedHos
   // Re-checked under the locks: a host removed from the team (or the event type) meanwhile is out.
   const active = new Set(users.filter((u) => !u.disabledAt && (!current || current.has(u.id))).map((u) => u.id));
   const free = new Set<string>();
+  const inputs = new Map<string, HostInput>();
   let failure: string | null = null;
   for (const h of hosts) {
     if (!active.has(h.plan.host.id)) {
@@ -141,6 +144,7 @@ export async function assign(tx: Tx, input: CreateBookingInput, hosts: LoadedHos
       eventType: { id: et.id, limits: engineEvent.limits, seats: engineEvent.seats },
       scopes: await limitScopesFor(tx, h.plan.host.id, et),
     });
+    inputs.set(h.plan.host.id, { ...loaded, externalBusy: h.external[0] ?? loaded.externalBusy });
     const why = checkOccurrences(input, loaded, occurrences, rescheduleUid, h.external);
     if (why === null) free.add(h.plan.host.id);
     else failure ??= why;
@@ -152,9 +156,21 @@ export async function assign(tx: Tx, input: CreateBookingInput, hosts: LoadedHos
   const groupOf = (h: LoadedHost) => h.plan.groupId ?? "";
   const emptyGroup = [...new Set(pool.map(groupOf))].some((g) => !pool.some((h) => groupOf(h) === g && free.has(h.plan.host.id)));
   if (blocked || emptyGroup) throw new BookingFailure("SLOT_UNAVAILABLE", failure ?? "booking_conflict");
+  // A team's "only the first slot of the day" counts over the hosts the booking page offered.
+  const assertFirstSlot = (offered: LoadedHost[]) => {
+    if (!engineEvent.onlyFirstSlot || !input.hosts || input.anyTime) return;
+    const team: TeamHostInput[] = offered.flatMap((h) => {
+      const host = inputs.get(h.plan.host.id);
+      return host ? [{ host, fixed: h.plan.fixed, ...(h.plan.groupId && { groupId: h.plan.groupId }) }] : [];
+    });
+    if (!isTeamSlotOffered(engineEvent, team, occurrences[0], { now: input.now, rescheduleUid })) throw new BookingFailure("SLOT_UNAVAILABLE", "not_first_slot");
+  };
   const fixedIds = fixed.map((h) => h.plan.host.id);
   let candidates = pool.filter((h) => free.has(h.plan.host.id));
-  if (!candidates.length) return { organizer: fixed[0].plan.host, hostIds: fixedIds, reason: null };
+  if (!candidates.length) {
+    assertFirstSlot(fixed);
+    return { organizer: fixed[0].plan.host, hostIds: fixedIds, reason: null };
+  }
   // Counted under the lock, so two bookings cannot both slip a host past the threshold.
   const activePool = pool.filter((h) => active.has(h.plan.host.id));
   const [response] = input.routingFormResponseId
@@ -165,6 +181,9 @@ export async function assign(tx: Tx, input: CreateBookingInput, hosts: LoadedHos
     const allowed = hostsWithinMaxLead(activePool.map((h) => h.plan), stats, et.roundRobinMaxLead);
     candidates = candidates.filter((h) => allowed.has(h.plan.host.id));
     if ([...new Set(pool.map(groupOf))].some((g) => !candidates.some((h) => groupOf(h) === g))) throw new BookingFailure("SLOT_UNAVAILABLE", "load_balancing");
+    assertFirstSlot([...fixed, ...activePool.filter((h) => allowed.has(h.plan.host.id))]);
+  } else {
+    assertFirstSlot([...fixed, ...activePool]);
   }
   // One pick per group, in position order with the implicit group last; the first pick organizes.
   const groups = await tx

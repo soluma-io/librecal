@@ -27,6 +27,8 @@ export type BookingError =
   | "LINK_INVALID"
   /** The event type's policy forbids this (EVT-017), e.g. cancelling within the cutoff. */
   | "NOT_ALLOWED"
+  /** The event type asks this side (booker or host) for a reason to cancel, and none was given. */
+  | "REASON_REQUIRED"
   | "INVALID_RECURRENCE"
   /** Accept/reject on a booking that is not pending (BKG-012). */
   | "NOT_PENDING"

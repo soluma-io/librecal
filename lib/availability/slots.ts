@@ -1,7 +1,7 @@
 import { IntervalIndex } from "./intervals";
 import { type LimitChecker, limitChecker } from "./limits";
 import { expandSchedule, localDaysCovering } from "./schedule";
-import { addDays, type LocalDate, localDateOf, parseDate, wallToUtc, weekdayOf } from "./tz";
+import { addDays, formatDate, type LocalDate, localDateOf, parseDate, wallToUtc, weekdayOf } from "./tz";
 import type {
   EventTypeInput,
   ExcludedSlot,
@@ -175,18 +175,57 @@ function validate(event: EventTypeInput): void {
 }
 
 /**
+ * The window widened to whole local days in `timeZone`, so "the first free time of the day" is
+ * never cut off by a window that starts mid-day.
+ */
+export function wholeLocalDays(window: Interval, timeZone: string): Interval {
+  const first = localDateOf(window.start, timeZone);
+  const last = localDateOf(window.end - 1, timeZone);
+  return { start: Math.min(window.start, wallToUtc(first, 0, timeZone)), end: Math.max(window.end, wallToUtc(addDays(last, 1), 0, timeZone)) };
+}
+
+/**
+ * Keeps the earliest slot of each local day in `timeZone` (the "only the first slot" option);
+ * `dropped` gets the others. Slots must be sorted by start.
+ */
+export function firstSlotPerDay<S extends Slot>(slots: readonly S[], timeZone: string, dropped?: S[]): S[] {
+  const seen = new Set<string>();
+  return slots.filter((slot) => {
+    const day = formatDate(localDateOf(slot.start, timeZone));
+    if (!seen.has(day)) {
+      seen.add(day);
+      return true;
+    }
+    dropped?.push(slot);
+    return false;
+  });
+}
+
+const inWindow = (window: Interval) => (slot: Slot) => slot.start >= window.start && slot.start < window.end;
+
+/**
  * Bookable slots for one host and event type in `query.window` (AVL-003). Pure and
  * deterministic: identical inputs give identical outputs (NFR-005).
  */
 export function computeSlots(event: EventTypeInput, host: HostInput, query: SlotQuery): SlotResult {
   validate(event);
-  const ctx = buildContext(event, host, query);
-  const slots: Slot[] = [];
+  const tz = host.schedule.timeZone;
+  // The first slot of a day is only known when the whole day is looked at.
+  const window = event.onlyFirstSlot ? wholeLocalDays(query.window, tz) : query.window;
+  const ctx = buildContext(event, host, { ...query, window });
+  let slots: Slot[] = [];
   const excluded: ExcludedSlot[] = [];
-  for (const slot of candidates(ctx, query.window, host.schedule.timeZone)) {
+  for (const slot of candidates(ctx, window, tz)) {
     const why = exclusion(ctx, slot);
     if (!why) slots.push(ctx.event.seats ? { ...slot, seatsRemaining: joinableSeat(ctx, slot)?.remaining ?? ctx.event.seats } : slot);
     else if (query.explain) excluded.push({ ...slot, ...why });
+  }
+  if (event.onlyFirstSlot) {
+    const later: Slot[] = [];
+    slots = firstSlotPerDay(slots, tz, later).filter(inWindow(query.window));
+    if (!query.explain) return { slots };
+    const all = [...excluded, ...later.map((s) => ({ start: s.start, end: s.end, reason: "not_first_slot" as const }))];
+    return { slots, excluded: all.filter(inWindow(query.window)).toSorted((a, b) => a.start - b.start) };
   }
   return query.explain ? { slots, excluded } : { slots };
 }

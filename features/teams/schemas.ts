@@ -95,10 +95,13 @@ export const LOCKABLE_FIELDS = {
   durations: ["durationMinutes", "extraDurations", "slotIntervalMinutes"],
   locations: ["locations"],
   questions: ["questions", "splitName", "emailDomainRule", "requiresBookerEmailVerification"],
-  timing: ["bufferBeforeMinutes", "bufferAfterMinutes", "minNoticeMinutes", "horizonType", "horizonDays", "rangeStart", "rangeEnd"],
+  timing: ["bufferBeforeMinutes", "bufferAfterMinutes", "minNoticeMinutes", "horizonType", "horizonDays", "rangeStart", "rangeEnd", "onlyFirstSlot"],
   limits: ["bookingLimits", "durationLimits", "maxGuests"],
   confirmation: ["requiresConfirmation", "confirmationThresholdMinutes"],
-  policies: ["disableCancelling", "disableRescheduling", "cancelCutoffMinutes", "rescheduleCutoffMinutes", "hideOrganizerEmail", "lockTimeZone", "redirectUrl", "redirectForwardParams"],
+  policies: [
+    "disableCancelling", "disableRescheduling", "cancelCutoffMinutes", "rescheduleCutoffMinutes", "cancellationReasonRequired", "hideOrganizerEmail",
+    "hideCalendarNotes", "replyToEmail", "lockTimeZone", "defaultLayout", "weekStart", "redirectUrl", "redirectForwardParams",
+  ],
 } as const;
 export type LockableField = keyof typeof LOCKABLE_FIELDS;
 export const LOCKABLE_LABELS: Record<LockableField, string> = {

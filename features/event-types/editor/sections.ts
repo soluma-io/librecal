@@ -98,16 +98,16 @@ const FIELD_SECTION: Record<string, SectionKey> = {
   locations: "basics", destinationCalendarId: "basics",
   scheduleId: "availability", conflictCalendarIds: "availability",
   questions: "booking-form", maxGuests: "booking-form", splitName: "booking-form",
-  eventNameTemplate: "confirmation", redirectUrl: "confirmation", redirectForwardParams: "confirmation",
-  lockTimeZone: "appearance",
+  eventNameTemplate: "confirmation", redirectUrl: "confirmation", redirectForwardParams: "confirmation", replyToEmail: "confirmation",
+  lockTimeZone: "appearance", defaultLayout: "appearance", weekStart: "appearance",
   priceAmount: "payments", priceCurrency: "payments", refundPolicy: "payments", seatsPerSlot: "payments", seatsShowAttendees: "payments",
   recurringFrequency: "recurring", recurringMaxCount: "recurring",
   bufferBeforeMinutes: "limits", bufferAfterMinutes: "limits", minNoticeMinutes: "limits", slotIntervalMinutes: "limits",
   horizonType: "limits", horizonDays: "limits", rangeStart: "limits", rangeEnd: "limits",
-  bookingLimits: "limits", durationLimits: "limits", maxActiveBookingsPerBooker: "limits",
-  disableCancelling: "reschedule", disableRescheduling: "reschedule", cancelCutoffMinutes: "reschedule", rescheduleCutoffMinutes: "reschedule",
+  bookingLimits: "limits", durationLimits: "limits", maxActiveBookingsPerBooker: "limits", onlyFirstSlot: "limits",
+  cancellationReasonRequired: "reschedule", disableCancelling: "reschedule", disableRescheduling: "reschedule", cancelCutoffMinutes: "reschedule", rescheduleCutoffMinutes: "reschedule",
   requiresConfirmation: "privacy", confirmationThresholdMinutes: "privacy", requiresBookerEmailVerification: "privacy",
-  emailDomainRule: "privacy", hideOrganizerEmail: "privacy", linkOnly: "privacy",
+  emailDomainRule: "privacy", hideOrganizerEmail: "privacy", hideCalendarNotes: "privacy", linkOnly: "privacy",
 };
 
 export function sectionOfField(path: string): SectionKey | null {

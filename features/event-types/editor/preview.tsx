@@ -39,6 +39,8 @@ function formConfigOf(f: EventTypeFormInput, target: { username: string; team?: 
     questions: (f.questions ?? []).map((q) => ({ ...q, options: q.options ?? [], condition: q.condition ?? null })),
     recurring: f.recurringFrequency && f.recurringMaxCount ? { frequency: f.recurringFrequency, maxCount: f.recurringMaxCount } : null,
     requiresConfirmation: Boolean(f.requiresConfirmation),
+    splitName: Boolean(f.splitName),
+    emailVerification: Boolean(f.requiresBookerEmailVerification),
     ...(f.priceAmount && f.priceCurrency && { price: { amount: f.priceAmount, currency: f.priceCurrency, holdMinutes: 15 } }),
     prefill: sample,
     utm: null,
@@ -111,8 +113,8 @@ function PagePreview() {
   return (
     <BookerCard>
       <BookingWidget
-        // A new slug, zone lock or durations make a new booker (its first load uses them).
-        key={`${saved.slug}|${saved.lockTimeZone}|${savedDurations.join(",")}`}
+        // A new slug, zone lock, durations or default layout make a new booker (its first load uses them).
+        key={`${saved.slug}|${saved.lockTimeZone}|${savedDurations.join(",")}|${form.defaultLayout}`}
         preview
         title={form.title || saved.title}
         hostName={config.hostName}
@@ -120,7 +122,8 @@ function PagePreview() {
         durations={savedDurations}
         seated={form.seatsPerSlot !== null}
         lockTimeZone={saved.lockTimeZone ?? null}
-        weekStart={config.weekStart}
+        initialLayout={form.defaultLayout ?? undefined}
+        weekStart={form.weekStart ?? config.weekStart}
         form={formConfigOf(form, config.bookingTarget, saved.slug, config.meetingServerName, { answers: {} })}
       />
     </BookerCard>

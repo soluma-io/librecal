@@ -260,6 +260,13 @@
       "when": 1796752934213,
       "tag": "0036_payment_review_and_refund_told",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796768390421,
+      "tag": "0037_event_type_editor_settings",
+      "breakpoints": true
     }
   ]
 }

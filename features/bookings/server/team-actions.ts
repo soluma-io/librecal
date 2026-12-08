@@ -20,6 +20,8 @@ const schema = z.object({
   reason: z.string().trim().max(500).optional(),
 });
 
+const REASON_REQUIRED = "Please give a reason for cancelling.";
+
 /** An admin or the team's manager cancels any booking of the team's event types (TEAM-013). */
 export async function teamAdminCancelAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
@@ -41,6 +43,10 @@ export async function teamAdminCancelAction(_prev: ActionState, formData: FormDa
     notice = cancelNotice(cancelled.payment);
   } catch (error) {
     if (error instanceof TeamError) return { status: "error", message: "Only an admin or the team's manager can do that." };
+    if (error instanceof BookingFailure && error.code === "REASON_REQUIRED") {
+      // Shown under the reason field.
+      return { status: "error", message: REASON_REQUIRED, fieldErrors: { reason: REASON_REQUIRED } };
+    }
     if (error instanceof BookingFailure) return { status: "error", message: "This booking can't be cancelled anymore." };
     throw error;
   }

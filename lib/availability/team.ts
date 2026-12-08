@@ -1,5 +1,5 @@
-import { computeSlots } from "./slots";
-import type { EventTypeInput, ExcludedSlot, HostInput, Slot, SlotQuery } from "./types";
+import { computeSlots, firstSlotPerDay, wholeLocalDays } from "./slots";
+import type { EventTypeInput, ExcludedSlot, HostInput, Ms, Slot, SlotQuery } from "./types";
 
 /**
  * Team availability (TEAM-004/005/007): per-host slots from the single-host engine, combined.
@@ -35,8 +35,40 @@ export interface TeamSlotResult {
 
 const key = (s: Slot) => `${s.start}:${s.end}`;
 
+/**
+ * The zone a team's days are counted in for "only the first slot": the first fixed host's
+ * schedule, else the first host's. With a common team schedule (TEAM-016) every host shares it.
+ */
+export function teamTimeZone(hosts: readonly TeamHostInput[]): string {
+  return (hosts.find((h) => h.fixed) ?? hosts[0]).host.schedule.timeZone;
+}
+
+/**
+ * Combined slots of a team. With `onlyFirstSlot` the rule applies to the team's combined times
+ * (the earliest time any valid host combination can take), not to each host on their own.
+ */
 export function computeTeamSlots(event: EventTypeInput, hosts: readonly TeamHostInput[], query: SlotQuery): TeamSlotResult {
   if (!hosts.length) return { slots: [] };
+  if (!event.onlyFirstSlot) return combine(event, hosts, query);
+  const tz = teamTimeZone(hosts);
+  const result = combine({ ...event, onlyFirstSlot: false }, hosts, { ...query, window: wholeLocalDays(query.window, tz) });
+  const inWindow = (s: Slot) => s.start >= query.window.start && s.start < query.window.end;
+  const slots = firstSlotPerDay(result.slots, tz).filter(inWindow);
+  if (!result.excludedByHost) return { slots };
+  return { slots, excludedByHost: new Map([...result.excludedByHost].map(([id, list]) => [id, list.filter(inWindow)])) };
+}
+
+/**
+ * Booking-time check of the team-wide rules that per-host checks can't see (today: only the
+ * first slot of the day). True when the engine would offer exactly this slot to the team.
+ */
+export function isTeamSlotOffered(event: EventTypeInput, hosts: readonly TeamHostInput[], slot: Slot, context: { now: Ms; rescheduleUid?: string }): boolean {
+  const pad = 36 * 60 * 60_000;
+  const { slots } = computeTeamSlots(event, hosts, { now: context.now, window: { start: slot.start - pad, end: slot.start + pad }, rescheduleUid: context.rescheduleUid });
+  return slots.some((s) => s.start === slot.start && s.end === slot.end);
+}
+
+function combine(event: EventTypeInput, hosts: readonly TeamHostInput[], query: SlotQuery): TeamSlotResult {
   const fixed = hosts.filter((h) => h.fixed);
   const pool = hosts.filter((h) => !h.fixed);
   const perHost = new Map(hosts.map((h) => [h.host.userId, computeSlots(event, h.host, query)]));

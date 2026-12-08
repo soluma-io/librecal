@@ -40,6 +40,7 @@ const REASON_KEYS = {
   slot_held: "slotHeld",
   limit_reached: "limitReached",
   seats_full: "seatsFull",
+  not_first_slot: "notFirstSlot",
 } as const satisfies Record<ExclusionReason, string>;
 
 function validDate(value: unknown): string | null {

@@ -47,6 +47,7 @@ export const BOOKING_ACTION_MESSAGES: Partial<Record<BookingFailure["code"], str
   IN_PAST: "This booking is over, cancelled or declined already.",
   NOT_ALLOWED: "No-shows can only be marked once the meeting has started.",
   RESCHEDULE_NOT_ALLOWED: "The invitee can't move this booking online (recurring, seated, or rescheduling is turned off). Write to them, or cancel it.",
+  REASON_REQUIRED: "This event type requires a reason to cancel. Send one in reason.",
 };
 
 /** Host cancels (BKG-010): the time is released, the invitee is told, calendars and the room are cleaned up. */
