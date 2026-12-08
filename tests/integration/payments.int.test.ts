@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { booking, bookingHost, payment, paymentSettings, user } from "@/db/schema";
+import { attendee, booking, bookingHost, payment, paymentSettings, user } from "@/db/schema";
 import { queueCreatedEffects } from "@/features/bookings/server/after-create";
 import {
   cancelByAttendee,
@@ -30,7 +30,9 @@ import { handlePaymentWebhook } from "@/features/payments/server/webhook";
 import { ensureDefaultSchedule } from "@/features/schedules/server/service";
 import { createBookingProcessHandler } from "@/jobs/booking-process";
 import { createCipher } from "@/lib/crypto/encryption";
+import { renderEmail } from "@/lib/email/templates";
 import { parseEnv } from "@/lib/env";
+import { emailJobPayload, openEmail } from "@/lib/jobs/queues";
 import { stripe } from "@/lib/payments/stripe";
 import { createFakeStripe, type FakeStripe } from "./fakes/stripe";
 import { resetDatabase, testDatabase } from "./helpers";
@@ -305,9 +307,51 @@ describe("the hold ends", () => {
     const result = await handlePaymentWebhook({ db, cipher, config, enqueue, now: () => now }, body, headers);
     expect(result.body.outcome).toBe("refunded");
     expect(await statusOf(created.booking.id)).toMatchObject({ status: "cancelled" });
-    expect(jobs.at(-1)).toMatchObject({ key: "paymentRefund", payload: { paymentId: p.id } });
+    expect(jobs.find((j) => j.key === "paymentRefund")).toMatchObject({ payload: { paymentId: p.id } });
     await sendRefund(deps(), p.id);
     expect(fake.refunds).toEqual([{ payment_intent: `pi_${p.externalId!}`, amount: 5000, idempotencyKey: `refund:${p.id}:5000` }]);
+  });
+
+  it("tells the booker of a released hold that their late payment goes back, in their language", async () => {
+    const { created, payment: p } = await bookAndCheckout();
+    await db.update(attendee).set({ locale: "de" }).where(eq(attendee.bookingId, created.booking.id));
+    await expirePayment(deps(), p.id);
+    expect(jobs.filter((j) => j.key === "emailSend")).toEqual([]); // released: nobody is told
+    fake.sessions.get(p.externalId!)!.status = "open";
+    const late = fake.pay(p.externalId!, now);
+    await handlePaymentWebhook({ db, cipher, config, enqueue, now: () => now }, late.body, late.headers);
+
+    const sent = jobs.filter((j) => j.key === "emailSend");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].options?.id).toBeTruthy();
+    const email = openEmail(cipher, emailJobPayload.parse(sent[0].payload));
+    expect(email).toMatchObject({
+      to: booker.email,
+      template: "booking-cancelled",
+      props: { audience: "attendee", title: "Consultation between Ada and Grace", locale: "de", cancelledBy: "system", refund: { amount: 5000, refunded: 5000, currency: "EUR" } },
+    });
+    // The booker never had an invitation, so there is no calendar cancellation to send.
+    expect(email.template === "booking-cancelled" && email.props.ics).toBeUndefined();
+    const rendered = await renderEmail(email);
+    expect(rendered.text).toContain("Erstattung: 50,00");
+    expect(rendered.text).toContain("wird auf Ihr ursprüngliches Zahlungsmittel zurückgezahlt");
+
+    // Stripe sends the same event again: still one email.
+    jobs = [];
+    const repeat = fake.webhook("checkout.session.completed", fake.sessions.get(p.externalId!), now);
+    await handlePaymentWebhook({ db, cipher, config, enqueue, now: () => now }, repeat.body, repeat.headers);
+    expect(jobs).toEqual([]);
+  });
+
+  it("tells the booker in English by default", async () => {
+    const { payment: p } = await bookAndCheckout();
+    await expirePayment(deps(), p.id);
+    fake.sessions.get(p.externalId!)!.status = "open";
+    const late = fake.pay(p.externalId!, now);
+    await handlePaymentWebhook({ db, cipher, config, enqueue, now: () => now }, late.body, late.headers);
+    const [job] = jobs.filter((j) => j.key === "emailSend");
+    const rendered = await renderEmail(openEmail(cipher, emailJobPayload.parse(job.payload)));
+    expect(rendered.text).toContain("Refund: €50.00 is on its way to your original payment method.");
   });
 
   it("leaves a paid payment alone", async () => {

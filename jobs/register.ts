@@ -23,7 +23,7 @@ import { createDelegationProvisionHandler } from "./delegation-provision";
 import { createEmailSendHandler } from "./email-send";
 import { createMaintenanceHandler } from "./maintenance";
 import { createSmsSendHandler } from "./sms-send";
-import { createPaymentExpireHandler, createPaymentRefundHandler } from "./payments";
+import { createPaymentDeadHandler, createPaymentExpireHandler, createPaymentRefundHandler } from "./payments";
 import { paymentFetch } from "@/features/payments/server/config";
 import { decideRefund, closeUnpaidCheckout, type TxEnqueue } from "@/features/payments/server/service";
 import { sql } from "drizzle-orm";
@@ -121,6 +121,9 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
   );
   await boss.work(QUEUES.paymentExpire.name, { batchSize: 1, ...polling }, createPaymentExpireHandler(paymentJobs));
   await boss.work(QUEUES.paymentRefund.name, { batchSize: 1, ...polling }, createPaymentRefundHandler(paymentJobs));
+  // A close or refund that spent its retries goes to the audit log, where an administrator sees it.
+  await boss.work(QUEUES.paymentExpire.deadLetter, { batchSize: 1, ...polling }, createPaymentDeadHandler(paymentJobs, "paymentExpire"));
+  await boss.work(QUEUES.paymentRefund.deadLetter, { batchSize: 1, ...polling }, createPaymentDeadHandler(paymentJobs, "paymentRefund"));
   await boss.work(QUEUES.maintenance.name, createMaintenanceHandler({ db: deps.db }));
   for (const { queue, cron } of SCHEDULES) await boss.schedule(queue, cron);
 }

@@ -129,7 +129,7 @@ Open **Embed** on any event type, your profile, a team or a routing form. Pick i
 ```bash
 git clone https://github.com/soluma-io/meetpad.git && cd meetpad
 cp .env.example .env   # set APP_URL, AUTH_SECRET, ENCRYPTION_KEY, POSTGRES_PASSWORD and SMTP
-MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.19 docker compose up -d --no-build
+MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.20 docker compose up -d --no-build
 ```
 
 Environment variables and database names keep their OpenCalendar names, and embeds, webhook

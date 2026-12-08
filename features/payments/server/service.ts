@@ -11,6 +11,7 @@ import { errorSummary, logger } from "@/lib/logger";
 import { refundAmount } from "@/lib/payments/money";
 import { PaymentProviderError } from "@/lib/payments/types";
 import { type PaymentConfig, paymentContext } from "./config";
+import { queueRefundNotice } from "./refund-notice";
 
 /**
  * The paid-booking lifecycle (PAY-002…005, ADR-0016):
@@ -23,7 +24,7 @@ import { type PaymentConfig, paymentContext } from "./config";
  *    host confirms bookings, and only then do the usual emails, calendar events and webhooks run.
  * 3. Unpaid at the end of the hold: the checkout is closed and the booking released (cancelled by
  *    the system, no emails: the booker never had a confirmation). A payment that still arrives for
- *    a released booking is refunded in full.
+ *    a released, cancelled or deleted booking is refunded in full, and the booker is emailed so.
  * 4. Cancelling or declining a paid booking decides the refund once (`decideRefund`) and queues
  *    `payment.refund`, which asks the provider with an idempotency key.
  */
@@ -208,6 +209,8 @@ export async function confirmPaid(
     if (b?.status !== "awaiting_payment") {
       // Released, cancelled, or gone with its host's account before the money arrived: give it all back.
       await recordRefund(tx, deps.enqueue, p, p.amount, now);
+      // The booker paid for a booking that had ended: they are told the money goes back.
+      await queueRefundNotice(tx, deps, p, { amount: p.amount, refunded: p.amount, currency: p.currency });
       logger.info("payment.refund_late_payment", { paymentId: p.id });
       return "refunded";
     }

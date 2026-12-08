@@ -6,6 +6,31 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.20.0] - 2026-12-08
+
+Every booker whose money goes back is told so, and payments the server gives up on show in the
+audit log. One migration, applied automatically on start.
+
+### Fixed
+- **A late payment is refunded and the booker is emailed** (PAY-003/004). A payment that comes in
+  after its booking ended (the hold ran out, the booking was cancelled before it was paid, or its
+  host's account was deleted while the booker was at the checkout) was refunded in full without a
+  word. The booker now gets the cancellation email with the refund line ("Refund: €50.00 is on its
+  way to your original payment method."), in their language, also when the payment arrives after
+  the host's account is gone.
+
+### Added
+- **Payments the server could not settle are in the audit log** (ADM-010). A checkout close or a
+  refund that spent its retries (for example while payments were switched off) is recorded as
+  **Checkout could not be closed** or **Refund could not be sent**, under **All payment events**,
+  with the reason, the amount and the Stripe checkout or payment ID to finish it in the Stripe
+  Dashboard. See [Administration](docs/06-user-guide/administration.md#payments-the-server-could-not-settle).
+
+### Upgrade notes
+- Migration `0035_payment_refund_notice` adds the nullable column `payment.refund_notice_sealed`.
+  No row is changed. Rolling back to 0.19.0 needs no schema change: 0.19.0 ignores the column.
+- Key rotation (`rotate-keys`) re-encrypts the new column too.
+
 ## [0.19.0] - 2026-12-08
 
 One app shell: every page has the same sidebar, the same top bar and the same content width.
