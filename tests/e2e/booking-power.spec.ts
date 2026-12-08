@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { configureProfile, createEventType, expectAccessible, firstSlotButton, guardBrowserErrors, pickFirstAvailableDay, signUpVerified } from "./helpers";
+import { configureProfile, createEventType, expectAccessible, expectTopBar, firstSlotButton, guardBrowserErrors, pickFirstAvailableDay, signUpVerified } from "./helpers";
 import { uniqueEmail, waitForEmail, waitForEmailLink } from "./mailpit";
 
 /**
@@ -112,7 +112,7 @@ test("seats: a second booker joins the same time and sees the seats left", async
 test("troubleshooter explains why times are unavailable (AVL-008)", async ({ page }) => {
   await setupHost(page);
   await page.goto("/availability/troubleshoot");
-  await expect(page.getByRole("heading", { name: "Troubleshooter" })).toBeVisible();
+  await expectTopBar(page, "Availability", ["Troubleshooter"]);
   await expect(page.getByRole("cell", { name: /Outside your working hours|Too soon|Available/ }).first()).toBeVisible();
   await expectAccessible(page);
 });

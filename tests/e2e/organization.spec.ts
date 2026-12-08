@@ -1,17 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import {
-  addMemberAsAdmin,
-  createTeamAsAdmin,
-  expectAccessible,
-  expectSaved,
-  firstSlotButton,
-  guardBrowserErrors,
-  pickFirstAvailableDay,
-  queryValue,
-  signUpAs,
-  topLevelMenu,
-  waitForHydration,
-} from "./helpers";
+import { addMemberAsAdmin, createTeamAsAdmin, expectAccessible, expectSaved, expectTopBar, firstSlotButton, guardBrowserErrors, pickFirstAvailableDay, queryValue, signUpAs, topLevelMenu, waitForHydration } from "./helpers";
 import { uniqueEmail } from "./mailpit";
 
 /**
@@ -79,9 +67,7 @@ test("a member's menu is only their own things, and admin and team addresses are
 
 test("an admin who is not in a team runs it without ever joining", async ({ browser }) => {
   runId = await createTeamAsAdmin(admin, RUN);
-  const bar = admin.locator("[data-shell=top-bar]");
-  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/^Teams/);
-  await expect(bar.getByRole("heading", { level: 1 })).toHaveText(RUN);
+  await expectTopBar(admin, "Teams", [RUN]);
   await expect(admin.getByText("You are not in this team.")).toBeVisible();
   await expect(admin.getByRole("button", { name: "Add me" })).toBeVisible();
   await expectAccessible(admin);

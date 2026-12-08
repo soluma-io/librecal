@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createTeamAsAdmin, execSql, guardBrowserErrors, pickOption, queryValue, signUpAs, waitForHydration } from "./helpers";
+import { createTeamAsAdmin, execSql, expectTopBar, guardBrowserErrors, pickOption, queryValue, signUpAs, waitForHydration } from "./helpers";
 
 guardBrowserErrors();
 
@@ -25,7 +25,7 @@ test("webhooks: an admin makes one for a team on its own page, finds it by scope
   // A new webhook is a page: Save waits for an address, a scope and one filter.
   await expect(page).toHaveURL(/\/settings\/integrations\/webhooks\/new$/);
   await waitForHydration(page);
-  await expect(bar.getByRole("heading", { level: 1 })).toHaveText("New webhook");
+  await expectTopBar(page, "Integrations", ["New webhook"]);
   const save = foot.getByRole("button", { name: /^Save/ });
   await expect(bar.getByRole("button", { name: /^Save/ })).toHaveCount(0);
   await expect(save).toBeDisabled();

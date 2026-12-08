@@ -48,10 +48,11 @@ async function open(browser: Browser, route: AppRoute, width: number) {
   return { context, page };
 }
 
+/** The element's box; a page without it fails at once rather than waiting out the test. */
 const box = async (page: Page, selector: string) => {
-  const b = await page.locator(selector).first().boundingBox();
-  expect(b, selector).not.toBeNull();
-  return b!;
+  const b = await page.locator(selector).first().boundingBox({ timeout: 5_000 }).catch(() => null);
+  if (!b) throw new Error(`no ${selector}`);
+  return b;
 };
 
 /** Every nav column on the page that is drawn (in the sidebar, the rail or the open drawer). */

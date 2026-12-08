@@ -1,15 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import {
-  configureProfile,
-  createEventType,
-  execSql,
-  expectAccessible,
-  expectSaved,
-  guardBrowserErrors,
-  pickOption,
-  signUpVerified,
-  waitForHydration,
-} from "./helpers";
+import { configureProfile, createEventType, execSql, expectAccessible, expectSaved, expectTopBar, guardBrowserErrors, pickOption, signUpVerified, waitForHydration } from "./helpers";
 import { uniqueEmail, waitForEmail, waitForEmailLink } from "./mailpit";
 
 /**
@@ -68,8 +58,7 @@ test("Settings holds the Organization sections for an admin: Integrations, Gener
   await sections.getByRole("link", { name: "Users" }).click();
   await expect(admin).toHaveURL(/\/settings\/users$/);
   const bar = admin.locator("[data-shell=top-bar]");
-  await expect(bar.locator("h1")).toHaveText("Users");
-  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/^Settings\s*\/$/);
+  await expectTopBar(admin, "Users");
   await expect(bar.getByRole("link", { name: /Invite/ })).toBeVisible();
   // The account counts sit on the list's quick filters.
   const chips = admin.getByRole("navigation", { name: "Quick filters" });
@@ -118,10 +107,8 @@ test("branding renames the app and controls the footer (ADM-011)", async ({ brow
   await admin.goto("/settings/branding");
   await waitForHydration(admin);
   await expectAccessible(admin);
-  // Settings / Branding on the left, no Save button.
-  const bar = admin.locator("[data-shell=top-bar]");
-  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/^Settings\s*\/$/);
-  await expect(bar.locator("h1")).toHaveText("Branding");
+  // Branding on the left, no Save button.
+  await expectTopBar(admin, "Branding");
   await expect(admin.getByRole("button", { name: /^Save/ })).toHaveCount(0);
   // A blank app name is refused at its field and the saved name stays.
   await admin.getByLabel("App name").fill("");
@@ -303,10 +290,10 @@ test("a row opens the account's page, where an admin disables and promotes it (A
   await row.getByRole("link", { name: "Open Member Mo" }).click();
   await expect(admin).toHaveURL(/\/settings\/users\/[^/?]+$/);
   await waitForHydration(admin);
-  // Settings / Users / Member Mo, everything on one page: no tabs.
+  // Users / Member Mo, everything on one page: no tabs.
   const bar = admin.locator("[data-shell=top-bar]");
-  await expect(bar.locator("h1")).toHaveText("Member Mo");
-  await expect(bar.getByRole("navigation", { name: "Path" }).getByRole("link", { name: "Users" })).toHaveAttribute("href", "/settings/users");
+  await expectTopBar(admin, "Users", ["Member Mo"]);
+  await expect(bar.locator("h1").getByRole("link", { name: "Users" })).toHaveAttribute("href", "/settings/users");
   await expect(admin.getByRole("navigation", { name: "Member Mo" })).toHaveCount(0);
   await expect(admin.locator("[data-shell=main]").getByText(memberEmail).first()).toBeVisible();
   await expect(admin.getByText("Member Mo hasn't set up two-factor sign-in.")).toBeVisible();

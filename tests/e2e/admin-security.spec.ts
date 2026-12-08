@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectAccessible, expectSaved, guardBrowserErrors, pickOption, signUpAs, waitForHydration } from "./helpers";
+import { expectAccessible, expectSaved, expectTopBar, guardBrowserErrors, pickOption, signUpAs, waitForHydration } from "./helpers";
 
 /**
  * Settings > Audit log (ADM-010): an admin finds their own sign-in and filters the log by action,
@@ -13,9 +13,7 @@ test("an admin sees their own sign-in in the audit log and filters it by action"
   await page.goto("/settings");
   await page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Audit log" }).click();
   await expect(page).toHaveURL(/\/settings\/audit-log$/);
-  const bar = page.locator("[data-shell=top-bar]");
-  await expect(bar.locator("h1")).toHaveText("Audit log");
-  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/^Settings/);
+  await expectTopBar(page, "Audit log");
 
   const log = page.getByRole("table", { name: "Audit log" });
   const mine = log.getByRole("row").filter({ hasText: email });
@@ -65,7 +63,7 @@ test("an admin renames an app and changes its scopes on its page, and the log sh
   await page.getByLabel("App name").fill(after);
   await page.getByLabel("App name").blur();
   await expectSaved(page);
-  await expect(page.locator("[data-shell=top-bar] h1")).toHaveText(after);
+  await expectTopBar(page, "Integrations", [after]);
   await page.getByRole("checkbox", { name: /bookings:read/ }).check();
   await expectSaved(page);
   await page.getByRole("checkbox", { name: /profile:read/ }).uncheck();

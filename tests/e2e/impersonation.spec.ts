@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { guardBrowserErrors, pickOption, queryValue, signUpAs, waitForHydration } from "./helpers";
+import { expectTopBar, guardBrowserErrors, pickOption, queryValue, signUpAs, waitForHydration } from "./helpers";
 
 /**
  * Impersonation (ADM-016, ADR-0022): a member opts in under Settings > Security, an admin signs in
@@ -70,7 +70,7 @@ test("Stop returns the admin to their own session, and the member sees who signe
   await admin.getByRole("button", { name: "Stop" }).click();
   await expect(admin).toHaveURL(new RegExp(`/settings/users/${memberId}$`));
   await expect(admin.getByText(/You’re signed in as/)).toHaveCount(0);
-  await expect(admin.locator("[data-shell=top-bar] h1")).toHaveText(MEMBER);
+  await expectTopBar(admin, "Users", [MEMBER]);
   await member.goto("/settings/security");
   await expect(member.getByText(/Admin Ada .*view only/)).toBeVisible();
   await expect(member.getByText("Reason: Checking why bookings fail")).toBeVisible();

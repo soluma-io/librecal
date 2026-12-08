@@ -1,5 +1,4 @@
 import { getTranslations } from "next-intl/server";
-import { Suspense } from "react";
 import { PanelBody, type SettingsNavGroup } from "@/features/dashboard/components/app-nav";
 import type { NavNode } from "@/features/dashboard/nav";
 import type { ResolvedSettings } from "@/features/instance/defaults";
@@ -27,16 +26,14 @@ export async function Panel({ nodes, settingsNode, settingsNav, account, setting
         rail && "wide:max-full:w-16",
       )}
     >
-      <Suspense fallback={null}>
-        <PanelBody
-          head={<PanelHead account={account} settings={settings} />}
-          nodes={nodes}
-          settingsNode={settingsNode}
-          settingsNav={settingsNav}
-          mainLabel={t("main")}
-          backLabel={t("backToApp", { app: settings.appName })}
-        />
-      </Suspense>
+      <PanelBody
+        head={<PanelHead account={account} settings={settings} />}
+        nodes={nodes}
+        settingsNode={settingsNode}
+        settingsNav={settingsNav}
+        mainLabel={t("main")}
+        backLabel={t("backToApp", { app: settings.appName })}
+      />
     </aside>
   );
 }

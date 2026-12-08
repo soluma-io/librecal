@@ -1,12 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import {
-  configureProfile,
-  createEventType,
-  expectAccessible,
-  guardBrowserErrors,
-  signUpVerified,
-  waitForHydration,
-} from "./helpers";
+import { configureProfile, createEventType, expectAccessible, expectTopBar, guardBrowserErrors, signUpVerified, waitForHydration } from "./helpers";
 
 guardBrowserErrors();
 
@@ -49,8 +42,8 @@ test("a schedule's page: path, ⋮, name and time zone, a row per day, Save in t
   await openWorkingHours(page);
 
   const bar = page.locator("[data-shell=top-bar]");
-  await expect(bar.getByRole("heading", { name: "Working hours", level: 1 })).toBeVisible();
-  await expect(bar.getByRole("navigation", { name: "Path" }).getByRole("link", { name: "Availability" })).toBeVisible();
+  await expectTopBar(page, "Availability", ["Working hours"]);
+  await expect(bar.locator("h1").getByRole("link", { name: "Availability" })).toHaveAttribute("href", "/availability");
   await expect(bar.getByRole("button", { name: "Save" })).toHaveCount(0);
   await expect(bar.getByRole("link", { name: /New schedule|Schedule/ })).toHaveCount(0);
   await bar.getByRole("button", { name: "More actions" }).click();
@@ -136,7 +129,7 @@ test("a new schedule is made in the side panel; Make default moves the marker", 
   await sheet.getByLabel("Name").fill("Support hours");
   await sheet.getByRole("button", { name: "Save" }).click();
   const bar = page.locator("[data-shell=top-bar]");
-  await expect(bar.getByRole("heading", { name: "Support hours", level: 1 })).toBeVisible();
+  await expectTopBar(page, "Availability", ["Support hours"]);
   await expect(page).toHaveURL(/\/availability\/[^/?]+$/);
 
   await bar.getByRole("button", { name: "More actions" }).click();
@@ -168,8 +161,8 @@ test("the troubleshooter: under Availability, inputs in the view row, a table of
   await createEventType(page, "Intro call", { minNotice: "0" });
   await page.goto("/availability/troubleshoot");
   const bar = page.locator("[data-shell=top-bar]");
-  await expect(bar.getByRole("heading", { name: "Troubleshooter", level: 1 })).toBeVisible();
-  await expect(bar.getByRole("navigation", { name: "Path" }).getByRole("link", { name: "Availability" })).toBeVisible();
+  await expectTopBar(page, "Availability", ["Troubleshooter"]);
+  await expect(bar.locator("h1").getByRole("link", { name: "Availability" })).toHaveAttribute("href", "/availability");
   await expect(bar.getByRole("link", { name: /New schedule/ })).toHaveCount(0);
   const row = page.locator("[data-shell=view-row]");
   await expect(row).toContainText("Event type");
