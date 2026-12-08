@@ -33,6 +33,8 @@ export type World = {
   personalForm: string;
   webhook: string;
   memberSchedule: string;
+  /** The manager's booking whose payment waits for a check (Settings > Payments, To review). */
+  paymentToReview: string;
 };
 let pool: Pool | undefined;
 export async function sql<T = Record<string, unknown>>(text: string, values: unknown[] = []): Promise<T[]> {
@@ -179,13 +181,15 @@ export async function seed(browser: Browser): Promise<World> {
     { type: consult, title: "Consultation", who: "Omar Haddad", start: at(-5, 13), minutes: 60, status: "accepted", host: manager.id },
     { type: intro, title: "Intro call", who: "Zoe Martin", start: at(5, 9), minutes: 15, status: "cancelled", host: manager.id },
   ];
+  let paymentToReview = "";
   for (const b of bookings) {
     const bookingId = id();
+    const uid = id();
     const end = new Date(b.start.getTime() + b.minutes * 60_000);
     await sql(
       `INSERT INTO booking (id, uid, manage_token_hash, ical_uid, event_type_id, organizer_id, status, title, start_at, end_at, time_zone, location_kind, cancelled_at, cancelled_by)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'jitsi', $12, $13)`,
-      [bookingId, id(), id(), `${id()}@meetpad`, b.type, b.host, b.status, `${b.title} with ${b.who}`, b.start, end, TZ,
+      [bookingId, uid, id(), `${id()}@meetpad`, b.type, b.host, b.status, `${b.title} with ${b.who}`, b.start, end, TZ,
         b.status === "cancelled" ? new Date(now - DAY) : null, b.status === "cancelled" ? "attendee" : null],
     );
     await sql(`INSERT INTO attendee (id, booking_id, name, email, time_zone) VALUES ($1, $2, $3, $4, $5)`, [
@@ -196,6 +200,7 @@ export async function seed(browser: Browser): Promise<World> {
     ]);
     // One consultation was paid at another amount than its price: it waits for a check (PAY-003).
     if (b.who === "Priya Nair") {
+      paymentToReview = uid;
       await sql(
         `INSERT INTO payment (id, booking_id, provider, external_id, external_payment_id, amount, currency, status, hold_until, paid_at, expected_amount, expected_currency)
          VALUES ($1, $2, 'stripe', $3, $4, 4500, 'EUR', 'paid', now(), now(), 5000, 'EUR')`,
@@ -323,6 +328,7 @@ export async function seed(browser: Browser): Promise<World> {
     personalForm,
     webhook: orgHook,
     memberSchedule,
+    paymentToReview,
   };
 }
 

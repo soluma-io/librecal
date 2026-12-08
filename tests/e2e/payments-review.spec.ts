@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { guardBrowserErrors } from "./helpers";
-import { closeWorldPool, seed, sql, type World } from "./world";
+import { closeWorldPool, seed, type World } from "./world";
 
 guardBrowserErrors();
 
@@ -18,10 +18,7 @@ test.afterAll(closeWorldPool);
 
 test("an administrator opens the booking of a payment to review, which someone else hosts", async ({ browser }) => {
   // The world's consultation paid 45 instead of 50, hosted by the manager.
-  const [paid] = await sql<{ uid: string }>(
-    `SELECT b.uid FROM booking b JOIN payment p ON p.booking_id = b.id WHERE b.organizer_id = $1 AND p.expected_amount IS NOT NULL`,
-    [world.ids.manager],
-  );
+  const paid = { uid: world.paymentToReview };
   const context = await browser.newContext({ storageState: world.state.admin, locale: "en-US" });
   const page = await context.newPage();
   for (const width of [1440, 390]) {
@@ -42,10 +39,7 @@ test("an administrator opens the booking of a payment to review, which someone e
 });
 
 test("a member's link to someone else's booking opens nothing", async ({ browser }) => {
-  const [paid] = await sql<{ uid: string }>(
-    `SELECT b.uid FROM booking b JOIN payment p ON p.booking_id = b.id WHERE b.organizer_id = $1 AND p.expected_amount IS NOT NULL`,
-    [world.ids.manager],
-  );
+  const paid = { uid: world.paymentToReview };
   const context = await browser.newContext({ storageState: world.state.member, locale: "en-US" });
   const page = await context.newPage();
   await page.goto(`/bookings?booking=${paid.uid}`);

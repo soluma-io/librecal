@@ -145,8 +145,9 @@ describe("deleting a host with paid upcoming bookings", () => {
     );
     // The bookers' cancellation emails say the money goes back, with the calendar cancellation,
     // under the id the booking's own job would use for a refund email.
-    expect(emails()).toEqual(
-      [first, second].map((m) =>
+    // The two cancellations run side by side: their emails come in either order.
+    expect(emails().toSorted((a, b) => a.to.localeCompare(b.to))).toEqual(
+      [first, second].toSorted((a, b) => a.email.localeCompare(b.email)).map((m) =>
         expect.objectContaining({
           id: refundDecidedJobId(m.payment.id, 5000),
           to: m.email,

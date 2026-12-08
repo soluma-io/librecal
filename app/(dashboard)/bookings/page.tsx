@@ -17,7 +17,7 @@ import { type BookingDay, groupByDay } from "@/features/bookings/host-list";
 import { hostsOfRow, loadBookingsView } from "@/features/bookings/server/bookings-view";
 import { BOOKING_TABS, type BookingTab, findHostBookingTab, type HostBooking } from "@/features/bookings/server/service";
 import { findBookingForAdmin, type TeamBooking } from "@/features/bookings/server/team-list";
-import { sessionActor } from "@/features/teams/server/actor";
+import { isAdmin, sessionActor } from "@/features/teams/server/actor";
 import { addDays, localDateOf, parseDate, wallToUtc } from "@/lib/availability/tz";
 import { requireUser } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
@@ -112,10 +112,11 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   // a booking they don't host, or one already in this list, leaves the page as it is. An administrator
   // (Settings > Payments links every payment's booking) sees someone else's booking in the sheet, read-only.
   let adminView: TeamBooking | null = null;
-  if (selected && selected !== SHEET_NONE && !open) {
+  const actor = sessionActor(user);
+  if (selected && selected !== SHEET_NONE && !open && (params.tab === undefined || isAdmin(actor))) {
     const home = await findHostBookingTab(db, user.id, selected, now);
     if (home && home !== tab && params.tab === undefined) redirect(href({ tab: home, booking: selected }));
-    if (!home) adminView = await findBookingForAdmin(db, sessionActor(user), selected);
+    if (!home) adminView = await findBookingForAdmin(db, actor, selected);
   }
   const shown = open ?? adminView;
   const filterProps = {

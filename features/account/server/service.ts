@@ -83,15 +83,16 @@ export type DeleteAccountOptions = {
 /**
  * Queues the cancellation emails of a booking the deletion just cancelled, in the cancelling
  * transaction (attendees only: the host account is going). A booking never paid was never
- * confirmed to anyone, so nobody is emailed about it. `told`: the booker's refund recorded as told
- * in this transaction; their email takes the refund email's id, as the booking job's would.
- * An email that can't be built is logged; it never holds up the cancellation.
+ * confirmed to anyone, so nobody is emailed about it. `refund`: decided in this transaction; the
+ * booker's email carries it, and as it is queued the refund is recorded as told, under the refund
+ * email's id, as the booking job's would be. An email that can't be built is logged; it never holds
+ * up the cancellation (a refund it would have told stays untold, for the deletion's last step).
  */
 async function queueCancelledEmails(
   tx: Tx,
   emails: DeletionEmails,
   row: typeof booking.$inferSelect,
-  told: { paymentId: string; refunded: number } | null,
+  refund: { paymentId: string; refunded: number } | null,
   now: number,
 ): Promise<void> {
   const details = await bookingDetails(tx, row);
@@ -113,7 +114,8 @@ async function queueCancelledEmails(
       continue;
     }
     const props = email.props as { audience?: string; refund?: unknown };
-    const id = told && props.audience === "attendee" && props.refund ? refundDecidedJobId(told.paymentId, told.refunded) : stableJobId(`${row.id}:deleted:${email.template}:${email.to}:${i}`);
+    const tellsRefund = refund && props.audience === "attendee" && props.refund && (await markRefundTold(tx, refund.paymentId, refund.refunded));
+    const id = tellsRefund ? refundDecidedJobId(refund.paymentId, refund.refunded) : stableJobId(`${row.id}:deleted:${email.template}:${email.to}:${i}`);
     await emails.enqueue(tx, "emailSend", job, { id });
   }
 }
@@ -134,15 +136,14 @@ async function cancelOne(db: Database, bookingId: string, now: number, options: 
           .where(and(eq(payment.bookingId, row.id), inArray(payment.status, [...PAID_STATES])))
           .orderBy(desc(payment.createdAt))
           .limit(1);
-        let told: { paymentId: string; refunded: number } | null = null;
+        let refund: { paymentId: string; refunded: number } | null = null;
         if (!paid) {
           await closeUnpaidCheckout(tx, options.payments.enqueue, row.id);
         } else {
           const decision = await decideRefundIn(tx, options.payments.enqueue, row.id, now);
-          // The booker's cancellation email, queued below in this transaction, carries this refund.
-          if (decision && (await markRefundTold(tx, paid.id, decision.refunded))) told = { paymentId: paid.id, refunded: decision.refunded };
+          if (decision) refund = { paymentId: paid.id, refunded: decision.refunded };
         }
-        await queueCancelledEmails(tx, options.emails, row, told, now);
+        await queueCancelledEmails(tx, options.emails, row, refund, now);
       },
     });
   } catch (error) {

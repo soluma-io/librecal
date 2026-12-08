@@ -87,6 +87,8 @@ export const APP_ROUTES: AppRoute[] = [
   { name: "admin-access", as: "admin", path: () => "/settings/access", kind: "form" },
   { name: "admin-branding", as: "admin", path: () => "/settings/branding", kind: "form" },
   { name: "admin-payments", as: "admin", path: () => "/settings/payments", kind: "form" },
+  // Its "Open booking": a booking someone else hosts, read-only in the sheet beside the admin's own list.
+  { name: "admin-payment-booking", as: "admin", path: (w) => `/bookings?booking=${w.paymentToReview}`, kind: "list" },
   { name: "admin-audit-log", as: "admin", path: () => "/settings/audit-log", kind: "list" },
   { name: "admin-integrations", as: "admin", path: () => "/settings/integrations", kind: "list" },
   { name: "admin-integrations-apps", as: "admin", path: () => "/settings/integrations?tab=apps", kind: "list", place: "Integrations" },
