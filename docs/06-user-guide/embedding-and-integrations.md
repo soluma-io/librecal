@@ -10,7 +10,7 @@ The embed works with your profile, an event type, a team page or team event type
 
 ### Get the code from the embed builder
 
-The easiest way: open **Event types** and choose **Embed** in an event type's ⋮ menu. For your whole booking page, choose **Embed booking page** in the ⋮ menu of **Event types**. Team pages and team event types have **Embed** in their ⋮ menu, and a routing form has it on its **Share** tab.
+The easiest way: open **Event types** and choose **Embed** in an event type's ⋮ menu. For your whole booking page, open the ⋮ menu at the top of **Event types** and choose **Embed** under **Your booking page**. Team pages and team event types have **Embed** in their ⋮ menu, and a routing form has it on its **Share** tab.
 
 The builder has a tab per embed type — **Inline**, **Floating button**, **Popup** and, for a single event type, **Email**. Pick the theme, brand color, layout (month, week or column), whether to hide the event details and optional prefill values; the live preview shows the real embed on a sample page. Then **Copy code** and paste it into your site. For sites that don't allow scripts, switch the inline code to **iframe** or a plain **Link**.
 
