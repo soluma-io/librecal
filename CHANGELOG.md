@@ -6,7 +6,7 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
-## [Unreleased]
+## [0.16.0] - 2026-12-08
 
 Administration and security: an audit log, a blocklist, impersonation with the member's consent,
 SAML single sign-on and calendars connected for a whole domain. The last internal OpenCalendar names
@@ -46,7 +46,7 @@ become Meetpad names.
   [renamed internal names](docs/03-architecture/self-hosting.md#renamed-internal-names).
 
 ### For hosts: upgrading
-Pull the new image and restart. Migration 0033 (`admin_security`) adds the audit log, blocklist, single
+Pull `ghcr.io/soluma-io/meetpad:0.16.0` (or `0.16`) and restart. Migration 0033 (`admin_security`) adds the audit log, blocklist, single
 sign-on and delegation tables and three columns (a member's impersonation consent, and the session's
 impersonation fields); nothing is dropped. There is no new environment variable. Webhook receivers
 can switch to the `X-Meetpad-*` headers at their own pace.
