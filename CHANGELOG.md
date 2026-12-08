@@ -21,7 +21,8 @@ names keeps working. No migration.
 - **Embed frames post `source: "meetpad"`** (EMB-003) when their URL has `embedSource=meetpad`,
   which `/embed.js` and the embed builder's iframe code now add. A frame without it keeps posting
   `source: "opencalendar"`, so pages that listen to a frame directly keep working, and the loader
-  accepts both. Routing forms pass the parameter on to the booking page.
+  accepts both. Routing forms pass the parameter on to the booking page. A page that uses the
+  loader and also listens to its frames itself now gets `"meetpad"`; use `Meetpad.on` instead.
 - **New installs get `meetpad` database names.** `docker-compose.yml` reads `POSTGRES_USER` and
   `POSTGRES_DB` from `.env`, and `.env.example` sets both to `meetpad`; without them Compose falls
   back to `opencalendar`, so an existing install keeps its database. The Coolify template's

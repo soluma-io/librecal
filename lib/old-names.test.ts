@@ -12,7 +12,8 @@ import { describe, expect, it } from "vitest";
  */
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const OLD_NAME = /open-?cal|libre-?cal|\blc_app_|\boc_oauth\b|\bx-oc-/i;
+/** The names, and the short forms they gave cookies, headers, globals and secrets. */
+const OLD_NAME = /open-?cal|libre-?cal|\b(?:oc|lc)_[a-z]|\bx-(?:oc|lc)-|__(?:oc|lc)[A-Z]/i;
 
 /** Whole files that are history or attribution, or test the shims; never rewritten. */
 const SKIPPED: { path: RegExp; why: string }[] = [

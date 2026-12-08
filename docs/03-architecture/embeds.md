@@ -32,7 +32,9 @@ Pages that listen to the booking frame directly, without the loader, check the s
 keeps posting `source: "opencalendar"` and those pages keep working. To move such a page to the
 Meetpad name, add `embedSource=meetpad` to the frame URL and check `source === "meetpad"`. Posting
 every message under both names would make listeners that skip the source check handle each event
-twice, so each frame posts under one source only.
+twice, so each frame posts under one source only. A page that loads `/embed.js` and also listens to
+the frames itself gets `source: "meetpad"` from 0.21 on, because the loader asks for it: check for
+`"meetpad"` too, or better, subscribe with `Meetpad.on` instead.
 
 ## Snippets
 
