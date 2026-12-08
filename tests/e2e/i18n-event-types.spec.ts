@@ -37,36 +37,39 @@ test("a German host sees the event type list, the new page and every editor sect
   await expect(dialog.getByText(de("eventTypes", "rowActions.deleteBody"))).toBeVisible();
   await dialog.getByRole("button", { name: de("eventTypes", "rowActions.cancel") }).click();
 
-  // The new page shows every section in one scroll.
+  // The new page: a title and a length, then the editor opens.
   await page.goto("/event-types/new");
   await waitForHydration(page);
   const footer = page.locator("[data-shell=save-footer]");
   await expect(footer.getByRole("button", { name: de("eventTypes", "editor.save") })).toBeVisible();
   await expect(footer.getByRole("link", { name: de("eventTypes", "editor.cancel") })).toBeVisible();
-  const sections = page.getByRole("navigation", { name: de("eventTypes", "sections.nav") });
-  for (const key of ["basics", "duration", "limits", "locations", "questions", "advanced", "policies", "calendars"]) {
-    await expect(sections.getByRole("link", { name: de("eventTypes", `sections.${key}`) })).toBeVisible();
-  }
+  await expect(page.getByText(de("eventTypes", "editor.newIntro"))).toBeVisible();
   await expect(page.getByLabel(de("eventTypes", "basics.title"))).toBeVisible();
-  await expect(page.getByLabel(de("eventTypes", "limits.bufferBefore"))).toBeVisible();
   await expectNoEnglish(page, ["eventTypes", "shell", "ui", "common"], [...fixtures, "Jitsi Meet"]);
 
-  // The editor, section by section.
+  // The editor, section by section: its sidebar, each section and the preview beside it.
   await page.goto("/event-types");
   await page.getByRole("link", { name: "Alpha chat", exact: true }).click();
-  await expect(page).toHaveURL(/\/event-types\/[^/?]+$/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/event-types\/[^/?]+\/basics$/, { timeout: 30_000 });
   await waitForHydration(page);
   await expect(footer.getByRole("button", { name: de("eventTypes", "editor.save") })).toBeVisible();
-  const editorSections = page.getByRole("navigation", { name: de("eventTypes", "sections.nav") });
-  for (const key of ["basics", "duration", "limits", "locations", "questions", "advanced", "policies", "calendars", "workflows", "links"]) {
-    await editorSections.getByRole("link", { name: de("eventTypes", `sections.${key}`) }).click();
-    await expect(page).toHaveURL(key === "basics" ? /\/event-types\/[^?]+$/ : new RegExp(`section=${key}`));
+  const editorSections = page.getByRole("navigation", { name: de("eventTypes", "editorNav.label") });
+  for (const group of ["setup", "booking", "policies", "automation"] as const) {
+    await expect(editorSections.getByRole("group", { name: de("eventTypes", `editorNav.groups.${group}`) })).toBeVisible();
+  }
+  await expect(page.getByLabel(de("eventTypes", "editorNav.search"))).toBeVisible();
+  const keys = ["basics", "availability", "booking-form", "confirmation", "appearance", "payments", "recurring", "limits", "reschedule", "privacy", "apps", "workflows", "webhooks"] as const;
+  for (const key of keys) {
+    await editorSections.getByRole("link", { name: de("eventTypes", `sections.${key}`), exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/${key}$`));
+    await expect(page.locator("#editor-settings h2").first()).toHaveText(de("eventTypes", `sections.${key}`));
     // The workflows panel belongs to the automation area (its own task).
     if (key === "workflows") continue;
     await expectNoEnglish(page, ["eventTypes", "shell", "ui", "common"], [...fixtures, "Jitsi Meet", "Google Meet", "Microsoft Teams", "Zoom"]);
   }
 
-  // The single-use link sheet.
+  // The single-use link sheet, under Privacy & security.
+  await editorSections.getByRole("link", { name: de("eventTypes", "sections.privacy"), exact: true }).click();
   await page.getByRole("link", { name: de("eventTypes", "privateLinks.newLink") }).click();
   const sheet = page.locator('[data-shell="sheet"]');
   await expect(sheet.getByRole("heading", { name: de("eventTypes", "privateLinks.sheetTitle") })).toBeVisible();
@@ -75,7 +78,7 @@ test("a German host sees the event type list, the new page and every editor sect
   await expect(page.getByText(de("eventTypes", "privateLinks.statusActive")).first()).toBeVisible();
 
   // Unsaved changes and the delete dialog speak German too.
-  await editorSections.getByRole("link", { name: de("eventTypes", "sections.basics") }).click();
+  await editorSections.getByRole("link", { name: de("eventTypes", "sections.basics"), exact: true }).click();
   await page.getByLabel(de("eventTypes", "basics.title")).fill("Alpha chat 2");
   await expect(footer.getByText(de("eventTypes", "editor.unsaved"))).toBeVisible();
   await bar.getByRole("button", { name: "Weitere Aktionen" }).click();

@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BookingDetails } from "@/features/bookings/components/booking-details";
@@ -74,8 +74,9 @@ function sampleSlot(minutes: number): { start: number; end: number } {
  */
 function Scaled({ children }: { children: ReactNode }) {
   const [box, setBox] = useState<HTMLDivElement | null>(null);
-  const [zoom, setZoom] = useState(1);
-  useEffect(() => {
+  // Unknown until the column is measured: the page stays invisible rather than jump from 1 to its zoom.
+  const [zoom, setZoom] = useState<number | null>(null);
+  useLayoutEffect(() => {
     if (!box) return;
     const fit = () => setZoom(box.clientWidth >= DESIGN_WIDTH || box.clientWidth < 420 ? 1 : box.clientWidth / DESIGN_WIDTH);
     fit();
@@ -83,9 +84,10 @@ function Scaled({ children }: { children: ReactNode }) {
     observer.observe(box);
     return () => observer.disconnect();
   }, [box]);
+  const style = zoom === null ? { visibility: "hidden" as const } : zoom < 1 ? { zoom, width: DESIGN_WIDTH } : undefined;
   return (
     <div ref={setBox} className="min-w-0">
-      <div style={zoom < 1 ? { zoom, width: DESIGN_WIDTH } : undefined}>{children}</div>
+      <div style={style}>{children}</div>
     </div>
   );
 }

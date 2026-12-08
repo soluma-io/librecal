@@ -6,7 +6,7 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { SECTION_LINK_CLASS, SECTION_NAV_CLASS } from "@/components/section-layout";
 import { cn } from "@/lib/cn";
 import { EditorPreview } from "./preview";
-import { isSectionKey, type SectionKey } from "./sections";
+import { hasFormFields, isSectionKey, type SectionKey } from "./sections";
 
 /** The settings column's width beside the preview; alone (a narrow frame) it is a form's ≤ 760 px. */
 export const SETTINGS_WIDTH = 600;
@@ -99,7 +99,10 @@ export function EditorFrame({ header, footer, form, children }: {
           )}
         >
           <div className="flex flex-col gap-8 pb-8">
-            {form}
+            {/* Mounted on every section, so what is typed stays; out of the flow where it has no fields. */}
+            <div className={section !== null && !hasFormFields(section) ? "hidden" : "contents"}>
+              {form}
+            </div>
             {children}
           </div>
           {footer}

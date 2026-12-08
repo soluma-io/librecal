@@ -40,7 +40,7 @@ export function NavRow({ node, current }: { node: NavNode; current: boolean }) {
       <span className="flex-1 truncate group-data-[rail]/panel:wide:max-full:sr-only">{node.label}</span>
       {node.alert && (
         <span data-shell="nav-alert" className="size-1.5 shrink-0 rounded-full bg-destructive group-data-[rail]/panel:wide:max-full:absolute group-data-[rail]/panel:wide:max-full:top-1 group-data-[rail]/panel:wide:max-full:right-1">
-          <span className="sr-only">{node.alert}</span>
+          <span className="sr-only"> {node.alert}</span>
         </span>
       )}
       {node.count !== undefined && (

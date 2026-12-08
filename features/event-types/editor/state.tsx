@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type SetStateAction,
   useActionState,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -23,6 +24,7 @@ import { submitWithoutReset } from "@/lib/submit-without-reset";
 import type { EventTypeFormInput } from "../schemas";
 import { useEditorNav } from "./nav-state";
 import { SECTION_KEYS, type SectionKey, sectionHref, sectionOfField } from "./sections";
+import { ExtraDirtyContext } from "./extra-dirty";
 
 export type CalendarOption = { id: string; name: string; account: string; readOnly: boolean };
 export type CalendarSettings = { conflictCalendarIds: string[]; destinationCalendarId: string | null };
@@ -94,6 +96,8 @@ type EditorState = {
   action: (formData: FormData) => void;
   pending: boolean;
   dirty: boolean;
+  /** A form the Save sends along (hosts, assignments) holds unsaved changes. */
+  extraDirty: boolean;
   /** The fields as last saved (or loaded): what the booking page serves until Save. */
   saved: EventTypeFormInput;
   /** Marks the moment of a submit, so the fields sent become the saved ones once it succeeds. */
@@ -138,6 +142,18 @@ export function EditorStateProvider({ initial, calendarSettings: initialCalendar
     [result, st],
   );
 
+  // The forms beside this one that the Save sends along, while they hold changes.
+  const [extras, setExtras] = useState<ReadonlySet<string>>(() => new Set());
+  const reportExtra = useCallback((key: string, isDirty: boolean) => {
+    setExtras((prev) => {
+      if (prev.has(key) === isDirty) return prev;
+      const next = new Set(prev);
+      if (isDirty) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }, []);
+
   const value = useMemo<EditorState>(
     () => ({
       config,
@@ -155,12 +171,17 @@ export function EditorStateProvider({ initial, calendarSettings: initialCalendar
       action: dispatch,
       pending,
       dirty: payload !== baseline,
+      extraDirty: extras.size > 0,
       saved: JSON.parse(baseline) as EventTypeFormInput,
       markSubmitted: () => setSubmitted(payload),
     }),
-    [config, form, slugTouched, notice, calendarSettings, payload, errors, result, dispatch, pending, baseline],
+    [config, form, slugTouched, notice, calendarSettings, payload, errors, result, dispatch, pending, baseline, extras],
   );
-  return <EditorStateContext.Provider value={value}>{children}</EditorStateContext.Provider>;
+  return (
+    <EditorStateContext.Provider value={value}>
+      <ExtraDirtyContext.Provider value={reportExtra}>{children}</ExtraDirtyContext.Provider>
+    </EditorStateContext.Provider>
+  );
 }
 
 /** The sections holding an error after a save, in nav order. */
@@ -255,14 +276,14 @@ export function Section({ id, current, title, intro, children }: {
  * always pressable, on every section; a new event type also has Cancel.
  */
 export function EditorFooter({ cancelHref }: { cancelHref?: string }) {
-  const { dirty, pending } = useEditorState();
+  const { dirty, extraDirty, pending } = useEditorState();
   const t = useTranslations("eventTypes.editor");
   return (
     <SaveFooter
       form={FORM_ID}
       label={t("save")}
       saving={pending}
-      note={dirty ? t("unsaved") : null}
+      note={dirty || extraDirty ? t("unsaved") : null}
       cancel={cancelHref ? { href: cancelHref, label: t("cancel") } : undefined}
     />
   );

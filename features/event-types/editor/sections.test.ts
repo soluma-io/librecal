@@ -64,7 +64,7 @@ describe("editor addresses", () => {
     expect(editorPathAt("/home")).toBeNull();
   });
 
-  it("sends the sections of before 0.22 to where their settings live now", () => {
+  it("sends the sections of before 0.25 to where their settings live now", () => {
     expect(legacySection("duration")).toBe("basics");
     expect(legacySection("locations")).toBe("basics");
     expect(legacySection("calendars")).toBe("availability");

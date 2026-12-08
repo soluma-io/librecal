@@ -64,7 +64,7 @@ export function editorPathAt(pathname: string): { base: string; section: string 
 /** Whether the sidebar is the editor's nav: on an event type's section address. */
 export const isEditorPath = (pathname: string) => editorPathAt(pathname) !== null;
 
-/** Before 0.22 the editor was one page with `?section=` tabs: where each one's settings are now. */
+/** Before 0.25 the editor was one page with `?section=` tabs: where each one's settings are now. */
 const LEGACY: Record<string, SectionKey> = {
   basics: "basics", duration: "basics", locations: "basics",
   calendars: "availability", limits: "limits", questions: "booking-form",
@@ -76,6 +76,12 @@ export function legacySection(value: string | undefined): SectionKey | null {
   if (!value) return null;
   return LEGACY[value] ?? (isSectionKey(value) ? value : null);
 }
+
+/** The sections drawn by the editor's one form; the others (hosts, apps, workflows, webhooks) are lists of their own. */
+const FORM_SECTIONS: readonly SectionKey[] = [
+  "basics", "availability", "booking-form", "confirmation", "appearance", "payments", "recurring", "limits", "reschedule", "privacy",
+];
+export const hasFormFields = (key: SectionKey) => FORM_SECTIONS.includes(key);
 
 /** What the live preview shows beside a section. */
 export type PreviewStage = "page" | "form" | "confirmation";

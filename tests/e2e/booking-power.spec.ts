@@ -20,10 +20,11 @@ async function setupHost(page: Page) {
   return { hostEmail, username };
 }
 
-/** Opens one of the editor's sections, as a user would from the section list. */
+/** Opens one of the editor's sections, as a user would from its sidebar. */
 async function openSection(page: Page, name: string) {
-  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name }).click();
-  await expect(page).toHaveURL(/section=/);
+  const row = page.getByRole("navigation", { name: "Event type settings" }).getByRole("link", { name, exact: true });
+  await row.click();
+  await expect(row).toHaveAttribute("aria-current", "page");
 }
 
 async function save(page: Page) {
@@ -37,12 +38,12 @@ test("questions, prefill and confirmation through the signed email link", async 
   await openSection(page, "Workflows");
   await expect(page.getByText("24-hour reminder")).toBeVisible();
 
-  await openSection(page, "Booking questions");
+  await openSection(page, "Booking form");
   await page.getByRole("button", { name: "Add question" }).click();
   await page.getByLabel("Question", { exact: true }).fill("Company");
   await page.getByLabel("Identifier").fill("company");
   await page.getByLabel("Required").check();
-  await openSection(page, "Advanced");
+  await openSection(page, "Privacy & security");
   await page.getByLabel("Requires confirmation").check();
   await save(page);
   await expectAccessible(page);
@@ -83,7 +84,7 @@ test("questions, prefill and confirmation through the signed email link", async 
 
 test("seats: a second booker joins the same time and sees the seats left", async ({ page, browser }) => {
   const { username } = await setupHost(page);
-  await openSection(page, "Advanced");
+  await openSection(page, "Payments & seats");
   await page.getByLabel("Seats per time slot").fill("2");
   await save(page);
 

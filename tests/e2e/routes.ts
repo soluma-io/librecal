@@ -6,21 +6,52 @@ import type { Persona, World } from "./world";
  * (layout-rules.spec.ts) holds every signed-in page to the shell's rules.
  *
  * `kind` is the page's width (docs/04-development/ui-shell.md): `list` pages (tables, lists, the
- * calendar views) span the main view; `form` pages (configuration and editors) are one column of at
- * most 760 px. Both start at the same left edge. Signed-out pages have no kind: they are not in the
- * app shell.
+ * calendar views) span the main view; `form` pages (configuration) are one column of at most 760 px.
+ * The event type editor is kind `editor`: its own sidebar, a settings column of 600 px with the live
+ * preview beside it from 1120 px of main view, and below that the settings column alone (a form's
+ * width) with a Settings / Preview switch. All start at the same left edge. Signed-out pages have no
+ * kind: they are not in the app shell.
  */
-export type PageKind = "list" | "form";
+export type PageKind = "list" | "form" | "editor";
 export type AppRoute = {
   name: string;
   as: Persona;
   path: (w: World) => string;
   kind?: PageKind;
-  /** The sidebar row this page lights up (its name), when it is not the page's own title. */
+  /**
+   * The sidebar row this page lights up (its name), when it is not the page's own title. In the
+   * editor it is the section's row; the title stays the place (Event types, Teams).
+   */
   place?: string;
   /** Screenshot with the sidebar drawer open below 1024 px. */
   menu?: boolean;
 };
+
+/** The editor's section rows, by address. */
+const SECTION_ROWS = {
+  basics: "Basics",
+  hosts: "Hosts",
+  assignment: "Assignment",
+  availability: "Availability",
+  "booking-form": "Booking form",
+  confirmation: "Confirmation",
+  appearance: "Appearance",
+  payments: "Payments & seats",
+  recurring: "Recurring",
+  limits: "Limits & buffers",
+  reschedule: "Reschedule & cancel",
+  privacy: "Privacy & security",
+  apps: "Apps",
+  workflows: "Workflows",
+  webhooks: "Webhooks",
+} as const;
+type Section = keyof typeof SECTION_ROWS;
+const PERSONAL_SECTIONS: Section[] = ["basics", "availability", "booking-form", "confirmation", "appearance", "payments", "recurring", "limits", "reschedule", "privacy", "apps", "workflows", "webhooks"];
+const TEAM_SECTIONS: Section[] = ["basics", "hosts", "availability", "booking-form", "confirmation", "appearance", "payments", "limits", "reschedule", "privacy", "apps", "webhooks"];
+
+/** One editor page per section, for a role and an event type. */
+const editor = (prefix: string, as: Persona, base: (w: World) => string, sections: Section[]): AppRoute[] =>
+  sections.map((s) => ({ name: `${prefix}-${s}`, as, path: (w) => `${base(w)}/${s}`, kind: "editor", place: SECTION_ROWS[s] }));
 
 export const APP_ROUTES: AppRoute[] = [
   // Signed out: what a booker sees, and the way in.
@@ -39,6 +70,8 @@ export const APP_ROUTES: AppRoute[] = [
   { name: "member-bookings", as: "member", path: () => "/bookings", kind: "list" },
   { name: "member-event-types", as: "member", path: () => "/event-types", kind: "list" },
   { name: "member-event-type-new", as: "member", path: () => "/event-types/new", kind: "form", place: "Event types" },
+  ...editor("member-event-type", "member", (w) => `/event-types/${w.memberType}`, PERSONAL_SECTIONS),
+  { name: "member-event-type-menu", as: "member", path: (w) => `/event-types/${w.memberType}/basics`, kind: "editor", place: "Basics", menu: true },
   { name: "member-routing-forms", as: "member", path: () => "/routing-forms", kind: "list" },
   { name: "member-routing-form-new", as: "member", path: () => "/routing-forms/new", kind: "form", place: "Routing forms" },
   { name: "member-availability", as: "member", path: () => "/availability", kind: "list" },
@@ -56,7 +89,8 @@ export const APP_ROUTES: AppRoute[] = [
   { name: "manager-menu", as: "manager", path: () => "/home", kind: "list", menu: true },
   { name: "manager-bookings", as: "manager", path: () => "/bookings", kind: "list" },
   { name: "manager-event-types", as: "manager", path: () => "/event-types", kind: "list" },
-  { name: "manager-event-type", as: "manager", path: (w) => `/event-types/${w.intro}`, kind: "form", place: "Event types" },
+  ...editor("manager-event-type", "manager", (w) => `/event-types/${w.intro}`, PERSONAL_SECTIONS),
+  ...editor("manager-managed-copy", "manager", (w) => `/event-types/${w.managedCopy}`, ["basics", "limits"]),
   { name: "manager-routing-forms", as: "manager", path: () => "/routing-forms", kind: "list" },
   { name: "manager-routing-form", as: "manager", path: (w) => `/routing-forms/${w.personalForm}`, kind: "form", place: "Routing forms" },
   { name: "manager-routing-form-responses", as: "manager", path: (w) => `/routing-forms/${w.personalForm}?tab=responses`, kind: "list", place: "Routing forms" },
@@ -67,7 +101,7 @@ export const APP_ROUTES: AppRoute[] = [
   { name: "manager-team-forms", as: "manager", path: (w) => `/teams/${w.team}?tab=routing-forms`, kind: "list", place: "Teams" },
   { name: "manager-team-attributes", as: "manager", path: (w) => `/teams/${w.team}?tab=attributes`, kind: "list", place: "Teams" },
   { name: "manager-team-settings", as: "manager", path: (w) => `/teams/${w.team}?tab=settings`, kind: "form", place: "Teams" },
-  { name: "manager-team-event-type", as: "manager", path: (w) => `/teams/${w.team}/event-types/${w.teamType}`, kind: "form", place: "Teams" },
+  ...editor("manager-team-event-type", "manager", (w) => `/teams/${w.team}/event-types/${w.teamType}`, TEAM_SECTIONS),
   { name: "manager-team-event-type-new", as: "manager", path: (w) => `/teams/${w.team}/event-types/new?type=round_robin`, kind: "form", place: "Teams" },
   { name: "manager-team-schedule", as: "manager", path: (w) => `/teams/${w.team}/schedules/${w.teamSchedule}`, kind: "form", place: "Teams" },
   { name: "manager-team-form", as: "manager", path: (w) => `/teams/${w.team}/routing-forms/${w.form}`, kind: "form", place: "Teams" },
@@ -78,6 +112,8 @@ export const APP_ROUTES: AppRoute[] = [
   { name: "admin-menu", as: "admin", path: () => "/home", kind: "list", menu: true },
   { name: "admin-teams", as: "admin", path: () => "/teams", kind: "list" },
   { name: "admin-team", as: "admin", path: (w) => `/teams/${w.team}`, kind: "list", place: "Teams" },
+  ...editor("admin-team-event-type", "admin", (w) => `/teams/${w.team}/event-types/${w.teamType}`, ["basics", "hosts", "webhooks"]),
+  ...editor("admin-managed-event-type", "admin", (w) => `/teams/${w.team}/event-types/${w.managedType}`, ["basics", "assignment", "availability", "webhooks"]),
   { name: "admin-calendars", as: "admin", path: () => "/calendars", kind: "list" },
   { name: "admin-settings", as: "admin", path: () => "/settings", kind: "form" },
   { name: "admin-settings-menu", as: "admin", path: () => "/settings/users", kind: "list", menu: true },

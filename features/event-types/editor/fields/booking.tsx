@@ -25,7 +25,7 @@ export function BookingFormFields() {
   const t = useTranslations("eventTypes");
   return (
     <>
-      <div className="border-b border-border py-3">
+      <div className="border-b border-border">
         <QuestionsEditor questions={(form.questions ?? []) as Question[]} onChange={(questions) => set({ questions })} errors={errors} />
       </div>
       <FieldRow label={t("limits.maxGuests")} htmlFor="maxGuests" error={errors.maxGuests} hint={t("bookingForm.guestsHint")}>

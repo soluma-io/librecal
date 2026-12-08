@@ -31,7 +31,7 @@ test("routing form: rule to a prefilled booking page, fallback message, headless
   await configureProfile(page, username, "UTC");
   await createEventType(page, "Sales demo", { minNotice: "0" });
   await page.getByRole("link", { name: "Sales demo", exact: true }).click();
-  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Booking questions" }).click();
+  await page.getByRole("navigation", { name: "Event type settings" }).getByRole("link", { name: "Booking form" }).click();
   await page.getByRole("button", { name: "Add question" }).click();
   await page.getByLabel("Question", { exact: true }).fill("Company");
   await page.getByLabel("Identifier").fill("company");

@@ -59,7 +59,7 @@ test.beforeAll(async ({ browser }) => {
   await createEventType(page, "Review", { minNotice: "0" });
   await page.getByRole("link", { name: "Review", exact: true }).click();
   await expect(page.locator("[data-shell=top-bar]")).toContainText("Review");
-  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Advanced" }).click();
+  await page.getByRole("navigation", { name: "Event type settings" }).getByRole("link", { name: "Privacy & security" }).click();
   await page.getByLabel("Requires confirmation").check();
   await page.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Event type saved.")).toBeVisible();

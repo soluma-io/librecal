@@ -6,14 +6,10 @@ import { useEditorSection } from "./editor-frame";
 import { AppearanceFields, BookingFormFields, ConfirmationFields, PaymentsFields, RecurringFields } from "./fields/booking";
 import { LimitsSectionFields, PrivacyFields, RescheduleFields } from "./fields/policies";
 import { AvailabilityFields, BasicsFields } from "./fields/setup";
-import type { SectionKey } from "./sections";
+import { hasFormFields, type SectionKey } from "./sections";
 import { EditorForm, Section, useEditorState } from "./state";
 
 /** Sections whose settings are in the event type's own form (the rest are lists the section's page manages). */
-const FORM_SECTIONS: readonly SectionKey[] = [
-  "basics", "availability", "booking-form", "confirmation", "appearance", "payments", "recurring", "limits", "reschedule", "privacy",
-];
-export const hasFormFields = (key: SectionKey) => FORM_SECTIONS.includes(key);
 
 function fieldsOf(key: SectionKey, base: string | null): ReactNode {
   switch (key) {

@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { type ActionState, idle } from "@/lib/actions";
+import { useReportEditorDirty } from "@/features/event-types/editor/extra-dirty";
 import { useServerText } from "@/lib/i18n/server-text-client";
 import { submitWithoutReset } from "@/lib/submit-without-reset";
 
@@ -72,6 +73,8 @@ export function PayloadForm({
     setSeen(state);
     if (state.status === "success") setBaseline(sent);
   }
+  const dirty = Boolean(editorExtra) && json !== baseline;
+  useReportEditorDirty(editorExtra ? dirty : null);
   const errors = Object.fromEntries(Object.entries(state.fieldErrors ?? {}).map(([key, message]) => [key, st(message)]));
   return (
     <form
@@ -79,7 +82,7 @@ export function PayloadForm({
       ref={formRef}
       action={formAction}
       data-editor-extra={editorExtra || undefined}
-      data-dirty={editorExtra && json !== baseline ? true : undefined}
+      data-dirty={dirty || undefined}
       onSubmit={(event) => {
         setSent(json);
         submitWithoutReset(formAction)(event);
