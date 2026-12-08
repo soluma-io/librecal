@@ -33,13 +33,13 @@ export function FieldRow({ label, htmlFor, labelId, hint, error, children }: {
 }) {
   return (
     <div data-invalid={error ? true : undefined} className="grid gap-x-8 gap-y-1.5 border-b border-border py-3 medium:grid-cols-[200px_minmax(0,1fr)]">
-      <div className="flex flex-col gap-0.5 medium:pt-1.5">
+      <div className="flex min-w-0 flex-col gap-0.5 medium:pt-1.5">
         {htmlFor ? (
           <Label htmlFor={htmlFor} className="text-sm font-medium">{label}</Label>
         ) : (
           <span id={labelId} className="text-sm font-medium">{label}</span>
         )}
-        {hint && !error && <FieldDescription id={htmlFor ? `${htmlFor}-hint` : undefined} className="text-xs">{hint}</FieldDescription>}
+        {hint && !error && <FieldDescription id={htmlFor ? `${htmlFor}-hint` : undefined} className="text-xs [overflow-wrap:anywhere]">{hint}</FieldDescription>}
       </div>
       <div className="flex min-w-0 flex-col gap-1.5">
         {children}
