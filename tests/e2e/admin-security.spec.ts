@@ -34,6 +34,8 @@ test("an admin sees their own sign-in in the audit log and filters it by action"
   // A group with nothing in it yet for this filter: the empty state.
   await pickOption(page, page.getByRole("combobox", { name: "Action" }), "All delegation events");
   await expect(page).toHaveURL(/action=delegation\.\*/);
+  // Other specs on this server may have recorded delegation events; this admin has none.
+  await page.goto(`/settings/audit-log?action=delegation.*&q=${encodeURIComponent(email)}`);
   await expect(page.getByText("No events match these filters.")).toBeVisible();
   await page.getByRole("link", { name: "Clear filters" }).click();
   await expect(page).toHaveURL(/\/settings\/audit-log$/);

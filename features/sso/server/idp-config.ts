@@ -34,6 +34,8 @@ const asList = (value: string | string[] | undefined): string[] => (Array.isArra
 
 function fromMetadata(xml: string, spEntityId: string): Parsed {
   const refuse = (message: string): Parsed => ({ ok: false, problem: { field: "metadataXml", message } });
+  // samlify reads any XML without complaint; metadata has an EntityDescriptor element.
+  if (!/<(?:[\w.-]+:)?EntityDescriptor[\s>/]/.test(xml)) return refuse("This is not SAML identity provider metadata");
   let meta: ReturnType<typeof IdPMetadata>;
   try {
     meta = IdPMetadata(xml);

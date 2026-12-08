@@ -32,7 +32,7 @@ test.afterAll(async () => {
 /** Books the first free slot as `email`; returns the page, on the confirmation or showing the refusal. */
 async function book(browser: Browser, email: string) {
   const page = await (await browser.newContext()).newPage();
-  await page.goto(`/${username}/blocklist-check`);
+  await page.goto(`/${username}/spam-check`);
   await pickFirstAvailableDay(page);
   await (await firstSlotButton(page)).click();
   await page.getByLabel("Your name").fill("Bea Booker");
@@ -46,7 +46,7 @@ test("an admin adds a domain to the blocklist from Settings > Access", async ({ 
   await signUpAs(admin, "admin", "Ada Admin", "blocklist-admin");
   username = `ada${Date.now().toString(36)}`;
   await configureProfile(admin, username, "UTC");
-  await createEventType(admin, "Blocklist check", { minNotice: "0" });
+  await createEventType(admin, "Spam check", { minNotice: "0" });
 
   await admin.goto("/settings/access");
   await expect(admin.getByRole("heading", { name: "Blocklist" })).toBeVisible();

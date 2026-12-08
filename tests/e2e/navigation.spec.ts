@@ -82,7 +82,7 @@ test("admin: Administration's old addresses open Settings > Organization and Tea
   }
   await page.goto("/settings");
   const sections = page.getByRole("navigation", { name: "Settings" });
-  await expect(sections.getByRole("link")).toHaveText(["Profile", "Preferences", "Security", "Help", "Integrations", "General", "Users", "Access", "Branding", "Audit log"]);
+  await expect(sections.getByRole("link")).toHaveText(["Profile", "Preferences", "Security", "Help", "Integrations", "General", "Users", "Access", "Branding", "Payments", "Audit log"]);
   await sections.getByRole("link", { name: "Users" }).click();
   await expect(page).toHaveURL(/\/settings\/users$/);
   await expect(page.locator("[data-shell=top-bar] h1")).toHaveText("Users");
