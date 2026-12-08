@@ -150,9 +150,9 @@ OIDC_NAME=Keycloak
 2. The issuer is shown on the provider's page as **OpenID Configuration Issuer**:
    `https://{authentik}/application/o/{application slug}/`.
 3. authentik's default **email** scope sends `email_verified: false`. Meetpad still makes the
-   account, but treats the address as unverified: it isn't linked to an existing account with the
-   same address, and invitations sent to that address don't apply. To send `true`, give the
-   provider a scope mapping for `email` that returns `"email_verified": True`.
+   account, but treats the address as unverified, and a team invitation can't be accepted until it
+   is verified. To send `true`, give the provider a scope mapping for `email` that returns
+   `"email_verified": True`.
 
 ```
 OIDC_ISSUER=https://auth.example.com/application/o/meetpad/
