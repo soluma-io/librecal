@@ -122,6 +122,14 @@ export async function pickDate(page: Page, trigger: Locator, iso: string) {
  * controlled input back to its state value (seen in WebKit against the slower dev server).
  */
 /**
+ * A section's add button, found in its heading's line (the section's own "+ Add …", never at the
+ * section's foot nor in the top bar): fails when the button is anywhere else.
+ */
+export function sectionAdd(page: Page, section: string, label: string) {
+  return page.locator("[data-section-head]", { has: page.getByRole("heading", { name: section, exact: true }) }).getByRole("link", { name: label, exact: true });
+}
+
+/**
  * The top bar reads "<place> / <level> / …" (docs/04-development/ui-shell.md): the place (the lit
  * sidebar row) is the title, each level after it. With no levels, the page is the place itself.
  */

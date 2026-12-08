@@ -72,6 +72,14 @@ There is no list pane beside a page: an item opens as its own page (with levels 
 in the side sheet. Configuration pages keep their own content look (`ConfigSection`, fields, the
 danger zone) inside the `form` column.
 
+**Section add buttons.** A page that holds several kinds of record (Settings > Access: single
+sign-on providers and the blocklist; Settings > Integrations: webhooks, apps and delegations) has no
+primary action for them in the top bar. Each `ConfigSection` that lists records instead gets its own
+add button, `SectionAdd` ("+ Add provider"), passed as the section's `action`: it sits at the end of
+the section heading's line, never at the section's foot or in its search row. The top bar keeps the
+page's one primary action, when the page has one record kind of its own (Settings > Users:
+"+ Invite").
+
 ## Writing a page
 
 ```tsx

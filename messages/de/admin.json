@@ -189,6 +189,7 @@
     "tableLabel": "Konten",
     "columns": {
       "account": "Konto",
+      "username": "Benutzername",
       "role": "Rolle",
       "status": "Status",
       "joined": "Beigetreten",

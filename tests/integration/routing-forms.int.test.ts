@@ -287,14 +287,14 @@ describe("CSV export (RTE-005)", () => {
     const { csv, filename } = await exportResponsesCsv(db, who("alice"), id);
     expect(filename).toBe(`routing-responses-${id}.csv`);
     const lines = csv.split("\r\n");
-    expect(lines[0]).toBe("submitted_at,team,company,name,tags,secret,matched_rule,trace,target");
+    expect(lines[0]).toBe("submitted_at,team,company,name,tags,secret,matched_rule,trace,target,target_id");
     expect(csv).toContain(`"'=HYPERLINK(""http://evil"",""x"")"`);
     expect(csv).toContain(`"Smith, ""Bob""\nJr"`);
     expect(csv).toContain("'+1 555");
     expect(csv).toContain("'@me");
     expect(csv).toContain("a; b");
     expect(csv).toContain("fallback");
-    expect(csv).toContain("r-sales,r-sales:match,event type et-intro");
+    expect(csv).toContain("r-sales,r-sales:match,Intro,et-intro");
     expect(csv.endsWith("\r\n")).toBe(true);
   });
 

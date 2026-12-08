@@ -42,8 +42,7 @@
     "utc": "{when} UTC",
     "fallback": "Fallback",
     "rule": "Rule {n}",
-    "deletedRule": "Deleted rule",
-    "eventType": "event type {id}"
+    "deletedRule": "Deleted rule"
   },
   "share": {
     "label": "Share",

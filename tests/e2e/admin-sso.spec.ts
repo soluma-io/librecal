@@ -1,6 +1,6 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { createTestIdp } from "../integration/fakes/saml-idp";
-import { execSql, expectAccessible, queryValue, signUpAs, waitForHydration } from "./helpers";
+import { execSql, expectAccessible, queryValue, sectionAdd, signUpAs, waitForHydration } from "./helpers";
 
 /**
  * SAML single sign-on (AUTH-007, ADR-0020): an admin adds an identity provider under
@@ -34,7 +34,7 @@ test("an admin adds an identity provider and copies Meetpad's values first", asy
   await signUpAs(admin, "admin", "Ada Admin", "sso-admin");
   await admin.goto(SSO_PAGE);
   await expect(admin.getByRole("heading", { name: "Single sign-on" })).toBeVisible();
-  await admin.getByRole("link", { name: "Add provider" }).click();
+  await sectionAdd(admin, "Single sign-on", "Add provider").click();
   const sheet = admin.locator("[data-shell=sheet]");
   await expect(sheet.getByRole("heading", { name: "New identity provider" })).toBeVisible();
   await waitForHydration(admin);

@@ -16,6 +16,7 @@ guardBrowserErrors();
 const APP_NAME = `Acme Meet ${Date.now()}`;
 // 1×1 transparent PNG.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+const PICTURE = `data:image/png;base64,${PNG.toString("base64")}`;
 
 let admin: Page;
 let memberEmail: string;
@@ -282,11 +283,16 @@ test("emails carry the instance name and footer (ADM-011)", async ({ browser }) 
 });
 
 test("a row opens the account's page, where an admin disables and promotes it (ADM-009)", async () => {
+  // A picture and a username, which the row shows instead of initials and in a column of its own.
+  const username = `mo-${Date.now().toString(36)}`;
+  await execSql(`UPDATE "user" SET username = $2, image = $3 WHERE email = $1`, [memberEmail, username, PICTURE]);
   await admin.goto(`/settings/users?q=${encodeURIComponent(memberEmail)}`);
   await waitForHydration(admin);
   await expectAccessible(admin);
   const row = admin.getByTestId(`user-row-${memberEmail}`);
-  await expect(row.getByRole("cell").nth(2)).toHaveText("Active");
+  await expect(row.locator(`img[src="${PICTURE}"]`)).toBeVisible();
+  await expect(row.getByRole("cell").nth(1)).toHaveText(`/${username}`);
+  await expect(row.getByRole("cell").nth(3)).toHaveText("Active");
   await row.getByRole("link", { name: "Open Member Mo" }).click();
   await expect(admin).toHaveURL(/\/settings\/users\/[^/?]+$/);
   await waitForHydration(admin);
