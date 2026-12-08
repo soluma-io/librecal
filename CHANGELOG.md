@@ -17,7 +17,8 @@ price is marked for review, and a booker is told of a refund exactly once. Migra
   sent at Stripe (in full for the bookings the deletion cancels; by the event type's policy for a
   booking the booker cancelled earlier), and the deletion waits for the answers. If Stripe refuses
   a refund or a close, or can't be reached, nothing is deleted and a message says so: the account
-  is left as it was, the bookings cancelled so far stay cancelled and their invitees are emailed,
+  is left as it was (deleted by an administrator, it stays disabled and without administrator
+  rights), the bookings cancelled so far stay cancelled and their invitees are emailed,
   and deleting again carries on. While payments are switched off, an account with payments to
   settle can't be deleted (nothing changes). Payment records stay after the account, as before.
 
@@ -36,6 +37,7 @@ price is marked for review, and a booker is told of a refund exactly once. Migra
   after the queue forgot the email.
 - **A paid booking deleted while its job waited to retry, with nothing to refund, now tells its
   booker** that no refund is due under the host's cancellation policy. Before, nobody was emailed.
+- **On a phone, a booking row keeps its time on one line** when it carries two badges.
 
 ### Upgrade notes
 - Migration `0036_payment_review_and_refund_told` adds four nullable columns to `payment`, a
