@@ -7,6 +7,7 @@ import {
   firstSlotButton,
   guardBrowserErrors,
   pickFirstAvailableDay,
+  sectionAdd,
   signUpAs,
   waitForHydration,
 } from "./helpers";
@@ -50,7 +51,7 @@ test("an admin adds a domain to the blocklist from Settings > Access", async ({ 
 
   await admin.goto("/settings/access");
   await expect(admin.getByRole("heading", { name: "Blocklist" })).toBeVisible();
-  await admin.getByRole("link", { name: "Add", exact: true }).click();
+  await sectionAdd(admin, "Blocklist", "Add entry").click();
   const sheet = admin.locator("[data-shell=sheet]");
   await expect(sheet.getByRole("heading", { name: "Add to the blocklist" })).toBeVisible();
   await waitForHydration(admin);

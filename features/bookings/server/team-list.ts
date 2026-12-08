@@ -11,6 +11,7 @@ import { fail, issues, ok } from "@/lib/api/respond";
 import { isHostOf } from "./core";
 import { markNoShow, type NoShowInput } from "./decisions";
 import { enrichBookingRows, type HostBooking, type HostBookingFilter, tabWhere } from "./service";
+import { bookingTeamOn } from "./booking-team";
 
 /** Team bookings for admins and the team's managers (TEAM-013): every booking of the team's event types. */
 
@@ -89,7 +90,7 @@ export async function listTeamBookings(
     .from(booking)
     .innerJoin(eventType, eq(eventType.id, booking.eventTypeId))
     .innerJoin(user, eq(user.id, booking.organizerId))
-    .leftJoin(team, eq(team.id, eventType.teamId))
+    .leftJoin(team, bookingTeamOn())
     .where(and(filterWhere(teamId, filter), tabWhere(filter.tab, now)))
     .orderBy(filter.tab === "upcoming" || filter.tab === "unconfirmed" ? asc(booking.startAt) : desc(booking.startAt))
     .limit(200);
@@ -164,7 +165,7 @@ export async function handleTeamBookings(
     .from(booking)
     .innerJoin(eventType, eq(eventType.id, booking.eventTypeId))
     .innerJoin(user, eq(user.id, booking.organizerId))
-    .leftJoin(team, eq(team.id, eventType.teamId))
+    .leftJoin(team, bookingTeamOn())
     .where(
       and(
         filterWhere(teamId, { now: ctx.now ?? Date.now(), memberId: query.member }),

@@ -9,6 +9,8 @@ export type MemberView = {
   userId: string;
   name: string;
   email: string;
+  /** Their profile picture; initials when there is none. */
+  image: string | null;
   isManager: boolean;
   /** The cell with their attribute values (it brings its own tooltip); nothing when they have none. */
   attributes?: ReactNode;
@@ -66,7 +68,7 @@ export function MembersTable({
           )}
         >
           <span role="cell" className="flex min-w-0 items-center gap-2">
-            <Initials name={m.name} />
+            <Initials name={m.name} image={m.image} />
             <span className="flex min-w-0 flex-col">
               <span className="truncate" title={m.name}>
                 {m.name}

@@ -77,7 +77,7 @@ export async function loadMembers(
   options: { cipher: Cipher; appUrl: string; candidates?: boolean; find?: string },
 ): Promise<MembersData> {
   const [people, { attributes, valuesByMember }] = await Promise.all([listMembers(db, actor, teamId), memberAttributeData(db, actor, teamId)]);
-  const members = people.map((p) => ({ userId: p.userId, name: p.name, email: p.email, isManager: p.isManager }));
+  const members = people.map((p) => ({ userId: p.userId, name: p.name, email: p.email, image: p.image, isManager: p.isManager }));
   if (!viewer.admin) return { members, attributes, valuesByMember, invitations: [], links: [], candidates: [], capped: false };
   const [invitations, links, { candidates, capped }] = await Promise.all([
     listInvitations(db, actor, teamId),

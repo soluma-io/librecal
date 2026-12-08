@@ -15,6 +15,7 @@ export type AdminUserRow = {
   name: string;
   email: string;
   username: string | null;
+  image: string | null;
   role: UserRole;
   emailVerified: boolean;
   disabledAt: Date | null;
@@ -59,6 +60,7 @@ export async function listUsers(db: Database, filter: UserFilter): Promise<{ row
         emailVerified: user.emailVerified,
         disabledAt: user.disabledAt,
         createdAt: user.createdAt,
+        image: user.image,
         lastSeenAt: lastSeen.lastSeenAt,
       })
       .from(user)
@@ -73,7 +75,7 @@ export async function listUsers(db: Database, filter: UserFilter): Promise<{ row
 }
 
 /** One account's page (ADM-009): what the list shows, plus its picture and two-factor state. */
-export type AdminUserDetail = AdminUserRow & { image: string | null; twoFactorEnabled: boolean; impersonationConsent: "none" | "read" | "write" };
+export type AdminUserDetail = AdminUserRow & { twoFactorEnabled: boolean; impersonationConsent: "none" | "read" | "write" };
 
 export async function getAdminUser(db: Database, id: string): Promise<AdminUserDetail | null> {
   const [[row], [seen]] = await Promise.all([

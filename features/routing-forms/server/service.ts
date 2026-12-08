@@ -16,6 +16,7 @@ import { loadRoutedHosts } from "../hosts";
 import { answersSchema, type RoutingFormInput } from "../schemas";
 import { bookingUrlWithPrefill } from "../target";
 import { type CsvResponse, responsesCsv } from "./csv";
+import { responseTitles } from "./overview";
 
 /**
  * Routing forms service (RTE-001…006). Authorization lives here, not in the UI: a personal form
@@ -255,10 +256,11 @@ export async function exportResponsesCsv(
   formId: string,
 ): Promise<{ filename: string; csv: string }> {
   const { form, rows } = await listResponses(db, actor, formId, 10_000);
-  // The target column is in the exporter's language; English outside a request (tests).
+  // A deleted event type is named in the exporter's language; English outside a request (tests).
   // Loaded here, not at the top: request.ts reads the session, which needs a Next server context.
   const locale = await import("@/lib/i18n/request").then((m) => m.requestLocale()).catch(() => "en" as const);
-  return { filename: `routing-responses-${form.id}.csv`, csv: responsesCsv(form.fields, rows, locale) };
+  const titles = await responseTitles(db, rows);
+  return { filename: `routing-responses-${form.id}.csv`, csv: responsesCsv(form.fields, rows, titles, locale) };
 }
 
 // --- public side ----------------------------------------------------------------------------

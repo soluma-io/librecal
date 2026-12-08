@@ -66,7 +66,7 @@ event and the invitee, the location, and badges such as **Needs confirmation**, 
 requested**, **Recurring**, the number of guests and **Calendar sync failed** (the booking couldn't
 be written to your calendar).
 
-Bookings of team event types (collective and round robin) carry a badge with the team's name, here and on **Home**. You see the team bookings you host: every collective booking of an event type you're a host of, and the round-robin bookings assigned to you.
+Bookings of team event types (collective, round robin, and your copies of a managed event type) carry a badge with the team's name, here and on **Home**, and the **Team** filter counts them as the team's, not as personal. You see the team bookings you host: every collective booking of an event type you're a host of, and the round-robin bookings assigned to you.
 
 ### A team's bookings
 

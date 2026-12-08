@@ -67,8 +67,8 @@ me**. You don't need to join to change the team.
 
 ## Members
 
-The **Members** tab lists who is in the team, with **Name**, **Email**, **Manager** and
-**Attributes**.
+The **Members** tab lists who is in the team, with **Name** (beside their profile picture, or their
+initials when they have none), **Email**, **Manager** and **Attributes**.
 
 ### Add someone who has an account
 

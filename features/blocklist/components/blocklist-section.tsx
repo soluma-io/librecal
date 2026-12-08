@@ -1,9 +1,6 @@
-import { Plus } from "lucide-react";
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { ConfigCell, ConfigSearch, ConfigTable, ConfigTableRow } from "@/components/config-list";
-import { ConfigSection } from "@/components/config-page";
-import { Button } from "@/components/ui/button";
+import { ConfigSection, SectionAdd } from "@/components/config-page";
 import { dateIn } from "@/features/apps/components/viewer-time";
 import { BLOCKLIST_SEARCH_PARAM, BLOCKLIST_SHEET_PARAM, type BlocklistSectionData } from "../server/loader";
 import { AddBlocklistSheet } from "./add-blocklist-sheet";
@@ -26,7 +23,7 @@ const WIDE = "max-medium:hidden";
 
 /**
  * The server's blocklist (ADM-015) as one self-contained section: heading, search, the entries
- * table and "Add", which opens the Add panel beside the page. A page places it with its loader's
+ * table, and "Add" in its heading, which opens the Add panel beside the page. A page places it with its loader's
  * data and its own address; nothing here assumes which page that is.
  */
 export async function BlocklistSection({ data, place }: { data: BlocklistSectionData; place: BlocklistPlace }) {
@@ -36,15 +33,8 @@ export async function BlocklistSection({ data, place }: { data: BlocklistSection
   const addHref = blocklistHref(place, { [BLOCKLIST_SEARCH_PARAM]: data.query || undefined, [BLOCKLIST_SHEET_PARAM]: "add" });
   return (
     <>
-      <ConfigSection id="blocklist-heading" title={t("title")} description={t("description")}>
-        <ConfigSearch name={BLOCKLIST_SEARCH_PARAM} label={t("search")} placeholder={t("searchPlaceholder")} defaultValue={data.query} hidden={place.keep}>
-          <Button asChild variant="outline" className="h-8 font-normal max-medium:h-10">
-            <Link href={addHref} scroll={false}>
-              <Plus aria-hidden />
-              {t("add")}
-            </Link>
-          </Button>
-        </ConfigSearch>
+      <ConfigSection id="blocklist-heading" title={t("title")} description={t("description")} action={<SectionAdd href={addHref} label={t("add")} scroll={false} />}>
+        <ConfigSearch name={BLOCKLIST_SEARCH_PARAM} label={t("search")} placeholder={t("searchPlaceholder")} defaultValue={data.query} hidden={place.keep} />
         <ConfigTable
           label={t("tableLabel")}
           grid={GRID}

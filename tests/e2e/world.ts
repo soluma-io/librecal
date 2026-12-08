@@ -70,11 +70,15 @@ async function person(browser: Browser, name: string, local: string, role: "admi
   return { id: row.id, email, username, state };
 }
 
+/** A profile picture, as an address the content policy allows: a figure on a warm tile. */
+const PICTURE =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%23e07a5f'/%3E%3Ccircle cx='12' cy='9' r='4' fill='%23fff'/%3E%3Cpath d='M4 22c1-5 5-7 8-7s7 2 8 7z' fill='%23fff'/%3E%3C/svg%3E";
+
 /** People who never sign in: team members to fill the tables. */
-async function quietPerson(name: string, local: string, tag: string) {
+async function quietPerson(name: string, local: string, tag: string, image: string | null = null) {
   const userId = id();
   const email = await free("user", "email", `${local}@example.com`, tag);
-  await sql(`INSERT INTO "user" (id, name, email, email_verified, time_zone) VALUES ($1, $2, $3, true, $4)`, [userId, name, email, TZ]);
+  await sql(`INSERT INTO "user" (id, name, email, email_verified, time_zone, image) VALUES ($1, $2, $3, true, $4, $5)`, [userId, name, email, TZ, image]);
   return userId;
 }
 
@@ -83,7 +87,7 @@ export async function seed(browser: Browser): Promise<World> {
   const admin = await person(browser, "Dana Ortiz", "dana", "admin", tag);
   const manager = await person(browser, "Luis Vega", "luis", "user", tag);
   const member = await person(browser, "Ana Ruiz", "ana", "user", tag);
-  const sam = await quietPerson("Sam Lee", "sam", tag);
+  const sam = await quietPerson("Sam Lee", "sam", tag, PICTURE);
   const ines = await quietPerson("Ines Mora", "ines", tag);
   const tom = await quietPerson("Tom Ford", "tom", tag);
 
@@ -141,6 +145,20 @@ export async function seed(browser: Browser): Promise<World> {
     sam,
   ]);
 
+  // A managed team event type, and the manager's own copy of it (its bookings carry the team's badge).
+  const managed = id();
+  const managedCopy = id();
+  await sql(
+    `INSERT INTO event_type (id, owner_user_id, team_id, scheduling_type, title, slug, duration_minutes, description) VALUES
+      ($1, $2, $3, 'managed', 'Product demo', 'product-demo', 30, 'A walk through the product.')`,
+    [managed, admin.id, team],
+  );
+  await sql(
+    `INSERT INTO event_type (id, owner_user_id, parent_id, title, slug, duration_minutes, description) VALUES
+      ($1, $2, $3, 'Product demo', 'product-demo', 30, 'A walk through the product.')`,
+    [managedCopy, manager.id, managed],
+  );
+
   // The manager's bookings: upcoming, one awaiting confirmation, past and cancelled.
   const now = Date.now();
   const at = (days: number, hour: number) => {
@@ -154,6 +172,7 @@ export async function seed(browser: Browser): Promise<World> {
     { type: teamType, title: "Onboarding", who: "Jonas Weber", start: at(1, 14), minutes: 45, status: "pending", host: manager.id },
     { type: consult, title: "Consultation", who: "Priya Nair", start: at(2, 9), minutes: 60, status: "accepted", host: manager.id },
     { type: teamType, title: "Onboarding", who: "Selin Aydin", start: at(3, 11), minutes: 45, status: "accepted", host: manager.id },
+    { type: managedCopy, title: "Product demo", who: "Ravi Shah", start: at(3, 15), minutes: 30, status: "accepted", host: manager.id },
     { type: intro, title: "Intro call", who: "Noah Kim", start: at(4, 15), minutes: 15, status: "accepted", host: manager.id },
     { type: teamType, title: "Onboarding", who: "Lena Fischer", start: at(2, 16), minutes: 45, status: "accepted", host: member.id },
     { type: intro, title: "Intro call", who: "Ella Park", start: at(-2, 10), minutes: 15, status: "accepted", host: manager.id },
