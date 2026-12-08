@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { configureProfile, execSql, expectAccessible, expectSaved, guardBrowserErrors, pickOption, signUpAs, signUpVerified, waitForHydration } from "./helpers";
+import { configureProfile, execSql, expectAccessible, expectSaved, guardBrowserErrors, pickOption, queryValue, signUpAs, signUpVerified, waitForHydration } from "./helpers";
 
 /**
  * Settings (0.14): one page per section, a section nav beside the page (a row of tabs on a phone),
@@ -123,7 +123,7 @@ test("a refused save shows its error at the field, keeps the value and holds bac
   await other.context().close();
 
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-  await signUpVerified(page, "Rae Refused", "settingsr");
+  const raeEmail = await signUpVerified(page, "Rae Refused", "settingsr");
   await configureProfile(page, `rae${stamp}`, "UTC");
   await page.goto("/settings");
   await waitForHydration(page);
@@ -139,6 +139,7 @@ test("a refused save shows its error at the field, keeps the value and holds bac
 
   // Another setting on the page still saves; the refused one waits in its field.
   await page.getByLabel("Name", { exact: true }).fill("Rae Kept");
+  await expect.poll(() => queryValue<string>('select name from "user" where email = $1', [raeEmail])).toBe("Rae Kept");
   await expect(page.getByText("This username is reserved")).toBeVisible();
   await expect(username).toHaveValue("dashboard");
 
