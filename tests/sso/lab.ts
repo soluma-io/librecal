@@ -90,14 +90,19 @@ export const AUTHENTIK = {
   domain: "fieldwork.test",
 };
 
-/** authentik's default authentication flow: username, then password (on the same page or the next). */
+/**
+ * authentik's default authentication flow: the username, then the password (on the same step or
+ * the next), each submitted with the flow's own button; waits until authentik hands back.
+ */
 export async function signInAtAuthentik(page: Page, username: string): Promise<void> {
   await expect(page).toHaveURL(new RegExp(`^${lab.idpUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/`));
+  const submit = page.getByRole("button", { name: /^(Log in|Continue)$/ });
   await page.locator('input[name="uidField"]').fill(username);
   const password = page.locator('input[name="password"]');
-  if (!(await password.isVisible())) await page.locator('input[name="uidField"]').press("Enter");
+  if (!(await password.isVisible())) await submit.click();
   await password.fill(lab.password);
-  await password.press("Enter");
+  await submit.click();
+  await expect(page).not.toHaveURL(/\/if\/flow\/default-authentication-flow\//, { timeout: 30_000 });
 }
 
 /** "Sign in with SSO" on Meetpad's sign-in page, up to the identity provider's page. */
