@@ -1,12 +1,13 @@
 "use client";
 
-import { CircleCheck, Clock, MapPin, Repeat, Users } from "lucide-react";
+import { Banknote, CircleCheck, Clock, MapPin, Repeat, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/cn";
 import { type FormatPrefs, formatDateLong, formatDuration, formatTime } from "@/lib/format";
 import { Markdown } from "@/lib/markdown";
+import { formatMoney } from "@/lib/payments/money";
 import type { BookingFormConfig } from "./booking-form";
 
 type Props = {
@@ -34,6 +35,7 @@ export function BookingDetails(props: Props) {
   const t = useTranslations("booking");
   const meta: { key: string; icon: typeof Clock; label: string }[] = [
     { key: "length", icon: Clock, label: formatDuration(duration, prefs.locale) },
+    ...(form.price ? [{ key: "price", icon: Banknote, label: formatMoney(form.price.amount, form.price.currency, prefs.locale) }] : []),
     ...(ready && form.recurring
       ? [{ key: "recurring", icon: Repeat, label: t(form.recurring.frequency === "weekly" ? "details.repeatsWeekly" : "details.repeatsMonthly", { count: form.recurring.maxCount }) }]
       : []),

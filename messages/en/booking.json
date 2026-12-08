@@ -74,7 +74,9 @@
     "sending": "Sending…",
     "confirm": "Confirm booking",
     "request": "Request booking",
-    "confirmNew": "Confirm new time"
+    "confirmNew": "Confirm new time",
+    "continueToPayment": "Continue to payment",
+    "paymentNote": "You pay {amount} on the next step. The time is held for {minutes, plural, one {# minute} other {# minutes}}."
   },
   "question": { "optional": "{label} (optional)", "choose": "Choose…" },
   "server": {
@@ -110,6 +112,7 @@
     "bookerLimit": "You already have the maximum number of upcoming bookings for this event. Reschedule your existing booking instead.",
     "emailDomain": "Bookings from this email address are not accepted for this event.",
     "invalidRecurrence": "That number of occurrences isn't available for this event.",
+    "paymentUnavailable": "Payment couldn't be started. Please try again in a moment.",
     "invalidRequest": "Invalid request.",
     "unavailable": "Unavailable.",
     "checkForm": "Please check the form.",

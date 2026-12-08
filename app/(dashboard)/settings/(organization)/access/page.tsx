@@ -25,6 +25,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
  * (AUTH-007) and the blocklist (ADM-015), each with its side panel addressed on this page.
  */
 export default async function AccessSettingsPage({ searchParams }: PageProps<"/settings/access">) {
+  // The layout checks too, but a layout does not re-run on client navigation.
   const admin = await requireAdmin();
   const params = await searchParams;
   const db = getDb();

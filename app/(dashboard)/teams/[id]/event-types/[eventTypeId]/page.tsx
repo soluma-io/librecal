@@ -30,6 +30,7 @@ import { orNotFound } from "@/features/teams/server/load";
 import { listMembers } from "@/features/teams/server/service";
 import { teamEditorPlace } from "@/features/schedules/components/team-schedules-tab";
 import { loadTeamPage } from "../../load";
+import { paymentsAvailable } from "@/features/payments/server/config";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 import { sessionActor } from "@/features/teams/server/actor";
@@ -52,7 +53,8 @@ export default async function TeamEventTypePage({ params, searchParams }: PagePr
   const { team, viewer } = await orNotFound(loadTeamPage(db, sessionActor(user), id));
   const et = await orNotFound(getTeamEventType(db, sessionActor(user), id, eventTypeId));
   const place = await teamEditorPlace(viewer, team, "event-types");
-  const members = (await listMembers(db, sessionActor(user), id)).map((m) => ({ userId: m.userId, name: m.name }));
+  const [memberRows, payments] = await Promise.all([listMembers(db, sessionActor(user), id), paymentsAvailable(db, getEnv())]);
+  const members = memberRows.map((m) => ({ userId: m.userId, name: m.name }));
   const appUrl = getEnv().APP_URL;
   const teamUrl = `${appUrl}/team/${team.slug}`;
   const managed = et.schedulingType === "managed";
@@ -105,6 +107,7 @@ export default async function TeamEventTypePage({ params, searchParams }: PagePr
             connectedProviders={[]}
             calendarSettings={{ conflictCalendarIds: [], destinationCalendarId: null }}
             action={saveTeamEventTypeAction.bind(null, id, eventTypeId)}
+            paymentsAvailable={payments}
             team
             section={section}
           />

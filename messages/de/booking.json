@@ -74,7 +74,9 @@
     "sending": "Wird gesendet…",
     "confirm": "Buchung bestätigen",
     "request": "Buchung anfragen",
-    "confirmNew": "Neuen Zeitpunkt bestätigen"
+    "confirmNew": "Neuen Zeitpunkt bestätigen",
+    "continueToPayment": "Weiter zur Zahlung",
+    "paymentNote": "Sie zahlen {amount} im nächsten Schritt. Der Termin wird {minutes, plural, one {# Minute} other {# Minuten}} für Sie reserviert."
   },
   "question": { "optional": "{label} (freiwillig)", "choose": "Auswählen…" },
   "server": {
@@ -110,6 +112,7 @@
     "bookerLimit": "Sie haben bereits die maximale Anzahl anstehender Buchungen für diesen Termin. Verschieben Sie stattdessen Ihre bestehende Buchung.",
     "emailDomain": "Buchungen von dieser E-Mail-Adresse werden für diesen Termin nicht angenommen.",
     "invalidRecurrence": "Diese Anzahl an Terminen ist für diesen Termin nicht verfügbar.",
+    "paymentUnavailable": "Die Zahlung konnte nicht gestartet werden. Bitte versuchen Sie es gleich noch einmal.",
     "invalidRequest": "Ungültige Anfrage.",
     "unavailable": "Nicht verfügbar.",
     "checkForm": "Bitte prüfen Sie das Formular.",

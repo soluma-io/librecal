@@ -350,11 +350,16 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn, onUserChanged }: 
           before: async (data, context) => {
             if (isOidcCallback(context) && "email" in data) return { data: { email: undefined, emailVerified: undefined } };
           },
-          // A password sign-up's address is proven by its verification link (or a later email link);
-          // other updates (a profile copy, two-factor) prove nothing.
+          // An email link proves the address, but not who made the account: anyone can sign up
+          // with a password for an invited address before its owner does, and the owner's later
+          // link would then hand the invited role to that password's holder. So only an account
+          // with no password takes its invitation here; a password account stays Member and an
+          // administrator sets its role by hand.
           after: async (user, context) => {
             userChanged(user.id);
-            if (context && ADDRESS_PROOF_PATHS.has(context.path)) await acceptInvitationIfProven(user, context);
+            if (!context || !ADDRESS_PROOF_PATHS.has(context.path)) return;
+            const passwords = await db.$count(schema.account, and(eq(schema.account.userId, user.id), eq(schema.account.providerId, "credential")));
+            if (passwords === 0) await acceptInvitationIfProven(user, context);
           },
         },
       },

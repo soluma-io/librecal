@@ -33,6 +33,9 @@ import { buildBookingEmails } from "./notifications";
 import { BookingFailure, cancelByAttendee, cancelSeriesByAttendee, createBooking, findBookingById, holdSlot } from "./service";
 import { narrowToRouted, routedHostsFor, routingResponseFor } from "./routed-hosts";
 import { resolveBookingTarget, type TargetKey } from "./targets";
+import { loadPaymentConfig, paymentFetch } from "@/features/payments/server/config";
+import { CheckoutFailure, holdForPayment, startCheckout } from "@/features/payments/server/service";
+import { enqueueInTx } from "@/features/payments/server/runtime";
 
 /**
  * Public (unauthenticated) booking actions. Every input is validated here; ownership is
@@ -75,6 +78,7 @@ async function blockedMessage(db: ReturnType<typeof getDb>, people: { email: str
   await recordBlocked(db, match, { now: Date.now(), eventTypeId });
   return match.role === "guest" ? FAILURE_MESSAGES.BLOCKED_GUEST : FAILURE_MESSAGES.BLOCKED;
 }
+const PAYMENT_UNAVAILABLE = "Payment couldn't be started. Please try again in a moment.";
 
 async function resolve(key: TargetKey) {
   const db = getDb();
@@ -241,6 +245,12 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
     if (!verified) return { ok: false, message: "Please check the form.", fieldErrors: { emailCode: CODE_ERROR } };
   }
   const cipher = cipherFromEnv(getEnv());
+  // PAY-002: a paid event type needs the instance's payment account before anything is held.
+  const payments = target.eventType.priceAmount && !input.reschedule ? await loadPaymentConfig(target.db, getEnv(), cipher) : null;
+  if (target.eventType.priceAmount && !input.reschedule && !payments) {
+    logger.warn("payment.not_configured", { eventTypeId: target.eventType.id });
+    return { ok: false, message: PAYMENT_UNAVAILABLE };
+  }
   try {
     const created = await createBooking(target.db, {
       host: target.host,
@@ -268,10 +278,34 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
       privateLinkToken: input.link,
       recurringCount: input.recurringCount,
       // Side effects (calendar sync, meeting links, emails) are queued in the same transaction.
-      onCommit: (tx, result) => queueCreatedEffects(tx, result, { cipher, enqueue }),
+      onCommit: async (tx, result) => {
+        await queueCreatedEffects(tx, result, { cipher, enqueue });
+        // PAY-003: the hold and its end are written with the booking, before the checkout opens.
+        if (result.booking.status === "awaiting_payment" && payments) {
+          await holdForPayment(tx, enqueueInTx, {
+            bookingId: result.booking.id,
+            provider: payments.adapter.id,
+            amount: target.eventType.priceAmount!,
+            currency: target.eventType.priceCurrency!,
+            holdUntil: Date.now() + getEnv().PAYMENT_HOLD_MINUTES * 60_000,
+          });
+        }
+      },
     });
     const b = created.booking;
     const et = target.eventType;
+    if (b.status === "awaiting_payment" && payments) {
+      try {
+        const { redirectUrl } = await startCheckout(
+          { db: target.db, cipher, config: payments, fetch: paymentFetch, enqueue: enqueueInTx, now: Date.now, appUrl: getEnv().APP_URL },
+          { bookingId: b.id, token: created.token, locale: input.booker.locale },
+        );
+        return { ok: true, data: { redirect: redirectUrl, external: true, uid: b.uid, status: b.status } };
+      } catch (error) {
+        if (error instanceof CheckoutFailure) return { ok: false, message: PAYMENT_UNAVAILABLE };
+        throw error;
+      }
+    }
     const external =
       et.redirectUrl && !created.previous
         ? bookingRedirectUrl(et.redirectUrl, et.redirectForwardParams, {

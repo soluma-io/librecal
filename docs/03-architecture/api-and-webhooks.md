@@ -230,7 +230,7 @@ active webhooks that receive their bookings (scope and address host only).
 | `FORM_SUBMITTED` | Routing form response stored (`submitResponse`, after the response row exists) |
 | `FORM_SUBMITTED_NO_EVENT` | A routing form sent the visitor to an event type, but no booking followed |
 | `ROUTING_FORM_FALLBACK_HIT` | A response matched no rule and used the fallback |
-| `BOOKING_PAID` | Payment succeeded (reserved) |
+| `BOOKING_PAID` | A paid booking's payment was confirmed (PAY-005). Fires next to `BOOKING_CREATED` (or `BOOKING_REQUESTED` when the host confirms bookings); the payload's `payment.status` is `paid` |
 | `PING` | **Send test** on the webhook's page (only to that webhook) |
 
 ### Scopes
@@ -290,13 +290,25 @@ Every delivery is a JSON `POST` with this envelope. The Zod schema in
 | `id` | string | Delivery id, also sent as `X-Meetpad-Delivery`. Stable across retries: de-duplicate on it. |
 | `trigger` | string | One of the triggers above. |
 | `createdAt` | ISO 8601 | When the event was emitted. |
-| `payload.booking.status` | `accepted` \| `pending` \| `awaiting_payment` \| `cancelled` \| `rejected` | |
+| `payload.booking.status` | `accepted` \| `pending` \| `awaiting_payment` \| `cancelled` \| `rejected` | Webhooks fire only once a paid booking is paid, so `awaiting_payment` is rare in deliveries. |
 | `payload.booking.location` | `{ kind, value }` \| `null` | `kind` is the location type (`link`, `in_person`, `phone`, `google_meet`, `zoom`, …); `value` may be `null`. |
 | `payload.booking.responses` | object | Booking question answers by question key (string, string[], boolean or number). |
 | `payload.booking.utm` | object \| `null` | `utm_*` parameters from the booking page. |
 | `payload.booking.rescheduledFromUid` | string, optional | Present on the new booking of a reschedule. |
 | `payload.booking.cancellation` | `{ by, reason }`, optional | Present when `status` is `cancelled`; `by` is `attendee`, `host`, `system` or `null`. |
 | `payload.booking.rejectionReason` | string, optional | Present when `status` is `rejected` and a reason was given. |
+| `payload.booking.payment` | object, optional | Present for bookings of paid event types (PAY-005): `{ amount, currency, status, refundedAmount }`. `amount` and `refundedAmount` are integers in minor units (cents), `currency` is ISO 4217 upper case, `status` is `pending`, `paid`, `partially_refunded`, `refunded`, `expired` or `failed`. |
+
+A paid booking's deliveries carry its payment, for example after a booker's late cancellation under
+a 50 % policy:
+
+```json
+"payment": { "amount": 5000, "currency": "EUR", "status": "partially_refunded", "refundedAmount": 2500 }
+```
+
+An unpaid hold that runs out is released without `BOOKING_CANCELLED`: nothing was announced for it.
+Refunds made later (a cancellation, or in the Stripe dashboard) show in the `payment` object of the
+next delivery; there is no separate refund trigger.
 
 `FORM_SUBMITTED` deliveries use the same envelope (`version`, `id`, `trigger`, `createdAt`) with
 this payload; `matchedRuleId` is `null` when the fallback applied and `action` is the resolved

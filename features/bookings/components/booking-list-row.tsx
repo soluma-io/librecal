@@ -1,6 +1,7 @@
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { paymentChip } from "@/features/payments/host-view";
 import { TeamBadge } from "@/features/teams/components/team-badge";
 import { cn } from "@/lib/cn";
 import { type FormatPrefs, formatTime } from "@/lib/format";
@@ -11,8 +12,14 @@ function Chips({ b, now }: { b: HostBooking; now: number }) {
   const t = useTranslations("bookings.row");
   const guests = b.attendees.filter((a) => a.isGuest).length;
   const decidable = b.status === "pending" && b.endAt.getTime() > now;
+  const paid = paymentChip(b.payment, useLocale());
   return (
     <>
+      {paid && (
+        <Badge variant={paid.state === "paid" ? "success" : paid.state === "awaitingPayment" ? "warning" : "chip"}>
+          {paid.state === "paid" ? t("payment.paid", { amount: paid.amount }) : t(`payment.${paid.state}`)}
+        </Badge>
+      )}
       {b.status === "pending" && <Badge variant={decidable ? "warning" : "chip"}>{decidable ? t("needsConfirmation") : t("neverConfirmed")}</Badge>}
       {b.rescheduleRequestedAt && (b.status === "accepted" || b.status === "pending") && <Badge variant="chip">{t("newTimeRequested")}</Badge>}
       {b.recurringSeriesId && <Badge variant="chip">{t("recurring")}</Badge>}

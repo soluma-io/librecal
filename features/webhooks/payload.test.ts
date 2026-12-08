@@ -47,6 +47,7 @@ const end = new Date("2026-10-05T10:30:00Z");
 
 function details(patch: Partial<BookingDetails["booking"]> = {}): BookingDetails {
   return {
+    payment: null,
     booking: {
       id: "b1",
       uid: "uid1",

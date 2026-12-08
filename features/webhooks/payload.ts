@@ -29,7 +29,7 @@ export const WEBHOOK_TRIGGERS = [
   "ROUTING_FORM_FALLBACK_HIT",
   /** A booking's location changed (BKG-016); the payload carries the previous one. */
   "LOCATION_UPDATED",
-  /** Reserved (payments, M5). */
+  /** A booking of a paid event type was paid; fires next to BOOKING_CREATED or BOOKING_REQUESTED (PAY-005). */
   "BOOKING_PAID",
   /** Routing form response stored (RTE-005, API-001). */
   "FORM_SUBMITTED",
@@ -39,7 +39,7 @@ export const WEBHOOK_TRIGGERS = [
 
 export type WebhookTrigger = (typeof WEBHOOK_TRIGGERS)[number];
 
-/** Triggers a subscription can choose (API-001). BOOKING_PAID stays reserved until payments ship (M5). */
+/** Triggers a subscription can choose (API-001). */
 export const SUBSCRIBABLE_TRIGGERS = [
   "BOOKING_CREATED",
   "BOOKING_REQUESTED",
@@ -55,6 +55,7 @@ export const SUBSCRIBABLE_TRIGGERS = [
   "FORM_SUBMITTED_NO_EVENT",
   "ROUTING_FORM_FALLBACK_HIT",
   "LOCATION_UPDATED",
+  "BOOKING_PAID",
 ] as const satisfies readonly WebhookTrigger[];
 
 export type SubscribableTrigger = (typeof SUBSCRIBABLE_TRIGGERS)[number];
@@ -74,6 +75,7 @@ export const TRIGGER_LABELS: Record<SubscribableTrigger, string> = {
   FORM_SUBMITTED_NO_EVENT: "Routing form submitted, no booking",
   ROUTING_FORM_FALLBACK_HIT: "Routing form fallback used",
   LOCATION_UPDATED: "Location changed",
+  BOOKING_PAID: "Booking paid",
 };
 
 const responseValue = z.union([z.string(), z.array(z.string()), z.boolean(), z.number()]);
@@ -106,6 +108,15 @@ export const webhookBookingSchema = z.object({
   rejectionReason: z.string().optional(),
   /** BOOKING_REASSIGNED: the host who handed the booking over. */
   previousOrganizer: z.object({ id: z.string(), name: z.string(), email: z.string() }).optional(),
+  /** Paid event types (PAY-005): amounts in minor units, currency ISO 4217. */
+  payment: z
+    .object({
+      amount: z.number().int(),
+      currency: z.string(),
+      status: z.enum(["pending", "paid", "partially_refunded", "refunded", "expired", "failed"]),
+      refundedAmount: z.number().int(),
+    })
+    .optional(),
   /** LOCATION_UPDATED: where the booking was before (null: it had none). */
   previousLocation: z.object({ kind: z.string(), value: z.string().nullable() }).nullable().optional(),
 });
@@ -192,6 +203,9 @@ export function buildBookingPayload(details: BookingDetails, extras: BookingPayl
     ...(b.status === "cancelled" ? { cancellation: { by: b.cancelledBy ?? null, reason: b.cancellationReason ?? null } } : {}),
     ...(extras.previousOrganizer ? { previousOrganizer: extras.previousOrganizer } : {}),
     ...(b.status === "rejected" && b.rejectionReason ? { rejectionReason: b.rejectionReason } : {}),
+    ...(details.payment
+      ? { payment: { amount: details.payment.amount, currency: details.payment.currency, status: details.payment.status, refundedAmount: details.payment.refundedAmount } }
+      : {}),
   };
   return bookingPayloadSchema.parse({ booking });
 }

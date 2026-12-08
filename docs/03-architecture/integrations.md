@@ -4,8 +4,9 @@ Adapter interfaces, registry, OAuth and credential handling, and provider notes 
 
 Last updated: 2026-12-07
 
-Core code never imports a provider SDK directly. It talks to three small interfaces defined in
-`lib/integrations/types.ts`, and looks providers up in a plain TypeScript map. Strategy rationale:
+Core code never imports a provider SDK directly. It talks to small interfaces defined in
+`lib/integrations/types.ts` (calendar, video) and `lib/payments/types.ts` (payments,
+[ADR-0016](../adr/0016-payments-adapter.md)), and looks providers up in a plain TypeScript map. Strategy rationale:
 [ADR-0006](../adr/0006-caldav-first-calendar-strategy.md). Tables: `credential`,
 `connected_calendar`, `destination_calendar`, `calendar_busy_cache`, `booking_reference`
 ([data-model.md](./data-model.md#integrations)).
@@ -48,19 +49,16 @@ export interface ConferencingAdapter {
   deleteMeeting(ctx: ProviderContext, meetingId: string): Promise<void>;
 }
 
-export interface PaymentAdapter {
-  createCheckout(ctx: ProviderContext, p: { bookingUid: string; amount: number; currency: string; successUrl: string; cancelUrl: string; customerEmail: string }): Promise<{ redirectUrl: string; externalId: string; expiresAt: Date }>;
-  handleWebhook(req: Request, secret: string): Promise<PaymentEvent | null>; // verifies signature
-  refund(ctx: ProviderContext, externalId: string, amount?: number): Promise<void>;
-}
+// Payment providers have their own contract in lib/payments/types.ts (ADR-0016); see
+// "Stripe Checkout" below.
 
 export interface ProviderDefinition {
-  id: 'google' | 'microsoft' | 'caldav' | 'ics_feed' | 'zoom' | 'jitsi' | 'stripe';
+  id: 'google' | 'microsoft' | 'caldav' | 'ics_feed' | 'zoom' | 'jitsi';
   name: string; icon: string;
-  kinds: ('calendar' | 'conferencing' | 'payment')[];
+  kinds: ('calendar' | 'conferencing')[];
   auth: { type: 'oauth2'; authorizeUrl: string; tokenUrl: string; scopes: string[] } | { type: 'basic' } | { type: 'url' } | { type: 'none' } | { type: 'api_key' };
   isConfigured(env: Env): boolean;            // hides providers without env vars
-  calendar?: CalendarAdapter; conferencing?: ConferencingAdapter; payment?: PaymentAdapter;
+  calendar?: CalendarAdapter; conferencing?: ConferencingAdapter;
   credentialSchema: z.ZodType;                 // shape of the decrypted payload
 }
 ```
@@ -79,9 +77,8 @@ import { caldav } from './caldav';
 import { icsFeed } from './ics-feed';
 import { zoom } from './zoom';
 import { jitsi } from './jitsi';
-import { stripe } from './stripe';
 
-export const providers = { google, microsoft, caldav, ics_feed: icsFeed, zoom, jitsi, stripe } as const satisfies Record<string, ProviderDefinition>;
+export const providers = { google, microsoft, caldav, ics_feed: icsFeed, zoom, jitsi } as const satisfies Record<string, ProviderDefinition>;
 export type ProviderId = keyof typeof providers;
 export function getProvider(id: string): ProviderDefinition { /* throws on unknown id */ }
 ```
@@ -306,16 +303,76 @@ the next provisioning.
 - The URL is the operator's (often a private Docker network), so it uses the plain provider fetch,
   not the SSRF-safe one meant for user-supplied URLs.
 
-### Stripe Checkout (M5)
+### Stripe Checkout (PAY-001…005)
 
-- Per-user Stripe account via Stripe Connect OAuth (Standard) on hosted installs, or a single
-  instance-wide `STRIPE_SECRET_KEY` for self-hosted single-organization installs.
-- Flow: booking inserted as `awaiting_payment` -> `createCheckout` (Checkout Session,
-  `expires_at` 30 min, metadata `bookingUid`) -> redirect -> `/api/webhooks/stripe` verifies the
-  `Stripe-Signature` with `STRIPE_WEBHOOK_SECRET` -> `payment.reconcile` job marks paid,
-  sets booking `accepted` (or `pending` if confirmation required), emits `booking.paid`.
-- `checkout.session.expired` or `booking.expire-pending` cancels the booking and frees the slot.
-- `refund` on host cancellation according to the event type's refund policy.
+What was built ([ADR-0016](../adr/0016-payments-adapter.md)); the draft's per-user Stripe Connect,
+`/api/webhooks/stripe` route and `payment.reconcile` job were not.
+
+- **One account per instance.** `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` (both or neither) win
+  over the keys an administrator saves under **Settings > Payments** (`payment_settings`, sealed with
+  `ENCRYPTION_KEY`). `features/payments/server/config.ts` (`loadPaymentConfig`) resolves it per
+  request and per job. Stripe Connect (an account per user or team) is not built.
+- **Adapter.** Payments have their own contract, `PaymentAdapter` in `lib/payments/types.ts`
+  (`createCheckout`, `getCheckout`, `expireCheckout`, `parseWebhook`, `refund`, `keyMode`), not the
+  per-credential `ProviderDefinition` above. `lib/payments/stripe.ts` implements it with plain
+  `fetch` (no SDK), form-encoded, reading only fields stable across API versions. Errors are
+  `PaymentProviderError` (`retryable` for network, 5xx and 429). `STRIPE_API_BASE` points it at
+  stripe-mock or the E2E fake.
+- **Flow.**
+  1. The booker submits the form of a paid event type. The booking is inserted as
+     `awaiting_payment` with active `booking_host` rows, so the slot is held. In the same
+     transaction `holdForPayment` writes a `pending` `payment` row (`hold_until`, no checkout yet)
+     and queues `payment.expire` at `hold_until` (`PAYMENT_HOLD_MINUTES`, default 15), so every hold
+     ends even if the checkout never opens. No emails, calendar events or webhooks yet.
+  2. `startCheckout` creates a Checkout Session (`mode=payment`, one line item with the event type's
+     title and price, `customer_email`, `metadata[bookingUid|paymentId]`,
+     `excluded_payment_method_types` for methods that settle days later (bank debits, US/NZ bank
+     accounts, Boleto, OXXO, Konbini, Sofort, `customer_balance`), idempotency key
+     `checkout:<paymentId>`, `success_url` = the booking page with `&paid=1`, `cancel_url` = the
+     booking page) and records its id and URL on the row. The booker is redirected to Stripe. If
+     Stripe refuses or can't be reached, the payment is `failed`, the booking is released at once
+     and the form says "Payment couldn't be started".
+  3. `POST /api/payments/stripe/webhook` verifies `Stripe-Signature` over the raw body (HMAC-SHA256,
+     300 s tolerance) and acts on:
+
+     | Stripe event | Meetpad |
+     |---|---|
+     | `checkout.session.completed` (`payment_status=paid`) | Confirm: `accepted`, or `pending` when the host confirms bookings; then `booking.process` runs the usual effects and fires `BOOKING_PAID` |
+     | `checkout.session.completed` (unpaid: a method that settles later) | Ignored; the hold stays until the result comes |
+     | `checkout.session.async_payment_succeeded` | Confirm, as above |
+     | `checkout.session.async_payment_failed` | Payment `failed`, slot released |
+     | `checkout.session.expired` | Payment `expired`, slot released |
+     | `charge.refunded` | Mirror a refund made in the Stripe dashboard (`refunded_amount`) |
+
+     Replies: `200` once handled or ignored, `400` for a bad signature, `404` when payments are not
+     configured. Duplicates are harmless (the payment row is locked and checked).
+  4. `payment.expire` at the end of the hold asks Stripe for the session (a late or lost webhook
+     still confirms; a checkout finished with a method that settles later is `processing` and keeps
+     its hold until Stripe reports the outcome), expires it, asks again, and only then releases the booking: `cancelled` by
+     `system`, no emails. The session's own `expires_at` is a minute after the hold, within the
+     30 minutes to 24 hours Stripe accepts, so Meetpad (not Stripe) ends it; with a hold under 30
+     minutes Meetpad expires the session early itself.
+  5. A payment confirmed for a booking that is no longer `awaiting_payment` (released, or cancelled
+     by the booker) is refunded in full.
+- **Cancel, decline, refund.** `booking.process` for a cancelled or declined paid booking calls
+  `decideRefund`: one transaction locks the payment, computes the amount (`lib/payments/money.ts`
+  `refundAmount`: the event type's `refund_policy` for the booker's own cancellation; hosts,
+  declines and the system always refund in full), raises `refunded_amount` to it and queues
+  `payment.refund`. The job sends what Stripe hasn't refunded yet (`refunded_amount` −
+  `provider_refunded_amount`) with the idempotency key `refund:<paymentId>:<refunded_amount>`, so a
+  retry never refunds twice; a refund already made in the Stripe dashboard counts towards it. A
+  booking cancelled before it was paid gets its checkout closed (`payment.expire` right away) and
+  no emails.
+- **Reschedule** moves the paid `payment` row to the new booking (`carryPayment`); nothing is
+  charged again. A booking still `awaiting_payment` can't be rescheduled, only cancelled. Bookings a host makes for someone (REST API, booking any time) are never
+  `awaiting_payment`.
+- **Limits.** `PAYMENT_HOLD_MINUTES` 5–1380 (a Checkout Session lasts 24 h at most); one price for all durations; no seats or recurring bookings on paid event types;
+  18 currencies with Stripe's minimum charge each (`CURRENCIES` in `lib/payments/money.ts`).
+- **Tests.** `lib/payments/stripe.test.ts` (requests, signatures, event mapping),
+  `lib/payments/money.test.ts`, `tests/integration/stripe-contract.int.test.ts` (every request
+  against stripe-mock), `tests/integration/payments.int.test.ts` (the lifecycle against the
+  in-memory fake in `tests/integration/fakes/stripe.ts`), `tests/e2e/payments.spec.ts` (the
+  booking page against the same fake served by `tests/e2e/fake-stripe-server.ts`).
 
 ## Sync strategy
 

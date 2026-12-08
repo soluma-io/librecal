@@ -150,7 +150,7 @@ test("team page: tabs, Availability from another tab, invitations, Settings save
   const teamPath = `/teams/${teamId}`;
   const bar = admin.locator("[data-shell=top-bar]");
   await expect(bar.getByRole("heading", { level: 1 })).toHaveText(`Tabs ${stamp}`);
-  await expect(admin.getByText("No team event types yet.")).toBeVisible();
+  await expect(admin.getByText("No event types yet")).toBeVisible();
   // Eight tabs; the ones that do not fit fold into "+N More" (rule 13).
   const tabs = admin.getByRole("navigation", { name: `Tabs ${stamp}` });
   await expect(tabs.getByRole("link", { name: /^Event types/ })).toHaveAttribute("aria-current", "page");
@@ -204,7 +204,7 @@ test("team page: tabs, Availability from another tab, invitations, Settings save
   await expect(admin.getByRole("button", { name: /^Save/ })).toHaveCount(0);
   await expect(admin.getByRole("link", { name: "Webhooks for this team" })).toHaveAttribute(
     "href",
-    `/admin/integrations?tab=webhooks&scope=team:${teamId}`,
+    `/settings/integrations?tab=webhooks&scope=team:${teamId}`,
   );
   await expectAccessible(admin);
   // A refused value stays in its field with the reason under it, and holds back nothing else.

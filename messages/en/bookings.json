@@ -61,7 +61,13 @@
     "recurring": "Recurring",
     "guests": "{count, plural, one {+# guest} other {+# guests}}",
     "syncFailed": "Calendar sync failed",
-    "hostedBy": "Hosted by {names}"
+    "hostedBy": "Hosted by {names}",
+    "payment": {
+      "paid": "Paid {amount}",
+      "refunded": "Refunded",
+      "partlyRefunded": "Partly refunded",
+      "awaitingPayment": "Awaiting payment"
+    }
   },
   "location": {
     "videoCall": "Video call",
@@ -82,6 +88,8 @@
     "where": "Where",
     "source": "Source",
     "status": "Status",
+    "payment": "Payment",
+    "paymentValue": "{state, select, paid {{amount} paid} refunded {{amount} paid, {refunded} refunded} partlyRefunded {{amount} paid, {refunded} refunded} awaitingPayment {{amount}, awaiting payment} other {{amount}, not paid}}",
     "answers": "Answers",
     "notes": "Notes",
     "yes": "Yes",

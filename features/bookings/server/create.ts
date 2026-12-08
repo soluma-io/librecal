@@ -27,6 +27,7 @@ import { type Assignment, assign, loadPlans, type Occurrence } from "./assign";
 import { loadReschedulable } from "./reschedule";
 import { refreshDisplay } from "./host-data";
 import type { TeamActor } from "@/features/teams/server/access";
+import { carryPayment } from "@/features/payments/server/service";
 
 export type BookerInput = { name: string; firstName?: string; lastName?: string; email: string; timeZone: string; locale: string; phone?: string };
 
@@ -261,7 +262,11 @@ export async function createBooking(db: Database, input: CreateBookingInput): Pr
           .set({ status: "cancelled", manageTokenSealed: null, rescheduled: true, cancelledBy: "byHostId" in input.reschedule! ? "host" : "attendee", cancelledAt: new Date(input.now), cancellationReason: input.rescheduleReason ?? null })
           .where(eq(booking.id, previous.id));
       }
-      const result = await insertBookings(tx, input, occurrences, token, assignment, previous);
+      // PAY-003: a new booking of a paid event type waits for payment; a host booking for someone
+      // (REST API, any-time booking) and a reschedule (which keeps its payment) do not.
+      const awaitingPayment = Boolean(et.priceAmount) && !previous && !input.actor && !input.anyTime;
+      const result = await insertBookings(tx, input, occurrences, token, assignment, previous, awaitingPayment);
+      if (previous) await carryPayment(tx, previous.id, result.booking.id);
       await markLinkUsed(tx, linkId, result.booking.id, input.now);
       if (input.holdToken) await tx.delete(slotReservation).where(eq(slotReservation.sessionTokenHash, hashToken(input.holdToken)));
       await input.onCommit?.(tx, result);
@@ -287,6 +292,7 @@ async function insertBookings(
   token: string,
   assignment: Assignment,
   previous?: BookingRow,
+  awaitingPayment = false,
 ): Promise<CreatedBooking> {
   const { eventType: et } = input;
   const host = assignment.organizer;
@@ -298,7 +304,7 @@ async function insertBookings(
     (g) => g !== input.booker.email.toLowerCase(),
   );
   const seated = Boolean(et.seatsPerSlot);
-  const status = needsConfirmation(et, occurrences[0].start, input.now) ? "pending" : "accepted";
+  const status = awaitingPayment ? "awaiting_payment" : needsConfirmation(et, occurrences[0].start, input.now) ? "pending" : "accepted";
   const seriesId = occurrences.length > 1 ? newId() : null;
   // Seated bookings have no booker-level manage token: each seat gets its own (EVT-012).
   const manageTokenHash = hashToken(seated ? randomToken() : token);

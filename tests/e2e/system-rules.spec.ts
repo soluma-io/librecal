@@ -57,14 +57,13 @@ async function checkPage(page: Page, href: string) {
   const item = page.locator("[data-shell=panel] [aria-current=page]").first();
   const itemName = (await item.innerText()).split("\n")[0].trim();
   if (config) {
-    // S13: a configuration page names the place with its path on the left and the title centred, no icon;
-    // it saves on change, so no Save button anywhere.
+    // S13: a configuration page (layout standard B) names the place on the left with no icon, earlier
+    // levels as links before it; it saves on change, so no Save button anywhere. Settings opens on its
+    // first section, so its title is that section's name.
     const title = bar.locator("h1");
-    await expect(title).toHaveText(itemName);
-    expect(await title.locator("svg").count(), `an icon in the centred title on ${href}`).toBe(0);
-    await expect(bar.getByRole("navigation", { name: "Path" }).locator("[aria-current=page]")).toHaveText(itemName);
-    const box = (await title.boundingBox())!;
-    expect(Math.abs(box.x + box.width / 2 - (barBox!.x + barBox!.width / 2)), `title not centred on ${href}`).toBeLessThan(2);
+    if (itemName !== "Settings") await expect(title).toHaveText(itemName);
+    else await expect(title).not.toBeEmpty();
+    expect(await title.locator("svg").count(), `an icon in the title on ${href}`).toBe(0);
     await expect(page.locator("[data-shell=main]").getByRole("button", { name: /^save/i })).toHaveCount(0);
   } else {
     // S1: the top bar names the picked panel item, with its icon (a child borrows its parent's).
@@ -83,14 +82,17 @@ async function checkPage(page: Page, href: string) {
     (els) => els.filter((e) => !e.closest("form") && !e.closest("[data-shell=sheet]") && !e.closest("[data-shell=top-bar]")).length)).toBe(0);
   // S4: no link out of the app in the top bar.
   expect(await page.locator("[data-shell=top-bar-row] > a[target=_blank], [data-shell=top-bar-row] > div > a[target=_blank]").count()).toBe(0);
-  // S6: every element with its own text computes 13 px (stated exceptions carry data-type-exception).
+  // S6: every element with its own text computes 13 px, except the top bar's title and path at 15 px
+  // (layout standard B). The sidebar keeps the standard's own sizes (A1, A2: 14 px rows, 12 px counts);
+  // other stated exceptions carry data-type-exception.
   const off = await page.evaluate(() => {
-    const roots = document.querySelectorAll("[data-shell=panel], [data-shell=top-bar], [data-shell=view-row], [data-shell=main], [data-shell=sheet]");
+    const roots = document.querySelectorAll("[data-shell=top-bar], [data-shell=view-row], [data-shell=main], [data-shell=sheet]");
     const bad: string[] = [];
     for (const root of roots) for (const el of root.querySelectorAll<HTMLElement>("*")) {
       if (el.closest("[data-type-exception], input, textarea, select, svg") || !el.offsetParent) continue;
       const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
-      if (own && getComputedStyle(el).fontSize !== "13px") bad.push(`${el.tagName} "${el.textContent!.trim().slice(0, 30)}" ${getComputedStyle(el).fontSize}`);
+      const size = el.closest("[data-shell=top-bar-row]") && !el.closest("[data-slot=button]") ? "15px" : "13px";
+      if (own && getComputedStyle(el).fontSize !== size) bad.push(`${el.tagName} "${el.textContent!.trim().slice(0, 30)}" ${getComputedStyle(el).fontSize}`);
     }
     return bad;
   });

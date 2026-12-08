@@ -12,6 +12,11 @@ const name = z.string().max(200);
 const calendarPart = z.object({ method: z.enum(["REQUEST", "CANCEL", "PUBLISH"]), content: z.string().max(200_000) });
 const answers = z.array(z.object({ label: z.string().max(200), value: z.string().max(2000) })).max(30);
 const occurrences = z.array(z.object({ start: z.number().int(), end: z.number().int() })).max(52);
+/** Minor units (cents) of an ISO 4217 currency (PAY-002). */
+const money = z.number().int().min(0).max(1_000_000_000);
+const currency = z.string().regex(/^[A-Z]{3}$/);
+/** PAY-005: what the booker paid; only set once the payment came in. */
+const paidPart = z.object({ amount: money, currency });
 
 /** Everything needed to describe a booking in an email, in the recipient's own settings. */
 const bookingView = z.object({
@@ -69,6 +74,7 @@ export const emailContent = z.discriminatedUnion("template", [
       occurrences: occurrences.optional(),
       /** Answers to booking questions, for the host (EVT-009). */
       answers: answers.optional(),
+      payment: paidPart.optional(),
     }),
   }),
   z.object({
@@ -82,11 +88,17 @@ export const emailContent = z.discriminatedUnion("template", [
       notes: z.string().max(5000).optional(),
       answers: answers.optional(),
       occurrences: occurrences.optional(),
+      payment: paidPart.optional(),
     }),
   }),
   z.object({
     template: z.literal("booking-rejected"),
-    props: bookingView.omit({ ics: true }).extend({ reason: z.string().max(1000).optional(), rebookUrl: url.optional() }),
+    props: bookingView.omit({ ics: true }).extend({
+      reason: z.string().max(1000).optional(),
+      rebookUrl: url.optional(),
+      /** PAY-004: a declined paid booking is refunded in full. */
+      refund: z.object({ amount: money, refunded: money, currency }).optional(),
+    }),
   }),
   z.object({
     /** Email workflow step (NTF-005): already rendered plain text. */
@@ -120,6 +132,8 @@ export const emailContent = z.discriminatedUnion("template", [
       handedOverTo: z.string().max(200).optional(),
       /** Set when the host asks the attendee to pick a new time. */
       rebookUrl: url.optional(),
+      /** PAY-004: a paid booking's refund as decided before the email was built; `refunded` 0 means none. */
+      refund: z.object({ amount: money, refunded: money, currency }).optional(),
     }),
   }),
 ]);
@@ -191,6 +205,8 @@ export const bookingProcessPayload = z.object({
   addedAttendeeIds: z.array(z.string().max(64)).max(10).optional(),
   /** `updated` (location): the location before the change; by the time the job runs the row holds the new one. */
   previousLocation: z.object({ kind: z.string().max(40), value: z.string().max(500).nullable() }).nullable().optional(),
+  /** `created`/`requested` after the payment came in (PAY-005): also fires BOOKING_PAID. */
+  paid: z.boolean().optional(),
 });
 export type BookingProcessPayload = z.infer<typeof bookingProcessPayload>;
 
@@ -237,6 +253,11 @@ export const delegationProvisionPayload = z.union([
   z.object({ delegationId: z.string().min(1).max(64) }).strict(),
   z.object({ userId: z.string().min(1).max(64) }).strict(),
 ]);
+/** PAY-003: at the end of an unpaid booking's hold, ask the provider and release the slot if unpaid. */
+export const paymentExpirePayload = z.object({ paymentId: z.string().min(1).max(64) });
+
+/** PAY-004: issue the refund already decided and recorded on the payment row. */
+export const paymentRefundPayload = z.object({ paymentId: z.string().min(1).max(64) });
 
 export const QUEUES = {
   emailSend: {
@@ -296,6 +317,19 @@ export const QUEUES = {
     schema: delegationProvisionPayload,
     // Calls Google or Microsoft: transient failures are retried; the handler is idempotent.
     options: { retryLimit: 5, retryDelay: 30, retryBackoff: true, retryDelayMax: 1800, deleteAfterSeconds: 24 * 3600 },
+  },
+  paymentExpire: {
+    name: "payment.expire",
+    deadLetter: "payment.expire.dead",
+    schema: paymentExpirePayload,
+    options: { retryLimit: 8, retryDelay: 15, retryBackoff: true, retryDelayMax: 900, deleteAfterSeconds: 7 * 24 * 3600 },
+  },
+  paymentRefund: {
+    name: "payment.refund",
+    deadLetter: "payment.refund.dead",
+    schema: paymentRefundPayload,
+    // A refund must not be lost: about a day of retries while the provider is unreachable.
+    options: { retryLimit: 12, retryDelay: 30, retryBackoff: true, retryDelayMax: 3 * 3600, deleteAfterSeconds: 30 * 24 * 3600 },
   },
   maintenance: {
     name: "maintenance.prune-auth",

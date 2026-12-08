@@ -9,7 +9,8 @@
     "timeZone": "Zeitzone:",
     "host": "Gastgeber:",
     "invitee": "Teilnehmer:",
-    "where": "Wo:"
+    "where": "Wo:",
+    "paid": "Bezahlt:"
   },
   "common": {
     "pasteLink": "Oder fügen Sie diesen Link in Ihren Browser ein: {url}",
@@ -61,7 +62,11 @@
     "heading": "Dieser Termin wurde abgesagt",
     "by": "Abgesagt von {by}.",
     "byWithReason": "Abgesagt von {by}. Grund: {reason}",
-    "cta": "Neuen Termin wählen"
+    "cta": "Neuen Termin wählen",
+    "refund": "Erstattung: {amount} wird auf Ihr ursprüngliches Zahlungsmittel zurückgezahlt.",
+    "noRefund": "Nach den Stornobedingungen des Gastgebers erfolgt keine Erstattung.",
+    "refundHost": "Erstattung an die buchende Person: {amount}",
+    "noRefundHost": "Keine Erstattung"
   },
   "reassigned": {
     "handedOverTo": "Übergeben an {name}."

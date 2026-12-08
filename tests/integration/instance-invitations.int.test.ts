@@ -150,19 +150,19 @@ describe("signing up with an instance invitation (AUTH-005)", () => {
     expect(await accountOf("gone@example.com")).toBeUndefined();
   });
 
-  it("gives a password sign-up the invitation's role only once the address is verified", async () => {
+  it("never gives an invited role to a password account, even once its address is verified", async () => {
+    // Anyone can sign up with a password for an invited address before its owner does; the
+    // owner's later link proves the address, not who holds the password.
     const { auth, sent, adminId } = await setUp("open");
     await inviteToInstance(db, adminId, { emails: ["boss@example.com"], role: "admin" }, Date.now());
     const res = await auth.handler(authRequest("/sign-up/email", { email: "boss@example.com", password: PASSWORD, name: "Boss" }, "203.0.113.34"));
     expect(res.status).toBe(200);
     expect(await accountOf("boss@example.com")).toMatchObject({ emailVerified: false, role: "user" });
-    expect((await invitationOf("boss@example.com")).acceptedAt).toBeNull();
 
     const verify = sent.filter((m) => m.to === "boss@example.com").find((m) => m.template === "verify-email");
     if (verify?.template !== "verify-email") throw new Error("no verification email");
-    const verifyUrl = verify.props.url;
-    await auth.handler(new Request(verifyUrl));
-    expect(await accountOf("boss@example.com")).toMatchObject({ emailVerified: true, role: "admin" });
-    expect((await invitationOf("boss@example.com")).acceptedAt).toBeInstanceOf(Date);
+    await auth.handler(new Request(verify.props.url));
+    expect(await accountOf("boss@example.com")).toMatchObject({ emailVerified: true, role: "user" });
+    expect((await invitationOf("boss@example.com")).acceptedAt).toBeNull();
   });
 });

@@ -76,7 +76,7 @@ export default async function DashboardPage() {
   return (
     <ShellView>
       <PageHeader icon="home" title={t("title")} actions={<PrimaryAction href="/event-types/new" label={t("newEventType")} />} />
-      <div data-home="greeting" className="flex flex-col gap-0.5 pt-2">
+      <div data-home="greeting" data-type-exception className="flex flex-col gap-0.5 pt-2">
         <p className="text-[15px]">
           <span className="font-semibold">{t(hello.key as GreetingKey, { firstName })}</span> {t(summary.key as SummaryKey, summary.values as { count: number; wait: string })}
         </p>

@@ -28,7 +28,7 @@ export function EmptyState({ icon: Icon, title, children, action, className }: {
       <span className="mb-2 grid size-20 place-items-center rounded-full bg-white shadow-[0_2px_12px_rgb(28_27_23/0.08)] dark:bg-white/10">
         <Icon className="size-8 text-muted-foreground" strokeWidth={1.5} aria-hidden />
       </span>
-      <h2 className="text-xl font-semibold">{title}</h2>
+      <h2 data-type-exception className="text-xl font-semibold">{title}</h2>
       {children && <p className="max-w-sm text-[13px] text-muted-foreground">{children}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>

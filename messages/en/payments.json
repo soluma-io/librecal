@@ -1,0 +1,50 @@
+{
+  "title": "Payments",
+  "stripe": {
+    "title": "Stripe",
+    "description": "Bookers pay through Stripe Checkout. Use test keys (sk_test_…) to try it; switch to live keys when you are ready to take real payments.",
+    "connected": "Connected",
+    "notConnected": "Not connected",
+    "testMode": "Test mode",
+    "live": "Live",
+    "source": "Keys",
+    "fromEnv": "Set in the server environment (STRIPE_SECRET_KEY)",
+    "fromEnvHint": "Change or remove them in the server's environment, then restart Meetpad.",
+    "savedHere": "Saved here. Only the last characters are shown.",
+    "connect": "Connect Stripe",
+    "changeKeys": "Change keys",
+    "disconnect": "Disconnect"
+  },
+  "disconnect": {
+    "title": "Disconnect Stripe?",
+    "body": "The saved keys are removed. Paid event types can't be booked until Stripe is connected again; payments already made stay in Stripe.",
+    "cancel": "Cancel",
+    "confirm": "Disconnect"
+  },
+  "webhook": {
+    "title": "Webhook",
+    "description": "In the Stripe Dashboard, add an endpoint with this URL and select the events below. Stripe then shows the endpoint's signing secret (whsec_…).",
+    "endpoint": "Endpoint URL",
+    "copy": "Copy",
+    "copied": "Endpoint URL copied",
+    "events": "Events to select"
+  },
+  "keys": {
+    "title": "Connect Stripe",
+    "changeTitle": "Change Stripe keys",
+    "intro": "Find the secret key under Developers > API keys in the Stripe Dashboard, and the signing secret on the webhook endpoint you added.",
+    "secretKey": "Secret key",
+    "secretKeyHint": "Starts with sk_ (or rk_ for a restricted key).",
+    "webhookSecret": "Webhook signing secret",
+    "webhookSecretHint": "Starts with whsec_.",
+    "save": "Save"
+  },
+  "server": {
+    "secretKeyShape": "Enter a Stripe secret key (sk_…) or restricted key (rk_…)",
+    "webhookSecretShape": "Enter the webhook signing secret (whsec_…)",
+    "forbidden": "Only instance administrators can change these settings.",
+    "fromEnv": "The Stripe keys are set in the server environment. Change them there.",
+    "connected": "Stripe is connected.",
+    "disconnected": "Stripe is disconnected."
+  }
+}

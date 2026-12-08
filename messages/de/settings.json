@@ -1,6 +1,5 @@
 {
   "meta": {
-    "settings": "Einstellungen",
     "calendars": "Kalender"
   },
   "profile": {
@@ -240,6 +239,7 @@
       "users": "Benutzer",
       "access": "Zugang",
       "branding": "Branding",
+      "payments": "Zahlungen",
       "audit-log": "Prüfprotokoll"
     }
   },
@@ -252,6 +252,7 @@
     "keysDescription": "Überall in der App, solange nichts eingegeben wird.",
     "keys": {
       "new": "Neues Element auf der aktuellen Seite",
+      "search": "Liste auf der Seite durchsuchen",
       "close": "Seitenleiste schließen",
       "save": "Seitenleiste speichern"
     },

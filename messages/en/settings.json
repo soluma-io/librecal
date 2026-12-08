@@ -1,6 +1,5 @@
 {
   "meta": {
-    "settings": "Settings",
     "calendars": "Calendars"
   },
   "profile": {
@@ -240,6 +239,7 @@
       "users": "Users",
       "access": "Access",
       "branding": "Branding",
+      "payments": "Payments",
       "audit-log": "Audit log"
     }
   },
@@ -252,6 +252,7 @@
     "keysDescription": "Anywhere in the app, while nothing is being typed.",
     "keys": {
       "new": "New item on the page you are on",
+      "search": "Search the list on the page",
       "close": "Close the side panel",
       "save": "Save the side panel"
     },

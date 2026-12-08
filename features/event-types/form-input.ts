@@ -43,5 +43,8 @@ export function eventTypeToForm(et: EventTypeView): EventTypeFormInput {
     splitName: et.splitName,
     emailDomainRule: et.emailDomainRule,
     requiresBookerEmailVerification: et.requiresBookerEmailVerification,
+    priceAmount: et.priceAmount,
+    priceCurrency: et.priceCurrency as EventTypeFormInput["priceCurrency"],
+    refundPolicy: et.refundPolicy,
   };
 }

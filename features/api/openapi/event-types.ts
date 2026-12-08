@@ -3,14 +3,24 @@ import { oneTimeLinkInput } from "@/features/api/server/event-types";
 import { eventTypeFormSchema } from "@/features/event-types/schemas";
 import { hostsSchema, SCHEDULING_TYPES } from "@/features/teams/schemas";
 import type { OpenApiFragment } from "@/lib/api/openapi";
+import { CURRENCY_CODES, type Currency } from "@/lib/payments/money";
 
 /**
  * `/api/v1/event-types/**` and `/api/v1/teams/{id}/event-types/**` (API-009). The bodies are the
  * dashboard editor's own schema, so the API accepts exactly what the editor accepts.
  */
 
-// The editor's fields (a ZodObject under its transform). PATCH may send any of them.
-const formFields = (eventTypeFormSchema.in as z.ZodObject).shape;
+// The editor's fields (a ZodObject under its transform). PATCH may send any of them. The price is
+// one object here (`price`), not the editor's two fields (features/api/server/event-types.ts).
+const { priceAmount: _amount, priceCurrency: _currency, ...editorFields } = (eventTypeFormSchema.in as z.ZodObject).shape;
+const price = z
+  .object({
+    amount: z.number().int().min(1).describe("In the currency's minor units (cents); at least the currency's smallest charge"),
+    currency: z.enum(CURRENCY_CODES as [Currency, ...Currency[]]).describe("ISO 4217 code"),
+  })
+  .nullable()
+  .describe("What a booker pays when they book (Stripe Checkout); null for free. Needs a connected payment account to be charged");
+const formFields = { ...editorFields, price } as typeof editorFields;
 
 const enabledField = { enabled: z.boolean().optional().describe("Turn the event type on or off") };
 

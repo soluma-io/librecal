@@ -133,6 +133,10 @@ export async function BookingPageView({ target, query }: { target: BookingTarget
                   ? { frequency: eventType.recurringFrequency, maxCount: eventType.recurringMaxCount }
                   : null,
               requiresConfirmation: eventType.requiresConfirmation,
+              // PAY-002: a new booking of a paid event type goes on to the checkout; a reschedule keeps its payment.
+              ...(eventType.priceAmount && eventType.priceCurrency && !rescheduleProps && {
+                price: { amount: eventType.priceAmount, currency: eventType.priceCurrency, holdMinutes: getEnv().PAYMENT_HOLD_MINUTES },
+              }),
               reschedule: rescheduleProps,
               prefill: {
                 name: one(query.name)?.slice(0, 100),

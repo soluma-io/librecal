@@ -14,6 +14,7 @@ export const SETTINGS_SECTIONS = [
   { id: "users", group: "organization", href: "/settings/users" },
   { id: "access", group: "organization", href: "/settings/access" },
   { id: "branding", group: "organization", href: "/settings/branding" },
+  { id: "payments", group: "organization", href: "/settings/payments" },
   { id: "audit-log", group: "organization", href: "/settings/audit-log" },
 ] as const;
 

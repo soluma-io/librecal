@@ -5,6 +5,7 @@ import { AssetUploads } from "@/features/instance/components/asset-uploads";
 import { BrandingPage } from "@/features/instance/components/branding-page";
 import { assetUrl } from "@/features/instance/defaults";
 import { loadInstanceSettings } from "@/features/instance/server/service";
+import { requireAdmin } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -13,6 +14,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Branding, Theme and Emails were three pages; now they are Branding's tabs (the old addresses redirect, next.config.ts). */
 export default async function BrandingAdminPage() {
+  // The layout checks too, but a layout does not re-run on client navigation.
+  await requireAdmin();
   // Uncached: the admin sees exactly what is saved.
   const [settings, t] = await Promise.all([loadInstanceSettings(getDb()), getTranslations("admin.assets")]);
   const url = (kind: Parameters<typeof assetUrl>[1]) => (settings.assets[kind] ? assetUrl(settings, kind) : null);

@@ -61,7 +61,13 @@
     "recurring": "Wiederkehrend",
     "guests": "{count, plural, one {+# Gast} other {+# Gäste}}",
     "syncFailed": "Kalendersynchronisierung fehlgeschlagen",
-    "hostedBy": "Gastgeber: {names}"
+    "hostedBy": "Gastgeber: {names}",
+    "payment": {
+      "paid": "Bezahlt {amount}",
+      "refunded": "Erstattet",
+      "partlyRefunded": "Teilweise erstattet",
+      "awaitingPayment": "Zahlung ausstehend"
+    }
   },
   "location": {
     "videoCall": "Videoanruf",
@@ -82,6 +88,8 @@
     "where": "Wo",
     "source": "Quelle",
     "status": "Status",
+    "payment": "Zahlung",
+    "paymentValue": "{state, select, paid {{amount} bezahlt} refunded {{amount} bezahlt, {refunded} erstattet} partlyRefunded {{amount} bezahlt, {refunded} erstattet} awaitingPayment {{amount}, Zahlung ausstehend} other {{amount}, nicht bezahlt}}",
     "answers": "Antworten",
     "notes": "Notizen",
     "yes": "Ja",
