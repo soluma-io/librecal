@@ -42,7 +42,10 @@ export function externalBusyFor(host: { id: string; timeZone: string }, eventTyp
  * seconds on top of the per-provider cache TTLs (NFR-001). Booking and holding use
  * `externalBusyFor`, which accepts much less stale data.
  */
-const displayCache = new TtlCache<Awaited<ReturnType<ExternalBusyFn>>>(5_000, 5000);
+// On globalThis: route handlers and Server Actions are bundled with their own module instances but
+// run in one process, so a calendar action's `forgetCachedBusy` must reach the slot route's memo.
+const globalBusy = globalThis as typeof globalThis & { __meetpadBusyDisplayCache?: TtlCache<Awaited<ReturnType<ExternalBusyFn>>> };
+const displayCache = (globalBusy.__meetpadBusyDisplayCache ??= new TtlCache<Awaited<ReturnType<ExternalBusyFn>>>(5_000, 5000));
 
 /**
  * A host's calendars changed (connected, removed, conflict checking turned on or off, an event
