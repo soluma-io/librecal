@@ -11,9 +11,8 @@ administrators see:
   - **Users**: every account, a page for each one, and invitations.
   - **Access**: who can sign up, which sign-in buttons show, and whether two-factor sign-in is required.
   - **Branding**: the app's name, logo, colors, emails and the landing page.
-
-The server's Stripe account, which takes payments for paid event types, is set up under
-**Settings > Payments**, a tab only administrators see (see [Payments](#payments)).
+  - **Payments**: the server's Stripe account, which takes payments for paid event types (see
+    [Payments](#payments)).
 
 **Last updated:** 2026-12-07
 
