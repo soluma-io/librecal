@@ -4,7 +4,7 @@ import { RefreshCw, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { ConfigActions, DANGER_BUTTON_CLASS, ReadOnlySetting } from "@/components/config-fields";
+import { ConfigActions, ConfigForm, DANGER_BUTTON_CLASS, ReadOnlySetting, TextSetting } from "@/components/config-fields";
 import { ConfigCell, ConfigTable } from "@/components/config-list";
 import { ConfigSection } from "@/components/config-page";
 import { SettingsFrame } from "@/features/settings/components/settings-frame";
@@ -20,12 +20,15 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
+import { fromActionState, type SaveOutcome } from "@/lib/autosave";
 import { cn } from "@/lib/cn";
 import { useServerText } from "@/lib/i18n/server-text-client";
-import { revokeAppAction, rotateAppSecretAction } from "../server/actions";
+import { useAutosave } from "@/lib/use-autosave";
+import { revokeAppAction, rotateAppSecretAction, updateAppAction } from "../server/actions";
 import type { AppActionState } from "../server/service";
-import { APPS_HREF, ScopeList } from "./install-app-page";
+import { APPS_HREF, NAME_MAX, ScopeList } from "./install-app-page";
 import { ShownOnceSecret } from "./shown-once-secret";
 
 /** What the page shows of one app; every time is already written out by the server, in the viewer's language and zone. */
@@ -43,6 +46,8 @@ export type AppPageData = {
   }[];
   /** How many writes the page lists at most. */
   shown: number;
+  /** Every scope an app can be given, in their order. */
+  scopes: readonly string[];
 };
 
 /** Name, Email, Last used; a phone keeps Name and Last used. */
@@ -56,6 +61,70 @@ function form(appId: string) {
   const data = new FormData();
   data.set("appId", appId);
   return data;
+}
+
+/** The scopes after ticking or unticking one, in the list's order; null when none would be left. */
+export function nextScopes(all: readonly string[], current: readonly string[], scope: string, on: boolean): string[] | null {
+  const picked = new Set(current);
+  if (on) picked.add(scope);
+  else picked.delete(scope);
+  const next = all.filter((s) => picked.has(s));
+  return next.length ? next : null;
+}
+
+/** The scopes as one value for the page's autosave: space-separated, in the list's order. */
+type Editable = { name: string; scopes: string };
+const scopeList = (value: string) => value.split(" ").filter(Boolean);
+
+/**
+ * The name and the scopes of an app that works, saved on change (rule 13): the name half a
+ * second after typing stops or when the field is left, the scopes at each tick. One scope stays
+ * ticked: unticking the last is refused with a word under the list.
+ */
+function AppSettings({ app, scopes }: { app: AppPageData["app"]; scopes: readonly string[] }) {
+  const a = useTranslations("integrations.app");
+  const serverText = useServerText();
+  const [lastScope, setLastScope] = useState(false);
+  const form = useAutosave<Editable>(
+    { name: app.name, scopes: scopes.filter((s) => app.scopes.includes(s)).join(" ") },
+    async (values, field): Promise<SaveOutcome> => {
+      const data = new FormData();
+      data.set("appId", app.id);
+      if (field === "name") data.set("name", values.name);
+      else for (const scope of scopeList(values.scopes)) data.append("scopes", scope);
+      const outcome = fromActionState(await updateAppAction({ status: "idle" }, data));
+      if (outcome.ok) return outcome;
+      const fieldErrors = outcome.fieldErrors && Object.fromEntries(Object.entries(outcome.fieldErrors).map(([key, text]) => [key, serverText(text)]));
+      return { ok: false, message: serverText(outcome.message), fieldErrors };
+    },
+  );
+  const picked = scopeList(form.values.scopes);
+  const scopeError = lastScope ? a("lastScope") : form.errors.scopes;
+  return (
+    <ConfigForm form={form}>
+      <ConfigSection id="name-heading" title={a("nameTitle")} description={a("installedOn", { date: app.installedOn })}>
+        <TextSetting form={form} name="name" label={a("nameLabel")} maxLength={NAME_MAX} autoComplete="off" />
+      </ConfigSection>
+      <ConfigSection id="scopes-heading" title={a("scopesTitle")} description={a("scopesEditable")}>
+        <div className="flex flex-col gap-1.5">
+          <ScopeList
+            scopes={scopes}
+            checked={new Set(picked)}
+            onToggle={(scope, on) => {
+              const next = nextScopes(scopes, picked, scope, on);
+              setLastScope(!next);
+              if (next) form.set("scopes", next.join(" "));
+            }}
+          />
+          {scopeError && (
+            <FieldError id="scopes-error" role="alert" className="text-xs">
+              {scopeError}
+            </FieldError>
+          )}
+        </div>
+      </ConfigSection>
+    </ConfigForm>
+  );
 }
 
 /** Rotate secret, then Revoke last and red; each asks first. A new secret shows once above them. */
@@ -136,29 +205,30 @@ function AccessActions({ app }: { app: AppPageData["app"] }) {
 }
 
 /**
- * One installed app (Administration / Integrations / <name>): its name, its scopes, whom it acted
- * for and when it last did, its latest writes, then Rotate secret and, last in red, Revoke. A
- * revoked app shows when it was revoked and no actions.
+ * One installed app (Administration / Integrations / <name>): its name and its scopes (both
+ * saved on change), whom it acted for and when it last did, its latest writes, then Rotate secret
+ * and, last in red, Revoke. A revoked app shows when it was revoked, its name and scopes read-only,
+ * and no actions.
  */
-export function AppPage({ app, people, writes, shown }: AppPageData) {
+export function AppPage({ app, people, writes, shown, scopes }: AppPageData) {
   const a = useTranslations("integrations.app");
   return (
     <SettingsFrame
       crumbs={[{ label: app.name }]}
       sectionHref="/settings/integrations?tab=apps"
     >
-      <ConfigSection
-        id="name-heading"
-        title={a("nameTitle")}
-        description={
-          app.revokedOn ? a("revokedOn", { date: app.revokedOn }) : a("installedOn", { date: app.installedOn })
-        }
-      >
-        <ReadOnlySetting id="app-name" label={a("nameLabel")} value={app.name} hideLabel />
-      </ConfigSection>
-      <ConfigSection id="scopes-heading" title={a("scopesTitle")} description={a("scopesShown")}>
-        <ScopeList scopes={app.scopes} />
-      </ConfigSection>
+      {app.revokedOn ? (
+        <>
+          <ConfigSection id="name-heading" title={a("nameTitle")} description={a("revokedOn", { date: app.revokedOn })}>
+            <ReadOnlySetting id="app-name" label={a("nameLabel")} value={app.name} hideLabel />
+          </ConfigSection>
+          <ConfigSection id="scopes-heading" title={a("scopesTitle")} description={a("scopesShown")}>
+            <ScopeList scopes={app.scopes} />
+          </ConfigSection>
+        </>
+      ) : (
+        <AppSettings app={app} scopes={scopes} />
+      )}
       <ConfigSection id="people-heading" title={a("peopleTitle")} description={a("peopleDescription")}>
         <ConfigTable
           label={a("peopleLabel")}

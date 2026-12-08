@@ -9,23 +9,24 @@ import { API_SCOPES } from "@/lib/api/keys";
 import { requireAdminAction } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
 import { logger } from "@/lib/logger";
-import { APP_NAME_MAX, type AppActionState, installApp, revokeApp, rotateAppSecret } from "./service";
+import { APP_NAME_MAX, type AppActionState, installApp, revokeApp, rotateAppSecret, updateApp } from "./service";
 
-/** Administration > Integrations > Apps: install, rotate the secret, revoke. Admins only. */
+/** Administration > Integrations > Apps: install, rename or change the scopes, rotate the secret, revoke. Admins only. */
 
 const FORBIDDEN: AppActionState = { status: "error", message: "Only instance administrators can change these settings." };
 const INVALID: AppActionState = { status: "error", message: "Invalid request." };
 
-const installInput = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, "App name is required")
-    .max(APP_NAME_MAX, `At most ${APP_NAME_MAX} characters`)
-    .refine((v) => !/[\u0000-\u001f\u007f-\u009f]/.test(v), "Use a single line"),
-  scopes: z.array(z.enum(API_SCOPES)).min(1),
-});
+const appName = z
+  .string()
+  .trim()
+  .min(1, "App name is required")
+  .max(APP_NAME_MAX, `At most ${APP_NAME_MAX} characters`)
+  .refine((v) => !/[\u0000-\u001f\u007f-\u009f]/.test(v), "Use a single line");
+const appScopes = z.array(z.enum(API_SCOPES)).min(1);
+const installInput = z.object({ name: appName, scopes: appScopes });
 const appInput = z.object({ appId: z.string().min(1).max(64) });
+/** The app page saves one field at a time: the name, or the scopes (at least one). */
+const updateInput = appInput.extend({ name: appName.optional(), scopes: appScopes.optional() });
 
 const refresh = () => revalidatePath("/settings/integrations", "layout");
 
@@ -38,6 +39,27 @@ export async function installAppAction(_prev: AppActionState, formData: FormData
   logger.info("apps.installed", { appId: made.app.id, actorId: admin.id, scopes: made.app.scopes });
   refresh();
   return { status: "success", appId: made.app.id, secret: made.secret };
+}
+
+/** Saves the name or the scopes from the app's page; a revoked app cannot change. */
+export async function updateAppAction(_prev: AppActionState, formData: FormData): Promise<AppActionState> {
+  const admin = await requireAdminAction();
+  if (!admin) return FORBIDDEN;
+  const parsed = updateInput.safeParse({
+    appId: formData.get("appId"),
+    name: formData.get("name") ?? undefined,
+    scopes: formData.has("scopes") ? formData.getAll("scopes") : undefined,
+  });
+  if (!parsed.success) return { status: "error", message: "Please fix the highlighted fields.", fieldErrors: fieldErrors(parsed.error) };
+  const { appId, name, scopes } = parsed.data;
+  if (name === undefined && scopes === undefined) return INVALID;
+  const changed = await updateApp(getDb(), appId, { name, scopes }, await requestAuditSource(admin));
+  if (!changed) return INVALID;
+  if (changed.length) {
+    logger.info("apps.updated", { appId, actorId: admin.id, keys: changed });
+    refresh();
+  }
+  return { status: "success", appId };
 }
 
 export async function rotateAppSecretAction(_prev: AppActionState, formData: FormData): Promise<AppActionState> {

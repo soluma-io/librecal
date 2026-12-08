@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { account, apiIdempotency, appRequest, appUsage, membership, user } from "@/db/schema";
+import { account, apiIdempotency, appRequest, appUsage, auditEvent, membership, user } from "@/db/schema";
 import { actorOf } from "@/features/api/server/route-kit";
 import {
   APP_REQUEST_RETENTION_MS,
@@ -14,6 +14,7 @@ import {
   recordAppRequest,
   revokeApp,
   rotateAppSecret,
+  updateApp,
 } from "@/features/apps/server/service";
 import { requireTeam } from "@/features/teams/server/access";
 import { type ApiCaller, authenticate, resetApiRates } from "@/lib/api/auth";
@@ -158,6 +159,60 @@ describe("rotating and revoking", () => {
     expect((await me.GET(get("/api/v1/me", secret, "cy@example.com"))).status).toBe(401);
     expect(await listApps(db)).toEqual([]);
     expect(await listAppsForPerson(db, "cy")).toEqual([]);
+  });
+});
+
+describe("changing", () => {
+  const changes = (appId: string) =>
+    db
+      .select()
+      .from(auditEvent)
+      .where(and(eq(auditEvent.action, "app.updated"), eq(auditEvent.targetId, appId)))
+      .orderBy(asc(auditEvent.at), asc(auditEvent.id));
+
+  it("widens and narrows what the app may do from its next request, with the same secret", async () => {
+    const { app, secret } = await install(["schedules:read"]);
+    expect((await me.GET(get("/api/v1/me", secret, "cy@example.com"))).status).toBe(403);
+
+    expect(await updateApp(db, app.id, { name: "Planner", scopes: ["schedules:read", "profile:read"] })).toEqual(["name", "scopes"]);
+    const res = await me.GET(get("/api/v1/me", secret, "cy@example.com"));
+    expect(res.status).toBe(200);
+    expect((await json(res)).data).toMatchObject({ key: { name: "Planner", scopes: ["profile:read", "schedules:read"] } });
+    expect(await getApp(db, app.id)).toMatchObject({ name: "Planner", scopes: ["profile:read", "schedules:read"], rotatedAt: null });
+
+    expect(await updateApp(db, app.id, { scopes: ["schedules:read"] })).toEqual(["scopes"]);
+    expect((await me.GET(get("/api/v1/me", secret, "cy@example.com"))).status).toBe(403);
+
+    const rows = await changes(app.id);
+    expect(rows.map((r) => r.data)).toEqual([
+      {
+        keys: ["name", "scopes"],
+        scopes: { from: ["schedules:read"], to: ["profile:read", "schedules:read"] },
+        name: { from: app.name, to: "Planner" },
+      },
+      { keys: ["scopes"], scopes: { from: ["profile:read", "schedules:read"], to: ["schedules:read"] } },
+    ]);
+    expect(rows.map((r) => r.targetLabel)).toEqual(["Planner", "Planner"]);
+    expect(rows[0]).toMatchObject({ actorId: null, targetType: "app" });
+    expect(JSON.stringify(rows)).not.toContain(secret);
+  });
+
+  it("does nothing and records nothing when nothing changes", async () => {
+    const { app } = await install(["profile:read", "schedules:read"]);
+    expect(await updateApp(db, app.id, {})).toEqual([]);
+    expect(await updateApp(db, app.id, { name: app.name, scopes: ["schedules:read", "profile:read", "nope"] })).toEqual([]);
+    expect(await changes(app.id)).toEqual([]);
+  });
+
+  it("refuses a revoked or unknown app and an empty scope list, and records nothing", async () => {
+    const { app } = await install();
+    expect(await updateApp(db, app.id, { scopes: ["nope"] })).toBeNull();
+    expect(await updateApp(db, app.id, { scopes: [] })).toBeNull();
+    await revokeApp(db, app.id, NOW);
+    expect(await updateApp(db, app.id, { name: "Planner" })).toBeNull();
+    expect(await updateApp(db, newId(), { name: "Planner" })).toBeNull();
+    expect(await getApp(db, app.id)).toMatchObject({ name: app.name, scopes: app.scopes });
+    expect(await changes(app.id)).toEqual([]);
   });
 });
 
