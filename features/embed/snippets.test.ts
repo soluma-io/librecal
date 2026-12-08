@@ -169,12 +169,12 @@ describe("iframe and link", () => {
   it("builds the same URL as the loader", () => {
     expect(
       bookingPageUrl(APP, eventType, { theme: "dark", brand: "#0f766e", hideDetails: true, layout: "week" }, true),
-    ).toBe("https://cal.example.com/ada/intro?theme=dark&brand=0f766e&layout=week&hideDetails=1&embed=1");
+    ).toBe("https://cal.example.com/ada/intro?theme=dark&brand=0f766e&layout=week&hideDetails=1&embedSource=meetpad&embed=1");
   });
 
   it("iframe snippet", () => {
     expect(snippet({ format: "iframe", options: { width: "600px", height: 700, name: "Eve" } })).toBe(
-      '<iframe src="https://cal.example.com/ada/intro?name=Eve&amp;embed=1" title="Intro call" width="600" height="700" style="border:0" loading="lazy"></iframe>',
+      '<iframe src="https://cal.example.com/ada/intro?name=Eve&amp;embedSource=meetpad&amp;embed=1" title="Intro call" width="600" height="700" style="border:0" loading="lazy"></iframe>',
     );
   });
 
@@ -218,7 +218,7 @@ describe("forcing the language with ?lang=", () => {
   });
 
   it("keeps lang=de in the iframe src and the plain link", () => {
-    expect(snippet({ target: german, format: "iframe" })).toContain("/ada/intro?lang=de&amp;embed=1");
+    expect(snippet({ target: german, format: "iframe" })).toContain("/ada/intro?lang=de&amp;embedSource=meetpad&amp;embed=1");
     expect(snippet({ target: german, format: "link" })).toBe("https://cal.example.com/ada/intro?lang=de");
   });
 

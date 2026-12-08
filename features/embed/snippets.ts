@@ -6,6 +6,7 @@
  * snippet stays short. Every value that lands in HTML is escaped for its context: text,
  * double-quoted attribute, JSON inside a single-quoted attribute, or JSON inside a <script>.
  */
+import { EMBED_SOURCE, EMBED_SOURCE_PARAM } from "@/lib/embed/protocol";
 import { LANG_PARAM, type Locale } from "@/lib/i18n/config";
 import { matchLocale } from "@/lib/i18n/resolve";
 import { isValidCalLink } from "./cal-link";
@@ -131,7 +132,8 @@ export function floatingButtonArgs(
 
 /**
  * The page URL the loader would frame (mirrors `buildUrl` in public/embed.js): brand without `#`,
- * `true` as "1", and `embed=1` last. Without `embed`, a plain booking link that keeps only the
+ * `true` as "1", then `embedSource=meetpad` (the frame's messages say `source: "meetpad"`) and
+ * `embed=1` last. Without `embed`, a plain booking link that keeps only the
  * parameters a full page understands (layout and prefill).
  */
 export function bookingPageUrl(
@@ -151,7 +153,10 @@ export function bookingPageUrl(
     if (value === undefined) continue;
     url.searchParams.set(key, value === true ? "1" : key === "brand" ? String(value).replace(/^#/, "") : String(value));
   }
-  if (embed) url.searchParams.set("embed", "1");
+  if (embed) {
+    url.searchParams.set(EMBED_SOURCE_PARAM, EMBED_SOURCE);
+    url.searchParams.set("embed", "1");
+  }
   return url.href;
 }
 

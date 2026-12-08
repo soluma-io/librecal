@@ -335,7 +335,18 @@ describe("installing", () => {
   it("keeps the known scopes in canonical order and lists the app with its latest use", async () => {
     const { app, secret } = await installApp(db, { name: "Planner", scopes: ["bookings:read", "nope", "profile:read"], createdBy: "ada", now: NOW });
     expect(app.scopes).toEqual(["profile:read", "bookings:read"]);
-    expect(secret.startsWith(`lc_app_${app.id}_`)).toBe(true);
+    expect(secret.startsWith(`mp_app_${app.id}_`)).toBe(true);
     expect(await listApps(db)).toEqual([{ ...app, lastUsedAt: null }]);
+  });
+
+  it("still accepts a secret issued before 0.21 with the lc_app_ prefix", async () => {
+    await adminActor(db, "cy");
+    const { secret } = await install();
+    const older = secret.replace(/^mp_app_/, "lc_app_");
+    const caller = await authenticate(get("/api/v1/me", older, "cy@example.com"), null, db, NOW);
+    expect(caller).not.toBeInstanceOf(Response);
+    expect((caller as ApiCaller).user.id).toBe("cy");
+    const wrong = await authenticate(get("/api/v1/me", secret.replace(/^mp_app_/, "xx_app_"), "cy@example.com"), null, db, NOW);
+    expect((wrong as Response).status).toBe(401);
   });
 });

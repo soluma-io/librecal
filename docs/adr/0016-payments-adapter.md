@@ -163,7 +163,7 @@ the job's emails and its clearing, or the job is retried after its emails, the q
 does after deciding. Maintenance counts such a notice's 30 days from the refund decision
 (`refunded_at`), not from the payment, so a booking paid long before keeps it through the retries.
 
-**A refund is told once, durably (0.21.0).** `payment.refund_told_amount` records the refund the
+**A refund is told once, durably (0.22.0).** `payment.refund_told_amount` records the refund the
 booker has been told of (0 when told that nothing goes back; null until told). Every path that
 emails the booker about a refund sets it in the transaction that queues the email and skips a
 refund already told: the booking job (`tellRefund`, which replaces `refundTold`), a deletion
@@ -175,7 +175,7 @@ keeps the notice for a zero refund, and `decideRefundAndTell` tells any cancelle
 booking not told yet, so a booking deleted mid-sync still gets its "no refund under the host's
 cancellation policy" email. Migration 0036 records bookers told more than a day before the upgrade.
 
-**Account deletion settles with the provider first (0.21.0).** Deleting an account no longer goes
+**Account deletion settles with the provider first (0.22.0).** Deleting an account no longer goes
 ahead when Stripe can't be reached. After cancelling the upcoming bookings (each refund decided in
 its cancelling transaction) and deciding and telling the refunds of earlier cancellations
 (`settleBeforeDelete` in its own transaction), it closes every open checkout and sends every refund
@@ -185,7 +185,7 @@ due stops it with `AccountDeletionStopped` (`provider_failed`): nothing is delet
 emailed, and a second attempt carries on. With payments switched off and money to settle it is
 refused before anything changes (`payments_off`). Payment rows stay, unlinked, as before.
 
-**A charge other than the price is kept and reviewed (0.21.0).** When the provider reports a paid
+**A charge other than the price is kept and reviewed (0.22.0).** When the provider reports a paid
 amount or currency other than the payment row's, `confirmPaid` still confirms the booking (the
 money arrived) and, in the same transaction, sets `amount`/`currency` to what was charged and keeps
 the price in `expected_amount`/`expected_currency`, so refunds (computed from `amount`) match the

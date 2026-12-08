@@ -14,6 +14,7 @@ import { Spinner } from "@/components/ui/spinner";
 import type { RoutingField } from "@/db/schema/routing";
 import { idle } from "@/lib/actions";
 import { emitEmbed, watchDimensions } from "@/lib/embed/bridge";
+import { EMBED_PARAMS } from "@/lib/embed/protocol";
 import { LANG_PARAM } from "@/lib/i18n/config";
 import { withLangParam } from "@/lib/i18n/links";
 import { useServerText } from "@/lib/i18n/server-text-client";
@@ -33,8 +34,6 @@ type Props = {
 
 /** Radix SelectItem values must be non-empty; this stands for "no answer". */
 const NONE = "__none";
-
-const EMBED_PARAMS = ["embed", "theme", "brand", "hideDetails", "layout"];
 
 /** Keeps the embed look when the next page is one of ours (same-origin path). */
 function withEmbedParams(path: string): string {

@@ -10,10 +10,11 @@ import { fail } from "./respond";
 
 /**
  * Who an `/api/v1` request comes from. Every request comes through an app an admin installed:
- * `Authorization: Bearer lc_app_<appId>_<secret>` names the app, `Meetpad-Act-As` the person it
+ * `Authorization: Bearer mp_app_<appId>_<secret>` names the app, `Meetpad-Act-As` the person it
  * acts for (their OIDC subject, or the email address of an account whose address is verified).
  * The request then runs as that person with the app's scopes and never with admin rights.
- * LibreCal's `LibreCal-Act-As` header is still accepted (lib/api/act-as.ts).
+ * LibreCal's `LibreCal-Act-As` header (lib/api/act-as.ts) and secrets issued with the older
+ * `lc_app_` prefix (lib/api/keys.ts) are still accepted.
  */
 
 /** API-010: requests per app and person and minute (in this process; one web instance here). */
@@ -163,7 +164,7 @@ async function refuse(request: Request, refusal: Exclude<ApiRefusal, "unauthoriz
 export async function authenticate(request: Request, scope: ApiScope | null, db: Database = getDb(), now = Date.now()): Promise<ApiCaller | Response> {
   const token = bearerToken(request.headers.get("authorization"));
   const challenge = { "WWW-Authenticate": 'Bearer realm="meetpad"' };
-  if (!token) return fail(request, "unauthorized", "An app secret is required (Authorization: Bearer lc_app_...).", { headers: challenge });
+  if (!token) return fail(request, "unauthorized", "An app secret is required (Authorization: Bearer mp_app_...).", { headers: challenge });
   const caller = await findCaller(db, token, actAsHeader(request.headers), now);
   if (caller === "unauthorized") return fail(request, "unauthorized", "This app secret is not valid, or the app was revoked or its secret rotated.", { headers: challenge });
   if (typeof caller === "string") return refuse(request, caller);
