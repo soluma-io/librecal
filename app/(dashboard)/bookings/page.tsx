@@ -16,6 +16,8 @@ import { BookingSheet } from "@/features/bookings/components/booking-sheet";
 import { type BookingDay, groupByDay } from "@/features/bookings/host-list";
 import { hostsOfRow, loadBookingsView } from "@/features/bookings/server/bookings-view";
 import { BOOKING_TABS, type BookingTab, findHostBookingTab, type HostBooking } from "@/features/bookings/server/service";
+import { findBookingForAdmin, type TeamBooking } from "@/features/bookings/server/team-list";
+import { sessionActor } from "@/features/teams/server/actor";
 import { addDays, localDateOf, parseDate, wallToUtc } from "@/lib/availability/tz";
 import { requireUser } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
@@ -107,11 +109,15 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   const selected = typeof params.booking === "string" ? params.booking : undefined;
   const { row: open, explicit } = pickSheetRow(bookings, selected);
   // A link that names a booking but no tab (an email's) opens the tab that lists it, if the person hosts it;
-  // a booking they don't host, or one already in this list, leaves the page as it is.
-  if (selected && selected !== SHEET_NONE && !open && params.tab === undefined) {
+  // a booking they don't host, or one already in this list, leaves the page as it is. An administrator
+  // (Settings > Payments links every payment's booking) sees someone else's booking in the sheet, read-only.
+  let adminView: TeamBooking | null = null;
+  if (selected && selected !== SHEET_NONE && !open) {
     const home = await findHostBookingTab(db, user.id, selected, now);
-    if (home && home !== tab) redirect(href({ tab: home, booking: selected }));
+    if (home && home !== tab && params.tab === undefined) redirect(href({ tab: home, booking: selected }));
+    if (!home) adminView = await findBookingForAdmin(db, sessionActor(user), selected);
   }
+  const shown = open ?? adminView;
   const filterProps = {
     values: { tab, eventType: eventTypeId, team: teamFilter, from, to },
     eventTypes,
@@ -124,10 +130,10 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
     <PageFrame
       kind="list"
       sheet={
-        open && (
+        shown && (
           <BookingSheet
-            key={open.uid}
-            b={open}
+            key={shown.uid}
+            b={shown}
             tab={tab}
             prefs={prefs}
             now={now}
@@ -135,10 +141,11 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
             defaultOpen={!explicit}
             viewerId={user.id}
             team={
-              allHosts && teamFilter && "hosts" in open
+              open && allHosts && teamFilter && "hosts" in open
                 ? { teamId: teamFilter, hosts: open.hosts, canReassign: open.canReassign }
                 : undefined
             }
+            admin={adminView ? { hosts: adminView.hosts } : undefined}
           />
         )
       }

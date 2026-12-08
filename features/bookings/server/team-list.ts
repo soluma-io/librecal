@@ -5,7 +5,7 @@ import { booking, bookingHost, eventType, team, user } from "@/db/schema";
 import { bookingListQuery, decodeCursor, encodeCursor, serializeBooking } from "@/features/api/server/bookings";
 import { TeamError } from "@/features/teams/server/access";
 import { actorOf } from "@/features/api/server/route-kit";
-import { type TeamActor, requireTeamFor } from "@/features/teams/server/actor";
+import { isAdmin, type TeamActor, requireTeamFor } from "@/features/teams/server/actor";
 import type { ApiCaller } from "@/lib/api/auth";
 import { fail, issues, ok } from "@/lib/api/respond";
 import { isHostOf } from "./core";
@@ -76,6 +76,29 @@ async function hostsOf(db: Database, rows: { id: string; organizerId: string; or
 /** The event type has a non-fixed host besides the organizer who is in its team: someone to reassign to. */
 const otherPoolHost = () =>
   sql<boolean>`exists (select 1 from event_type_host eth join membership m on m.user_id = eth.user_id and m.team_id = ${eventType.teamId} where eth.event_type_id = ${booking.eventTypeId} and not eth.is_fixed and eth.user_id <> ${booking.organizerId})`;
+
+/**
+ * Any booking of the server, by uid, for an administrator (Settings > Payments opens the booking of
+ * a payment to review, PAY-003): what its sheet shows, with its hosts. Null for anyone else, so a
+ * uid tells a non-administrator nothing. Read-only: the sheet offers none of the hosts' actions.
+ */
+export async function findBookingForAdmin(db: Database, actor: TeamActor, uid: string): Promise<TeamBooking | null> {
+  if (!isAdmin(actor)) return null;
+  const rows = await db
+    .select(selection)
+    .from(booking)
+    .innerJoin(eventType, eq(eventType.id, booking.eventTypeId))
+    .innerJoin(user, eq(user.id, booking.organizerId))
+    .leftJoin(team, bookingTeamOn())
+    .where(eq(booking.uid, uid))
+    .limit(1);
+  if (!rows.length) return null;
+  const [enriched, hosts] = await Promise.all([
+    enrichBookingRows(db, rows),
+    hostsOf(db, rows.map((r) => ({ id: r.booking.id, organizerId: r.booking.organizerId, organizerName: r.organizerName }))),
+  ]);
+  return { ...enriched[0], organizerName: rows[0].organizerName, hosts: hosts.get(rows[0].booking.id) ?? [], canReassign: false };
+}
 
 export async function listTeamBookings(
   db: Database,

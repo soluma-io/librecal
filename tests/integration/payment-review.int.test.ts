@@ -2,6 +2,8 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { attendee, auditEvent, booking, bookingHost, payment, user } from "@/db/schema";
 import { cancelByHost, createBooking, listHostBookings } from "@/features/bookings/server/service";
+import { findBookingForAdmin } from "@/features/bookings/server/team-list";
+import type { TeamActor } from "@/features/teams/server/actor";
 import { DEFAULT_EVENT_TYPE, eventTypeFormSchema } from "@/features/event-types/schemas";
 import { createEventType, type EventTypeView, findPublicEventType, findPublicHost, type PublicHost } from "@/features/event-types/server/service";
 import type { PaymentConfig } from "@/features/payments/server/config";
@@ -241,5 +243,25 @@ describe("marking a payment as checked", () => {
     expect(event.data).toMatchObject({ as: "admin" });
     expect(event.data).not.toHaveProperty("booking");
     expect(await paymentsToReview(db)).toEqual([]);
+  });
+});
+
+describe("an administrator opening the booking of a payment to review", () => {
+  it("gets the booking they don't host, with its payment and hosts; nobody else gets it", async () => {
+    const { created, payment: p } = await bookAndCharge({ amount_total: 4500 });
+    const found = await findBookingForAdmin(db, { id: "admin1", role: "admin" }, created.booking.uid);
+    expect(found).toMatchObject({
+      uid: created.booking.uid,
+      title: created.booking.title,
+      hosts: [{ id: "host1", name: "Ada" }],
+      canReassign: false,
+      attendees: [expect.objectContaining({ email: booker.email })],
+      payment: expect.objectContaining({ id: p.id, amount: 4500, expectedAmount: 5000, reviewedAt: null }),
+    });
+    // A member (even its host, here through this door), an app acting for an admin, an unknown uid: nothing.
+    expect(await findBookingForAdmin(db, { id: "other", role: "user" }, created.booking.uid)).toBeNull();
+    expect(await findBookingForAdmin(db, { id: "host1", role: "user" }, created.booking.uid)).toBeNull();
+    expect(await findBookingForAdmin(db, { id: "admin1", role: "admin", viaApp: true } satisfies TeamActor, created.booking.uid)).toBeNull();
+    expect(await findBookingForAdmin(db, { id: "admin1", role: "admin" }, "no-such-uid")).toBeNull();
   });
 });

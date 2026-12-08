@@ -19,11 +19,15 @@ import { HostBookingDetails } from "./host-booking-row";
 /** A team's view of every host (the person runs the team): who hosts the booking and what the list knows of it. */
 export type SheetTeamView = { teamId: string; hosts: { id: string; name: string }[]; canReassign: boolean };
 
+/** An administrator looking at a booking they don't host (from Settings > Payments): its details and hosts only. */
+export type SheetAdminView = { hosts: { id: string; name: string }[] };
+
 /**
  * One booking beside the list (`/bookings?booking=<uid>`): its details in the body, and in the
  * footer the one action that fits (Accept a request, or Join the call) with a ⋮ for the rest.
  * `team`: the booking as seen in a team's view of every host, by `viewerId`; only what the server
- * allows that viewer is offered.
+ * allows that viewer is offered. `admin`: an administrator's look at someone else's booking, with
+ * none of the hosts' actions (they may still mark its payment checked).
  */
 export function BookingSheet({
   b,
@@ -34,6 +38,7 @@ export function BookingSheet({
   defaultOpen,
   viewerId,
   team,
+  admin,
 }: {
   b: HostBooking;
   tab: BookingTab;
@@ -43,12 +48,13 @@ export function BookingSheet({
   defaultOpen: boolean;
   viewerId?: string;
   team?: SheetTeamView;
+  admin?: SheetAdminView;
 }) {
   const t = useTranslations("bookings");
   const [sent, setSent] = useState<string | null>(null);
   const primary = b.attendees.find((a) => !a.isGuest) ?? b.attendees[0];
   const invitee = { name: primary?.name ?? t("row.invitee"), email: primary?.email ?? "" };
-  const isHost = !team || team.hosts.some((h) => h.id === viewerId);
+  const isHost = admin ? false : !team || team.hosts.some((h) => h.id === viewerId);
   const can = sheetActions(
     { status: b.status, endAt: b.endAt, canRequestReschedule: b.canRequestReschedule, hasInvitee: Boolean(primary) },
     { tab, now, isHost, runsTeam: Boolean(team), canReassign: team?.canReassign ?? false },
@@ -103,9 +109,9 @@ export function BookingSheet({
       <HostBookingDetails
         b={b}
         prefs={prefs}
-        hosts={team?.hosts.map((h) => h.name)}
-        // A host of the booking checks it here; administrators also have Settings > Payments.
-        reviewAction={isHost && b.payment && needsReview(b.payment) ? <MarkCheckedButton paymentId={b.payment.id} /> : undefined}
+        hosts={(team ?? admin)?.hosts.map((h) => h.name)}
+        // A host of the booking checks it here, and so does an administrator who opened it from Settings > Payments.
+        reviewAction={(isHost || admin) && b.payment && needsReview(b.payment) ? <MarkCheckedButton paymentId={b.payment.id} /> : undefined}
       />
     </ShellSheet>
   );
