@@ -8,12 +8,8 @@ import type { Cipher } from "@/lib/crypto/encryption";
  */
 
 export const OAUTH_COOKIE = "meetpad_oauth";
-/** The cookie's name before 0.21 (it lives ten minutes): still read, and cleared with the new one. */
-export const LEGACY_OAUTH_COOKIE = "oc_oauth";
 export const OAUTH_STATE_TTL_MS = 10 * 60_000;
 const AAD = "meetpad:oauth-state";
-/** The label of cookies sealed before the rename (they live ten minutes); still opened. */
-const LEGACY_AAD = "opencalendar:oauth-state";
 
 const stateSchema = z.object({
   state: z.string().min(16),
@@ -24,25 +20,15 @@ const stateSchema = z.object({
 });
 export type OAuthState = z.infer<typeof stateSchema>;
 
-/** The raw state cookie in a `Cookie` header: the Meetpad name first, then the older name. */
+/** The raw state cookie in a `Cookie` header. */
 export function oauthCookieFrom(header: string | null): string | undefined {
-  const pairs = header?.split(/;\s*/) ?? [];
-  for (const name of [OAUTH_COOKIE, LEGACY_OAUTH_COOKIE]) {
-    const pair = pairs.find((c) => c.startsWith(`${name}=`));
-    if (pair) return pair.slice(name.length + 1);
-  }
-  return undefined;
+  const pair = header?.split(/;\s*/).find((c) => c.startsWith(`${OAUTH_COOKIE}=`));
+  return pair?.slice(OAUTH_COOKIE.length + 1);
 }
 
 export const sealOAuthState = (cipher: Cipher, value: OAuthState) => cipher.encrypt(JSON.stringify(value), AAD);
 
-function open(cipher: Cipher, cookie: string): string {
-  try {
-    return cipher.decrypt(cookie, AAD);
-  } catch {
-    return cipher.decrypt(cookie, LEGACY_AAD);
-  }
-}
+const open = (cipher: Cipher, cookie: string): string => cipher.decrypt(cookie, AAD);
 
 export type StateCheck =
   | { ok: true; state: OAuthState }

@@ -299,7 +299,6 @@ test("metrics endpoint requires its token (NFR-010)", async ({ request }) => {
   const text = await res.text();
   expect(text).toContain("# TYPE meetpad_slot_request_duration_seconds histogram");
   expect(text).toContain("meetpad_bookings{status=");
-  // The names before 0.21 stay as aliases for one release.
-  expect(text).toContain("# TYPE opencalendar_slot_request_duration_seconds histogram");
-  expect(text).toContain("opencalendar_bookings{status=");
+  // The aliases under the name before 0.21 were dropped after 0.24.
+  expect(text).not.toContain("opencalendar_");
 });

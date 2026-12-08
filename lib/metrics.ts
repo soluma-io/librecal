@@ -47,12 +47,6 @@ const globalForMetrics = globalThis as unknown as { __meetpadSlotLatency?: Histo
 
 /** The prefix of every metric name. */
 export const METRIC_PREFIX = "meetpad_";
-/**
- * The prefix before 0.21. Every metric is also published under it, with the same values, so
- * dashboards and alerts keep working for one release; 0.22 drops these aliases.
- */
-export const LEGACY_METRIC_PREFIX = "opencalendar_";
-const LEGACY_HELP = ` (deprecated alias of ${METRIC_PREFIX}*, removed in 0.22)`;
 
 /** Latency of GET/POST /api/public/slots, observed by the route. */
 export function slotLatency(): Histogram {
@@ -68,18 +62,19 @@ export type MetricsSnapshot = {
   slotLatency: Histogram;
 };
 
-/** Every metric family named with `prefix`. */
-function families(m: MetricsSnapshot, prefix: string, note: string): string[] {
+/** Every metric family. */
+function families(m: MetricsSnapshot): string[] {
+  const prefix = METRIC_PREFIX;
   return [
-    gauge(`${prefix}bookings`, `Bookings by status${note}`, m.bookings.map((r) => ({ labels: { status: r.status }, value: r.n }))),
-    gauge(`${prefix}job_queue_jobs`, `Background jobs by queue and state${note}`, m.queues.map((r) => ({ labels: { queue: r.name, state: r.state }, value: r.n }))),
-    gauge(`${prefix}calendar_sync_errors`, `Booking references whose sync failed${note}`, [{ value: m.syncErrors }]),
-    gauge(`${prefix}invalid_credentials`, `Calendar/video connections needing reconnection${note}`, [{ value: m.invalidCredentials }]),
-    m.slotLatency.render(`${prefix}slot_request_duration_seconds`, `Slot API request duration${note}`),
+    gauge(`${prefix}bookings`, `Bookings by status`, m.bookings.map((r) => ({ labels: { status: r.status }, value: r.n }))),
+    gauge(`${prefix}job_queue_jobs`, `Background jobs by queue and state`, m.queues.map((r) => ({ labels: { queue: r.name, state: r.state }, value: r.n }))),
+    gauge(`${prefix}calendar_sync_errors`, `Booking references whose sync failed`, [{ value: m.syncErrors }]),
+    gauge(`${prefix}invalid_credentials`, `Calendar/video connections needing reconnection`, [{ value: m.invalidCredentials }]),
+    m.slotLatency.render(`${prefix}slot_request_duration_seconds`, `Slot API request duration`),
   ];
 }
 
-/** The /api/metrics body: the meetpad_* families, then their opencalendar_* aliases. */
+/** The /api/metrics body: the meetpad_* families. */
 export function renderMetrics(m: MetricsSnapshot): string {
-  return `${[...families(m, METRIC_PREFIX, ""), ...families(m, LEGACY_METRIC_PREFIX, LEGACY_HELP)].join("\n\n")}\n`;
+  return `${families(m).join("\n\n")}\n`;
 }

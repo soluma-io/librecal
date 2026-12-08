@@ -505,7 +505,7 @@ fresh `meetpad` clone), set `COMPOSE_PROJECT_NAME` to the old folder's name firs
 upgrade; the older names keep working as the table below says. Worth doing in your own time:
 
 - **Prometheus:** move dashboards and alerts from `opencalendar_*` to `meetpad_*`. 0.21 publishes
-  every metric under both names with the same values; 0.22 drops the `opencalendar_*` aliases.
+  every metric under both names with the same values until 0.24; later releases drop the `opencalendar_*` aliases.
 - **API apps:** new and rotated app secrets start with `mp_app_`. Secrets that start with `lc_app_`
   keep working; rotate them when convenient, nothing forces it.
 - **Embeds:** frames the loader (`/embed.js`) and the embed builder make now post
@@ -548,12 +548,12 @@ name is still accepted or kept. Nothing needs to change on your side when you up
 | `X-OpenCalendar-Booking` (email header, INT-019) | `X-Meetpad-Booking` | Yes, both sent (old one deprecated) | Mail add-ons read the old header |
 | `WWW-Authenticate: Bearer realm="opencalendar"` | `realm="meetpad"` | No | Informational; clients do not match on it |
 | Signed email links (accept/reject), key label `opencalendar:signed-link:v1` | `meetpad:signed-link:v1` | Yes, verified with either | Links in emails sent before the upgrade must keep working until they expire |
-| OAuth connect state cookie, encryption label `opencalendar:oauth-state` | `meetpad:oauth-state` | Yes, opened with either | A connection started just before the upgrade can finish |
+| OAuth connect state cookie, encryption label `opencalendar:oauth-state` | `meetpad:oauth-state` | Until 0.24; later releases open the new label only | A connection started just before the upgrade could finish |
 | Booking captcha key label `opencalendar:captcha:v1` | `meetpad:captcha:v1` | Yes, verified with either | A challenge issued just before the upgrade can be solved |
-| Advisory lock `opencalendar:first-admin` | `meetpad:first-admin` (0.21) | Yes, 0.21 takes both, until 0.22 | Old and new processes overlapping during an upgrade must exclude each other |
-| Prometheus metrics `opencalendar_*` | `meetpad_*` (0.21) | Yes, both published with the same values, until 0.22 | Dashboards and alerts query the older names; move them in 0.21 |
+| Advisory lock `opencalendar:first-admin` | `meetpad:first-admin` (0.21) | Until 0.24 (0.21-0.24 take both); later releases take the new key only | Old and new processes overlapping during an upgrade had to exclude each other; upgrade from older than 0.21 through 0.24, or stop every old process first |
+| Prometheus metrics `opencalendar_*` | `meetpad_*` (0.21) | Until 0.24 (both published); later releases publish `meetpad_*` only | Dashboards and alerts had to move to the new names |
 | App secret prefix `lc_app_` | `mp_app_` (0.21) | Yes, verified for good | Apps store their secret |
-| OAuth connect state cookie `oc_oauth` | `meetpad_oauth` (0.21) | Yes, read and cleared, until 0.22 | A connection started just before the upgrade can finish |
+| OAuth connect state cookie `oc_oauth` | `meetpad_oauth` (0.21) | Until 0.24; later releases read the new cookie only | A connection started just before the upgrade could finish |
 | Calendar file `PRODID:-//OpenCalendar//EN` | `-//Meetpad//EN` | No | Names the producing software only; event UIDs are unchanged |
 | `OPENCALENDAR_IMAGE` | `MEETPAD_IMAGE` | Yes, read when `MEETPAD_IMAGE` is not set | Existing installs' `.env` |
 | Database name and user, Coolify service and volume | `meetpad` for new installs (0.21) | Yes, an install keeps its names ([database and volume names](#database-and-volume-names)) | Existing installs keep their data, secrets and settings |
