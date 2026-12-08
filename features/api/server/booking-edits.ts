@@ -7,7 +7,7 @@ import { BookingFailure } from "@/features/bookings/server/core";
 import { addGuests, changeLocation, MAX_ADDED_GUESTS, MAX_LOCATION_VALUE } from "@/features/bookings/server/edit";
 import { overLimit } from "@/lib/security/public-limits";
 import { type BookingActionJobs } from "./booking-actions";
-import { ApiWriteError } from "./booking-create";
+import { ApiWriteError, BLOCKED_GUEST } from "./booking-create";
 import { getApiBooking } from "./bookings";
 import { apiContext } from "./route-kit";
 import type { TeamActor } from "@/features/teams/server/access";
@@ -42,6 +42,8 @@ export const BOOKING_EDIT_MESSAGES: Partial<Record<BookingFailure["code"], strin
   IN_PAST: "This booking is over.",
   NOT_ALLOWED: "A seated booking can't be edited: its attendees are separate seats.",
   TOO_MANY_GUESTS: "That would be more guests than this event type allows.",
+  // ADM-015: only guests are added here, so the message names a guest.
+  BLOCKED: BLOCKED_GUEST,
 };
 
 /** Turns the services' refusals into the API's. */
@@ -50,6 +52,7 @@ function refusal(error: unknown): never {
     throw new ApiWriteError("validation_failed", error.field === "phone" ? "A phone number is required for this location." : "Unknown location.", [{ path: error.field === "phone" ? "phone" : "location", issue: "invalid" }]);
   }
   if (error instanceof BookingFailure) {
+    if (error.code === "BLOCKED") throw new ApiWriteError("validation_failed", BLOCKED_GUEST, [{ path: "emails", issue: "not accepted" }]);
     throw new ApiWriteError(error.code === "NOT_FOUND" ? "not_found" : "conflict", BOOKING_EDIT_MESSAGES[error.code] ?? "This booking can't be changed that way.");
   }
   throw error;

@@ -27,7 +27,8 @@ const nextConfig: NextConfig = {
   // (Profile, Preferences, Security, Integrations) and gave admins every team on /teams. Before
   // that: Theme and Emails became Branding tabs and Platform became Sign-ups (0.12); Home was
   // /dashboard, Settings was /settings/profile and Calendars sat under Settings (before 0.13);
-  // webhooks, API keys and their connect flow were personal settings (before 0.11).
+  // webhooks, API keys and their connect flow were personal settings (before 0.11); the audit log,
+  // blocklist and single sign-on sat under Administration > Security before they had a Settings home.
   async redirects() {
     const tab = (value: string) => [{ type: "query" as const, key: "tab", value }];
     const moved = (source: string, destination: string, has?: ReturnType<typeof tab>) => ({ source, destination, permanent: false, ...(has && { has }) });
@@ -52,6 +53,8 @@ const nextConfig: NextConfig = {
       moved("/admin/branding", "/settings/branding"),
       moved("/admin/integrations", "/settings/integrations"),
       moved("/admin/integrations/:path*", "/settings/integrations/:path*"),
+      moved("/admin/security", "/settings/access", tab("(blocklist|sso)")),
+      moved("/admin/security", "/settings/audit-log"),
     ];
   },
   async headers() {

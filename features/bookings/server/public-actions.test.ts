@@ -19,6 +19,8 @@ vi.mock("./targets", () => ({
 }));
 vi.mock("./verify-email", () => ({ sendBookerCode: async () => ({ code: "123456" }), checkBookerCode: async () => true }));
 vi.mock("./booking-path", () => ({ bookingPagePath: async () => "/ada/intro" }));
+// No database here: nobody is on the blocklist (its own suites cover it).
+vi.mock("@/features/blocklist/server/check", () => ({ findBlockedEmail: async () => null, recordBlocked: async () => {} }));
 
 const { sendBookerCodeAction } = await import("./public-actions");
 

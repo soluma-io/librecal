@@ -1,11 +1,13 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { LogIn, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { ConfigActions, ConfigForm, DANGER_BUTTON_CLASS, ReadOnlySetting, SelectSetting } from "@/components/config-fields";
 import { Initials } from "@/components/config-list";
+import { TopBarMenu } from "@/components/overflow-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { ConfigSection } from "@/components/config-page";
 import { SettingsFrame } from "@/features/settings/components/settings-frame";
 import { FormField } from "@/components/form-field";
@@ -29,6 +31,8 @@ import { fromActionState } from "@/lib/autosave";
 import { cn } from "@/lib/cn";
 import { useServerText } from "@/lib/i18n/server-text-client";
 import { useAutosave } from "@/lib/use-autosave";
+import { canOfferImpersonation } from "@/lib/auth/impersonation-policy";
+import { StartImpersonation } from "@/features/impersonation/components/start-impersonation";
 import { deleteUserAction, setUserDisabledAction, setUserRoleAction } from "../server/actions";
 import { ResetTwoFactor } from "./reset-two-factor";
 import { type UserTeam, UserTeamsTab } from "./user-teams-tab";
@@ -37,6 +41,7 @@ import { type UserTeam, UserTeamsTab } from "./user-teams-tab";
 export type UserPageData = {
   id: string; name: string; email: string; username: string | null; image: string | null;
   role: "user" | "admin"; disabled: boolean; emailVerified: boolean; twoFactorEnabled: boolean;
+  impersonationConsent: "none" | "read" | "write";
   joined: string; lastActive: string | null;
 };
 
@@ -141,6 +146,28 @@ function AdminActions({ user }: { user: UserPageData }) {
 }
 
 /**
+ * ADM-016: the page's ⋮ with "Sign in as <name>", offered only where the server would allow it (it
+ * checks again). The dialog sits outside the menu so closing the menu does not close it.
+ */
+function UserMenu({ user }: { user: UserPageData }) {
+  const t = useTranslations("impersonation.start");
+  const [open, setOpen] = useState(false);
+  const consent = user.impersonationConsent;
+  if (consent === "none" || !canOfferImpersonation({ self: false, target: { ...user, disabledAt: user.disabled ? new Date(0) : null } })) return null;
+  return (
+    <>
+      <TopBarMenu>
+        <DropdownMenuItem onSelect={() => setOpen(true)}>
+          <LogIn aria-hidden />
+          {t("button", { name: user.name })}
+        </DropdownMenuItem>
+      </TopBarMenu>
+      <StartImpersonation userId={user.id} name={user.name} consent={consent} open={open} onOpenChange={setOpen} />
+    </>
+  );
+}
+
+/**
  * One account's page: Settings / Users / <name>. One column, no tabs: who they are (picture, name,
  * email and status on one line, no card), their role (saved on change), the teams they are in,
  * two-factor and sign-in activity, then the admin actions, Delete last and red. Your own account
@@ -154,7 +181,7 @@ export function UserPage({ user, teams, self }: { user: UserPageData; teams: rea
   );
   const status = user.disabled ? t("user.statusDisabled") : user.emailVerified ? t("user.statusActive") : t("user.statusUnverified");
   return (
-    <SettingsFrame crumbs={[{ label: user.name }]}>
+    <SettingsFrame crumbs={[{ label: user.name }]} actions={self ? undefined : <UserMenu user={user} />}>
       <div className="flex items-center gap-3">
         <Initials name={user.name} image={user.image} size="picture" />
         <div className="flex min-w-0 flex-col">

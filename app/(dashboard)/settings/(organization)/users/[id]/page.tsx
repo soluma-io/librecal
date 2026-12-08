@@ -33,6 +33,7 @@ export default async function UserAdminPage({ params }: PageProps<"/settings/use
         disabled: user.disabledAt !== null,
         emailVerified: user.emailVerified,
         twoFactorEnabled: user.twoFactorEnabled,
+        impersonationConsent: user.impersonationConsent,
         joined: date.format(user.createdAt),
         lastActive: user.lastSeenAt ? date.format(user.lastSeenAt) : null,
       }}

@@ -1,8 +1,11 @@
 import { and, asc, eq, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
-import type { Database } from "@/db/client";
+import type { Database, DbOrTx } from "@/db/client";
 import { eventType, team, user, webhook } from "@/db/schema";
+import { type AuditAction, recordAudit } from "@/features/audit/server/record";
+import { sourceFields, teamAuditSource } from "@/features/audit/server/source";
 import { personalOf } from "@/features/event-types/server/service";
+import { changedKeys } from "@/features/teams/server/audit";
 import { isAdmin, type TeamActor } from "@/features/teams/server/actor";
 import type { Cipher } from "@/lib/crypto/encryption";
 import { newId } from "@/lib/ids";
@@ -104,6 +107,32 @@ function requireAdmin(actor: TeamActor): void {
   if (!isAdmin(actor)) throw new WebhookError("FORBIDDEN");
 }
 
+/** Only the origin of a webhook's URL goes to the audit log: paths and queries may carry tokens. */
+function urlOrigin(url: string): string | null {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+}
+
+/** ADM-010: one audit event about a webhook, in the transaction of the change. Never secrets or header values. */
+async function recordWebhookEvent(db: DbOrTx, actor: TeamActor, action: AuditAction, hook: { id: string; url: string }, data: Record<string, unknown>): Promise<void> {
+  const source = teamAuditSource(actor);
+  await recordAudit(db, { action, ...sourceFields(source), target: { type: "webhook", id: hook.id, label: urlOrigin(hook.url) }, data });
+}
+
+const SCOPE_COLUMNS = new Set(["instanceWide", "teamId", "eventTypeId", "ownerUserId"]);
+
+/** The names of the settings a patch changes, for the audit log: scope columns count as `scope`, sealed headers as `headers`. */
+function changedWebhookKeys(before: typeof webhook.$inferSelect, set: Partial<typeof webhook.$inferInsert>): string[] {
+  const { customHeadersSealed, ...rest } = set;
+  const keys = changedKeys(before, rest).map((key) => (SCOPE_COLUMNS.has(key) ? "scope" : key));
+  // A sealed value differs on every write, so headers count when they were set or cleared.
+  if (customHeadersSealed !== undefined && (customHeadersSealed !== null || before.customHeadersSealed !== null)) keys.push("headers");
+  return [...new Set(keys)];
+}
+
 type ScopeColumns = { instanceWide: boolean; teamId: string | null; eventTypeId: string | null; ownerUserId: string };
 
 /**
@@ -175,15 +204,18 @@ export async function adminCreateWebhook(db: Database, cipher: Cipher, actor: Te
   const id = newId();
   const secret = generateWebhookSecret();
   const headers = data.headers && Object.keys(data.headers).length > 0 ? data.headers : null;
-  await db.insert(webhook).values({
-    id,
-    ...columns,
-    url: data.url,
-    encryptedSecret: sealSecret(cipher, id, secret),
-    triggers: [...data.triggers],
-    active: data.active,
-    customHeadersSealed: headers ? sealHeaders(cipher, id, headers) : null,
-    payloadTemplate: data.payloadTemplate ?? null,
+  await db.transaction(async (tx) => {
+    await tx.insert(webhook).values({
+      id,
+      ...columns,
+      url: data.url,
+      encryptedSecret: sealSecret(cipher, id, secret),
+      triggers: [...data.triggers],
+      active: data.active,
+      customHeadersSealed: headers ? sealHeaders(cipher, id, headers) : null,
+      payloadTemplate: data.payloadTemplate ?? null,
+    });
+    await recordWebhookEvent(tx, actor, "webhook.created", { id, url: data.url }, { scope: data.scope.kind, triggers: [...data.triggers] });
   });
   return { id, secret };
 }
@@ -209,19 +241,33 @@ export async function adminUpdateWebhook(db: Database, cipher: Cipher, actor: Te
     if (!(await findIn(db, ALL, id))) throw new WebhookError("NOT_FOUND");
     return;
   }
-  const updated = await db.update(webhook).set(set).where(eq(webhook.id, id)).returning({ id: webhook.id });
-  if (updated.length === 0) throw new WebhookError("NOT_FOUND");
+  await db.transaction(async (tx) => {
+    const [before] = await tx.select().from(webhook).where(eq(webhook.id, id)).for("update");
+    if (!before) throw new WebhookError("NOT_FOUND");
+    const [updated] = await tx.update(webhook).set(set).where(eq(webhook.id, id)).returning({ id: webhook.id, url: webhook.url });
+    const keys = changedWebhookKeys(before, set);
+    if (keys.length) await recordWebhookEvent(tx, actor, "webhook.updated", updated, { keys });
+  });
 }
 
 export async function adminDeleteWebhook(db: Database, actor: TeamActor, id: string): Promise<void> {
   requireAdmin(actor);
-  await deleteIn(db, ALL, id);
+  await db.transaction(async (tx) => {
+    const [gone] = await tx.delete(webhook).where(and(eq(webhook.id, id), inScope(ALL))).returning({ id: webhook.id, url: webhook.url });
+    if (!gone) throw new WebhookError("NOT_FOUND");
+    await recordWebhookEvent(tx, actor, "webhook.deleted", gone, {});
+  });
 }
 
 /** Replaces the signing secret; the new one is returned once. */
 export async function adminRollWebhookSecret(db: Database, cipher: Cipher, actor: TeamActor, id: string): Promise<string> {
   requireAdmin(actor);
-  return rollSecretIn(db, cipher, ALL, id);
+  return db.transaction(async (tx) => {
+    const secret = await rollSecretIn(tx, cipher, ALL, id);
+    const [hook] = await tx.select({ id: webhook.id, url: webhook.url }).from(webhook).where(eq(webhook.id, id));
+    await recordWebhookEvent(tx, actor, "webhook.updated", hook, { keys: ["secret"] });
+    return secret;
+  });
 }
 
 /** The delivery log of one webhook, newest first. */

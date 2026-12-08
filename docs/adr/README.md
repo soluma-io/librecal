@@ -21,8 +21,12 @@ Decisions are never deleted; they are superseded by a newer ADR.
 | [0008](./0008-single-sign-on-generic-oidc.md) | Single sign-on through one OIDC provider (Better Auth generic OAuth) | Proposed | 2026-11-29 |
 | [0009](./0009-calendars-from-the-sign-in-provider.md) | Calendars from the sign-in provider, with the sign-in's OAuth tokens | Proposed | 2026-11-30 |
 | [0016](./0016-payments-adapter.md) | Payments through one instance account, a small adapter and Stripe Checkout over plain fetch | Accepted | 2026-12-07 |
+| [0017](./0017-audit-log.md) | An append-only audit log of sign-ins and administrative changes | Accepted | 2026-12-07 |
 | [0018](./0018-ui-translations-next-intl.md) | UI translations with next-intl, without URL prefixes (English and German) | Accepted | 2026-12-05 |
 | [0019](./0019-organization-model.md) | One server is one organization, with admins, members and team managers | Accepted | 2026-12-07 |
+| [0020](./0020-saml-single-sign-on.md) | SAML single sign-on through `@better-auth/sso`, providers managed by admins | Accepted | 2026-12-07 |
+| [0021](./0021-delegation-credentials.md) | Delegation credentials for Google Workspace and Microsoft 365 | Accepted | 2026-12-07 |
+| [0022](./0022-impersonation.md) | Admins sign in as a member only with consent, read-only by default, audited | Accepted | 2026-12-07 |
 
 ## Candidate future ADRs
 

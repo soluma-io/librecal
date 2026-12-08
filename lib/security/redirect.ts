@@ -8,7 +8,7 @@ export function safeRedirectPath(target: unknown, fallback = "/home"): string {
   if (!target.startsWith("/") || target.startsWith("//") || target.startsWith("/\\")) return fallback;
   if (/[\u0000-\u001f\u007f\\]/.test(target)) return fallback;
   try {
-    const base = "http://opencalendar.invalid";
+    const base = "http://meetpad.invalid";
     const url = new URL(target, base);
     return url.origin === base ? `${url.pathname}${url.search}${url.hash}` : fallback;
   } catch {

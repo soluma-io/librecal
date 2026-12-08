@@ -15,11 +15,13 @@ const state = vi.hoisted(() => ({ admin: null as Who | null, session: null as { 
 vi.mock("@/db/client", async (orig) => ({ ...(await orig<typeof import("@/db/client")>()), getDb: () => db }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/env", () => ({ getEnv: () => ({ APP_URL: "https://cal.test", OIDC_ONLY: false }) }));
+vi.mock("@/features/audit/server/request", () => ({ requestAuditSource: async (u: { id: string }) => ({ actor: { id: u.id } }) }));
 vi.mock("@/lib/auth/session", () => ({
   requireAdminAction: async () => state.admin,
   requireSignedIn: async () => state.session?.user,
   getSession: async () => state.session,
   twoFactorSetupPending: async () => state.pending,
+  impersonationRefusal: async () => null,
 }));
 
 const { resetTwoFactorAction } = await import("@/features/account/server/two-factor-actions");

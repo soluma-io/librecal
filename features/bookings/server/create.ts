@@ -9,6 +9,7 @@ import {
   ACTIVE,
   type AttendeeRow,
   assertPlausibleStart,
+  BlockedFailure,
   BookingFailure,
   type BookingRow,
   deactivate,
@@ -20,6 +21,7 @@ import {
 } from "./core";
 import { mayBookAnyTime } from "./any-time";
 import { emailAllowed } from "../email-domains";
+import { findBlockedEmail, recordBlocked } from "@/features/blocklist/server/check";
 import { stickyHosts } from "../sticky";
 import { type Assignment, assign, loadPlans, type Occurrence } from "./assign";
 import { loadReschedulable } from "./reschedule";
@@ -121,6 +123,19 @@ async function assertBookerLimit(tx: Tx, input: CreateBookingInput, previous: Bo
   if (held.length >= limit) throw new BookingFailure("BOOKER_LIMIT", held[0].uid);
 }
 
+/**
+ * ADM-015: the server's blocklist, for the booker and the guests the request names (on a
+ * reschedule, guests carried over from the old booking were accepted then and are not checked
+ * again). Applies to every caller, hosts booking for someone included.
+ */
+async function assertNotBlocked(tx: Tx, input: CreateBookingInput) {
+  const match = await findBlockedEmail(tx, [
+    { email: input.booker.email, role: "booker" },
+    ...input.guests.map((email) => ({ email, role: "guest" as const })),
+  ]);
+  if (match) throw new BlockedFailure(match);
+}
+
 async function consumeLink(tx: Tx, input: CreateBookingInput): Promise<string | null> {
   if (!input.privateLinkToken) {
     if (input.eventType.linkOnly && !input.reschedule && !input.actor) throw new BookingFailure("LINK_INVALID");
@@ -218,6 +233,7 @@ export async function createBooking(db: Database, input: CreateBookingInput): Pr
   try {
     return await refreshDisplay(db.transaction(async (tx) => {
       await lockHosts(tx, loaded.map((h) => h.plan.host.id));
+      await assertNotBlocked(tx, input);
       const linkId = await consumeLink(tx, input);
       const previous = input.reschedule ? await loadReschedulable(tx, input) : undefined;
       await assertBookerLimit(tx, input, previous);
@@ -257,6 +273,8 @@ export async function createBooking(db: Database, input: CreateBookingInput): Pr
       return result;
     }));
   } catch (error) {
+    // Recorded once the transaction has rolled back, so the refusal is in the audit log.
+    if (error instanceof BlockedFailure) await recordBlocked(db, error.match, { now: input.now, eventTypeId: et.id });
     if (pgCode(error) === "23P01") throw new BookingFailure("SLOT_UNAVAILABLE", "booking_conflict");
     if (pgCode(error) === "23505" && input.idempotencyKey) throw new BookingFailure("DUPLICATE");
     throw error;

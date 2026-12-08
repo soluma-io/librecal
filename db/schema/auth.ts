@@ -15,6 +15,9 @@ const timestamps = {
 
 export const userRole = pgEnum("user_role", ["user", "admin"]);
 
+/** Whether a member lets admins sign in as them: never, to look only, or to make changes too. */
+export const impersonationConsent = pgEnum("impersonation_consent", ["none", "read", "write"]);
+
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
@@ -30,6 +33,8 @@ export const user = pgTable("user", {
   disabledAt: timestamp("disabled_at", { withTimezone: true }),
   /** Better Auth two-factor plugin. */
   twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
+  /** The member's opt-in to impersonation by an admin. */
+  impersonationConsent: impersonationConsent("impersonation_consent").notNull().default("none"),
   ...timestamps,
 });
 
@@ -61,6 +66,10 @@ export const session = pgTable(
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
+    /** The admin signed in as this session's user (impersonation); null for a normal session. */
+    impersonatedBy: text("impersonated_by").references(() => user.id, { onDelete: "cascade" }),
+    /** An impersonation session may change things only when this is true (and the member allowed it). */
+    impersonationWrite: boolean("impersonation_write").notNull().default(false),
     ...timestamps,
   },
   (t) => [index("session_user_id_idx").on(t.userId)],

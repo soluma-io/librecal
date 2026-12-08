@@ -5,7 +5,8 @@ import { LocationChoiceError, resolveLocation } from "@/features/bookings/locati
 import { loadEventTypeViews } from "@/features/event-types/server/service";
 import { type TeamActor, mayTeam } from "@/features/teams/server/actor";
 import { newId } from "@/lib/ids";
-import { ACTIVE, type AttendeeRow, BookingFailure, type BookingRow, isHostOf } from "./core";
+import { findBlockedEmail, recordBlocked } from "@/features/blocklist/server/check";
+import { ACTIVE, type AttendeeRow, BlockedFailure, BookingFailure, type BookingRow, isHostOf } from "./core";
 import { refreshDisplay } from "./host-data";
 
 /**
@@ -116,13 +117,23 @@ export async function changeLocation(
 
 /**
  * Adds guests: lower-cased, deduplicated, those already on the booking skipped. The total stays
- * within the event type's `maxGuests`. New attendees take the booker's time zone and locale.
- * Returns the rows added (none: nothing changed and no job is queued).
+ * within the event type's `maxGuests`, and none may be on the server's blocklist (ADM-015). New
+ * attendees take the booker's time zone and locale. Returns the rows added (none: nothing changed
+ * and no job is queued).
  */
 export async function addGuests(
   db: Database,
   input: { actorId: TeamActor; bookingId: string; emails: string[]; now: number; onCommit: EditHook<AttendeeRow[]> },
 ): Promise<AttendeeRow[]> {
+  try {
+    return await insertGuests(db, input);
+  } catch (error) {
+    if (error instanceof BlockedFailure) await recordBlocked(db, error.match, { now: input.now, bookingId: input.bookingId });
+    throw error;
+  }
+}
+
+async function insertGuests(db: Database, input: Parameters<typeof addGuests>[1]): Promise<AttendeeRow[]> {
   const first = await authorize(db, input.actorId, input.bookingId);
   assertEditable(first.row, first.et, input.now);
   const wanted = [...new Set(input.emails.map((e) => e.trim().toLowerCase()).filter(Boolean))];
@@ -137,6 +148,8 @@ export async function addGuests(
       if (!fresh.length) return [];
       const guests = people.filter((p) => p.isGuest).length;
       if (guests + fresh.length > first.et.maxGuests) throw new BookingFailure("TOO_MANY_GUESTS");
+      const blocked = await findBlockedEmail(tx, fresh.map((email) => ({ email, role: "guest" as const })));
+      if (blocked) throw new BlockedFailure(blocked);
       const booker = people.find((p) => !p.isGuest) ?? people[0];
       const added = await tx
         .insert(attendee)

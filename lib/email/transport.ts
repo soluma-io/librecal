@@ -11,7 +11,7 @@ export type OutgoingEmail = {
   text: string;
   /** iCalendar invitation, sent as a text/calendar part so clients show accept/update UI. */
   calendar?: CalendarPart;
-  /** Extra headers, e.g. X-OpenCalendar-Booking (INT-019). */
+  /** Extra headers, e.g. X-Meetpad-Booking (INT-019). */
   headers?: Record<string, string>;
   /**
    * Reply-To (Soluma): mail goes out from a no-reply sender, so a reply reaches the other party of

@@ -6,6 +6,9 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { user } from "@/db/schema";
 import { deleteAccount } from "@/features/account/server/service";
+import { recordAuditSafely } from "@/features/audit/server/record";
+import { requestAuditSource } from "@/features/audit/server/request";
+import { sourceFields } from "@/features/audit/server/source";
 import { sendBookingEmails } from "@/features/bookings/server/send";
 import { invalidatePublicContext } from "@/features/bookings/server/public-context";
 import { getIntegrationDeps } from "@/features/calendars/server/runtime";
@@ -42,7 +45,7 @@ export async function setUserRoleAction(_prev: ActionState, formData: FormData):
   const parsed = roleInput.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { status: "error", message: "Invalid request." };
   const { userId: target, role } = parsed.data;
-  const result = await setUserRole(getDb(), admin.id, target, role);
+  const result = await setUserRole(getDb(), admin.id, target, role, await requestAuditSource(admin));
   return done(result, role === "admin" ? "Now an admin." : "Now a member.", { action: role === "admin" ? "promote" : "demote", targetId: target, actorId: admin.id });
 }
 
@@ -52,7 +55,7 @@ export async function setUserDisabledAction(_prev: ActionState, formData: FormDa
   const parsed = disabledInput.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { status: "error", message: "Invalid request." };
   const { userId: target, disabled } = parsed.data;
-  const result = await setUserDisabled(getDb(), admin.id, target, disabled);
+  const result = await setUserDisabled(getDb(), admin.id, target, disabled, new Date(), await requestAuditSource(admin));
   return done(result, disabled ? "Account disabled and signed out." : "Account enabled.", { action: disabled ? "disable" : "enable", targetId: target, actorId: admin.id });
 }
 
@@ -69,7 +72,8 @@ export async function deleteUserAction(_prev: ActionState, formData: FormData): 
   if (confirm !== row.email.toLowerCase()) {
     return { status: "error", message: "Type the account's email address exactly to confirm.", fieldErrors: { confirm: "Doesn't match" } };
   }
-  const prepared = await prepareUserDeletion(db, admin.id, target);
+  const source = await requestAuditSource(admin);
+  const prepared = await prepareUserDeletion(db, admin.id, target, new Date(), source);
   if (!prepared.allowed) return { status: "error", message: REFUSALS[prepared.reason] };
   let cancelled;
   try {
@@ -80,6 +84,13 @@ export async function deleteUserAction(_prev: ActionState, formData: FormData): 
     revalidatePath("/settings", "layout");
     return { status: "error", message: "The account was disabled, but deleting it failed. Try deleting it again." };
   }
+  // ADM-010: recorded once the account is gone (the row outlives it: no foreign key).
+  await recordAuditSafely(db, {
+    action: "user.deleted",
+    ...sourceFields(source),
+    target: { type: "user", id: target, label: row.email },
+    data: { cancelledBookings: cancelled.length },
+  });
   for (const details of cancelled) await sendBookingEmails({ kind: "cancelled", details, skipHost: true });
   return done({ allowed: true }, "Account deleted.", { action: "delete", targetId: target, actorId: admin.id, cancelledBookings: cancelled.length });
 }

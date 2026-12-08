@@ -205,6 +205,8 @@
     "startedOrOver": "Diese Buchung hat bereits begonnen oder ist vorbei.",
     "notAnotherHost": "Diese Person ist kein weiterer Gastgeber dieser Terminart.",
     "hostBusy": "Dieser Gastgeber ist zu dieser Zeit belegt.",
-    "noFreeHost": "Kein anderer Gastgeber ist zu dieser Zeit frei."
+    "noFreeHost": "Kein anderer Gastgeber ist zu dieser Zeit frei.",
+    "blocked": "Diese E-Mail-Adresse kann hier nicht für Buchungen verwendet werden.",
+    "blockedGuest": "Die E-Mail-Adresse eines Gastes kann hier nicht für Buchungen verwendet werden."
   }
 }

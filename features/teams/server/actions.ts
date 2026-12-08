@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { fromDrizzle } from "pg-boss";
 import { getDb, type Tx } from "@/db/client";
 import { user as userTable } from "@/db/schema";
+import { requestAuditSource } from "@/features/audit/server/request";
 import { invalidatePublicContext } from "@/features/bookings/server/public-context";
 import { eventTypeFormSchema } from "@/features/event-types/schemas";
 import { type ActionState, parsePayload } from "@/lib/actions";
@@ -19,7 +20,7 @@ import { z } from "zod";
 import { periodLimitsSchema } from "@/features/settings/schemas";
 import { hostsSchema, managedSchema, removeMemberSchema, SCHEDULING_TYPES, type SchedulingType, teamFormSchema } from "../schemas";
 import { TeamError } from "./access";
-import { isAdmin, sessionActor } from "./actor";
+import { isAdmin, sessionActor, type TeamActor } from "./actor";
 import { createTeamEventType, type TakenOver, deleteTeamEventType, setHosts, setManaged, setTeamEventTypeEnabled, updateTeamEventType } from "./event-types";
 import { invitationEmail } from "./invitation-email";
 import { removeMember } from "./removal";
@@ -60,6 +61,11 @@ async function run(fn: () => Promise<void>, success?: string): Promise<ActionSta
 
 const teamPath = (teamId: string) => `/teams/${teamId}`;
 
+/** The signed-in person as a team actor, with the request's audit source (ADM-010). */
+async function audited(user: Parameters<typeof sessionActor>[0] & { name?: string | null; email?: string | null }): Promise<TeamActor> {
+  return { ...sessionActor(user), source: await requestAuditSource(user) };
+}
+
 const inviteInput = z.object({ email: z.string().trim().toLowerCase().email("Enter a valid email").max(254) });
 const addMemberInput = z.object({ userId: z.string().min(1).max(64), isManager: z.boolean().default(false) });
 const managerInput = z.object({ userId: z.string().min(1).max(64), isManager: z.boolean() });
@@ -76,7 +82,7 @@ export async function createTeamAction(_prev: ActionState, formData: FormData): 
   if (!isAdmin(actor)) return MESSAGES.FORBIDDEN;
   let id = "";
   const state = await run(async () => {
-    id = await createTeam(getDb(), actor.id, parsed.data);
+    id = await createTeam(getDb(), actor.id, parsed.data, await requestAuditSource(user));
   });
   if (state.status === "error") return state;
   redirect(teamPath(id));
@@ -86,7 +92,8 @@ export async function updateTeamAction(teamId: string, _prev: ActionState, formD
   const user = await requireUser();
   const parsed = parsePayload(formData, teamFormSchema);
   if (!parsed.ok) return parsed.state;
-  const state = await run(() => updateTeam(getDb(), sessionActor(user), teamId, parsed.data), "Team saved.");
+  const actor = await audited(user);
+  const state = await run(() => updateTeam(getDb(), actor, teamId, parsed.data), "Team saved.");
   invalidatePublicContext();
   revalidatePath(teamPath(teamId));
   return state;
@@ -97,7 +104,8 @@ export async function saveTeamLimitsAction(teamId: string, _prev: ActionState, f
   const user = await requireUser();
   const parsed = parsePayload(formData, limitsInput);
   if (!parsed.ok) return parsed.state;
-  const state = await run(() => updateTeamLimits(getDb(), sessionActor(user), teamId, parsed.data), "Saved.");
+  const actor = await audited(user);
+  const state = await run(() => updateTeamLimits(getDb(), actor, teamId, parsed.data), "Saved.");
   invalidatePublicContext();
   revalidatePath(teamPath(teamId));
   return state;
@@ -105,7 +113,8 @@ export async function saveTeamLimitsAction(teamId: string, _prev: ActionState, f
 
 export async function deleteTeamAction(teamId: string, _prev: ActionState): Promise<ActionState> {
   const user = await requireUser();
-  const state = await run(() => deleteTeam(getDb(), sessionActor(user), teamId, Date.now()));
+  const actor = await audited(user);
+  const state = await run(() => deleteTeam(getDb(), actor, teamId, Date.now()));
   if (state.status === "error") return state;
   invalidatePublicContext();
   redirect("/teams");
@@ -117,8 +126,9 @@ export async function inviteMemberAction(teamId: string, _prev: ActionState, for
   const user = await requireUser();
   const parsed = parsePayload(formData, inviteInput);
   if (!parsed.ok) return parsed.state;
+  const actor = await audited(user);
   const state = await run(async () => {
-    const invite = await inviteMember(getDb(), sessionActor(user), teamId, parsed.data, Date.now());
+    const invite = await inviteMember(getDb(), actor, teamId, parsed.data, Date.now());
     const env = getEnv();
     await enqueue("emailSend", sealEmail(cipherFromEnv(env), invitationEmail(env, invite, parsed.data.email)));
   }, `Invitation sent to ${parsed.data.email}.`);
@@ -135,8 +145,9 @@ export async function cancelInvitationAction(teamId: string, invitationId: strin
 export async function respondToInvitationAction(invitationId: string, accept: boolean, _prev: ActionState): Promise<ActionState> {
   const user = await requireUser();
   const invitee = { id: user.id, email: user.email, emailVerified: user.emailVerified };
+  const source = accept ? await requestAuditSource(user) : undefined;
   const state = await run(async () => {
-    if (accept) await acceptInvitation(getDb(), invitee, invitationId, Date.now());
+    if (accept) await acceptInvitation(getDb(), invitee, invitationId, Date.now(), source);
     else await declineInvitation(getDb(), invitee, invitationId, Date.now());
   });
   if (state.status === "error") return state;
@@ -150,7 +161,8 @@ export async function addMemberAction(teamId: string, _prev: ActionState, formDa
   const user = await requireUser();
   const parsed = parsePayload(formData, addMemberInput);
   if (!parsed.ok) return parsed.state;
-  const state = await run(() => addMember(getDb(), sessionActor(user), teamId, parsed.data.userId, { isManager: parsed.data.isManager }), "Saved.");
+  const actor = await audited(user);
+  const state = await run(() => addMember(getDb(), actor, teamId, parsed.data.userId, { isManager: parsed.data.isManager }), "Saved.");
   invalidatePublicContext();
   revalidatePath(teamPath(teamId));
   return state;
@@ -161,7 +173,8 @@ export async function setManagerAction(teamId: string, _prev: ActionState, formD
   const user = await requireUser();
   const parsed = parsePayload(formData, managerInput);
   if (!parsed.ok) return parsed.state;
-  const state = await run(() => setManager(getDb(), sessionActor(user), teamId, parsed.data.userId, parsed.data.isManager), "Saved.");
+  const actor = await audited(user);
+  const state = await run(() => setManager(getDb(), actor, teamId, parsed.data.userId, parsed.data.isManager), "Saved.");
   revalidatePath(teamPath(teamId));
   return state;
 }
@@ -176,10 +189,11 @@ export async function removeMemberAction(teamId: string, _prev: ActionState, for
   const parsed = parsePayload(formData, removeMemberSchema);
   if (!parsed.ok) return parsed.state;
   let summary = "";
+  const actor = await audited(user);
   const state = await run(async () => {
     const result = await removeMember(
       getDb(),
-      { actorId: sessionActor(user), teamId, userId: parsed.data.userId, futureBookings: parsed.data.futureBookings, now: Date.now() },
+      { actorId: actor, teamId, userId: parsed.data.userId, futureBookings: parsed.data.futureBookings, now: Date.now() },
       { onCancelled: bookingJob("cancelled"), onReassigned: bookingJob("reassigned") },
     );
     logger.info("team.member_removed", { teamId, ...result });

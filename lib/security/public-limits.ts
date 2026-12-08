@@ -1,7 +1,7 @@
-import { getIPFromHeader } from "@better-auth/core/utils/ip";
 import { getDb } from "@/db/client";
 import { hitAccountLimit } from "@/lib/auth/lockout";
 import { getEnv } from "@/lib/env";
+import { resolveClientIp } from "./client-ip";
 
 /**
  * Rate limits for unauthenticated booking endpoints (docs/03-architecture/security.md).
@@ -33,12 +33,10 @@ export type PublicLimit = keyof typeof PUBLIC_LIMITS;
  * resolution Better Auth uses, so a client can't choose its own apparent address.
  */
 export function clientIp(headers: Headers): string {
-  const forwarded = headers.get("x-forwarded-for");
-  if (!forwarded) return "unknown";
-  const ip = getIPFromHeader(forwarded, { trustedProxies: getEnv().TRUSTED_PROXIES });
   // Every hop trusted (e.g. a local Docker network): key on the nearest hop rather than one
   // shared "unknown" bucket that any single client could exhaust for everyone.
-  return ip ?? forwarded.split(",").at(-1)?.trim() ?? "unknown";
+  if (!headers.has("x-forwarded-for")) return "unknown";
+  return resolveClientIp(headers, getEnv().TRUSTED_PROXIES) ?? "unknown";
 }
 
 const localBuckets = new Map<string, { windowStart: number; count: number }>();

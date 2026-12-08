@@ -43,7 +43,7 @@ test("embed builder: inline, floating and popup code with a live preview (EMB-00
   const code = sheet.getByLabel("Embed code");
 
   // Inline: the snippet targets this event type and the preview runs the real loader.
-  await expect(code).toContainText(`data-opencalendar-inline="${calLink}"`);
+  await expect(code).toContainText(`data-meetpad-inline="${calLink}"`);
   await expect(code).toContainText("/embed.js");
   const preview = sheet.frameLocator('iframe[title="Preview of the Intro call embed"]');
   await expect(preview.frameLocator("iframe").first().getByRole("heading", { name: "Intro call" })).toBeVisible({ timeout: 20_000 });
@@ -57,7 +57,7 @@ test("embed builder: inline, floating and popup code with a live preview (EMB-00
 
   // Floating button: loader call plus a working button in the preview.
   await sheet.getByRole("link", { name: "Floating button" }).click();
-  await expect(code).toContainText("OpenCalendar.floatingButton(");
+  await expect(code).toContainText("Meetpad.floatingButton(");
   await expect(code).toContainText(calLink);
   await sheet.getByRole("region", { name: "Preview" }).scrollIntoViewIfNeeded();
   const floating = sheet.frameLocator('iframe[title="Preview of the Intro call embed"]');
@@ -66,7 +66,7 @@ test("embed builder: inline, floating and popup code with a live preview (EMB-00
 
   // Popup on click.
   await sheet.getByRole("link", { name: "Popup" }).click();
-  await expect(code).toContainText(`data-opencalendar-link="${calLink}"`);
+  await expect(code).toContainText(`data-meetpad-link="${calLink}"`);
 
   // An event type offers the email embed.
   await expect(sheet.getByRole("link", { name: "Email" })).toBeVisible();

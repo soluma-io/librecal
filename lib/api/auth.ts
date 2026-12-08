@@ -162,7 +162,7 @@ async function refuse(request: Request, refusal: Exclude<ApiRefusal, "unauthoriz
  */
 export async function authenticate(request: Request, scope: ApiScope | null, db: Database = getDb(), now = Date.now()): Promise<ApiCaller | Response> {
   const token = bearerToken(request.headers.get("authorization"));
-  const challenge = { "WWW-Authenticate": 'Bearer realm="opencalendar"' };
+  const challenge = { "WWW-Authenticate": 'Bearer realm="meetpad"' };
   if (!token) return fail(request, "unauthorized", "An app secret is required (Authorization: Bearer lc_app_...).", { headers: challenge });
   const caller = await findCaller(db, token, actAsHeader(request.headers), now);
   if (caller === "unauthorized") return fail(request, "unauthorized", "This app secret is not valid, or the app was revoked or its secret rotated.", { headers: challenge });

@@ -105,7 +105,7 @@ export async function importAttributesCsvAction(teamId: string, _prev: ImportAtt
 }
 
 export async function exportAttributesCsvAction(teamId: string): Promise<ActionState & { filename?: string; csv?: string }> {
-  const user = await requireUser();
+  const user = await requireUser({ access: "read" });
   return guard(async () => ({
     status: "success" as const,
     ...(await exportAttributesCsv(getDb(), sessionActor(user), teamId)),

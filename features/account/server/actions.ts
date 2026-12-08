@@ -10,7 +10,8 @@ import { logger } from "@/lib/logger";
 import { deleteAccount } from "./service";
 
 export async function deleteAccountAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const user = await requireUser();
+  // Account security: never by an administrator signed in as the member (ADM-016).
+  const user = await requireUser({ access: "account" });
   const confirmation = String(formData.get("confirm") ?? "").trim().toLowerCase();
   if (confirmation !== user.email.toLowerCase()) {
     return { status: "error", message: "Type your email address exactly to confirm.", fieldErrors: { confirm: "Doesn't match" } };

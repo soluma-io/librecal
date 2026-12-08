@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Database, Tx } from "@/db/client";
 import { membership, team, teamInvitation } from "@/db/schema";
 import { type ApiResult, bad, good, invalid } from "@/features/api/server/event-types";
+import { teamAuditSource } from "@/features/audit/server/source";
 import { inviteSchema, teamFormSchema } from "@/features/teams/schemas";
 import { requireTeam, TeamError } from "@/features/teams/server/access";
 import { invitationEmail } from "@/features/teams/server/invitation-email";
@@ -142,7 +143,7 @@ export async function createApiTeam(
   if (!isAdmin(actor)) return bad("forbidden", "Only administrators can create teams.");
   const parsed = teamFormSchema.safeParse(body);
   if (!parsed.success) return invalid(parsed.error);
-  return guarded(async () => good(teamView(await getTeam(db, actor, await createTeam(db, actor.id, parsed.data)))));
+  return guarded(async () => good(teamView(await getTeam(db, actor, await createTeam(db, actor.id, parsed.data, teamAuditSource(actor))))));
 }
 
 /**

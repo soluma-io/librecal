@@ -11,6 +11,7 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { delegationCredential } from "./admin";
 import { user } from "./auth";
 import { booking, eventType } from "./scheduling";
 
@@ -39,6 +40,8 @@ export const credential = pgTable(
     /** Human label: account email, CalDAV username@host, or feed host. */
     label: text("label").notNull(),
     encryptedPayload: text("encrypted_payload").notNull(),
+    /** Set for a calendar reached through domain-wide delegation; the payload then holds no tokens. */
+    delegationCredentialId: text("delegation_credential_id").references(() => delegationCredential.id, { onDelete: "cascade" }),
     /** Set when the provider rejects the credential (INT-012). */
     invalidAt: timestamp("invalid_at", { withTimezone: true }),
     lastError: text("last_error"),

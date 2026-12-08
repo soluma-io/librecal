@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requestAuditSource } from "@/features/audit/server/request";
 import { teamFormSchema } from "@/features/teams/schemas";
 import { TeamError } from "@/features/teams/server/access";
 import { createTeam } from "@/features/teams/server/service";
@@ -32,7 +33,7 @@ export async function createTeamAction(_prev: ActionState, formData: FormData): 
   if (!parsed.ok) return parsed.state;
   let id: string;
   try {
-    id = await createTeam(getDb(), admin.id, { ...parsed.data, logoUrl: null, brandColor: null });
+    id = await createTeam(getDb(), admin.id, { ...parsed.data, logoUrl: null, brandColor: null }, await requestAuditSource(admin));
   } catch (error) {
     const refusal = error instanceof TeamError ? REFUSALS[error.code] : undefined;
     if (refusal) return refusal;

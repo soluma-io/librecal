@@ -124,6 +124,8 @@ sequenceDiagram
   decryption tries the current key, then the previous one. `node cli.js rotate-keys` re-encrypts
   every stored secret under the current key; after that the previous key can be removed.
 - AAD (additional authenticated data) = `credential.id`, so ciphertext cannot be swapped between rows.
+  Delegation keys (`delegation_credential.encrypted_payload`) are sealed the same way with their
+  own row id, and `rotate-keys` re-encrypts them too.
 - Decrypted payloads never leave the server, are never logged, and are validated with the
   provider's `credentialSchema`. Details in [security.md](./security.md#secrets-and-credential-encryption).
 
@@ -204,6 +206,69 @@ sequenceDiagram
 - Not verified against a live provider here: the integration tests drive a fake OIDC provider
   (rotating refresh tokens, reuse detection) and an in-memory CalDAV server that only accepts
   the provider's current access tokens (`tests/integration/oidc-caldav.int.test.ts`).
+
+### Delegation credentials (INT-020)
+
+Decision and trade-offs: [ADR-0021](../adr/0021-delegation-credentials.md). An admin adds one
+delegation per provider and email domain (Settings > Integrations > Calendars); everyone whose
+address is in the domain and proven gets a calendar connection made for them. Proven
+(`addressProven` in `features/delegation/server/provision.ts`): the account is verified and not
+disabled, and it has no sign-in account row (Meetpad's email links only), a password, Google, or a
+SAML provider covering the domain. Microsoft and OIDC alone are not enough: their tenant or
+organisation sets the address. An account that stops qualifying loses its delegated connections on
+the next provisioning.
+
+- **Table** `delegation_credential`: `provider` (`google`|`microsoft`), lower-case `domain`
+  (unique per provider), `client_label` (service account email or app client ID, the only part ever
+  shown), `encrypted_payload` (AAD = the row id), `enabled`, `last_checked_at`, `last_error`.
+  A person's connection is a `credential` row with `delegation_credential_id` set (ON DELETE
+  CASCADE), label = their address, payload `{"delegated":true}`: no token is stored.
+- **Token sources** (`lib/integrations/delegation.ts`):
+  - Google: the service account key (client email, private key, key id; parsed from the JSON key
+    file, `type` must be `service_account`). `googleDelegatedToken` signs an RS256 JWT (`iss` =
+    client email, `sub` = the person, `scope` = `GOOGLE_CALENDAR_SCOPES`, `aud` = the token URL,
+    one hour) and posts it with `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer` to
+    `https://oauth2.googleapis.com/token` (fixed; the file's `token_uri` is ignored).
+  - Microsoft: tenant ID, client ID, client secret. `microsoftAppToken` uses the client
+    credentials grant for `https://graph.microsoft.com/.default` at
+    `login.microsoftonline.com/{tenant}/oauth2/v2.0/token`. The credential handed to the adapter
+    carries `mailbox` (never stored), and the adapter calls `/users/{mailbox}/…` instead of `/me/…`.
+  - `DelegatedTokenCache` (in memory, per process, at most 5 000 entries) keeps each token until 60
+    seconds before it expires, keyed by delegation id, a hash of the sealed key and (Google) the
+    person; concurrent callers share one request; failures are not cached.
+- **One switch point**: `withCredential` (`features/calendars/server/credentials.ts`) sees
+  `delegation_credential_id`, opens the delegation's key, refuses with an `auth` error when the
+  delegation is off or gone, and gets the token from the cache instead of refreshing an OAuth
+  payload. Every caller (busy times, sync, event writes, listing calendars) is unchanged.
+- **Errors**: `DelegationAuthError` (kind `auth`) has a `target`. `person` (Google `invalid_grant`
+  for an unknown user, Graph 404 for a missing mailbox) marks only that person's credential invalid.
+  `delegation` (key rejected, `unauthorized_client`, wrong secret, Graph 401/403 on the calendar
+  list) also writes `delegation_credential.last_error`. Delegated credentials never email the
+  person. 5xx and 429 map to `transient` and `rate_limited` as elsewhere.
+- **Provisioning** (`features/delegation/server/provision.ts`, queue `delegation.provision`): a
+  `{delegationId}` job fans out one `{userId}` job per person in the domain
+  (`lower(split_part(email,'@',2))`); a `{userId}` job runs `provisionPerson`: drop stale delegated
+  rows (other address, other or deleted delegation), skip a delegation whose account the person
+  connected themselves (same provider and address, any case), create or reuse the row, list
+  calendars (`reconcileCalendars`), turn conflict checking on, set the primary writable calendar as
+  destination only if there is none. Idempotent; transient errors rethrow for pg-boss retries.
+  Triggers: add, turn on, new key, a passing **Check**, and Better Auth's user `create`/`update`
+  hooks (`onUserChanged`, enqueued after the response when `needsProvisioning` says so).
+- **Turn off / remove**: off marks every connection invalid with "Your organization turned this
+  calendar connection off." and keeps calendars and choices; on clears it and provisions again.
+  Remove deletes the row; the cascade removes credentials and calendars, then each person's
+  destination is re-picked (`ensureDestination`).
+- **Own OAuth wins**: connecting the same account with OAuth turns a delegated row into the
+  person's own (`delegation_credential_id = NULL`), keeping its calendars. Delegated rows can't be
+  disconnected by the person (`ConnectionError("DELEGATED")`).
+- **Service** (`features/delegation/server/service.ts`): list, add (zod, key sealed, audit
+  `delegation.added`), update (new key and/or enabled, audit `delegation.updated`), remove (audit
+  `delegation.removed` with the people count), check (mint a fresh token for one address in the
+  domain and list calendars; stores `last_checked_at` and `last_error`). Each takes an actor and
+  throws `FORBIDDEN` unless it is an instance admin. Audit data never holds the key.
+- Not verified against live providers here: the tests drive a fake Google token endpoint that
+  checks the JWT signature with the service account's public key and a fake Microsoft tenant
+  (`tests/integration/delegation.int.test.ts`, `lib/integrations/delegation.test.ts`).
 
 ### ICS feed, read-only (M2)
 

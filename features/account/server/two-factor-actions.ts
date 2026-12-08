@@ -10,6 +10,7 @@ import type { ActionState } from "@/lib/actions";
 import { fieldErrors } from "@/lib/actions";
 import { getAuth } from "@/lib/auth/server";
 import { requireAdminAction, requireSignedIn } from "@/lib/auth/session";
+import { requestAuditSource } from "@/features/audit/server/request";
 import { logger } from "@/lib/logger";
 import { isAPIError } from "better-auth/api";
 import { confirmTwoFactor, disableTwoFactor, hasPassword, regenerateBackupCodes, resetTwoFactor, startTwoFactorSetup } from "./two-factor";
@@ -50,10 +51,11 @@ async function passwordFrom(userId: string, formData: FormData): Promise<{ ok: t
 }
 
 // These use requireSignedIn, not requireUser: a member the instance holds back until they set up
-// two-factor must be able to do exactly this.
+// two-factor must be able to do exactly this. An administrator signed in as the member (ADM-016)
+// never may ("account" access).
 
 export async function startTwoFactorSetupAction(_prev: TwoFactorSetupState, formData: FormData): Promise<TwoFactorSetupState> {
-  const me = await requireSignedIn();
+  const me = await requireSignedIn({ access: "account" });
   const password = await passwordFrom(me.id, formData);
   if (!password.ok) return password.state;
   try {
@@ -65,7 +67,7 @@ export async function startTwoFactorSetupAction(_prev: TwoFactorSetupState, form
 }
 
 export async function confirmTwoFactorAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const me = await requireSignedIn();
+  const me = await requireSignedIn({ access: "account" });
   const parsed = codeSchema.safeParse({ code: formData.get("code") ?? "" });
   if (!parsed.success) return { status: "error", fieldErrors: fieldErrors(parsed.error) };
   try {
@@ -78,7 +80,7 @@ export async function confirmTwoFactorAction(_prev: ActionState, formData: FormD
 }
 
 export async function disableTwoFactorAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const me = await requireSignedIn();
+  const me = await requireSignedIn({ access: "account" });
   const password = await passwordFrom(me.id, formData);
   if (!password.ok) return password.state;
   try {
@@ -92,7 +94,7 @@ export async function disableTwoFactorAction(_prev: ActionState, formData: FormD
 }
 
 export async function regenerateBackupCodesAction(_prev: BackupCodesState, formData: FormData): Promise<BackupCodesState> {
-  const me = await requireSignedIn();
+  const me = await requireSignedIn({ access: "account" });
   const password = await passwordFrom(me.id, formData);
   if (!password.ok) return password.state;
   try {
@@ -118,7 +120,7 @@ export async function resetTwoFactorAction(_prev: ActionState, formData: FormDat
   const db = getDb();
   const [row] = await db.select({ id: user.id }).from(user).where(eq(user.id, target));
   if (!row) return { status: "error", message: "This account no longer exists." };
-  await resetTwoFactor(db, target);
+  await resetTwoFactor(db, target, await requestAuditSource(admin));
   logger.info("admin.user_updated", { action: "reset_two_factor", targetId: target, actorId: admin.id });
   revalidatePath("/settings", "layout");
   return { status: "success", message: "Two-factor sign-in reset. They are signed out everywhere." };

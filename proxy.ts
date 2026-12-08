@@ -1,6 +1,7 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
 import { REQUEST_PATH_HEADER } from "@/features/account/two-factor-policy";
+import { REQUEST_METHOD_HEADER } from "@/lib/auth/impersonation-policy";
 import { isProtectedPath } from "@/lib/auth/protected-paths";
 import { LANG_HEADER, LANG_PARAM } from "@/lib/i18n/config";
 import { matchLocale } from "@/lib/i18n/resolve";
@@ -48,10 +49,12 @@ export function proxy(request: NextRequest) {
   const requestId = incoming && /^[A-Za-z0-9._-]{8,128}$/.test(incoming) ? incoming : crypto.randomUUID();
   requestHeaders.set("x-request-id", requestId);
   // Lets the root layout drop page chrome (the source footer) inside the compact embed view.
-  requestHeaders.set("x-opencal-embed", searchParams.get("embed") === "1" ? "1" : "0");
+  requestHeaders.set("x-meetpad-embed", searchParams.get("embed") === "1" ? "1" : "0");
   requestHeaders.set("Content-Security-Policy", csp);
   // The page being opened, so the two-factor requirement can send the member back to it after setup.
   requestHeaders.set(REQUEST_PATH_HEADER, `${pathname}${search}`);
+  // Whether a form body is a posted Server Action or an action's redirect being rendered (ADM-016).
+  requestHeaders.set(REQUEST_METHOD_HEADER, request.method);
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);

@@ -8,15 +8,24 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 export type SignedAction = { subject: string; action: string; expiresAt: number };
 
-const key = (secret: string) => createHmac("sha256", secret).update("opencalendar:signed-link:v1").digest();
+const LABEL = "meetpad:signed-link:v1";
+/** The label links sent before the rename were signed with; they are still accepted until they expire. */
+const LEGACY_LABEL = "opencalendar:signed-link:v1";
+
+const key = (secret: string, label: string) => createHmac("sha256", secret).update(label).digest();
+
+const sign = (secret: string, input: SignedAction, label: string) =>
+  createHmac("sha256", key(secret, label)).update(`${input.subject}|${input.action}|${input.expiresAt}`).digest("base64url");
 
 export function signAction(secret: string, input: SignedAction): string {
-  return createHmac("sha256", key(secret)).update(`${input.subject}|${input.action}|${input.expiresAt}`).digest("base64url");
+  return sign(secret, input, LABEL);
 }
 
 export function verifyAction(secret: string, input: SignedAction, signature: string | null | undefined, now: number): boolean {
   if (!signature || signature.length > 100 || !Number.isSafeInteger(input.expiresAt) || input.expiresAt < now) return false;
-  const expected = Buffer.from(signAction(secret, input));
   const given = Buffer.from(signature);
-  return expected.length === given.length && timingSafeEqual(expected, given);
+  return [LABEL, LEGACY_LABEL].some((label) => {
+    const expected = Buffer.from(sign(secret, input, label));
+    return expected.length === given.length && timingSafeEqual(expected, given);
+  });
 }

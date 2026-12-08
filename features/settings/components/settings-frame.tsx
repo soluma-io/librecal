@@ -1,6 +1,6 @@
 "use client";
 
-import { AppWindow, Building2, CircleHelp, CreditCard, KeyRound, Palette, ShieldCheck, SlidersHorizontal, User, Users, type LucideIcon } from "lucide-react";
+import { AppWindow, Building2, CircleHelp, CreditCard, KeyRound, Palette, ScrollText, ShieldCheck, SlidersHorizontal, User, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -21,6 +21,7 @@ const ICONS: Record<SettingsSectionId, LucideIcon> = {
   access: KeyRound,
   branding: Palette,
   payments: CreditCard,
+  "audit-log": ScrollText,
 };
 
 const IsAdmin = createContext(false);
@@ -79,7 +80,7 @@ function SettingsNav({ current }: { current: SettingsSectionId | null }) {
  * section nav, then the page's own column (760 at most). Configuration pages keep their look; this is
  * only the frame around them.
  */
-export function SettingsFrame({ crumbs = [], title, actions, tabs, footer, sectionHref: sectionLink, children }: {
+export function SettingsFrame({ crumbs = [], title, actions, tabs, footer, sectionHref: sectionLink, wide = false, children }: {
   /** Levels between the section and this page (a user's page: the user). */
   crumbs?: Crumb[];
   title?: string;
@@ -90,6 +91,8 @@ export function SettingsFrame({ crumbs = [], title, actions, tabs, footer, secti
   footer?: ReactNode;
   /** Where the section's crumb leads on a sub-page, when not to the section itself (an app: its tab). */
   sectionHref?: string;
+  /** A wide table (the audit log): the column takes the page's full width instead of 760. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations("settings.nav");
@@ -105,7 +108,7 @@ export function SettingsFrame({ crumbs = [], title, actions, tabs, footer, secti
         <SettingsNav current={current} />
         <div className="flex min-w-0 flex-1 flex-col">
           {tabs && <div className="max-wide:[&>[data-shell=view-row]]:static">{tabs}</div>}
-          <div className={cn("flex w-full max-w-[760px] min-w-0 flex-1 flex-col gap-8 px-4 pt-6 medium:px-8 wide:px-0", footer ? "pb-0" : "pb-20")}>
+          <div className={cn("flex w-full min-w-0 flex-1 flex-col gap-8", !wide && "max-w-[760px]", "px-4 pt-6 medium:px-8 wide:px-0", footer ? "pb-0" : "pb-20")}>
             {children}
             {footer && <div className="contents wide:[&>[data-shell=save-footer]]:mx-0 wide:[&>[data-shell=save-footer]]:px-0">{footer}</div>}
           </div>

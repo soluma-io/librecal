@@ -114,6 +114,22 @@ On the same page, **New backup codes** replaces the old ones, and **Turn off two
 
 When the instance requires two-factor, signing in takes you to the setup first; the rest of the app opens once it is on.
 
+### Let an administrator sign in as you
+
+When you need help, an administrator can see Meetpad as you do, but only if you allow it. Open
+**Settings**, then the **Security** tab, and pick **Let admins sign in as you to help**:
+
+- **Off** (the default): nobody can.
+- **View only**: an administrator can look around your account but can't change anything.
+- **View and make changes**: they may also save changes for you, each one recorded.
+
+Even with changes allowed, an administrator signed in as you can never change your password,
+two-factor sign-in, email, sessions or this setting, and can't delete your account. Each time lasts
+an hour at most. Lowering the setting ends any running one at once.
+
+Below the setting, **Recent admin sign-ins** lists who signed in as you, when, how (view only or
+changes allowed) and the reason they gave.
+
 ### Delete your account
 
 1. Open **Settings** (**Profile**); **Danger zone** is at the foot of the page.

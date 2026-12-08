@@ -9,7 +9,7 @@ const base = {
   AUTH_SECRET: "a".repeat(32),
   ENCRYPTION_KEY: KEY,
   SMTP_HOST: "localhost",
-  SMTP_FROM: "OpenCalendar <no-reply@localhost>",
+  SMTP_FROM: "Meetpad <no-reply@localhost>",
 };
 
 describe("getEnv", () => {

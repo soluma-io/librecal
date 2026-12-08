@@ -14,7 +14,7 @@ import { DEFAULT_MIGRATIONS_FOLDER, runMigrations } from "@/db/migrate";
 const PREVIOUS_RELEASE_LAST_MIGRATION = "0009_review_fixes";
 
 function migrationsUpTo(tag: string): string {
-  const dir = mkdtempSync(path.join(tmpdir(), "opencal-migrations-"));
+  const dir = mkdtempSync(path.join(tmpdir(), "meetpad-migrations-"));
   cpSync(DEFAULT_MIGRATIONS_FOLDER, dir, { recursive: true });
   const journalPath = path.join(dir, "meta", "_journal.json");
   const journal = JSON.parse(readFileSync(journalPath, "utf8")) as { entries: { idx: number; tag: string }[] };

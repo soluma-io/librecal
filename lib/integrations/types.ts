@@ -97,6 +97,12 @@ export type OAuthCredential = {
   /** Epoch ms. */
   expiresAt: number;
   scope?: string;
+  /**
+   * Delegated access (INT-020): the person whose calendars an app-only token reads, so Microsoft
+   * Graph is called on `/users/{mailbox}` instead of `/me`. Never stored; Google's delegated token
+   * already acts as the person.
+   */
+  mailbox?: string;
 };
 
 /** Where and how a refresh token is exchanged. */

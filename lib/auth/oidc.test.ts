@@ -53,6 +53,11 @@ describe("refusedWhenOidcOnly", () => {
     expect(refusedWhenOidcOnly({ path: "/callback/:id", params: { id: OIDC_PROVIDER_ID } })).toBe(false);
   });
 
+  it("refuses SAML sign-in: the operator chose one identity provider (ADR-0020)", () => {
+    expect(refusedWhenOidcOnly({ path: "/sign-in/sso" })).toBe(true);
+    expect(refusedWhenOidcOnly({ path: "/sso/saml2/sp/acs/:providerId", params: { providerId: "saml-1" } })).toBe(true);
+  });
+
   it("leaves sessions, sign-out, email verification and profile updates alone", () => {
     for (const path of ["/get-session", "/sign-out", "/verify-email", "/send-verification-email", "/update-user", "/list-accounts", "/reset-password/:token"]) {
       expect(refusedWhenOidcOnly({ path })).toBe(false);

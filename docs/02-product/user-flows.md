@@ -220,7 +220,7 @@ sequenceDiagram
     participant S as Meetpad server
     participant WH as Developer backend
 
-    Dev->>L: <script> + OpenCalendar("inline", {el, calLink, config})
+    Dev->>L: <script> + Meetpad.inline({elementOrSelector, calLink, config})
     L->>IF: Create iframe ?embed=1&theme&prefill (EMB-004)
     Note over S: frame-ancestors allow-list enforced (EMB-005)
     IF->>S: Load booking page

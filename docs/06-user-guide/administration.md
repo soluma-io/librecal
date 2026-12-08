@@ -1,18 +1,21 @@
 # Administration
 
 A Meetpad server is one organization. Its administrators set it up and run it: the teams and who
-manages them, the accounts, how the app looks, and what it sends to other services. Only
-administrators see:
+manages them, the accounts, how the app looks, what it sends to other services, how people sign in,
+and the record of what happened. Only administrators see:
 
 - **Teams** in the sidebar: every team, who is in it and who manages it.
 - The **Organization** group in **Settings**:
-  - **Integrations**: the webhooks that send bookings to other services, and the apps that use the API.
+  - **Integrations**: the webhooks that send bookings to other services, the apps that use the API,
+    and the calendars your organization connects for everyone in a domain.
   - **General**: the server's default language, and the time zone, week start and clock new accounts start with.
-  - **Users**: every account, a page for each one, and invitations.
-  - **Access**: who can sign up, which sign-in buttons show, and whether two-factor sign-in is required.
+  - **Users**: every account, a page for each one, invitations, and signing in as a member to help.
+  - **Access**: who can sign up, which sign-in buttons show, whether two-factor sign-in is required,
+    single sign-on through SAML identity providers, and the blocklist.
   - **Branding**: the app's name, logo, colors, emails and the landing page.
   - **Payments**: the server's Stripe account, which takes payments for paid event types (see
     [Payments](#payments)).
+  - **Audit log**: sign-ins and administrative changes, with who, when and from where.
 
 **Last updated:** 2026-12-07
 
@@ -49,6 +52,8 @@ Addresses from older versions still work, with their query strings:
 | `/admin/teams` | **Teams** (`/teams`) |
 | `/admin/branding`, `/admin/theme`, `/admin/emails` | **Settings > Branding** (and its tab) |
 | `/admin/integrations/...` | **Settings > Integrations** (`/settings/integrations/...`) |
+| `/admin/security` | **Settings > Audit log** (`/settings/audit-log`) |
+| `/admin/security?tab=blocklist`, `?tab=sso` | **Settings > Access** |
 | `/settings?tab=region`, `?tab=appearance` | **Settings > Preferences** |
 | `/settings?tab=security` | **Settings > Security** |
 | `/settings?tab=integrations`, `/settings/webhooks`, `/settings/apps`, `/settings/connect/...` | **Settings > Integrations** |
@@ -112,11 +117,37 @@ change them in their own Settings. Below them:
 | **Enable account** | Undoes **Disable account**. |
 | **Delete account** | Cancels the account's upcoming bookings (invitees are notified) and deletes the account with its schedules, event types and bookings permanently. Type the account's email to confirm. |
 
+**Sign in as <name>** (in the page's **⋮** menu) appears only for a member who allows it in their
+settings, who isn't an administrator, isn't disabled and isn't you; see [Signing in as a
+member](#signing-in-as-a-member).
+
 Two rules keep the instance manageable:
 
 - You can't remove your own access (demote, disable or delete yourself). Ask another administrator.
 - The last active administrator can't be demoted, disabled or deleted. Make someone else an
   administrator first.
+
+### Signing in as a member
+
+To help someone, you can see Meetpad as they do, if they allowed it under **Settings > Security**
+(**Let admins sign in as you to help**: Off, View only, or View and make changes).
+
+1. Open the member's page (**Settings > Users**), open **⋮** in the top bar and choose **Sign in as <name>**.
+2. Choose **View only** (the default) or, when the member allows it, **Allow changes**.
+3. Give a reason. It is kept in the audit log and the member sees it.
+
+You land on their **Home**. A banner at the top says whose account you are in, whether changes are
+allowed and when it ends. **Stop** takes you back to your own account, on the member's page.
+
+- **View only** means nothing can be saved. A change you try is refused and the banner says why.
+- **Allow changes** lets you save for them; each change is recorded in the audit log with your name
+  behind theirs. Their password, two-factor sign-in, email, sessions, their consent and deleting
+  their account stay off limits either way.
+- It lasts an hour at most. After that you are signed out and sign in again as yourself.
+- It ends at once when the member lowers their consent, is disabled or becomes an administrator.
+- Signing out while signed in as a member signs you out of your own account too.
+- Starting, stopping and every change are in the audit log (`impersonation.started`,
+  `impersonation.stopped`, `impersonation.write`), and the member sees each time in their settings.
 
 ## General
 
@@ -145,6 +176,81 @@ Two rules keep the instance manageable:
 
 On an account's page, **Two-factor** shows whether it is on. **Reset two-factor** turns it off for someone who lost their authenticator app and backup codes, and signs them out everywhere; they set it up again at their next sign-in. You can't reset your own. If you are the only administrator and have lost your app and your codes, whoever runs the server resets it with `node cli.js reset-two-factor <email>` (see [Locked out of two-factor](../03-architecture/self-hosting.md#locked-out-of-two-factor)). Keep your backup codes somewhere safe, or make a second administrator.
 
+### Single sign-on
+
+People can sign in through your organization's SAML identity provider (Entra ID, Okta, ADFS,
+Keycloak and others). Open **Settings > Access**, section **Single sign-on**. The list shows
+each provider's **Name**, **Domains**, **Entity ID** and when it was **Created**.
+
+To add one:
+
+1. Click **Add provider** at the foot of the list. The sheet opens.
+2. Under **For the identity provider**, copy the **Entity ID (audience)** and the **ACS URL
+   (reply URL)** into a new SAML app at your identity provider. Have it send the email address as
+   an attribute named `email`, and sign its responses.
+3. Back in Meetpad, enter a **Name** and the **Email domains** the provider signs in, separated by
+   commas. Subdomains are included, and a domain can belong to one provider only.
+4. Under **Identity provider**, paste its **Metadata XML**, or choose to enter its **Entity ID**,
+   **Sign-in URL** and **Signing certificate**.
+5. Click **Save** in the sheet's footer. Meetpad checks the details and shows what's wrong at the
+   field.
+
+The sign-in page now shows **Sign in with SSO**. People enter their work email and continue at
+their identity provider. The first time, Meetpad makes their account, whatever **Who can create an
+account** says. Someone who already has an account with that address is refused until it is
+joined to the provider; see
+[Single sign-on (SAML)](../03-architecture/self-hosting.md#single-sign-on-saml) for how.
+
+Click a provider to change it, for example to paste a new certificate before the old one expires.
+To remove it, open **⋮** in the sheet's footer, choose **Remove provider** and confirm. Its people
+can no longer sign in through it; their accounts stay. When the server is set to sign in only
+through its OpenID Connect provider (`OIDC_ONLY`), SAML sign-in is off and the section says so.
+Every change is recorded in the audit log.
+
+### Blocklist
+
+The blocklist stops email addresses and whole domains from booking anyone on this server. Open
+**Settings > Access**, section **Blocklist** (`/settings/access`).
+
+The list shows each entry's **Address or domain**, **Kind**, **Reason**, **Added by** and **Added
+on**, newest first. **Search** finds an entry by its address, domain or reason.
+
+To add entries:
+
+1. Click **Add**. A panel opens beside the list.
+2. Under **Block**, pick **Domains** or **Email addresses**.
+3. Enter one or more values, one per line. You can paste a whole list; commas and spaces separate
+   values too. A domain may start with `@` or `*.`; both are dropped, so `@example.com`,
+   `*.example.com` and `example.com` are the same entry. Case is ignored.
+4. Optionally enter a **Reason**. Only administrators see it.
+5. Click **Save**. If a value is not a valid address or domain, or is already on the list, nothing
+   is added and the panel names those values.
+
+To remove an entry, click its bin icon and confirm. It can book again right away.
+
+How entries match:
+
+- A **domain** blocks every address at that domain and at its subdomains: `example.com` blocks
+  `ada@example.com` and `ada@mail.example.com`, but not `ada@notexample.com`. A domain needs at
+  least two parts; a whole top-level domain such as `com` can't be blocked.
+- An **email address** blocks exactly that address, ignoring case. Sub-addresses are not folded:
+  blocking `ada@example.com` does not block `ada+news@example.com`, and the other way round. To
+  block every address of a provider or company, block its domain.
+
+Where it applies: everywhere a person is put on a booking, by anyone. The public booking page and
+embeds (for the booker and every guest they list), bookings made through the API, a host booking a
+meeting for someone (any time included), guests added to an existing booking from the dashboard or
+the API, and reschedules: the booker's address is checked again, so a blocked booker can't move a
+booking either (guests carried over from the old booking are not checked again). Bookings that exist when you add an entry stay as they
+are; cancel them from **Bookings** if needed.
+
+What the person sees: "This email address can't be used to book here." (or, for a guest, "A guest's
+email address can't be used to book here."). The message does not mention the blocklist, and no
+code or confirmation email is sent to a blocked address.
+
+Every addition and removal is recorded in the audit log with who made it. Each refused booking is
+recorded as **Booking blocked**, with the address and the entry that matched, at most once an hour
+per entry and address, so repeated attempts can't flood the log.
 ## Branding
 
 **Branding** has four tabs: **Identity**, **Theme**, **Emails** and **Pages**.
@@ -222,9 +328,10 @@ On an account's page, **Two-factor** shows whether it is on. **Reset two-factor*
 
 ## Integrations
 
-**Settings > Integrations** has two tabs for administrators: **Webhooks** and **Apps**. Only
-administrators set them up; each member sees under **Settings > Integrations** which apps may act for them and which webhooks
-receive their bookings.
+**Settings > Integrations** has three tabs for administrators: **Webhooks**, **Apps** and
+**Calendars**. Only administrators set them up; each member sees under **Settings > Integrations**
+which apps may act for them and which webhooks receive their bookings, and under **Calendars** the
+calendar your organization connected for them.
 
 ### Webhooks
 
@@ -286,6 +393,93 @@ The list shows each app's **Name**, **Scopes** and **Last used**. Click one to o
 - **Revoke** stops the app for good.
 
 Disabling an account stops every app from acting for it.
+
+### Calendars
+
+With a delegation, Meetpad connects the work calendar of everyone whose email address is in a
+domain, without each person connecting it. Their calendar is checked for conflicts, and new bookings
+go to it when they have chosen no other calendar. It works with Google Workspace (domain-wide
+delegation) and Microsoft 365 (an app with application permissions). Each domain can have one
+delegation per provider.
+
+Because a delegation reaches whichever mailbox an address names, Meetpad connects only active
+accounts whose address it has proven: confirmed through Meetpad's own email link (a password
+sign-up or an email sign-in link), signed in with Google, or signed in through this domain's
+single sign-on provider. An account that only signed in with Microsoft or the OpenID Connect
+provider is connected once the person also sets a password or uses an email link. Disabling an
+account removes its delegated connection.
+
+The **Calendars** tab lists each delegation's **Domain**, **Provider**, **Client** (the service
+account or app it uses), **Status** (**On**, **Off** or **Error**), **People** (how many are
+connected through it, and how many of those fail) and **Last check**. An error is also written out
+under the list.
+
+**Set up Google Workspace**
+
+1. In Google Cloud, create a service account and a JSON key for it.
+2. In the Google Admin console, open **Security > Access and data control > API controls >
+   Domain-wide delegation**, add the service account's client ID and these scopes:
+   `https://www.googleapis.com/auth/calendar.readonly,https://www.googleapis.com/auth/calendar.events`
+3. In Meetpad, click **Add delegation**, keep **Google Workspace**, enter the **Domain** (for
+   example `example.com`), choose the key file or paste its text, and click **Add delegation**.
+
+**Set up Microsoft 365**
+
+1. In Microsoft Entra, register an application and create a client secret for it.
+2. Under **API permissions**, add the Microsoft Graph *application* permission
+   `Calendars.ReadWrite`, then **Grant admin consent**. To limit the app to some mailboxes, use an
+   application access policy in Exchange Online.
+3. In Meetpad, click **Add delegation**, choose **Microsoft 365**, enter the **Domain**, the
+   **Directory (tenant) ID**, the **Application (client) ID** and the **Client secret**, and click
+   **Add delegation**.
+
+The key or secret is stored encrypted and is never shown again. Meetpad then connects everyone in
+the domain in the background, and later everyone who signs up or changes to an address in it.
+Someone who already connected the same account themselves keeps their own connection.
+
+Click a delegation to open it:
+
+- **Check access**: enter one address in the domain. Meetpad asks the provider for access to that
+  person's calendars and says how many it found, or what went wrong. Nothing is changed. A passing
+  check also retries everyone whose connection had failed.
+- **On**: turn it off to stop using it. The connections stay, with everyone's calendar choices,
+  but are not used until you turn it on again. Click **Save**.
+- **Replace key**: enter a new key or secret and click **Save**; leave it empty to keep the old one.
+- **Remove** (in the ⋮ menu): deletes the delegation and its key, and disconnects the calendars it
+  connected. People's own connections stay.
+
+Each change is recorded in the audit log. A delegation can read and write the calendars of everyone
+in the domain at Google or Microsoft, not only of people on this server: keep its key safe.
+
+## Audit log
+
+The audit log lists who signed in and who changed something that matters, newest first, with the
+time in your time zone, the action, the person who did it, what it was done to and the address it
+came from. Point at an address to see the browser it came from. It records:
+
+- every sign-in, with how (password, email link, Google, Microsoft, single sign-on, or a two-factor
+  code that completed it); refused password sign-ins, with the email that was typed; sign-outs;
+- two-factor turned on or off, and resets by an administrator or the operator's command;
+- role changes, accounts disabled, enabled or deleted, and invitations;
+- teams created, changed or deleted, members added or removed, managers marked;
+- apps installed, their secret rotated or revoked; webhooks created, changed or deleted;
+- which settings changed under Branding and Users (the names of the settings, not their values);
+- bookings moved to another host, and out-of-office entries a manager set for someone.
+
+It never holds passwords, codes, secrets or tokens. Reading pages and listing bookings are not
+recorded, nor are people's changes to their own schedules and event types.
+
+Filter the list with **Action** (one action, or a whole group such as "All sign-in events"),
+**Person**, **From** and **To** (dates in your time zone), and the search field (names and email
+addresses of the person or the target). **Clear filters** shows everything again. Fifty events show
+at a time: **Older events** goes further back, **Newest events** returns to the top.
+**Download CSV** saves the filtered list (up to 10,000 events) with every field, times in UTC.
+
+Nobody can change or delete an event, administrators included: the database refuses it. Events stay
+after the person in them is deleted, with the name and email they had. Meetpad never deletes old
+events by itself; whoever runs the server can prune them deliberately (see
+[ADR-0017](../adr/0017-audit-log.md)). The log holds names, email addresses and IP addresses of
+everyone who signs in, so mention it in your privacy notice.
 
 ## Payments
 

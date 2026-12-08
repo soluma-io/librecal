@@ -12,4 +12,5 @@ export * from "./out-of-office";
 export * from "./reassignment";
 export * from "./attributes";
 export * from "./health";
+export * from "./admin";
 export * from "./payments";

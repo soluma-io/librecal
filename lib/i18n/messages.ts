@@ -24,6 +24,10 @@ import enApps from "../../messages/en/apps.json";
 import enTeamMembers from "../../messages/en/team-members.json";
 import enTeamSchedules from "../../messages/en/team-schedules.json";
 import enAttributes from "../../messages/en/attributes.json";
+import enBlocklist from "../../messages/en/blocklist.json";
+import enImpersonation from "../../messages/en/impersonation.json";
+import enSso from "../../messages/en/sso.json";
+import enAudit from "../../messages/en/audit.json";
 import enPayments from "../../messages/en/payments.json";
 
 import deAdmin from "../../messages/de/admin.json";
@@ -50,6 +54,10 @@ import deApps from "../../messages/de/apps.json";
 import deTeamMembers from "../../messages/de/team-members.json";
 import deTeamSchedules from "../../messages/de/team-schedules.json";
 import deAttributes from "../../messages/de/attributes.json";
+import deBlocklist from "../../messages/de/blocklist.json";
+import deImpersonation from "../../messages/de/impersonation.json";
+import deSso from "../../messages/de/sso.json";
+import deAudit from "../../messages/de/audit.json";
 import dePayments from "../../messages/de/payments.json";
 
 const EN = {
@@ -77,6 +85,10 @@ const EN = {
   teamMembers: enTeamMembers,
   teamSchedules: enTeamSchedules,
   attributes: enAttributes,
+  blocklist: enBlocklist,
+  impersonation: enImpersonation,
+  sso: enSso,
+  audit: enAudit,
   payments: enPayments,
 };
 
@@ -105,6 +117,10 @@ const DE: Record<Namespace, unknown> = {
   teamMembers: deTeamMembers,
   teamSchedules: deTeamSchedules,
   attributes: deAttributes,
+  blocklist: deBlocklist,
+  impersonation: deImpersonation,
+  sso: deSso,
+  audit: deAudit,
   payments: dePayments,
 };
 

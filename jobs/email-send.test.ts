@@ -54,12 +54,12 @@ describe("createEmailSendHandler", () => {
   it("opens, renders and sends each job with the configured sender", async () => {
     const sent: OutgoingEmail[] = [];
     const mailer: Mailer = { send: async (m) => void sent.push(m) };
-    const handler = createEmailSendHandler({ mailer, from: "OpenCalendar <no-reply@x.test>", cipher });
+    const handler = createEmailSendHandler({ mailer, from: "Meetpad <no-reply@x.test>", cipher });
 
     await handler([job(magic("https://x.test/m"))]);
 
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ to: "a@b.test", from: "OpenCalendar <no-reply@x.test>" });
+    expect(sent[0]).toMatchObject({ to: "a@b.test", from: "Meetpad <no-reply@x.test>" });
     expect(sent[0].html).toContain("https://x.test/m");
   });
 

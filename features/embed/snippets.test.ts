@@ -90,7 +90,7 @@ describe("inline snippet", () => {
   it("is the auto-init div plus the async loader, with the container size", () => {
     expect(snippet({})).toBe(
       [
-        '<div data-opencalendar-inline="ada/intro" style="width:100%;height:640px;overflow:auto"></div>',
+        '<div data-meetpad-inline="ada/intro" style="width:100%;height:640px;overflow:auto"></div>',
         '<script src="https://cal.example.com/embed.js" async></script>',
       ].join("\n"),
     );
@@ -98,10 +98,10 @@ describe("inline snippet", () => {
 
   it("puts escaped config JSON in a single-quoted attribute", () => {
     const out = snippet({ options: { theme: "dark", name: "O'Neil & <Co>", width: "80%", height: 900 } });
-    expect(out).toContain(`data-opencalendar-config='{"theme":"dark","name":"O&#39;Neil &amp; <Co>"}'`);
+    expect(out).toContain(`data-meetpad-config='{"theme":"dark","name":"O&#39;Neil &amp; <Co>"}'`);
     expect(out).toContain('style="width:80%;height:900px;overflow:auto"');
     // Browsers decode the attribute back to the original JSON.
-    const raw = /data-opencalendar-config='([^']*)'/.exec(out)![1];
+    const raw = /data-meetpad-config='([^']*)'/.exec(out)![1];
     expect(JSON.parse(raw.replace(/&#39;/g, "'").replace(/&amp;/g, "&"))).toEqual({
       theme: "dark",
       name: "O'Neil & <Co>",
@@ -113,7 +113,7 @@ describe("popup snippet", () => {
   it("is a button with the link and escaped text", () => {
     expect(snippet({ mode: "popup", options: { buttonText: "Book <now>", layout: "column" } })).toBe(
       [
-        `<button type="button" data-opencalendar-link="ada/intro" data-opencalendar-config='{"layout":"column"}'>Book &lt;now&gt;</button>`,
+        `<button type="button" data-meetpad-link="ada/intro" data-meetpad-config='{"layout":"column"}'>Book &lt;now&gt;</button>`,
         '<script src="https://cal.example.com/embed.js" async></script>',
       ].join("\n"),
     );
@@ -130,7 +130,7 @@ describe("floating button snippet", () => {
       [
         '<script src="https://cal.example.com/embed.js"></script>',
         "<script>",
-        "  OpenCalendar.floatingButton({",
+        "  Meetpad.floatingButton({",
         '    "calLink": "ada/intro"',
         "  });",
         "</script>",
@@ -211,9 +211,9 @@ describe("forcing the language with ?lang=", () => {
 
   it("keeps lang=de in the inline and popup snippets and the floating button", () => {
     const inline = snippet({ target: german });
-    expect(inline).toContain('data-opencalendar-inline="ada/intro"');
-    expect(inline).toContain(`data-opencalendar-config='{"lang":"de"}'`);
-    expect(snippet({ target: german, mode: "popup" })).toContain(`data-opencalendar-config='{"lang":"de"}'`);
+    expect(inline).toContain('data-meetpad-inline="ada/intro"');
+    expect(inline).toContain(`data-meetpad-config='{"lang":"de"}'`);
+    expect(snippet({ target: german, mode: "popup" })).toContain(`data-meetpad-config='{"lang":"de"}'`);
     expect(snippet({ target: german, mode: "floating" })).toContain('"lang": "de"');
   });
 
@@ -242,7 +242,7 @@ describe("validation", () => {
   it("works for every target kind", () => {
     for (const calLink of ["ada", "ada+bob/intro", "team/acme", "team/acme/intro", "forms/f_1"]) {
       expect(snippet({ target: { kind: "profile", calLink, label: "x" } })).toContain(
-        `data-opencalendar-inline="${calLink}"`,
+        `data-meetpad-inline="${calLink}"`,
       );
     }
   });

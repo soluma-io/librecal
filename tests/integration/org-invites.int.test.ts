@@ -17,6 +17,8 @@ afterAll(close);
 // The actions read the session, the shared database handle, the environment and the job queue.
 const session = vi.hoisted(() => ({ userId: "bob" }));
 const sent = vi.hoisted(() => [] as { to: string; sealed: string }[]);
+// These suites are not about the audit log (see audit-*.int.test.ts): the actions' audit source is the bare actor.
+vi.mock("@/features/audit/server/request", () => ({ requestAuditSource: async (u: { id: string }) => ({ actor: { id: u.id } }) }));
 vi.mock("@/lib/auth/session", async () => {
   const { user: users } = await import("@/db/schema");
   const { eq: same } = await import("drizzle-orm");

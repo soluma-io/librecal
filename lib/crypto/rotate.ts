@@ -1,6 +1,6 @@
 import { eq, isNotNull } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { booking, credential, paymentSettings, privateLink, webhook } from "@/db/schema";
+import { booking, credential, delegationCredential, paymentSettings, privateLink, webhook } from "@/db/schema";
 import { type Cipher, DecryptionError } from "./encryption";
 
 /**
@@ -27,6 +27,12 @@ const TARGETS: readonly Target[] = [
     name: "credential",
     load: (db) => db.select({ id: credential.id, value: credential.encryptedPayload }).from(credential).where(isNotNull(credential.encryptedPayload)),
     save: (db, id, value) => db.update(credential).set({ encryptedPayload: value }).where(eq(credential.id, id)),
+  },
+  {
+    // INT-020: a delegation's service account key or app secret.
+    name: "delegation_credential",
+    load: (db) => db.select({ id: delegationCredential.id, value: delegationCredential.encryptedPayload }).from(delegationCredential),
+    save: (db, id, value) => db.update(delegationCredential).set({ encryptedPayload: value }).where(eq(delegationCredential.id, id)),
   },
   {
     name: "webhook",

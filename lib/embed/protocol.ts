@@ -2,6 +2,10 @@
  * Embed postMessage protocol, version 1 (EMB-003). Messages from the booking iframe to the
  * host page look like `{ source: "opencalendar", version: 1, type, data }`. The loader script
  * (public/embed.js) only accepts messages whose origin is this instance's origin.
+ *
+ * The source keeps its original "opencalendar" value: it is part of protocol v1, and host pages
+ * that listen to the frame's messages without the loader check it. Changing it is a protocol v2
+ * change (docs/03-architecture/embeds.md).
  */
 import type { BookingLayout } from "@/features/embed/target";
 import { parseLayout } from "./booking-link";

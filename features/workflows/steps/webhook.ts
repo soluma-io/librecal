@@ -1,7 +1,7 @@
 import type { WorkflowStepConfig } from "@/db/schema/automation";
 import { buildBookingPayload, formSubmittedPayloadSchema } from "@/features/webhooks/payload";
 import { openSecret } from "@/features/webhooks/server/scoped";
-import { DELIVERY_HEADER, EVENT_HEADER, SIGNATURE_HEADER, signatureHeader, WEBHOOK_USER_AGENT } from "@/features/webhooks/signature";
+import { setWebhookHeaders, signatureHeader } from "@/features/webhooks/signature";
 import { createSafeFetch } from "@/lib/integrations/safe-fetch";
 import { IntegrationError } from "@/lib/integrations/errors";
 import { logger } from "@/lib/logger";
@@ -37,10 +37,12 @@ export const runWebhookStep: StepRunner = async (step, subject, run, deps) => {
     createdAt: new Date(now()).toISOString(),
     payload: payloadFor(subject),
   });
-  const headers = new Headers({ "content-type": "application/json", "user-agent": WEBHOOK_USER_AGENT });
-  headers.set(EVENT_HEADER, run.workflow.trigger);
-  headers.set(DELIVERY_HEADER, run.jobId);
-  headers.set(SIGNATURE_HEADER, signatureHeader(openSecret(deps.cipher, step.id, config.sealedSecret), Math.floor(now() / 1000), body));
+  const headers = new Headers({ "content-type": "application/json" });
+  setWebhookHeaders(headers, {
+    event: run.workflow.trigger,
+    deliveryId: run.jobId,
+    signature: signatureHeader(openSecret(deps.cipher, step.id, config.sealedSecret), Math.floor(now() / 1000), body),
+  });
   const doFetch = deps.fetch ?? createSafeFetch({ allowPrivate: deps.allowPrivate ?? false });
   let response: Response;
   try {

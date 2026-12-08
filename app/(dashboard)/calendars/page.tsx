@@ -1,7 +1,7 @@
 import { Calendar } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { TopBarMenu } from "@/components/overflow-menu";
 import { Banner } from "@/components/banner";
 import { PageHeader } from "@/components/page-header";
@@ -21,6 +21,8 @@ import { requestFeedName } from "@/features/calendars/server/feed-name";
 import { calendarFromSignInOffer } from "@/features/calendars/server/sign-in";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
+import type { Locale } from "@/lib/i18n/config";
+import { translateServerText } from "@/lib/i18n/server-text";
 import { CALDAV_PRESETS } from "@/lib/integrations/caldav-presets";
 import { listProviders } from "@/lib/integrations/registry";
 
@@ -67,6 +69,7 @@ export default async function CalendarsPage({ searchParams }: PageProps<"/calend
   const presetParam = one(params.preset);
   const preset = presetParam && presetParam in CALDAV_PRESETS ? (presetParam as keyof typeof CALDAV_PRESETS) : "icloud";
   const broken = connections.filter((c) => c.invalid);
+  const locale = (await getLocale()) as Locale;
 
   return (
     <ConnectProvider>
@@ -94,7 +97,7 @@ export default async function CalendarsPage({ searchParams }: PageProps<"/calend
         />
         {broken.map((conn) => (
           <Banner key={conn.id} tone="attention" title={t("attentionTitle", { name: accountDisplay(feedName, conn).title, kind: t(`kinds.${connectionKind(conn)}`) })}>
-            {t("attentionBody", { error: (conn.lastError ?? t("stopped")).replace(/\.+$/, "") })}
+            {t("attentionBody", { error: (conn.lastError ? translateServerText(conn.lastError, locale) : t("stopped")).replace(/\.+$/, "") })}
           </Banner>
         ))}
         {backFromSignIn && <SignInConnectingNotice name={signInName} connected={connections.some((c) => c.viaSignIn)} />}

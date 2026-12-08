@@ -21,6 +21,7 @@ import { translator } from "@/lib/i18n/translator";
 import { LocationChoiceError, resolveLocation } from "../location";
 import { cancelBookingSchema, type CreateBookingPayload, createBookingSchema, holdSchema, sendBookerCodeSchema } from "../schemas";
 import { emailAllowed } from "../email-domains";
+import { type BlockedRole, findBlockedEmail, recordBlocked } from "@/features/blocklist/server/check";
 import { queueCreatedEffects } from "./after-create";
 import { bookingPagePath } from "./booking-path";
 import { checkBookerCode, sendBookerCode } from "./verify-email";
@@ -61,9 +62,22 @@ const FAILURE_MESSAGES: Record<string, string> = {
   NOT_ALLOWED: "The host doesn't allow changing this booking online anymore. Please contact them directly.",
   BOOKER_LIMIT: "You already have the maximum number of upcoming bookings for this event. Reschedule your existing booking instead.",
   EMAIL_DOMAIN: "Bookings from this email address are not accepted for this event.",
+  // ADM-015: the server's blocklist, worded so it does not say there is one.
+  BLOCKED: "This email address can't be used to book here.",
+  BLOCKED_GUEST: "A guest's email address can't be used to book here.",
   INVALID_RECURRENCE: "That number of occurrences isn't available for this event.",
 };
 
+const failureMessage = (error: BookingFailure, fallback: string) =>
+  (error.code === "BLOCKED" && error.detail === "guest" ? FAILURE_MESSAGES.BLOCKED_GUEST : FAILURE_MESSAGES[error.code]) ?? fallback;
+
+/** ADM-015, checked early so a blocked address gets no code email and costs no booking work; `createBooking` checks again. */
+async function blockedMessage(db: ReturnType<typeof getDb>, people: { email: string; role: BlockedRole }[], eventTypeId: string): Promise<string | null> {
+  const match = await findBlockedEmail(db, people);
+  if (!match) return null;
+  await recordBlocked(db, match, { now: Date.now(), eventTypeId });
+  return match.role === "guest" ? FAILURE_MESSAGES.BLOCKED_GUEST : FAILURE_MESSAGES.BLOCKED;
+}
 const PAYMENT_UNAVAILABLE = "Payment couldn't be started. Please try again in a moment.";
 
 async function resolve(key: TargetKey) {
@@ -94,7 +108,7 @@ export async function holdSlotAction(raw: unknown): Promise<PublicResult> {
       externalBusy: externalBusyFor(target.host, target.eventType.id),
     });
   } catch (error) {
-    if (error instanceof BookingFailure) return { ok: false, message: FAILURE_MESSAGES[error.code] ?? "Unavailable." };
+    if (error instanceof BookingFailure) return { ok: false, message: failureMessage(error, "Unavailable.") };
     throw error;
   }
   return { ok: true };
@@ -132,6 +146,8 @@ export async function sendBookerCodeAction(raw: unknown): Promise<PublicResult> 
   const { eventType } = target;
   if (!eventType.requiresBookerEmailVerification) return { ok: false, message: "This event doesn't ask for an email code." };
   if (!emailAllowed(eventType.emailDomainRule, email)) return { ok: false, message: FAILURE_MESSAGES.EMAIL_DOMAIN };
+  const blocked = await blockedMessage(target.db, [{ email, role: "booker" }], eventType.id);
+  if (blocked) return { ok: false, message: blocked };
   if (await overLimit("bookerCode", email)) return TOO_MANY;
   const { code } = await sendBookerCode(target.db, { eventTypeId: eventType.id, email, now: Date.now() });
   const path = await bookingPagePath(target.db, eventType.id, target.host.id);
@@ -216,6 +232,12 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
     throw error;
   }
   if (!emailAllowed(target.eventType.emailDomainRule, input.booker.email)) return { ok: false, message: FAILURE_MESSAGES.EMAIL_DOMAIN };
+  const blocked = await blockedMessage(
+    target.db,
+    [{ email: input.booker.email, role: "booker" }, ...input.guests.map((email) => ({ email, role: "guest" as const }))],
+    target.eventType.id,
+  );
+  if (blocked) return { ok: false, message: blocked };
   if (target.eventType.requiresBookerEmailVerification && !(await hasValidManageToken(target.db, input.reschedule))) {
     const verified =
       input.emailCode !== undefined &&
@@ -303,7 +325,7 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
       data: { redirect: `/booking/${b.uid}?token=${encodeURIComponent(created.token)}&new=1${input.embed ? "&embed=1" : ""}`, uid: b.uid, status: b.status },
     };
   } catch (error) {
-    if (error instanceof BookingFailure) return { ok: false, message: FAILURE_MESSAGES[error.code] ?? "Booking failed." };
+    if (error instanceof BookingFailure) return { ok: false, message: failureMessage(error, "Booking failed.") };
     throw error;
   }
 }
@@ -344,7 +366,7 @@ export async function cancelBookingAction(raw: unknown): Promise<PublicResult> {
     else await cancelByAttendee(db, { ...input, now: Date.now(), onCommit });
     return { ok: true };
   } catch (error) {
-    if (error instanceof BookingFailure) return { ok: false, message: FAILURE_MESSAGES[error.code] ?? "Cancellation failed." };
+    if (error instanceof BookingFailure) return { ok: false, message: failureMessage(error, "Cancellation failed.") };
     throw error;
   }
 }

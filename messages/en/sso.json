@@ -1,0 +1,83 @@
+{
+  "security": "Security",
+  "section": {
+    "title": "Single sign-on",
+    "description": "SAML identity providers. People whose email is in a provider's domains sign in there with “Sign in with SSO”; their account is made at the first sign-in, whatever the sign-up setting.",
+    "oidcOnly": "This server signs people in through its OpenID Connect provider only (OIDC_ONLY), so SAML sign-in is turned off. Providers can still be prepared here.",
+    "tableLabel": "Identity providers",
+    "columns": {
+      "name": "Name",
+      "domains": "Domains",
+      "entityId": "Entity ID",
+      "created": "Created"
+    },
+    "empty": "No identity provider yet.",
+    "open": "Open {name}",
+    "add": "Add provider"
+  },
+  "sheet": {
+    "newTitle": "New identity provider",
+    "name": "Name",
+    "domains": "Email domains",
+    "domainsHint": "Separate with commas. Subdomains are included. A domain belongs to one provider only.",
+    "source": "Identity provider",
+    "sources": {
+      "metadata": "Paste its metadata XML",
+      "manual": "Enter entity ID, sign-in URL and certificate"
+    },
+    "metadataXml": "Metadata XML",
+    "metadataXmlHint": "From the identity provider's SAML app, up to 100 KB. It needs a signing certificate and an HTTP-Redirect sign-in URL.",
+    "entityId": "Entity ID (issuer)",
+    "ssoUrl": "Sign-in URL",
+    "ssoUrlHint": "The identity provider's single sign-on URL for the HTTP-Redirect binding.",
+    "certificate": "Signing certificate",
+    "certificateHint": "PEM. Every response or assertion must be signed with it.",
+    "certificates": "Signing certificates",
+    "certificateValidUntil": "Signing certificate valid until {date}",
+    "sp": {
+      "title": "For the identity provider",
+      "description": "Enter these in the identity provider's SAML app. Send the email address as an attribute named email, or as the NameID.",
+      "descriptionNew": "Enter these in the identity provider's SAML app, then paste its details above and save. The metadata URL answers once the provider is saved.",
+      "entityId": "Entity ID (audience)",
+      "acsUrl": "ACS URL (reply URL)",
+      "metadataUrl": "Metadata URL",
+      "copy": "Copy {label}"
+    },
+    "save": "Save",
+    "moreActions": "More actions for this provider",
+    "remove": "Remove provider",
+    "removeTitle": "Remove {name}?",
+    "removeBody": "People can no longer sign in through it, and their accounts lose the link to it. The accounts stay; sessions already open are not ended.",
+    "removeConfirm": "Remove",
+    "cancel": "Cancel"
+  },
+  "server": {
+    "forbidden": "Only instance administrators can change single sign-on.",
+    "notFound": "This provider no longer exists.",
+    "duplicate": "This provider has been saved already. Reload the page.",
+    "domainTaken": "Another provider already signs in {domain}",
+    "entityIdLocked": "The entity ID can't change while people sign in through this provider. Add a new provider instead.",
+    "nameRequired": "Name is required",
+    "nameMax": "At most 100 characters",
+    "domainsMax": "Too many domains",
+    "notADomain": "Not a domain: {domain}",
+    "domainsRequired": "Enter at least one email domain",
+    "domainsLimit": "At most 20 domains",
+    "metadataTooLarge": "The metadata is larger than 100 KB",
+    "entityIdMax": "At most 1024 characters",
+    "ssoUrlMax": "At most 2000 characters",
+    "certificateTooLong": "The certificate is too long",
+    "metadataRequired": "Paste the identity provider's metadata XML",
+    "entityIdRequired": "Entity ID is required",
+    "ssoUrlRequired": "Enter the sign-in URL (https://…)",
+    "certificateRequired": "Paste the signing certificate",
+    "notMetadata": "This is not SAML identity provider metadata",
+    "noEntityId": "The metadata has no entity ID",
+    "noRedirect": "The metadata has no HTTP-Redirect sign-in URL",
+    "signedRequests": "The identity provider wants signed sign-in requests, which Meetpad does not send",
+    "noCertificate": "The metadata has no signing certificate",
+    "badMetadataCertificate": "A signing certificate in the metadata can't be read",
+    "notPem": "This is not a PEM certificate",
+    "unusable": "This identity provider configuration can't be used"
+  }
+}

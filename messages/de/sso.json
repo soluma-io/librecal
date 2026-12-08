@@ -1,0 +1,83 @@
+{
+  "security": "Sicherheit",
+  "section": {
+    "title": "Single Sign-on",
+    "description": "SAML-Identitätsanbieter. Wer eine E-Mail-Adresse in den Domains eines Anbieters hat, meldet sich dort mit „Mit SSO anmelden“ an; das Konto entsteht bei der ersten Anmeldung, unabhängig von der Registrierungseinstellung.",
+    "oidcOnly": "Dieser Server meldet Personen nur über seinen OpenID-Connect-Anbieter an (OIDC_ONLY), daher ist die SAML-Anmeldung ausgeschaltet. Anbieter lassen sich hier trotzdem vorbereiten.",
+    "tableLabel": "Identitätsanbieter",
+    "columns": {
+      "name": "Name",
+      "domains": "Domains",
+      "entityId": "Entity-ID",
+      "created": "Erstellt"
+    },
+    "empty": "Noch kein Identitätsanbieter.",
+    "open": "{name} öffnen",
+    "add": "Anbieter hinzufügen"
+  },
+  "sheet": {
+    "newTitle": "Neuer Identitätsanbieter",
+    "name": "Name",
+    "domains": "E-Mail-Domains",
+    "domainsHint": "Durch Kommas getrennt. Subdomains sind eingeschlossen. Eine Domain gehört nur zu einem Anbieter.",
+    "source": "Identitätsanbieter",
+    "sources": {
+      "metadata": "Metadaten-XML einfügen",
+      "manual": "Entity-ID, Anmelde-URL und Zertifikat eingeben"
+    },
+    "metadataXml": "Metadaten-XML",
+    "metadataXmlHint": "Aus der SAML-App des Identitätsanbieters, bis 100 KB. Sie braucht ein Signaturzertifikat und eine Anmelde-URL für HTTP-Redirect.",
+    "entityId": "Entity-ID (Issuer)",
+    "ssoUrl": "Anmelde-URL",
+    "ssoUrlHint": "Die Single-Sign-on-URL des Identitätsanbieters für das HTTP-Redirect-Binding.",
+    "certificate": "Signaturzertifikat",
+    "certificateHint": "PEM. Jede Antwort oder Assertion muss damit signiert sein.",
+    "certificates": "Signaturzertifikate",
+    "certificateValidUntil": "Signaturzertifikat gültig bis {date}",
+    "sp": {
+      "title": "Für den Identitätsanbieter",
+      "description": "Tragen Sie diese Werte in der SAML-App des Identitätsanbieters ein. Senden Sie die E-Mail-Adresse als Attribut namens email oder als NameID.",
+      "descriptionNew": "Tragen Sie diese Werte in der SAML-App des Identitätsanbieters ein, fügen Sie dann oben dessen Angaben ein und speichern Sie. Die Metadaten-URL antwortet, sobald der Anbieter gespeichert ist.",
+      "entityId": "Entity-ID (Audience)",
+      "acsUrl": "ACS-URL (Antwort-URL)",
+      "metadataUrl": "Metadaten-URL",
+      "copy": "{label} kopieren"
+    },
+    "save": "Speichern",
+    "moreActions": "Weitere Aktionen für diesen Anbieter",
+    "remove": "Anbieter entfernen",
+    "removeTitle": "{name} entfernen?",
+    "removeBody": "Niemand kann sich dann noch darüber anmelden, und die Konten verlieren ihre Verknüpfung damit. Die Konten bleiben bestehen; bereits offene Sitzungen werden nicht beendet.",
+    "removeConfirm": "Entfernen",
+    "cancel": "Abbrechen"
+  },
+  "server": {
+    "forbidden": "Nur Instanz-Administratoren können Single Sign-on ändern.",
+    "notFound": "Diesen Anbieter gibt es nicht mehr.",
+    "duplicate": "Dieser Anbieter wurde bereits gespeichert. Laden Sie die Seite neu.",
+    "domainTaken": "Ein anderer Anbieter meldet {domain} bereits an",
+    "entityIdLocked": "Die Entity-ID kann sich nicht ändern, solange sich Personen über diesen Anbieter anmelden. Fügen Sie stattdessen einen neuen Anbieter hinzu.",
+    "nameRequired": "Name ist erforderlich",
+    "nameMax": "Höchstens 100 Zeichen",
+    "domainsMax": "Zu viele Domains",
+    "notADomain": "Keine Domain: {domain}",
+    "domainsRequired": "Geben Sie mindestens eine E-Mail-Domain ein",
+    "domainsLimit": "Höchstens 20 Domains",
+    "metadataTooLarge": "Die Metadaten sind größer als 100 KB",
+    "entityIdMax": "Höchstens 1024 Zeichen",
+    "ssoUrlMax": "Höchstens 2000 Zeichen",
+    "certificateTooLong": "Das Zertifikat ist zu lang",
+    "metadataRequired": "Fügen Sie das Metadaten-XML des Identitätsanbieters ein",
+    "entityIdRequired": "Entity-ID ist erforderlich",
+    "ssoUrlRequired": "Geben Sie die Anmelde-URL ein (https://…)",
+    "certificateRequired": "Fügen Sie das Signaturzertifikat ein",
+    "notMetadata": "Das sind keine SAML-Metadaten eines Identitätsanbieters",
+    "noEntityId": "Die Metadaten enthalten keine Entity-ID",
+    "noRedirect": "Die Metadaten enthalten keine Anmelde-URL für HTTP-Redirect",
+    "signedRequests": "Der Identitätsanbieter verlangt signierte Anmeldeanfragen, die Meetpad nicht sendet",
+    "noCertificate": "Die Metadaten enthalten kein Signaturzertifikat",
+    "badMetadataCertificate": "Ein Signaturzertifikat in den Metadaten ist nicht lesbar",
+    "notPem": "Das ist kein PEM-Zertifikat",
+    "unusable": "Diese Konfiguration des Identitätsanbieters ist nicht verwendbar"
+  }
+}

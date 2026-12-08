@@ -23,7 +23,7 @@ import { authRequest, resetDatabase, testAuth, testDatabase } from "./helpers";
  */
 
 const { db, close } = testDatabase();
-const client = { clientId: "opencalendar-test", clientSecret: "test-client-secret" };
+const client = { clientId: "meetpad-test", clientSecret: "test-client-secret" };
 const DAV_ORIGIN = "https://mail.example.test";
 const HOUR = 3_600_000;
 

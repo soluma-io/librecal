@@ -36,7 +36,7 @@ export function isOidcCallback(ctx: EndpointContext): boolean {
 }
 
 /**
- * Better Auth endpoints that sign someone in, or set a password, without the provider.
+ * Better Auth endpoints that sign someone in, or set a password, without the OIDC provider.
  * `ctx.path` is the endpoint's route pattern.
  */
 const PASSWORD_AND_LINK_PATHS = new Set([
@@ -47,6 +47,9 @@ const PASSWORD_AND_LINK_PATHS = new Set([
   "/request-password-reset",
   "/reset-password",
   "/change-password",
+  // SAML providers from the admin UI (ADR-0020): OIDC_ONLY means the env provider is the only one.
+  "/sign-in/sso",
+  "/sso/saml2/sp/acs/:providerId",
 ]);
 
 /** Endpoints whose body or route names an OAuth provider. */

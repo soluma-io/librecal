@@ -126,6 +126,8 @@
     "enterPhone": "Enter your phone number",
     "chooseLocation": "Please choose a location.",
     "bookingFailed": "Booking failed.",
-    "cancellationFailed": "Cancellation failed."
+    "cancellationFailed": "Cancellation failed.",
+    "blocked": "This email address can't be used to book here.",
+    "blockedGuest": "A guest's email address can't be used to book here."
   }
 }

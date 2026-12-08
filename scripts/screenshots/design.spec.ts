@@ -13,7 +13,7 @@ import { midMorningZone, ROOT, seed, signUp } from "./demo";
  * Needs DATABASE_URL (or E2E_DATABASE_URL) in the environment: run after `set -a && . ./.env && set +a`.
  */
 const USER = process.env.DEMO_USER ?? "dana";
-const EMAIL = `${USER}@demo.opencalendar.test`;
+const EMAIL = `${USER}@demo.meetpad.test`;
 const OUT = path.resolve(ROOT, process.env.DESIGN_SHOTS_DIR ?? "test-results/design");
 const ONLY = process.env.DESIGN_SCREENS?.split(",").map((s) => s.trim()).filter(Boolean);
 const TZ = process.env.DEMO_TZ ?? midMorningZone();

@@ -11,11 +11,11 @@ export function createDatabase(connectionString: string, max = 10): { db: Databa
 }
 
 // One pool per process. Stored on globalThis so Next.js dev hot reloads don't leak pools.
-const globalForDb = globalThis as unknown as { __opencalDb?: { db: Database; pool: Pool } };
+const globalForDb = globalThis as unknown as { __meetpadDb?: { db: Database; pool: Pool } };
 
 function instance() {
-  globalForDb.__opencalDb ??= createDatabase(getEnv().DATABASE_URL, getEnv().DATABASE_POOL_MAX);
-  return globalForDb.__opencalDb;
+  globalForDb.__meetpadDb ??= createDatabase(getEnv().DATABASE_URL, getEnv().DATABASE_POOL_MAX);
+  return globalForDb.__meetpadDb;
 }
 
 export const getDb = (): Database => instance().db;

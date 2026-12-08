@@ -15,7 +15,7 @@ export type AccountDisplay = {
   /** The account's address or label (the part that is data, not words). */
   subtitle: string;
   /** What follows the subtitle: how the connection was made, said in words by the component. */
-  via: "signIn" | "caldav" | null;
+  via: "signIn" | "caldav" | "organization" | null;
   /** Two-letter mark for the logo square. */
   mark: string;
 };
@@ -47,8 +47,13 @@ export function calendarName(feedName: FeedName, name: string): string {
 const stripHash = (label: string) => label.replace(/ · [0-9a-f]{8}$/, "");
 
 /** Title, subtitle and logo mark for a connected account. */
-export function accountDisplay(feedName: FeedName, conn: Pick<ConnectionView, "provider" | "providerName" | "viaSignIn" | "label" | "calendars">): AccountDisplay {
+export function accountDisplay(
+  feedName: FeedName,
+  conn: Pick<ConnectionView, "provider" | "providerName" | "viaSignIn" | "label" | "calendars"> & { delegated?: boolean },
+): AccountDisplay {
   const label = stripHash(conn.label);
+  // Connected by an admin's delegation (INT-020): the person's work address, set up for them.
+  if (conn.delegated) return { title: conn.providerName, subtitle: label, via: "organization", mark: PROVIDER_MARKS[conn.provider] ?? conn.providerName.slice(0, 2) };
   // Calendars from the sign-in provider (INT-017): say where the connection comes from.
   if (conn.viaSignIn) return { title: conn.providerName, subtitle: label, via: "signIn", mark: conn.providerName.slice(0, 2) };
   if (conn.provider === "caldav") {
@@ -78,7 +83,8 @@ export function calendarsSummary(feedName: FeedName, connections: readonly Conne
 }
 
 /** How a connection was made, for the "<name> (<kind>) needs attention" line: a key of `settings.calendars.kinds`. */
-export function connectionKind(conn: Pick<ConnectionView, "provider" | "viaSignIn">): "signIn" | "caldav" | "feed" | "account" {
+export function connectionKind(conn: Pick<ConnectionView, "provider" | "viaSignIn"> & { delegated?: boolean }): "organization" | "signIn" | "caldav" | "feed" | "account" {
+  if (conn.delegated) return "organization";
   if (conn.viaSignIn) return "signIn";
   if (conn.provider === "caldav") return "caldav";
   if (conn.provider === "ics_feed") return "feed";

@@ -10,6 +10,7 @@ import { getInstanceSettings } from "@/features/instance/server/service";
 import { ThemeSync } from "@/features/dashboard/components/theme-sync";
 import { buildNav, settingsNode } from "@/features/dashboard/nav";
 import { countInvalidCredentials } from "@/features/calendars/server/connections";
+import { ImpersonationBannerSlot } from "@/features/impersonation/components/impersonation-banner-slot";
 import { countHostBookings } from "@/features/bookings/server/service";
 import { getProfile } from "@/features/settings/server/service";
 import { listMyTeams } from "@/features/teams/server/service";
@@ -54,11 +55,15 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         {/* `relative` makes this scroller the containing block of absolutely positioned descendants
             (Radix renders its hidden form inputs that way); otherwise they escape the scroll box,
             stretch the document and the whole window scrolls past the shell. */}
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-          <main data-shell="main" className="flex flex-1 flex-col">
-            {children}
-          </main>
-          <SourceFooter />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {/* ADM-016: while an admin is signed in as this member; stays put above the scrolling view. */}
+          <ImpersonationBannerSlot />
+          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+            <main data-shell="main" className="flex flex-1 flex-col">
+              {children}
+            </main>
+            <SourceFooter />
+          </div>
         </div>
       </div>
     </ShellProvider>

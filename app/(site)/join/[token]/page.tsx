@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db/client";
+import { requestAuditSource } from "@/features/audit/server/request";
 import { invalidatePublicContext } from "@/features/bookings/server/public-context";
 import { getInstanceSettings } from "@/features/instance/server/service";
 import { TeamError } from "@/features/teams/server/access";
@@ -31,7 +32,7 @@ async function join(token: string) {
   const signedIn = await requireUser();
   let outcome = "joined=1";
   try {
-    await joinByLink(getDb(), { id: signedIn.id, emailVerified: signedIn.emailVerified }, token, Date.now());
+    await joinByLink(getDb(), { id: signedIn.id, emailVerified: signedIn.emailVerified }, token, Date.now(), await requestAuditSource(signedIn));
     // Event types that take every team member gain a host: booking pages change.
     invalidatePublicContext();
   } catch (error) {

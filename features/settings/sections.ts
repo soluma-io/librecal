@@ -15,6 +15,7 @@ export const SETTINGS_SECTIONS = [
   { id: "access", group: "organization", href: "/settings/access" },
   { id: "branding", group: "organization", href: "/settings/branding" },
   { id: "payments", group: "organization", href: "/settings/payments" },
+  { id: "audit-log", group: "organization", href: "/settings/audit-log" },
 ] as const;
 
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]["id"];

@@ -5,7 +5,7 @@ import { waitForHydration } from "../../tests/e2e/helpers";
 import { midMorningZone, ROOT, seed, signUp } from "./demo";
 
 const OUT = path.join(ROOT, "docs/images");
-const EMAIL = "alex.rivera@demo.opencalendar.test";
+const EMAIL = "alex.rivera@demo.meetpad.test";
 const USERNAME = "alex";
 /** What the screenshots show instead of the local address. */
 const SHOWN_HOST = "cal.example.com";

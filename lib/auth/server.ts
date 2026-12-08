@@ -8,7 +8,7 @@ import { type Auth, createAuth } from "./auth";
 import type { OidcSignIn } from "./oidc-tokens";
 
 // One Better Auth instance per process, created lazily so env is only read at runtime.
-const globalForAuth = globalThis as unknown as { __opencalAuth?: Auth };
+const globalForAuth = globalThis as unknown as { __meetpadAuth?: Auth };
 
 /**
  * INT-017: connects the sign-in provider's calendars once the sign-in response is sent (Next's
@@ -25,11 +25,23 @@ function connectCalendarsAfterResponse(signIn: OidcSignIn): void {
   });
 }
 
+/**
+ * INT-020: after a sign-up or an account change, connects (or removes) the person's calendars
+ * from the organization's delegations, when their address calls for it: a cheap check after the
+ * response, then the provisioning job does the provider calls.
+ */
+function provisionDelegatedAfterResponse(userId: string): void {
+  after(async () => {
+    const { needsProvisioning } = await import("@/features/delegation/server/provision");
+    if (await needsProvisioning(getDb(), userId)) await enqueue("delegationProvision", { userId });
+  });
+}
+
 export function getAuth(): Auth {
-  if (!globalForAuth.__opencalAuth) {
+  if (!globalForAuth.__meetpadAuth) {
     const env = getEnv();
     const cipher = cipherFromEnv(env);
-    globalForAuth.__opencalAuth = createAuth({
+    globalForAuth.__meetpadAuth = createAuth({
       db: getDb(),
       env,
       // Links carry one-time tokens: they are sealed before they reach the job table.
@@ -37,7 +49,8 @@ export function getAuth(): Auth {
         await enqueue("emailSend", sealEmail(cipher, request));
       },
       onOidcSignIn: connectCalendarsAfterResponse,
+      onUserChanged: provisionDelegatedAfterResponse,
     });
   }
-  return globalForAuth.__opencalAuth;
+  return globalForAuth.__meetpadAuth;
 }

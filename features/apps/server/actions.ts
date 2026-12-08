@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requestAuditSource } from "@/features/audit/server/request";
 import { fieldErrors } from "@/lib/actions";
 import { API_SCOPES } from "@/lib/api/keys";
 import { requireAdminAction } from "@/lib/auth/session";
@@ -33,7 +34,7 @@ export async function installAppAction(_prev: AppActionState, formData: FormData
   if (!admin) return FORBIDDEN;
   const parsed = installInput.safeParse({ name: formData.get("name") ?? "", scopes: formData.getAll("scopes") });
   if (!parsed.success) return { status: "error", message: "Please fix the highlighted fields.", fieldErrors: fieldErrors(parsed.error) };
-  const made = await installApp(getDb(), { ...parsed.data, createdBy: admin.id, now: requestTime() });
+  const made = await installApp(getDb(), { ...parsed.data, createdBy: admin.id, now: requestTime(), source: await requestAuditSource(admin) });
   logger.info("apps.installed", { appId: made.app.id, actorId: admin.id, scopes: made.app.scopes });
   refresh();
   return { status: "success", appId: made.app.id, secret: made.secret };
@@ -44,7 +45,7 @@ export async function rotateAppSecretAction(_prev: AppActionState, formData: For
   if (!admin) return FORBIDDEN;
   const parsed = appInput.safeParse({ appId: formData.get("appId") });
   if (!parsed.success) return INVALID;
-  const secret = await rotateAppSecret(getDb(), parsed.data.appId, requestTime());
+  const secret = await rotateAppSecret(getDb(), parsed.data.appId, requestTime(), await requestAuditSource(admin));
   if (!secret) return INVALID;
   logger.info("apps.rotated", { appId: parsed.data.appId, actorId: admin.id });
   refresh();
@@ -56,7 +57,7 @@ export async function revokeAppAction(_prev: AppActionState, formData: FormData)
   if (!admin) return FORBIDDEN;
   const parsed = appInput.safeParse({ appId: formData.get("appId") });
   if (!parsed.success) return INVALID;
-  if (!(await revokeApp(getDb(), parsed.data.appId, requestTime()))) return INVALID;
+  if (!(await revokeApp(getDb(), parsed.data.appId, requestTime(), await requestAuditSource(admin)))) return INVALID;
   logger.info("apps.revoked", { appId: parsed.data.appId, actorId: admin.id });
   refresh();
   return { status: "success", appId: parsed.data.appId };

@@ -20,9 +20,21 @@ export async function resetDatabase(db: Database): Promise<void> {
   );
 }
 
+/**
+ * Empties the audit log, which the database keeps append-only: the test role owns the table, so it
+ * may switch the guard off for the truncate. Production code never does this.
+ */
+export async function clearAuditLog(db: Database): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`ALTER TABLE "audit_event" DISABLE TRIGGER USER`);
+    await tx.execute(sql`TRUNCATE "audit_event"`);
+    await tx.execute(sql`ALTER TABLE "audit_event" ENABLE TRIGGER USER`);
+  });
+}
+
 export function testAuth(
   db: Database,
-  overrides: { signupMode?: SignupMode; oidc?: OidcProvider; oidcOnly?: boolean; onOidcSignIn?: (signIn: OidcSignIn) => void } = {},
+  overrides: { signupMode?: SignupMode; oidc?: OidcProvider; oidcOnly?: boolean; onOidcSignIn?: (signIn: OidcSignIn) => void; onUserChanged?: (userId: string) => void } = {},
 ) {
   const sent: EmailRequest[] = [];
   const auth = createAuth({
@@ -40,6 +52,7 @@ export function testAuth(
       sent.push(payload);
     },
     onOidcSignIn: overrides.onOidcSignIn,
+    onUserChanged: overrides.onUserChanged,
   });
   return { auth, sent };
 }

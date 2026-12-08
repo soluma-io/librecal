@@ -61,7 +61,8 @@
       "signIn": "single sign-on",
       "caldav": "CalDAV",
       "feed": "feed",
-      "account": "account"
+      "account": "account",
+      "organization": "connected by your organization"
     },
     "connected": "Connected.",
     "errors": {
@@ -107,7 +108,8 @@
     "signInAgain": "Sign in again",
     "disconnect": "Disconnect",
     "signInFailed": "Couldn't start the sign-in. Try again.",
-    "otherCaldav": "Other CalDAV server"
+    "otherCaldav": "Other CalDAV server",
+    "viaOrganization": "{label} · connected by your organization"
   },
   "disconnect": {
     "title": "Disconnect {name}?",
@@ -217,7 +219,8 @@
     "invalidRequest": "Invalid request.",
     "confirmEmail": "Type your email address exactly to confirm.",
     "accountDeleted": "Your account was deleted.",
-    "doesntMatch": "Doesn't match"
+    "doesntMatch": "Doesn't match",
+    "delegationTurnedOff": "Your organization turned this calendar connection off."
   },
   "nav": {
     "title": "Settings",
@@ -236,7 +239,8 @@
       "users": "Users",
       "access": "Access",
       "branding": "Branding",
-      "payments": "Payments"
+      "payments": "Payments",
+      "audit-log": "Audit log"
     }
   },
   "help": {

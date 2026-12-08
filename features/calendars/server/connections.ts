@@ -1,5 +1,5 @@
 import { personalOf } from "@/features/event-types/server/service";
-import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, notInArray } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { connectedCalendar, credential, destinationCalendar, eventType, eventTypeConflictCalendar, profileSettings } from "@/db/schema";
 import type { Env } from "@/lib/env";
@@ -10,7 +10,8 @@ import { logger } from "@/lib/logger";
 import { credentialLock, decryptCredential, type IntegrationDeps, withCredential } from "./credentials";
 
 export class ConnectionError extends Error {
-  constructor(public readonly code: "NOT_FOUND" | "READ_ONLY" | "NO_CALENDARS") {
+  /** DELEGATED: connected by the organization (INT-020); only an admin removes it, with the delegation. */
+  constructor(public readonly code: "NOT_FOUND" | "READ_ONLY" | "NO_CALENDARS" | "DELEGATED") {
     super(code);
     this.name = "ConnectionError";
   }
@@ -22,7 +23,7 @@ type ListedCalendar = Awaited<ReturnType<NonNullable<ProviderDefinition<unknown>
  * Reconciles connected_calendar rows with the provider's list. An empty list from a calendar
  * provider is treated as a glitch, not "delete everything": settings survive a bad response.
  */
-async function reconcileCalendars(deps: IntegrationDeps, credentialId: string, calendars: readonly ListedCalendar[]): Promise<void> {
+export async function reconcileCalendars(deps: IntegrationDeps, credentialId: string, calendars: readonly ListedCalendar[]): Promise<void> {
   const [row] = await deps.db.select().from(credential).where(eq(credential.id, credentialId));
   if (!row) return; // removed meanwhile
   const provider = getProvider(row.provider);
@@ -128,9 +129,10 @@ async function savePayload(deps: IntegrationDeps, key: CredentialKey, payload: u
       .returning({ id: credential.id });
     if (inserted) return inserted.id;
     const [existing] = await tx.select({ id: credential.id }).from(credential).where(byKey(key)).for("update");
+    // Connecting an account the organization connected makes it the person's own (INT-020).
     await tx
       .update(credential)
-      .set({ encryptedPayload: deps.cipher.encrypt(JSON.stringify(payload), existing.id), invalidAt: null, lastError: null })
+      .set({ encryptedPayload: deps.cipher.encrypt(JSON.stringify(payload), existing.id), invalidAt: null, lastError: null, delegationCredentialId: null })
       .where(eq(credential.id, existing.id));
     return existing.id;
   });
@@ -147,7 +149,7 @@ async function replacePayload(deps: IntegrationDeps, key: CredentialKey, payload
     await credentialLock(tx, existing.id);
     const updated = await tx
       .update(credential)
-      .set({ encryptedPayload: deps.cipher.encrypt(JSON.stringify(payload), existing.id), invalidAt: null, lastError: null })
+      .set({ encryptedPayload: deps.cipher.encrypt(JSON.stringify(payload), existing.id), invalidAt: null, lastError: null, delegationCredentialId: null })
       .where(eq(credential.id, existing.id))
       .returning({ id: credential.id });
     return updated[0]?.id;
@@ -173,6 +175,8 @@ export type ConnectionView = {
   providerName: string;
   /** Connected by signing in (INT-017): signing in again reconnects it. */
   viaSignIn: boolean;
+  /** Connected by the organization (INT-020): the person picks calendars but cannot disconnect it. */
+  delegated: boolean;
   label: string;
   invalid: boolean;
   lastError: string | null;
@@ -191,6 +195,7 @@ export async function listConnections(db: Database, userId: string, env?: Env): 
     provider: c.provider as ProviderId,
     providerName: env ? providerDisplayName(getProvider(c.provider), env) : getProvider(c.provider).name,
     viaSignIn: Boolean(getProvider(c.provider).viaSignIn),
+    delegated: c.delegationCredentialId !== null,
     label: c.label,
     invalid: c.invalidAt !== null,
     lastError: c.lastError,
@@ -242,9 +247,12 @@ export async function disconnectAccount(db: Database, userId: string, credential
   await db.transaction(async (tx) => {
     const [deleted] = await tx
       .delete(credential)
-      .where(and(eq(credential.id, credentialId), eq(credential.userId, userId)))
+      .where(and(eq(credential.id, credentialId), eq(credential.userId, userId), isNull(credential.delegationCredentialId)))
       .returning({ provider: credential.provider });
-    if (!deleted) throw new ConnectionError("NOT_FOUND");
+    if (!deleted) {
+      const [delegated] = await tx.select({ id: credential.id }).from(credential).where(and(eq(credential.id, credentialId), eq(credential.userId, userId)));
+      throw new ConnectionError(delegated ? "DELEGATED" : "NOT_FOUND");
+    }
     if (isProviderId(deleted.provider) && getProvider(deleted.provider).viaSignIn) {
       await tx
         .insert(profileSettings)

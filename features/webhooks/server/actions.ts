@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requestAuditSource } from "@/features/audit/server/request";
 import { isAdmin, sessionActor, type TeamActor } from "@/features/teams/server/actor";
 import { type ActionState, fieldErrors } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
@@ -57,9 +58,10 @@ const enqueueDelivery = async (deliveryId: string) => {
 
 const idSchema = z.string().min(1).max(64);
 
-/** The signed-in admin; anyone else gets FORBIDDEN from the service. */
+/** The signed-in admin, with the request's audit source (ADM-010); anyone else gets FORBIDDEN from the service. */
 async function actor(): Promise<TeamActor> {
-  return sessionActor(await requireUser());
+  const user = await requireUser();
+  return { ...sessionActor(user), source: await requestAuditSource(user) };
 }
 
 function revalidate(): void {

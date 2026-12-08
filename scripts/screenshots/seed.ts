@@ -16,8 +16,8 @@ import { addDays, formatDate, localDateOf, localParts, wallToUtc } from "@/lib/a
 
 const HOUR = 3_600_000;
 const TEAMMATES = [
-  { id: "demo-teammate-olga", name: "Olga Novak", email: "olga@demo.opencalendar.test" },
-  { id: "demo-teammate-rui", name: "Rui Santos", email: "rui@demo.opencalendar.test" },
+  { id: "demo-teammate-olga", name: "Olga Novak", email: "olga@demo.meetpad.test" },
+  { id: "demo-teammate-rui", name: "Rui Santos", email: "rui@demo.meetpad.test" },
 ];
 
 type LocationKind = "jitsi" | "phone_attendee" | "in_person";

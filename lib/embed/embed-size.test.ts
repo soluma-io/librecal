@@ -18,9 +18,21 @@ type FakeElement = {
   parentNode: FakeElement | null;
   contentWindow: object;
   setAttribute(name: string, value: string): void;
+  getAttribute(name: string): string | null;
+  addEventListener(type: string, fn: Listener): void;
+  focus(): void;
+  closest(selector: string): FakeElement | null;
   appendChild(child: FakeElement): void;
   removeChild(child: FakeElement): void;
 };
+
+/** Matches the only selectors the loader uses on host markup: a list of `[attribute]`. */
+function matches(el: FakeElement, selector: string): boolean {
+  return selector.split(",").some((part) => {
+    const name = /^\[([\w-]+)\]$/.exec(part.trim())?.[1];
+    return name !== undefined && name in el.attributes;
+  });
+}
 
 function element(tagName: string): FakeElement {
   return {
@@ -33,6 +45,14 @@ function element(tagName: string): FakeElement {
     contentWindow: {},
     setAttribute(name, value) {
       this.attributes[name] = value;
+    },
+    getAttribute(name) {
+      return name in this.attributes ? this.attributes[name] : null;
+    },
+    addEventListener: () => undefined,
+    focus: () => undefined,
+    closest(selector) {
+      return matches(this, selector) ? this : null;
     },
     appendChild(child) {
       this.children.push(child);
@@ -54,14 +74,30 @@ type Api = {
   off(type: string, handler: (event: { type: string; data: Record<string, unknown> }) => void): void;
 };
 
+/** Host markup for the auto-init tests: an element with the given attributes. */
+function markup(attributes: Record<string, string>): FakeElement {
+  const el = element("div");
+  Object.assign(el.attributes, attributes);
+  return el;
+}
+
 /** Runs public/embed.js against minimal window/document stubs (no DOM library needed). */
-function load(scriptSrc = "https://cal.example/embed.js", timers: { setTimeout: (fn: () => void) => unknown } = { setTimeout }) {
+function load(
+  scriptSrc = "https://cal.example/embed.js",
+  timers: { setTimeout: (fn: () => void) => unknown } = { setTimeout },
+  options: { nodes?: FakeElement[]; globals?: Record<string, unknown> } = {},
+) {
   const listeners: Record<string, Listener[]> = {};
+  const documentListeners: Record<string, Listener[]> = {};
   const customEvents: { type: string; detail: unknown }[] = [];
   const host = element("div");
+  const body = element("body");
   const window: Record<string, unknown> = {
+    ...options.globals,
     location: { href: "https://host.example/page" },
+    matchMedia: () => ({ matches: false }),
     addEventListener: (type: string, fn: Listener) => (listeners[type] ??= []).push(fn),
+    removeEventListener: () => undefined,
     dispatchEvent: (event: { type: string; detail: unknown }) => customEvents.push(event),
     CustomEvent: class {
       constructor(
@@ -74,15 +110,25 @@ function load(scriptSrc = "https://cal.example/embed.js", timers: { setTimeout: 
   const document = {
     currentScript: { src: scriptSrc },
     readyState: "complete",
-    addEventListener: () => undefined,
+    body,
+    activeElement: null,
+    addEventListener: (type: string, fn: Listener) => (documentListeners[type] ??= []).push(fn),
+    removeEventListener: () => undefined,
     querySelector: (selector: string) => (selector === "#host" ? host : null),
-    querySelectorAll: () => [],
+    querySelectorAll: (selector: string) => (options.nodes ?? []).filter((el) => matches(el, selector)),
     createElement: element,
   };
   runInNewContext(SOURCE_CODE, { window, document, URL, setTimeout: timers.setTimeout });
-  const api = window.OpenCalendar as Api;
+  const api = window.Meetpad as Api;
   const post = (event: Record<string, unknown>) => listeners.message?.forEach((fn) => fn(event));
-  return { api, host, post, customEvents };
+  /** A click on `target`, as the loader's delegated document listener sees it. */
+  const click = (target: FakeElement) => documentListeners.click?.forEach((fn) => fn({ target, preventDefault: () => undefined }));
+  /** The booking-page URL of the popup currently open, if any. */
+  const popupUrl = () => {
+    const frame = body.children[0]?.children[0]?.children[0];
+    return frame ? new URL((frame as unknown as { src: string }).src) : null;
+  };
+  return { api, window, host, body, post, click, popupUrl, customEvents };
 }
 
 const message = (type: string, data: Record<string, unknown> = {}) => ({ source: EMBED_SOURCE, version: EMBED_VERSION, type, data });
@@ -192,13 +238,85 @@ describe("public/embed.js", () => {
     expect(iframe.style.height).toBe("813px");
     expect(handler).toHaveBeenCalledWith(expect.objectContaining({ type: "dimensionsChanged", data: { height: 812.4 } }));
     expect(all).toHaveBeenCalledTimes(1);
-    expect(customEvents.map((e) => e.type)).toEqual(["opencalendar:dimensionsChanged"]);
+    expect(customEvents.map((e) => e.type)).toEqual(["meetpad:dimensionsChanged", "opencalendar:dimensionsChanged"]);
 
     api.off("dimensionsChanged", handler);
     post({ ...valid, data: message("bookingSuccessful", { uid: "u1" }) });
     post(valid);
     expect(handler).toHaveBeenCalledTimes(1);
     expect(all).toHaveBeenCalledTimes(3);
+    expect(customEvents.map((e) => e.type)).toContain("meetpad:bookingSuccessful");
     expect(customEvents.map((e) => e.type)).toContain("opencalendar:bookingSuccessful");
+  });
+});
+
+describe("public/embed.js names: Meetpad, and the older OpenCalendar ones", () => {
+  it("exposes the API as window.Meetpad and keeps window.OpenCalendar as the same object", () => {
+    const { api, window } = load();
+    expect(api.protocolVersion).toBe(1);
+    expect(window.OpenCalendar).toBe(api);
+  });
+
+  it("loads once: a second copy reuses the API an earlier loader published, under both names", () => {
+    const earlier = { protocolVersion: 1 };
+    expect(load(undefined, undefined, { globals: { OpenCalendar: earlier } }).window.Meetpad).toBe(earlier);
+    const both = load(undefined, undefined, { globals: { Meetpad: earlier } }).window;
+    expect(both.OpenCalendar).toBe(earlier);
+  });
+
+  it("renders data-meetpad-inline elements with their data-meetpad-config", () => {
+    const el = markup({ "data-meetpad-inline": "ada/intro", "data-meetpad-config": '{"theme":"dark"}' });
+    load(undefined, undefined, { nodes: [el] });
+    const frame = el.children[0] as unknown as { src: string };
+    expect(new URL(frame.src).pathname).toBe("/ada/intro");
+    expect(new URL(frame.src).searchParams.get("theme")).toBe("dark");
+    expect(el.attributes["data-meetpad-ready"]).toBe("1");
+  });
+
+  it("still renders data-opencalendar-inline elements with their data-opencalendar-config", () => {
+    const el = markup({ "data-opencalendar-inline": "ada/intro", "data-opencalendar-config": '{"theme":"light"}' });
+    load(undefined, undefined, { nodes: [el] });
+    const frame = el.children[0] as unknown as { src: string };
+    expect(new URL(frame.src).pathname).toBe("/ada/intro");
+    expect(new URL(frame.src).searchParams.get("theme")).toBe("light");
+    expect(el.attributes["data-opencalendar-ready"]).toBe("1");
+  });
+
+  it("prefers the data-meetpad-* attribute when both names are present, and renders an element once", () => {
+    const el = markup({
+      "data-meetpad-inline": "ada/new",
+      "data-opencalendar-inline": "ada/old",
+      "data-meetpad-config": '{"theme":"dark"}',
+      "data-opencalendar-config": '{"theme":"light"}',
+    });
+    load(undefined, undefined, { nodes: [el, el] });
+    expect(el.children).toHaveLength(1);
+    const url = new URL((el.children[0] as unknown as { src: string }).src);
+    expect(url.pathname).toBe("/ada/new");
+    expect(url.searchParams.get("theme")).toBe("dark");
+  });
+
+  it("skips elements an earlier run marked ready under either name", () => {
+    const old = markup({ "data-opencalendar-inline": "ada/intro", "data-opencalendar-ready": "1" });
+    const fresh = markup({ "data-meetpad-inline": "ada/intro", "data-meetpad-ready": "1" });
+    load(undefined, undefined, { nodes: [old, fresh] });
+    expect(old.children).toHaveLength(0);
+    expect(fresh.children).toHaveLength(0);
+  });
+
+  it("opens the popup from data-meetpad-link and from the older data-opencalendar-link", () => {
+    const { click, popupUrl } = load();
+    click(markup({ "data-meetpad-link": "ada/intro", "data-meetpad-config": '{"theme":"dark"}' }));
+    expect(popupUrl()?.pathname).toBe("/ada/intro");
+    expect(popupUrl()?.searchParams.get("theme")).toBe("dark");
+
+    click(markup({ "data-opencalendar-link": "bob/call", "data-opencalendar-config": '{"theme":"light"}' }));
+    expect(popupUrl()?.pathname).toBe("/bob/call");
+    expect(popupUrl()?.searchParams.get("theme")).toBe("light");
+  });
+
+  it("names itself Meetpad in the errors it reports", () => {
+    const { api } = load();
+    expect(() => api.buildUrl("../x")).toThrow(/^Meetpad: calLink/);
   });
 });

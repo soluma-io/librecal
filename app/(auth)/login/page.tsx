@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { LoginForm } from "@/features/auth/components/auth-forms";
 import { getDb } from "@/db/client";
 import { singleSignOn, visibleSocialProviders } from "@/features/auth/server/queries";
+import { hasSamlProvider } from "@/features/sso/server/lookup";
 import { getSession } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 import { safeRedirectPath } from "@/lib/security/redirect";
@@ -25,6 +26,13 @@ const ERRORS = {
   INVITE_REQUIRED: "inviteRequired",
   account_not_linked: "accountNotLinked",
   email_not_found: "emailNotFound",
+  // SAML sign-in (ADR-0020): the domain check, then the plugin's own failure codes.
+  SSO_DOMAIN_MISMATCH: "ssoDomainMismatch",
+  saml_error: "ssoFailed",
+  invalid_saml_response: "ssoFailed",
+  replay_detected: "ssoFailed",
+  unsolicited_response: "ssoFailed",
+  invalid_state: "ssoFailed",
 } as const;
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
@@ -50,7 +58,13 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <AlertDescription>{notice.text}</AlertDescription>
         </Alert>
       )}
-      <LoginForm providers={await visibleSocialProviders(getDb(), env)} sso={singleSignOn(env)} emailSignIn={!env.OIDC_ONLY} next={next} />
+      <LoginForm
+        providers={await visibleSocialProviders(getDb(), env)}
+        sso={singleSignOn(env)}
+        saml={!env.OIDC_ONLY && (await hasSamlProvider(getDb()))}
+        emailSignIn={!env.OIDC_ONLY}
+        next={next}
+      />
     </div>
   );
 }

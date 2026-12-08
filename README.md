@@ -86,7 +86,7 @@ Open **Embed** on any event type, your profile, a team or a routing form. Pick i
 </table>
 
 ```html
-<div data-opencalendar-inline="alex/demo"></div>
+<div data-meetpad-inline="alex/demo"></div>
 <script src="https://cal.example.com/embed.js" async></script>
 ```
 
@@ -129,11 +129,12 @@ Open **Embed** on any event type, your profile, a team or a routing form. Pick i
 ```bash
 git clone https://github.com/soluma-io/meetpad.git && cd meetpad
 cp .env.example .env   # set APP_URL, AUTH_SECRET, ENCRYPTION_KEY, POSTGRES_PASSWORD and SMTP
-MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.15 docker compose up -d --no-build
+MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.16 docker compose up -d --no-build
 ```
 
-Environment variables, database names and the embed and webhook protocols keep their OpenCalendar
-names, so an OpenCalendar or LibreCal installation switches by changing only the image. The app listens on `127.0.0.1:3000`. Put a TLS reverse proxy (e.g. Caddy) in front and create your account right away: the first account becomes the administrator. Full guide: [self-hosting](./docs/03-architecture/self-hosting.md).
+Environment variables and database names keep their OpenCalendar names, and embeds, webhook
+receivers and links written for OpenCalendar or LibreCal keep working, so an existing installation
+switches by changing only the image ([renamed internal names](./docs/03-architecture/self-hosting.md#renamed-internal-names)). The app listens on `127.0.0.1:3000`. Put a TLS reverse proxy (e.g. Caddy) in front and create your account right away: the first account becomes the administrator. Full guide: [self-hosting](./docs/03-architecture/self-hosting.md).
 
 **Coolify:** paste [`deploy/coolify/meetpad.yaml`](./deploy/coolify/meetpad.yaml) into a *Docker Compose Empty* resource, set your SMTP values and deploy. Coolify generates the secrets and the domain ([details](./docs/03-architecture/self-hosting.md#coolify)).
 

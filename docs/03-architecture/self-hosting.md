@@ -26,10 +26,10 @@ referenced here: [security.md](./security.md).
   `cli.js` (`migrate`, `rotate-keys`, `create-admin`, `reset-two-factor`).
 - Default command: `node server.js`; migrations run on boot from `instrumentation.ts` (`MIGRATE_ON_START=true`), and `node cli.js migrate` is available for operators who disable that. `PORT` (default 3000) and
   `HOSTNAME=0.0.0.0` are honored by the standalone server.
-- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.15.0`), `:<major>.<minor>`
-  (`0.15`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
-  tag `0.15`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
-  version (`0.15.0`) if you want to choose every upgrade yourself; you need one for a rollback.
+- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.16.0`), `:<major>.<minor>`
+  (`0.16`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
+  tag `0.16`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
+  version (`0.16.0`) if you want to choose every upgrade yourself; you need one for a rollback.
 - Releases up to 0.11 were published as LibreCal under `ghcr.io/soluma-io/librecal`. That image
   stays available but gets no new versions (see [Upgrading from LibreCal](#upgrading-from-librecal)).
 
@@ -42,7 +42,7 @@ git clone https://github.com/soluma-io/meetpad.git && cd meetpad
 cp .env.example .env
 # edit .env: APP_URL=https://cal.example.com, AUTH_SECRET and ENCRYPTION_KEY (openssl rand -base64 32),
 #   POSTGRES_PASSWORD (openssl rand -hex 24 — it goes into a URL), and your SMTP settings
-MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.15 docker compose up -d --no-build
+MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.16 docker compose up -d --no-build
 ```
 
 Without `MEETPAD_IMAGE` (the older name `OPENCALENDAR_IMAGE` still works) the stack builds the
@@ -72,7 +72,7 @@ services:
       retries: 10
 
   app:
-    image: ghcr.io/soluma-io/meetpad:0.15
+    image: ghcr.io/soluma-io/meetpad:0.16
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -88,7 +88,7 @@ services:
       retries: 5
 
   worker:
-    image: ghcr.io/soluma-io/meetpad:0.15
+    image: ghcr.io/soluma-io/meetpad:0.16
     restart: unless-stopped
     command: ["node", "worker.js"]
     depends_on:
@@ -143,7 +143,7 @@ with a readable error listing missing/invalid values.
 | `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | no | | The client registered at the provider |
 | `OIDC_NAME` | no | `Single sign-on` | Button label: "Sign in with {OIDC_NAME}" |
 | `OIDC_SCOPES` | no | `openid email profile` | Space-separated scopes to request; must include `openid` (and `offline_access` with `OIDC_CALDAV_URL`) |
-| `OIDC_ONLY` | no | `false` | `true`: only the OIDC provider signs people in (no passwords, email links, Google or Microsoft sign-in); needs the provider configured |
+| `OIDC_ONLY` | no | `false` | `true`: only the OIDC provider signs people in (no passwords, email links, Google, Microsoft or SAML sign-in); needs the provider configured |
 | `OIDC_CALDAV_URL` | no | `https://mail.example.com/dav/cal` | The provider's own CalDAV server (its root, or a base that answers `/.well-known/caldav`). Set, every OIDC sign-in also connects the person's calendars there with the sign-in's OAuth tokens ([below](#calendars-from-the-sign-in-provider)). Needs the `OIDC_*` provider and `offline_access` in `OIDC_SCOPES`; https in production unless `ALLOW_PRIVATE_NETWORK_INTEGRATIONS=true` |
 | `ZOOM_CLIENT_ID` / `ZOOM_CLIENT_SECRET` | no | | Zoom meetings |
 | `JITSI_BASE_URL` | no | `https://meet.jit.si` | Own Jitsi server |
@@ -219,6 +219,64 @@ How it behaves:
   Verification links still mark an address verified but no longer sign anyone in. Existing
   password accounts are reached through the provider once linked as above. Google and Microsoft
   credentials stay usable for calendar connections.
+
+## Single sign-on (SAML)
+
+Administrators add SAML 2.0 identity providers (Entra ID, Okta, ADFS, Keycloak, Shibboleth and
+similar) under **Settings > Access**, section **Single sign-on**, with no restart (AUTH-007,
+[ADR-0020](../adr/0020-saml-single-sign-on.md)). Each provider signs in the email domains it is
+given; the sign-in page then shows **Sign in with SSO**, which asks for the work email and sends
+the browser to that domain's provider. Steps for admins:
+[Administration](../06-user-guide/administration.md#single-sign-on).
+
+At the identity provider, create a SAML app with the values the provider's sheet shows:
+
+- **Entity ID (audience)**: `{APP_URL}/api/auth/sso/saml2/sp/metadata?providerId={id}`, one per provider.
+- **ACS URL (reply URL)**: `{APP_URL}/api/auth/sso/saml2/sp/acs/{id}`, HTTP-POST binding.
+- **Metadata URL**: the entity ID, readable once the provider is saved.
+- **NameID**: a stable identifier for the person (it joins the account). Send the address as an
+  attribute named `email` (else the NameID is used as the address) and the name as `givenName`
+  and `surname`, or `displayName`.
+- **Signing**: sign the response, the assertion, or both, with SHA-256 or stronger. Unsigned
+  responses and SHA-1 are refused. Meetpad's requests are not signed, and assertions must not be
+  encrypted.
+
+Then paste the provider's metadata XML into Meetpad, or its entity ID, sign-in URL (HTTP-Redirect
+binding) and signing certificate (PEM).
+
+How it behaves:
+
+- A response must be signed by the provider's certificate, come from its entity ID, name this
+  provider's entity ID as audience and its ACS URL as recipient, and answer a sign-in Meetpad
+  started in the last 5 minutes. Sign-ins started at the provider (IdP-initiated) are refused,
+  and each assertion is accepted once. Assertions need `NotBefore`/`NotOnOrAfter`; clocks may
+  differ by up to 5 minutes, so keep the server's clock synchronised.
+- **Sign-up mode does not apply**: whoever the provider signs in, with an address in the
+  provider's domains, gets an account here; an address outside them is refused. The first account
+  still becomes the administrator, and disabled accounts stay locked out. New accounts count as
+  verified (no verification email).
+- **Linking**: a SAML sign-in never joins an existing account by its email. If the address already
+  has an account, the sign-in is refused with "An account with this email address already
+  exists…". To join them, an administrator adds the link in the database, with the provider's id
+  (shown in its URLs, `saml-…`) and the person's NameID:
+
+  ```sql
+  INSERT INTO account (id, account_id, provider_id, user_id, created_at, updated_at)
+  SELECT gen_random_uuid()::text, 'NAMEID-FROM-THE-IDP', 'saml-0123456789ab', id, now(), now()
+  FROM "user" WHERE email = 'person@example.com';
+  ```
+
+  While accounts are linked, the provider's entity ID can't change; certificates and the sign-in
+  URL can (for a rotation, paste the new metadata or certificate).
+- Removing a provider removes its links; the accounts stay and sign in another way. Sessions
+  already open run out normally. Signing out ends the Meetpad session only (no single logout).
+- **`OIDC_ONLY=true`** refuses SAML too: the variable means the OIDC provider is the only way in,
+  and the admin page can't reopen that. Providers can still be prepared.
+- Known limit: like any SAML sign-in posted back across sites, a sign-in can't be bound to the
+  browser that started it, so someone could sign a victim's browser into the attacker's own
+  account (login CSRF). It gains no access to the victim's account.
+- Several organisations on one OIDC-only setup? Brokering SAML through Keycloak or Authentik
+  into the OIDC provider (ADR-0008) also works.
 
 ## Calendars from the sign-in provider
 
@@ -423,6 +481,33 @@ LibreCal install, change the image name to `ghcr.io/soluma-io/meetpad` (in `.env
 changes: same database, volumes and environment variables. Run Compose from the same folder as
 before: it names the database volume after the folder. If you move to a new folder (for example a
 fresh `meetpad` clone), set `COMPOSE_PROJECT_NAME` to the old folder's name first.
+
+### Renamed internal names
+
+The project was called OpenCalendar, then LibreCal, now Meetpad. Names that still said OpenCalendar
+now say Meetpad where that is safe; wherever outside code, stored data or an earlier version of a
+running process uses the old name, the old name is still accepted or kept. Nothing needs to change
+on your side when you upgrade.
+
+| Name | New name | Old still accepted? | Why |
+|---|---|---|---|
+| `window.OpenCalendar` (embed API) | `window.Meetpad` | Yes, the same object | Partner sites call the old name |
+| `data-opencalendar-inline`, `-link`, `-config`, `-ready` | `data-meetpad-*` | Yes, read when the new attribute is absent | Partner sites' HTML; the embed builder now generates the new names |
+| `opencalendar:<event>` DOM events | `meetpad:<event>` | Yes, both dispatched | Partner sites listen to the old names |
+| Embed postMessage `source: "opencalendar"` | unchanged | Kept | Part of embed protocol v1; pages that listen to the frame directly check it ([embeds](./embeds.md#names-from-before-the-rename)) |
+| `X-OpenCalendar-Event`, `-Delivery`, `-Signature` (webhooks) | `X-Meetpad-*` | Yes, both sent with the same values (old ones deprecated) | Receivers verify the old signature header |
+| Webhook User-Agent `OpenCalendar-Webhooks/1` | `Meetpad-Webhooks/1 OpenCalendar-Webhooks/1` | Yes, both product tokens | Receivers may match on the old token |
+| Custom webhook header prefix `X-OpenCalendar-` (refused) | `X-Meetpad-` also refused | Yes | Both prefixes belong to the fixed headers |
+| `X-OpenCalendar-Booking` (email header, INT-019) | `X-Meetpad-Booking` | Yes, both sent (old one deprecated) | Mail add-ons read the old header |
+| `WWW-Authenticate: Bearer realm="opencalendar"` | `realm="meetpad"` | No | Informational; clients do not match on it |
+| Signed email links (accept/reject), key label `opencalendar:signed-link:v1` | `meetpad:signed-link:v1` | Yes, verified with either | Links in emails sent before the upgrade must keep working until they expire |
+| OAuth connect state cookie, encryption label `opencalendar:oauth-state` | `meetpad:oauth-state` | Yes, opened with either | A connection started just before the upgrade can finish |
+| Booking captcha key label `opencalendar:captcha:v1` | `meetpad:captcha:v1` | Yes, verified with either | A challenge issued just before the upgrade can be solved |
+| Advisory lock `opencalendar:first-admin` | unchanged | Kept | Old and new processes overlapping during an upgrade must take the same lock |
+| Prometheus metrics `opencalendar_*` | unchanged | Kept | Dashboards and alerts query these names; duplicating every series is not worth it |
+| Calendar file `PRODID:-//OpenCalendar//EN` | `-//Meetpad//EN` | No | Names the producing software only; event UIDs are unchanged |
+| Database name and user, Compose volume, `OPENCALENDAR_IMAGE`, Coolify service `opencalendar` | unchanged (`MEETPAD_IMAGE` is read first) | Kept | Existing installs keep their data, secrets and settings |
+| In-process globals (`__opencalDb`, `__ocInstanceSettingsCache`, …), the proxy's `x-opencal-embed` request header | `__meetpad*`, `x-meetpad-embed` | No | Internal to one process; never stored or seen outside |
 
 ### Upgrading to 0.11: the organization model
 

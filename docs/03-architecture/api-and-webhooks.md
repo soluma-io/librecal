@@ -145,8 +145,9 @@ server is unreachable the answer is 502 `integration_error`.
 ### The booking header (INT-019)
 
 Every email about a booking (scheduled, requested, rejected, cancelled, reschedule requested) has
-`X-OpenCalendar-Booking: <uid>`. An app with `bookings:read`, acting for the host, reads the booking
-with `GET /api/v1/bookings/{uid}`.
+`X-Meetpad-Booking: <uid>`. An app with `bookings:read`, acting for the host, reads the booking
+with `GET /api/v1/bookings/{uid}`. The same uid is also sent as `X-OpenCalendar-Booking`, the
+header's name from before the project was renamed. That name is deprecated: read `X-Meetpad-Booking`.
 
 ## Versioning policy
 
@@ -286,7 +287,7 @@ Every delivery is a JSON `POST` with this envelope. The Zod schema in
 | Field | Type | Notes |
 |---|---|---|
 | `version` | `1` | Payload version; breaking changes get a new version (per subscription `payloadVersion`). |
-| `id` | string | Delivery id, also sent as `X-OpenCalendar-Delivery`. Stable across retries: de-duplicate on it. |
+| `id` | string | Delivery id, also sent as `X-Meetpad-Delivery`. Stable across retries: de-duplicate on it. |
 | `trigger` | string | One of the triggers above. |
 | `createdAt` | ISO 8601 | When the event was emitted. |
 | `payload.booking.status` | `accepted` \| `pending` \| `awaiting_payment` \| `cancelled` \| `rejected` | Webhooks fire only once a paid booking is paid, so `awaiting_payment` is rare in deliveries. |
@@ -337,14 +338,22 @@ Headers on every delivery:
 
 ```text
 Content-Type: application/json
-User-Agent: OpenCalendar-Webhooks/1
+User-Agent: Meetpad-Webhooks/1 OpenCalendar-Webhooks/1
+X-Meetpad-Event: BOOKING_CREATED
+X-Meetpad-Delivery: 3f0c2a4e-8a51-4c52-9d0e-1f6f3b2d9c11
+X-Meetpad-Signature: t=1791201603,v1=5f2b...e9
 X-OpenCalendar-Event: BOOKING_CREATED
 X-OpenCalendar-Delivery: 3f0c2a4e-8a51-4c52-9d0e-1f6f3b2d9c11
 X-OpenCalendar-Signature: t=1791201603,v1=5f2b...e9
 ```
 
-The header names and User-Agent keep the OpenCalendar name from before the project was renamed
-(to LibreCal, then Meetpad), so receivers written for OpenCalendar keep working.
+**Deprecated: the `X-OpenCalendar-*` headers.** The project was called OpenCalendar, then
+LibreCal, now Meetpad. Every delivery still carries the `X-OpenCalendar-*` headers with the same
+values as the `X-Meetpad-*` ones, so receivers that verify `X-OpenCalendar-Signature` keep
+working. New receivers should read the `X-Meetpad-*` headers; move existing ones over when
+convenient, since the old names will be dropped in a future major version, announced in the
+changelog. The User-Agent carries both product names, so a receiver that matches on either still
+recognizes the sender. Custom headers (API-014) cannot start with `X-Meetpad-` or `X-OpenCalendar-`.
 
 - `v1 = hex(HMAC-SHA256(secret, "<t>.<rawBody>"))`, `t` in Unix seconds. The secret
   (`whsec_` + 32 random bytes, base64url) is generated per subscription, shown once after
@@ -357,7 +366,7 @@ Verification in Node.js:
 ```js
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export function verifyOpenCalendarSignature(rawBody, header, secret, toleranceSeconds = 300) {
+export function verifyMeetpadSignature(rawBody, header, secret, toleranceSeconds = 300) {
   const parts = Object.fromEntries(header.split(",").map((p) => p.trim().split("=")));
   const t = Number(parts.t);
   if (!Number.isInteger(t) || Math.abs(Date.now() / 1000 - t) > toleranceSeconds) return false;
@@ -366,8 +375,8 @@ export function verifyOpenCalendarSignature(rawBody, header, secret, toleranceSe
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
-// Express: app.post("/hooks/opencalendar", express.raw({ type: "application/json" }), (req, res) => {
-//   if (!verifyOpenCalendarSignature(req.body.toString("utf8"), req.get("X-OpenCalendar-Signature") ?? "", process.env.OPENCALENDAR_WEBHOOK_SECRET)) return res.sendStatus(401);
+// Express: app.post("/hooks/meetpad", express.raw({ type: "application/json" }), (req, res) => {
+//   if (!verifyMeetpadSignature(req.body.toString("utf8"), req.get("X-Meetpad-Signature") ?? "", process.env.MEETPAD_WEBHOOK_SECRET)) return res.sendStatus(401);
 //   const event = JSON.parse(req.body); ... res.sendStatus(204);
 // });
 ```

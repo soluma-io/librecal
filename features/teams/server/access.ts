@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { DbOrTx } from "@/db/client";
 import { membership, team } from "@/db/schema";
+import type { AuditSource } from "@/features/audit/server/source";
 
 /**
  * Team authorization (TEAM-003). Every team resource goes through `requireTeam` (what a person
@@ -30,8 +31,11 @@ export class TeamError extends Error {
   }
 }
 
-/** Who is acting: the account's server role, and whether the request came through an app. */
-export type TeamActor = { id: string; role: "admin" | "user"; viaApp?: boolean };
+/**
+ * Who is acting: the account's server role, and whether the request came through an app. A server
+ * action attaches its audit `source` (name, address, user agent) for the audit log (ADM-010).
+ */
+export type TeamActor = { id: string; role: "admin" | "user"; viaApp?: boolean; source?: AuditSource };
 
 /** `admin`: change who is in the team, its identity and deletion. `manage`: change how it works. */
 export type TeamNeed = "admin" | "manage";

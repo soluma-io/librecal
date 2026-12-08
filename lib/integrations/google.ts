@@ -9,6 +9,9 @@ import type { BusyInterval, CalendarAdapter, CalendarEventInput, OAuthCredential
  */
 
 const API = "https://www.googleapis.com/calendar/v3";
+
+/** What the adapter needs: read calendars and busy times, write events. Also the scopes a delegation asks for (INT-020). */
+export const GOOGLE_CALENDAR_SCOPES = ["https://www.googleapis.com/auth/calendar.readonly", "https://www.googleapis.com/auth/calendar.events"] as const;
 type Cred = OAuthCredential;
 
 const enc = encodeURIComponent;
@@ -115,7 +118,7 @@ export const googleCalendar: CalendarAdapter<Cred> = {
         conferenceData: { createRequest: { requestId: e.uid, conferenceSolutionKey: { type: "hangoutsMeet" } } },
       }),
     };
-    // sendUpdates=none: OpenCalendar sends its own invitations.
+    // sendUpdates=none: Meetpad sends its own invitations.
     const url = `${API}/calendars/${enc(calendarId)}/events?conferenceDataVersion=1&sendUpdates=none`;
     const res = await ctx.fetch(url, { method: "POST", headers: bearer(ctx.credential, { "content-type": "application/json" }), body: JSON.stringify(body) });
     // 409: already created by an earlier attempt (job retry), so read it back.
@@ -150,7 +153,7 @@ export const google: ProviderDefinition<Cred> = {
   oauth: {
     authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
     tokenUrl: "https://oauth2.googleapis.com/token",
-    scopes: ["openid", "email", "https://www.googleapis.com/auth/calendar.readonly", "https://www.googleapis.com/auth/calendar.events"],
+    scopes: ["openid", "email", ...GOOGLE_CALENDAR_SCOPES],
     authorizeParams: { access_type: "offline", prompt: "consent", include_granted_scopes: "true" },
     clientAuth: "body",
     async accountLabel(fetch, accessToken) {

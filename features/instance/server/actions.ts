@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { ZodType } from "zod";
 import { getDb } from "@/db/client";
+import { requestAuditSource } from "@/features/audit/server/request";
 import { type ActionState, fieldErrors } from "@/lib/actions";
 import { requireAdminAction } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
@@ -21,7 +22,7 @@ async function saveSection<T extends SettingsPatch>(schema: ZodType<T>, formData
   if (!parsed.success) {
     return { status: "error", message: "Please fix the highlighted fields.", fieldErrors: fieldErrors(parsed.error) };
   }
-  await updateInstanceSettings(getDb(), parsed.data, admin.id);
+  await updateInstanceSettings(getDb(), parsed.data, admin.id, { section, source: await requestAuditSource(admin) });
   logger.info("instance.settings_updated", { section, actorId: admin.id });
   revalidatePath("/", "layout");
   return { status: "success", message: "Settings saved." };
@@ -72,7 +73,7 @@ export async function uploadAssetAction(_prev: ActionState, formData: FormData):
   const bytes = new Uint8Array(await file.arrayBuffer());
   const check = checkAsset(kind, bytes);
   if (!check.ok) return { status: "error", message: check.message, fieldErrors: { [kind]: check.message } };
-  await putAsset(getDb(), kind, bytes, check.mimeType);
+  await putAsset(getDb(), kind, bytes, check.mimeType, await requestAuditSource(admin));
   logger.info("instance.asset_uploaded", { kind, mimeType: check.mimeType, size: bytes.byteLength, actorId: admin.id });
   revalidatePath("/", "layout");
   return { status: "success", message: "Image uploaded." };
@@ -83,7 +84,7 @@ export async function resetAssetAction(_prev: ActionState, formData: FormData): 
   if (!admin) return FORBIDDEN;
   const kind = assetKind(formData.get("kind"));
   if (!kind) return { status: "error", message: "Unknown image." };
-  await deleteAsset(getDb(), kind);
+  await deleteAsset(getDb(), kind, await requestAuditSource(admin));
   logger.info("instance.asset_removed", { kind, actorId: admin.id });
   revalidatePath("/", "layout");
   return { status: "success", message: "Restored the default image." };

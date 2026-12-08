@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { Database, DbOrTx, Tx } from "@/db/client";
 import { booking, eventType, eventTypeHost, membership, user } from "@/db/schema";
+import { teamAuditSource } from "@/features/audit/server/source";
 import { ACTIVE, type BookingRow, lockHosts, pgCode } from "@/features/bookings/server/core";
 import { refreshDisplay } from "@/features/bookings/server/host-data";
 import { findReplacement, swapOrganizer } from "@/features/bookings/server/replacement";
@@ -118,7 +119,7 @@ export async function reassignBooking(
         }
 
         const note = `Reassigned by ${actor?.name ?? "a team manager"}${reason ? `: ${reason}` : "."}${selectorReason ? ` ${selectorReason}` : ""}`;
-        const next = await swapOrganizer(tx, row, from, to, note, { kind: toUserId ? "manual" : "automatic", actorId, reason: reason ?? null });
+        const next = await swapOrganizer(tx, row, from, to, note, { kind: toUserId ? "manual" : "automatic", actorId, reason: reason ?? null, source: teamAuditSource(input.actorId) });
         // A pending request just changes hands; a confirmed meeting gets emails and a calendar move.
         if (next.status === "accepted") await hooks.onReassigned(tx, next, from);
         return { booking: next, fromUserId: from, toUserId: to };
