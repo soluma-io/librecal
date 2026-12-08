@@ -28,6 +28,7 @@ import {
 } from "@/features/payments/server/service";
 import { handlePaymentWebhook } from "@/features/payments/server/webhook";
 import { ensureDefaultSchedule } from "@/features/schedules/server/service";
+import { decideRefundForJob, refundTold } from "@/features/payments/server/deletion";
 import { createBookingProcessHandler } from "@/jobs/booking-process";
 import { createCipher } from "@/lib/crypto/encryption";
 import { renderEmail } from "@/lib/email/templates";
@@ -462,7 +463,8 @@ describe("the booking job and unpaid cancellations", () => {
       enqueueEmail: async (email) => void emails.push(email as never),
       enqueueJob: async (key) => void effects.push(key),
       payments: {
-        decideRefund: (id) => decideRefund(db, enqueue, id, now),
+        decideRefund: (id) => decideRefundForJob(db, { enqueue, cipher }, id, now),
+        refundTold: (id) => refundTold(db, id),
         closeUnpaid: (id) => db.transaction((tx) => closeUnpaidCheckout(tx, enqueue, id)),
       },
     })([{ id: "j1", data, retryCount: 0, retryLimit: 5 }]);

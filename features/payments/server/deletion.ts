@@ -1,10 +1,10 @@
-import { and, asc, desc, eq, inArray, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
 import { booking, payment } from "@/db/schema";
 import type { Cipher } from "@/lib/crypto/encryption";
 import { stableJobId } from "@/lib/jobs/job-id";
 import { errorSummary, logger } from "@/lib/logger";
-import { keepRefundNotices, queueDecidedRefundNotice } from "./refund-notice";
+import { buildRefundNotice, keepRefundNotices, queueDecidedRefundNotice } from "./refund-notice";
 import { decideRefundIn, PAID_STATES, type RefundDecision, type TxEnqueue } from "./service";
 
 /**
@@ -14,6 +14,8 @@ import { decideRefundIn, PAID_STATES, type RefundDecision, type TxEnqueue } from
  * to happen while the bookings still exist happens here, in the deleting transaction:
  * - a cancelled or declined paid booking whose own job had not decided the refund yet (that job
  *   finds the booking gone) gets it decided, by its policy, and its booker is emailed;
+ * - a refund the job decided but had not told yet (it stopped to retry its calendar sync, say)
+ *   is told by the deletion instead, from the notice the job kept on the payment;
  * - every open checkout gets a close queued, and every payment not paid keeps the booker's refund
  *   notice, so a payment that still comes in is refunded and followed by an email;
  * - a paid booking that took place stays paid: nothing goes back.
@@ -45,8 +47,9 @@ export function deletionPaymentsFor(db: Database, given?: DeletionPayments): () 
 
 /**
  * Decides the refund of a cancelled or declined paid booking (`decideRefundIn`, idempotent) and,
- * when this call is the one that decides it, queues the booker's email in the same transaction:
- * the booking's own job decides before it emails, so a refund not decided yet was not told either.
+ * when the booker has not been told of it, queues their email in the same transaction: the
+ * booking's own job decides before it emails, so a refund not decided yet was not told either, and
+ * one the job decided but not told yet carries the job's notice (`decideRefundForJob`).
  */
 export async function decideRefundAndTell(
   tx: Tx,
@@ -54,18 +57,14 @@ export async function decideRefundAndTell(
   bookingId: string,
   now: number,
 ): Promise<RefundDecision> {
-  const [before] = await tx
-    .select({ id: payment.id, refundedAmount: payment.refundedAmount })
-    .from(payment)
-    .where(and(eq(payment.bookingId, bookingId), inArray(payment.status, [...PAID_STATES])))
-    .orderBy(desc(payment.createdAt))
-    .limit(1)
-    .for("update");
+  const before = await lockPaidPayment(tx, bookingId);
   if (!before) return null;
   const decision = await decideRefundIn(tx, payments.enqueue, bookingId, now);
-  if (!decision || decision.refunded <= before.refundedAmount) return decision;
+  // Told already, unless the booking's job decided it and kept the notice for want of telling it.
+  if (!decision || (decision.refunded <= before.refundedAmount && !before.owed)) return decision;
+  if (before.owed) await tx.update(payment).set({ refundNoticeSealed: null }).where(eq(payment.id, before.id));
   if (!payments.cipher) {
-    logger.warn("payment.refund_notice_missing", { paymentId: before.id, reason: "key_unreadable" });
+    logger.warn("payment.refund_notice_missing", { paymentId: before.id, reason: "key_unreadable", owed: before.owed });
     return decision;
   }
   await queueDecidedRefundNotice(tx, { cipher: payments.cipher, enqueue: payments.enqueue }, before.id, bookingId, decision);
@@ -88,7 +87,7 @@ export const NOTHING_SETTLED: Settled = { open: [], closeCheckout: null };
 export async function settleBeforeDelete(tx: Tx, payments: () => Promise<DeletionPayments>, doomed: SQL, now: number): Promise<Settled> {
   const doomedIds = tx.select({ id: booking.id }).from(booking).where(doomed);
   const locked = await tx
-    .select({ id: payment.id, bookingId: payment.bookingId, status: payment.status })
+    .select({ id: payment.id, bookingId: payment.bookingId, status: payment.status, owed: sql<boolean>`${payment.refundNoticeSealed} is not null` })
     .from(payment)
     .where(inArray(payment.bookingId, doomedIds))
     .orderBy(asc(payment.id))
@@ -107,7 +106,9 @@ export async function settleBeforeDelete(tx: Tx, payments: () => Promise<Deletio
   const paid = new Set(locked.filter((p) => p.status === "paid" || p.status === "partially_refunded").map((p) => p.bookingId!));
   const unconfirmed = bookings.filter((b) => b.status === "pending" && paid.has(b.id)).map((b) => b.id);
   if (unconfirmed.length) await tx.update(booking).set({ status: "rejected", decidedAt: new Date(now) }).where(inArray(booking.id, unconfirmed));
-  for (const bookingId of paid) await decideRefundAndTell(tx, deps, bookingId, now);
+  // A refund its booking's job decided but did not tell yet (`decideRefundForJob`) is told here.
+  const owed = locked.filter((p) => p.owed && (PAID_STATES as readonly string[]).includes(p.status)).map((p) => p.bookingId!);
+  for (const bookingId of new Set([...paid, ...owed])) await decideRefundAndTell(tx, deps, bookingId, now);
   const unpaid = locked.filter((p) => UNPAID_STATES.includes(p.status));
   if (deps.cipher) await keepRefundNotices(tx, deps.cipher, unpaid);
   else if (unpaid.length) logger.warn("payment.refund_notice_missing", { payments: unpaid.length, reason: "key_unreadable" });
@@ -138,4 +139,54 @@ export async function closeAfterDelete(...settled: Settled[]): Promise<void> {
       );
     }
   }
+}
+
+
+/** The booking's latest paid payment, locked; `owed` when its job decided a refund and has not told it yet. */
+async function lockPaidPayment(tx: Tx, bookingId: string) {
+  const [row] = await tx
+    .select({ id: payment.id, refundedAmount: payment.refundedAmount, owed: sql<boolean>`${payment.refundNoticeSealed} is not null` })
+    .from(payment)
+    .where(and(eq(payment.bookingId, bookingId), inArray(payment.status, [...PAID_STATES])))
+    .orderBy(desc(payment.createdAt))
+    .limit(1)
+    .for("update");
+  return row;
+}
+
+/** A refund the booking's job decided and is still to tell the booker of. */
+export type OwedRefund = { paymentId: string; refunded: number };
+
+/**
+ * The booking job's refund decision (`booking.process`, PAY-004). The job tells the booker only
+ * after its calendar sync, which may stop it to retry; if the booking is deleted meanwhile (with
+ * its event type, team or host), the retry finds it gone. So when this call decides the refund,
+ * the booker's notice is kept on the payment in the same transaction, until the job has queued
+ * its emails (`refundTold`); a deletion that finds it tells the booker instead
+ * (`settleBeforeDelete`). Both use one email job id (`refundDecidedJobId`), so the booker gets one.
+ * Returns the refund the booker is still to be told of, or null.
+ */
+export async function decideRefundForJob(db: Database, deps: { enqueue: TxEnqueue; cipher: Cipher }, bookingId: string, now: number): Promise<OwedRefund | null> {
+  return db.transaction(async (tx) => {
+    const before = await lockPaidPayment(tx, bookingId);
+    if (!before) return null;
+    const decision = await decideRefundIn(tx, deps.enqueue, bookingId, now);
+    if (!decision) return null;
+    const owed = { paymentId: before.id, refunded: decision.refunded };
+    // Decided on an earlier attempt and not told yet.
+    if (before.owed) return owed;
+    if (decision.refunded <= before.refundedAmount) return null;
+    const notice = await buildRefundNotice(tx, bookingId, decision);
+    if (!notice) return null;
+    await tx.update(payment).set({ refundNoticeSealed: deps.cipher.encrypt(JSON.stringify(notice), before.id) }).where(eq(payment.id, before.id));
+    return owed;
+  });
+}
+
+/** The booking job has queued the booker's email about the refund it decided. */
+export async function refundTold(db: Database, paymentId: string): Promise<void> {
+  await db
+    .update(payment)
+    .set({ refundNoticeSealed: null })
+    .where(and(eq(payment.id, paymentId), inArray(payment.status, [...PAID_STATES])));
 }
