@@ -66,7 +66,7 @@ export function ProfileForm({ profile, image, appUrl, deleteAccount }: {
   const pageUrl = savedUsername ? `${origin}/${savedUsername}` : null;
   return (
     <>
-      <div className="flex items-center gap-3">
+      <div data-type-exception className="flex items-center gap-3">
         <ProfilePicture name={form.values.name || profile.name} image={image} className="size-12 text-base" />
         <div className="flex min-w-0 flex-col">
           <span className="truncate text-[15px] font-semibold">{form.values.name || profile.name}</span>
@@ -81,10 +81,10 @@ export function ProfileForm({ profile, image, appUrl, deleteAccount }: {
           <TextSetting form={form} name="username" label={t("usernameLabel")} prefix={`${host}/`} maxLength={32} required autoComplete="off" spellCheck={false} />
           {pageUrl && (
             <div className="flex flex-wrap gap-2">
-              <CopyButton value={pageUrl} variant="outline" size="sm" iconClassName="size-3.5" copiedMessage={t("linkCopied")}>
+              <CopyButton value={pageUrl} variant="outline" iconClassName="size-3.5" copiedMessage={t("linkCopied")}>
                 {t("copyLink")}
               </CopyButton>
-              <Button asChild variant="outline" size="sm">
+              <Button asChild variant="outline">
                 <a href={`/${savedUsername}`} target="_blank" rel="noopener">
                   <ExternalLink aria-hidden />
                   {t("openPage")}
@@ -114,7 +114,6 @@ export function ProfileForm({ profile, image, appUrl, deleteAccount }: {
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={async () => {
               await authClient.signOut();
               router.push("/login");

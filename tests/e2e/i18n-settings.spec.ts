@@ -24,7 +24,7 @@ test("an English host picks Deutsch in Settings and finds settings, calendars an
   // before it is read. The German heading below is the proof that the language was saved.
   await expect(page.locator("main form[data-saving]")).toHaveCount(0);
   await expect(bar.getByRole("heading", { level: 1 })).toHaveText(de("settings", "nav.sections.preferences"), { timeout: 30_000 });
-  await expect(page).toHaveTitle(new RegExp(de("settings", "meta.settings")));
+  await expect(page).toHaveTitle(new RegExp(de("settings", "nav.sections.preferences")));
   await expect(page.getByText(de("settings", "profile.languageDescription"))).toBeVisible();
   await expect(page.getByText(de("settings", "profile.weekDescription"))).toBeVisible();
   await expect(page.getByText(/^GMT\+\d.* · jetzt \d/)).toBeVisible();
@@ -118,7 +118,7 @@ test("an English host picks Deutsch in Settings and finds settings, calendars an
     expect(me.status()).toBe(200);
 
     await page.goto("/settings/integrations");
-    await expect(page).toHaveTitle(new RegExp(de("settings", "meta.settings")));
+    await expect(page).toHaveTitle(new RegExp(de("settings", "nav.sections.integrations")));
     await expect(page.getByRole("navigation", { name: de("settings", "nav.label") }).getByRole("link", { name: de("settings", "nav.sections.integrations"), exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: de("apps", "settings.appsTitle") })).toBeVisible();
     await expect(page.getByText(de("apps", "settings.appsDescription"))).toBeVisible();
