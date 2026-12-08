@@ -319,7 +319,7 @@ test("a row opens the account's page, where an admin disables and promotes it (A
   await pickOption(admin, admin.getByLabel("Role", { exact: true }), "Admin");
   await save(admin);
   await admin.goto(`/settings/users?q=${encodeURIComponent(memberEmail)}`);
-  await expect(row.getByRole("cell").nth(1)).toHaveText("Admin");
+  await expect(row.getByRole("cell").nth(2)).toHaveText("Admin");
 
 
   // Your own row opens nothing, and your own page offers no role control or actions.
@@ -382,7 +382,7 @@ test("+ Invite emails people a way in with a role; pending invitations resend an
   await expect(visitor).not.toHaveURL(/\/login/);
   await visitor.context().close();
   await admin.goto(`/settings/users?q=${encodeURIComponent(invitee)}`);
-  await expect(admin.getByTestId(`user-row-${invitee}`).getByRole("cell").nth(1)).toHaveText("Admin");
+  await expect(admin.getByTestId(`user-row-${invitee}`).getByRole("cell").nth(2)).toHaveText("Admin");
   await expect(admin.getByTestId(`invitation-row-${invitee}`)).toHaveCount(0);
 });
 
