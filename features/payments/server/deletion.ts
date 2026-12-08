@@ -4,7 +4,8 @@ import { booking, payment } from "@/db/schema";
 import type { Cipher } from "@/lib/crypto/encryption";
 import { stableJobId } from "@/lib/jobs/job-id";
 import { errorSummary, logger } from "@/lib/logger";
-import { buildRefundNotice, keepRefundNotices, queueDecidedRefundNotice } from "./refund-notice";
+import { type EmailRequest, sealEmail } from "@/lib/jobs/queues";
+import { buildRefundNotice, keepRefundNotices, markRefundTold, queueDecidedRefundNotice, refundDecidedJobId, refundToldAlready } from "./refund-notice";
 import { decideRefundIn, PAID_STATES, type RefundDecision, type TxEnqueue } from "./service";
 
 /**
@@ -47,9 +48,10 @@ export function deletionPaymentsFor(db: Database, given?: DeletionPayments): () 
 
 /**
  * Decides the refund of a cancelled or declined paid booking (`decideRefundIn`, idempotent) and,
- * when the booker has not been told of it, queues their email in the same transaction: the
- * booking's own job decides before it emails, so a refund not decided yet was not told either, and
- * one the job decided but not told yet carries the job's notice (`decideRefundForJob`).
+ * when its booker has not been told of it (`payment.refund_told_amount`), queues their email in
+ * the same transaction: the cancellation or decline email with its refund line, also when nothing
+ * goes back (it says so, and why). Whoever tells the booker first records it, so the booking's
+ * own job, if it still runs, does not tell them again, and neither does a later deletion.
  */
 export async function decideRefundAndTell(
   tx: Tx,
@@ -60,9 +62,14 @@ export async function decideRefundAndTell(
   const before = await lockPaidPayment(tx, bookingId);
   if (!before) return null;
   const decision = await decideRefundIn(tx, payments.enqueue, bookingId, now);
-  // Told already, unless the booking's job decided it and kept the notice for want of telling it.
-  if (!decision || (decision.refunded <= before.refundedAmount && !before.owed)) return decision;
-  if (before.owed) await tx.update(payment).set({ refundNoticeSealed: null }).where(eq(payment.id, before.id));
+  if (!decision) return decision;
+  // A paid booking still on (one that took place) has nothing to tell.
+  const [row] = await tx.select({ status: booking.status }).from(booking).where(eq(booking.id, bookingId));
+  if (row?.status !== "cancelled" && row?.status !== "rejected") return decision;
+  if (await refundToldAlready(tx, before.id, decision.refunded)) {
+    if (before.owed) await tx.update(payment).set({ refundNoticeSealed: null }).where(eq(payment.id, before.id));
+    return decision;
+  }
   if (!payments.cipher) {
     logger.warn("payment.refund_notice_missing", { paymentId: before.id, reason: "key_unreadable", owed: before.owed });
     return decision;
@@ -175,11 +182,29 @@ export async function decideRefundForJob(db: Database, deps: { enqueue: TxEnqueu
     const owed = { paymentId: before.id, refunded: decision.refunded };
     // Decided on an earlier attempt and not told yet.
     if (before.owed) return owed;
-    if (decision.refunded <= before.refundedAmount) return null;
+    // Told already (an earlier attempt, or a deletion that stopped part-way). A refund of nothing
+    // is still told: the booker hears that nothing goes back, and why.
+    if (await refundToldAlready(tx, before.id, decision.refunded)) return null;
     const notice = await buildRefundNotice(tx, bookingId, decision);
     if (!notice) return null;
     await tx.update(payment).set({ refundNoticeSealed: deps.cipher.encrypt(JSON.stringify(notice), before.id) }).where(eq(payment.id, before.id));
     return owed;
+  });
+}
+
+/**
+ * Queues the booking job's email to the booker about a refund, unless they were told of it already
+ * (by an earlier attempt of the job, or by a deletion), and records that they were told, in one
+ * transaction. Returns whether it queued the email.
+ */
+export async function tellRefund(db: Database, deps: { enqueue: TxEnqueue; cipher: Cipher }, paymentId: string, refunded: number, email: EmailRequest): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    if (!(await markRefundTold(tx, paymentId, refunded))) {
+      await tx.update(payment).set({ refundNoticeSealed: null }).where(and(eq(payment.id, paymentId), inArray(payment.status, [...PAID_STATES])));
+      return false;
+    }
+    await deps.enqueue(tx, "emailSend", sealEmail(deps.cipher, email), { id: refundDecidedJobId(paymentId, refunded) });
+    return true;
   });
 }
 
