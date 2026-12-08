@@ -42,8 +42,7 @@
     "utc": "{when} (UTC)",
     "fallback": "Auffangregel",
     "rule": "Regel {n}",
-    "deletedRule": "Gelöschte Regel",
-    "eventType": "Terminart {id}"
+    "deletedRule": "Gelöschte Regel"
   },
   "share": {
     "label": "Teilen",

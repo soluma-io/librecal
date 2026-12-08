@@ -1,9 +1,6 @@
-import { Plus } from "lucide-react";
 import { getTranslations } from "next-intl/server";
-import Link from "next/link";
 import { ConfigCell, ConfigChips, ConfigSearch, ConfigTable, ConfigTableRow } from "@/components/config-list";
-import { ConfigSection } from "@/components/config-page";
-import { Button } from "@/components/ui/button";
+import { ConfigSection, SectionAdd } from "@/components/config-page";
 import { cn } from "@/lib/cn";
 import { type DeliveryFacts, timeAgo, webhookHealth } from "../overview";
 import type { WebhookScopeChoices, WebhookSummary } from "../server/service";
@@ -108,7 +105,7 @@ export async function WebhooksTab({
   ];
 
   return (
-    <ConfigSection id="webhooks-heading" title={t("title")} description={t("description")}>
+    <ConfigSection id="webhooks-heading" title={t("title")} description={t("description")} action={<SectionAdd href={NEW_WEBHOOK_HREF} label={t("create")} />}>
       <ConfigSearch
         label={t("searchLabel")}
         placeholder={t("searchPlaceholder")}
@@ -165,14 +162,6 @@ export async function WebhooksTab({
           );
         })}
       </ConfigTable>
-      <div className="flex justify-end">
-        <Button asChild variant="outline" className="h-8 font-normal max-medium:h-10">
-          <Link href={NEW_WEBHOOK_HREF}>
-            <Plus aria-hidden />
-            {t("create")}
-          </Link>
-        </Button>
-      </div>
     </ConfigSection>
   );
 }

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createTeamAsAdmin, execSql, expectTopBar, guardBrowserErrors, pickOption, queryValue, signUpAs, waitForHydration } from "./helpers";
+import { createTeamAsAdmin, execSql, expectTopBar, guardBrowserErrors, pickOption, queryValue, sectionAdd, signUpAs, waitForHydration } from "./helpers";
 
 guardBrowserErrors();
 
@@ -20,7 +20,7 @@ test("webhooks: an admin makes one for a team on its own page, finds it by scope
   // Save (and Done after creating) sit in the page's footer, never in the top bar.
   const foot = page.locator("[data-shell=save-footer]");
   await expect(bar.getByRole("heading", { level: 1 })).toHaveText("Integrations");
-  await main.getByRole("link", { name: "Create webhook" }).click();
+  await sectionAdd(page, "Webhooks", "Create webhook").click();
 
   // A new webhook is a page: Save waits for an address, a scope and one filter.
   await expect(page).toHaveURL(/\/settings\/integrations\/webhooks\/new$/);

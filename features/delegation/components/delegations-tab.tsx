@@ -1,9 +1,6 @@
-import { Plus } from "lucide-react";
 import { getTranslations } from "next-intl/server";
-import Link from "next/link";
 import { ConfigCell, ConfigTable, ConfigTableRow } from "@/components/config-list";
-import { ConfigSection } from "@/components/config-page";
-import { Button } from "@/components/ui/button";
+import { ConfigSection, SectionAdd } from "@/components/config-page";
 import type { DelegationView } from "../server/service";
 
 /** Domain, Provider, Client, Status, People, Last check, the chevron; a phone keeps Domain, Status and the chevron. */
@@ -18,7 +15,7 @@ export const delegationHref = (id: string) => `${DELEGATIONS_HREF}&sheet=${encod
 /**
  * Administration > Integrations > Calendars (INT-020): one delegation per provider and email
  * domain, through which everyone with an address in the domain has their work calendar
- * connected. A row opens its sheet; "Add delegation" sits at the column's foot. No key is ever
+ * connected. A row opens its sheet; "Add delegation" sits in its heading. No key is ever
  * shown, only the client it belongs to. `when` writes a time in the viewer's language and zone;
  * `text` translates the English error the server stored.
  */
@@ -29,7 +26,7 @@ export async function DelegationsTab({ delegations, when, text }: {
   // A delegation that is on but failing: its error said in full under the table.
   const failures = delegations.flatMap((d) => (d.enabled && d.lastError ? [{ d, error: d.lastError }] : []));
   return (
-    <ConfigSection id="delegations-heading" title={t("title")} description={t("description")}>
+    <ConfigSection id="delegations-heading" title={t("title")} description={t("description")} action={<SectionAdd href={NEW_DELEGATION_HREF} label={t("add")} scroll={false} />}>
       <ConfigTable
         label={t("tableLabel")}
         grid={GRID}
@@ -81,14 +78,6 @@ export async function DelegationsTab({ delegations, when, text }: {
           ))}
         </ul>
       )}
-      <div className="flex justify-end">
-        <Button asChild variant="outline" className="h-8 font-normal max-medium:h-10">
-          <Link href={NEW_DELEGATION_HREF} scroll={false}>
-            <Plus aria-hidden />
-            {t("add")}
-          </Link>
-        </Button>
-      </div>
     </ConfigSection>
   );
 }

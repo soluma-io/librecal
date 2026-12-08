@@ -556,12 +556,7 @@
   },
   {
     "file": "features/bookings/server/service.ts",
-    "text": "NOT EXISTS (SELECT 1 FROM event_type et WHERE et.id = {0} AND et.team_id IS NOT NULL)",
-    "why": "SQL fragment"
-  },
-  {
-    "file": "features/bookings/server/service.ts",
-    "text": "EXISTS (SELECT 1 FROM event_type et WHERE et.id = {0} AND et.team_id = {1})",
+    "text": "NOT EXISTS (SELECT 1 FROM event_type et LEFT JOIN event_type p ON p.id = et.parent_id WHERE et.id = {0} AND (et.team_id IS NOT NULL OR p.team_id IS NOT NULL))",
     "why": "SQL fragment"
   },
   {

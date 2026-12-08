@@ -91,7 +91,8 @@ invitations** under the accounts lists who hasn't joined yet (expired ones inclu
 
 ### The account list
 
-The list shows everyone who can sign in, newest first, with their role (**Admin** or
+The list shows everyone who can sign in, newest first, with their profile picture (initials when
+they have none), their username (the address of their booking page), their role (**Admin** or
 **Member**), their status
 (**Active**, **Unverified** or **Disabled**), when they joined and when they were last active.
 
@@ -190,7 +191,7 @@ each provider's **Name**, **Domains**, **Entity ID** and when it was **Created**
 
 To add one:
 
-1. Click **Add provider** at the foot of the list. The sheet opens.
+1. Click **Add provider** in the section's heading. The sheet opens.
 2. Under **For the identity provider**, copy the **Entity ID (audience)** and the **ACS URL
    (reply URL)** into a new SAML app at your identity provider. Have it send the email address as
    an attribute named `email`, and sign its responses.
@@ -228,7 +229,7 @@ on**, newest first. **Search** finds an entry by its address, domain or reason.
 
 To add entries:
 
-1. Click **Add**. A panel opens beside the list.
+1. Click **Add entry** in the section's heading. A panel opens beside the list.
 2. Under **Block**, pick **Domains** or **Email addresses**.
 3. Enter one or more values, one per line. You can paste a whole list; commas and spaces separate
    values too. A domain may start with `@` or `*.`; both are dropped, so `@example.com`,
@@ -352,7 +353,7 @@ submitted, for example to a CRM or a chat. The **Webhooks** tab lists every webh
 **Search** finds one by address or scope; the scope chips (**All**, **Organization**, **Teams**,
 **People**, **Event types**) and **Filter** narrow the list, down to one team, person or event type.
 
-To add one, click **Create webhook** at the foot of the list. The webhook's page opens:
+To add one, click **Create webhook** in the section's heading. The webhook's page opens:
 
 1. **Endpoint URL**: where requests go. It must be a public https:// address, unless the server
    allows private addresses (`WEBHOOK_ALLOW_PRIVATE`).
@@ -383,7 +384,7 @@ delete it. A team's **Settings** tab links to its webhooks. See
 An app is another service that uses Meetpad's API for the people on this server, such as a
 webmail that shows bookings and booking links. You install it once; nobody else connects anything.
 
-1. On the **Apps** tab, click **Install app** at the foot of the list.
+1. On the **Apps** tab, click **Install app** in the section's heading.
 2. Enter the **App name** (shown here and in each person's Settings).
 3. Under **Scopes**, tick what the app may do. Nothing is ticked at first, and **Install** stays
    disabled until you tick one.
@@ -435,7 +436,7 @@ under the list.
 2. In the Google Admin console, open **Security > Access and data control > API controls >
    Domain-wide delegation**, add the service account's client ID and these scopes:
    `https://www.googleapis.com/auth/calendar.readonly,https://www.googleapis.com/auth/calendar.events`
-3. In Meetpad, click **Add delegation**, keep **Google Workspace**, enter the **Domain** (for
+3. In Meetpad, click **Add delegation** in the section's heading, keep **Google Workspace**, enter the **Domain** (for
    example `example.com`), choose the key file or paste its text, and click **Add delegation**.
 
 **Set up Microsoft 365**

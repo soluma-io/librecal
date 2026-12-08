@@ -1,9 +1,10 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { resolveBookingTarget } from "@/features/bookings/server/targets";
 import { countHostBookings, createBooking, listHostBookings, PERSONAL_BOOKINGS } from "@/features/bookings/server/service";
+import { listTeamBookings } from "@/features/bookings/server/team-list";
 import { loadDashboard } from "@/features/dashboard/server/overview";
 import { createEventType } from "@/features/event-types/server/service";
-import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
+import { createTeamEventType, setHosts, setManaged } from "@/features/teams/server/event-types";
 import { createTeam } from "@/features/teams/server/service";
 import { testDatabase } from "./helpers";
 import { booker, form, MON, NOW, managedWorld } from "./team-fixtures";
@@ -64,6 +65,45 @@ describe("team bookings on the dashboard home", () => {
     expect(data.today.map((b) => [b.eventTitle, b.teamName])).toEqual([
       ["Intro", "Acme"],
       ["Own", null],
+    ]);
+  });
+});
+
+describe("bookings on a managed event type's copy", () => {
+  beforeEach(async () => {
+    // Ada's own copy of the team's managed "Onboarding", booked at 14:00.
+    const template = await createTeamEventType(db, who("ada"), teamId, "managed", form({ title: "Onboarding", slug: "onboarding" }));
+    await setManaged(db, who("ada"), teamId, template, { lockedFields: [], assignees: ["ada"], now: NOW });
+    const copy = (await resolveBookingTarget(db, { username: "ada", slug: "onboarding" }))!;
+    await createBooking(db, { host: copy.host, eventType: copy.eventType, start: MON("14:00"), durationMin: 30, booker: booker(3), guests: [], now: NOW });
+  });
+
+  it("names the template's team on the Bookings page and the dashboard home", async () => {
+    expect((await upcoming("ada")).map((r) => [r.eventTitle, r.teamName])).toEqual([
+      ["Intro", "Acme"],
+      ["Own", null],
+      ["Onboarding", "Acme"],
+    ]);
+    const data = await loadDashboard(db, "ada", { now: Date.parse("2026-10-05T07:00:00Z"), timeZone: "UTC", weekStart: 1 });
+    expect(data.today.map((b) => [b.eventTitle, b.teamName])).toEqual([
+      ["Intro", "Acme"],
+      ["Own", null],
+      ["Onboarding", "Acme"],
+    ]);
+  });
+
+  it("files them under the team, not under personal, in the filter and the counts", async () => {
+    expect((await upcoming("ada", teamId)).map((r) => r.eventTitle)).toEqual(["Intro", "Onboarding"]);
+    expect((await upcoming("ada", PERSONAL_BOOKINGS)).map((r) => r.eventTitle)).toEqual(["Own"]);
+    expect(await countHostBookings(db, "ada", { team: teamId, now: NOW })).toMatchObject({ upcoming: 2 });
+    expect(await countHostBookings(db, "ada", { team: PERSONAL_BOOKINGS, now: NOW })).toMatchObject({ upcoming: 1 });
+  });
+
+  it("carries the badge in the team's own bookings list", async () => {
+    const rows = await listTeamBookings(db, who("ada"), teamId, { tab: "upcoming", now: NOW });
+    expect(rows.map((r) => [r.eventTitle, r.teamName])).toEqual([
+      ["Intro", "Acme"],
+      ["Onboarding", "Acme"],
     ]);
   });
 });
