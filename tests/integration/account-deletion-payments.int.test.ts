@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { booking, eventType, payment, user } from "@/db/schema";
-import { DELETION_REASON, type DeletionPayments, deleteAccount } from "@/features/account/server/service";
+import { AccountDeletionStopped, DELETION_REASON, type DeletionPayments, deleteAccount } from "@/features/account/server/service";
 import { queueCreatedEffects } from "@/features/bookings/server/after-create";
 import { cancelByAttendee, createBooking } from "@/features/bookings/server/service";
 import { DEFAULT_EVENT_TYPE, eventTypeFormSchema } from "@/features/event-types/schemas";
@@ -10,7 +10,6 @@ import type { PaymentConfig } from "@/features/payments/server/config";
 import { expirePayment, holdForPayment, sendRefund, startCheckout, type TxEnqueue } from "@/features/payments/server/service";
 import { handlePaymentWebhook } from "@/features/payments/server/webhook";
 import { ensureDefaultSchedule } from "@/features/schedules/server/service";
-import { createMaintenanceHandler, REFUND_NOTICE_RETENTION_MS } from "@/jobs/maintenance";
 import { createCipher } from "@/lib/crypto/encryption";
 import { emailJobPayload, openEmail } from "@/lib/jobs/queues";
 import { stripe } from "@/lib/payments/stripe";
@@ -40,7 +39,12 @@ let now: number;
 const enqueue: TxEnqueue = async (_tx, key, payload, options) => void jobs.push({ key, payload: payload as Record<string, unknown>, options });
 const deps = () => ({ db, cipher, config, fetch: fake.fetch, enqueue, now: () => now, appUrl: APP });
 /** What the web process hands the deletion: the queue, and closing a checkout as `payment.expire` does. */
-const payments = (): DeletionPayments => ({ enqueue, closeCheckout: (paymentId) => expirePayment(deps(), paymentId), cipher });
+const payments = (): DeletionPayments => ({
+  enqueue,
+  closeCheckout: (paymentId) => expirePayment(deps(), paymentId),
+  sendRefund: (paymentId) => sendRefund(deps(), paymentId),
+  cipher,
+});
 const webhook = (req: { body: string; headers: Headers }) => handlePaymentWebhook({ db, cipher, config, enqueue, now: () => now }, req.body, req.headers);
 
 let host: PublicHost;
@@ -212,76 +216,120 @@ describe("deleting a host while a booker is at the checkout", () => {
     // Refunded during the deletion's own close of the checkout: the booker is emailed once.
     expect(emails()).toEqual([refundNotice(open.email, { reason: DELETION_REASON })]);
   });
+});
 
-  it("still deletes when Stripe can't be reached, leaving the queued close to finish the job", async () => {
+describe("deleting a host whose money can't be settled", () => {
+  const user1 = async () => (await db.select().from(user).where(eq(user.id, "host1")))[0];
+  const stopped = (promise: Promise<unknown>) =>
+    promise.then(
+      () => expect.fail("the deletion went ahead"),
+      (error: unknown) => {
+        expect(error).toBeInstanceOf(AccountDeletionStopped);
+        return error as AccountDeletionStopped;
+      },
+    );
+
+  it("refuses with payments switched off, before anything changes", async () => {
+    const made = await paidBooking(MONDAY);
+    const open = await bookAndCheckout(MONDAY + DAY);
+    jobs = [];
+    const error = await stopped(deleteAccount(db, "host1", now, { payments: { enqueue, closeCheckout: null, cipher } }));
+    expect(error).toMatchObject({ reason: "payments_off", unsettled: { checkouts: 1, refunds: 1 }, notify: [] });
+    expect(await user1()).toMatchObject({ disabledAt: null });
+    expect((await db.select().from(booking)).map((b) => b.status).sort()).toEqual(["accepted", "awaiting_payment"]);
+    expect(await paymentRow(made.payment.id)).toMatchObject({ status: "paid", refundedAmount: 0 });
+    expect(await paymentRow(open.payment.id)).toMatchObject({ status: "pending" });
+    expect(jobs).toEqual([]);
+  });
+
+  it("deletes with payments switched off when there is no money to settle", async () => {
+    const past = await paidBooking(MONDAY);
+    now = MONDAY + DAY;
+    await deleteAccount(db, "host1", now, { payments: { enqueue, closeCheckout: null, cipher } });
+    expect(await user1()).toBeUndefined();
+    expect(await paymentRow(past.payment.id)).toMatchObject({ bookingId: null, status: "paid", refundedAmount: 0 });
+  });
+
+  it("stops when Stripe refuses a refund, tells the booker, and finishes on the next try without telling them again", async () => {
+    const made = await paidBooking(MONDAY);
+    jobs = [];
+    fake.failNext(500, "Stripe is down");
+    const error = await stopped(deleteAccount(db, "host1", now, { payments: payments() }));
+    expect(error).toMatchObject({ reason: "provider_failed", unsettled: { checkouts: 0, refunds: 1 }, cancelled: 1 });
+    // The booking stays cancelled; the caller emails its booker from the error, with the refund.
+    expect(error.notify.map((d) => d.payment)).toEqual([expect.objectContaining({ status: "refunded", refundedAmount: 5000 })]);
+    // Nothing is deleted, and the account is enabled again: it was not disabled before.
+    expect(await user1()).toMatchObject({ disabledAt: null });
+    expect(await paymentRow(made.payment.id)).toMatchObject({ bookingId: made.created.booking.id, refundedAmount: 5000, providerRefundedAmount: 0, refundToldAmount: 5000 });
+    expect(fake.refunds).toEqual([]);
+
+    jobs = [];
+    const { notify: notified } = await deleteAccount(db, "host1", now, { payments: payments() });
+    expect(notified).toEqual([]);
+    expect(await user1()).toBeUndefined();
+    expect(fake.refunds).toEqual([{ payment_intent: `pi_${made.payment.externalId}`, amount: 5000, idempotencyKey: `refund:${made.payment.id}:5000` }]);
+    expect(await paymentRow(made.payment.id)).toMatchObject({ bookingId: null, status: "refunded", providerRefundedAmount: 5000 });
+    expect(emails()).toEqual([]);
+  });
+
+  it("waits for the refunds: they reached Stripe before the account is gone", async () => {
+    const made = await paidBooking(MONDAY);
+    let atDelete: unknown;
+    const watched = payments();
+    const sendRefundThen = watched.sendRefund!;
+    await deleteAccount(db, "host1", now, {
+      payments: {
+        ...watched,
+        sendRefund: async (id) => {
+          await sendRefundThen(id);
+          atDelete = { user: await user1(), refunds: fake.refunds.length };
+        },
+      },
+    });
+    expect(atDelete).toEqual({ user: expect.objectContaining({ id: "host1" }), refunds: 1 });
+    expect(await paymentRow(made.payment.id)).toMatchObject({ bookingId: null, providerRefundedAmount: 5000 });
+  });
+
+  it("stops when Stripe can't close a checkout, and closes it on the next try", async () => {
     const open = await bookAndCheckout(MONDAY);
     jobs = [];
     fake.failNext(500, "Stripe is down");
+    const error = await stopped(deleteAccount(db, "host1", now, { payments: payments() }));
+    expect(error).toMatchObject({ reason: "provider_failed", unsettled: { checkouts: 1, refunds: 0 }, notify: [] });
+    expect(await user1()).toMatchObject({ disabledAt: null });
+    expect(await paymentRow(open.payment.id)).toMatchObject({ status: "pending", bookingId: open.created.booking.id });
+
     await deleteAccount(db, "host1", now, { payments: payments() });
-    expect(await db.select().from(user)).toHaveLength(0);
-    // The close is queued in the cancelling transaction and runs again later.
-    const close = jobs.find((j) => j.key === "paymentExpire")!;
-    expect(close.payload).toEqual({ paymentId: open.payment.id });
-    await expirePayment(deps(), open.payment.id);
+    expect(await user1()).toBeUndefined();
     expect(fake.sessions.get(open.payment.externalId!)!.status).toBe("expired");
+    expect(await paymentRow(open.payment.id)).toMatchObject({ status: "expired", bookingId: null });
+  });
+
+  it("leaves an account an administrator disabled before disabled when it stops", async () => {
+    await paidBooking(MONDAY);
+    const disabledAt = new Date(NOW - DAY);
+    await db.update(user).set({ disabledAt }).where(eq(user.id, "host1"));
+    fake.failNext(500, "Stripe is down");
+    await stopped(deleteAccount(db, "host1", now, { payments: payments() }));
+    expect(await user1()).toMatchObject({ disabledAt });
+  });
+
+  it("refunds a booker's own earlier cancellation by its policy before the account goes, and tells them once", async () => {
+    await db.update(eventType).set({ refundPolicy: { kind: "none" } });
+    const made = await paidBooking(MONDAY);
+    now = MONDAY - 60 * MIN;
+    await cancelByAttendee(db, { uid: made.created.booking.uid, token: made.created.token, now });
+    jobs = [];
+    // Nothing goes back under the policy: the booker is told so, once, even across a stopped first try.
+    const open = await bookAndCheckout(MONDAY + DAY);
+    fake.failNext(500, "Stripe is down");
+    await stopped(deleteAccount(db, "host1", now, { payments: payments() }));
+    await deleteAccount(db, "host1", now, { payments: payments() });
+    expect(emails().filter((e) => e.to === made.email)).toEqual([
+      expect.objectContaining({ template: "booking-cancelled", props: expect.objectContaining({ cancelledBy: "attendee", refund: { amount: 5000, refunded: 0, currency: "EUR" } }) }),
+    ]);
+    expect(await paymentRow(made.payment.id)).toMatchObject({ bookingId: null, status: "paid", refundedAmount: 0, refundToldAmount: 0 });
     expect(await paymentRow(open.payment.id)).toMatchObject({ status: "expired" });
-  });
-
-  it("deletes with payments switched off, leaving the checkout's close queued and its payment on record", async () => {
-    const open = await bookAndCheckout(MONDAY);
-    jobs = [];
-    await deleteAccount(db, "host1", now, { payments: { enqueue, closeCheckout: null, cipher } });
-    expect(await db.select().from(user)).toHaveLength(0);
-    // Queued with the cancellation and again in the final transaction (closing twice is a no-op).
-    expect(jobs.filter((j) => j.key === "paymentExpire").map((j) => j.options?.id)).toEqual([expect.any(String), expect.any(String)]);
-    expect(new Set(jobs.filter((j) => j.key === "paymentExpire").map((j) => j.payload.paymentId))).toEqual(new Set([open.payment.id]));
-    expect(await paymentRow(open.payment.id)).toMatchObject({ bookingId: null, status: "pending" });
-    expect(emails()).toEqual([]);
-
-    // Payments come back on and the booker, still on Stripe's page, pays: refunded and told so.
-    jobs = [];
-    expect((await webhook(fake.pay(open.payment.externalId!, now))).body).toMatchObject({ outcome: "refunded" });
-    expect(emails()).toEqual([refundNotice(open.email, { reason: DELETION_REASON })]);
-    expect(jobs.map((j) => j.key).sort()).toEqual(["emailSend", "paymentRefund"]);
-  });
-
-  it("emails a booker whose payment the queued close finds after the account is gone", async () => {
-    const open = await bookAndCheckout(MONDAY);
-    await deleteAccount(db, "host1", now, { payments: { enqueue, closeCheckout: null, cipher } });
-    fake.pay(open.payment.externalId!, now); // paid at Stripe, the webhook lost
-    jobs = [];
-    await expirePayment(deps(), open.payment.id);
-    expect(await paymentRow(open.payment.id)).toMatchObject({ status: "refunded", refundedAmount: 5000 });
-    expect(emails()).toEqual([refundNotice(open.email, { reason: DELETION_REASON })]);
-  });
-
-  it("emails a booker who cancelled before paying, whose checkout was still open when the account went", async () => {
-    const open = await bookAndCheckout(MONDAY);
-    // The booker cancels; the close queued for it can't run while payments are off.
-    await cancelByAttendee(db, { uid: open.created.booking.uid, token: open.created.token, now });
-    await deleteAccount(db, "host1", now, { payments: { enqueue, closeCheckout: null, cipher } });
-    jobs = [];
-    expect((await webhook(fake.pay(open.payment.externalId!, now))).body).toMatchObject({ outcome: "refunded" });
-    expect(emails()).toEqual([refundNotice(open.email, { cancelledBy: "attendee" })]);
-  });
-
-  it("forgets the booker's notice once no payment can come in any more", async () => {
-    const open = await bookAndCheckout(MONDAY);
-    await deleteAccount(db, "host1", now, { payments: { enqueue, closeCheckout: null, cipher } });
-    const maintenance = (at: number) => createMaintenanceHandler({ db, now: () => new Date(at) })();
-    await maintenance(Date.now() + 2 * DAY);
-    expect((await paymentRow(open.payment.id)).refundNoticeSealed).toBeTruthy();
-    await maintenance(Date.now() + REFUND_NOTICE_RETENTION_MS + DAY);
-    expect((await paymentRow(open.payment.id)).refundNoticeSealed).toBeNull();
-  });
-
-  it("keeps the booker's notice sealed, not in clear", async () => {
-    const open = await bookAndCheckout(MONDAY);
-    await deleteAccount(db, "host1", now, { payments: { enqueue, closeCheckout: null, cipher } });
-    const row = await paymentRow(open.payment.id);
-    expect(row.refundNoticeSealed).toBeTruthy();
-    expect(row.refundNoticeSealed).not.toContain("@example.com");
-    expect(row.refundNoticeSealed).not.toContain("Consultation");
   });
 });
 

@@ -30,6 +30,8 @@ export type DeletionPayments = {
   enqueue: TxEnqueue;
   /** Closes an open checkout now, as `payment.expire` does; null when payments are switched off. */
   closeCheckout: ((paymentId: string) => Promise<void>) | null;
+  /** Sends the refund recorded on a payment now, as `payment.refund` does; absent when payments are switched off. */
+  sendRefund?: ((paymentId: string) => Promise<void>) | null;
   /** Seals the refund notice kept on an open checkout's payment; null when the key can't be read. */
   cipher?: Cipher | null;
 };

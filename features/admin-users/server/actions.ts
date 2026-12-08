@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { user } from "@/db/schema";
-import { deleteAccount } from "@/features/account/server/service";
+import { AccountDeletionStopped, deleteAccount } from "@/features/account/server/service";
 import { recordAuditSafely } from "@/features/audit/server/record";
 import { requestAuditSource } from "@/features/audit/server/request";
 import { sourceFields } from "@/features/audit/server/source";
@@ -26,6 +26,10 @@ const REFUSALS = {
   LAST_ADMIN: "This is the last active admin. Make someone else an admin first.",
   NOT_FOUND: "This account no longer exists.",
 } as const;
+
+const PAYMENTS_OFF = "This account's bookings have payments to refund or close ({count}), but payments are switched off. Turn them on in Settings > Payments, then delete the account again.";
+const PROVIDER_FAILED =
+  "The account was not deleted: Stripe did not accept {count} refunds or checkout closes. It is disabled and its upcoming bookings are cancelled, with their attendees told. Try deleting it again in a few minutes.";
 
 const userId = z.string().min(1).max(100);
 const roleInput = z.object({ userId, role: z.enum(["user", "admin"]) });
@@ -83,6 +87,14 @@ export async function deleteUserAction(_prev: ActionState, formData: FormData): 
       cleanupExternal: (bookingId) => syncCancelled(getIntegrationDeps(), bookingId),
     });
   } catch (error) {
+    if (error instanceof AccountDeletionStopped) {
+      // Nothing was deleted. The bookings it cancelled before it stopped stay cancelled: their attendees are told.
+      for (const details of error.notify) await sendBookingEmails({ kind: "cancelled", details, skipHost: true });
+      logger.warn("admin.user_delete_stopped", { targetId: target, actorId: admin.id, reason: error.reason, ...error.unsettled });
+      revalidatePath("/settings", "layout");
+      const count = String(error.unsettled.checkouts + error.unsettled.refunds);
+      return { status: "error", message: (error.reason === "payments_off" ? PAYMENTS_OFF : PROVIDER_FAILED).replace("{count}", count) };
+    }
     // The account is already disabled and signed out; deleting again retries the rest.
     logger.error("admin.user_delete_failed", { targetId: target, actorId: admin.id, ...errorSummary(error) });
     revalidatePath("/settings", "layout");
