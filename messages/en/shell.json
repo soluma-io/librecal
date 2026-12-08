@@ -57,6 +57,7 @@
       "tomorrow": "Tomorrow",
       "now": "Now",
       "unconfirmed": "Unconfirmed",
+      "awaitingPayment": "Awaiting payment",
       "emptyTitle": "Nothing in the next 7 days",
       "empty": "When someone books a time, it appears here."
     },

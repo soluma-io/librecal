@@ -61,6 +61,14 @@ describe("BookingListRow", () => {
     expect(html(undefined)).not.toContain("Paid");
   });
 
+  it("marks a booking that still awaits payment, as Upcoming lists it (PAY-003)", () => {
+    const unpaid = { ...b, status: "awaiting_payment", payment: { amount: 5000, currency: "EUR", status: "pending", refundedAmount: 0 } } as HostBooking;
+    expect(html(undefined, "en", unpaid)).toContain(">Awaiting payment<");
+    expect(html(undefined, "de", unpaid)).toContain(">Zahlung ausstehend<");
+    // Neither a request to decide nor a new time asked for.
+    expect(html(undefined, "en", { ...unpaid, rescheduleRequestedAt: new Date(START - 60_000) } as HostBooking)).not.toMatch(/Needs confirmation|New time requested/);
+  });
+
   it("adds a Payment line to the booking sheet with the amount and the refund", () => {
     const row = { ...b, responses: {}, source: "web", utm: null, notes: null, payment: { amount: 5000, currency: "EUR", status: "partially_refunded", refundedAmount: 2000 } } as unknown as HostBooking;
     const sheet = (locale: "en" | "de") =>

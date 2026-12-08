@@ -27,7 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("bookings") };
 }
 
-const NOTICES = ["cancelled", "accepted", "rejected"] as const;
+const NOTICES = ["cancelled", "cancelledUnpaid", "accepted", "rejected"] as const;
 
 const TAB_ICONS: Record<BookingTab, typeof Clock> = {
   upcoming: Clock,

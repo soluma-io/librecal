@@ -2,7 +2,16 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { booking, bookingHost, payment, paymentSettings, user } from "@/db/schema";
 import { queueCreatedEffects } from "@/features/bookings/server/after-create";
-import { cancelByAttendee, cancelByHost, createBooking, findBookingById } from "@/features/bookings/server/service";
+import {
+  cancelByAttendee,
+  cancelByHost,
+  countHostBookings,
+  createBooking,
+  findBookingById,
+  findHostBookingTab,
+  listHostBookings,
+} from "@/features/bookings/server/service";
+import { loadDashboard } from "@/features/dashboard/server/overview";
 import type { IntegrationDeps } from "@/features/calendars/server/credentials";
 import { DEFAULT_EVENT_TYPE, eventTypeFormSchema } from "@/features/event-types/schemas";
 import { createEventType, type EventTypeView, findPublicEventType, findPublicHost, type PublicHost } from "@/features/event-types/server/service";
@@ -193,6 +202,30 @@ describe("a paid booking waits for payment", () => {
     const { host, eventType } = await setup();
     const created = await createBooking(db, { host, eventType, start: MONDAY_10, durationMin: 30, booker, guests: [], now, actor: { userId: "host1" } });
     expect(created.booking.status).toBe("accepted");
+  });
+});
+
+describe("the host sees a booking that waits for payment", () => {
+  it("under Upcoming with its pending payment, counted, and on Home's Coming up", async () => {
+    const { created } = await bookAndCheckout();
+    const upcoming = await listHostBookings(db, "host1", { tab: "upcoming", now });
+    expect(upcoming.map((b) => [b.id, b.status])).toEqual([[created.booking.id, "awaiting_payment"]]);
+    expect(upcoming[0].payment).toMatchObject({ status: "pending", amount: 5000, currency: "EUR" });
+    expect(await listHostBookings(db, "host1", { tab: "unconfirmed", now })).toEqual([]);
+    expect(await listHostBookings(db, "host1", { tab: "past", now })).toEqual([]);
+    expect(await countHostBookings(db, "host1", { now })).toEqual({ upcoming: 1, unconfirmed: 0 });
+    expect(await findHostBookingTab(db, "host1", created.booking.uid, now)).toBe("upcoming");
+    const home = await loadDashboard(db, "host1", { now: MONDAY_10 - HOUR, timeZone: "UTC", weekStart: 1 });
+    expect(home.upcoming.map((b) => [b.uid, b.status])).toEqual([[created.booking.uid, "awaiting_payment"]]);
+    expect(home.pendingCount).toBe(0);
+  });
+
+  it("leaves Upcoming once the hold ends unpaid", async () => {
+    const { created, payment: p } = await bookAndCheckout();
+    now = NOW + 15 * MIN;
+    await expirePayment(deps(), p.id);
+    expect(await listHostBookings(db, "host1", { tab: "upcoming", now })).toEqual([]);
+    expect(await findHostBookingTab(db, "host1", created.booking.uid, now)).toBe("cancelled");
   });
 });
 
@@ -400,6 +433,25 @@ describe("the booking job and unpaid cancellations", () => {
     expect(emails).toEqual([]);
     expect(effects).toEqual([]);
     expect(jobs).toEqual([expect.objectContaining({ key: "paymentExpire", payload: { paymentId: p.id } })]);
+  });
+
+  it("tells nobody when the host cancels a booking before it was paid, closes its checkout and refunds nothing", async () => {
+    const { created, payment: p } = await bookAndCheckout();
+    jobs = [];
+    await cancelByHost(db, { hostId: "host1", bookingId: created.booking.id, reason: "Double booked", now });
+    expect(await statusOf(created.booking.id)).toEqual({ status: "cancelled", cancelledBy: "host" });
+    const { emails, effects } = await runJob({ bookingId: created.booking.id, event: "cancelled" });
+    expect(emails).toEqual([]);
+    expect(effects).toEqual([]);
+    expect(jobs).toEqual([expect.objectContaining({ key: "paymentExpire", payload: { paymentId: p.id } })]);
+    // The close runs at once, not at the hold's end; the checkout can't be paid any more.
+    expect(jobs[0].options?.startAfter).toBeUndefined();
+    await expirePayment(deps(), p.id);
+    expect(fake.sessions.get(p.externalId!)!.status).toBe("expired");
+    expect((await db.select().from(payment).where(eq(payment.id, p.id)))[0]).toMatchObject({ status: "expired", refundedAmount: 0 });
+    expect(await statusOf(created.booking.id)).toEqual({ status: "cancelled", cancelledBy: "host" });
+    expect(jobs.some((j) => j.key === "paymentRefund")).toBe(false);
+    expect(fake.refunds).toEqual([]);
   });
 
   it("sends the confirmation with what was paid once the payment is in", async () => {

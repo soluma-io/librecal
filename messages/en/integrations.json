@@ -152,6 +152,8 @@
     "scopesTitle": "Scopes",
     "scopesDescription": "What the app may do for the person it acts for. Tick each one it needs.",
     "scopesShown": "What the app may do for the person it acts for.",
+    "scopesEditable": "What the app may do for the person it acts for. A change applies at once, from the app's next request.",
+    "lastScope": "Keep at least one scope ticked.",
     "secretTitle": "Secret",
     "secretDescription": "Enter it in the app's server-side settings. Meetpad keeps only its hash.",
     "secretLabel": "App secret",

@@ -10,6 +10,7 @@ import { TeamError } from "@/features/teams/server/access";
 import type { ActionState } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
 import { enqueue } from "@/lib/jobs/enqueue";
+import { cancelNotice } from "../booking-link";
 import { BookingFailure, cancelByTeamAdmin } from "./service";
 import { sessionActor } from "@/features/teams/server/actor";
 
@@ -24,8 +25,9 @@ export async function teamAdminCancelAction(_prev: ActionState, formData: FormDa
   const user = await requireUser();
   const parsed = schema.safeParse({ teamId: formData.get("teamId"), bookingId: formData.get("bookingId"), reason: formData.get("reason") || undefined });
   if (!parsed.success) return { status: "error", message: "Invalid request." };
+  let notice: ReturnType<typeof cancelNotice>;
   try {
-    await cancelByTeamAdmin(getDb(), {
+    const cancelled = await cancelByTeamAdmin(getDb(), {
       actorId: sessionActor(user),
       teamId: parsed.data.teamId,
       bookingId: parsed.data.bookingId,
@@ -36,6 +38,7 @@ export async function teamAdminCancelAction(_prev: ActionState, formData: FormDa
         await enqueue("bookingProcess", { bookingId: cancelled.id, event: "cancelled" }, { db: fromDrizzle(tx, sql) });
       },
     });
+    notice = cancelNotice(cancelled.payment);
   } catch (error) {
     if (error instanceof TeamError) return { status: "error", message: "Only an admin or the team's manager can do that." };
     if (error instanceof BookingFailure) return { status: "error", message: "This booking can't be cancelled anymore." };
@@ -43,5 +46,5 @@ export async function teamAdminCancelAction(_prev: ActionState, formData: FormDa
   }
   revalidatePath("/bookings");
   // Back to the team's list, where the confirmation is shown.
-  redirect(`/bookings?${new URLSearchParams({ team: parsed.data.teamId, notice: "cancelled" })}`);
+  redirect(`/bookings?${new URLSearchParams({ team: parsed.data.teamId, notice })}`);
 }

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ShellProvider } from "@/components/shell/shell-provider";
 import { API_SCOPES } from "@/lib/api/keys";
 import { MESSAGES } from "@/lib/i18n/messages";
-import { AppPage, type AppPageData } from "./app-page";
+import { AppPage, type AppPageData, nextScopes } from "./app-page";
 import { InstallAppPage } from "./install-app-page";
 
 vi.mock("next/navigation", () => ({
@@ -17,6 +17,7 @@ vi.mock("../server/actions", () => ({
   installAppAction: vi.fn(),
   rotateAppSecretAction: vi.fn(),
   revokeAppAction: vi.fn(),
+  updateAppAction: vi.fn(),
 }));
 
 const html = (node: ReactNode, locale: "en" | "de" = "en") =>
@@ -47,6 +48,7 @@ const data: AppPageData = {
     },
   ],
   shown: 100,
+  scopes: API_SCOPES,
 };
 
 /** Where each text first shows in the page. */
@@ -93,11 +95,32 @@ describe("AppPage", () => {
     expect(out).toContain("No writes yet.");
   });
 
-  it("shows a revoked app without Rotate or Revoke", () => {
+  it("edits the name and the scopes, every scope offered and the app's own ticked, saving on change", () => {
+    const out = html(<AppPage {...data} />);
+    const name = out.match(/<input[^>]*id="name"[^>]*>/)?.[0] ?? "";
+    expect(name).toContain('value="Mail Relay"');
+    expect(name).toContain('maxLength="60"');
+    expect(name).not.toContain("readOnly");
+    expect(out).not.toMatch(/<button[^>]*type="submit"/);
+    for (const scope of API_SCOPES) expect(out).toContain(`>${scope}<`);
+    const ticked = [...out.matchAll(/<button[^>]*role="checkbox"[^>]*>/g)].map((m) => m[0]);
+    expect(ticked).toHaveLength(API_SCOPES.length);
+    expect(ticked.filter((b) => b.includes('aria-checked="true"')).map((b) => b.match(/id="([^"]+)"/)?.[1])).toEqual([
+      "scope-profile-read",
+      "scope-bookings-read",
+    ]);
+    expect(out).toContain("A change applies at once, from the app&#x27;s next request.");
+  });
+
+  it("shows a revoked app read-only, without Rotate or Revoke", () => {
     const out = html(<AppPage {...data} app={{ ...data.app, revokedOn: "6 Dec 2026" }} />);
     expect(out).toContain("Revoked on 6 Dec 2026.");
     expect(out).not.toContain("Rotate secret");
     expect(out).not.toContain('data-testid="revoke-app"');
+    expect(out.match(/<input[^>]*id="app-name"[^>]*>/)?.[0]).toContain("readOnly");
+    expect(out).not.toContain('role="checkbox"');
+    expect(out).not.toContain(">event_types:read<");
+    expect(out).not.toContain("applies at once");
   });
 
   it("speaks German", () => {
@@ -105,12 +128,26 @@ describe("AppPage", () => {
     expect(out).toContain("Geheimnis erneuern");
     expect(out).toContain("Widerrufen");
     expect(out).toContain("Einstellungen");
+    expect(out).toContain("Eine Änderung gilt sofort, ab der nächsten Anfrage der App.");
   });
 
   it("confirms a rotation with the words the app's admin needs", () => {
     expect(MESSAGES.en.integrations.app.rotateBody).toBe(
       "The app stops working until its new secret is entered where it is configured.",
     );
+  });
+});
+
+describe("nextScopes", () => {
+  const all = ["profile:read", "event_types:read", "bookings:read"];
+
+  it("adds a ticked scope in the list's order and drops an unticked one", () => {
+    expect(nextScopes(all, ["bookings:read"], "profile:read", true)).toEqual(["profile:read", "bookings:read"]);
+    expect(nextScopes(all, ["profile:read", "bookings:read"], "profile:read", false)).toEqual(["bookings:read"]);
+  });
+
+  it("refuses to untick the last scope", () => {
+    expect(nextScopes(all, ["bookings:read"], "bookings:read", false)).toBeNull();
   });
 });
 

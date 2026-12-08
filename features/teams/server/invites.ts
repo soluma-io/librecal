@@ -1,6 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import type { AuditSource } from "@/features/audit/server/source";
+import { type AuditSource, teamAuditSource } from "@/features/audit/server/source";
 import { membership, team, teamInviteLink, user } from "@/db/schema";
 import type { Cipher } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
@@ -99,14 +99,19 @@ export async function createInviteLink(
   if (!creator?.verified) throw new TeamError("EMAIL_NOT_VERIFIED");
   const id = newId();
   const token = randomToken(32);
-  await db.insert(teamInviteLink).values({
-    id,
-    teamId,
-    tokenHash: hashToken(token),
-    encryptedToken: cipher.encrypt(token, aad(id)),
-    createdBy: actorId,
-    expiresAt: new Date(now + input.expiresInDays * 86_400_000),
-    maxUses: input.maxUses,
+  const expiresAt = new Date(now + input.expiresInDays * 86_400_000);
+  await db.transaction(async (tx) => {
+    await tx.insert(teamInviteLink).values({
+      id,
+      teamId,
+      tokenHash: hashToken(token),
+      encryptedToken: cipher.encrypt(token, aad(id)),
+      createdBy: actorId,
+      expiresAt,
+      maxUses: input.maxUses,
+    });
+    // ADM-010: the link's id and limits, never its token.
+    await recordTeamEvent(tx, teamAuditSource(actor), "team.invite_link_created", { id: teamId }, { linkId: id, expiresAt: expiresAt.toISOString(), maxUses: input.maxUses });
   });
   return { id, url: linkUrl(token, appUrl) };
 }
@@ -132,11 +137,14 @@ export async function listInviteLinks(
 
 export async function revokeInviteLink(db: Database, actor: TeamActor, teamId: string, id: string): Promise<void> {
   await requireTeamFor(db, actor, teamId, "admin");
-  const deleted = await db
-    .delete(teamInviteLink)
-    .where(and(eq(teamInviteLink.id, id), eq(teamInviteLink.teamId, teamId)))
-    .returning({ id: teamInviteLink.id });
-  if (!deleted.length) throw new TeamError("INVITATION_NOT_FOUND");
+  await db.transaction(async (tx) => {
+    const [deleted] = await tx
+      .delete(teamInviteLink)
+      .where(and(eq(teamInviteLink.id, id), eq(teamInviteLink.teamId, teamId)))
+      .returning({ id: teamInviteLink.id, uses: teamInviteLink.uses });
+    if (!deleted) throw new TeamError("INVITATION_NOT_FOUND");
+    await recordTeamEvent(tx, teamAuditSource(actor), "team.invite_link_revoked", { id: teamId }, { linkId: deleted.id, uses: deleted.uses });
+  });
 }
 
 /**

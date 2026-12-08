@@ -13,6 +13,7 @@
     "yesterday": "Gestern, {date}",
     "notices": {
       "cancelled": "Buchung abgesagt. Der Teilnehmer wurde benachrichtigt.",
+      "cancelledUnpaid": "Buchung abgesagt. Sie war noch nicht bezahlt: Niemand wurde per E-Mail benachrichtigt, und der Bezahlvorgang ist geschlossen.",
       "accepted": "Buchung angenommen. Der Teilnehmer wurde benachrichtigt.",
       "rejected": "Buchung abgelehnt. Der Teilnehmer wurde benachrichtigt."
     },
@@ -136,7 +137,9 @@
   "cancelDialog": {
     "title": "Diese Buchung absagen?",
     "body": "{name} wird per E-Mail benachrichtigt.",
+    "bodyUnpaid": "{name} hat noch nicht bezahlt. Es wird keine E-Mail versendet: Der Bezahlvorgang wird geschlossen, und die Zeit ist wieder frei.",
     "reasonLabel": "Grund der Absage (wird an {name} gesendet)",
+    "reasonLabelUnpaid": "Grund der Absage (wird bei der Buchung gespeichert, nicht versendet)",
     "back": "Zurück",
     "submit": "Buchung absagen"
   },

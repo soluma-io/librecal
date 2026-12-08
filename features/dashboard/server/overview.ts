@@ -11,7 +11,10 @@ const DAY = 86_400_000;
 export const COMING_UP_DAYS = 7;
 
 export type DashboardData = {
-  /** Accepted and pending bookings that haven't ended, starting today or in the next six days (local). */
+  /**
+   * Active bookings (accepted, pending, awaiting payment) that haven't ended, starting today or in the next
+   * six days (local), as the Bookings page's Upcoming tab lists them.
+   */
   upcoming: OverviewBooking[];
   /** Every active booking that starts today, including the ones already over. */
   today: OverviewBooking[];
@@ -35,7 +38,7 @@ async function listWindow(db: Database, hostId: string, from: number, to: number
     .from(booking)
     .innerJoin(eventType, eq(eventType.id, booking.eventTypeId))
     .leftJoin(team, eq(team.id, eventType.teamId))
-    .where(and(isHostOf(hostId), inArray(booking.status, ["accepted", "pending"]), gte(booking.startAt, new Date(from)), lt(booking.startAt, new Date(to))))
+    .where(and(isHostOf(hostId), inArray(booking.status, [...ACTIVE]), gte(booking.startAt, new Date(from)), lt(booking.startAt, new Date(to))))
     .orderBy(asc(booking.startAt))
     .limit(100);
   const ids = rows.map((r) => r.booking.id);

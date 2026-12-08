@@ -127,6 +127,10 @@ Even with changes allowed, an administrator signed in as you can never change yo
 two-factor sign-in, email, sessions or this setting, and can't delete your account. Each time lasts
 an hour at most. Lowering the setting ends any running one at once.
 
+Each time an administrator signs in as you, you get an email saying who, when it started and when
+it ends at the latest, how (view only or changes allowed) and the reason they gave, with a link to
+this page.
+
 Below the setting, **Recent admin sign-ins** lists who signed in as you, when, how (view only or
 changes allowed) and the reason they gave.
 

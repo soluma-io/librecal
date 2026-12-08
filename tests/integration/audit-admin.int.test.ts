@@ -129,6 +129,43 @@ describe("apps (ADM-010)", () => {
     expect(text).not.toContain(rotated.secret!);
     expect(text).not.toContain((await db.select().from(app))[0].secretHash);
   });
+
+  it("records a rename and a scope change with what they were and are, and nothing when nothing changed", async () => {
+    const installed = await apps.installAppAction(idle, form({ name: "Mail", scopes: ["profile:read"] }));
+    const appId = installed.appId!;
+    expect(await apps.updateAppAction(idle, form({ appId, name: "  Mail Relay " }))).toMatchObject({ status: "success" });
+    expect(await apps.updateAppAction(idle, form({ appId, scopes: ["bookings:read", "profile:read"] }))).toMatchObject({ status: "success" });
+    // The same name and the same scopes in another order change nothing.
+    expect(await apps.updateAppAction(idle, form({ appId, name: "Mail Relay" }))).toMatchObject({ status: "success" });
+    expect(await apps.updateAppAction(idle, form({ appId, scopes: ["profile:read", "bookings:read"] }))).toMatchObject({ status: "success" });
+
+    const rows = (await events()).filter((e) => e.action === "app.updated");
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(row).toMatchObject({ ...ADA, targetType: "app", targetId: appId, targetLabel: "Mail Relay" });
+    expect(rows[0].data).toEqual({ keys: ["name"], name: { from: "Mail", to: "Mail Relay" } });
+    expect(rows[1].data).toEqual({ keys: ["scopes"], scopes: { from: ["profile:read"], to: ["profile:read", "bookings:read"] } });
+    expect(await db.select({ name: app.name, scopes: app.scopes }).from(app)).toEqual([{ name: "Mail Relay", scopes: ["profile:read", "bookings:read"] }]);
+    const text = JSON.stringify(rows);
+    expect(text).not.toContain(installed.secret!);
+    expect(text).not.toContain((await db.select().from(app))[0].secretHash);
+  });
+
+  it("refuses a bad name, no or unknown scopes, a revoked app and a member, and records nothing", async () => {
+    const installed = await apps.installAppAction(idle, form({ name: "Mail", scopes: ["profile:read"] }));
+    const appId = installed.appId!;
+    expect(await apps.updateAppAction(idle, form({ appId, name: "  " }))).toMatchObject({ status: "error", fieldErrors: { name: "App name is required" } });
+    expect(await apps.updateAppAction(idle, form({ appId, name: "Mail\nRelay" }))).toMatchObject({ status: "error", fieldErrors: { name: "Use a single line" } });
+    expect(await apps.updateAppAction(idle, form({ appId, name: "x".repeat(61) }))).toMatchObject({ status: "error", fieldErrors: { name: expect.any(String) } });
+    expect(await apps.updateAppAction(idle, form({ appId, scopes: ["nope"] }))).toMatchObject({ status: "error" });
+    expect(await apps.updateAppAction(idle, form({ appId }))).toMatchObject({ status: "error" });
+    signedIn = "grace";
+    expect(await apps.updateAppAction(idle, form({ appId, name: "Mine" }))).toMatchObject({ status: "error", message: "Only instance administrators can change these settings." });
+    signedIn = "ada";
+    await apps.revokeAppAction(idle, form({ appId }));
+    expect(await apps.updateAppAction(idle, form({ appId, name: "Mail Relay" }))).toMatchObject({ status: "error", message: "Invalid request." });
+    expect((await events()).map((e) => e.action)).toEqual(["app.created", "app.revoked"]);
+    expect(await db.select({ name: app.name, scopes: app.scopes }).from(app)).toEqual([{ name: "Mail", scopes: ["profile:read"] }]);
+  });
 });
 
 describe("instance settings (ADM-010)", () => {

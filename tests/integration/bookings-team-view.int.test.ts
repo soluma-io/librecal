@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { attendee, booking, eventType } from "@/db/schema";
+import { attendee, booking, eventType, payment } from "@/db/schema";
 import { loadBookingsView } from "@/features/bookings/server/bookings-view";
 import { createBooking } from "@/features/bookings/server/service";
 import { resolveBookingTarget } from "@/features/bookings/server/targets";
@@ -89,6 +89,33 @@ describe("a team's bookings in Bookings", () => {
       roundRobinWindowDays: 30,
     });
     expect(await canReassign()).toEqual({ [ids.cy]: true, [ids.dee]: false });
+  });
+
+  it("lists a booking still awaiting payment under Upcoming with its payment, never to be reassigned (PAY-003)", async () => {
+    const [rr] = await db.select({ id: eventType.id }).from(eventType).where(eq(eventType.slug, "rr-cy"));
+    await setHosts(db, who("ada"), teamId, rr.id, {
+      hosts: [
+        { userId: "cy", isFixed: false, weight: 100, priority: 2 },
+        { userId: "dee", isFixed: false, weight: 100, priority: 2 },
+      ],
+      roundRobinWindowDays: 30,
+    });
+    await db.update(booking).set({ status: "awaiting_payment" }).where(eq(booking.id, ids.cy));
+    await db.insert(payment).values({ id: "pay-cy", bookingId: ids.cy, provider: "stripe", amount: 5000, currency: "EUR", holdUntil: new Date(NOW + 15 * 60_000) });
+    const result = await view("bob", teamId);
+    expect(result.bookings.map((b) => [b.id, b.status])).toEqual([
+      [ids.cy, "awaiting_payment"],
+      [ids.dee, "accepted"],
+    ]);
+    const unpaid = result.bookings[0];
+    expect(unpaid.payment).toMatchObject({ status: "pending", amount: 5000 });
+    expect("canReassign" in unpaid && unpaid.canReassign).toBe(false);
+    expect(result.counts).toEqual({ upcoming: 2, unconfirmed: 0 });
+    // The host's own list shows it too.
+    expect((await view("cy")).bookings.map((b) => [b.id, b.status])).toEqual([
+      [ids.cy, "awaiting_payment"],
+      [ids.personal, "accepted"],
+    ]);
   });
 
   it("ignores an event type the view does not offer instead of matching nothing", async () => {

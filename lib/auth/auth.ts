@@ -467,8 +467,9 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn, onUserChanged }: 
       // anyone with a password must give it. Email-link sign-ins get the same challenge
       // (lib/auth/two-factor-challenge.ts).
       twoFactor({ issuer: "Meetpad", allowPasswordless: true }),
-      // ADM-016: admins sign in as members who allowed it; see lib/auth/impersonation.ts.
-      impersonation({ db, twoFactorPending: (person) => mustSetUpTwoFactor(db, person, { oidcOnly: env.OIDC_ONLY }) }),
+      // ADM-016: admins sign in as members who allowed it, and the member is emailed each time;
+      // see lib/auth/impersonation.ts.
+      impersonation({ db, twoFactorPending: (person) => mustSetUpTwoFactor(db, person, { oidcOnly: env.OIDC_ONLY }), sendEmail, appUrl: env.APP_URL }),
       // SAML 2.0 (AUTH-007, ADR-0020). Providers come from the admin UI; the plugin's own
       // management endpoints are refused above (and `providersLimit: 0` refuses registration too).
       // Responses must be signed (Response or Assertion), answer a request we sent (no

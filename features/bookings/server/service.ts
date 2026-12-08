@@ -457,12 +457,12 @@ function teamWhere(teamFilter: string | undefined) {
 }
 
 /**
- * Which bookings a tab shows. Upcoming includes requests still waiting for the host's decision
- * (they hold the time too); Unconfirmed shows only those.
+ * Which bookings a tab shows. Upcoming includes requests still waiting for the host's decision and
+ * bookings still awaiting payment (both hold the time too); Unconfirmed shows only the requests.
  */
 export function tabWhere(tab: BookingTab, now: Date) {
   return {
-    upcoming: and(inArray(booking.status, ["accepted", "pending"]), gte(booking.endAt, now)),
+    upcoming: and(inArray(booking.status, [...ACTIVE]), gte(booking.endAt, now)),
     unconfirmed: and(inArray(booking.status, ["pending"]), gte(booking.endAt, now)),
     past: and(inArray(booking.status, [...ACTIVE]), lt(booking.endAt, now)),
     cancelled: inArray(booking.status, ["cancelled", "rejected"]),

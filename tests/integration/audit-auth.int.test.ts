@@ -121,6 +121,71 @@ describe("sign-in events (ADM-010)", () => {
   });
 });
 
+describe("wrong two-factor codes at sign-in (ADM-010)", () => {
+  const wrong = (code: string) => (code === "000000" ? "111111" : "000000");
+
+  it("records a wrong code after the password as a refused sign-in of that person, never the code", async () => {
+    const a = await enrolled("ada@example.com");
+    await clearAuditLog(db);
+    const challenge = await a.auth.handler(request("/sign-in/email", { email: "ada@example.com", password: PASSWORD }, "203.0.113.16"));
+    const bad = wrong(await a.totp());
+    const verify = await a.auth.handler(request("/two-factor/verify-totp", { code: bad }, "203.0.113.16", cookiesOf(challenge)));
+    expect(verify.status).toBe(401);
+    const recorded = await events();
+    expect(recorded).toEqual([
+      expect.objectContaining({
+        action: "auth.sign_in_failed",
+        actorId: null,
+        targetType: "user",
+        targetId: a.userId,
+        targetLabel: "ada@example.com",
+        ip: "203.0.113.16",
+        userAgent: UA,
+        data: { method: "two_factor", code: "INVALID_CODE" },
+      }),
+    ]);
+    expect(JSON.stringify(recorded)).not.toContain(bad);
+  });
+
+  it("records a wrong backup code the same way", async () => {
+    const a = await enrolled("ada@example.com");
+    await clearAuditLog(db);
+    const challenge = await a.auth.handler(request("/sign-in/email", { email: "ada@example.com", password: PASSWORD }, "203.0.113.17"));
+    const verify = await a.auth.handler(request("/two-factor/verify-backup-code", { code: "aaaaa-bbbbb" }, "203.0.113.17", cookiesOf(challenge)));
+    expect(verify.status).toBeGreaterThanOrEqual(400);
+    expect(await events()).toEqual([
+      expect.objectContaining({ action: "auth.sign_in_failed", targetId: a.userId, ip: "203.0.113.17", data: expect.objectContaining({ method: "two_factor" }) }),
+    ]);
+  });
+
+  it("then records the right code as the sign-in", async () => {
+    const a = await enrolled("ada@example.com");
+    await clearAuditLog(db);
+    const challenge = await a.auth.handler(request("/sign-in/email", { email: "ada@example.com", password: PASSWORD }, "203.0.113.18"));
+    const code = await a.totp();
+    await a.auth.handler(request("/two-factor/verify-totp", { code: wrong(code) }, "203.0.113.18", cookiesOf(challenge)));
+    const verify = await a.auth.handler(request("/two-factor/verify-totp", { code }, "203.0.113.18", cookiesOf(challenge)));
+    expect(verify.status).toBe(200);
+    expect(await actions()).toEqual(["auth.sign_in_failed", "auth.sign_in"]);
+  });
+
+  it("does not record a wrong code while setting two-factor up (no sign-in is under way)", async () => {
+    const a = await signedIn("ada@example.com");
+    await startTwoFactorSetup(a.auth, a.headers, PASSWORD);
+    await clearAuditLog(db);
+    await confirmTwoFactor(a.auth, a.headers, "000000").catch(() => undefined);
+    expect(await events()).toEqual([]);
+  });
+
+  it("does not record a code sent without a sign-in under way", async () => {
+    const { auth } = await account("ada@example.com");
+    await clearAuditLog(db);
+    const res = await auth.handler(request("/two-factor/verify-totp", { code: "000000" }, "203.0.113.19"));
+    expect(res.status).toBe(401);
+    expect(await events()).toEqual([]);
+  });
+});
+
 describe("two-factor and sign-out events (ADM-010)", () => {
   it("records turning two-factor on and off, by and for the person", async () => {
     const a = await enrolled("ada@example.com");

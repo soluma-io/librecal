@@ -13,6 +13,7 @@
     "yesterday": "Yesterday, {date}",
     "notices": {
       "cancelled": "Booking cancelled. The invitee has been notified.",
+      "cancelledUnpaid": "Booking cancelled. It wasn’t paid yet, so nobody was emailed and its checkout is closed.",
       "accepted": "Booking accepted. The invitee has been notified.",
       "rejected": "Booking declined. The invitee has been notified."
     },
@@ -136,7 +137,9 @@
   "cancelDialog": {
     "title": "Cancel this booking?",
     "body": "{name} is notified by email.",
+    "bodyUnpaid": "{name} hasn’t paid yet. Nobody is emailed: the checkout closes and the time is free again.",
     "reasonLabel": "Reason for cancelling (sent to {name})",
+    "reasonLabelUnpaid": "Reason for cancelling (kept with the booking, not sent)",
     "back": "Back",
     "submit": "Cancel booking"
   },

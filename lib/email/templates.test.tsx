@@ -195,6 +195,55 @@ describe("renderEmail", () => {
     });
   });
 
+  describe("an administrator signed in as you (ADM-016)", () => {
+    const props = {
+      name: "Mo",
+      adminName: "Ada <b>",
+      mode: "read" as const,
+      reason: "Your booking page shows no times",
+      start: Date.parse("2030-01-07T10:00:00Z"),
+      end: Date.parse("2030-01-07T11:00:00Z"),
+      timeZone: "Europe/Berlin",
+      hour12: false,
+      url: "https://x.test/settings/security",
+    };
+
+    it("says who, when, why, how, until when, and links to Settings > Security", async () => {
+      const email = await renderEmail({ template: "impersonation-started", props });
+      expect(email.subject).toBe("Ada <b> signed in as you on Meetpad");
+      expect(email.html).not.toContain("Ada <b>");
+      expect(email.text).toContain("Ada <b>");
+      expect(email.text).toContain("Your booking page shows no times");
+      expect(email.text).toContain("View only");
+      expect(email.text).toContain("Monday, January 7, 2030, 11:00");
+      expect(email.text).toContain("12:00");
+      expect(email.text).toContain("one hour");
+      expect(email.text).toContain("Settings > Security");
+      expect(email.text).toContain("https://x.test/settings/security");
+      expect(email.text).not.toContain("If you didn’t request this");
+      const write = await renderEmail({ template: "impersonation-started", props: { ...props, mode: "write", hour12: true } });
+      expect(write.text).toContain("Changes allowed");
+      expect(write.text).toMatch(/11:00\sAM/);
+    });
+
+    it("is written in the member's language", async () => {
+      const email = await renderEmail({ template: "impersonation-started", props }, undefined, { locale: "de" });
+      expect(email.subject).toBe("Ada <b> hat sich bei Meetpad als Sie angemeldet");
+      expect(email.html).toContain('lang="de"');
+      expect(email.text).toContain("Nur ansehen");
+      expect(email.text).toContain("Montag, 7. Januar 2030, 11:00");
+      expect(email.text).toContain("Einstellungen > Sicherheit");
+      expect(email.text).toContain("Ihr");
+      const write = await renderEmail({ template: "impersonation-started", props: { ...props, mode: "write" } }, undefined, { locale: "de" });
+      expect(write.text).toContain("Änderungen erlaubt");
+    });
+
+    it("keeps the instance's own footer", async () => {
+      const email = await renderEmail({ template: "impersonation-started", props }, { ...DEFAULT_EMAIL_BRANDING, customFooter: "Acme Inc." });
+      expect(email.text).toContain("Acme Inc.");
+    });
+  });
+
   describe("instance branding (ADM-011)", () => {
     const acme = {
       ...DEFAULT_EMAIL_BRANDING,

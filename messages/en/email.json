@@ -136,5 +136,23 @@
     "roleAdmin": "an admin",
     "cta": "Create your account",
     "note": "The invitation expires in 14 days. If you weren't expecting it, you can ignore this email."
+  },
+  "impersonationStarted": {
+    "subject": "{admin} signed in as you on {appName}",
+    "preview": "An administrator signed in to {appName} as you",
+    "heading": "Hi {name}",
+    "intro": "{admin}, an administrator of {appName}, signed in as you. You allowed this under Settings > Security.",
+    "started": "Started:",
+    "ends": "Ends:",
+    "endsAt": "{time} at the latest (one hour at most)",
+    "access": "Access:",
+    "modeRead": "View only",
+    "modeWrite": "Changes allowed",
+    "reason": "Reason:",
+    "whatRead": "They can look around your account but can't change anything.",
+    "whatWrite": "They can also make changes for you; each one is recorded. Your password, two-factor sign-in, email and sessions stay off limits.",
+    "cta": "Open Settings > Security",
+    "note": "Every time an administrator signs in as you is listed there. To stop it, set “Let admins sign in as you to help” to Off; that also ends a session that is still running.",
+    "footer": "Sent by {appName} each time an administrator signs in as you."
   }
 }

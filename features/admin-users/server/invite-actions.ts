@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requestAuditSource } from "@/features/audit/server/request";
 import { type ActionState, parsePayload } from "@/lib/actions";
 import { hitAccountLimit } from "@/lib/auth/lockout";
 import { requireAdminAction } from "@/lib/auth/session";
@@ -37,7 +38,7 @@ export async function inviteUsersAction(_prev: ActionState, formData: FormData):
   if (!parsed.ok) return parsed.state;
   const db = getDb();
   if (await overLimit(admin.id)) return RATE_LIMITED;
-  const result = await inviteToInstance(db, admin.id, parsed.data, Date.now());
+  const result = await inviteToInstance(db, admin.id, parsed.data, Date.now(), await requestAuditSource(admin));
   if (!result.ok) {
     return {
       status: "error",
@@ -62,7 +63,7 @@ export async function resendInvitationAction(_prev: ActionState, formData: FormD
   const parsed = invitationId.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { status: "error", message: "Invalid request." };
   if (await overLimit(admin.id)) return RATE_LIMITED;
-  const renewed = await renewInstanceInvitation(getDb(), admin.id, parsed.data.invitationId, Date.now());
+  const renewed = await renewInstanceInvitation(getDb(), admin.id, parsed.data.invitationId, Date.now(), await requestAuditSource(admin));
   revalidatePath(USERS_PATH);
   if (!renewed) return GONE;
   const env = getEnv();
@@ -77,7 +78,7 @@ export async function revokeInvitationAction(_prev: ActionState, formData: FormD
   if (!admin) return FORBIDDEN;
   const parsed = invitationId.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { status: "error", message: "Invalid request." };
-  const revoked = await revokeInstanceInvitation(getDb(), parsed.data.invitationId);
+  const revoked = await revokeInstanceInvitation(getDb(), parsed.data.invitationId, await requestAuditSource(admin));
   revalidatePath(USERS_PATH);
   if (!revoked) return GONE;
   logger.info("admin.invitation_revoked", { actorId: admin.id, invitationId: parsed.data.invitationId });

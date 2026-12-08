@@ -17,7 +17,7 @@ beforeEach(async () => {
 });
 
 const PASSWORD = "correct horse battery";
-const { auth } = testAuth(db);
+const { auth, sent } = testAuth(db);
 
 /** A cookie jar: later Set-Cookie headers replace earlier values, expired ones drop out. */
 function jar(initial = "") {
@@ -113,6 +113,65 @@ describe("starting (ADM-016)", () => {
     const [started] = await events("impersonation.started");
     expect(started).toMatchObject({ actorId: admin.id, targetType: "user", targetId: member.id, data: { mode: "read", reason: "Help with a booking" } });
     expect(started.actorLabel).toContain("ada@example.com");
+  });
+
+  it("emails the member who, when, why, how and until when, with a link to their security settings", async () => {
+    sent.length = 0;
+    const admin = await person("ada@example.com", { role: "admin" });
+    const member = await person("mo@example.com", { consent: "write" });
+    await db.update(user).set({ timeZone: "Europe/Berlin", timeFormat: 12 }).where(eq(user.id, member.id));
+    const res = await start(admin.cookies.header, { userId: member.id, write: true });
+    expect(res.status).toBe(200);
+    const cookies = jar(admin.cookies.header).take(res);
+    const current = await auth.api.getSession({ headers: new Headers({ cookie: cookies.header }) });
+
+    const mails = sent.filter((m) => m.template === "impersonation-started");
+    expect(mails).toHaveLength(1);
+    const [mail] = mails;
+    expect(mail).toMatchObject({
+      to: "mo@example.com",
+      props: {
+        name: "mo",
+        adminName: "ada",
+        mode: "write",
+        reason: "Help with a booking",
+        timeZone: "Europe/Berlin",
+        hour12: true,
+        url: "http://localhost:3000/settings/security",
+      },
+    });
+    if (mail.template !== "impersonation-started") throw new Error("unexpected template");
+    expect(mail.props.end - mail.props.start).toBe(60 * 60_000);
+    expect(mail.props.end).toBe(current?.session.expiresAt.getTime());
+    // No session tokens and no admin address in the queued email.
+    const json = JSON.stringify(mail);
+    expect(json).not.toContain(current?.session.token ?? "-");
+    expect(json).not.toContain("ada@example.com");
+  });
+
+  it("sends nothing when the start is refused", async () => {
+    sent.length = 0;
+    const admin = await person("ada@example.com", { role: "admin" });
+    const member = await person("mo@example.com", { consent: "read" });
+    expect((await start(admin.cookies.header, { userId: member.id, write: true })).status).toBe(403);
+    expect(sent.filter((m) => m.template === "impersonation-started")).toHaveLength(0);
+  });
+
+  it("starts even when the email can't be queued", async () => {
+    const failing = testAuth(db, {
+      sendEmail: async () => {
+        throw new Error("queue down");
+      },
+    });
+    await person("ada@example.com", { role: "admin" });
+    const member = await person("mo@example.com", { consent: "read" });
+    const signIn = await failing.auth.handler(authRequest("/sign-in/email", { email: "ada@example.com", password: PASSWORD }));
+    const req = authRequest("/impersonation/start", { userId: member.id, write: false, reason: "Help" });
+    req.headers.set("cookie", jar().take(signIn).header);
+    const res = await failing.auth.handler(req);
+    expect(res.status).toBe(200);
+    expect(await impersonatedSessions()).toHaveLength(1);
+    expect(await events("impersonation.started")).toHaveLength(1);
   });
 
   it("can't be started again from an impersonated session", async () => {

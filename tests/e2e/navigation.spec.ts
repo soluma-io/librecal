@@ -50,6 +50,10 @@ test("member: old addresses land on the new ones; Organization, Teams and admin 
   await expect(page).toHaveURL(/\/event-types$/);
 
   expect((await page.goto("/teams"))?.status()).toBe(404);
+  for (const path of ["/admin", "/admin/users", "/admin/settings"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/home$/);
+  }
   for (const path of ["/settings/users", "/settings/access", "/settings/general", "/settings/branding", "/settings/integrations/webhooks/new"]) {
     await page.goto(path);
     await expect(page).not.toHaveURL(new RegExp(`${path}$`));
@@ -75,6 +79,10 @@ test("admin: Administration's old addresses open Settings > Organization and Tea
     ["/admin/security", /\/settings\/audit-log$/],
     ["/admin/security?tab=sso", /\/settings\/access/],
     ["/admin/security?tab=blocklist", /\/settings\/access/],
+    ["/admin/settings", /\/settings\/general$/],
+    ["/admin/payments", /\/settings\/payments$/],
+    ["/admin/audit-log", /\/settings\/audit-log$/],
+    ["/admin/no-such-page", /\/settings$/],
   ];
   for (const [from, to] of moves) {
     await page.goto(from);

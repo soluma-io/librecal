@@ -3,7 +3,7 @@
 Meetpad records who signed in, and who changed accounts, teams, apps, webhooks and server settings,
 in one append-only table that administrators read under Settings > Audit log (ADM-010).
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 
 - **Status:** Accepted
 - **Date:** 2026-12-07
@@ -54,11 +54,11 @@ installed app are recorded with the person it acted for and `viaApp`.
 
 | Area | Events |
 |---|---|
-| Sign-in | every successful sign-in with its method (`password`, `email_link`, `social:<provider>`, `oidc`, `sso`, `two_factor` when a code completed it); refused password sign-ins (the email and the error code only); sign-out |
+| Sign-in | every successful sign-in with its method (`password`, `email_link`, `social:<provider>`, `oidc`, `sso`, `two_factor` when a code completed it); refused password sign-ins (the email and the error code only); refused two-factor codes at sign-in (the account whose challenge it was and the error code, `method: two_factor`); sign-out |
 | Two-factor | turned on, turned off, reset by an administrator or by the operator's command |
-| Accounts | role changed, disabled, enabled (also by the identity provider's hook), deleted, invited to a team |
-| Teams | created, changed (the names of the changed fields), deleted, member added or removed, manager mark changed |
-| Integrations | apps installed, secret rotated, revoked; webhooks created, changed (field names), deleted, secret rolled |
+| Accounts | role changed, disabled, enabled (also by the identity provider's hook), deleted; invited to the server or a team, invitation sent again, revoked (or cancelled), accepted with the role it gave |
+| Teams | created, changed (the names of the changed fields), deleted, member added or removed, manager mark changed, invite link made (its id, expiry and use cap, never its token) or revoked |
+| Integrations | apps installed, changed (name and scopes, old and new), secret rotated, revoked; webhooks created, changed (field names), deleted, secret rolled |
 | Server settings | which settings keys changed in which section, never their values; logo and image uploads |
 | Bookings | every reassignment to another host (wherever a `booking_reassignment` row is written), in its transaction |
 | Out of office | entries created, changed or removed by someone other than the person (a team manager) |
@@ -67,14 +67,16 @@ Later features append their own names (blocklist, impersonation, single sign-on,
 
 **Sign-ins are recorded at the end of the sign-in, not when a session row is made.** A Better Auth
 plugin's after-hook (`lib/auth/audit.ts`, placed after the two-factor plugin) records a sign-in when
-the request ends with a new session on a known sign-in path. A session-create database hook would
+the request ends with a new session on a known sign-in path. For a refused code, a before-hook reads
+whose challenge the request carries (a wrong code can use the challenge up), and the after-hook
+records it when the request had no session (setting two-factor up is not a sign-in). A session-create database hook would
 also fire for the first-factor session that the two-factor plugin deletes while it asks for the code,
 and for the sessions it replaces when two-factor is turned on or off. Sessions of an administrator
 impersonating someone are left to the impersonation feature, which records them itself.
 
 **What is not recorded:** reads (opening a page, listing bookings, API reads), bookers' bookings and
 cancellations (those are the bookings themselves), people's own changes to their own schedules, event
-types and out of office, wrong two-factor codes during a sign-in, and anything an operator does
+types and out of office, codes sent with no sign-in under way, and anything an operator does
 directly in the database.
 
 **No retention pruning.** The app never deletes events: the table grows by a few rows per sign-in and
@@ -115,7 +117,6 @@ CSV download of the filtered view (at most 10,000 events per file).
 
 ### Follow-ups
 
-- Wrong two-factor codes during a sign-in could be recorded once the challenge's user is read.
 - Blocklist, impersonation, single sign-on and delegation record their own events (ADM-015, ADM-016,
   AUTH-007, INT-020).
 

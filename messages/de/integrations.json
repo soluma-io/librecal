@@ -152,6 +152,8 @@
     "scopesTitle": "Berechtigungen",
     "scopesDescription": "Was die App für die Person tun darf, für die sie handelt. Haken Sie jede an, die sie braucht.",
     "scopesShown": "Was die App für die Person tun darf, für die sie handelt.",
+    "scopesEditable": "Was die App für die Person tun darf, für die sie handelt. Eine Änderung gilt sofort, ab der nächsten Anfrage der App.",
+    "lastScope": "Lassen Sie mindestens eine Berechtigung angehakt.",
     "secretTitle": "Geheimnis",
     "secretDescription": "Tragen Sie es in den serverseitigen Einstellungen der App ein. Meetpad speichert nur seinen Hash.",
     "secretLabel": "App-Geheimnis",

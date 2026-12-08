@@ -28,6 +28,11 @@ Code: `app/api/v1/**`, `features/api/server/*`, `lib/api/*`, `features/apps/serv
 secret once, as `lc_app_<appId>_<secret>`, where the secret is 32 random bytes in base64url. Only
 its SHA-256 is stored (`app.secret_hash`).
 
+**Change.** On the app's page the admin can rename it and tick or untick scopes (at least one
+stays). The scopes are read from `app` on every request, so a change applies from the app's next
+request with the same secret; a revoked app cannot be changed. Each change is in the audit log as
+`app.updated` with the old and new values.
+
 **A request** carries two headers:
 
 ```text

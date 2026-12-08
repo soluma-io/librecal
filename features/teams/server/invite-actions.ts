@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { requestAuditSource } from "@/features/audit/server/request";
 import { type ActionState, parsePayload } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
@@ -12,7 +11,7 @@ import { enqueue } from "@/lib/jobs/enqueue";
 import { sealEmail } from "@/lib/jobs/queues";
 import { MAX_CSV_BYTES } from "../invites";
 import { TeamError } from "./access";
-import { sessionActor } from "./actor";
+import { audited } from "./audited";
 import { invitationEmail } from "./invitation-email";
 import { ALREADY_MEMBER_ROW, type CsvInviteOutcome, createInviteLink, importInvitesCsv, revokeInviteLink } from "./invites";
 
@@ -65,7 +64,7 @@ export async function importInvitesCsvAction(teamId: string, _prev: CsvInviteOut
   const text = await file.text();
   let result: Awaited<ReturnType<typeof importInvitesCsv>>;
   try {
-    result = await importInvitesCsv(getDb(), { ...sessionActor(user), source: await requestAuditSource(user) }, teamId, text, Date.now());
+    result = await importInvitesCsv(getDb(), await audited(user), teamId, text, Date.now());
   } catch (error) {
     const known = error instanceof TeamError ? UPLOAD_ERRORS[error.code] : undefined;
     if (known) return { status: "error", error: known, ...none };
@@ -89,7 +88,7 @@ export async function createInviteLinkAction(teamId: string, _prev: ActionState,
   const parsed = parsePayload(formData, linkSchema);
   if (!parsed.ok) return parsed.state;
   const state = await guard(async (): Promise<ActionState> => {
-    await createInviteLink(getDb(), cipherFromEnv(getEnv()), sessionActor(user), teamId, { expiresInDays: parsed.data.expiresInDays, maxUses: parsed.data.maxUses }, Date.now());
+    await createInviteLink(getDb(), cipherFromEnv(getEnv()), await audited(user), teamId, { expiresInDays: parsed.data.expiresInDays, maxUses: parsed.data.maxUses }, Date.now());
     return { status: "success", message: "Invite link created." };
   });
   revalidatePath(teamPath(teamId));
@@ -99,7 +98,7 @@ export async function createInviteLinkAction(teamId: string, _prev: ActionState,
 export async function revokeInviteLinkAction(teamId: string, linkId: string): Promise<void> {
   const user = await requireUser();
   await guard(async () => {
-    await revokeInviteLink(getDb(), sessionActor(user), teamId, linkId);
+    await revokeInviteLink(getDb(), await audited(user), teamId, linkId);
     return { status: "idle" } as ActionState;
   });
   revalidatePath(teamPath(teamId));

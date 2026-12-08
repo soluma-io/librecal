@@ -6,6 +6,37 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.17.0] - 2026-12-08
+
+Follow-ups to 0.14.0 to 0.16.0: the audit log records what it missed, members hear when an admin
+signs in as them, bookings awaiting payment show where they belong, and every old Administration
+address opens its Settings page. No migration.
+
+### Added
+- **Impersonation email** (ADM-016). When an admin signs in as a member, the member gets an email
+  in their language: who, when, until when at the latest, view only or with changes, the reason
+  given, and a link to **Settings > Security** for the history and their consent.
+- **Change an installed app** (API-007). Its page now saves a new name and other scopes as you
+  change them, like other configuration pages; a scope change applies from the app's next request,
+  with the same secret. Each change is in the audit log as "App changed", with the old and new
+  values.
+
+### Changed
+- **Audit log** (ADM-010). Also records wrong two-factor codes at sign-in (as a refused sign-in of
+  that account, never the code), server invitations sent, sent again, revoked and accepted (with the
+  role they gave), cancelled team invitations, and team invite links made or revoked (never their
+  token). Changes to team invitations and links now carry the request's address.
+- **Bookings awaiting payment** (PAY-003) show to the host under **Upcoming** (own list, team views,
+  counts and Home's Coming up), marked "Awaiting payment", instead of nowhere until they were paid.
+  Their only action is Cancel, and the cancel dialog says that nobody is emailed.
+
+### Fixed
+- Old Administration addresses that had no redirect, such as `/admin/settings`, answered "Not
+  found". They now open their Settings page (General, Access, Payments, Audit log, a team), and any
+  other `/admin/...` address opens Settings.
+- The reschedule-request email no longer puts a stray period after its "View or cancel the booking"
+  link.
+
 ## [0.16.0] - 2026-12-08
 
 Administration and security: an audit log, a blocklist, impersonation with the member's consent,

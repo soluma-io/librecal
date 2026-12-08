@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hostBookingUrl, tabForBooking } from "./booking-link";
+import { cancelNotice, hostBookingUrl, tabForBooking } from "./booking-link";
 
 const NOW = Date.parse("2026-10-01T12:00:00Z");
 const later = new Date(NOW + 60_000);
@@ -27,13 +27,21 @@ describe("tabForBooking (the Bookings page's tabs)", () => {
     expect(tabForBooking("awaiting_payment", earlier, NOW)).toBe("past");
   });
 
-  it("lists accepted and pending bookings that have not ended under Upcoming", () => {
+  it("lists accepted, pending and awaiting-payment bookings that have not ended under Upcoming", () => {
     expect(tabForBooking("accepted", later, NOW)).toBe("upcoming");
     expect(tabForBooking("pending", later, NOW)).toBe("upcoming");
     expect(tabForBooking("accepted", new Date(NOW), NOW)).toBe("upcoming"); // ends right now: still upcoming
   });
 
-  it("has no tab for a booking still awaiting payment", () => {
-    expect(tabForBooking("awaiting_payment", later, NOW)).toBeNull();
+  it("lists a booking still awaiting payment under Upcoming: it holds the slot (PAY-003)", () => {
+    expect(tabForBooking("awaiting_payment", later, NOW)).toBe("upcoming");
+  });
+});
+
+describe("cancelNotice (the Bookings page's line after a host cancels)", () => {
+  it("says the invitee was told, unless the booking was never paid: then nobody is emailed (PAY-003)", () => {
+    expect(cancelNotice(null)).toBe("cancelled");
+    expect(cancelNotice({ status: "paid" })).toBe("cancelled");
+    expect(cancelNotice({ status: "pending" })).toBe("cancelledUnpaid");
   });
 });

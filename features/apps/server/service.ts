@@ -67,6 +67,54 @@ export async function rotateAppSecret(db: Database, appId: string, now: number, 
   return rotated ? made.token : null;
 }
 
+export type AppChange = "name" | "scopes";
+
+/**
+ * Renames an app or changes its scopes; the secret stays. The API reads the scopes on each
+ * request, so a change applies from the app's next one. Records `app.updated` with what each
+ * changed field was and is (never the secret), in the same transaction. Answers the fields that
+ * changed (none: nothing is written or recorded), or null when the app is unknown or revoked, or
+ * when no known scope would be left.
+ */
+export async function updateApp(
+  db: Database,
+  appId: string,
+  patch: { name?: string; scopes?: readonly string[] },
+  source?: AuditSource,
+): Promise<AppChange[] | null> {
+  const scopes = patch.scopes === undefined ? undefined : normalizeScopes(patch.scopes);
+  if (scopes?.length === 0) return null;
+  return db.transaction(async (tx) => {
+    const [before] = await tx
+      .select({ name: app.name, scopes: app.scopes })
+      .from(app)
+      .where(and(eq(app.id, appId), isNull(app.revokedAt)))
+      .for("update");
+    if (!before) return null;
+    const nameChanged = patch.name !== undefined && patch.name !== before.name;
+    const scopesChanged = scopes !== undefined && scopes.join(" ") !== before.scopes.join(" ");
+    const keys: AppChange[] = [...(nameChanged ? ["name" as const] : []), ...(scopesChanged ? ["scopes" as const] : [])];
+    if (!keys.length) return keys;
+    const name = nameChanged ? patch.name! : before.name;
+    await tx
+      .update(app)
+      .set({ ...(nameChanged && { name }), ...(scopesChanged && { scopes }) })
+      .where(eq(app.id, appId));
+    // ADM-010: what each changed field was and is; never the secret.
+    await recordAudit(tx, {
+      action: "app.updated",
+      ...sourceFields(appSource(null, source)),
+      target: { type: "app", id: appId, label: name },
+      data: {
+        keys,
+        ...(scopesChanged && { scopes: { from: before.scopes, to: scopes } }),
+        ...(nameChanged && { name: { from: before.name, to: name } }),
+      },
+    });
+    return keys;
+  });
+}
+
 /** Stops the app for good. False when it is unknown or was revoked already. */
 export async function revokeApp(db: Database, appId: string, now: number, source?: AuditSource): Promise<boolean> {
   return db.transaction(async (tx) => {

@@ -57,6 +57,7 @@
       "tomorrow": "Morgen",
       "now": "Jetzt",
       "unconfirmed": "Unbestätigt",
+      "awaitingPayment": "Zahlung ausstehend",
       "emptyTitle": "Nichts in den nächsten 7 Tagen",
       "empty": "Sobald jemand einen Termin bucht, erscheint er hier."
     },

@@ -48,12 +48,15 @@ Addresses from older versions still work, with their query strings:
 |---|---|
 | `/admin`, `/admin/users` | **Settings > Users** (`/settings/users`) |
 | `/admin/users/<id>` | that account's page (`/settings/users/<id>`) |
-| `/admin/users?tab=signups`, `?tab=security`, `/admin/platform` | **Settings > Access** |
-| `/admin/teams` | **Teams** (`/teams`) |
+| `/admin/users?tab=signups`, `?tab=security`, `/admin/platform`, `/admin/access` | **Settings > Access** |
+| `/admin/settings`, `/admin/general` | **Settings > General** |
+| `/admin/teams`, `/admin/teams/<id>` | **Teams** (`/teams`), that team |
 | `/admin/branding`, `/admin/theme`, `/admin/emails` | **Settings > Branding** (and its tab) |
 | `/admin/integrations/...` | **Settings > Integrations** (`/settings/integrations/...`) |
 | `/admin/security` | **Settings > Audit log** (`/settings/audit-log`) |
 | `/admin/security?tab=blocklist`, `?tab=sso` | **Settings > Access** |
+| `/admin/payments`, `/admin/audit-log` | **Settings > Payments**, **Settings > Audit log** |
+| any other `/admin/...` | **Settings** |
 | `/settings?tab=region`, `?tab=appearance` | **Settings > Preferences** |
 | `/settings?tab=security` | **Settings > Security** |
 | `/settings?tab=integrations`, `/settings/webhooks`, `/settings/apps`, `/settings/connect/...` | **Settings > Integrations** |
@@ -135,6 +138,9 @@ To help someone, you can see Meetpad as they do, if they allowed it under **Sett
 1. Open the member's page (**Settings > Users**), open **⋮** in the top bar and choose **Sign in as <name>**.
 2. Choose **View only** (the default) or, when the member allows it, **Allow changes**.
 3. Give a reason. It is kept in the audit log and the member sees it.
+
+The member gets an email each time, naming you, when it started and ends, whether changes are
+allowed, and your reason.
 
 You land on their **Home**. A banner at the top says whose account you are in, whether changes are
 allowed and when it ends. **Stop** takes you back to your own account, on the member's page.
@@ -385,6 +391,10 @@ account. Each person's **Settings > Integrations** lists it with when it last ac
 
 The list shows each app's **Name**, **Scopes** and **Last used**. Click one to open its page:
 
+- **Name**: rename the app. The new name is saved when you stop typing, and shows here and in each
+  person's Settings.
+- **Scopes**: tick or untick what the app may do. Each change is saved at once and applies from the
+  app's next request, with the secret it already has. One scope always stays ticked.
 - **People**: whom the app has acted for, and when it last did.
 - **Recent writes**: the latest 100 changes it made (time, person, request, status). They are kept
   for 90 days.
@@ -458,11 +468,15 @@ time in your time zone, the action, the person who did it, what it was done to a
 came from. Point at an address to see the browser it came from. It records:
 
 - every sign-in, with how (password, email link, Google, Microsoft, single sign-on, or a two-factor
-  code that completed it); refused password sign-ins, with the email that was typed; sign-outs;
+  code that completed it); refused password sign-ins, with the email that was typed; wrong
+  two-factor codes at sign-in, with the account they were for; sign-outs;
 - two-factor turned on or off, and resets by an administrator or the operator's command;
-- role changes, accounts disabled, enabled or deleted, and invitations;
-- teams created, changed or deleted, members added or removed, managers marked;
-- apps installed, their secret rotated or revoked; webhooks created, changed or deleted;
+- role changes, accounts disabled, enabled or deleted; invitations sent, sent again, revoked and
+  accepted (with the role they gave), to the server or to a team;
+- teams created, changed or deleted, members added or removed, managers marked, invite links made
+  or revoked;
+- apps installed, renamed or given other scopes (the old and new name or scopes), their secret
+  rotated or revoked; webhooks created, changed or deleted;
 - which settings changed under Branding and Users (the names of the settings, not their values);
 - bookings moved to another host, and out-of-office entries a manager set for someone.
 

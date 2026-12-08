@@ -192,7 +192,10 @@ State after the payments release (unreleased, [ADR-0016](../adr/0016-payments-ad
   configurable with `PAYMENT_HOLD_MINUTES` (5–1380). A payment that arrives after the release is
   refunded in full. Checkout offers cards and wallets, not methods that settle days later; a
   checkout that still finishes unpaid keeps its hold until Stripe reports the outcome. A booking
-  awaiting payment can't be rescheduled, only cancelled.
+  awaiting payment can't be rescheduled, only cancelled. Hosts see it under Bookings > Upcoming
+  (and Home's Coming up), counted and marked **Awaiting payment**, with Cancel as its only action;
+  cancelling it (by the booker, a host, a team's admin or manager, or the REST API) closes the checkout
+  at once, sends no emails and refunds nothing.
 - **PAY-004: shipped.** Refund policy per event type: full, none, or full up to N hours before the
   start and a percentage after. Host cancellations, declines and released holds always refund in
   full. Refunds are sent automatically.
@@ -211,7 +214,7 @@ State after the payments release (unreleased, [ADR-0016](../adr/0016-payments-ad
 | API-004 | Webhook targets that resolve to private, loopback or link-local addresses are rejected by default (SSRF protection). An admin setting can allow them. | Must | M3 |
 | API-005 | Webhook payloads have a versioned, documented JSON schema. Breaking changes require a new payload version. | Must | M3 |
 | API-006 | A REST API v1 under `/api/v1` with JSON, cursor pagination and a consistent error envelope. | Must | M5 |
-| API-007 | Admins install apps with a name and scopes (read/write per resource). An app's secret is shown once and stored hashed; it can be rotated or revoked at once. An app acts for one person per request (`Meetpad-Act-As`: OIDC subject or verified email) with that person's rights, never admin rights, and its writes are logged. Personal API keys were removed in 0.11. | Must | M5 |
+| API-007 | Admins install apps with a name and scopes (read/write per resource), and can rename an app or change its scopes later. An app's secret is shown once and stored hashed; it can be rotated or revoked at once. An app acts for one person per request (`Meetpad-Act-As`: OIDC subject or verified email) with that person's rights, never admin rights, and its writes are logged. Personal API keys were removed in 0.11. | Must | M5 |
 | API-008 | An OpenAPI 3.1 document is generated from the route schemas and served at `/api/v1/openapi.json`, together with a rendered reference page. | Must | M5 |
 | API-009 | API endpoints cover event types, schedules, slots (with reason codes on request), bookings (create/cancel/reschedule/confirm), teams and memberships, routing forms, workflows and out of office. Webhooks are managed in the UI only. | Must | M5 |
 | API-010 | The API is rate-limited per app and person (120 req/min) and returns standard `RateLimit-*` headers. | Must | M5 |
@@ -241,13 +244,13 @@ State after the payments release (unreleased, [ADR-0016](../adr/0016-payments-ad
 | ADM-007 | Public booking endpoints have anti-abuse controls: per-IP rate limits, plus an optional privacy-friendly CAPTCHA (ALTCHA or Cloudflare Turnstile, set in runtime config). | Should | M3 |
 | ADM-008 | Users can export all their data (profile, event types, schedules, bookings, attendees, workflows) as a JSON archive. | Should | M5 |
 | ADM-009 | An instance admin area to list, search, disable and delete users, change the signup mode, see job queue health and view integration configuration status. | Must | M6 |
-| ADM-010 | An append-only audit log of security-relevant actions (sign-in, 2FA changes, role and manager changes, app installs, rotations and revocations, SSO config, admin actions, data export or deletion) with actor, IP and timestamp. It can be viewed by instance admins. | Must | M6 |
+| ADM-010 | An append-only audit log of security-relevant actions (sign-in, 2FA changes, role and manager changes, app installs, changes, rotations and revocations, SSO config, admin actions, data export or deletion) with actor, IP and timestamp. It can be viewed by instance admins. | Must | M6 |
 | ADM-011 | Branding and white-label: an instance-wide app name, logo, favicon and brand color, per-team logo and brand color, and removal of "Powered by Meetpad" from booking pages and emails. | Should | M6 |
 | ADM-012 | An installable PWA with offline-capable dashboard shell and push notifications for new bookings. | Could | Post-1.0 |
 | ADM-013 | Multi-tenant SaaS mode with isolated organizations, custom domains and per-tenant billing. | Could | Post-1.0 |
 | ADM-014 | AI assistance features (for example natural-language availability setup, booking summaries), opt-in and provider-configurable. | Could | Post-1.0 |
 | ADM-015 | A server-wide blocklist of email addresses and domains (a domain includes its subdomains), managed by admins and checked whenever a booking is made, moved or gets guests. The booker is refused without being told about the list. | Should | M6 |
-| ADM-016 | Impersonation for support: a member opts in (view only, or view and make changes); an admin then signs in as them for at most an hour, view only unless the admin asks for changes and the member allowed them. Sign-in security (password, two-factor, email, sessions) is never changed while impersonating. A banner shows while it runs, and every session and change is in the audit log and in the member's own history. | Should | M6 |
+| ADM-016 | Impersonation for support: a member opts in (view only, or view and make changes); an admin then signs in as them for at most an hour, view only unless the admin asks for changes and the member allowed them. Sign-in security (password, two-factor, email, sessions) is never changed while impersonating. A banner shows while it runs, the member is emailed each time it starts, and every session and change is in the audit log and in the member's own history. | Should | M6 |
 
 ## I18N: Internationalization
 

@@ -17,7 +17,8 @@ import type { AppActionState } from "../server/service";
 import { ShownOnceSecret } from "./shown-once-secret";
 
 export const APPS_HREF = "/settings/integrations?tab=apps";
-const NAME_MAX = 60;
+/** APP_NAME_MAX of the server, which a client page cannot import. */
+export const NAME_MAX = 60;
 const idle: AppActionState = { status: "idle" };
 
 /** What the app may do: each scope as a checkbox, its name and what it allows. */

@@ -3,11 +3,12 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { auditEvent, membership, user } from "@/db/schema";
 import type { AuditSource } from "@/features/audit/server/source";
 import type { TeamActor } from "@/features/teams/server/access";
-import { createInviteLink, importInvitesCsv, joinByLink } from "@/features/teams/server/invites";
+import { createInviteLink, importInvitesCsv, joinByLink, revokeInviteLink } from "@/features/teams/server/invites";
 import { removeMember } from "@/features/teams/server/removal";
 import {
   acceptInvitation,
   addMember,
+  cancelInvitation,
   createTeam,
   deleteTeam,
   inviteMember,
@@ -39,9 +40,14 @@ vi.mock("@/db/client", async (orig) => ({ ...(await orig<typeof import("@/db/cli
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("next/navigation", () => ({ redirect: () => {}, notFound: () => {} }));
 vi.mock("@/lib/env", () => ({ getEnv: () => ({ APP_URL: "https://cal.test", TRUSTED_PROXIES: ["10.0.0.0/8"] }) }));
+vi.mock("@/lib/crypto/encryption", async (orig) => ({
+  ...(await orig<typeof import("@/lib/crypto/encryption")>()),
+  cipherFromEnv: () => ({ encrypt: (s: string) => s, decrypt: (s: string) => s }),
+}));
 
 const adminTeams = await import("@/features/admin-teams/server/actions");
 const teamActions = await import("@/features/teams/server/actions");
+const inviteActions = await import("@/features/teams/server/invite-actions");
 
 const identity = { encrypt: (s: string) => s, decrypt: (s: string) => s } as unknown as import("@/lib/crypto/encryption").Cipher;
 const source: AuditSource = { actor: { id: "ada", label: "Ada <ada@example.com>" }, ip: "203.0.113.9", userAgent: "UA" };
@@ -157,6 +163,52 @@ describe("invitations (ADM-010)", () => {
     expect(await events()).toEqual([]);
     await importInvitesCsv(db, ada, teamId, "email\nx@example.com\ny@example.com\n", NOW);
     expect((await events("user.invited")).map((e) => e.data.email).sort()).toEqual(["x@example.com", "y@example.com"]);
+  });
+
+  it("records a cancelled invitation with the address, and nothing for a member who may not cancel", async () => {
+    const invite = await inviteMember(db, ada, teamId, { email: "new@example.com" }, NOW);
+    await clearAuditLog(db);
+    expect(await code(cancelInvitation(db, { id: "cy", role: "user" }, teamId, invite.invitationId))).toBe("FORBIDDEN");
+    expect(await events()).toEqual([]);
+    await cancelInvitation(db, ada, teamId, invite.invitationId);
+    expect(await events()).toMatchObject([
+      { action: "user.invitation_revoked", actorId: "ada", targetType: "team", targetId: teamId, targetLabel: "Acme", data: { email: "new@example.com", invitationId: invite.invitationId } },
+    ]);
+  });
+
+  it("records the cancel from the team action with the request's address", async () => {
+    const invite = await inviteMember(db, ada, teamId, { email: "new@example.com" }, NOW);
+    await clearAuditLog(db);
+    await teamActions.cancelInvitationAction(teamId, invite.invitationId);
+    expect(await events("user.invitation_revoked")).toMatchObject([{ actorId: "ada", ip: "203.0.113.9", userAgent: "Audit test browser" }]);
+  });
+
+  it("records an invite link made and revoked, never its token", async () => {
+    const link = await createInviteLink(db, identity, ada, teamId, { expiresInDays: 7, maxUses: 5 }, NOW, "https://cal.test");
+    const token = link.url.split("/").at(-1)!;
+    expect(await events("team.invite_link_created")).toMatchObject([
+      { actorId: "ada", targetType: "team", targetId: teamId, targetLabel: "Acme", data: { linkId: link.id, expiresAt: new Date(NOW + 7 * 86_400_000).toISOString(), maxUses: 5 } },
+    ]);
+    await revokeInviteLink(db, ada, teamId, link.id);
+    expect(await events("team.invite_link_revoked")).toMatchObject([{ actorId: "ada", targetId: teamId, data: { linkId: link.id, uses: 0 } }]);
+    expect(JSON.stringify(await events())).not.toContain(token);
+  });
+
+  it("records nothing for a link a member may not make or revoke", async () => {
+    expect(await code(createInviteLink(db, identity, { id: "cy", role: "user" }, teamId, { expiresInDays: 7, maxUses: null }, NOW, "https://cal.test"))).toBe("FORBIDDEN");
+    const link = await createInviteLink(db, identity, ada, teamId, { expiresInDays: 7, maxUses: null }, NOW, "https://cal.test");
+    await clearAuditLog(db);
+    expect(await code(revokeInviteLink(db, { id: "cy", role: "user" }, teamId, link.id))).toBe("FORBIDDEN");
+    expect(await code(revokeInviteLink(db, ada, teamId, "missing"))).toBe("INVITATION_NOT_FOUND");
+    expect(await events()).toEqual([]);
+  });
+
+  it("records invite links from the team actions with the request's address", async () => {
+    expect((await inviteActions.createInviteLinkAction(teamId, { status: "idle" }, payload({ expiresInDays: 3, maxUses: null }))).status).toBe("success");
+    const [made] = await events("team.invite_link_created");
+    expect(made).toMatchObject({ actorId: "ada", actorLabel: "Ada <ada@example.com>", ip: "203.0.113.9", userAgent: "Audit test browser", data: { maxUses: null } });
+    await inviteActions.revokeInviteLinkAction(teamId, made.data.linkId as string);
+    expect(await events("team.invite_link_revoked")).toMatchObject([{ actorId: "ada", ip: "203.0.113.9", data: { linkId: made.data.linkId } }]);
   });
 
   it("records a join through an invite link as the joiner", async () => {

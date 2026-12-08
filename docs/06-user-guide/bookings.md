@@ -29,8 +29,8 @@ View, manage, and respond to all bookings.
 
 ### Access your bookings
 
-Click **Bookings** in the sidebar. Its number is the **Upcoming** tab's count: every booking still ahead, requests
-waiting for your decision included. The page opens on **Upcoming**. Times are shown in your time zone, named on the first line of the list. The
+Click **Bookings** in the sidebar. Its number is the **Unconfirmed** tab's count: the requests waiting for your
+decision. The page opens on **Upcoming**. Times are shown in your time zone, named on the first line of the list. The
 **Troubleshooter** is in the ⋮ menu of the top bar.
 
 ### Booking tabs
@@ -40,7 +40,7 @@ them: filters narrow the list, not the counts). Each
 tab has its own address (for example `/bookings?tab=past`), so reloading the page or going back keeps it, and
 switching tabs keeps your filters.
 
-- **Upcoming** — Bookings that haven't ended yet, including requests still waiting for your decision. You can cancel them or ask the invitee to pick a new time.
+- **Upcoming** — Bookings that haven't ended yet, including requests still waiting for your decision and [bookings awaiting payment](#paid-bookings). You can cancel them or ask the invitee to pick a new time.
 - **Unconfirmed** — Pending booking requests waiting for your approval (if you turned on **Requires confirmation**). Accept or decline them here.
 - **Past** — Bookings that have ended. Mark no-shows if needed.
 - **Cancelled** — Cancelled, declined and rescheduled bookings.
@@ -62,7 +62,7 @@ such as **Event type: Intro call**, and **Filter** shows how many are set. Click
 filter, **Add filter** to set another, or **Reset** to remove them all.
 
 Bookings are grouped by day (**Today**, **Tomorrow**, then the date). Each row shows the time, the
-event and the invitee, the location, and badges such as **Needs confirmation**, **New time
+event and the invitee, the location, and badges such as **Needs confirmation**, **Awaiting payment**, **New time
 requested**, **Recurring**, the number of guests and **Calendar sync failed** (the booking couldn't
 be written to your calendar).
 
@@ -78,8 +78,8 @@ Ada Lovelace, Grace Hopper**, and the booking's sheet lists its **Hosts**.
 In the ⋮ menu of a booking's sheet you can:
 - **Cancel booking**, for an upcoming booking.
 - **Mark no-show**, for a past booking; the host is named, such as **Ada Lovelace (host)**.
-- **Reassign**, for a round-robin booking or request that hasn't started, when another host of its event type
-  is in the team. Choose the **New host** (a host who is busy then shows as **(busy)** and can't be picked) or **Pick
+- **Reassign**, for a round-robin booking or request that hasn't started (not one still awaiting payment), when
+  another host of its event type is in the team. Choose the **New host** (a host who is busy then shows as **(busy)** and can't be picked) or **Pick
   automatically**, add an optional reason, and click **Reassign**. A pending request just changes hands; a
   confirmed meeting emails the attendees and both hosts and moves the calendar event.
 
@@ -101,7 +101,7 @@ upcoming meeting with a video link, and a ⋮ menu with the others.
 
 Open a booking in the **Upcoming** tab and use the ⋮ menu of its sheet:
 
-- **Cancel booking** — Enter a **Reason for cancelling** (sent to the attendee) and click **Cancel booking**. The booking is cancelled and the attendee is notified by email.
+- **Cancel booking** — Enter a **Reason for cancelling** (sent to the attendee) and click **Cancel booking**. The booking is cancelled and the attendee is notified by email (not for a booking still awaiting payment: see [Paid bookings](#paid-bookings)).
 - **Reschedule** — Asks the attendee to choose a new date and time. A dialog explains that the attendee will get an email with a link to pick a new time; optionally add a message, then click **Send email** to confirm (or **Don't send**). The booking is **not cancelled**: it keeps its time and shows **New time requested** until the attendee picks a new one, then it moves and everyone gets the updated invitation. If they don't respond, the meeting stays as booked — cancel it yourself if you can't attend. Not available for recurring series, seated events, or event types with online rescheduling turned off.
 
 ## Approve or decline pending bookings
@@ -167,6 +167,13 @@ free again, it shows as cancelled by the system, and the booker's page says **Pa
 completed** and that they can book again. Nobody gets an email about it, because nothing was
 confirmed. If the money still arrives after that, it is refunded in
 full automatically.
+
+You see a booking awaiting payment under **Upcoming** (and on **Home** under **Coming up**), marked
+**Awaiting payment**; the sheet's **Payment** reads, for example, **€50.00, awaiting payment**. Until it is paid the only action is **Cancel
+booking**: there is no call to join, nothing to decide, and it can't be moved to a new time or another host.
+Cancelling it closes the checkout at once, so it can't be paid any more, and nobody gets an email, because
+nothing was confirmed; the reason you enter is only kept with the booking. Nothing is refunded, since nothing
+was paid (should the money arrive at that very moment, it goes back in full).
 
 **Paid.** Once Stripe confirms the payment, the booking is confirmed (or waits for your decision,
 if the event type requires confirmation) and the usual emails and calendar invitations go out. The

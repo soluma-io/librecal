@@ -1,6 +1,8 @@
 import { and, desc, eq, gt, inArray, isNull, notExists, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { instanceInvitation, user } from "@/db/schema";
+import { actorLabel, recordAudit } from "@/features/audit/server/record";
+import { type AuditSource, sourceFields } from "@/features/audit/server/source";
 import type { UserRole } from "@/lib/auth/policy";
 import type { Env } from "@/lib/env";
 import { newId } from "@/lib/ids";
@@ -24,6 +26,10 @@ export type InviteResult =
 
 const lower = (column: typeof user.email) => sql`lower(${column})`;
 
+/** The audit source of an invitation change: the action's own, else the bare admin id (ADM-010). */
+const inviteSource = (actorId: string | null, source?: AuditSource): AuditSource => source ?? { actor: actorId ? { id: actorId } : null };
+const emailTarget = (email: string) => ({ type: "email", id: email, label: email });
+
 /**
  * Invites each address with one role. Refused, inviting nobody, when any address already has an
  * account. An address invited before gets its invitation renewed: the new role, a new 14 days.
@@ -33,6 +39,7 @@ export async function inviteToInstance(
   actorId: string,
   input: { emails: string[]; role: UserRole },
   now: number,
+  source?: AuditSource,
 ): Promise<InviteResult> {
   const emails = [...new Set(input.emails.map((e) => e.toLowerCase()))];
   return db.transaction(async (tx) => {
@@ -48,6 +55,9 @@ export async function inviteToInstance(
         set: { role: input.role, invitedBy: actorId, createdAt, expiresAt, acceptedAt: null },
       })
       .returning({ id: instanceInvitation.id, email: instanceInvitation.email });
+    for (const row of rows) {
+      await recordAudit(tx, { action: "user.invited", ...sourceFields(inviteSource(actorId, source)), target: emailTarget(row.email), data: { invitationId: row.id, role: input.role } });
+    }
     const [inviter] = await tx.select({ name: user.name }).from(user).where(eq(user.id, actorId));
     return { ok: true as const, inviterName: inviter?.name ?? "", invitations: rows };
   });
@@ -85,6 +95,7 @@ export async function renewInstanceInvitation(
   actorId: string,
   invitationId: string,
   now: number,
+  source?: AuditSource,
 ): Promise<{ email: string; role: UserRole; inviterName: string } | null> {
   return db.transaction(async (tx) => {
     const [row] = await tx
@@ -95,18 +106,23 @@ export async function renewInstanceInvitation(
     if (!row) return null;
     const [registered] = await tx.select({ id: user.id }).from(user).where(eq(lower(user.email), row.email));
     if (registered) return null;
+    await recordAudit(tx, { action: "user.invitation_renewed", ...sourceFields(inviteSource(actorId, source)), target: emailTarget(row.email), data: { invitationId, role: row.role } });
     const [inviter] = await tx.select({ name: user.name }).from(user).where(eq(user.id, actorId));
     return { ...row, inviterName: inviter?.name ?? "" };
   });
 }
 
 /** Revoke: the address can no longer sign up through it. False when it was already gone or used. */
-export async function revokeInstanceInvitation(db: Database, invitationId: string): Promise<boolean> {
-  const rows = await db
-    .delete(instanceInvitation)
-    .where(and(eq(instanceInvitation.id, invitationId), isNull(instanceInvitation.acceptedAt)))
-    .returning({ id: instanceInvitation.id });
-  return rows.length > 0;
+export async function revokeInstanceInvitation(db: Database, invitationId: string, source?: AuditSource): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .delete(instanceInvitation)
+      .where(and(eq(instanceInvitation.id, invitationId), isNull(instanceInvitation.acceptedAt)))
+      .returning({ id: instanceInvitation.id, email: instanceInvitation.email, role: instanceInvitation.role });
+    if (!row) return false;
+    await recordAudit(tx, { action: "user.invitation_revoked", ...sourceFields(inviteSource(null, source)), target: emailTarget(row.email), data: { invitationId: row.id, role: row.role } });
+    return true;
+  });
 }
 
 /** Whether the address has an invitation it can still sign up with (invite-only sign-ups). */
@@ -130,9 +146,16 @@ export async function acceptInstanceInvitation(db: Database, account: { id: stri
       .update(instanceInvitation)
       .set({ acceptedAt: now })
       .where(and(eq(instanceInvitation.email, account.email.toLowerCase()), isNull(instanceInvitation.acceptedAt), gt(instanceInvitation.expiresAt, now)))
-      .returning({ role: instanceInvitation.role });
+      .returning({ id: instanceInvitation.id, role: instanceInvitation.role });
     if (!row) return null;
     if (row.role === "admin") await tx.update(user).set({ role: "admin" }).where(eq(user.id, account.id));
+    const [person] = await tx.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, account.id));
+    await recordAudit(tx, {
+      action: "user.invitation_accepted",
+      actor: { id: account.id, label: person ? actorLabel(person) : null },
+      target: { type: "user", id: account.id, label: person?.email ?? account.email },
+      data: { invitationId: row.id, role: row.role },
+    });
     return row.role;
   });
 }

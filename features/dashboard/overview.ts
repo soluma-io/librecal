@@ -27,7 +27,7 @@ export type LocationMessage = {
 export type OverviewBooking = {
   id: string;
   uid: string;
-  status: "accepted" | "pending";
+  status: "accepted" | "pending" | "awaiting_payment";
   startAt: number;
   endAt: number;
   eventTitle: string;

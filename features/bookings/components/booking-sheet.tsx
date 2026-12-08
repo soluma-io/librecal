@@ -71,6 +71,7 @@ export function BookingSheet({
       reschedule={can.reschedule}
       reassign={can.reassign}
       cancel={can.cancel !== null}
+      unpaid={b.status === "awaiting_payment"}
       noShow={
         can.noShow
           ? {
