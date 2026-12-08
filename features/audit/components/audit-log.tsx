@@ -51,7 +51,8 @@ export async function AuditLog({ data, path, keep = {} }: { data: AuditLogViewDa
           const details = detailText(row.data);
           return (
             <ConfigTableRow key={row.id} grid={GRID} data-testid={`audit-row-${row.id}`}>
-              <ConfigCell title={row.at.toISOString()} className="tabular-nums text-muted-foreground">{row.when}</ConfigCell>
+              {/* A time is never cut: on a phone it wraps under its date instead. */}
+              <ConfigCell title={row.at.toISOString()} className="tabular-nums text-muted-foreground max-medium:py-1 max-medium:leading-tight max-medium:whitespace-normal">{row.when}</ConfigCell>
               <ConfigCell title={row.action}>{label(row.action)}</ConfigCell>
               <ConfigCell title={actor}>
                 {actor}

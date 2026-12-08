@@ -35,8 +35,13 @@ const keyFrom = (label: string, taken: Set<string>): string => {
   return key;
 };
 
-/** One row per question: label over its identifier, type, required or optional, a ⋮. */
-const ROW = "grid items-start gap-x-3 gap-y-2 py-2 medium:grid-cols-[minmax(0,1fr)_160px_120px_28px]";
+/**
+ * One row per question: label over its identifier, type, required or optional, a ⋮. On a phone the
+ * two fields take the row and the meta (type, required, ⋮) is one line under them, each on the
+ * 32 px line its control sits on, the ⋮ at the end.
+ */
+const ROW =
+  "grid grid-cols-[minmax(0,1fr)_auto_28px] items-center gap-x-3 gap-y-2 py-2 medium:grid-cols-[minmax(0,1fr)_160px_120px_28px] medium:items-start";
 
 /** Routing-form questions. The identifier is also the URL parameter for prefill and headless routing. */
 export function FieldsEditor({ fields, onChange, errors: rawErrors }: Props) {
@@ -69,8 +74,8 @@ export function FieldsEditor({ fields, onChange, errors: rawErrors }: Props) {
           const error = errors[`fields.${i}.label`] ?? errors[`fields.${i}.key`];
           return (
             <li key={i} className="border-b border-border">
-              <div className={ROW}>
-                <div className="flex min-w-0 flex-col gap-1">
+              <div className={ROW} data-meta-line>
+                <div className="col-span-3 flex min-w-0 flex-col gap-1 medium:col-span-1">
                   <Input
                     id={`f-label-${i}`}
                     aria-label={t("question", { n: i + 1 })}
@@ -103,7 +108,7 @@ export function FieldsEditor({ fields, onChange, errors: rawErrors }: Props) {
                   size="bar"
                   aria-pressed={f.required}
                   aria-label={t("requiredLabel", { n: i + 1 })}
-                  className="mt-0.5 justify-start self-start"
+                  className="justify-start medium:mt-0.5 medium:self-start"
                   onClick={() => update(i, { required: !f.required })}
                 >
                   {f.required ? t("required") : t("optional")}

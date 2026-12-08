@@ -77,18 +77,20 @@ export async function BookingPageView({ target, query }: { target: BookingTarget
     <main
       className={cn(
         "flex w-full flex-1 flex-col",
-        embed ? "bg-background text-foreground" : "bg-muted sm:px-4 sm:py-10",
+        embed ? "bg-background text-foreground" : "bg-muted medium:px-4 medium:py-10",
         theme,
       )}
       style={brand}
     >
       {/* On a phone the card is the page: it reaches down to the footer, leaving no empty ground under it. */}
-      <div className={cn("mx-auto flex w-full flex-col gap-3", embed ? "max-w-5xl" : "max-w-[1000px] max-sm:flex-1")}>
-        {/* Back to the host's page; a dynamic group (several hosts) has none. */}
+      <div className={cn("mx-auto flex w-full flex-col gap-3", embed ? "max-w-5xl" : "max-w-[1000px] max-medium:flex-1")}>
+        {/* Back to the host's page at every width (on a phone above the card, on the ground); a
+            dynamic group (several hosts) has none. */}
         {!embed && target.kind !== "group" && (
           <Link
             href={withLangParam(target.basePath, lang)}
-            className="hidden w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground sm:inline-flex"
+            data-public-back
+            className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-medium:mx-4 max-medium:mt-3 pointer-coarse:min-h-11"
           >
             <ChevronLeft className="size-4" aria-hidden /> {target.displayName}
           </Link>
@@ -96,11 +98,12 @@ export async function BookingPageView({ target, query }: { target: BookingTarget
         {/* overflow-clip, not the card's overflow-hidden: it still rounds the corners but creates no
             scroll container, so the form's sticky confirm button sticks to the screen on phones. */}
         <Card
+          data-public-card={embed ? undefined : true}
           className={cn(
             "gap-0 overflow-clip py-0 shadow-none ring-0",
             embed
               ? "rounded-none border-0"
-              : "max-sm:flex-1 max-sm:rounded-none max-sm:border-0 sm:rounded-xl sm:border sm:border-border",
+              : "max-medium:flex-1 max-medium:rounded-none max-medium:border-x-0 max-medium:border-b-0 max-medium:border-t max-medium:border-border medium:rounded-xl medium:border medium:border-border",
           )}
         >
           <BookingWidget

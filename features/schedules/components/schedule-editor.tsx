@@ -55,7 +55,7 @@ export function ScheduleEditor(props: {
   setDefault?: () => Promise<void>;
   remove: () => Promise<void>;
   /** A team's schedule: the path before its name and the delete confirmation's text. */
-  team?: { crumbs: Crumb[]; deleteBody: string };
+  team?: { crumbs: Crumb[]; deleteBody: string; listHref: string };
 }) {
   const t = useTranslations("availability.editor");
   const st = useServerText();
@@ -142,7 +142,7 @@ export function ScheduleEditor(props: {
           }
         />
       }
-      footer={<SaveFooter form={FORM_ID} label={t("save")} saving={pending} note={note} />}
+      footer={<SaveFooter form={FORM_ID} label={t("save")} saving={pending} note={note} cancel={{ href: team?.listHref ?? "/availability", label: t("cancel") }} />}
     >
       <form id={FORM_ID} action={action} onSubmit={submitWithoutReset(action)} className="flex min-w-0 flex-col gap-8">
         <input type="hidden" name="payload" value={JSON.stringify(form)} />

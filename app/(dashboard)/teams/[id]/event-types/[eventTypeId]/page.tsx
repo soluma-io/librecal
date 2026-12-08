@@ -76,7 +76,7 @@ export default async function TeamEventTypePage({ params, searchParams }: PagePr
       <PageFrame
         kind="form"
         tabs={<SectionNav sections={sections} current={section} basePath={basePath} counts={{}} />}
-        footer={<EditorFooter />}
+        footer={<EditorFooter cancelHref={place.listHref} />}
         sheet={
           first(query.embed) === embedValue && embed && (
             <EmbedSheet target={embed} closeHref={section === landing ? basePath : `${basePath}?section=${section}`} />

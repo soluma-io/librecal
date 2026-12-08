@@ -29,7 +29,7 @@ export async function EventTypeList({ heading, logoUrl, basePath, eventTypes, la
   const locale = await getLocale();
   return (
     <main className="flex flex-1 flex-col items-center bg-muted medium:px-4 medium:py-12">
-      <div className="w-full max-w-[640px] rounded-xl border border-border bg-card max-medium:flex-1 max-medium:rounded-none max-medium:border-x-0">
+      <div data-public-card className="w-full max-w-[640px] rounded-xl border border-border bg-card max-medium:flex-1 max-medium:rounded-none max-medium:border-x-0">
         <header className="flex flex-col items-center gap-2 p-6 text-center">
           {logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- external logo URL, no optimizer config

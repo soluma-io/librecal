@@ -85,7 +85,7 @@ export default async function EditEventTypePage({ params, searchParams }: PagePr
       <PageFrame
         kind="form"
         tabs={<SectionNav sections={sections} current={section} basePath={basePath} counts={{ workflows: workflows.length, links: links.length }} />}
-        footer={<EditorFooter />}
+        footer={<EditorFooter cancelHref="/event-types" />}
         sheet={first(query.embed) === `eventType:${id}` && embed && <EmbedSheet target={embed} closeHref={`${basePath}${sectionQuery}`} />}
         header={
           <PageHeader

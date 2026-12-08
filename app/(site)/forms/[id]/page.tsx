@@ -40,6 +40,7 @@ export default async function RoutingFormPage({ params, searchParams }: PageProp
   return (
     <main className={cn("flex flex-1 flex-col items-center", embed ? "bg-background p-4 text-foreground" : "bg-muted medium:px-4 medium:py-12", theme)} style={brand}>
       <div
+        data-public-card={embed ? undefined : true}
         className={cn(
           "w-full max-w-[560px] bg-card p-6",
           embed ? "rounded-none" : "rounded-xl border border-border max-medium:flex-1 max-medium:rounded-none max-medium:border-x-0",

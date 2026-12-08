@@ -130,10 +130,10 @@ export function EditorProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * The page's foot (Save is never in the top bar): what is unsaved on the left, then Cancel (a new
- * event type only) and Save with its ⌘↵. It submits the form from outside it.
+ * The page's foot (Save is never in the top bar): what is unsaved on the left, then Cancel (back to
+ * the list) and Save with its ⌘↵. It submits the form from outside it.
  */
-export function EditorFooter({ cancelHref }: { cancelHref?: string }) {
+export function EditorFooter({ cancelHref }: { cancelHref: string }) {
   const { state } = useContext(EditorContext);
   const t = useTranslations("eventTypes.editor");
   return (
@@ -142,7 +142,7 @@ export function EditorFooter({ cancelHref }: { cancelHref?: string }) {
       label={t("save")}
       saving={state.pending}
       note={state.dirty ? t("unsaved") : null}
-      cancel={cancelHref ? { href: cancelHref, label: t("cancel") } : undefined}
+      cancel={{ href: cancelHref, label: t("cancel") }}
     />
   );
 }

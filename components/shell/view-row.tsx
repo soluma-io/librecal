@@ -18,15 +18,18 @@ const LINE_CLASS = "flex h-[var(--shell-row)] shrink-0 items-center border-b bor
  */
 export function ViewRow({ children, end }: { children?: ReactNode; end?: ReactNode }) {
   return (
-    <div data-shell="view-row" className={`sticky top-[calc(var(--shell-bar)+1px)] z-10 gap-2 px-2 ${LINE_CLASS}`}>
-      <div data-shell="view-row-start" className="flex h-full min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none]">
-        {children}
-      </div>
-      {end && (
-        <div data-shell="view-row-end" className="flex h-full shrink-0 items-center gap-1 whitespace-nowrap">
-          {typeof end === "string" ? <span className="text-xs text-muted-foreground">{end}</span> : end}
+    // The row spans the main view; its contents reach the content's right edge (PageFrame's --row-max).
+    <div data-shell="view-row" className={`sticky top-[calc(var(--shell-bar)+1px)] z-10 pr-4 pl-2 ${LINE_CLASS}`}>
+      <div className="flex h-full w-full max-w-(--row-max) min-w-0 items-center gap-2">
+        <div data-shell="view-row-start" className="flex h-full min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none]">
+          {children}
         </div>
-      )}
+        {end && (
+          <div data-shell="view-row-end" className="flex h-full shrink-0 items-center gap-1 whitespace-nowrap">
+            {typeof end === "string" ? <span className="text-xs text-muted-foreground">{end}</span> : end}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

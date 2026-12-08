@@ -13,7 +13,7 @@ choose their own chrome: the shell and two components (`PageFrame`, `PageHeader`
 │  Settings)   │ ↕16                                                      │
 │              │ ↔16 content: list = full width │ form = ≤ 760 px  ↔16   │
 │              │                                                           │
-│ foot         │ [ note …                         Cancel   Save ]         │  save footer (forms)
+│ foot         │ [ note …          Cancel  Save ]                         │  save footer (forms)
 └──────────────┴───────────────────────────────────────────────────────────┘
    256 px (64 px rail 1024–1279, drawer below 1024)
 ```
@@ -50,9 +50,27 @@ neither is ever centred, so the left edge does not move when going from a list t
 A page with tabs whose views differ (a team: lists, and its Settings tab: a form; a routing form:
 questions as a form, responses as a list) picks the kind per view.
 
+Which kind: a view is a `list` when it is the place's own list of records (Bookings, Event types,
+Teams…) or a view you search or filter (Users, the audit log, Webhooks). Any other view made of
+sections is a `form`, even when a section holds a short table of records added one at a time beside
+its description (Settings > Access, Integrations > Apps and Calendars, a member's Integrations):
+its tables stay inside the 760 px column. Nothing in the content runs past its right edge.
+
 Tab rows (`ViewRow`, `ConfigTabs`, `SectionNav`) are full-width 40 px rows under the top bar with
 8 px padding; the first tab's word lines up with the content's edge at 16 px. A form's save footer
 (`SaveFooter`) is pinned to the bottom of the main view, full width.
+
+**The bars reach as far as the content.** A tab row's border and the save footer's border span the
+main view, but what they hold ends on the content's right edge: the 16 px gutter on a list page, the
+760 px column's edge on a form page. So a tab row's end slot (a note, a filter button) and the save
+footer's Save sit right above or below the column they belong to, never across the screen from it.
+`PageFrame` sets `--content-max` and `--row-max` per kind; `SaveFooter` and `ViewRow` read them.
+
+**The save footer is the same on every editor:** a note on the left (unsaved changes, an error),
+then **Cancel** and **Save**, both buttons of the same size (Cancel outline, Save primary), then the
+page's ⋮ when it has one. Cancel is always there and goes where the top bar's back arrow goes: the
+list the item belongs to. An editor saves only from its footer: a part of it with its own form
+(a team event type's hosts) is saved by the footer's Save, never by a second button of its own.
 
 ## 4. One header pattern
 
@@ -65,8 +83,10 @@ Tab rows (`ViewRow`, `ConfigTabs`, `SectionNav`) are full-width 40 px rows under
   its list (`placeHref` when the list is a tab). The title is 15 px semibold; levels are 15 px.
 - **Right:** the page's actions: the one primary action (`PrimaryAction`, "+ Object") first, then
   the ⋮ menu (`TopBarMenu`) last. Save is never in the top bar; it is in the save footer.
-- **Phone (below 600 px):** the levels fold into a back arrow to the last level that is a page; bar
-  buttons show only their icons.
+- **Phone (below 600 px):** the levels fold into a back arrow to the last level that is a page, and
+  the title is the page's own level (the item: "Working hours", not "Availability"), so a nested page
+  never loses its name; the place's name stays the heading's text for assistive technology and the
+  back arrow names it ("Back to Availability"). Bar buttons show only their icons.
 
 There is no list pane beside a page: an item opens as its own page (with levels in the top bar) or
 in the side sheet. Configuration pages keep their own content look (`ConfigSection`, fields, the
@@ -79,6 +99,27 @@ add button, `SectionAdd` ("+ Add provider"), passed as the section's `action`: i
 the section heading's line, never at the section's foot or in its search row. The top bar keeps the
 page's one primary action, when the page has one record kind of its own (Settings > Users:
 "+ Invite").
+
+## 5. Rows and filters on a phone
+
+Below 600 px every row of a kind is drawn the same way, whatever the length of its words:
+
+- **A row with an action** (Home's "Needs you") puts the action **under** its text, from the text's
+  left edge; from 600 px the action sits beside the text at the row's end. It never depends on
+  whether both happen to fit.
+- **A row's meta line** (a routing form question's type, Required and ⋮) is one line under the row's
+  fields, each part centred on it, the ⋮ at the end.
+- **A filter row** fills the width: each filter full width, a pair (From and To) half each.
+- **A number or a time in a table is never cut**: it wraps under its date instead of ending in "…".
+
+## 6. Signed-out pages
+
+The pages a booker or a visitor sees (the landing page, sign-in, sign-up, forgot password, a profile,
+a booking page, a routing form, a booking's own page) have no shell: one card on the muted ground,
+centred from 600 px. **On a phone the card is the page**: full width, square, without side borders,
+reaching down to the footer; what is outside the card (the logo, a notice, the way back) stays on the
+ground above it with the 16 px gutter. A booking page keeps its way back to the host's or team's page
+("‹ Alex Kim") at every width.
 
 ## Writing a page
 
@@ -103,7 +144,15 @@ to `form`).
   390 px and asserts one nav column (the Settings nav inside Settings, in the drawer on a phone), the
   content's left edge and width for its kind, a 48 px top bar flush with the main view, the icon and
   title of the lit sidebar row, and the actions at the right end with the primary action first.
-  A new page goes into `routes.ts` with its kind.
+  It also asserts that nothing runs past the content's right edge, that a tab row's end slot and the
+  save footer's buttons end on it, that every save footer has Cancel the size of Save, and that no
+  number or time in a table is cut; on a phone, that a nested page names itself in the top bar, that
+  row actions sit under their text, that meta lines are one line and that filters are full or half
+  width. Every signed-out page is checked for its one card (centred and rounded from 600 px, the
+  whole width and square on a phone) and booking pages for the way back to the host.
+  A new page goes into `routes.ts` with its kind. Mark new parts with the hooks the checks read:
+  `data-row-text`/`data-row-action`, `data-meta-line`, `data-filter-row`, `data-public-card`,
+  `data-public-back`.
 - **Before every release**, take the contact sheets and look at every screen side by side:
 
   ```sh
