@@ -122,6 +122,19 @@ provider's answer, not for refunds to arrive. A booking awaiting payment is neve
 manual or API reassignment answers `AWAITING_PAYMENT`, and removing its organizer from a team with
 "reassign" releases it instead.
 
+**Every refund is told (0.20.0).** A payment that comes in for a booking that has ended
+(released, cancelled before it was paid, or gone with its host's account) is refunded in full in
+`confirmPaid`, and the same transaction queues the booker's email (`booking-cancelled` with the
+refund line, booker only, no calendar part; job id `payment-refund-notice:<payment>`, so exactly
+once). It is built from the booking while the booking exists. A booking deleted with its host's
+account no longer does, so each cancellation in the deletion seals the notice on the open
+payment (`payment.refund_notice_sealed`, AES-256-GCM with the payment id as associated data,
+covered by key rotation); `confirmPaid` uses and clears it, and maintenance clears notices on
+payments older than 30 days. A `payment.expire` or `payment.refund` job that spends its retries
+lands in its dead-letter queue; the worker consumes `payment.expire.dead` and
+`payment.refund.dead` and writes `payment.checkout_close_failed` or `payment.refund_failed` to
+the audit log (system actor, reason, amount, Stripe ids), once per dead job.
+
 **Scope cuts.** One price per event type for all durations. Paid event types can't have seats or
 be recurring. Bookings a host makes for someone (REST API, booking any time) are not charged. A
 paid booking's reschedule moves the payment to the new booking; nobody pays twice. A booking still

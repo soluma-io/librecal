@@ -17,7 +17,7 @@ and the record of what happened. Only administrators see:
     [Payments](#payments)).
   - **Audit log**: sign-ins and administrative changes, with who, when and from where.
 
-**Last updated:** 2026-12-07
+**Last updated:** 2026-12-08
 
 ## Who is an administrator
 
@@ -478,7 +478,9 @@ came from. Point at an address to see the browser it came from. It records:
 - apps installed, renamed or given other scopes (the old and new name or scopes), their secret
   rotated or revoked; webhooks created, changed or deleted;
 - which settings changed under Branding and Users (the names of the settings, not their values);
-- bookings moved to another host, and out-of-office entries a manager set for someone.
+- bookings moved to another host, and out-of-office entries a manager set for someone;
+- payments the server could not settle by itself (see [Payments the server could not
+  settle](#payments-the-server-could-not-settle)).
 
 It never holds passwords, codes, secrets or tokens. Reading pages and listing bookings are not
 recorded, nor are people's changes to their own schedules and event types.
@@ -527,3 +529,22 @@ there, followed by a restart.
 
 How long an unpaid booking holds its time (15 minutes by default) is set by the operator with
 `PAYMENT_HOLD_MINUTES`.
+
+### Payments the server could not settle
+
+Meetpad closes checkouts and sends refunds in the background, and tries again when Stripe can't be
+reached. When it gives up, the audit log records it as the system, under **All payment events**:
+
+- **Checkout could not be closed** (`payment.checkout_close_failed`), after about 45 minutes of
+  attempts. Typically payments were switched off (no keys) while a booker had a checkout open, for
+  example when a host's account was deleted. The checkout stays payable until Stripe ends it (at
+  most 24 hours after it opened); a payment made in that time is refunded in full once Stripe can
+  reach the server with its keys connected again, and the booker is emailed.
+- **Refund could not be sent** (`payment.refund_failed`), after about 13 hours of attempts.
+
+**Details** says why (`reason=payments_off`: no keys; `payments_unreadable`: the saved keys can't be
+decrypted; `provider_error`: Stripe refused or could not be reached) and carries the amount, the
+currency, the booking's ID while it still exists, the checkout (`checkout=cs_…`) or the payment
+(`paymentIntent=pi_…`, with `refunded`, what should go back, and `sent`, what Stripe has refunded).
+Look the ID up in the Stripe Dashboard: expire the checkout, or refund the payment there. A refund
+made in Stripe shows on the booking within moments.

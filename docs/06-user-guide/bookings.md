@@ -166,14 +166,15 @@ released: the time is
 free again, it shows as cancelled by the system, and the booker's page says **Payment not
 completed** and that they can book again. Nobody gets an email about it, because nothing was
 confirmed. If the money still arrives after that, it is refunded in
-full automatically.
+full automatically, and the booker gets an email saying the booking was cancelled and the money is
+on its way back.
 
 You see a booking awaiting payment under **Upcoming** (and on **Home** under **Coming up**), marked
 **Awaiting payment**; the sheet's **Payment** reads, for example, **€50.00, awaiting payment**. Until it is paid the only action is **Cancel
 booking**: there is no call to join, nothing to decide, and it can't be moved to a new time or another host.
 Cancelling it closes the checkout at once, so it can't be paid any more, and nobody gets an email, because
 nothing was confirmed; the reason you enter is only kept with the booking. Nothing is refunded, since nothing
-was paid (should the money arrive at that very moment, it goes back in full).
+was paid (should the money arrive at that very moment, it goes back in full, and the booker is emailed so).
 
 **Paid.** Once Stripe confirms the payment, the booking is confirmed (or waits for your decision,
 if the event type requires confirmation) and the usual emails and calendar invitations go out. The
@@ -198,7 +199,8 @@ takes a few days to reach the booker's card or account.
 bookings as the host would, so each paid one is refunded in full, and the bookers' cancellation
 emails say so. A booker who is at the checkout at that moment can't pay any more: the checkout is
 closed before the account goes, and nobody is emailed about a booking that was never paid. Should
-a payment still go through, it is refunded in full. Meetpad keeps the record of each payment after
+a payment still go through, it is refunded in full and the booker is emailed that the booking was
+cancelled and the money goes back, even when that happens after the account is gone. Meetpad keeps the record of each payment after
 the account is gone, without the booking, so refunds and Stripe's notifications still complete.
 
 **Rescheduling** a paid booking (by the booker, or when you ask for a new time) keeps its payment: the new booking shows as paid and nothing is
