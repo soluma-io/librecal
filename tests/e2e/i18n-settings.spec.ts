@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { expect, test } from "@playwright/test";
-import { configureProfile, execSql, pickOption, queryValue, signUpVerified } from "./helpers";
+import { configureProfile, execSql, pickOption, queryValue, signUpVerified, waitForHydration } from "./helpers";
 import { de, expectNoEnglish } from "./i18n";
 
 test.describe.configure({ timeout: 180_000 });
@@ -15,13 +15,15 @@ test("an English host picks Deutsch in Settings and finds settings, calendars an
   const namespaces = ["settings", "shell", "ui", "common"] as const;
   const bar = page.locator('[data-shell="top-bar"]');
 
-  // The release-notes path: Language -> Deutsch, saved on change, and the page follows at once.
-  await expect(bar.getByRole("heading", { level: 1 })).toHaveText("Settings");
-  await pickOption(page, page.getByLabel("Language"), "Deutsch");
+  // The release-notes path: Preferences > Language -> Deutsch, saved on change, and the page follows at once.
+  await page.goto("/settings/preferences");
+  await waitForHydration(page);
+  await expect(bar.getByRole("heading", { level: 1 })).toHaveText("Preferences");
+  await pickOption(page, page.getByRole("combobox", { name: "Language" }), "Deutsch");
   // Not expectSaved: the save re-renders the page in German, which can clear the English "Saved."
   // before it is read. The German heading below is the proof that the language was saved.
   await expect(page.locator("main form[data-saving]")).toHaveCount(0);
-  await expect(bar.getByRole("heading", { level: 1 })).toHaveText(de("settings", "profile.title"), { timeout: 30_000 });
+  await expect(bar.getByRole("heading", { level: 1 })).toHaveText(de("settings", "nav.sections.preferences"), { timeout: 30_000 });
   await expect(page).toHaveTitle(new RegExp(de("settings", "meta.settings")));
   await expect(page.getByText(de("settings", "profile.languageDescription"))).toBeVisible();
   await expect(page.getByText(de("settings", "profile.weekDescription"))).toBeVisible();
@@ -29,18 +31,19 @@ test("an English host picks Deutsch in Settings and finds settings, calendars an
   await expectNoEnglish(page, [...namespaces], fixtures);
 
   // The week-start names come from Intl, in German.
-  await page.getByLabel(de("settings", "profile.weekLabel")).click();
+  await page.getByRole("combobox", { name: de("settings", "profile.weekLabel") }).click();
   await expect(page.getByRole("option", { name: "Sonntag" })).toBeVisible();
   await expect(page.getByRole("option", { name: "Montag" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // The other tabs and the account's deletion.
-  for (const tab of ["profile", "appearance", "booking"] as const) {
-    await page.getByRole("navigation", { name: de("settings", "profile.title") }).getByRole("link", { name: de("settings", `profile.tabs.${tab}`), exact: true }).click();
+  // The other sections, then the account's deletion on Profile.
+  const sections = page.getByRole("navigation", { name: de("settings", "nav.label") });
+  for (const section of ["help", "profile"] as const) {
+    await sections.getByRole("link", { name: de("settings", `nav.sections.${section}`), exact: true }).click();
+    await expect(bar.getByRole("heading", { level: 1 })).toHaveText(de("settings", `nav.sections.${section}`));
     await expectNoEnglish(page, [...namespaces], fixtures);
   }
   await expect(page.getByText(de("settings", "profile.groupDescription"))).toBeVisible();
-  await page.getByRole("navigation", { name: de("settings", "profile.title") }).getByRole("link", { name: de("settings", "profile.tabs.danger") }).click();
   await expect(page.getByText(de("settings", "profile.dangerDescription"))).toBeVisible();
   await page.getByRole("button", { name: de("settings", "account.trigger") }).click();
   const dialog = page.getByRole("alertdialog");
@@ -116,7 +119,7 @@ test("an English host picks Deutsch in Settings and finds settings, calendars an
 
     await page.goto("/settings/integrations");
     await expect(page).toHaveTitle(new RegExp(de("settings", "meta.settings")));
-    await expect(page.getByRole("navigation", { name: de("settings", "profile.title") }).getByRole("link", { name: de("settings", "profile.tabs.integrations"), exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("navigation", { name: de("settings", "nav.label") }).getByRole("link", { name: de("settings", "nav.sections.integrations"), exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: de("apps", "settings.appsTitle") })).toBeVisible();
     await expect(page.getByText(de("apps", "settings.appsDescription"))).toBeVisible();
     const app = page.getByRole("table", { name: de("apps", "settings.appsTable") }).getByRole("row").filter({ hasText: appName });

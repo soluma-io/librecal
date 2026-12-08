@@ -150,9 +150,9 @@ for (const width of [390, 768, 1440]) {
       const heading = page.locator("[data-shell=top-bar]").getByRole("heading", { name: "Bookings", level: 1 });
       await expect(heading).toBeVisible();
 
-      // The menu: one Bookings item, no children, its count the Upcoming tab's.
+      // The menu: one Bookings item, no children, its count what needs you (the one to confirm).
       const menu = await openMenu(page);
-      await expect(menu.locator("[aria-current=page]")).toHaveText(/^Bookings\s*2\b/);
+      await expect(menu.locator("[aria-current=page]")).toHaveText(/^Bookings\s*1 to confirm$/);
       for (const name of ["Upcoming", "Unconfirmed", "Past", "Cancelled"]) {
         await expect(menu.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveCount(0);
       }

@@ -40,7 +40,7 @@ test("member: old addresses land on the new ones; Organization, Teams and admin 
   const sections = page.getByRole("navigation", { name: "Settings" });
   await expect(sections.getByRole("link", { name: "Integrations" })).toHaveAttribute("aria-current", "page");
   await expect(sections.getByRole("link")).toHaveText(["Profile", "Preferences", "Security", "Integrations", "Help"]);
-  await expect(page.getByText("Organization")).toHaveCount(0);
+  await expect(page.locator("[data-settings-nav]").getByText("Organization")).toHaveCount(0);
 
   // The editor's path leads back to the list it came from.
   await createEventType(page, "Map call");

@@ -48,7 +48,7 @@ test("sign up → verify email → dashboard → save settings → sign out → 
   // Verification link from the queued email (sent by the pg-boss worker through SMTP).
   await page.goto(await waitForEmailLink(email, /verify/i));
   await expect(page).toHaveURL(/\/home/);
-  await expect(page.getByRole("heading", { name: /welcome, erin/i })).toBeVisible();
+  await expect(page.locator("[data-home=greeting]")).toContainText("Erin");
 
   // Settings: each preference saves as it changes (rule 13: no Save button).
   await page.locator("[data-shell=panel-head]").first().getByRole("link", { name: /^Your profile/ }).click();

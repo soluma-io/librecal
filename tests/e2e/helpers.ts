@@ -145,7 +145,10 @@ export async function configureProfile(page: Page, username: string, timeZone: s
   await expectSaved(page);
   await page.goto("/settings/preferences");
   await waitForHydration(page);
-  await pickOption(page, page.getByLabel("Time zone"), timeZone.replaceAll("_", " "));
+  // A new account may already have this zone (the server's default): then nothing is saved.
+  const zone = timeZone.replaceAll("_", " ");
+  if ((await page.getByLabel("Time zone").textContent())?.includes(zone)) return;
+  await pickOption(page, page.getByLabel("Time zone"), zone);
   await expectSaved(page);
 }
 

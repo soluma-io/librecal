@@ -26,7 +26,7 @@ test("settings: sections are pages beside a section nav; the frame follows the s
 
   await sections.getByRole("link", { name: "Preferences" }).click();
   await expect(page).toHaveURL(/\/settings\/preferences$/);
-  await expect(page.getByLabel("Language")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Language" })).toBeVisible();
   await expect(page.getByLabel("Time zone")).toBeVisible();
   await expect(page.getByLabel("Username")).toHaveCount(0);
   await page.goBack();
@@ -80,14 +80,14 @@ test("each person picks their language; the app and its sidebar switch at once a
   await signUpVerified(page, "Lena Sprache", "settingsl");
   await page.goto("/settings/preferences");
   await waitForHydration(page);
-  await pickOption(page, page.getByLabel("Language"), "Deutsch");
+  await pickOption(page, page.getByRole("combobox", { name: "Language" }), "Deutsch");
   await expect(page.locator("[data-shell=top-bar] h1")).toHaveText("Präferenzen");
   await expect(page.locator("[data-shell=panel]").first().getByRole("link", { name: "Einstellungen" })).toBeVisible();
   await page.goto("/home");
   await expect(page.locator("html")).toHaveAttribute("lang", "de");
   await page.goto("/settings/preferences");
   await waitForHydration(page);
-  await pickOption(page, page.getByLabel("Sprache"), "English");
+  await pickOption(page, page.getByRole("combobox", { name: "Sprache" }), "English");
   await expect(page.locator("[data-shell=top-bar] h1")).toHaveText("Preferences");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");

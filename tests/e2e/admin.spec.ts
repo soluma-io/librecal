@@ -69,7 +69,7 @@ test("Settings holds the Organization sections for an admin: Integrations, Gener
   await expect(admin).toHaveURL(/\/settings\/users$/);
   const bar = admin.locator("[data-shell=top-bar]");
   await expect(bar.locator("h1")).toHaveText("Users");
-  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/Settings\s*\/\s*Users/);
+  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/^Settings\s*\/$/);
   await expect(bar.getByRole("link", { name: /Invite/ })).toBeVisible();
   // The account counts sit on the list's quick filters.
   const chips = admin.getByRole("navigation", { name: "Quick filters" });
@@ -120,7 +120,7 @@ test("branding renames the app and controls the footer (ADM-011)", async ({ brow
   await expectAccessible(admin);
   // Settings / Branding on the left, no Save button.
   const bar = admin.locator("[data-shell=top-bar]");
-  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/Settings\s*\/\s*Branding/);
+  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/^Settings\s*\/$/);
   await expect(bar.locator("h1")).toHaveText("Branding");
   await expect(admin.getByRole("button", { name: /^Save/ })).toHaveCount(0);
   // A blank app name is refused at its field and the saved name stays.

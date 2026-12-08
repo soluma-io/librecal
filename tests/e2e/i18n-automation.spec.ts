@@ -100,7 +100,7 @@ test("a German admin sees routing forms, webhooks and workflows in German", asyn
   await expect(page.getByLabel(de("integrations", "webhook.eventLabel").replace("{number}", "1"))).toHaveText(de("automation", "webhooks.triggerShort.BOOKING_CREATED"));
   await expect(page.getByRole("button", { name: de("integrations", "webhook.roll") })).toBeVisible();
   await expect(page.getByRole("button", { name: de("integrations", "webhook.sendTest") })).toBeVisible();
-  await expect(bar.getByRole("button", { name: de("integrations", "webhook.save") })).toBeVisible();
+  await expect(page.locator("[data-shell=save-footer]").getByRole("button", { name: de("integrations", "webhook.save") })).toBeVisible();
   await expect(main.getByText(de("automation", "webhooks.log.testEvent"), { exact: true })).toBeVisible();
   await expectNoEnglish(page, [...namespaces], fixtures);
   const sheet = page.locator('[data-shell="sheet"]');
@@ -129,5 +129,5 @@ test("?lang=en shows the automation pages in English for a German account", asyn
   await page.goto("/routing-forms?lang=en");
   await expect(page.getByRole("heading", { name: "Routing forms", level: 1 })).toBeVisible();
   await page.goto("/settings/webhooks?lang=en");
-  await expect(page).toHaveURL(/\/settings\?(?=.*tab=integrations)(?=.*lang=en)/);
+  await expect(page).toHaveURL(/\/settings\/integrations\?lang=en$/);
 });
