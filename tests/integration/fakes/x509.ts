@@ -35,9 +35,13 @@ export type TestKeyPair = { privateKey: string; certificate: string };
 
 export function selfSignedCertificate(commonName = "Test IdP", validDays = 365, now = Date.now()): TestKeyPair {
   const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  // A positive serial whose first byte is never zero: DER allows no leading zero byte, and OpenSSL
+  // refuses such a certificate (it did about once in 500 runs).
+  const serial = randomBytes(8);
+  serial[0] = (serial[0] % 0x7f) + 1;
   const tbs = seq(
     tlv(0xa0, integer(Buffer.from([2]))),
-    integer(randomBytes(8)),
+    integer(serial),
     sha256WithRsa,
     name(commonName),
     seq(utcTime(new Date(now - 60_000)), utcTime(new Date(now + validDays * 86_400_000))),
