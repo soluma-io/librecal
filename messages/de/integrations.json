@@ -254,7 +254,7 @@
       "cancel": "Abbrechen",
       "removeConfirm": "Delegierung entfernen",
       "domainPlaceholder": "example.com",
-      "keyPlaceholder": "{ \"type\": \"service_account\", … }",
+      "keyPlaceholder": "Die ganze JSON-Schlüsseldatei einfügen",
       "checkPlaceholder": "name@{domain}"
     },
     "setup": {
