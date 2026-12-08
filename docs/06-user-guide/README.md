@@ -42,12 +42,12 @@ Start here if you're new to Meetpad: [Getting started](./getting-started.md) cov
 |---|---|---|
 | **Profile** | everyone | Name, booking page address, group bookings, email, sign out, delete account |
 | **Preferences** | everyone | Language, time zone, first day of the week, clock, theme |
-| **Security** | everyone | Two-factor sign-in |
-| **Integrations** | everyone | Members: the apps that may act for you and the webhooks that get your bookings, read only. Administrators: set up webhooks and apps |
+| **Security** | everyone | Two-factor sign-in, whether admins may sign in as you to help |
+| **Integrations** | everyone | Members: the apps that may act for you and the webhooks that get your bookings, read only. Administrators: set up webhooks, apps and calendars connected for a whole domain |
 | **Help** | everyone | This guide, reporting a problem, keys, the version |
 | **General** | administrators | The server's default language, time zone, week start and clock |
 | **Users** | administrators | Every account, invitations |
-| **Access** | administrators | Who can sign up, sign-in options, required two-factor |
+| **Access** | administrators | Who can sign up, sign-in options, required two-factor, single sign-on, the blocklist |
 | **Branding** | administrators | Name, logo, colors, emails, landing page |
 | **Payments** | administrators | The Stripe account for paid event types |
 | **Audit log** | administrators | Sign-ins and administrative changes |
