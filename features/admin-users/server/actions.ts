@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { user } from "@/db/schema";
-import { AccountDeletionStopped, deleteAccount } from "@/features/account/server/service";
+import { AccountDeletionStopped, assertCanSettle, deleteAccount } from "@/features/account/server/service";
 import { recordAuditSafely } from "@/features/audit/server/record";
 import { requestAuditSource } from "@/features/audit/server/request";
 import { sourceFields } from "@/features/audit/server/source";
@@ -29,7 +29,7 @@ const REFUSALS = {
 
 const PAYMENTS_OFF = "This account’s bookings have payments to refund or close ({count}), but payments are switched off. Turn them on in Settings > Payments, then delete the account again.";
 const PROVIDER_FAILED =
-  "The account was not deleted: Stripe did not accept {count} refunds or checkout closes. It is disabled and its upcoming bookings are cancelled, with their attendees told. Try deleting it again in a few minutes.";
+  "The account was not deleted: Stripe did not accept {count} refunds or checkout closes. It stays disabled, without administrator rights, and its upcoming bookings are cancelled, with their attendees told. Try deleting it again in a few minutes.";
 
 const userId = z.string().min(1).max(100);
 const roleInput = z.object({ userId, role: z.enum(["user", "admin"]) });
@@ -78,12 +78,15 @@ export async function deleteUserAction(_prev: ActionState, formData: FormData): 
     return { status: "error", message: "Type the account's email address exactly to confirm.", fieldErrors: { confirm: "Doesn't match" } };
   }
   const source = await requestAuditSource(admin);
-  const prepared = await prepareUserDeletion(db, admin.id, target, new Date(), source);
-  if (!prepared.allowed) return { status: "error", message: REFUSALS[prepared.reason] };
+  const payments = await deletionPayments(db);
   let deleted;
   try {
+    // Refused before the account is demoted and disabled when its money can't be settled.
+    await assertCanSettle(db, target, Date.now(), payments);
+    const prepared = await prepareUserDeletion(db, admin.id, target, new Date(), source);
+    if (!prepared.allowed) return { status: "error", message: REFUSALS[prepared.reason] };
     deleted = await deleteAccount(db, target, Date.now(), {
-      payments: await deletionPayments(db),
+      payments,
       cleanupExternal: (bookingId) => syncCancelled(getIntegrationDeps(), bookingId),
     });
   } catch (error) {

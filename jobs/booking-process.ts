@@ -27,7 +27,7 @@ export type BookingProcessDeps = {
   payments?: {
     /**
      * Decides and queues the refund of a cancelled or declined paid booking; returns the refund
-     * its booker is still to be told of (kept on the payment until `refundTold`).
+     * its booker is still to be told of (kept on the payment until `tellRefund` records it told).
      */
     decideRefund(bookingId: string): Promise<OwedRefund | null>;
     /**

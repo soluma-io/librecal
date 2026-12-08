@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
 import { booking, eventType, membership, payment, routingForm, user, webhook, workflow } from "@/db/schema";
 import { BookingFailure, type BookingDetails, cancelBySystem, listFutureActiveBookingIds, lockHost } from "@/features/bookings/server/service";
@@ -80,6 +80,7 @@ async function cancelOne(db: Database, bookingId: string, now: number, options: 
           .select({ id: payment.id })
           .from(payment)
           .where(and(eq(payment.bookingId, row.id), inArray(payment.status, [...PAID_STATES])))
+          .orderBy(desc(payment.createdAt))
           .limit(1);
         if (!paid) {
           await closeUnpaidCheckout(tx, options.payments.enqueue, row.id);
@@ -207,6 +208,17 @@ async function keepTeamResources(tx: Tx, userId: string): Promise<void> {
   // Personal workflows on a team's event types are left to the cascade: they go with the person.
 }
 
+/**
+ * Step 1 on its own: throws `AccountDeletionStopped("payments_off")` when payments are switched off
+ * and the account has money to settle. A caller that changes the account before deleting it (an
+ * administrator's deletion demotes and disables it first) calls this before that change.
+ */
+export async function assertCanSettle(db: Database, userId: string, now: number, payments: DeletionPayments): Promise<void> {
+  if (payments.closeCheckout && payments.sendRefund) return;
+  const unsettled = await moneyToSettle(db, userId, now);
+  if (unsettled.checkouts || unsettled.refunds) throw new AccountDeletionStopped("payments_off", unsettled);
+}
+
 export async function deleteAccount(
   db: Database,
   userId: string,
@@ -215,10 +227,7 @@ export async function deleteAccount(
 ): Promise<{ cancelled: number; notify: BookingDetails[] }> {
   const { payments } = options;
   const canSettle = Boolean(payments.closeCheckout && payments.sendRefund);
-  if (!canSettle) {
-    const unsettled = await moneyToSettle(db, userId, now);
-    if (unsettled.checkouts || unsettled.refunds) throw new AccountDeletionStopped("payments_off", unsettled);
-  }
+  await assertCanSettle(db, userId, now, payments);
   const [before] = await db.select({ disabledAt: user.disabledAt }).from(user).where(eq(user.id, userId));
   // Disable first: the public page and booking endpoints stop accepting new bookings, so no
   // booking can slip in between the cancellation pass and the delete.

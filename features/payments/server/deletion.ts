@@ -171,7 +171,7 @@ export type OwedRefund = { paymentId: string; refunded: number };
  * after its calendar sync, which may stop it to retry; if the booking is deleted meanwhile (with
  * its event type, team or host), the retry finds it gone. So when this call decides the refund,
  * the booker's notice is kept on the payment in the same transaction, until the job has queued
- * its emails (`refundTold`); a deletion that finds it tells the booker instead
+ * its email (`tellRefund`); a deletion that finds it tells the booker instead
  * (`settleBeforeDelete`). Both use one email job id (`refundDecidedJobId`), so the booker gets one.
  * Returns the refund the booker is still to be told of, or null.
  */
@@ -208,12 +208,4 @@ export async function tellRefund(db: Database, deps: { enqueue: TxEnqueue; ciphe
     await deps.enqueue(tx, "emailSend", sealEmail(deps.cipher, email), { id: refundDecidedJobId(paymentId, refunded) });
     return true;
   });
-}
-
-/** The booking job has queued the booker's email about the refund it decided. */
-export async function refundTold(db: Database, paymentId: string): Promise<void> {
-  await db
-    .update(payment)
-    .set({ refundNoticeSealed: null })
-    .where(and(eq(payment.id, paymentId), inArray(payment.status, [...PAID_STATES])));
 }
