@@ -58,11 +58,15 @@ export E2E_DATABASE_URL="postgres://meetpad:$DB_PASSWORD@localhost:$DB_PORT/meet
 export SSO_LAB_CLOCK_FILE="$WORK/clock-offset"
 : > "$SSO_LAB_CLOCK_FILE"
 
+# The certificate's folder is readable by the identity provider's user in its container, whatever
+# the uid running this script (mktemp's folder is private to it).
+CERTS="$WORK/certs"
+mkdir -m 755 "$CERTS"
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost \
-  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" -keyout "$WORK/idp.key" -out "$WORK/idp.crt" 2>/dev/null
-chmod 644 "$WORK/idp.key" "$WORK/idp.crt"
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" -keyout "$CERTS/idp.key" -out "$CERTS/idp.crt" 2>/dev/null
+chmod 644 "$CERTS/idp.key" "$CERTS/idp.crt"
 # The app and the test runner trust the lab's identity provider certificate.
-export NODE_EXTRA_CA_CERTS="$WORK/idp.crt"
+export NODE_EXTRA_CA_CERTS="$CERTS/idp.crt"
 
 docker rm -f "$NAME-db" "$NAME-idp" "$NAME-idp-worker" >/dev/null 2>&1 || true
 docker network rm "$NAME" >/dev/null 2>&1 || true
@@ -70,8 +74,14 @@ docker network create "$NAME" >/dev/null
 docker run -d --name "$NAME-db" --network "$NAME" -p "127.0.0.1:$DB_PORT:5432" \
   -e POSTGRES_USER=meetpad -e POSTGRES_PASSWORD="$DB_PASSWORD" -e POSTGRES_DB=meetpad "$POSTGRES_IMAGE" >/dev/null
 
-wait_for() { # url, seconds
-  for _ in $(seq 1 "$2"); do curl -fsk -o /dev/null "$1" && return 0; sleep 1; done
+wait_for() { # url, seconds[, container that must keep running]
+  for _ in $(seq 1 "$2"); do
+    curl -fsk -o /dev/null "$1" && return 0
+    if [ -n "${3:-}" ] && [ "$(docker inspect -f '{{.State.Running}}' "$3" 2>/dev/null)" != true ]; then
+      echo "$3 stopped before $1 answered" >&2; return 1
+    fi
+    sleep 1
+  done
   echo "Timed out waiting for $1" >&2; return 1
 }
 for _ in $(seq 1 30); do docker exec "$NAME-db" pg_isready -U meetpad >/dev/null 2>&1 && break; sleep 1; done
@@ -82,10 +92,10 @@ if [ "$SSO_LAB_IDP" = keycloak ]; then
   OIDC_ISSUER="$SSO_LAB_IDP_URL/realms/$SSO_LAB_REALM" OIDC_NAME=Keycloak
   docker run -d --name "$NAME-idp" -p "127.0.0.1:$IDP_PORT:8443" "${IDP_ENV[@]}" \
     -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD="$SSO_LAB_IDP_ADMIN_PASSWORD" \
-    -v "$ROOT/dev/keycloak:/opt/keycloak/data/import:ro" -v "$WORK:/opt/keycloak/conf/lab:ro" \
+    -v "$ROOT/dev/keycloak:/opt/keycloak/data/import:ro" -v "$CERTS:/opt/keycloak/conf/lab:ro" \
     "$KEYCLOAK_IMAGE" start-dev --import-realm --http-enabled=false \
     --https-certificate-file=/opt/keycloak/conf/lab/idp.crt --https-certificate-key-file=/opt/keycloak/conf/lab/idp.key >/dev/null
-  wait_for "$OIDC_ISSUER/.well-known/openid-configuration" 180
+  wait_for "$OIDC_ISSUER/.well-known/openid-configuration" 180 "$NAME-idp"
 elif [ "$SSO_LAB_IDP" = authentik ]; then
   # authentik keeps its data in its own database on the lab's PostgreSQL, and serves HTTPS with a
   # certificate it makes itself: the app and the test runner skip verifying it (lab only).
@@ -101,7 +111,7 @@ elif [ "$SSO_LAB_IDP" = authentik ]; then
   docker run -d --name "$NAME-idp" --network "$NAME" -p "127.0.0.1:$IDP_PORT:9443" "${AK_ENV[@]}" "$AUTHENTIK_IMAGE" server >/dev/null
   docker run -d --name "$NAME-idp-worker" --network "$NAME" "${AK_ENV[@]}" "$AUTHENTIK_IMAGE" worker >/dev/null
   # Answers once the worker has applied the blueprint.
-  wait_for "$OIDC_ISSUER.well-known/openid-configuration" 420
+  wait_for "$OIDC_ISSUER.well-known/openid-configuration" 420 "$NAME-idp"
 else
   echo "SSO_LAB_IDP must be keycloak or authentik" >&2; exit 1
 fi
