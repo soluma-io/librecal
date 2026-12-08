@@ -8,6 +8,7 @@ import { type ActionState, parsePayload } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
 import { z } from "zod";
 import { ConnectionError, setEventTypeCalendars } from "@/features/calendars/server/connections";
+import { forgetCachedBusy } from "@/features/calendars/server/runtime";
 import { eventTypeFormSchema } from "../schemas";
 import {
   createEventType,
@@ -42,6 +43,7 @@ async function saveCalendars(userId: string, eventTypeId: string, formData: Form
   if (!parsed.ok) return parsed.state;
   try {
     await setEventTypeCalendars(getDb(), userId, eventTypeId, parsed.data);
+    forgetCachedBusy(userId);
     return null;
   } catch (error) {
     if (error instanceof ConnectionError) {

@@ -13,7 +13,10 @@ test("a German host sees the event type list, the new page and every editor sect
   await createEventType(page, "Alpha chat");
   await makeGerman(email);
   // The default calendar event name is data (a title stays as the template writes it).
-  const fixtures = ["Alpha chat", "alpha-chat", "Gerda Gastgeber", email, username, "localhost", "{event} between {host} and {attendee}"];
+  // The stored booking title's default ("<event> between <host> and <attendee>") is data, the same
+  // in every language; the Confirmation preview shows it as calendars will.
+  const sampleTitle = `Alpha chat between Gerda Gastgeber and ${de("eventTypes", "preview.sampleName")}`;
+  const fixtures = [sampleTitle, "Alpha chat", "alpha-chat", "Gerda Gastgeber", email, username, "localhost", "{event} between {host} and {attendee}"];
 
   // The list.
   await page.goto("/event-types");
@@ -62,7 +65,7 @@ test("a German host sees the event type list, the new page and every editor sect
   for (const key of keys) {
     await editorSections.getByRole("link", { name: de("eventTypes", `sections.${key}`), exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/${key}$`));
-    await expect(page.locator("#editor-settings h2").first()).toHaveText(de("eventTypes", `sections.${key}`));
+    await expect(page.locator("#editor-settings h2").locator("visible=true").first()).toHaveText(de("eventTypes", `sections.${key}`));
     // The workflows panel belongs to the automation area (its own task).
     if (key === "workflows") continue;
     await expectNoEnglish(page, ["eventTypes", "shell", "ui", "common"], [...fixtures, "Jitsi Meet", "Google Meet", "Microsoft Teams", "Zoom"]);

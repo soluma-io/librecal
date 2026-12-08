@@ -11,7 +11,7 @@ import { IntegrationError } from "@/lib/integrations/errors";
 import { ICS_FEED_CALENDAR_ID } from "@/lib/integrations/caldav";
 import { getProvider } from "@/lib/integrations/registry";
 import { ConnectionError, connectAccount, disconnectAccount, setConflictCheck, setDestination } from "./connections";
-import { getIntegrationDeps } from "./runtime";
+import { forgetCachedBusy, getIntegrationDeps } from "./runtime";
 import { turnOnCalendarFromSignIn } from "./sign-in";
 
 const MESSAGES: Record<string, string> = {
@@ -55,6 +55,7 @@ export async function connectCaldavAction(_prev: ActionState, formData: FormData
   } catch (error) {
     return integrationFailure(error);
   }
+  forgetCachedBusy(user.id);
   revalidatePath("/calendars");
   return { status: "success", message: "Calendar connected." };
 }
@@ -81,6 +82,7 @@ export async function connectIcsAction(_prev: ActionState, formData: FormData): 
   } catch (error) {
     return integrationFailure(error);
   }
+  forgetCachedBusy(user.id);
   revalidatePath("/calendars");
   return { status: "success", message: "Feed added." };
 }
@@ -90,6 +92,7 @@ export async function toggleConflictAction(calendarId: string, enabled: boolean)
   await setConflictCheck(getDb(), user.id, calendarId, enabled).catch((e) => {
     if (!(e instanceof ConnectionError)) throw e;
   });
+  forgetCachedBusy(user.id);
   revalidatePath("/calendars");
 }
 
@@ -115,5 +118,6 @@ export async function disconnectAction(credentialId: string): Promise<void> {
   await disconnectAccount(getDb(), user.id, credentialId).catch((e) => {
     if (!(e instanceof ConnectionError)) throw e;
   });
+  forgetCachedBusy(user.id);
   revalidatePath("/calendars");
 }

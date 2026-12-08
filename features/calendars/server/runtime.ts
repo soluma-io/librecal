@@ -44,6 +44,14 @@ export function externalBusyFor(host: { id: string; timeZone: string }, eventTyp
  */
 const displayCache = new TtlCache<Awaited<ReturnType<ExternalBusyFn>>>(5_000, 5000);
 
+/**
+ * A host's calendars changed (connected, removed, conflict checking turned on or off, an event
+ * type's own list): the public slots show the change at once, not after the memo above runs out.
+ */
+export function forgetCachedBusy(userId: string): void {
+  displayCache.forget(`${userId}|`);
+}
+
 export function cachedExternalBusyFor(host: { id: string; timeZone: string }, eventTypeId: string): ExternalBusyFn {
   const fresh = externalBusyFor(host, eventTypeId, Number.POSITIVE_INFINITY);
   return (window) => displayCache.get(`${host.id}|${eventTypeId}|${window.start}|${window.end}`, () => fresh(window));

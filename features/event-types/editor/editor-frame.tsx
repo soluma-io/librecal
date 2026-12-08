@@ -122,3 +122,11 @@ export function EditorFrame({ header, footer, form, children }: {
     </div>
   );
 }
+
+/**
+ * Part of the settings column drawn by the editor's layout, shown on one section only: it stays
+ * mounted on the others, so what is typed in it (a team's hosts) survives moving between sections.
+ */
+export function SectionOnly({ section, children }: { section: SectionKey; children: ReactNode }) {
+  return <div className={useEditorSection() === section ? "contents" : "hidden"}>{children}</div>;
+}

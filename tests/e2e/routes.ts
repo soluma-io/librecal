@@ -49,9 +49,9 @@ type Section = keyof typeof SECTION_ROWS;
 const PERSONAL_SECTIONS: Section[] = ["basics", "availability", "booking-form", "confirmation", "appearance", "payments", "recurring", "limits", "reschedule", "privacy", "apps", "workflows", "webhooks"];
 const TEAM_SECTIONS: Section[] = ["basics", "hosts", "availability", "booking-form", "confirmation", "appearance", "payments", "limits", "reschedule", "privacy", "apps", "webhooks"];
 
-/** One editor page per section, for a role and an event type. */
-const editor = (prefix: string, as: Persona, base: (w: World) => string, sections: Section[]): AppRoute[] =>
-  sections.map((s) => ({ name: `${prefix}-${s}`, as, path: (w) => `${base(w)}/${s}`, kind: "editor", place: SECTION_ROWS[s] }));
+/** One editor page per section, for a role and an event type (a team's has no seats: "Payments"). */
+const editor = (prefix: string, as: Persona, base: (w: World) => string, sections: Section[], team = false): AppRoute[] =>
+  sections.map((s) => ({ name: `${prefix}-${s}`, as, path: (w) => `${base(w)}/${s}`, kind: "editor", place: team && s === "payments" ? "Payments" : SECTION_ROWS[s] }));
 
 export const APP_ROUTES: AppRoute[] = [
   // Signed out: what a booker sees, and the way in.
@@ -101,7 +101,7 @@ export const APP_ROUTES: AppRoute[] = [
   { name: "manager-team-forms", as: "manager", path: (w) => `/teams/${w.team}?tab=routing-forms`, kind: "list", place: "Teams" },
   { name: "manager-team-attributes", as: "manager", path: (w) => `/teams/${w.team}?tab=attributes`, kind: "list", place: "Teams" },
   { name: "manager-team-settings", as: "manager", path: (w) => `/teams/${w.team}?tab=settings`, kind: "form", place: "Teams" },
-  ...editor("manager-team-event-type", "manager", (w) => `/teams/${w.team}/event-types/${w.teamType}`, TEAM_SECTIONS),
+  ...editor("manager-team-event-type", "manager", (w) => `/teams/${w.team}/event-types/${w.teamType}`, TEAM_SECTIONS, true),
   { name: "manager-team-event-type-new", as: "manager", path: (w) => `/teams/${w.team}/event-types/new?type=round_robin`, kind: "form", place: "Teams" },
   { name: "manager-team-schedule", as: "manager", path: (w) => `/teams/${w.team}/schedules/${w.teamSchedule}`, kind: "form", place: "Teams" },
   { name: "manager-team-form", as: "manager", path: (w) => `/teams/${w.team}/routing-forms/${w.form}`, kind: "form", place: "Teams" },

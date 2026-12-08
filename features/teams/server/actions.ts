@@ -223,7 +223,7 @@ export async function saveTeamEventTypeAction(teamId: string, id: string, _prev:
   const user = await requireUser();
   const parsed = parsePayload(formData, eventTypeFormSchema);
   if (!parsed.ok) return parsed.state;
-  const state = await run(() => updateTeamEventType(getDb(), sessionActor(user), teamId, id, parsed.data), "Saved.");
+  const state = await run(() => updateTeamEventType(getDb(), sessionActor(user), teamId, id, parsed.data), "Event type saved.");
   invalidatePublicContext();
   revalidatePath(`${teamPath(teamId)}/event-types/${id}`, "layout");
   return state;

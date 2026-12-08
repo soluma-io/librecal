@@ -41,6 +41,12 @@ its own address, with a live preview of what bookers see beside the settings. No
 - **Apps** lists the calendar and meeting accounts the event type uses, and **Webhooks** lists the
   webhooks told about its bookings (by host; an admin manages them from there).
 
+### Fixed
+- **A calendar change shows on the booking page at once.** Connecting, removing or turning
+  conflict checking on or off for a calendar (or changing an event type's own list) no longer
+  waits out the few seconds the booking page keeps the busy times it read.
+- **Saving a team event type says "Event type saved."**, as a personal one does.
+
 ## [0.22.0] - 2026-12-08
 
 People show with their pictures in Users and Members, bookings of a managed event type's copies

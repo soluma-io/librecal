@@ -16,7 +16,7 @@ async function setupHost(page: Page) {
   await configureProfile(page, username, "Europe/Istanbul");
   await createEventType(page, "Intro call", { minNotice: "0" });
   await page.getByRole("link", { name: "Intro call", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Intro call" })).toBeVisible();
+  await expect(page.locator("[data-shell=top-bar]")).toContainText("Intro call");
   return { hostEmail, username };
 }
 

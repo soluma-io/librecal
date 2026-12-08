@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { EditorFrame } from "@/features/event-types/editor/editor-frame";
+import { getDb } from "@/db/client";
+import { EditorFrame, SectionOnly } from "@/features/event-types/editor/editor-frame";
 import { EditorHeader } from "@/features/event-types/editor/editor-header";
 import { EditorSections } from "@/features/event-types/editor/editor-sections";
 import { loadTeamEditor } from "@/features/event-types/editor/load";
@@ -9,24 +10,32 @@ import { EditorFooter, EditorStateProvider } from "@/features/event-types/editor
 import { eventTypeToForm } from "@/features/event-types/form-input";
 import { durationsOf } from "@/features/event-types/server/service";
 import { teamEventTypeTarget } from "@/features/embed/targets";
+import { HostsPanel } from "@/features/teams/components/hosts-panel";
+import { ManagedPanel } from "@/features/teams/components/managed-panel";
 import { teamTabHref } from "@/features/teams/components/team-tabs";
-import { deleteTeamEventTypeAction, saveTeamEventTypeAction } from "@/features/teams/server/actions";
+import { LOCKABLE_FIELDS, type LockableField } from "@/features/teams/schemas";
+import { deleteTeamEventTypeAction, saveHostsAction, saveManagedAction, saveTeamEventTypeAction } from "@/features/teams/server/actions";
+import { sessionActor } from "@/features/teams/server/actor";
+import { listMembers } from "@/features/teams/server/service";
 import { getEnv } from "@/lib/env";
 
 /**
  * A team's event type editor (admins and the team's managers): the person's editor with the team's
  * sections, Hosts (collective, round robin) or Assignment (managed), in place of Recurring and
- * Workflows. See the person's layout.
+ * Workflows. See the person's layout. The hosts and assignments are forms of their own, drawn here
+ * beside the main one (not by the section page) so their unsaved changes also survive moving
+ * between sections; the editor's Save sends them along.
  */
 export default async function TeamEventTypeEditorLayout({ params, children }: LayoutProps<"/teams/[id]/event-types/[eventTypeId]">) {
   const { id, eventTypeId } = await params;
   const editor = await loadTeamEditor(id, eventTypeId);
   if (!editor) notFound();
-  const { team, et, managed } = editor;
+  const { user, team, et, managed } = editor;
   const t = await getTranslations("teams");
   const env = getEnv();
   const kind = { kind: "team", managed } as const;
   const base = editorBase({ kind: "team", teamId: id, id: eventTypeId });
+  const members = (await listMembers(getDb(), sessionActor(user), id)).map((m) => ({ userId: m.userId, name: m.name }));
   const embed = teamEventTypeTarget(team.slug, { slug: et.slug, title: et.title, durations: durationsOf(et), schedulingType: et.schedulingType });
   return (
     <EditorStateProvider
@@ -67,6 +76,29 @@ export default async function TeamEventTypeEditorLayout({ params, children }: La
         form={<EditorSections base={base} sections={editorSectionKeys(kind)} />}
         footer={<EditorFooter />}
       >
+        {managed ? (
+          <SectionOnly section="assignment">
+            <ManagedPanel
+              inEditor
+              members={members}
+              assignees={et.hosts.map((h) => h.userId)}
+              lockedFields={et.lockedFields.filter((f): f is LockableField => f in LOCKABLE_FIELDS)}
+              action={saveManagedAction.bind(null, id, eventTypeId)}
+            />
+          </SectionOnly>
+        ) : (
+          <SectionOnly section="hosts">
+            <HostsPanel
+              inEditor
+              members={members}
+              initial={et.hosts.map((h) => ({ userId: h.userId, isFixed: h.isFixed, weight: h.weight, priority: h.priority }))}
+              initialAssignAll={et.assignAllTeamMembers}
+              windowDays={et.roundRobinWindowDays}
+              roundRobin={et.schedulingType === "round_robin"}
+              action={saveHostsAction.bind(null, id, eventTypeId)}
+            />
+          </SectionOnly>
+        )}
         {children}
       </EditorFrame>
     </EditorStateProvider>
