@@ -72,7 +72,9 @@ it. See [Teams](./teams.md) for the team page.
 (**Member** or **Admin**), then send. Each person gets an email asking them to sign in with
 **Email me a sign-in link** at the sign-in page; that creates their account, even when **Access**
 is set to **Invite only**, and gives it the role. An invitation lasts 14 days; inviting the same
-address again renews it. Addresses that already have an account are refused. **Pending
+address again renews it. Addresses that already have an account are refused. Someone who signs up
+with a password instead keeps the role **Member**, even with an invitation; set their role on their
+account's page. **Pending
 invitations** under the accounts lists who hasn't joined yet (expired ones included), with
 **Resend** and **Revoke**. To add someone to a team as well, invite them from the team's
 **Members** tab.

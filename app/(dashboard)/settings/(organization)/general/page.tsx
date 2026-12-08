@@ -5,6 +5,7 @@ import { GeneralForm } from "@/features/instance/components/organization-forms";
 import { loadInstanceSettings } from "@/features/instance/server/service";
 import { SettingsFrame } from "@/features/settings/components/settings-frame";
 import { listTimeZones } from "@/features/settings/schemas";
+import { requireAdmin } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -13,6 +14,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Settings > General (admins): the instance's default language and the defaults of new accounts. */
 export default async function GeneralSettingsPage() {
+  // The layout checks too, but a layout does not re-run on client navigation.
+  await requireAdmin();
   const settings = await loadInstanceSettings(getDb());
   return (
     <SettingsFrame>
