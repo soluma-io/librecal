@@ -25,4 +25,15 @@ describe("TtlCache", () => {
     await cache.get("b", async () => 3); // exceeds 2 → cleared, then stored
     expect(await cache.get("a", async () => 9)).toBe(9);
   });
+
+  it("forgets the entries under a key prefix and keeps the rest", async () => {
+    const cache = new TtlCache<number>(1000);
+    await cache.get("u1|a", async () => 1);
+    await cache.get("u1|b", async () => 2);
+    await cache.get("u2|a", async () => 3);
+    cache.forget("u1|");
+    expect(await cache.get("u1|a", async () => 10)).toBe(10);
+    expect(await cache.get("u1|b", async () => 20)).toBe(20);
+    expect(await cache.get("u2|a", async () => 30)).toBe(3);
+  });
 });

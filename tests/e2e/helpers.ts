@@ -173,14 +173,25 @@ export async function configureProfile(page: Page, username: string, timeZone: s
   await expectSaved(page);
 }
 
-/** Creates an event type through the UI; returns its slug. */
+/**
+ * Creates an event type through the UI (the new page, then its editor's Limits & buffers for a
+ * minimum notice) and ends on the Event types list.
+ */
 export async function createEventType(page: Page, title: string, options: { minNotice?: string } = {}) {
   await page.goto("/event-types/new");
   await waitForHydration(page);
   await page.getByLabel("Title").fill(title);
-  if (options.minNotice !== undefined) await page.getByLabel("Minimum notice", { exact: true }).fill(options.minNotice);
-  await page.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
-  await expect(page).toHaveURL(/\/event-types$/);
+  const save = page.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" });
+  await save.click();
+  await expect(page).toHaveURL(/\/event-types\/[^/]+\/basics$/);
+  if (options.minNotice !== undefined) {
+    await page.goto(page.url().replace(/\/basics$/, "/limits"));
+    await waitForHydration(page);
+    await page.getByLabel("Minimum notice", { exact: true }).fill(options.minNotice);
+    await save.click();
+    await expect(page.getByRole("status").filter({ hasText: "Event type saved." })).toBeVisible();
+  }
+  await page.goto("/event-types");
   await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
 }
 

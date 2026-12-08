@@ -1,12 +1,12 @@
 "use client";
 
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
+import { SectionAdd } from "@/components/config-page";
 import { RowMenu } from "@/components/overflow-menu";
-import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
 import { isTimed } from "../schemas";
@@ -30,8 +30,10 @@ function describe(w: WorkflowItem, t: SummaryT): string {
  * A workflow here sends email only: the sheet offers no other step, so nobody adds a webhook step
  * from it (webhook steps are an admin's integration, refused on the server for anyone else).
  */
-export function WorkflowsPanel({ scope, workflows, newInTopBar = false }: {
+export function WorkflowsPanel({ scope, workflows, newInTopBar = false, inEditor = false }: {
   scope: WorkflowScope;
+  /** The event type editor's Workflows section: its heading is the section's. */
+  inEditor?: boolean;
   workflows: WorkflowItem[];
   /** The page's top bar holds New workflow (the team page), so the list draws no button of its own. */
   newInTopBar?: boolean;
@@ -55,9 +57,13 @@ export function WorkflowsPanel({ scope, workflows, newInTopBar = false }: {
 
   return (
     <section aria-labelledby="workflows-title" className="flex flex-col gap-2">
-      <h2 id="workflows-title" className="text-sm font-semibold">
-        {t("title")}
-      </h2>
+      {/* The section's add button ends its heading's line (docs/04-development/ui-shell.md). */}
+      <div data-section-head className="flex min-w-0 items-center justify-between gap-3">
+        <h2 id="workflows-title" className={inEditor ? "text-base font-semibold" : "text-sm font-semibold"}>
+          {t("title")}
+        </h2>
+        {!newInTopBar && <SectionAdd href={hrefFor("new")} label={t("newWorkflow")} scroll={false} />}
+      </div>
       <p className="text-sm text-muted-foreground">{scope.kind === "team" ? t("introTeam") : t("introEventType")}</p>
       {workflows.length > 0 && (
         <ul className="flex flex-col">
@@ -92,15 +98,6 @@ export function WorkflowsPanel({ scope, workflows, newInTopBar = false }: {
             </li>
           ))}
         </ul>
-      )}
-      {/* Inside a form section: a link styled as a button, not a quick action of the main view. */}
-      {!newInTopBar && (
-        <Button asChild variant="outline" className="self-start">
-          <Link href={hrefFor("new")} scroll={false}>
-            <Plus aria-hidden />
-            {t("newWorkflow")}
-          </Link>
-        </Button>
       )}
       {(open === "new" || current) && <WorkflowSheet scope={scope} workflow={current} closeHref={closeHref} />}
     </section>

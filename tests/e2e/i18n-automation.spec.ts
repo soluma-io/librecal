@@ -107,7 +107,7 @@ test("a German admin sees routing forms, webhooks and workflows in German", asyn
 
   // The workflow panel and its sheet (an event type brings the 24-hour reminder).
   const eventTypeId = await queryValue<string>('select e.id from event_type e join "user" u on u.id = e.owner_user_id where u.email = $1 and e.title = $2', [email, "Erstgespräch"]);
-  await page.goto(`/event-types/${eventTypeId}?section=workflows`);
+  await page.goto(`/event-types/${eventTypeId}/workflows`);
   await expect(main.getByRole("heading", { name: de("automation", "workflows.panel.title") })).toBeVisible();
   await expect(main.getByText(de("automation", "workflows.panel.introEventType"))).toBeVisible();
   await expect(main.getByText("E-Mail an die Teilnehmer: 24 Std. vor dem Beginn")).toBeVisible();

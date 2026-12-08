@@ -90,7 +90,7 @@ test("a German admin sees Administration > Teams, a team's page and its tabs in 
   await expect(hosts.getByText(de("teams", "hosts.none"))).toBeVisible();
   await hosts.getByLabel("Erika Mustermann").check();
   await expect(hosts.getByLabel(de("teams", "hosts.priorityFor").replace("{name}", "Erika Mustermann"))).toBeVisible();
-  await hosts.getByRole("button", { name: de("teams", "hosts.save") }).click();
+  await page.locator("[data-shell=save-footer]").getByRole("button", { name: de("eventTypes", "editor.save") }).click();
   await expect(page.getByText(de("teams", "server.hostsSaved"))).toBeVisible({ timeout: 30_000 });
   await expectNoEnglish(page, [...namespaces, "eventTypes"], [...fixtures, "Erstgespräch", "erstgespraech"]);
   await page.goto(teamPath);

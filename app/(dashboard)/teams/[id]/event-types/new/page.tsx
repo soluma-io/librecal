@@ -4,70 +4,63 @@ import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/page-header";
 import { PageFrame } from "@/components/shell/page-frame";
 import { getDb } from "@/db/client";
-import { editorSections } from "@/features/event-types/components/editor-sections";
-import {
-  EditorFooter,
-  EditorProvider,
-  EventTypeFormView,
-  SectionNav,
-} from "@/features/event-types/components/event-type-form";
+import { EditorSections } from "@/features/event-types/editor/editor-sections";
+import { EditorFooter, EditorStateProvider } from "@/features/event-types/editor/state";
 import { DEFAULT_EVENT_TYPE } from "@/features/event-types/schemas";
+import { teamEditorPlace } from "@/features/schedules/components/team-schedules-tab";
 import { SCHEDULING_TYPES, type SchedulingType } from "@/features/teams/schemas";
 import { createTeamEventTypeAction } from "@/features/teams/server/actions";
+import { sessionActor } from "@/features/teams/server/actor";
 import { orNotFound } from "@/features/teams/server/load";
-import { teamEditorPlace } from "@/features/schedules/components/team-schedules-tab";
-import { loadTeamPage } from "../../load";
-import { paymentsAvailable } from "@/features/payments/server/config";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
-import { sessionActor } from "@/features/teams/server/actor";
+import { loadTeamPage } from "../../load";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("teams.meta");
   return { title: t("newEventType") };
 }
 
+/** A new team event type of one kind (`?type=`): its Basics, then Save opens it in the editor on its hosts. */
 export default async function NewTeamEventTypePage({ params, searchParams }: PageProps<"/teams/[id]/event-types/new">) {
   const { id } = await params;
   const { type } = await searchParams;
   const t = await getTranslations("teams");
-  const ts = await getTranslations("eventTypes.sections");
   const user = await requireUser();
   // An admin or one of the team's managers; anyone else gets the 404 page.
   const { team } = await orNotFound(loadTeamPage(getDb(), sessionActor(user), id));
-  const kind = SCHEDULING_TYPES.find((t) => t === type) as SchedulingType | undefined;
+  const kind = SCHEDULING_TYPES.find((s) => s === type) as SchedulingType | undefined;
   if (!kind) notFound();
   const place = teamEditorPlace(team, "event-types");
-  const sections = editorSections({ team: true, isNew: true }, (key) => ts(key));
-  const payments = await paymentsAvailable(getDb(), getEnv());
+  const env = getEnv();
   return (
-    <EditorProvider>
+    <EditorStateProvider
+      initial={env.meetingServer ? { ...DEFAULT_EVENT_TYPE, locations: [{ kind: "meeting_server", value: null }] } : DEFAULT_EVENT_TYPE}
+      calendarSettings={{ conflictCalendarIds: [], destinationCalendarId: null }}
+      action={createTeamEventTypeAction.bind(null, id, kind)}
+      config={{
+        team: true,
+        isNew: true,
+        profileUrl: `${env.APP_URL}/team/${team.slug}`,
+        hostName: team.name,
+        schedules: [],
+        calendars: [],
+        connections: [],
+        meetingServerName: env.meetingServer?.name ?? null,
+        paymentsAvailable: false,
+        weekStart: 1,
+        bookingTarget: null,
+        captcha: false,
+      }}
+    >
       <PageFrame
         kind="form"
-        tabs={<SectionNav sections={sections} current={null} basePath={`/teams/${id}/event-types/new`} counts={{}} />}
-        footer={<EditorFooter cancelHref={`/teams/${id}`} />}
-        header={
-          <PageHeader
-            crumbs={[...place.crumbs, { label: t("meta.newEventType") }]}
-          />
-        }
+        header={<PageHeader crumbs={[...place.crumbs, { label: t("meta.newEventType") }]} />}
+        footer={<EditorFooter cancelHref={place.listHref} />}
       >
         <p className="text-sm text-muted-foreground">{t("newType.hostsLater", { description: t(`scheduling.${kind}`) })}</p>
-        <EventTypeFormView
-          meetingServerName={getEnv().meetingServer?.name ?? null}
-          initial={getEnv().meetingServer ? { ...DEFAULT_EVENT_TYPE, locations: [{ kind: "meeting_server", value: null }] } : DEFAULT_EVENT_TYPE}
-          schedules={[]}
-          profileUrl={`${getEnv().APP_URL}/team/${team.slug}`}
-          isNew
-          calendars={[]}
-          connectedProviders={[]}
-          calendarSettings={{ conflictCalendarIds: [], destinationCalendarId: null }}
-          action={createTeamEventTypeAction.bind(null, id, kind)}
-          paymentsAvailable={payments}
-          team
-          section={null}
-        />
+        <EditorSections base={null} sections={["basics"]} />
       </PageFrame>
-    </EditorProvider>
+    </EditorStateProvider>
   );
 }

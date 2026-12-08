@@ -90,6 +90,33 @@ async function bookingSubscriptions(db: Database, organizerId: string, eventType
     .where(and(eq(webhook.active, true), arrayContains(webhook.triggers, [trigger]), or(...scopes)));
 }
 
+/** Where a webhook that covers an event type was made: the whole organization, its team, its owner, or the event type itself. */
+export type CoveringScope = "organization" | "team" | "person" | "eventType";
+export type CoveringWebhook = { id: string; url: string; triggers: string[]; active: boolean; scope: CoveringScope };
+
+/**
+ * The webhooks a booking of this event type reaches (see `bookingSubscriptions`), active or not,
+ * with the scope each was made in: what the event type editor's Webhooks section lists.
+ */
+export async function webhooksCovering(db: Database, eventTypeId: string, organizerId: string): Promise<CoveringWebhook[]> {
+  const { isTeamEventType, teamIds, eventTypeIds } = await coverOf(db, eventTypeId);
+  const scopes: SQL[] = [eq(webhook.instanceWide, true), inArray(webhook.eventTypeId, eventTypeIds)];
+  if (!isTeamEventType) scopes.push(and(personScope(), eq(webhook.ownerUserId, organizerId))!);
+  if (teamIds.length > 0) scopes.push(inArray(webhook.teamId, teamIds));
+  const rows = await db
+    .select({ id: webhook.id, url: webhook.url, triggers: webhook.triggers, active: webhook.active, instanceWide: webhook.instanceWide, teamId: webhook.teamId, eventTypeId: webhook.eventTypeId })
+    .from(webhook)
+    .where(or(...scopes))
+    .orderBy(webhook.createdAt);
+  return rows.map((row) => ({
+    id: row.id,
+    url: row.url,
+    triggers: row.triggers,
+    active: row.active,
+    scope: row.instanceWide ? "organization" : row.teamId ? "team" : row.eventTypeId ? "eventType" : "person",
+  }));
+}
+
 /**
  * Fans a booking event out to the matching active subscriptions (see `bookingSubscriptions`).
  * Inserts one `webhook_delivery` per subscription with the built payload and enqueues a job for

@@ -49,15 +49,23 @@ test("round robin assigns each booking to the correct host (flow 7)", async ({ b
   await admin.goto(`${teamPath}/event-types/new?type=round_robin`);
   await waitForHydration(admin);
   await admin.getByLabel("Title").fill("Team intro");
-  await admin.getByLabel("Minimum notice", { exact: true }).fill("0");
-  await admin.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
+  const save = admin.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" });
+  await save.click();
+  // A new team event type opens on its hosts, which the editor's Save sends with the rest.
+  await expect(admin).toHaveURL(/\/hosts$/);
   await expect(admin.locator("[data-shell=top-bar]")).toContainText("Team intro");
   await admin.getByLabel("Olga Host").check();
   await admin.getByLabel("Rui Robin").check();
   await pickOption(admin, admin.getByLabel("Priority for Rui Robin"), "highest");
-  await admin.getByRole("button", { name: "Save hosts" }).click();
+  await expect(admin.locator("[data-shell=save-footer]")).toContainText("Unsaved changes");
+  await save.click();
   await expect(admin.getByText("Hosts saved.")).toBeVisible();
+  await expect(admin.locator("[data-shell=save-footer]")).not.toContainText("Unsaved changes");
   await expectAccessible(admin);
+  await admin.getByRole("navigation", { name: "Event type settings" }).getByRole("link", { name: "Limits & buffers" }).click();
+  await admin.getByLabel("Minimum notice", { exact: true }).fill("0");
+  await save.click();
+  await expect(admin.getByText("Event type saved.")).toBeVisible();
 
   // The public team page lists it (TEAM-001).
   const guestContext = await browser.newContext({ timezoneId: "UTC" });
@@ -116,7 +124,7 @@ test("round robin assigns each booking to the correct host (flow 7)", async ({ b
   await admin.getByRole("switch", { name: "Assign all team members" }).click();
   await expect(admin.getByLabel("Rui Robin")).toBeChecked();
   await expect(admin.getByLabel("Rui Robin")).toBeDisabled();
-  await admin.getByRole("button", { name: "Save hosts" }).click();
+  await admin.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect(admin.getByText("Hosts saved.")).toBeVisible();
   await expect(admin.getByText(/No hosts yet/)).toHaveCount(0);
   await expectAccessible(admin);

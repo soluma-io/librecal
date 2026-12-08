@@ -105,7 +105,10 @@ test("a German host sees the list, a schedule, the new schedule sheet and the tr
   await alert.getByRole("button", { name: de("availability", "editor.cancel") }).click();
 
   // The troubleshooter.
-  await page.goto("/availability/troubleshoot");
+  // Next Wednesday: today late in the evening has only past times, which hide the working-hours reason.
+  const wednesday = new Date();
+  wednesday.setUTCDate(wednesday.getUTCDate() + ((3 - wednesday.getUTCDay() + 7) % 7 || 7));
+  await page.goto(`/availability/troubleshoot?date=${wednesday.toISOString().slice(0, 10)}`);
   await expectTopBar(page, de("availability", "page.title"), [de("availability", "troubleshoot.title")]);
   await expect(bar.locator("h1").getByRole("link", { name: de("availability", "page.title") })).toBeVisible();
   const controls = page.locator('[data-shell="view-row"]');

@@ -7,6 +7,7 @@ import { ShellShortcuts } from "@/components/shell/shell-shortcuts";
 import { SourceFooter } from "@/components/source-footer";
 import { getDb } from "@/db/client";
 import { getInstanceSettings } from "@/features/instance/server/service";
+import { EditorNavProvider } from "@/features/event-types/editor/nav-state";
 import { ThemeSync } from "@/features/dashboard/components/theme-sync";
 import { buildNav, settingsNode } from "@/features/dashboard/nav";
 import { settingsGroups } from "@/features/settings/sections";
@@ -20,7 +21,8 @@ import { requestTime } from "@/lib/clock";
 import { DASHBOARD_NAMESPACES } from "@/lib/i18n/config";
 import { I18nProvider } from "@/lib/i18n/provider";
 
-export default async function DashboardLayout({ children }: { children: ReactNode }) {
+/** `nav`: the `@nav` slot, the event type editor's own nav on an editor's address (nothing elsewhere). */
+export default async function DashboardLayout({ children, nav }: { children: ReactNode; nav: ReactNode }) {
   const user = await requireUser();
   const db = getDb();
   const isAdmin = user.role === "admin";
@@ -47,11 +49,14 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       nodes: group.sections.map((s) => ({ href: s.href, label: settingsText(`sections.${s.id}`), icon: s.id })),
     })),
   };
-  const panelProps = { nodes, settingsNode: settingsNode(navText), settingsNav, settings, account: { name: user.name, image: user.image ?? null } };
+  const panelProps = {
+    nodes, settingsNode: settingsNode(navText), settingsNav, editorNav: nav, settings, account: { name: user.name, image: user.image ?? null },
+  };
 
   return (
     <I18nProvider namespaces={DASHBOARD_NAMESPACES}>
     <ShellProvider>
+    <EditorNavProvider>
       {/* App shell: one screen tall; the sidebar stays put and only the main view scrolls. From 1280 px a page
           with a side panel gets room for it (the panel pushes): the fixed panel covers this right padding. */}
       <div className="relative flex h-svh overflow-hidden full:has-[[data-shell=sheet]]:pr-[var(--shell-sheet)]">
@@ -77,6 +82,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           </div>
         </div>
       </div>
+    </EditorNavProvider>
     </ShellProvider>
     </I18nProvider>
   );
