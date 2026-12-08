@@ -162,6 +162,8 @@ export async function seed(browser: Browser): Promise<World> {
       ($1, $2, $3, 'Product demo', 'product-demo', 30, 'A walk through the product.')`,
     [managedCopy, manager.id, managed],
   );
+  // The manager is assigned to the template: their copy above is what that assignment made.
+  await sql(`INSERT INTO event_type_host (event_type_id, user_id) VALUES ($1, $2)`, [managed, manager.id]);
   const memberType = id();
   await sql(
     `INSERT INTO event_type (id, owner_user_id, title, slug, duration_minutes, description) VALUES
