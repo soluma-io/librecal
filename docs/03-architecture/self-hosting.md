@@ -192,6 +192,8 @@ Zitadel, Authelia and similar), configured with the `OIDC_*` variables above (AU
 
 1. At the provider, register a confidential client (authorization code flow) with the redirect URI
    `{APP_URL}/api/auth/callback/oidc`, e.g. `https://cal.example.com/api/auth/callback/oidc`.
+   Keycloak and authentik step by step:
+   [Single sign-on with Keycloak and authentik](../06-user-guide/single-sign-on.md#openid-connect).
 2. Set `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` (and `OIDC_NAME` for the button),
    then restart. The sign-in and sign-up pages show **Sign in with {OIDC_NAME}** first.
 
@@ -240,17 +242,23 @@ At the identity provider, create a SAML app with the values the provider's sheet
   and `surname`, or `displayName`.
 - **Signing**: sign the response, the assertion, or both, with SHA-256 or stronger. Unsigned
   responses and SHA-1 are refused. Meetpad's requests are not signed, and assertions must not be
-  encrypted.
+  encrypted. Metadata that asks for signed requests (`WantAuthnRequestsSigned="true"`, as
+  Keycloak's realm metadata does) is accepted and stored as `false`: turn the requirement off for
+  Meetpad's client at the provider.
 
 Then paste the provider's metadata XML into Meetpad, or its entity ID, sign-in URL (HTTP-Redirect
 binding) and signing certificate (PEM).
+[Single sign-on with Keycloak and authentik](../06-user-guide/single-sign-on.md) walks through
+both providers, and Google Workspace and Entra ID, click by click.
 
 How it behaves:
 
 - A response must be signed by the provider's certificate, come from its entity ID, name this
   provider's entity ID as audience and its ACS URL as recipient, and answer a sign-in Meetpad
-  started in the last 5 minutes. Sign-ins started at the provider (IdP-initiated) are refused,
-  and each assertion is accepted once. Assertions need `NotBefore`/`NotOnOrAfter`; clocks may
+  started in the last 5 minutes. Sign-ins started at the provider (IdP-initiated) are refused
+  unless the provider's **Allow sign-in from the identity provider** is on; they then land on
+  **Home**, pass the same checks except the request, and must come without a relay state. Each
+  assertion is accepted once. Assertions need `NotBefore`/`NotOnOrAfter`; clocks may
   differ by up to 5 minutes, so keep the server's clock synchronised.
 - **Sign-up mode does not apply**: whoever the provider signs in, with an address in the
   provider's domains, gets an account here; an address outside them is refused. The first account

@@ -107,9 +107,24 @@ describe("SSO provider service", () => {
     expect(await refused(input({ metadataXml: "<html>not metadata</html>" }))).toEqual({ code: "INVALID_IDP", field: "metadataXml" });
     expect(await refused(input({ metadataXml: idp.metadataXml.replace(/<md:KeyDescriptor[\s\S]*?<\/md:KeyDescriptor>/, "") }))).toEqual({ code: "INVALID_IDP", field: "metadataXml" });
     expect(await refused(input({ metadataXml: idp.metadataXml.replace("HTTP-Redirect", "HTTP-POST") }))).toEqual({ code: "INVALID_IDP", field: "metadataXml" });
-    expect(await refused(input({ metadataXml: idp.metadataXml.replace('WantAuthnRequestsSigned="false"', 'WantAuthnRequestsSigned="true"') }))).toEqual({ code: "INVALID_IDP", field: "metadataXml" });
     expect(await refused(manual({ certificate: "-----BEGIN CERTIFICATE-----\nnope\n-----END CERTIFICATE-----" }))).toEqual({ code: "INVALID_IDP", field: "certificate" });
     expect(await db.select().from(ssoProvider)).toEqual([]);
+  });
+
+  it("accepts metadata that asks for signed requests for the whole server, as Keycloak's realm metadata does", async () => {
+    const id = await addSsoProvider(db, ADMIN, input({ metadataXml: idp.metadataXml.replace('WantAuthnRequestsSigned="false"', 'WantAuthnRequestsSigned="true"') }), options);
+    const [view] = await listSsoProviders(db, ADMIN, APP_URL);
+    expect(view).toMatchObject({ providerId: id, source: "metadata", idp: { entityId: idp.entityId } });
+    expect(view.metadataXml).toContain('WantAuthnRequestsSigned="false"');
+  });
+
+  it("keeps the IdP-initiated switch, shows it, and audits its change", async () => {
+    const id = await addSsoProvider(db, ADMIN, input(), options);
+    expect((await listSsoProviders(db, ADMIN, APP_URL))[0].idpInitiated).toBe(false);
+    await updateSsoProvider(db, ADMIN, id, input({ idpInitiated: true }), options);
+    expect((await listSsoProviders(db, ADMIN, APP_URL))[0].idpInitiated).toBe(true);
+    const events = await db.select().from(auditEvent).where(eq(auditEvent.action, "sso.provider_updated"));
+    expect(events.map((e) => e.data)).toEqual([expect.objectContaining({ changed: ["idpInitiated"], idpInitiated: true })]);
   });
 
   it("validates the form: domains, and either metadata or all three manual fields", () => {

@@ -1,6 +1,7 @@
 import { X509Certificate } from "node:crypto";
 import { deriveSAMLIdentityProviderEntityID, type SAMLConfig } from "@better-auth/sso";
 import { IdPMetadata } from "samlify";
+import { IDP_INITIATED_LANDING } from "@/lib/auth/saml";
 import type { ProviderInput } from "../schemas";
 
 /**
@@ -30,9 +31,21 @@ function readCertificate(cert: string): { pem: string; fingerprint: string; notA
   }
 }
 
+const WANTS_SIGNED_REQUESTS = /(<(?:[\w.-]+:)?IDPSSODescriptor\b[^>]*?\bWantAuthnRequestsSigned\s*=\s*)(["'])true\2/g;
+
+/**
+ * Meetpad sends unsigned AuthnRequests. Some identity providers publish `WantAuthnRequestsSigned`
+ * for the whole server while each app decides (Keycloak's realm metadata always says true; its
+ * client setting "Client signature required" is what counts), and samlify would then try to sign
+ * with a key Meetpad doesn't have. The stored metadata says false; an identity provider that
+ * really requires signed requests refuses the sign-in on its side, with its own message.
+ */
+const withoutSignedRequests = (xml: string): string => xml.replace(WANTS_SIGNED_REQUESTS, '$1"false"');
+
 const asList = (value: string | string[] | undefined): string[] => (Array.isArray(value) ? value.flat() : value ? [value] : []);
 
-function fromMetadata(xml: string, spEntityId: string): Parsed {
+function fromMetadata(pasted: string, spEntityId: string): Parsed {
+  const xml = withoutSignedRequests(pasted);
   const refuse = (message: string): Parsed => ({ ok: false, problem: { field: "metadataXml", message } });
   // samlify reads any XML without complaint; metadata has an EntityDescriptor element.
   if (!/<(?:[\w.-]+:)?EntityDescriptor[\s>/]/.test(xml)) return refuse("This is not SAML identity provider metadata");
@@ -82,7 +95,9 @@ function finish(config: SAMLConfig, summary: IdpSummary, field: IdpField): Parse
  * certificates, and reads the person from the signed element.
  */
 export function readIdentityProvider(input: ProviderInput, spEntityId: string): Parsed {
-  return input.source === "metadata" ? fromMetadata(input.metadataXml, spEntityId) : fromManual(input, spEntityId);
+  const parsed = input.source === "metadata" ? fromMetadata(input.metadataXml, spEntityId) : fromManual(input, spEntityId);
+  if (!parsed.ok || !input.idpInitiated) return parsed;
+  return { ...parsed, config: { ...parsed.config, idpInitiatedCallbackUrl: IDP_INITIATED_LANDING } };
 }
 
 /** The summary of a stored configuration, for the list and the sheet. */

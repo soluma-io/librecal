@@ -34,6 +34,8 @@
     "certificateHint": "PEM. Every response or assertion must be signed with it.",
     "certificates": "Signing certificates",
     "certificateValidUntil": "Signing certificate valid until {date}",
+    "idpInitiated": "Allow sign-in from the identity provider",
+    "idpInitiatedHint": "People can also start from the identity provider's app list (IdP-initiated). Leave off unless you need it: such a response answers no request from Meetpad.",
     "sp": {
       "title": "For the identity provider",
       "description": "Enter these in the identity provider's SAML app. Send the email address as an attribute named email, or as the NameID.",

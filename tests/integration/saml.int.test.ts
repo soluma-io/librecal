@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { account, ssoProvider, user } from "@/db/schema";
-import { addSsoProvider } from "@/features/sso/server/service";
+import { addSsoProvider, updateSsoProvider } from "@/features/sso/server/service";
 import { providerInputSchema } from "@/features/sso/schemas";
 import { serviceProviderValues } from "@/lib/auth/saml";
 import { createTestIdp, type ResponseOptions, type SamlPerson, type TestIdp } from "./fakes/saml-idp";
@@ -60,6 +60,17 @@ async function signIn(auth: Auth, person: SamlPerson, options: ResponseOptions &
   const { samlResponse } = idp.respond(person, sp, { inResponseTo: request.id, ...options });
   const res = await postToAcs(auth, samlResponse, request.relayState);
   return { res, request, samlResponse };
+}
+
+/** The admin's switch "Allow sign-in from the identity provider" on the test provider. */
+async function allowIdpInitiated(allowed: boolean) {
+  await updateSsoProvider(
+    db,
+    admin,
+    providerId,
+    providerInputSchema.parse({ name: "Example IdP", domains: "example.com", source: "metadata", metadataXml: idp.metadataXml, idpInitiated: allowed }),
+    { appUrl: APP_URL },
+  );
 }
 
 const grace: SamlPerson = { nameId: "grace-0001", email: "Grace@Example.com", name: "Grace Hopper" };
@@ -126,13 +137,65 @@ describe("SAML sign-in (AUTH-007, ADR-0020)", () => {
     expect(setsSession(replay)).toBe(false);
   });
 
-  it("refuses a response nobody asked for (IdP-initiated)", async () => {
+  it("refuses a response nobody asked for (IdP-initiated) unless the provider allows it", async () => {
     const { auth } = testAuth(db);
     const { samlResponse } = idp.respond(grace, sp, { inResponseTo: null });
     const res = await postToAcs(auth, samlResponse, null);
-    expect(outcome(res)).toMatchObject({ path: "/login" });
-    expect(outcome(res).error).toBeTruthy();
+    expect(outcome(res)).toMatchObject({ path: "/login", error: "unsolicited_response" });
     expect(setsSession(res)).toBe(false);
+    expect(await users()).toEqual([]);
+  });
+
+  it("signs in from the identity provider when the provider allows it, landing on Home", async () => {
+    await allowIdpInitiated(true);
+    const { auth } = testAuth(db);
+    const res = await postToAcs(auth, idp.respond(grace, sp, { inResponseTo: null }).samlResponse, null);
+    expect(outcome(res)).toMatchObject({ status: 302, path: "/home", error: null });
+    expect(setsSession(res)).toBe(true);
+    expect(await users()).toHaveLength(1);
+  });
+
+  it("still checks everything else on an IdP-initiated response: signature, replay, domain", async () => {
+    await allowIdpInitiated(true);
+    const { auth } = testAuth(db);
+    const unsigned = await postToAcs(auth, idp.respond(grace, sp, { inResponseTo: null, sign: "none" }).samlResponse, null);
+    expect(outcome(unsigned).path).toBe("/login");
+    expect(setsSession(unsigned)).toBe(false);
+
+    const { samlResponse } = idp.respond(grace, sp, { inResponseTo: null });
+    expect(setsSession(await postToAcs(auth, samlResponse, null))).toBe(true);
+    const replay = await postToAcs(auth, samlResponse, null);
+    expect(outcome(replay).path).toBe("/login");
+    expect(setsSession(replay)).toBe(false);
+
+    const outsider = await postToAcs(auth, idp.respond({ nameId: "eve-1", email: "eve@elsewhere.test" }, sp, { inResponseTo: null }).samlResponse, null);
+    expect(outcome(outsider)).toMatchObject({ path: "/login", error: "SSO_DOMAIN_MISMATCH" });
+  });
+
+  it("allowing IdP-initiated sign-in doesn't let a made-up InResponseTo through", async () => {
+    await allowIdpInitiated(true);
+    const { auth } = testAuth(db);
+    const res = await postToAcs(auth, idp.respond(grace, sp, { inResponseTo: "_never-asked" }).samlResponse, null);
+    expect(outcome(res).path).toBe("/login");
+    expect(setsSession(res)).toBe(false);
+  });
+
+  it("a provider that doesn't allow it refuses an unsolicited response even when another provider does", async () => {
+    const other = createTestIdp("https://other-idp.example.test/metadata", "https://other-idp.example.test/sso");
+    const otherId = await addSsoProvider(
+      db,
+      admin,
+      providerInputSchema.parse({ name: "Other", domains: "other.test", source: "metadata", metadataXml: other.metadataXml, idpInitiated: true }),
+      { appUrl: APP_URL, now: new Date() },
+    );
+    const { auth } = testAuth(db);
+    // Posted to the provider that doesn't allow it.
+    const res = await postToAcs(auth, idp.respond(grace, sp, { inResponseTo: null }).samlResponse, null);
+    expect(outcome(res)).toMatchObject({ path: "/login", error: "unsolicited_response" });
+    // The other provider's own response is accepted.
+    const otherSp = serviceProviderValues(APP_URL, otherId);
+    const ok = await postToAcs(auth, other.respond({ nameId: "ola-1", email: "ola@other.test" }, otherSp, { inResponseTo: null }).samlResponse, null, otherId);
+    expect(setsSession(ok)).toBe(true);
   });
 
   it("answers a domain without a provider, and asks only for an email", async () => {

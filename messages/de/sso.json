@@ -34,6 +34,8 @@
     "certificateHint": "PEM. Jede Antwort oder Assertion muss damit signiert sein.",
     "certificates": "Signaturzertifikate",
     "certificateValidUntil": "Signaturzertifikat gültig bis {date}",
+    "idpInitiated": "Anmeldung beim Identitätsanbieter erlauben",
+    "idpInitiatedHint": "Personen können die Anmeldung auch in der App-Liste des Identitätsanbieters starten (IdP-initiiert). Lassen Sie es aus, wenn Sie es nicht brauchen: Eine solche Antwort folgt keiner Anfrage von Meetpad.",
     "sp": {
       "title": "Für den Identitätsanbieter",
       "description": "Tragen Sie diese Werte in der SAML-App des Identitätsanbieters ein. Senden Sie die E-Mail-Adresse als Attribut namens email oder als NameID.",
