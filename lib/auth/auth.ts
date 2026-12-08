@@ -11,7 +11,7 @@ import type { Database } from "@/db/client";
 import { acceptInstanceInvitation, hasOpenInstanceInvitation } from "@/features/admin-users/server/invitations";
 import { resolveSignupMode } from "@/features/instance/defaults";
 import { loadInstanceSettings } from "@/features/instance/server/service";
-import { findSamlProviderForDomain, samlProviderDomains } from "@/features/sso/server/lookup";
+import { findSamlProviderForDomain, samlProviderAllowsIdpInitiated, samlProviderDomains } from "@/features/sso/server/lookup";
 import * as schema from "@/db/schema";
 import type { Env, OidcProvider } from "@/lib/env";
 import type { EmailRequest } from "@/lib/jobs/queues";
@@ -24,7 +24,8 @@ import { auditPlugin, recordSignInFailed, recordSignOut } from "./audit";
 import { clearFailedLogins, hitAccountLimit, releaseLatestAttempt, reserveSignInAttempt } from "./lockout";
 import { isOidcCallback, isOidcIdTokenSignIn, OIDC_PROVIDER_ID, oidcProfileToUser, refusedWhenOidcOnly } from "./oidc";
 import { type OidcSignIn, takeOidcTokens, withholdOidcTokens } from "./oidc-tokens";
-import { domainCovers, emailDomain, isSamlSignIn, isSsoEndpointRefused, samlAcsProviderId, SSO_SIGN_IN_PATH } from "./saml";
+import { domainCovers, emailDomain, isSamlSignIn, isSsoEndpointRefused, SAML_ACS_PATH, samlAcsProviderId, SSO_SIGN_IN_PATH } from "./saml";
+import { isUnsolicitedSamlResponse } from "./saml-response";
 import { challengeLinkSignIn, isLinkSignIn } from "./two-factor-challenge";
 import { decideSignup } from "./policy";
 
@@ -134,6 +135,20 @@ async function assertSamlDomain(db: Database, email: string, providerId: string 
 }
 
 /**
+ * IdP-initiated sign-in is a per-provider choice (ADR-0020): the plugin's switch is on for the
+ * instance, and this refuses an unsolicited response (no `InResponseTo`) for every provider whose
+ * admin didn't allow it, before the plugin reads it. A solicited one still has to match a request
+ * the plugin stored, so adding an `InResponseTo` gets nobody past this.
+ */
+async function refuseUnsolicitedSamlResponse(db: Database, ctx: { params?: unknown; body?: unknown }, appUrl: string): Promise<string | null> {
+  const providerId = (ctx.params as { providerId?: unknown } | undefined)?.providerId;
+  const samlResponse = (ctx.body as { SAMLResponse?: unknown } | undefined)?.SAMLResponse;
+  if (!isUnsolicitedSamlResponse(samlResponse)) return null;
+  if (typeof providerId === "string" && (await samlProviderAllowsIdpInitiated(db, providerId))) return null;
+  return `${appUrl}/login?error=unsolicited_response`;
+}
+
+/**
  * Where a failed SAML sign-in ends: the plugin sends some failures (e.g. "account not linked") to
  * the success URL with `?error=`. Every failure goes to the sign-in page, which explains the code.
  */
@@ -224,6 +239,10 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn, onUserChanged }: 
     baseURL: env.APP_URL,
     secret: env.AUTH_SECRET,
     telemetry: { enabled: false },
+    // Failures that can't name their own error page (a replayed or stale OAuth callback whose
+    // state is spent) come back to the sign-in page, which explains known codes. Better Auth's
+    // default sends them to the landing page in production, with no word of what happened.
+    onAPIError: { errorURL: `${env.APP_URL}/login` },
     database: drizzleAdapter(db, {
       provider: "pg",
       schema: {
@@ -399,6 +418,10 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn, onUserChanged }: 
         // SAML (ADR-0020): providers are managed through the admin service only.
         if (isSsoEndpointRefused(ctx.path)) throw new APIError("NOT_FOUND");
         if (ctx.path === SSO_SIGN_IN_PATH) return { context: { body: await routeSamlSignIn(db, ctx.body) } };
+        if (ctx.path === SAML_ACS_PATH) {
+          const refused = await refuseUnsolicitedSamlResponse(db, ctx, env.APP_URL);
+          if (refused) throw ctx.redirect(refused);
+        }
         if (isOidcIdTokenSignIn(ctx)) {
           throw new APIError("BAD_REQUEST", { message: "Sign in through the provider's sign-in page.", code: "ID_TOKEN_NOT_SUPPORTED" });
         }
@@ -472,11 +495,12 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn, onUserChanged }: 
       impersonation({ db, twoFactorPending: (person) => mustSetUpTwoFactor(db, person, { oidcOnly: env.OIDC_ONLY }), sendEmail, appUrl: env.APP_URL }),
       // SAML 2.0 (AUTH-007, ADR-0020). Providers come from the admin UI; the plugin's own
       // management endpoints are refused above (and `providersLimit: 0` refuses registration too).
-      // Responses must be signed (Response or Assertion), answer a request we sent (no
-      // IdP-initiated sign-in), carry validity timestamps and use no deprecated algorithm.
+      // Responses must be signed (Response or Assertion), carry validity timestamps and use no
+      // deprecated algorithm. They must answer a request we sent, unless the provider's admin
+      // allowed IdP-initiated sign-in (checked per provider in `hooks.before` above).
       sso({
         providersLimit: 0,
-        saml: { requireTimestamps: true, algorithms: { onDeprecated: "reject" } },
+        saml: { requireTimestamps: true, algorithms: { onDeprecated: "reject" }, allowIdpInitiated: true },
       }),
       // ADM-010: after the two-factor and SSO plugins, so a sign-in still owing a code is not recorded.
       auditPlugin(db, env.TRUSTED_PROXIES),

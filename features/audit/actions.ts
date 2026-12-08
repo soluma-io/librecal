@@ -52,6 +52,8 @@ export const AUDIT_ACTIONS = [
   "delegation.removed",
   "payment.checkout_close_failed",
   "payment.refund_failed",
+  "payment.amount_mismatch",
+  "payment.reviewed",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

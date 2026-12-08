@@ -340,6 +340,8 @@
     "typeEmail": "Geben Sie zur Bestätigung die E-Mail-Adresse des Kontos genau ein.",
     "doesntMatch": "Stimmt nicht überein",
     "deleteFailed": "Das Konto wurde deaktiviert, das Löschen ist aber fehlgeschlagen. Versuchen Sie erneut, es zu löschen.",
+    "deletePaymentsOff": "Die Buchungen dieses Kontos haben Zahlungen, die erstattet oder geschlossen werden müssen ({count}), aber Zahlungen sind ausgeschaltet. Schalten Sie sie unter Einstellungen > Zahlungen ein und löschen Sie das Konto dann erneut.",
+    "deleteProviderFailed": "Das Konto wurde nicht gelöscht: Stripe hat {count} Erstattungen oder Schließungen von Checkouts nicht angenommen. Es bleibt deaktiviert, ohne Administratorrechte, und seine anstehenden Buchungen sind storniert, die Teilnehmenden informiert. Versuchen Sie in einigen Minuten erneut, es zu löschen.",
     "accountDeleted": "Konto gelöscht.",
     "onlyAdminsInvite": "Nur Admins können Personen einladen.",
     "tooManyInvitations": "Zu viele Einladungen gesendet. Versuchen Sie es in einer Stunde erneut.",

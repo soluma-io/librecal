@@ -8,7 +8,11 @@ import { deletionPayments } from "@/features/payments/server/runtime";
 import type { ActionState } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
-import { deleteAccount } from "./service";
+import { AccountDeletionStopped, deleteAccount } from "./service";
+
+const PAYMENTS_OFF = "Your bookings have payments to refund or close, but payments are switched off on this server. Ask an administrator to turn them on, then delete your account again.";
+const PROVIDER_FAILED =
+  "Your account was not deleted: Stripe did not accept every refund or checkout close. Your upcoming bookings are cancelled and their attendees told. Try again in a few minutes.";
 
 export async function deleteAccountAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   // Account security: never by an administrator signed in as the member (ADM-016).
@@ -19,10 +23,20 @@ export async function deleteAccountAction(_prev: ActionState, formData: FormData
   }
   // External events/meetings must go before the credentials are deleted with the account.
   const db = getDb();
-  const { cancelled, notify } = await deleteAccount(db, user.id, Date.now(), {
-    payments: await deletionPayments(db),
-    cleanupExternal: (bookingId) => syncCancelled(getIntegrationDeps(), bookingId),
-  });
+  let result;
+  try {
+    result = await deleteAccount(db, user.id, Date.now(), {
+      payments: await deletionPayments(db),
+      cleanupExternal: (bookingId) => syncCancelled(getIntegrationDeps(), bookingId),
+    });
+  } catch (error) {
+    if (!(error instanceof AccountDeletionStopped)) throw error;
+    // The bookings it cancelled before it stopped are cancelled for good: their attendees are told.
+    for (const details of error.notify) await sendBookingEmails({ kind: "cancelled", details, skipHost: true });
+    logger.warn("account.delete_stopped", { reason: error.reason, ...error.unsettled, cancelledBookings: error.cancelled });
+    return { status: "error", message: error.reason === "payments_off" ? PAYMENTS_OFF : PROVIDER_FAILED };
+  }
+  const { cancelled, notify } = result;
   for (const details of notify) {
     // Attendees only: the host account no longer exists.
     await sendBookingEmails({ kind: "cancelled", details, skipHost: true });

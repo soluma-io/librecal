@@ -1,7 +1,7 @@
 import { eq, isNotNull } from "drizzle-orm";
 import type { DbOrTx } from "@/db/client";
 import { ssoProvider } from "@/db/schema";
-import { domainCovers } from "@/lib/auth/saml";
+import { allowsIdpInitiated, domainCovers } from "@/lib/auth/saml";
 
 /**
  * Read-only lookups the sign-in path needs (lib/auth/auth.ts, the sign-in page). Kept apart from
@@ -38,4 +38,15 @@ export async function findSamlProviderForDomain(db: DbOrTx, domain: string): Pro
 export async function samlProviderDomains(db: DbOrTx, providerId: string): Promise<string[] | null> {
   const [row] = await db.select({ domain: ssoProvider.domain }).from(ssoProvider).where(eq(ssoProvider.providerId, providerId));
   return row ? splitDomains(row.domain) : null;
+}
+
+/** Whether a provider accepts sign-ins started at the identity provider (see `allowsIdpInitiated`). */
+export async function samlProviderAllowsIdpInitiated(db: DbOrTx, providerId: string): Promise<boolean> {
+  const [row] = await db.select({ samlConfig: ssoProvider.samlConfig }).from(ssoProvider).where(eq(ssoProvider.providerId, providerId));
+  if (!row?.samlConfig) return false;
+  try {
+    return allowsIdpInitiated(JSON.parse(row.samlConfig) as { idpInitiatedCallbackUrl?: string });
+  } catch {
+    return false;
+  }
 }

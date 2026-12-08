@@ -96,7 +96,7 @@ A page or control a person can't use is not shown to them; its address opens Hom
 - **Embedding** - Place your booking page on your own website. See [Embedding and integrations](./embedding-and-integrations.md).
 - **Webhooks** - Notifications to other services when bookings happen, set up by administrators. See [Webhooks](./embedding-and-integrations.md#webhooks) and the [webhook reference](../03-architecture/api-and-webhooks.md#webhooks).
 - **Apps** - Services an administrator installed, such as your webmail, can read and change your bookings and event types through the REST API, never with administrator rights. **Settings > Integrations** lists them. See [Apps](./embedding-and-integrations.md#apps).
-- **Administration** - Administrators run every team under **Teams**, and the server under **Settings**: accounts and invitations under **Users**, sign-ups under **Access**, defaults and language under **General**, the look under **Branding**, webhooks and apps under **Integrations**, Stripe under **Payments**, and the record of sign-ins and changes under **Audit log**. See [Administration](./administration.md).
+- **Administration** - Administrators run every team under **Teams**, and the server under **Settings**: accounts and invitations under **Users**, sign-ups under **Access**, defaults and language under **General**, the look under **Branding**, webhooks and apps under **Integrations**, Stripe under **Payments**, and the record of sign-ins and changes under **Audit log**. See [Administration](./administration.md), and for single sign-on [Single sign-on with Keycloak and authentik](./single-sign-on.md).
 - **Self-hosting** - Run Meetpad on your own infrastructure. See the [Self-hosting guide](../03-architecture/self-hosting.md).
 
 ## Need help?

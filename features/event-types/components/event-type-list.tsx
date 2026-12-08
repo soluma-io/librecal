@@ -67,7 +67,7 @@ function MineRow({
             </Badge>
           ))}
         </span>
-        <span className="text-xs break-all text-muted-foreground">{linkPath(row)}</span>
+        <span title={linkPath(row)} className="truncate text-xs text-muted-foreground">{linkPath(row)}</span>
       </div>
       <div className={CELLS_CLASS}>
         <span className="tabular-nums">{row.durations}</span>

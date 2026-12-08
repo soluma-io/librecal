@@ -67,7 +67,8 @@
       "paid": "Bezahlt {amount}",
       "refunded": "Erstattet",
       "partlyRefunded": "Teilweise erstattet",
-      "awaitingPayment": "Zahlung ausstehend"
+      "awaitingPayment": "Zahlung ausstehend",
+      "checkPayment": "Zahlung prüfen"
     }
   },
   "location": {
@@ -91,6 +92,8 @@
     "status": "Status",
     "payment": "Zahlung",
     "paymentValue": "{state, select, paid {{amount} bezahlt} refunded {{amount} bezahlt, {refunded} erstattet} partlyRefunded {{amount} bezahlt, {refunded} erstattet} awaitingPayment {{amount}, Zahlung ausstehend} other {{amount}, nicht bezahlt}}",
+    "paymentReview": "Belastet: {charged}, der Preis war {price}. Prüfen Sie die Zahlung in Stripe.",
+    "paymentReviewUnknown": "Stripe hat eine Belastung gemeldet, die nicht dem Preis von {price} entspricht. Prüfen Sie die Zahlung in Stripe.",
     "answers": "Antworten",
     "notes": "Notizen",
     "yes": "Ja",

@@ -51,6 +51,20 @@ export const payment = pgTable(
      * sent, and by maintenance once no payment can arrive any more.
      */
     refundNoticeSealed: text("refund_notice_sealed"),
+    /**
+     * The refund the booker has been told of, in total (0: told that nothing goes back); null until
+     * they are told. Set in the transaction that queues their email, so no path (the booking's job,
+     * a deletion, a late payment) tells them twice, however long after (0.21.0).
+     */
+    refundToldAmount: integer("refund_told_amount"),
+    /**
+     * Set when the provider charged something other than the price (`amount` and `currency` then
+     * hold what was charged, so refunds match the money that moved): the price asked for. The
+     * booking is shown to its host and to administrators for review until `reviewedAt` (0.21.0).
+     */
+    expectedAmount: integer("expected_amount"),
+    expectedCurrency: text("expected_currency"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -60,8 +74,10 @@ export const payment = pgTable(
   (t) => [
     uniqueIndex("payment_provider_external_idx").on(t.provider, t.externalId),
     index("payment_booking_idx").on(t.bookingId),
+    index("payment_review_idx").on(t.createdAt).where(sql`${t.expectedAmount} is not null and ${t.reviewedAt} is null`),
     check("payment_amount_positive", sql`${t.amount} > 0`),
     check("payment_refund_range", sql`${t.refundedAmount} >= 0 AND ${t.refundedAmount} <= ${t.amount}`),
+    check("payment_refund_told_range", sql`${t.refundToldAmount} >= 0 AND ${t.refundToldAmount} <= ${t.amount}`),
     check("payment_provider_refund_range", sql`${t.providerRefundedAmount} >= 0 AND ${t.providerRefundedAmount} <= ${t.amount}`),
   ],
 );

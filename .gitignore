@@ -45,6 +45,7 @@ next-env.d.ts
 /dist
 /test-results
 /playwright-report
+/playwright-report-sso
 /playwright/.cache
 
 # Local working files: never in this public repo

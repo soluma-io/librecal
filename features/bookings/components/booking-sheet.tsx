@@ -7,6 +7,8 @@ import { ShellSheet } from "@/components/shell/shell-sheet";
 import { SheetAction } from "@/components/shell/sheet-shortcut";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { meetingJoinUrl } from "@/features/dashboard/overview";
+import { MarkCheckedButton } from "@/features/payments/components/mark-checked-button";
+import { needsReview } from "@/features/payments/host-view";
 import type { FormatPrefs } from "@/lib/format";
 import type { BookingTab, HostBooking } from "../server/service";
 import { sheetActions } from "../team-view";
@@ -98,7 +100,13 @@ export function BookingSheet({
           <AlertDescription>{sent}</AlertDescription>
         </Alert>
       )}
-      <HostBookingDetails b={b} prefs={prefs} hosts={team?.hosts.map((h) => h.name)} />
+      <HostBookingDetails
+        b={b}
+        prefs={prefs}
+        hosts={team?.hosts.map((h) => h.name)}
+        // A host of the booking checks it here; administrators also have Settings > Payments.
+        reviewAction={isHost && b.payment && needsReview(b.payment) ? <MarkCheckedButton paymentId={b.payment.id} /> : undefined}
+      />
     </ShellSheet>
   );
 }

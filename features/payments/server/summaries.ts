@@ -12,10 +12,14 @@ export async function paymentsByBooking(db: Database | Tx, bookingIds: readonly 
   const rows = await db
     .selectDistinctOn([payment.bookingId], {
       bookingId: payment.bookingId,
+      id: payment.id,
       amount: payment.amount,
       currency: payment.currency,
       status: payment.status,
       refundedAmount: payment.refundedAmount,
+      expectedAmount: payment.expectedAmount,
+      expectedCurrency: payment.expectedCurrency,
+      reviewedAt: payment.reviewedAt,
     })
     .from(payment)
     .where(inArray(payment.bookingId, [...bookingIds]))

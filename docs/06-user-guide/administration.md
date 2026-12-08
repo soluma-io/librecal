@@ -119,7 +119,7 @@ change them in their own Settings. Below them:
 |---|---|
 | **Disable account** | Asks first. The account can't sign in, is signed out everywhere, no app can act for it, and it can't be booked until it is enabled again. |
 | **Enable account** | Undoes **Disable account**. |
-| **Delete account** | Cancels the account's upcoming bookings (invitees are notified; paid ones are refunded in full, open checkouts closed) and deletes the account with its schedules, event types and bookings permanently. Type the account's email to confirm. |
+| **Delete account** | Cancels the account's upcoming bookings (invitees are notified; paid ones are refunded in full, open checkouts closed) and deletes the account with its schedules, event types and bookings permanently. Type the account's email to confirm. The refunds and closes are made at Stripe before anything is deleted; if Stripe refuses one or can't be reached, nothing is deleted and a message says so (the account stays disabled and without administrator rights, its upcoming bookings stay cancelled): delete it again a few minutes later. With payments switched off, an account with payments to settle can't be deleted until they are on again, and nothing about it changes. |
 
 **Sign in as <name>** (in the page's **⋮** menu) appears only for a member who allows it in their
 settings, who isn't an administrator, isn't disabled and isn't you; see [Signing in as a
@@ -199,8 +199,13 @@ To add one:
    commas. Subdomains are included, and a domain can belong to one provider only.
 4. Under **Identity provider**, paste its **Metadata XML**, or choose to enter its **Entity ID**,
    **Sign-in URL** and **Signing certificate**.
-5. Click **Save** in the sheet's footer. Meetpad checks the details and shows what's wrong at the
+5. To let people start from the identity provider's own app list as well, turn on **Allow sign-in
+   from the identity provider**. Leave it off otherwise.
+6. Click **Save** in the sheet's footer. Meetpad checks the details and shows what's wrong at the
    field.
+
+Click-by-click setups for Keycloak, authentik, Google Workspace and Entra ID:
+[Single sign-on with Keycloak and authentik](./single-sign-on.md).
 
 The sign-in page now shows **Sign in with SSO**. People enter their work email and continue at
 their identity provider. The first time, Meetpad makes their account, whatever **Who can create an
@@ -481,7 +486,8 @@ came from. Point at an address to see the browser it came from. It records:
 - which settings changed under Branding and Users (the names of the settings, not their values);
 - bookings moved to another host, and out-of-office entries a manager set for someone;
 - payments the server could not settle by itself (see [Payments the server could not
-  settle](#payments-the-server-could-not-settle)).
+  settle](#payments-the-server-could-not-settle)), and payments Stripe charged at another amount
+  than the price, with who marked them as checked (see [Payments to review](#payments-to-review)).
 
 It never holds passwords, codes, secrets or tokens. Reading pages and listing bookings are not
 recorded, nor are people's changes to their own schedules and event types.
@@ -530,6 +536,24 @@ there, followed by a restart.
 
 How long an unpaid booking holds its time (15 minutes by default) is set by the operator with
 `PAYMENT_HOLD_MINUTES`.
+
+### Payments to review
+
+When Stripe charges something other than the price (another amount or currency, for example after
+a price or a coupon was changed in Stripe), the booking is still confirmed and the payment records
+what was actually charged; refunds are based on that. **Settings > Payments** then shows a **To
+review** section above **Stripe**, one entry per payment: the booking (its title, host and time,
+with **Open booking**, which opens it for its host) or **Booking deleted**, what was charged and
+the price (**Charged €45.00, the price was €50.00.**), and the Stripe payment ID (`pi_…`) to look
+up in the Stripe Dashboard. When you have checked it, click **Mark as checked**; the booking's
+host can do the same from the booking. The section is not shown while nothing needs a check.
+
+The audit log records each such payment as the system, **Payment charged at another amount than
+the price** (`payment.amount_mismatch`, with `amount` and `currency` as charged, `expectedAmount`
+and `expectedCurrency` as the price, and the Stripe IDs; `kept=true` when Stripe reported an amount
+that can't be recorded, so the payment keeps the price), and each check as **Payment marked as
+checked** (`payment.reviewed`, by the person who clicked, `as=host` or `as=admin`). The REST API's
+`payment` object carries `expectedAmount`, `expectedCurrency` and `reviewedAt`.
 
 ### Payments the server could not settle
 

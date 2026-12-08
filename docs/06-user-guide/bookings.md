@@ -180,11 +180,19 @@ was paid (should the money arrive at that very moment, it goes back in full, and
 if the event type requires confirmation) and the usual emails and calendar invitations go out. The
 confirmation email says it was paid. The booker's page shows, for example, **€50.00 paid**.
 
+**Charged another amount than the price.** Stripe can charge something other than the price, for
+example when a price or a coupon was changed in Stripe. The booking is still confirmed, since the
+money arrived, and its payment shows what was actually charged, which is also what any refund is
+based on. The booking's row gets a **Check payment** badge, and the sheet says, for example,
+**Charged €45.00, the price was €50.00. Check the payment in Stripe.** Look the payment up in the
+Stripe Dashboard, sort it out with the booker if needed, then click **Mark as checked**: the badge
+goes away. Administrators see the same payments under **Settings > Payments** and can mark them too.
+
 **Refunds.** Refunds are sent automatically:
 
 | What happens | Refund |
 |---|---|
-| The booker cancels | What the event type's refund policy says: the full price, nothing, or the full price up to a number of hours before the start and a percentage after |
+| The booker cancels | What the event type's refund policy says: the full price, nothing, or the full price up to a number of hours before the start and a percentage after (of what was charged, when Stripe charged another amount) |
 | You cancel | The full price |
 | You decline a request | The full price |
 | The hold ends unpaid, then the payment arrives | The full price |
@@ -202,15 +210,23 @@ closed before the account goes, and nobody is emailed about a booking that was n
 a payment still go through, it is refunded in full and the booker is emailed that the booking was
 cancelled and the money goes back, even when that happens after the account is gone. A booking the
 booker cancelled shortly before, whose refund was not sent yet, gets it as the refund policy says,
-and the booker is emailed what goes back. Meetpad keeps the record of each payment after
-the account is gone, without the booking, so refunds and Stripe's notifications still complete.
+and the booker is emailed what goes back (or, when the policy gives nothing back, that no refund is
+due under the host's cancellation policy). The refunds and the checkout closes are made at Stripe
+before anything is deleted, and the deletion waits for them. If Stripe refuses one or can't be
+reached, nothing is deleted and you see a message saying so; the bookings it cancelled stay
+cancelled and their invitees are emailed. Delete the account again a few minutes later: it carries
+on where it stopped, and nobody is emailed twice. While payments are switched off, an account with
+payments to refund or checkouts to close can't be deleted. Meetpad keeps the record of each payment
+after the account is gone, without the booking, so refunds and Stripe's notifications still
+complete.
 
 **Deleting an event type or a team with paid bookings.** An event type (or a team) can only be
 deleted when it has no upcoming bookings, so the bookings deleted with it are past, cancelled or
 declined. The same goes for a managed event type's copy taken away from a member, and for the
 copies deleted with their template. Before they go:
 - A cancelled or declined paid booking whose refund was not sent yet gets it, as its refund policy
-  says, and the booker is emailed what goes back.
+  says, and the booker is emailed what goes back, or that nothing does, unless they were told
+  already. A booker is never emailed twice about the same refund.
 - A checkout a booker still has open is closed. Should a payment still go through, it is refunded
   in full and the booker is emailed, even after the event type is gone.
 - A paid request whose time passed without your confirmation is declined: it is refunded in full
