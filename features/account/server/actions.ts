@@ -11,7 +11,7 @@ import { AccountDeletionStopped, deleteAccount } from "./service";
 
 const PAYMENTS_OFF = "Your bookings have payments to refund or close, but payments are switched off on this server. Ask an administrator to turn them on, then delete your account again.";
 const PROVIDER_FAILED =
-  "Your account was not deleted: Stripe did not accept every refund or checkout close. Your upcoming bookings are cancelled and their attendees told. Try again in a few minutes.";
+  "Your account was not deleted: Stripe did not accept every refund or checkout close. Your upcoming bookings are cancelled and their attendees told. Try again in a few minutes; if it keeps failing, ask an administrator.";
 
 export async function deleteAccountAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   // Account security: never by an administrator signed in as the member (ADM-016).

@@ -119,7 +119,7 @@ change them in their own Settings. Below them:
 |---|---|
 | **Disable account** | Asks first. The account can't sign in, is signed out everywhere, no app can act for it, and it can't be booked until it is enabled again. |
 | **Enable account** | Undoes **Disable account**. |
-| **Delete account** | Cancels the account's upcoming bookings (invitees are notified; paid ones are refunded in full, open checkouts closed) and deletes the account with its schedules, event types and bookings permanently. Type the account's email to confirm. The refunds and closes are made at Stripe before anything is deleted; if Stripe refuses one or can't be reached, nothing is deleted and a message says so (the account stays disabled and without administrator rights, its upcoming bookings stay cancelled): delete it again a few minutes later. With payments switched off, an account with payments to settle can't be deleted until they are on again, and nothing about it changes. |
+| **Delete account** | Cancels the account's upcoming bookings (invitees are notified; paid ones are refunded in full, open checkouts closed) and deletes the account with its schedules, event types and bookings permanently. Type the account's email to confirm. The refunds and closes are made at Stripe before anything is deleted; if Stripe refuses one or can't be reached, nothing is deleted and a message says so (the account stays disabled and without administrator rights, its upcoming bookings stay cancelled): delete it again a few minutes later. If it keeps failing, refund the payment or expire the checkout in Stripe's Dashboard (Meetpad hears of it from Stripe), then delete it again. With payments switched off, an account with payments to settle can't be deleted until they are on again, and nothing about it changes. |
 
 **Sign in as <name>** (in the page's **⋮** menu) appears only for a member who allows it in their
 settings, who isn't an administrator, isn't disabled and isn't you; see [Signing in as a
@@ -543,7 +543,7 @@ When Stripe charges something other than the price (another amount or currency, 
 a price or a coupon was changed in Stripe), the booking is still confirmed and the payment records
 what was actually charged; refunds are based on that. **Settings > Payments** then shows a **To
 review** section above **Stripe**, one entry per payment: the booking (its title, host and time,
-with **Open booking**, which opens it for its host) or **Booking deleted**, what was charged and
+with **Open booking**, which opens it beside your bookings, also when someone else hosts it: its details and payment, without the host's actions) or **Booking deleted**, what was charged and
 the price (**Charged €45.00, the price was €50.00.**), and the Stripe payment ID (`pi_…`) to look
 up in the Stripe Dashboard. When you have checked it, click **Mark as checked**; the booking's
 host can do the same from the booking. The section is not shown while nothing needs a check.
