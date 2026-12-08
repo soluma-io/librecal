@@ -2,6 +2,18 @@ import { defineConfig, devices } from "@playwright/test";
 
 const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 
+/**
+ * Paid bookings (payments.spec.ts) run against a fake Stripe (tests/e2e/fake-stripe-server.ts): the
+ * app gets a test key, the fake's webhook secret and the fake as its Stripe API. CI starts both
+ * servers itself (.github/workflows/ci.yml); a server you started yourself needs these too.
+ */
+const fakeStripePort = process.env.FAKE_STRIPE_PORT ?? "12112";
+const stripeEnv = {
+  STRIPE_SECRET_KEY: "sk_test_e2e_fake",
+  STRIPE_WEBHOOK_SECRET: "whsec_e2e_fake",
+  STRIPE_API_BASE: `http://localhost:${fakeStripePort}`,
+};
+
 export default defineConfig({
   testDir: "./tests/e2e",
   globalSetup: "./tests/e2e/global-setup.ts",
@@ -21,5 +33,14 @@ export default defineConfig({
   // Reuses a running server locally; CI starts the production build (see .github/workflows/ci.yml).
   webServer: process.env.E2E_BASE_URL
     ? undefined
-    : { command: "npm run dev", url: `${baseURL}/api/health/live`, reuseExistingServer: true, timeout: 120_000 },
+    : [
+        {
+          command: "npx tsx tests/e2e/fake-stripe-server.ts",
+          url: `${stripeEnv.STRIPE_API_BASE}/__health`,
+          env: { FAKE_STRIPE_PORT: fakeStripePort, APP_URL: baseURL, STRIPE_WEBHOOK_SECRET: stripeEnv.STRIPE_WEBHOOK_SECRET },
+          reuseExistingServer: true,
+          timeout: 30_000,
+        },
+        { command: "npm run dev", url: `${baseURL}/api/health/live`, env: stripeEnv, reuseExistingServer: true, timeout: 120_000 },
+      ],
 });

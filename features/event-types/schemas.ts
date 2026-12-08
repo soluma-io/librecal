@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CURRENCIES, CURRENCY_CODES, type Currency, MAX_PRICE_MAJOR } from "@/lib/payments/money";
 import { isValidTimeZone } from "@/lib/availability/tz";
 import { OPERATORS } from "@/features/routing-forms/schemas";
 
@@ -139,6 +140,13 @@ const domainSchema = z
   .max(253)
   .regex(/^(?:\*\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/, "Enter a domain such as acme.com or *.acme.com");
 
+/** PAY-004: what a booker gets back when they cancel (db/schema/scheduling.ts RefundPolicy). */
+export const refundPolicySchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("full") }),
+  z.object({ kind: z.literal("none") }),
+  z.object({ kind: z.literal("notice"), hours: z.number().int().min(1).max(30 * 24), latePercent: z.number().int().min(0).max(99) }),
+]);
+
 export const eventTypeFormSchema = z
   .object({
     title: z.string().trim().min(1, "Title is required").max(100),
@@ -181,6 +189,10 @@ export const eventTypeFormSchema = z
     splitName: z.boolean().default(false),
     emailDomainRule: z.object({ mode: z.enum(["allow", "block"]), domains: z.array(domainSchema).min(1).max(50) }).nullable().default(null),
     requiresBookerEmailVerification: z.boolean().default(false),
+    /** PAY-002: minor units; null = free. */
+    priceAmount: z.number().int().min(1).max(MAX_PRICE_MAJOR * 100).nullable().default(null),
+    priceCurrency: z.enum(CURRENCY_CODES as [Currency, ...Currency[]]).nullable().default(null),
+    refundPolicy: refundPolicySchema.default({ kind: "full" }),
   })
   .superRefine((v, ctx) => {
     const rolling = v.horizonType === "rolling_days" || v.horizonType === "rolling_business_days";
@@ -222,6 +234,14 @@ export const eventTypeFormSchema = z
     if (v.redirectUrl && !/^https:\/\/[^\s]+$/i.test(v.redirectUrl)) {
       ctx.addIssue({ code: "custom", path: ["redirectUrl"], message: "Enter an https:// address" });
     }
+    if (v.priceAmount !== null) {
+      if (!v.priceCurrency) ctx.addIssue({ code: "custom", path: ["priceCurrency"], message: "Choose a currency" });
+      else if (v.priceAmount < CURRENCIES[v.priceCurrency].min) {
+        ctx.addIssue({ code: "custom", path: ["priceAmount"], message: "The price is below the smallest amount this currency can be charged" });
+      }
+      if (v.seatsPerSlot) ctx.addIssue({ code: "custom", path: ["priceAmount"], message: "Paid events can't have seats" });
+      if (v.recurringFrequency) ctx.addIssue({ code: "custom", path: ["priceAmount"], message: "Paid events can't be recurring" });
+    }
     if (v.lockTimeZone && !isValidTimeZone(v.lockTimeZone)) {
       ctx.addIssue({ code: "custom", path: ["lockTimeZone"], message: "Unknown time zone" });
     }
@@ -238,6 +258,7 @@ export const eventTypeFormSchema = z
     redirectUrl: v.redirectUrl || null,
     redirectForwardParams: v.redirectUrl ? v.redirectForwardParams : false,
     eventNameTemplate: v.eventNameTemplate || null,
+    priceCurrency: v.priceAmount === null ? null : v.priceCurrency,
   }));
 
 export type EventTypeForm = z.infer<typeof eventTypeFormSchema>;
@@ -297,4 +318,7 @@ export const DEFAULT_EVENT_TYPE: EventTypeFormInput = {
   splitName: false,
   emailDomainRule: null,
   requiresBookerEmailVerification: false,
+  priceAmount: null,
+  priceCurrency: null,
+  refundPolicy: { kind: "full" },
 };

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { apiIdempotency, attendee, booking } from "@/db/schema";
-import { holdSlot } from "@/features/bookings/server/service";
+import { apiIdempotency, attendee, booking, payment } from "@/db/schema";
+import { holdSlot, listHostBookings } from "@/features/bookings/server/service";
 import { createEventType, findPublicEventType, findPublicHost } from "@/features/event-types/server/service";
 import { createTeamEventType, setHosts } from "@/features/teams/server/event-types";
 import { resetApiRates } from "@/lib/api/auth";
@@ -33,7 +33,8 @@ vi.mock("@/lib/jobs/enqueue", () => ({
   },
 }));
 
-const { POST: create } = await import("@/app/api/v1/bookings/route");
+const { GET: list, POST: create } = await import("@/app/api/v1/bookings/route");
+const { GET: read } = await import("@/app/api/v1/bookings/[uid]/route");
 const { POST: reschedule } = await import("@/app/api/v1/bookings/[uid]/reschedule/route");
 const { createBookingAction } = await import("@/features/bookings/server/public-actions");
 
@@ -272,5 +273,33 @@ describe("POST /api/v1/bookings and /reschedule (API-009, API-011)", () => {
     const [old] = await db.select().from(booking).where(eq(booking.uid, made.data.uid));
     expect(old).toMatchObject({ status: "cancelled", cancelledBy: "attendee" });
     expect(await db.select().from(attendee).where(eq(attendee.bookingId, old.id))).toHaveLength(1);
+  });
+
+  it("shows a booking's latest payment on GET, in the list and on the dashboard, and null without one (PAY-005)", async () => {
+    const writer = await apiAuth(db, "ada", ["bookings:create"]);
+    const paid = (await (await post(writer, { eventTypeId: ids.intro, start: startIso("09:00"), attendee: attendeeBody() })).json()).data;
+    const free = (await (await post(writer, { eventTypeId: ids.intro, start: startIso("10:00"), attendee: attendeeBody("lin@example.com") })).json()).data;
+    const [row] = await db.select({ id: booking.id }).from(booking).where(eq(booking.uid, paid.uid));
+    const base = { bookingId: row.id, provider: "stripe" as const, amount: 5000, currency: "EUR", holdUntil: new Date(NOW + 15 * 60_000) };
+    // An expired checkout first, then the one that was paid and partly refunded: only the latest counts.
+    await db.insert(payment).values([
+      { ...base, id: "pay-old", externalId: "cs_old", status: "expired", createdAt: new Date(NOW - 60_000) },
+      { ...base, id: "pay-new", externalId: "cs_new", status: "partially_refunded", refundedAmount: 2500, createdAt: new Date(NOW) },
+    ]);
+    const expected = { amount: 5000, currency: "EUR", status: "partially_refunded", refundedAmount: 2500 };
+
+    const reader = await apiAuth(db, "ada", ["bookings:read"]);
+    const one = await read(new Request(`https://cal.test/api/v1/bookings/${paid.uid}`, { headers: reader }), { params: Promise.resolve({ uid: paid.uid }) } as never);
+    const view = (await one.json()).data;
+    expect(view.payment).toEqual(expected);
+    expect(JSON.stringify(view)).not.toContain("cs_new");
+
+    const page = (await (await list(new Request("https://cal.test/api/v1/bookings", { headers: reader }))).json()).data as { uid: string; payment: unknown }[];
+    expect(page.find((b) => b.uid === paid.uid)?.payment).toEqual(expected);
+    expect(page.find((b) => b.uid === free.uid)?.payment).toBeNull();
+
+    const dashboard = await listHostBookings(db, "ada", { tab: "upcoming", now: NOW });
+    expect(dashboard.find((b) => b.uid === paid.uid)?.payment).toEqual(expected);
+    expect(dashboard.find((b) => b.uid === free.uid)?.payment).toBeNull();
   });
 });

@@ -100,6 +100,7 @@
     "questions": "Booking questions",
     "advanced": "Advanced",
     "policies": "Policies",
+    "payments": "Payment",
     "calendars": "Calendars",
     "workflows": "Workflows",
     "links": "Single-use links"
@@ -231,6 +232,24 @@
     "redirectForward": "Add booking details to the redirect URL",
     "redirectForwardHint": "uid, title, start, end, status, type, name and email as query parameters."
   },
+  "payments": {
+    "paidBookings": "Paid bookings",
+    "require": "Require payment",
+    "requireHint": "Bookers pay when they book. The time is held for them until they have paid.",
+    "unavailable": "Payments need a Stripe account. An administrator connects it under Settings > Payments.",
+    "price": "Price",
+    "currency": "Currency",
+    "refund": "Refund when the booker cancels",
+    "refundHint": "When you cancel or decline a booking, the booker always gets a full refund.",
+    "refundKinds": {
+      "full": "Full refund",
+      "none": "No refund",
+      "notice": "Depends on notice"
+    },
+    "noticeRule": "Full refund up to <hours></hours> hours before the start, <percent></percent>% after.",
+    "noticeHours": "Hours before the start",
+    "noticePercent": "Percent refunded after that"
+  },
   "calendars": {
     "none": "No calendars are connected. <link>Connect one</link> to choose which calendars block times and where new bookings go.",
     "conflicts": "Check these calendars for conflicts",
@@ -297,6 +316,10 @@
     "pickExpiry": "Pick a valid expiry date.",
     "linkNotCreated": "Couldn't create the link.",
     "linkCreated": "Link created.",
-    "workflowGone": "This workflow no longer exists."
+    "workflowGone": "This workflow no longer exists.",
+    "priceCurrency": "Choose a currency",
+    "priceTooLow": "The price is below the smallest amount this currency can be charged",
+    "priceSeats": "Paid events can't have seats",
+    "priceRecurring": "Paid events can't be recurring"
   }
 }

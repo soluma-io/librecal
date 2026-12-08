@@ -32,7 +32,7 @@ flowchart LR
       WF[workflows / webhooks]
     end
     AV[lib/availability<br/>pure engine, no I/O]
-    IA[lib/integrations/*<br/>calendar, video, payment adapters]
+    IA[lib/integrations/*, lib/payments/*<br/>calendar, video, payment adapters]
     DB[(db/ Drizzle client)]
   end
 
@@ -137,7 +137,8 @@ worker, so a slow provider never holds a database lock and a provider outage nev
 booking. The confirmation email is sent after the meeting link exists (the
 `calendar.sync-booking` job enqueues `email.send` on success, or sends without a link after the
 final retry). Paid event types insert the booking as `awaiting_payment` and redirect to Stripe
-Checkout instead (see [integrations.md](./integrations.md)).
+Checkout instead; the side effects wait for the signed payment webhook (see
+[integrations.md](./integrations.md#stripe-checkout-pay-001005)).
 
 ## Background jobs
 
@@ -154,7 +155,8 @@ are idempotent.
 | `webhook.deliver` | domain events | POST signed payload, log `webhook_delivery` | 8, exponential backoff, dead letter | M3 |
 | `booking.expire-pending` | delayed | Auto-reject unconfirmed or unpaid bookings after timeout | 3 | M3 |
 | `slot-hold.cleanup` | part of `maintenance.prune-auth` (every 15 min) | Delete expired `slot_reservation` rows (expired holds are already ignored by the engine) | 1 | M1 |
-| `payment.reconcile` | Stripe webhook | Mark paid, confirm booking, emit `booking.paid` | 5 | M5 |
+| `payment.expire` | delayed to the end of a payment hold, or at once when an unpaid booking is cancelled | Ask Stripe; confirm a paid session or expire it and release the slot | 8, backoff | M5 |
+| `payment.refund` | a paid booking cancelled or declined, or paid after its release | Send the refund already recorded on the `payment` row (idempotency key) | 12, backoff up to 3 h | M5 |
 | `meeting.ended` | delayed to booking end | Emit `meeting.ended` webhook, trigger after-event workflows | 3 | M3 |
 | `maintenance.cleanup` | cron nightly | Purge expired sessions, verification tokens, old deliveries (retention) | 1 | M0 |
 | `gdpr.export` | user request | Build JSON export, email download link | 3 | M5 |
@@ -175,7 +177,7 @@ are idempotent.
 │       ├── auth/[...all]/route.ts         # Better Auth handler
 │       ├── v1/**/route.ts                 # public REST API
 │       ├── integrations/[provider]/callback/route.ts
-│       ├── webhooks/stripe/route.ts, webhooks/google/route.ts, webhooks/microsoft/route.ts
+│       ├── payments/stripe/webhook/route.ts   # Stripe's signed notifications (PAY-003)
 │       └── health/route.ts
 ├── features/                    # Vertical slices by domain
 │   └── <domain>/                # bookings, event-types, schedules, slots, teams, routing,
@@ -189,8 +191,9 @@ are idempotent.
 │   ├── availability/            # pure engine (no I/O, no Date.now())
 │   ├── integrations/
 │   │   ├── registry.ts          # plain map of providers
-│   │   ├── types.ts             # CalendarAdapter, ConferencingAdapter, PaymentAdapter
-│   │   └── <provider>/          # google, microsoft, caldav, ics-feed, zoom, jitsi, stripe
+│   │   ├── types.ts             # CalendarAdapter, ConferencingAdapter
+│   │   └── <provider>/          # google, microsoft, caldav, ics-feed, zoom, jitsi
+│   ├── payments/                # PaymentAdapter (types.ts), Stripe over fetch, money (ADR-0016)
 │   ├── auth/                    # Better Auth instance, requireUser(), permission helpers
 │   ├── crypto/                  # AES-256-GCM encrypt/decrypt, HMAC signing
 │   ├── email/                   # transport + React Email templates

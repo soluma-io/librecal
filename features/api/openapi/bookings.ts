@@ -3,6 +3,7 @@ import { messageInput, noShowInput, reasonInput, reassignInput } from "@/feature
 import { apiCreateInput, apiRescheduleInput } from "@/features/api/server/booking-create";
 import { BOOKING_STATUSES, bookingListQuery } from "@/features/api/server/bookings";
 import { teamBookingQuery } from "@/features/bookings/server/team-list";
+import { PAYMENT_STATUSES } from "@/features/payments/host-view";
 import type { OpenApiFragment } from "@/lib/api/openapi";
 
 /** `/api/v1/bookings/**` (API-009, API-011) and the team bookings list. */
@@ -35,6 +36,15 @@ export const apiBookingResponse = z.object({
   actions: z.object({ confirm: z.boolean(), reject: z.boolean(), cancel: z.boolean(), requestReschedule: z.boolean(), noShow: z.boolean() }),
   cancellation: z.object({ by: z.string().nullable(), reason: z.string().nullable() }).nullable(),
   rejectionReason: z.string().nullable(),
+  payment: z
+    .object({
+      amount: z.number().int().describe("In the currency's minor units (cents)"),
+      currency: z.string().describe("ISO 4217 code"),
+      status: z.enum(PAYMENT_STATUSES),
+      refundedAmount: z.number().int().describe("Refunded or being refunded, in minor units"),
+    })
+    .nullable()
+    .describe("Paid event types: the booking's payment; null when nothing was charged"),
   links: z.object({ dashboard: z.string(), page: z.string() }),
 });
 

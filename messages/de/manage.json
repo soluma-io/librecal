@@ -1,20 +1,32 @@
 {
   "meta": { "title": "Ihre Buchung" },
-  "badge": { "cancelled": "Abgesagt", "pending": "Wartet auf Bestätigung durch {host}", "confirmed": "Bestätigt" },
+  "badge": { "cancelled": "Abgesagt", "pending": "Wartet auf Bestätigung durch {host}", "confirmed": "Bestätigt", "awaitingPayment": "Zahlung ausstehend" },
   "heading": {
     "rejected": "Diese Buchungsanfrage wurde abgelehnt",
     "rescheduled": "Diese Buchung wurde verschoben",
     "cancelled": "Diese Buchung wurde abgesagt",
     "pending": "Wartet auf die Bestätigung des Gastgebers",
     "scheduled": "Ihr Termin ist gebucht",
-    "confirmed": "Ihre Buchung"
+    "confirmed": "Ihre Buchung",
+    "awaitingPayment": "Schließen Sie Ihre Zahlung ab",
+    "confirmingPayment": "Ihre Zahlung wird bestätigt…",
+    "paymentNotCompleted": "Zahlung nicht abgeschlossen"
   },
   "notes": {
     "invitationOnWay": "Eine Kalendereinladung ist unterwegs an Ihre E-Mail-Adresse.",
     "pending": "{host} muss diese Anfrage annehmen. Sobald das geschehen ist, erhalten Sie eine E-Mail mit der Kalendereinladung.",
-    "series": "Teil einer wiederkehrenden Buchung: {count, plural, one {# anstehender Termin} other {# anstehende Termine}}."
+    "series": "Teil einer wiederkehrenden Buchung: {count, plural, one {# anstehender Termin} other {# anstehende Termine}}.",
+    "awaitingPayment": "Der Termin ist bis {time} für Sie reserviert. Wird die Zahlung nicht abgeschlossen, wird er wieder freigegeben.",
+    "paymentNotCompleted": "Der Termin wurde wieder freigegeben, weil die Zahlung nicht abgeschlossen wurde. Sie können erneut buchen."
   },
-  "facts": { "what": "Was", "when": "Wann", "host": "Gastgeber", "hosts": "Gastgeber", "invitees": "Teilnehmer", "where": "Wo", "reason": "Grund" },
+  "facts": { "what": "Was", "when": "Wann", "host": "Gastgeber", "hosts": "Gastgeber", "invitees": "Teilnehmer", "where": "Wo", "reason": "Grund", "payment": "Zahlung" },
+  "payment": {
+    "paid": "{amount} bezahlt",
+    "refunded": "{amount} bezahlt, erstattet",
+    "partlyRefunded": "{amount} bezahlt, {refunded} erstattet",
+    "due": "{amount} offen",
+    "notPaid": "Nicht bezahlt"
+  },
   "title": { "withHost": "{event} mit {host}" },
   "location": {
     "videoName": { "meetingLink": "Meeting-Link", "videoCall": "Videoanruf" },
@@ -32,7 +44,8 @@
     "cancel": "Buchung absagen",
     "locked": "Diese Buchung kann online nicht mehr geändert werden. Bitte wenden Sie sich direkt an {host}.",
     "newTime": "Sie brauchen einen neuen Termin?",
-    "bookAgain": "Erneut buchen"
+    "bookAgain": "Erneut buchen",
+    "payNow": "Jetzt bezahlen"
   },
   "cancelForm": {
     "scope": "Was möchten Sie absagen?",
@@ -41,7 +54,9 @@
     "reason": "Grund der Absage (optional)",
     "cancelling": "Wird abgesagt…",
     "confirm": "Absage bestätigen",
-    "keep": "Buchung behalten"
+    "keep": "Buchung behalten",
+    "refund": "Sie erhalten {amount} zurück.",
+    "noRefund": "Nach den Bedingungen des Gastgebers gibt es bei einer Absage zum jetzigen Zeitpunkt keine Erstattung."
   },
   "form": {
     "notFound": "Nicht gefunden",

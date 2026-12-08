@@ -22,6 +22,13 @@ export type BookingProcessDeps = {
   enqueueEmail(email: EmailRequest, jobId: string): Promise<void>;
   enqueueJob: EnqueueJob;
   now?: () => number;
+  /** Paid bookings (PAY-004): absent on instances without payments. */
+  payments?: {
+    /** Decides and queues the refund of a cancelled or declined paid booking. */
+    decideRefund(bookingId: string): Promise<unknown>;
+    /** Closes the checkout of a booking cancelled before it was paid. */
+    closeUnpaid(bookingId: string): Promise<boolean>;
+  };
 };
 
 /** The pg-boss job fields this handler reads (`includeMetadata: true` supplies the retry counts). */
@@ -150,6 +157,16 @@ export function createBookingProcessHandler(deps: BookingProcessDeps) {
         continue;
       }
       const wantsActive = payload.event !== "cancelled" && payload.event !== "rejected";
+      // PAY-003: a booking cancelled before it was paid was never confirmed to anyone: close the
+      // checkout and stop. A paid one gets its refund decided before the emails say what goes back.
+      if (!wantsActive && first.payment) {
+        if (first.payment.status === "pending" || first.payment.status === "expired" || first.payment.status === "failed") {
+          if (first.payment.status === "pending") await deps.payments?.closeUnpaid(first.booking.id);
+          logger.info("booking.process_unpaid_cancelled", { jobId: job.id });
+          continue;
+        }
+        await deps.payments?.decideRefund(first.booking.id);
+      }
       if (wantsActive && INACTIVE.has(first.booking.status)) {
         logger.info("booking.process_skipped_inactive", { jobId: job.id, bookingEvent: payload.event });
         continue;
@@ -183,7 +200,7 @@ export function createBookingProcessHandler(deps: BookingProcessDeps) {
       if (payload.event === "reassigned" && payload.previousOrganizerId) await sendHandedOver(deps, payload, details, lastAttempt);
       // Seat joins don't restart the booking's workflows or webhooks (EVT-012).
       if (!payload.seatJoined) {
-        await scheduleEffects({ db: deps.db, enqueueJob: deps.enqueueJob, now }, payload.event, all.map((d) => d.booking), payload.change, payload.previousLocation);
+        await scheduleEffects({ db: deps.db, enqueueJob: deps.enqueueJob, now }, payload.event, all.map((d) => d.booking), payload.change, payload.previousLocation, payload.paid);
       }
       logger.info("booking.processed", { jobId: job.id, bookingEvent: payload.event, syncFailures: outcome.failures.length });
     }

@@ -100,6 +100,7 @@
     "questions": "Buchungsfragen",
     "advanced": "Erweitert",
     "policies": "Richtlinien",
+    "payments": "Zahlung",
     "calendars": "Kalender",
     "workflows": "Workflows",
     "links": "Einmal-Links"
@@ -231,6 +232,24 @@
     "redirectForward": "Buchungsdetails an die Weiterleitungs-URL anhängen",
     "redirectForwardHint": "uid, title, start, end, status, type, name und email als Abfrageparameter."
   },
+  "payments": {
+    "paidBookings": "Kostenpflichtige Buchungen",
+    "require": "Zahlung verlangen",
+    "requireHint": "Buchende bezahlen bei der Buchung. Der Termin bleibt für sie reserviert, bis sie bezahlt haben.",
+    "unavailable": "Für Zahlungen wird ein Stripe-Konto benötigt. Ein Administrator verbindet es unter Einstellungen > Zahlungen.",
+    "price": "Preis",
+    "currency": "Währung",
+    "refund": "Erstattung, wenn Buchende stornieren",
+    "refundHint": "Wenn Sie eine Buchung stornieren oder ablehnen, erhalten Buchende immer den vollen Betrag zurück.",
+    "refundKinds": {
+      "full": "Volle Erstattung",
+      "none": "Keine Erstattung",
+      "notice": "Abhängig von der Vorlaufzeit"
+    },
+    "noticeRule": "Volle Erstattung bis <hours></hours> Stunden vor Beginn, danach <percent></percent> %.",
+    "noticeHours": "Stunden vor Beginn",
+    "noticePercent": "Prozent, die danach erstattet werden"
+  },
   "calendars": {
     "none": "Es sind keine Kalender verbunden. <link>Verbinden Sie einen</link>, um festzulegen, welche Kalender Zeiten blockieren und wohin neue Buchungen gehen.",
     "conflicts": "Diese Kalender auf Konflikte prüfen",
@@ -297,6 +316,10 @@
     "pickExpiry": "Wählen Sie ein gültiges Ablaufdatum.",
     "linkNotCreated": "Der Link konnte nicht erstellt werden.",
     "linkCreated": "Link erstellt.",
-    "workflowGone": "Dieser Workflow existiert nicht mehr."
+    "workflowGone": "Dieser Workflow existiert nicht mehr.",
+    "priceCurrency": "Wählen Sie eine Währung",
+    "priceTooLow": "Der Preis liegt unter dem kleinsten Betrag, der in dieser Währung abgerechnet werden kann",
+    "priceSeats": "Bezahlte Termine können keine Plätze haben",
+    "priceRecurring": "Bezahlte Termine können nicht wiederkehrend sein"
   }
 }

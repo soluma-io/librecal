@@ -42,6 +42,8 @@ export async function scheduleEffects(
   rows: readonly BookingRow[],
   change?: "location" | "guests",
   previousLocation?: { kind: string; value: string | null } | null,
+  /** The booking was just paid (PAY-005): BOOKING_PAID fires next to BOOKING_CREATED/REQUESTED. */
+  paid?: boolean,
 ): Promise<void> {
   const workflows = rows.length ? await activeWorkflows(deps.db, rows[0].eventTypeId) : [];
   for (const row of rows) {
@@ -55,6 +57,12 @@ export async function scheduleEffects(
     if (CONFIRMED.has(event) && row.startAt.getTime() > deps.now()) {
       const start = row.startAt.getTime();
       await deps.enqueueJob("bookingStarted", { bookingId: row.id, expectedStart: start }, { id: stableJobId(`started:${row.id}:${start}`), startAfter: row.startAt });
+    }
+    if (paid && (event === "created" || event === "requested")) {
+      await emitWebhooks(
+        { db: deps.db, enqueue: (deliveryId) => deps.enqueueJob("webhookDeliver", { deliveryId }, { id: deliveryId }) },
+        { trigger: "BOOKING_PAID", bookingId: row.id, eventKey: `${row.id}:paid` },
+      );
     }
     const trigger = webhookFor(event, change);
     if (trigger) {

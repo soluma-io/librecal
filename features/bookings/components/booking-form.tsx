@@ -17,6 +17,7 @@ import type { Question } from "@/features/event-types/schemas";
 import { emitEmbed, isEmbedded } from "@/lib/embed/bridge";
 import { type FormatPrefs, formatDateLong, formatTime } from "@/lib/format";
 import { withLangParam } from "@/lib/i18n/links";
+import { formatMoney } from "@/lib/payments/money";
 import { useServerText } from "@/lib/i18n/server-text-client";
 import type { Answer, Answers } from "../responses";
 import { createBookingAction } from "../server/public-actions";
@@ -36,6 +37,8 @@ export type BookingFormConfig = {
   questions: Question[];
   recurring: { frequency: "weekly" | "monthly"; maxCount: number } | null;
   requiresConfirmation: boolean;
+  /** Paid event types (PAY-002), minor units; the slot is held this long while the booker pays. Absent on a reschedule. */
+  price?: { amount: number; currency: string; holdMinutes: number };
   reschedule?: { uid: string; token: string; name: string; email: string; previousStart: number };
   prefill: { name?: string; email?: string; notes?: string; answers: Answers };
   utm: Record<string, string> | null;
@@ -149,7 +152,13 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
     if (/taken/.test(result.message)) onTaken();
   };
 
-  const verb = config.reschedule ? t("form.confirmNew") : config.requiresConfirmation ? t("form.request") : t("form.confirm");
+  const verb = config.reschedule
+    ? t("form.confirmNew")
+    : config.price
+      ? t("form.continueToPayment")
+      : config.requiresConfirmation
+        ? t("form.request")
+        : t("form.confirm");
 
   const halves = "col-span-2 @lg/panel:col-span-1";
   return (
@@ -290,6 +299,11 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
       )}
       {config.requiresConfirmation && !config.reschedule && (
         <p className="text-sm text-muted-foreground">{t("form.confirmsNote")}</p>
+      )}
+      {config.price && !config.reschedule && (
+        <p className="text-sm text-muted-foreground">
+          {t("form.paymentNote", { amount: formatMoney(config.price.amount, config.price.currency, prefs.locale), minutes: config.price.holdMinutes })}
+        </p>
       )}
       {error && (
         <Alert variant="destructive">

@@ -153,6 +153,33 @@ describe("renderEmail", () => {
       expect(en.html).toContain('lang="en"');
     });
 
+    it("lists what was paid on a confirmation and a request (PAY-005)", async () => {
+      const payment = { amount: 5000, currency: "EUR" };
+      const en = await renderEmail({ template: "booking-scheduled", props: { ...booking, locale: "en", payment } });
+      expect(en.text).toContain("Paid: €50.00");
+      const de = await renderEmail({ template: "booking-requested", props: { ...booking, audience: "host", locale: "de", payment } });
+      expect(de.text.replace(/\s/g, " ")).toContain("Bezahlt: 50,00 €");
+      const free = await renderEmail({ template: "booking-scheduled", props: { ...booking, locale: "en" } });
+      expect(free.text).not.toContain("Paid:");
+    });
+
+    it("says what goes back on a cancelled paid booking, to the booker and the host (PAY-004)", async () => {
+      const props = { ...booking, cancelledBy: "attendee" as const, locale: "en" };
+      const refunded = { amount: 5000, refunded: 2500, currency: "EUR" };
+      const none = { ...refunded, refunded: 0 };
+      const render = (audience: "attendee" | "host", refund: typeof refunded) =>
+        renderEmail({ template: "booking-cancelled", props: { ...props, audience, refund } }).then((e) => e.text);
+      expect(await render("attendee", refunded)).toContain("Refund: €25.00 is on its way to your original payment method.");
+      expect(await render("attendee", none)).toContain("No refund under the host’s cancellation policy.");
+      expect(await render("host", refunded)).toContain("Refund to the booker: €25.00");
+      expect(await render("host", none)).toContain("No refund");
+      expect(await render("host", none)).not.toContain("Refund to the booker");
+      const de = await renderEmail({ template: "booking-cancelled", props: { ...props, locale: "de", refund: none } });
+      expect(de.text).toContain("Nach den Stornobedingungen des Gastgebers erfolgt keine Erstattung.");
+      const free = await renderEmail({ template: "booking-cancelled", props });
+      expect(free.text).not.toContain("Refund");
+    });
+
     it("uses options.locale when the props carry none, and English for an unknown one", async () => {
       const props = { name: "Ada", url: "https://x.test/r" };
       expect((await renderEmail({ template: "reset-password", props }, undefined, { locale: "de" })).subject).toBe("Passwort zurücksetzen");

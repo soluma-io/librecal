@@ -95,16 +95,34 @@ export function respond<T>(request: Request, result: ApiResult<T>, status = 200)
   return result.ok ? ok(request, result.data, { status }) : fail(request, result.code, result.message, { details: result.details });
 }
 
-export const invalid = (error: z.ZodError) => bad("validation_failed", "Invalid body.", issues(error));
+export const invalid = (error: z.ZodError) =>
+  bad("validation_failed", "Invalid body.", issues(error).map((d) => ({ ...d, path: PRICE_PATHS[d.path] ?? d.path })));
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Splits `enabled` (a switch, not a form field) from the form fields of a body. */
+/**
+ * The API's price (PAY-002): `{ amount, currency }` in minor units, or null for free. The form keeps
+ * it as two fields, `priceAmount` and `priceCurrency`, which the API neither shows nor takes.
+ */
+export const apiPriceInput = z.object({ amount: z.number().int(), currency: z.string().max(3) }).strict().nullable();
+
+const priceFields = (price: z.infer<typeof apiPriceInput>) => ({ priceAmount: price?.amount ?? null, priceCurrency: price?.currency ?? null });
+
+/** The form's price errors under the API's names: `priceAmount` → `price.amount`, `priceCurrency` → `price.currency`. */
+const PRICE_PATHS: Record<string, string> = { priceAmount: "price.amount", priceCurrency: "price.currency" };
+
+/**
+ * Splits `enabled` (a switch, not a form field) from the form fields of a body, and turns `price`
+ * into the form's two price fields.
+ */
 export function splitBody(body: unknown): ApiResult<{ form: Record<string, unknown>; enabled: boolean | undefined }> {
   if (!isRecord(body)) return bad("validation_failed", "Send a JSON object.");
-  const { enabled, ...form } = body;
+  const { enabled, price, priceAmount: _amount, priceCurrency: _currency, ...form } = body;
   if (enabled !== undefined && typeof enabled !== "boolean") return bad("validation_failed", "Invalid body.", [{ path: "enabled", issue: "Expected true or false" }]);
-  return good({ form, enabled });
+  if (price === undefined) return good({ form, enabled });
+  const parsed = apiPriceInput.safeParse(price);
+  if (!parsed.success) return bad("validation_failed", "Invalid body.", issues(parsed.error).map((d) => ({ ...d, path: d.path === "(body)" ? "price" : `price.${d.path}` })));
+  return good({ form: { ...form, ...priceFields(parsed.data) }, enabled });
 }
 
 /** What a PATCH starts from: the stored form, and the one field `eventTypeToForm` leaves out. */
@@ -117,12 +135,14 @@ type ViewCtx = Pick<Ctx, "appUrl" | "username">;
 
 /** The editor's form values plus what the list does not show: every option of the event type. */
 export function eventTypeView(et: EventTypeView, ctx: ViewCtx) {
+  const { priceAmount, priceCurrency, ...form } = currentForm(et);
   return {
     id: et.id,
     enabled: et.enabled,
     parentId: et.parentId,
     lockedFields: et.lockedFields,
-    ...currentForm(et),
+    ...form,
+    price: priceAmount !== null && priceAmount !== undefined && priceCurrency ? { amount: priceAmount, currency: priceCurrency } : null,
     url: ctx.username && !et.teamId && !et.linkOnly ? `${ctx.appUrl}/${ctx.username}/${et.slug}` : null,
   };
 }
