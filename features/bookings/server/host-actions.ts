@@ -13,6 +13,7 @@ import { getEnv } from "@/lib/env";
 import { enqueue } from "@/lib/jobs/enqueue";
 import { sealEmail } from "@/lib/jobs/queues";
 import { errorSummary, logger } from "@/lib/logger";
+import { cancelNotice } from "../booking-link";
 import { requestReschedule, rescheduleRequestEmail } from "./reschedule-request";
 import { BookingFailure, cancelByHost } from "./service";
 
@@ -26,8 +27,9 @@ export async function hostCancelAction(_prev: ActionState, formData: FormData): 
   const user = await requireUser();
   const parsed = schema.safeParse({ bookingId: formData.get("bookingId"), reason: formData.get("reason") || undefined });
   if (!parsed.success) return { status: "error", message: "Invalid request." };
+  let notice: ReturnType<typeof cancelNotice>;
   try {
-    await cancelByHost(getDb(), {
+    const cancelled = await cancelByHost(getDb(), {
       hostId: user.id,
       bookingId: parsed.data.bookingId,
       reason: parsed.data.reason,
@@ -37,13 +39,14 @@ export async function hostCancelAction(_prev: ActionState, formData: FormData): 
         await enqueue("bookingProcess", { bookingId: cancelled.id, event: "cancelled" }, { db: fromDrizzle(tx, sql) });
       },
     });
+    notice = cancelNotice(cancelled.payment);
   } catch (error) {
     if (error instanceof BookingFailure) return { status: "error", message: "This booking can't be cancelled anymore." };
     throw error;
   }
   revalidatePath("/bookings");
   // The booking leaves the Upcoming list, so the confirmation is shown at page level.
-  redirect("/bookings?notice=cancelled");
+  redirect(`/bookings?notice=${notice}`);
 }
 
 /**

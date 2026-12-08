@@ -69,6 +69,12 @@ describe("ComingUp", () => {
     expect(words).toContain("Sales");
   });
 
+  it("marks a booking that still awaits payment", () => {
+    const words = text(html(<ComingUp prefs={prefs} now={NOW} bookings={[booking("2026-09-30T07:00:00Z", 30, { status: "awaiting_payment" })]} />));
+    expect(words).toMatch(/10:00 Intro call · Bob Booker Awaiting payment/);
+    expect(text(html(<ComingUp prefs={{ ...prefs, locale: "de" }} now={NOW} bookings={[booking("2026-09-30T07:00:00Z", 30, { status: "awaiting_payment" })]} />, "de"))).toContain("Zahlung ausstehend");
+  });
+
   it("shows the empty state when nothing is booked in the next seven days", () => {
     const out = html(<ComingUp prefs={prefs} now={NOW} bookings={[]} />);
     expect(out).toContain("data-empty-state");

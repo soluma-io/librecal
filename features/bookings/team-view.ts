@@ -55,13 +55,15 @@ export type SheetActions = {
 /**
  * What the sheet offers, only what the server allows the viewer: deciding a request, asking for a new time
  * and joining the call stay with the booking's hosts; cancelling, no-show marks and reassigning are open to
- * whoever runs the team as well.
+ * whoever runs the team as well. A booking still awaiting payment can only be cancelled.
  */
 export function sheetActions(b: SheetBooking, viewer: SheetViewer): SheetActions {
   const { tab, now, isHost, runsTeam } = viewer;
   const live = b.endAt.getTime() > now;
   const decidable = isHost && b.status === "pending" && live && (tab === "upcoming" || tab === "unconfirmed");
   const upcomingAccepted = tab === "upcoming" && b.status === "accepted";
+  // Still awaiting payment (PAY-003): it holds the time but is confirmed to no one, so it can only be cancelled.
+  const unpaid = b.status === "awaiting_payment";
   // The team's right covers the viewer's own bookings too, and its cancel returns to the team's list.
   const whose = runsTeam ? "team" : isHost ? "host" : null;
   return {
@@ -69,8 +71,8 @@ export function sheetActions(b: SheetBooking, viewer: SheetViewer): SheetActions
     decline: decidable,
     reschedule: isHost && upcomingAccepted && b.canRequestReschedule && b.hasInvitee,
     join: isHost && b.status === "accepted" && live,
-    cancel: upcomingAccepted ? whose : null,
+    cancel: upcomingAccepted || (tab === "upcoming" && unpaid && live) ? whose : null,
     noShow: tab === "past" && b.status === "accepted" ? whose : null,
-    reassign: runsTeam && viewer.canReassign && (tab === "upcoming" || tab === "unconfirmed"),
+    reassign: runsTeam && viewer.canReassign && !unpaid && (tab === "upcoming" || tab === "unconfirmed"),
   };
 }

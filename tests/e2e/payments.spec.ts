@@ -127,6 +127,42 @@ test("back from the checkout the booking awaits payment; cancelled unpaid it is 
   await booker.context.close();
 });
 
+test("the host sees a booking awaiting payment under Upcoming and can only cancel it, unpaid (PAY-003)", async ({ page, browser }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { username } = await setupPaidHost(page);
+  const booker = await bookAndCheckout(browser, username);
+  const uid = await backToAwaiting(booker);
+
+  // Upcoming lists and counts it, marked; the sheet opens on it.
+  await page.goto(`/bookings?booking=${uid}`);
+  const tabs = page.locator("[data-shell=view-row]").getByRole("navigation", { name: "Bookings" });
+  await expect(tabs.getByRole("link", { name: /^Upcoming/ })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.getByRole("link", { name: /^Upcoming/ })).toHaveText(/^Upcoming\s*1$/);
+  const row = page.getByRole("link", { name: /Pat Payer/ }).first();
+  await expect(row.getByText("Awaiting payment", { exact: true })).toBeVisible();
+  const sheet = page.locator("[data-shell=sheet]");
+  await expect(sheet.getByText("€50.00, awaiting payment")).toBeVisible();
+  // Not confirmed to anyone: no call to join, nothing to decide, move or reassign; only Cancel booking.
+  const foot = sheet.locator("[data-shell=sheet-foot]");
+  await expect(foot.getByRole("button", { name: "Join the call" })).toHaveCount(0);
+  await expect(foot.getByRole("button", { name: "Accept" })).toHaveCount(0);
+  await foot.getByRole("button", { name: "More actions" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Cancel booking"]);
+  await page.getByRole("menuitem", { name: "Cancel booking" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("Pat Payer hasn’t paid yet. Nobody is emailed");
+  await dialog.getByLabel("Reason for cancelling (kept with the booking, not sent)").fill("Double booked");
+  await dialog.getByRole("button", { name: "Cancel booking" }).click();
+  await expect(page.getByText("Booking cancelled. It wasn’t paid yet, so nobody was emailed and its checkout is closed.")).toBeVisible();
+  expect(await bookingState(uid)).toBe("cancelled:host");
+
+  // The checkout closes right away and nothing is refunded: nothing was paid.
+  await expect.poll(() => fakeSessionStatus(page, booker.sessionId), { timeout: 30_000 }).toBe("expired");
+  const refunds = (await (await page.request.get(`${FAKE_STRIPE}/__refunds`)).json()) as { payment_intent: string }[];
+  expect(refunds.filter((r) => r.payment_intent === `pi_${booker.sessionId}`)).toEqual([]);
+  await booker.context.close();
+});
+
 test("a checkout that expires unpaid releases the held time (PAY-003)", async ({ page, browser }) => {
   const { username } = await setupPaidHost(page);
   const booker = await bookAndCheckout(browser, username);

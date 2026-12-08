@@ -24,10 +24,11 @@ function BookingRow({ b, prefs, now }: { b: OverviewBooking; prefs: FormatPrefs;
           <span className="font-medium">{b.eventTitle}</span>
           {b.attendeeName && <span className="text-muted-foreground"> · {b.attendeeName}</span>}
         </span>
-        {(live || b.status === "pending" || b.teamName) && (
+        {(live || b.status !== "accepted" || b.teamName) && (
           <span className="flex shrink-0 gap-1">
             {live && <Badge variant="chip">{t("now")}</Badge>}
             {b.status === "pending" && <Badge variant="warning">{t("unconfirmed")}</Badge>}
+            {b.status === "awaiting_payment" && <Badge variant="warning">{t("awaitingPayment")}</Badge>}
             {b.teamName && <TeamBadge name={b.teamName} className="max-medium:hidden" />}
           </span>
         )}

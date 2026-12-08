@@ -75,6 +75,18 @@ describe("sheetActions", () => {
     });
   });
 
+  it("offers only cancelling a booking that still awaits payment (PAY-003)", () => {
+    const unpaid = booking({ status: "awaiting_payment" });
+    const none = { accept: false, decline: false, reschedule: false, join: false, noShow: null, reassign: false };
+    expect(sheetActions(unpaid, host)).toEqual({ ...none, cancel: "host" });
+    // Not reassigned while unpaid, even where the list says the round robin could move.
+    expect(sheetActions(unpaid, manager)).toEqual({ ...none, cancel: "team" });
+    expect(sheetActions(unpaid, { ...manager, isHost: true })).toEqual({ ...none, cancel: "team" });
+    expect(sheetActions(unpaid, { ...host, isHost: false })).toEqual({ ...none, cancel: null });
+    // A hold that ran past its end is not cancelled from Past.
+    expect(sheetActions(booking({ status: "awaiting_payment", endAt: earlier }), { ...host, tab: "past" })).toEqual({ ...none, cancel: null });
+  });
+
   it("offers nothing to someone who neither hosts the booking nor runs the team", () => {
     const outsider = { ...host, isHost: false };
     expect(Object.values(sheetActions(booking(), outsider)).every((v) => v === false || v === null)).toBe(true);

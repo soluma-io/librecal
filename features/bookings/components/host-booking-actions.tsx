@@ -90,19 +90,23 @@ function RescheduleDialog({
 }
 
 /**
- * Cancelling an upcoming booking, with a reason that goes to the invitee (BKG-010). With `teamId` it goes
+ * Cancelling an upcoming booking, with a reason that goes to the invitee (BKG-010), unless it still awaits
+ * payment: then the reason is only kept with the booking. With `teamId` it goes
  * through the team's right (an admin or its manager, TEAM-013) instead of the host's own.
  */
 function CancelDialog({
   bookingId,
   teamId,
   invitee,
+  unpaid,
   open,
   onOpenChange,
 }: {
   bookingId: string;
   teamId?: string;
   invitee: Invitee;
+  /** Still awaiting payment (PAY-003): confirmed to no one, so nobody is emailed and the checkout closes. */
+  unpaid: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -115,13 +119,13 @@ function CancelDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t("title")}</AlertDialogTitle>
-          <AlertDialogDescription>{t("body", { name: invitee.name })}</AlertDialogDescription>
+          <AlertDialogDescription>{t(unpaid ? "bodyUnpaid" : "body", { name: invitee.name })}</AlertDialogDescription>
         </AlertDialogHeader>
         <form action={action} className="flex flex-col gap-4">
           <input type="hidden" name="bookingId" value={bookingId} />
           {teamId && <input type="hidden" name="teamId" value={teamId} />}
           <div className="flex flex-col gap-2">
-            <Label htmlFor={inputId}>{t("reasonLabel", { name: invitee.name })}</Label>
+            <Label htmlFor={inputId}>{unpaid ? t("reasonLabelUnpaid") : t("reasonLabel", { name: invitee.name })}</Label>
             <Input id={inputId} name="reason" maxLength={500} />
           </div>
           {state.status === "error" && (
@@ -155,6 +159,7 @@ export function BookingMenu({
   reschedule,
   reassign = false,
   cancel,
+  unpaid = false,
   noShow,
   onSent,
 }: {
@@ -165,6 +170,8 @@ export function BookingMenu({
   reschedule: boolean;
   reassign?: boolean;
   cancel: boolean;
+  /** The booking still awaits payment: the cancel dialog says nobody is emailed. */
+  unpaid?: boolean;
   noShow?: { host: { noShow: boolean; name?: string }; attendees: NoShowPerson[] };
   onSent: (message: string) => void;
 }) {
@@ -187,7 +194,7 @@ export function BookingMenu({
       {decline && <DeclineDialog bookingId={bookingId} name={invitee.name} open={dialog === "decline"} onOpenChange={close} />}
       {reschedule && <RescheduleDialog bookingId={bookingId} invitee={invitee} open={dialog === "reschedule"} onOpenChange={close} onSent={onSent} />}
       {reassign && <ReassignDialog bookingId={bookingId} open={dialog === "reassign"} onOpenChange={close} onSent={onSent} />}
-      {cancel && <CancelDialog bookingId={bookingId} teamId={teamId} invitee={invitee} open={dialog === "cancel"} onOpenChange={close} />}
+      {cancel && <CancelDialog bookingId={bookingId} teamId={teamId} invitee={invitee} unpaid={unpaid} open={dialog === "cancel"} onOpenChange={close} />}
     </>
   );
 }
