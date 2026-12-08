@@ -5,7 +5,7 @@ import { accountsOf, closePool, lab, resetRateLimits, signInAtKeycloak, signOut,
  * OpenID Connect sign-in through a real identity provider (Keycloak 26, client "meetpad" in
  * dev/keycloak/meetpad-realm.json; Meetpad's OIDC_* variables set by tests/sso/lab.sh): the code
  * flow with PKCE, the claims Meetpad maps, just-in-time accounts, sign-out, and ID tokens Meetpad
- * must refuse because of the clocks. Better Auth allows 30 seconds of skew on ID tokens.
+ * must refuse because of the clocks. Better Auth allows 30 seconds of skew on an ID token's expiry.
  */
 test.describe.configure({ mode: "serial" });
 test.beforeEach(resetRateLimits);
@@ -99,12 +99,14 @@ test("clock skew within 30 seconds is tolerated, both ways", async ({ browser })
   }
 });
 
-test("Keycloak's clock 2 minutes ahead: the ID token was issued in Meetpad's future and is refused", async ({ browser }) => {
+test("Keycloak's clock 2 minutes ahead is accepted: an ID token is refused by its expiry, not its issue time", async ({ browser }) => {
+  // Better Auth (jose) checks exp, and nbf when sent (Keycloak doesn't); an iat in Meetpad's
+  // future is accepted (OpenID Connect Core 3.1.3.7: the iat check is the client's choice).
   await skewMeetpadClock(-2 * 60_000);
   const page = await freshPage(browser);
   await startOidcSignIn(page);
   await signInAtKeycloak(page, "olga");
-  await expect(page).toHaveURL(/\/login\?error=/);
+  await expect(page).toHaveURL(/\/home$/);
 });
 
 test("an expired ID token is refused: Meetpad's clock 10 minutes ahead (Keycloak's tokens last 5)", async ({ browser }) => {

@@ -114,8 +114,8 @@ certificate (paste the metadata again), or the server's clock more than 5 minute
 Meetpad's redirect URI is `{APP_URL}/api/auth/callback/oidc`. Meetpad uses the authorization code
 flow with PKCE (S256), asks for `openid email profile`, and authenticates with the client secret in
 the request body (`client_secret_post`). ID tokens must be signed with a key the provider
-publishes (RS256, ES256 and the like; not HS256), and the provider's clock must be within 30
-seconds of the server's.
+publishes (RS256, ES256 and the like; not HS256). A token is refused once it has expired by the
+server's clock (with 30 seconds' grace), so keep both clocks synchronised.
 
 ### Keycloak (26)
 

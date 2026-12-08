@@ -96,7 +96,8 @@ the production build (`npm run build` first) with an OIDC provider and a clock s
   response started at the provider where that's off, and clocks more than 5 minutes apart (both
   ways; 2 minutes is tolerated). `tests/sso/02-oidc.spec.ts` covers OIDC: code flow with PKCE,
   accounts at first sign-in, sign-out, no joining by email across sign-in methods, a replayed
-  callback, and ID-token clock checks (30 seconds tolerated, 2 and 10 minutes refused).
+  callback, and ID-token clocks (20 seconds either way and Keycloak 2 minutes ahead accepted; Meetpad
+  10 minutes ahead refused, the token having expired).
 - **authentik**: `SSO_LAB_IDP=authentik tests/sso/lab.sh` starts authentik 2026.8.6 (server and
   worker, its database on the lab's PostgreSQL) set up by `dev/authentik/meetpad-blueprint.yaml`,
   and runs `tests/sso/authentik.spec.ts`: SAML from both ends and OIDC. Not in CI (authentik takes
