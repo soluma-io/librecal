@@ -12,6 +12,7 @@ import { refundAmount } from "@/lib/payments/money";
 import { PaymentProviderError } from "@/lib/payments/types";
 import { type PaymentConfig, paymentContext } from "./config";
 import { queueRefundNotice } from "./refund-notice";
+import { mismatchFields, recordAmountMismatch } from "./review";
 
 /**
  * The paid-booking lifecycle (PAY-002…005, ADR-0016):
@@ -187,7 +188,8 @@ export type PaidOutcome = "confirmed" | "refunded" | "duplicate" | "unknown";
 
 /**
  * The provider confirmed a payment (signed webhook, or the expiry job asking the provider). The
- * booking is confirmed when it still holds its slot; otherwise the money goes back in full.
+ * booking is confirmed when it still holds its slot; otherwise the money goes back in full. A
+ * charge other than the price is kept on the row and marked for review (`review.ts`).
  */
 export async function confirmPaid(
   deps: Pick<PaymentDeps, "db" | "cipher" | "enqueue" | "now"> & { provider: PaymentRow["provider"] },
@@ -198,19 +200,20 @@ export async function confirmPaid(
     const [p] = await tx.select().from(payment).where(and(eq(payment.provider, deps.provider), eq(payment.externalId, event.externalId))).for("update");
     if (!p) return "unknown";
     if ((PAID_STATES as readonly string[]).includes(p.status)) return "duplicate";
-    if (event.amount !== p.amount || event.currency !== p.currency) {
-      logger.warn("payment.amount_mismatch", { paymentId: p.id, expected: p.amount, got: event.amount });
-    }
+    // Charged something other than the price: the row keeps what was charged, and the price for review.
+    const mismatch = mismatchFields(p, event);
     await tx
       .update(payment)
-      .set({ status: "paid", externalPaymentId: event.externalPaymentId, paidAt: new Date(now), checkoutUrl: null })
+      .set({ status: "paid", externalPaymentId: event.externalPaymentId, paidAt: new Date(now), checkoutUrl: null, ...mismatch })
       .where(eq(payment.id, p.id));
     const b = p.bookingId ? (await tx.select().from(booking).where(eq(booking.id, p.bookingId)).for("update"))[0] : undefined;
+    if (mismatch) await recordAmountMismatch(tx, p, event, b?.uid ?? null);
+    const paid: PaymentRow = { ...p, ...mismatch };
     if (b?.status !== "awaiting_payment") {
       // Released, cancelled, or gone with its host's account before the money arrived: give it all back.
-      await recordRefund(tx, deps.enqueue, p, p.amount, now);
+      await recordRefund(tx, deps.enqueue, paid, paid.amount, now);
       // The booker paid for a booking that had ended: they are told the money goes back.
-      await queueRefundNotice(tx, deps, p, { amount: p.amount, refunded: p.amount, currency: p.currency });
+      await queueRefundNotice(tx, deps, paid, { amount: paid.amount, refunded: paid.amount, currency: paid.currency });
       logger.info("payment.refund_late_payment", { paymentId: p.id });
       return "refunded";
     }

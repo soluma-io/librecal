@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull, lt, or } from "drizzle-orm";
 import type { DbOrTx, Tx } from "@/db/client";
 import { attendee, booking, payment, user } from "@/db/schema";
 import type { Cipher } from "@/lib/crypto/encryption";
@@ -65,6 +65,28 @@ export async function buildRefundNotice(db: DbOrTx, bookingId: string, refund: R
 }
 
 /**
+ * Records, under the payment row's lock, that the booker is now told of `refunded` in total, and
+ * says whether they still had to be: false when they were told of as much already (by the
+ * booking's job, a deletion or a late payment's notice, however long ago). The caller queues the
+ * email in the same transaction, so marker and email commit together. A refund raised later (a
+ * more generous policy) is told again; the same one never is.
+ */
+export async function markRefundTold(tx: Tx, paymentId: string, refunded: number): Promise<boolean> {
+  const marked = await tx
+    .update(payment)
+    .set({ refundToldAmount: refunded, refundNoticeSealed: null })
+    .where(and(eq(payment.id, paymentId), or(isNull(payment.refundToldAmount), lt(payment.refundToldAmount, refunded))))
+    .returning({ id: payment.id });
+  return marked.length > 0;
+}
+
+/** Whether the booker was told of `refunded` (or more) already. */
+export async function refundToldAlready(tx: DbOrTx, paymentId: string, refunded: number): Promise<boolean> {
+  const [row] = await tx.select({ told: payment.refundToldAmount }).from(payment).where(eq(payment.id, paymentId));
+  return row?.told != null && row.told >= refunded;
+}
+
+/**
  * The id of the booker's email about a decided refund. The booking's job and a deletion that
  * lands while it emails both use it, so the queue keeps one of the two.
  */
@@ -87,6 +109,7 @@ export async function queueDecidedRefundNotice(
     logger.warn("payment.refund_notice_missing", { paymentId });
     return;
   }
+  if (!(await markRefundTold(tx, paymentId, refund.refunded))) return;
   await deps.enqueue(tx, "emailSend", sealEmail(deps.cipher, email), { id: refundDecidedJobId(paymentId, refund.refunded) });
   logger.info("payment.refund_notice_queued", { paymentId });
 }
@@ -139,6 +162,7 @@ export async function queueRefundNotice(
     logger.warn("payment.refund_notice_missing", { paymentId: p.id });
     return;
   }
+  if (!(await markRefundTold(tx, p.id, refund.refunded))) return;
   await deps.enqueue(tx, "emailSend", job, { id: stableJobId(`payment-refund-notice:${p.id}`) });
   logger.info("payment.refund_notice_queued", { paymentId: p.id });
 }

@@ -129,7 +129,7 @@ Open **Embed** on any event type, your profile, a team or a routing form. Pick i
 ```bash
 git clone https://github.com/soluma-io/meetpad.git && cd meetpad
 cp .env.example .env   # set APP_URL, AUTH_SECRET, ENCRYPTION_KEY, POSTGRES_PASSWORD and SMTP
-MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.23 docker compose up -d --no-build
+MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.24 docker compose up -d --no-build
 ```
 
 An existing installation keeps its database names and environment variables, and embeds, webhook

@@ -26,7 +26,7 @@ import { createSmsSendHandler } from "./sms-send";
 import { createPaymentDeadHandler, createPaymentExpireHandler, createPaymentRefundHandler } from "./payments";
 import { paymentFetch } from "@/features/payments/server/config";
 import { closeUnpaidCheckout, type TxEnqueue } from "@/features/payments/server/service";
-import { decideRefundForJob, refundTold } from "@/features/payments/server/deletion";
+import { decideRefundForJob, tellRefund } from "@/features/payments/server/deletion";
 import { sql } from "drizzle-orm";
 import { fromDrizzle } from "pg-boss";
 import { createWorkflowRunHandler } from "./workflow-run";
@@ -47,7 +47,7 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
   };
   const payments = {
     decideRefund: (bookingId: string) => decideRefundForJob(deps.db, { enqueue: enqueueInTx, cipher: deps.cipher }, bookingId, Date.now()),
-    refundTold: (paymentId: string) => refundTold(deps.db, paymentId),
+    tellRefund: (paymentId: string, refunded: number, email: EmailRequest) => tellRefund(deps.db, { enqueue: enqueueInTx, cipher: deps.cipher }, paymentId, refunded, email),
     closeUnpaid: (bookingId: string) => deps.db.transaction((tx) => closeUnpaidCheckout(tx, enqueueInTx, bookingId)),
   };
   const paymentJobs = { db: deps.db, cipher: deps.cipher, env: deps.env, fetch: paymentFetch, enqueue: enqueueInTx };

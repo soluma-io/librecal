@@ -1,5 +1,15 @@
 {
   "title": "Zahlungen",
+  "review": {
+    "title": "Zu prüfen",
+    "description": "Stripe hat diese Zahlungen mit einem anderen Betrag oder in einer anderen Währung als dem Preis belastet. Prüfen Sie jede im Stripe-Dashboard und markieren Sie sie dann als geprüft.",
+    "charged": "Belastet: {charged}, der Preis war {price}.",
+    "chargedUnknown": "Stripe hat eine Belastung gemeldet, die nicht dem Preis von {price} entspricht.",
+    "booking": "{title}, Gastgeber: {host}, {date}, {time}",
+    "bookingDeleted": "Buchung gelöscht",
+    "openBooking": "Buchung öffnen",
+    "markChecked": "Als geprüft markieren"
+  },
   "stripe": {
     "title": "Stripe",
     "description": "Buchende bezahlen über Stripe Checkout. Verwenden Sie Testschlüssel (sk_test_…), um es auszuprobieren, und wechseln Sie zu Live-Schlüsseln, wenn Sie echte Zahlungen annehmen möchten.",
@@ -45,6 +55,7 @@
     "forbidden": "Nur Administratoren der Instanz können diese Einstellungen ändern.",
     "fromEnv": "Die Stripe-Schlüssel sind in der Serverumgebung festgelegt. Ändern Sie sie dort.",
     "connected": "Stripe ist verbunden.",
-    "disconnected": "Stripe ist getrennt."
+    "disconnected": "Stripe ist getrennt.",
+    "reviewFailed": "Diese Zahlung kann nicht als geprüft markiert werden."
   }
 }

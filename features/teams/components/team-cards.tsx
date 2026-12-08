@@ -152,7 +152,7 @@ export function TeamTypeRows({
                 ) : (
                   <span className="text-sm font-medium break-words">{et.title}</span>
                 )}
-                {bookable && <span className="font-mono text-xs break-all text-muted-foreground">{`/team/${teamSlug}/${et.slug}`}</span>}
+                {bookable && <span className="truncate font-mono text-xs text-muted-foreground">{`/team/${teamSlug}/${et.slug}`}</span>}
               </div>
               <div className="col-span-3 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground medium:contents medium:text-sm medium:text-foreground">
                 <span>

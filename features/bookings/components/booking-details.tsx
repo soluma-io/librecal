@@ -94,19 +94,19 @@ export function BookingDetails(props: Props) {
       )}
       {/* The meta lines run on one line on phones, as plain words with the zone at the end; beside the calendar they stack with icons. */}
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground @3xl/booker:flex-col @3xl/booker:items-start @3xl/booker:gap-y-1.5">
+        {/* The dot ends a line's item, so a wrapped line never starts with one. */}
         {meta.map((item, i) => (
           <p key={item.key} className="flex items-center gap-2">
-            {i > 0 && <span aria-hidden className="-ml-0.5 @3xl/booker:hidden">·</span>}
             <item.icon className="size-4 @max-3xl/booker:hidden" aria-hidden />
             <span>{item.label}</span>
+            {(i < meta.length - 1 || props.zone) && (
+              <span aria-hidden className={cn("-ml-1 @3xl/booker:hidden", i === meta.length - 1 && "@xl/booker:hidden")}>
+                ·
+              </span>
+            )}
           </p>
         ))}
-        {props.zone && (
-          <span className="flex min-w-0 items-center gap-1.5 @xl/booker:hidden">
-            <span aria-hidden className="@3xl/booker:hidden">·</span>
-            {props.zone}
-          </span>
-        )}
+        {props.zone && <span className="flex min-w-0 items-center gap-1.5 @xl/booker:hidden">{props.zone}</span>}
       </div>
       <div className="mt-auto hidden h-[3px] rounded-full bg-accent-gradient @3xl/booker:block" aria-hidden />
     </aside>

@@ -219,6 +219,8 @@
     "invalidRequest": "Invalid request.",
     "confirmEmail": "Type your email address exactly to confirm.",
     "accountDeleted": "Your account was deleted.",
+    "deletePaymentsOff": "Your bookings have payments to refund or close, but payments are switched off on this server. Ask an administrator to turn them on, then delete your account again.",
+    "deleteProviderFailed": "Your account was not deleted: Stripe did not accept every refund or checkout close. Your upcoming bookings are cancelled and their attendees told. Try again in a few minutes.",
     "doesntMatch": "Doesn't match",
     "delegationTurnedOff": "Your organization turned this calendar connection off."
   },

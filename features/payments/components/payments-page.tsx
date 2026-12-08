@@ -1,7 +1,7 @@
 "use client";
 
 import { CreditCard, KeyRound, Unplug } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState, useTransition } from "react";
@@ -29,11 +29,15 @@ import { Spinner } from "@/components/ui/spinner";
 import { CopyButton } from "@/features/dashboard/components/copy-button";
 import { type ActionState, idle } from "@/lib/actions";
 import { cn } from "@/lib/cn";
+import { type FormatPrefs, formatDateLong, formatTime } from "@/lib/format";
 import { useServerText } from "@/lib/i18n/server-text-client";
 import { submitWithoutReset } from "@/lib/submit-without-reset";
 import { STRIPE_WEBHOOK_EVENTS } from "../schemas";
 import { disconnectPaymentsAction, savePaymentKeysAction } from "../server/actions";
 import type { PaymentSettingsView } from "../server/config";
+import type { PaymentToReview } from "../server/review";
+import { paymentReview } from "../host-view";
+import { MarkCheckedButton } from "./mark-checked-button";
 
 export const PAYMENTS_HREF = "/settings/payments";
 export const PAYMENT_KEYS_HREF = `${PAYMENTS_HREF}?sheet=keys`;
@@ -45,12 +49,24 @@ const FORM_ID = "payment-keys-form";
  * Settings > Payments (PAY-001): the instance's Stripe account. Its state (connected or not, test
  * or live, keys from the environment or saved here), the webhook endpoint to add in Stripe with the
  * events it needs, and the keys' sheet. The keys themselves never reach this page, only their ends.
+ * Above them, only while there are any, the payments Stripe charged at another amount than the price.
  */
-export function PaymentsPage({ view, webhookUrl }: { view: PaymentSettingsView; webhookUrl: string }) {
+export function PaymentsPage({
+  view,
+  webhookUrl,
+  review = [],
+  prefs,
+}: {
+  view: PaymentSettingsView;
+  webhookUrl: string;
+  review?: PaymentToReview[];
+  prefs?: FormatPrefs;
+}) {
   const t = useTranslations("payments");
   const connected = view.source !== null;
   return (
     <SettingsFrame>
+      {review.length > 0 && prefs && <ReviewSection items={review} prefs={prefs} />}
       <ConfigSection id="stripe-heading" title={t("stripe.title")} description={t("stripe.description")}>
         <div className="flex flex-wrap items-center gap-2" data-testid="stripe-status">
           <Badge variant={connected ? "success" : "muted"}>{connected ? t("stripe.connected") : t("stripe.notConnected")}</Badge>
@@ -92,6 +108,44 @@ export function PaymentsPage({ view, webhookUrl }: { view: PaymentSettingsView; 
         </div>
       </ConfigSection>
     </SettingsFrame>
+  );
+}
+
+/**
+ * "To review": each payment with what was charged and the price, its booking (or that it was
+ * deleted), the id to look up in Stripe, and "Mark as checked".
+ */
+function ReviewSection({ items, prefs }: { items: PaymentToReview[]; prefs: FormatPrefs }) {
+  const t = useTranslations("payments.review");
+  const locale = useLocale();
+  return (
+    <ConfigSection id="review-heading" title={t("title")} description={t("description")}>
+      <ul aria-labelledby="review-heading" className="flex flex-col rounded-md border border-border" data-testid="payments-to-review">
+        {items.map((p) => {
+          const money = paymentReview({ ...p, reviewedAt: null }, locale);
+          const b = p.booking;
+          return (
+            <li key={p.id} className="flex flex-col gap-2 border-b border-border p-3 text-sm last:border-b-0">
+              <span className="font-medium">
+                {b
+                  ? t("booking", { title: b.title, host: b.hostName, date: formatDateLong(b.startAt.getTime(), prefs), time: formatTime(b.startAt.getTime(), prefs) })
+                  : t("bookingDeleted")}
+              </span>
+              {money && <span>{money.known ? t("charged", { charged: money.charged, price: money.price }) : t("chargedUnknown", { price: money.price })}</span>}
+              {p.stripeId && <span className="font-mono text-xs text-muted-foreground">{p.stripeId}</span>}
+              <div className="flex flex-wrap items-start gap-2 max-medium:flex-col max-medium:items-stretch">
+                {b && (
+                  <Button asChild variant="outline" className={ACTION_BUTTON}>
+                    <Link href={`/bookings?booking=${encodeURIComponent(b.uid)}`}>{t("openBooking")}</Link>
+                  </Button>
+                )}
+                <MarkCheckedButton paymentId={p.id} />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </ConfigSection>
   );
 }
 

@@ -6,6 +6,46 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.24.0] - 2026-12-08
+
+Deleting an account settles its money with Stripe before anything goes, a charge other than the
+price is marked for review, and a booker is told of a refund exactly once. Migration 0036.
+
+### Changed
+- **Deleting an account waits for Stripe, and stops if Stripe says no** (ADM-006, PAY-003/004).
+  Before the account goes, every open checkout of its bookings is closed and every refund due is
+  sent at Stripe (in full for the bookings the deletion cancels; by the event type's policy for a
+  booking the booker cancelled earlier), and the deletion waits for the answers. If Stripe refuses
+  a refund or a close, or can't be reached, nothing is deleted and a message says so: the account
+  is left as it was (deleted by an administrator, it stays disabled and without administrator
+  rights), the bookings cancelled so far stay cancelled and their invitees are emailed,
+  and deleting again carries on. While payments are switched off, an account with payments to
+  settle can't be deleted (nothing changes). Payment records stay after the account, as before.
+
+### Added
+- **A payment charged at another amount than the price is marked for review** (PAY-003). The
+  booking is still confirmed; the payment records what Stripe charged (refunds are based on it) and
+  keeps the price. Its host sees **Check payment** on the booking, with the charge and the price
+  and **Mark as checked**; administrators see a **To review** list in **Settings > Payments**. The
+  audit log records `payment.amount_mismatch` and `payment.reviewed`. The REST API's `payment`
+  object has `expectedAmount`, `expectedCurrency` and `reviewedAt`.
+
+### Fixed
+- **A booker is never emailed twice about the same refund** (PAY-004). Whoever tells the booker
+  first (the booking's job, a deletion, a late payment's notice) records it on the payment, in the
+  same transaction as the email, so a retried job or a deletion much later sends nothing more, even
+  after the queue forgot the email.
+- **A paid booking deleted while its job waited to retry, with nothing to refund, now tells its
+  booker** that no refund is due under the host's cancellation policy. Before, nobody was emailed.
+- **On a phone, a booking row keeps its time on one line** when it carries two badges.
+
+### Upgrade notes
+- Migration `0036_payment_review_and_refund_told` adds four nullable columns to `payment`, a
+  partial index and a check, and records as told the refunds of bookings cancelled or declined more
+  than a day before the upgrade. Update the worker as well as the web service: the booking job
+  changed. Rolling back to 0.23.0 needs no schema change (it ignores the new columns).
+- Reassigning a booking that is awaiting payment stays refused by the server (since 0.18.0).
+
 ## [0.23.0] - 2026-12-08
 
 Single sign-on tested against real identity providers: Keycloak in CI, authentik in a lab run.
@@ -116,7 +156,7 @@ names keeps working. No migration.
 - **Prometheus:** move dashboards and alerts to `meetpad_*` before 0.22.
 - **Development:** a `pgdata-dev` volume made before 0.21 keeps the `opencal` user; keep the older
   `DATABASE_URL` in `.env`, or start with a fresh volume.
-- Rolling back to 0.20.2 needs no schema change. 0.20.2 does not know the `mp_app_` prefix: an
+- Rolling back to 0.21.0 needs no schema change. 0.20.2 does not know the `mp_app_` prefix: an
   app given a secret by 0.21 sends it with `lc_app_` in place of `mp_app_` (the rest is the same)
   until you upgrade again.
 

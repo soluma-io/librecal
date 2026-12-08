@@ -3,12 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db/client";
 import { type ActionState, parsePayload } from "@/lib/actions";
-import { requireAdminAction } from "@/lib/auth/session";
+import { currentAuditActor, requireAdminAction, requireUser } from "@/lib/auth/session";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { paymentKeysSchema } from "../schemas";
 import { clearPaymentSettings, savePaymentSettings } from "./config";
+import { markPaymentReviewed } from "./review";
 
 /**
  * Settings > Payments (PAY-001): an administrator saves or removes the instance's Stripe keys.
@@ -24,8 +25,10 @@ const fromEnv = () => {
   return Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET);
 };
 
+const PAYMENTS_PATH = "/settings/payments";
+
 const refresh = () => {
-  revalidatePath("/settings/payments");
+  revalidatePath(PAYMENTS_PATH);
   // The editors' Payment section and the booking pages ask whether payments are available.
   revalidatePath("/", "layout");
 };
@@ -50,4 +53,21 @@ export async function disconnectPaymentsAction(): Promise<ActionState> {
   logger.info("payments.settings_cleared", { actorId: admin.id });
   refresh();
   return { status: "success", message: "Stripe is disconnected." };
+}
+
+/**
+ * "Mark as checked" on a payment Stripe charged at another amount than the price: from the
+ * booking's sheet (a host of the booking) or from Settings > Payments (an administrator).
+ */
+export async function markPaymentReviewedAction(paymentId: string): Promise<ActionState> {
+  const user = await requireUser();
+  if (typeof paymentId !== "string" || !paymentId || paymentId.length > 64) return { status: "error", message: "Invalid request." };
+  // An impersonated session never counts as an administrator.
+  const admin = (await requireAdminAction()) !== null;
+  const actor = (await currentAuditActor()) ?? { id: user.id };
+  const ok = await markPaymentReviewed(getDb(), { paymentId, userId: user.id, admin, actor, now: Date.now() });
+  if (!ok) return { status: "error", message: "This payment can't be marked as checked." };
+  revalidatePath("/bookings");
+  revalidatePath(PAYMENTS_PATH);
+  return { status: "success" };
 }

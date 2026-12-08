@@ -8,7 +8,8 @@ import { resolveBookingTarget } from "@/features/bookings/server/targets";
 import { createEventType, deleteEventType, type EventTypeView, findPublicEventType, findPublicHost, type PublicHost } from "@/features/event-types/server/service";
 import type { PaymentConfig } from "@/features/payments/server/config";
 import type { DeletionPayments } from "@/features/payments/server/deletion";
-import { decideRefundForJob, refundTold } from "@/features/payments/server/deletion";
+import { decideRefundForJob, tellRefund } from "@/features/payments/server/deletion";
+import { refundDecidedJobId } from "@/features/payments/server/refund-notice";
 import { decideRefund, expirePayment, holdForPayment, sendRefund, startCheckout, type TxEnqueue } from "@/features/payments/server/service";
 import { handlePaymentWebhook } from "@/features/payments/server/webhook";
 import type { TeamActor } from "@/features/teams/server/access";
@@ -280,7 +281,11 @@ describe("deleting an event type", () => {
           await deleteEventType(db, "ada", consult.eventType.id, now, payments());
           return decideRefundForJob(db, { enqueue, cipher }, id, now);
         },
-        refundTold: (id) => refundTold(db, id),
+        tellRefund: async (id, refunded, email) => {
+          const told = await tellRefund(db, { enqueue: async () => undefined, cipher }, id, refunded, email);
+          if (told) jobEmails.push(email);
+          return told;
+        },
         closeUnpaid: async () => false,
       },
     })([{ id: "j1", data: { bookingId: made.created.booking.id, event: "cancelled" }, retryCount: 0, retryLimit: 5 }]);
@@ -319,7 +324,21 @@ describe("deleting an event type", () => {
           enqueueJob: async () => undefined,
           payments: {
             decideRefund: (id) => decideRefundForJob(db, { enqueue, cipher }, id, now),
-            refundTold: (id) => refundTold(db, id),
+            // The worker's `tellRefund`, its queue being this job's mailbox.
+            tellRefund: (id, refunded, email) =>
+              tellRefund(
+                db,
+                {
+                  enqueue: async () => {
+                    if (mailQueueDown) throw new Error("queue unavailable");
+                    sent.push({ id: refundDecidedJobId(id, refunded), ...(email as Omit<Sent, "id">) });
+                  },
+                  cipher,
+                },
+                id,
+                refunded,
+                email,
+              ),
             closeUnpaid: async () => false,
             ...around,
           },
@@ -400,20 +419,23 @@ describe("deleting an event type", () => {
       expect(emails()).toEqual([notice(made.email, { cancelledBy: "attendee", ...fullRefund })]);
     });
 
-    it("gives the booker's email one id on a retry after the job recorded it told them", async () => {
+    it("tells the booker once when the job is retried after it told them, however late", async () => {
       const { made, bookingId } = await cancelledPaid();
       const job = bookingJob({
-        // Something after the emails fails, so the job is retried.
-        refundTold: async (id) => {
-          await refundTold(db, id);
+        // The booker's email is queued and recorded, then something after it fails: the job retries.
+        tellRefund: async (id, refunded, email) => {
+          await tellRefund(db, { enqueue: async () => void job.sent.push({ id: refundDecidedJobId(id, refunded), ...(email as Omit<Sent, "id">) }), cipher }, id, refunded, email);
           throw new Error("worker stopped");
         },
       });
       await expect(job.run(bookingId, 0)).rejects.toThrow("worker stopped");
-      await job.run(bookingId, 1);
-      const ids = job.toBooker(made.email).map((e) => e.id);
-      expect(ids).toHaveLength(2);
-      expect(new Set(ids).size).toBe(1);
+      // The queue forgot the email's id long ago (its rows are pruned): the marker on the payment is what counts.
+      const retry = bookingJob();
+      now += 2 * DAY;
+      await retry.run(bookingId, 1);
+      expect(job.toBooker(made.email)).toHaveLength(1);
+      expect(retry.toBooker(made.email)).toEqual([]);
+      expect(await paymentRow(made.payment.id)).toMatchObject({ refundToldAmount: 5000, refundNoticeSealed: null });
     });
 
     it("keeps the notice when the job's last attempt could not queue the booker's email", async () => {
@@ -424,22 +446,41 @@ describe("deleting an event type", () => {
       expect(emails()).toEqual([notice(made.email, { cancelledBy: "attendee", ...fullRefund })]);
     });
 
-    it("gives the job's email and the deletion's notice one id when the deletion lands while the job emails", async () => {
+    it("tells the booker once when the deletion lands while the job emails", async () => {
       const { consult, made, bookingId } = await cancelledPaid();
       const job = bookingJob({
-        // The job has queued its emails but not yet recorded that the booker was told.
-        refundTold: async (id) => {
+        // The job is about to queue the booker's email when the event type is deleted.
+        tellRefund: async (id, refunded, email) => {
           await deleteEventType(db, "ada", consult.eventType.id, now, payments());
-          await refundTold(db, id);
+          return tellRefund(db, { enqueue: async () => void job.sent.push({ id: "from-job", ...(email as Omit<Sent, "id">) }), cipher }, id, refunded, email);
         },
       });
       await job.run(bookingId, 0);
-      const [fromJob] = job.toBooker(made.email);
-      const [fromDeletion] = emails();
-      expect(fromDeletion).toEqual(notice(made.email, { cancelledBy: "attendee", ...fullRefund }));
-      // One id: the queue keeps the first and drops the second, so the booker gets one email.
-      expect(fromJob.id).toBeDefined();
-      expect(fromJob.id).toBe(fromDeletion.id);
+      expect(emails()).toEqual([notice(made.email, { cancelledBy: "attendee", ...fullRefund })]);
+      expect(job.toBooker(made.email)).toEqual([]);
+    });
+
+    it("tells a booker whose refund is nothing, when the event type is deleted before the retry", async () => {
+      const { consult, made, bookingId } = await cancelledPaid({ kind: "none" });
+      const job = bookingJob();
+      await expect(job.run(bookingId, 0, unreachable)).rejects.toBeInstanceOf(RetrySyncError);
+      expect((await paymentRow(made.payment.id)).refundNoticeSealed).toBeTruthy();
+      await deleteEventType(db, "ada", consult.eventType.id, now, payments());
+      await job.run(bookingId, 1);
+      expect(job.sent).toEqual([]);
+      // The email says nothing goes back, and why (the host's policy).
+      expect(emails()).toEqual([notice(made.email, { cancelledBy: "attendee", refund: { amount: 5000, refunded: 0, currency: "EUR" } })]);
+      expect(await paymentRow(made.payment.id)).toMatchObject({ bookingId: null, status: "paid", refundedAmount: 0, refundToldAmount: 0, refundNoticeSealed: null });
+      expect(jobs.filter((j) => j.key === "paymentRefund")).toEqual([]);
+    });
+
+    it("tells a booker whose refund is nothing once, from the job, when nothing is deleted", async () => {
+      const { consult, made, bookingId } = await cancelledPaid({ kind: "none" });
+      const job = bookingJob();
+      await job.run(bookingId, 0);
+      expect(job.toBooker(made.email)).toEqual([expect.objectContaining({ template: "booking-cancelled", props: expect.objectContaining({ refund: { amount: 5000, refunded: 0, currency: "EUR" } }) })]);
+      await deleteEventType(db, "ada", consult.eventType.id, now, payments());
+      expect(emails()).toEqual([]);
     });
   });
 
@@ -490,9 +531,10 @@ describe("deleting a team event type", () => {
     expect(await db.select().from(eventType).where(eq(eventType.id, managed.copyId))).toEqual([]);
     await bookingGone(open.created.booking.id);
     await bookingGone(paid.created.booking.id);
-    // The paid one: its policy ("none") gives a booker who cancels nothing back, so no refund and no email.
-    expect(await paymentRow(paid.payment.id)).toMatchObject({ bookingId: null, status: "paid", refundedAmount: 0 });
-    expect(emails()).toEqual([]);
+    // The paid one: its policy ("none") gives a booker who cancels nothing back. Its job never ran,
+    // so the deletion tells the booker that nothing goes back, and why.
+    expect(await paymentRow(paid.payment.id)).toMatchObject({ bookingId: null, status: "paid", refundedAmount: 0, refundToldAmount: 0 });
+    expect(emails()).toEqual([expect.objectContaining({ to: paid.email, template: "booking-cancelled", props: expect.objectContaining({ cancelledBy: "attendee", refund: { amount: 5000, refunded: 0, currency: "EUR" } }) })]);
     await expectLatePaymentRefundedAndTold(open);
   });
 

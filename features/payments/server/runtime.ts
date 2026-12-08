@@ -7,7 +7,7 @@ import { getEnv } from "@/lib/env";
 import { enqueue } from "@/lib/jobs/enqueue";
 import { errorSummary, logger } from "@/lib/logger";
 import { loadPaymentConfig, paymentFetch } from "./config";
-import { expirePayment, type TxEnqueue } from "./service";
+import { expirePayment, sendRefund, type TxEnqueue } from "./service";
 
 /** Enqueues inside the caller's transaction from the web process (the worker has its own). */
 export const enqueueInTx: TxEnqueue = async (tx, key, payload, options) => {
@@ -33,5 +33,10 @@ export async function deletionPayments(db: Database): Promise<DeletionPayments> 
     logger.error("payment.config_unreadable", errorSummary(error));
     return null;
   });
-  return { enqueue: enqueueInTx, closeCheckout: deps ? (paymentId) => expirePayment(deps, paymentId) : null, cipher };
+  return {
+    enqueue: enqueueInTx,
+    closeCheckout: deps ? (paymentId) => expirePayment(deps, paymentId) : null,
+    sendRefund: deps ? (paymentId) => sendRefund(deps, paymentId) : null,
+    cipher,
+  };
 }

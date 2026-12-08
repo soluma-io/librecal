@@ -1,4 +1,5 @@
 import { NextIntlClientProvider } from "next-intl";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import bookingsDe from "@/messages/de/bookings.json";
@@ -28,6 +29,7 @@ const b = {
 } as unknown as HostBooking;
 
 const prefs = { locale: "en", timeZone: "UTC", hour12: false };
+const PAID = { id: "pay1", amount: 5000, currency: "EUR", status: "paid", refundedAmount: 0, expectedAmount: null, expectedCurrency: null, reviewedAt: null } as const;
 const html = (hosts: string[] | undefined, locale: "en" | "de" = "en", row: HostBooking = b) =>
   renderToStaticMarkup(
     <NextIntlClientProvider
@@ -51,7 +53,7 @@ describe("BookingListRow", () => {
 
   it("shows the payment as a chip: paid with the amount, refunded, partly refunded, awaiting payment (PAY-005)", () => {
     const pay = (patch: Partial<NonNullable<HostBooking["payment"]>>) =>
-      ({ ...b, payment: { amount: 5000, currency: "EUR", status: "paid", refundedAmount: 0, ...patch } }) as HostBooking;
+      ({ ...b, payment: { ...PAID, ...patch } }) as HostBooking;
     expect(html(undefined, "en", pay({}))).toContain("Paid €50.00");
     expect(html(undefined, "de", pay({}))).toContain("Bezahlt 50,00\u00a0€");
     expect(html(undefined, "en", pay({ status: "refunded", refundedAmount: 5000 }))).toContain(">Refunded<");
@@ -59,6 +61,16 @@ describe("BookingListRow", () => {
     expect(html(undefined, "en", pay({ status: "pending" }))).toContain(">Awaiting payment<");
     expect(html(undefined, "en", pay({ status: "expired" }))).not.toContain("payment");
     expect(html(undefined)).not.toContain("Paid");
+  });
+
+  it("adds Check payment beside a payment charged at another amount than the price, until it is checked", () => {
+    const pay = (patch: Partial<NonNullable<HostBooking["payment"]>>) => ({ ...b, payment: { ...PAID, ...patch } }) as HostBooking;
+    const off = { amount: 4500, expectedAmount: 5000, expectedCurrency: "EUR" };
+    expect(html(undefined, "en", pay(off))).toContain("Paid €45.00");
+    expect(html(undefined, "en", pay(off))).toMatch(/data-variant="attention"[^>]*>Check payment</);
+    expect(html(undefined, "de", pay(off))).toContain(">Zahlung prüfen<");
+    expect(html(undefined, "en", pay({ ...off, reviewedAt: new Date(START) }))).not.toContain("Check payment");
+    expect(html(undefined, "en", pay({}))).not.toContain("Check payment");
   });
 
   it("marks a booking that still awaits payment, as Upcoming lists it (PAY-003)", () => {
@@ -79,5 +91,24 @@ describe("BookingListRow", () => {
       );
     expect(sheet("en")).toMatch(/Payment<span class="sr-only">: <\/span><\/dt><dd[^>]*>€50.00 paid, €20.00 refunded<\/dd>/);
     expect(sheet("de")).toContain("50,00\u00a0€ bezahlt, 20,00\u00a0€ erstattet");
+    expect(sheet("en")).not.toContain("payment-review");
+  });
+
+  it("says in the sheet what was charged and the price, with the action it is given", () => {
+    const row = (patch: Partial<NonNullable<HostBooking["payment"]>>) =>
+      ({ ...b, responses: {}, source: "web", utm: null, notes: null, payment: { ...PAID, amount: 4500, expectedAmount: 5000, expectedCurrency: "EUR", ...patch } }) as unknown as HostBooking;
+    const sheet = (r: HostBooking, locale: "en" | "de" = "en", action?: ReactNode) =>
+      renderToStaticMarkup(
+        <NextIntlClientProvider locale={locale} timeZone="UTC" messages={{ bookings: locale === "en" ? bookingsEn : bookingsDe }}>
+          <HostBookingDetails b={r} prefs={{ ...prefs, locale }} reviewAction={action} />
+        </NextIntlClientProvider>,
+      );
+    const out = sheet(row({}), "en", <button type="button">Mark as checked</button>);
+    expect(out).toContain(">€45.00 paid</dd>");
+    expect(out).toContain("Charged €45.00, the price was €50.00. Check the payment in Stripe.");
+    expect(out).toContain(">Mark as checked</button>");
+    expect(sheet(row({}), "de")).toContain("Belastet: 45,00\u00a0€, der Preis war 50,00\u00a0€. Prüfen Sie die Zahlung in Stripe.");
+    expect(sheet(row({ amount: 5000 }))).toContain("doesn’t match the price of €50.00");
+    expect(sheet(row({ reviewedAt: new Date(START) }))).not.toContain("payment-review");
   });
 });

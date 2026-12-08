@@ -1,6 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { account, app, auditEvent, instanceSettings, user } from "@/db/schema";
+import { account, app, auditEvent, booking, eventType, instanceSettings, payment, user } from "@/db/schema";
 import { resetTwoFactorByEmail } from "@/features/account/server/two-factor";
 import { setDisabledBySubject } from "@/features/admin-users/server/by-subject";
 import { invalidateInstanceSettings } from "@/features/instance/server/service";
@@ -90,6 +90,25 @@ describe("account changes by an admin (ADM-010)", () => {
     expect(await events()).toEqual([
       expect.objectContaining({ action: "user.deleted", ...ADA, targetId: "grace", targetLabel: "grace@example.com", data: { cancelledBookings: 0 } }),
     ]);
+  });
+
+  it("refuses to delete an account whose money can't be settled with payments off, before changing it (PAY-004)", async () => {
+    await db.update(user).set({ role: "admin" }).where(eq(user.id, "grace"));
+    await db.insert(eventType).values({ id: "et-paid", ownerUserId: "grace", title: "Paid", slug: "paid", durationMinutes: 30 });
+    const start = new Date(Date.now() + 3 * 86_400_000);
+    await db.insert(booking).values({
+      id: "b-paid", uid: "b-paid", manageTokenHash: "h", icalUid: "b-paid@test", eventTypeId: "et-paid", organizerId: "grace", status: "accepted",
+      title: "Paid with Bo", startAt: start, endAt: new Date(start.getTime() + 30 * 60_000), timeZone: "UTC", locationKind: "jitsi",
+    });
+    await db.insert(payment).values({
+      id: "p-paid", bookingId: "b-paid", provider: "stripe", externalId: "cs_1", externalPaymentId: "pi_1", amount: 5000, currency: "EUR", status: "paid", holdUntil: new Date(), paidAt: new Date(),
+    });
+    const result = await users.deleteUserAction(idle, form({ userId: "grace", confirm: "grace@example.com" }));
+    expect(result).toMatchObject({ status: "error", message: expect.stringContaining("payments are switched off") });
+    const [grace] = await db.select().from(user).where(eq(user.id, "grace"));
+    expect(grace).toMatchObject({ role: "admin", disabledAt: null });
+    expect((await db.select().from(booking).where(eq(booking.id, "b-paid")))[0]).toMatchObject({ status: "accepted" });
+    expect((await events()).map((e) => e.action)).not.toContain("user.deleted");
   });
 
   it("records an admin's two-factor reset, and the operator's from the command line as the system", async () => {
