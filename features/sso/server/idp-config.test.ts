@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { providerInputSchema } from "../schemas";
 import { readIdentityProvider } from "./idp-config";
 
 const read = (metadataXml: string) =>
-  readIdentityProvider({ name: "IdP", domains: "example.com", source: "metadata", metadataXml } as Parameters<typeof readIdentityProvider>[0], "https://meetpad.example/sp");
+  readIdentityProvider(providerInputSchema.parse({ name: "IdP", domains: "example.com", source: "metadata", metadataXml }), "https://meetpad.example/sp");
 
 describe("readIdentityProvider: metadata (ADR-0020)", () => {
   it("calls XML without an EntityDescriptor not metadata", () => {
