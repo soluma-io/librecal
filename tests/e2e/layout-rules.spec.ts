@@ -220,6 +220,13 @@ async function checkPhone(page: Page, route: AppRoute) {
     }),
   );
   lines.forEach((spread, i) => check(spread, `${route.name}: row ${i + 1}'s meta is one line`).toBeLessThanOrEqual(2));
+  // A row's ⋮ stays on the row's first line, beside its name, not alone under the row.
+  const menus = await page.locator("[data-row-menu]").evaluateAll((menus) =>
+    menus
+      .filter((m) => (m as HTMLElement).offsetParent !== null)
+      .map((m) => Math.abs(m.getBoundingClientRect().top - (m.parentElement?.getBoundingClientRect().top ?? 0))),
+  );
+  menus.forEach((gap, i) => check(gap, `${route.name}: row ${i + 1}'s ⋮ is on its first line`).toBeLessThanOrEqual(16));
   const filters = await page.locator("[data-filter-row]").evaluateAll((groups) =>
     groups.flatMap((g) => {
       const full = g.getBoundingClientRect().width;

@@ -128,6 +128,8 @@ Below 600 px every row of a kind is drawn the same way, whatever the length of i
   whether both happen to fit.
 - **A row's meta line** (a routing form question's type, Required and ⋮) is one line under the row's
   fields, each part centred on it, the ⋮ at the end.
+- **A row with a name and a ⋮** (a routing form's rule) keeps the ⋮ on the name's line, at the
+  row's end; what the row holds (conditions, the route) stacks under them at full width.
 - **A filter row** fills the width: each filter full width, a pair (From and To) half each.
 - **A number or a time in a table is never cut**: it wraps under its date instead of ending in "…".
 
@@ -165,13 +167,13 @@ to `form`).
   beside it or behind its tab), a 48 px top bar flush with the main view, the icon and
   title of the lit sidebar row, and the actions at the right end with the primary action first.
   It also asserts that nothing runs past the content's right edge, that a tab row's end slot and the
-  save footer's buttons end on it, that every save footer has Cancel the size of Save, and that no
-  number or time in a table is cut; on a phone, that a nested page names itself in the top bar, that
-  row actions sit under their text, that meta lines are one line and that filters are full or half
+  save footer's buttons end on it, that every save footer has Cancel the size of Save and is the
+  page's only Save, and that no number or time in a table is cut; on a phone, that a nested page names itself in the top bar, that
+  row actions sit under their text, that meta lines are one line, that a row's ⋮ stays on its first line and that filters are full or half
   width. Every signed-out page is checked for its one card (centred and rounded from 600 px, the
   whole width and square on a phone) and booking pages for the way back to the host.
   A new page goes into `routes.ts` with its kind. Mark new parts with the hooks the checks read:
-  `data-row-text`/`data-row-action`, `data-meta-line`, `data-filter-row`, `data-public-card`,
+  `data-row-text`/`data-row-action`, `data-meta-line`, `data-row-menu`, `data-filter-row`, `data-public-card`,
   `data-public-back`.
 - **Before every release**, take the contact sheets and look at every screen side by side:
 

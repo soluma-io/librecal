@@ -93,6 +93,7 @@ export const APP_ROUTES: AppRoute[] = [
   ...editor("manager-managed-copy", "manager", (w) => `/event-types/${w.managedCopy}`, ["basics", "limits"]),
   { name: "manager-routing-forms", as: "manager", path: () => "/routing-forms", kind: "list" },
   { name: "manager-routing-form", as: "manager", path: (w) => `/routing-forms/${w.personalForm}`, kind: "form", place: "Routing forms" },
+  { name: "manager-routing-form-rules", as: "manager", path: (w) => `/routing-forms/${w.personalForm}?tab=rules`, kind: "form", place: "Routing forms" },
   { name: "manager-routing-form-responses", as: "manager", path: (w) => `/routing-forms/${w.personalForm}?tab=responses`, kind: "list", place: "Routing forms" },
   { name: "manager-teams", as: "manager", path: () => "/teams", kind: "list" },
   { name: "manager-team", as: "manager", path: (w) => `/teams/${w.team}`, kind: "list", place: "Teams" },
