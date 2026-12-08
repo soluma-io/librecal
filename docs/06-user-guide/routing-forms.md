@@ -101,7 +101,7 @@ You'll see a table with:
 
 ### CSV export
 
-Click **Download CSV** in the ⋮ menu of the form's top bar to download all responses. The file has the submission time, one column per question identifier, the matched rule, the evaluation trace and the target.
+Click **Download CSV** in the ⋮ menu of the form's top bar to download all responses. The file has the submission time, one column per question identifier, the matched rule, the evaluation trace, the target (an event type by its name, or the link or message) and `target_id` (the event type's ID, empty for other targets).
 
 ## Manage routing forms
 

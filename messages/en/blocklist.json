@@ -3,7 +3,7 @@
   "description": "Email addresses and domains that can't book anyone on this server. A domain also blocks its subdomains. Bookers see only that their address can't be used.",
   "search": "Search the blocklist",
   "searchPlaceholder": "Search addresses, domains and reasons",
-  "add": "Add",
+  "add": "Add entry",
   "tableLabel": "Blocked addresses and domains",
   "columns": {
     "value": "Address or domain",

@@ -3,7 +3,7 @@
   "description": "E-Mail-Adressen und Domains, die auf diesem Server niemanden buchen können. Eine Domain sperrt auch ihre Subdomains. Buchende sehen nur, dass ihre Adresse nicht verwendet werden kann.",
   "search": "Sperrliste durchsuchen",
   "searchPlaceholder": "Adressen, Domains und Gründe durchsuchen",
-  "add": "Hinzufügen",
+  "add": "Eintrag hinzufügen",
   "tableLabel": "Gesperrte Adressen und Domains",
   "columns": {
     "value": "Adresse oder Domain",

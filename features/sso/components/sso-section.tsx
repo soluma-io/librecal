@@ -1,10 +1,7 @@
-import { Plus } from "lucide-react";
 import { getFormatter, getTranslations } from "next-intl/server";
-import Link from "next/link";
 import { ConfigCell, ConfigTable, ConfigTableRow } from "@/components/config-list";
-import { ConfigSection } from "@/components/config-page";
+import { ConfigSection, SectionAdd } from "@/components/config-page";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { SSO_SHEET_NEW, ssoHref, ssoProviderSheet } from "../hrefs";
 import type { SsoSectionData } from "../server/load";
 import { SsoProviderSheet } from "./sso-provider-sheet";
@@ -14,15 +11,15 @@ const GRID = "grid-cols-[minmax(0,1fr)_96px_16px] medium:grid-cols-[minmax(0,1fr
 const WIDE = "max-medium:hidden";
 
 /**
- * Single sign-on (AUTH-007, ADR-0020): the SAML identity providers, "Add provider" at the column's
- * foot, a row opening the provider's sheet. Self-contained so any admin page can hold it:
+ * Single sign-on (AUTH-007, ADR-0020): the SAML identity providers, "Add provider" in its
+ * heading, a row opening the provider's sheet. Self-contained so any admin page can hold it:
  * `baseHref` is that page's address, onto which the section adds its `sheet` parameter.
  */
 export async function SsoSection({ data, baseHref }: { data: SsoSectionData; baseHref: string }) {
   const [t, format] = await Promise.all([getTranslations("sso.section"), getFormatter()]);
   return (
     <>
-      <ConfigSection id="sso-heading" title={t("title")} description={t("description")}>
+      <ConfigSection id="sso-heading" title={t("title")} description={t("description")} action={<SectionAdd href={ssoHref(baseHref, SSO_SHEET_NEW)} label={t("add")} scroll={false} />}>
         {data.oidcOnly && (
           <Alert>
             <AlertDescription>{t("oidcOnly")}</AlertDescription>
@@ -62,14 +59,6 @@ export async function SsoSection({ data, baseHref }: { data: SsoSectionData; bas
             );
           })}
         </ConfigTable>
-        <div className="flex justify-end">
-          <Button asChild variant="outline" className="h-8 font-normal max-medium:h-10">
-            <Link href={ssoHref(baseHref, SSO_SHEET_NEW)} scroll={false}>
-              <Plus aria-hidden />
-              {t("add")}
-            </Link>
-          </Button>
-        </div>
       </ConfigSection>
       {data.sheet && (
         <SsoProviderSheet

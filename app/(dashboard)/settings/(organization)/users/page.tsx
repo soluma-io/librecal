@@ -32,8 +32,8 @@ function parseFilter(params: Record<string, string | string[] | undefined>): Use
   };
 }
 
-/** Account, Role, Status, Joined, Last active, the chevron; a phone keeps Account, Status and the chevron. */
-const GRID = "grid-cols-[minmax(0,1fr)_72px_16px] medium:grid-cols-[minmax(0,2fr)_100px_90px_100px_100px_16px]";
+/** Account, Username, Role, Status, Joined, Last active, the chevron; a phone keeps Account, Status and the chevron. */
+const GRID = "grid-cols-[minmax(0,1fr)_72px_16px] medium:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_100px_90px_100px_100px_16px]";
 const WIDE = "max-medium:hidden";
 
 /** A date in the page's language: month and day within this year, the whole date otherwise. */
@@ -88,7 +88,7 @@ export default async function UsersAdminPage({ searchParams }: PageProps<"/setti
       <ConfigTable
         label={t("tableLabel")}
         grid={GRID}
-        columns={[{ label: t("columns.account") }, { label: t("columns.role"), className: WIDE }, { label: t("columns.status") }, { label: t("columns.joined"), className: WIDE }, { label: t("columns.lastActive"), className: WIDE }, { label: "" }]}
+        columns={[{ label: t("columns.account") }, { label: t("columns.username"), className: WIDE }, { label: t("columns.role"), className: WIDE }, { label: t("columns.status") }, { label: t("columns.joined"), className: WIDE }, { label: t("columns.lastActive"), className: WIDE }, { label: "" }]}
         empty={rows.length ? undefined : filtered ? t("emptyFiltered") : t("empty")}
       >
         {rows.map((row) => {
@@ -103,7 +103,7 @@ export default async function UsersAdminPage({ searchParams }: PageProps<"/setti
               data-testid={`user-row-${row.email}`}
             >
               <span role="cell" className="flex min-w-0 items-center gap-2 py-1.5">
-                <Initials name={row.name} />
+                <Initials name={row.name} image={row.image} />
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate">
                     {row.name}
@@ -112,6 +112,9 @@ export default async function UsersAdminPage({ searchParams }: PageProps<"/setti
                   <span className="text-xs break-all text-muted-foreground">{row.email}</span>
                 </span>
               </span>
+              <ConfigCell title={row.username ? `/${row.username}` : undefined} className={`${WIDE} text-muted-foreground`}>
+                {row.username && `/${row.username}`}
+              </ConfigCell>
               <ConfigCell className={WIDE}>{t("roleName", { role: row.role })}</ConfigCell>
               <ConfigCell className={row.disabledAt ? "text-destructive" : "text-muted-foreground"}>{status}</ConfigCell>
               <ConfigCell className={`${WIDE} tabular-nums text-muted-foreground`}>{day(row.createdAt)}</ConfigCell>

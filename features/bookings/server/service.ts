@@ -48,6 +48,7 @@ export {
 } from "./core";
 export { type BookerInput, type ChosenLocation, type CreateBookingInput, type CreatedBooking, createBooking, type HostPlan } from "./create";
 import type { HostPlan } from "./create";
+import { bookingTeamOn } from "./booking-team";
 
 // ---------------------------------------------------------------------------- slots
 
@@ -452,8 +453,8 @@ export const PERSONAL_BOOKINGS = "personal";
 function teamWhere(teamFilter: string | undefined) {
   if (!teamFilter) return undefined;
   return teamFilter === PERSONAL_BOOKINGS
-    ? sql`NOT EXISTS (SELECT 1 FROM event_type et WHERE et.id = ${booking.eventTypeId} AND et.team_id IS NOT NULL)`
-    : sql`EXISTS (SELECT 1 FROM event_type et WHERE et.id = ${booking.eventTypeId} AND et.team_id = ${teamFilter})`;
+    ? sql`NOT EXISTS (SELECT 1 FROM event_type et LEFT JOIN event_type p ON p.id = et.parent_id WHERE et.id = ${booking.eventTypeId} AND (et.team_id IS NOT NULL OR p.team_id IS NOT NULL))`
+    : teamBookingWhere(teamFilter);
 }
 
 /**
@@ -499,7 +500,7 @@ export async function listHostBookings(db: Database, hostId: string, filter: Hos
     .select({ booking, eventTitle: eventType.title, teamName: team.name, disableRescheduling: eventType.disableRescheduling, seatsPerSlot: eventType.seatsPerSlot })
     .from(booking)
     .innerJoin(eventType, eq(eventType.id, booking.eventTypeId))
-    .leftJoin(team, eq(team.id, eventType.teamId))
+    .leftJoin(team, bookingTeamOn())
     .where(and(filterWhere(hostId, filter), tabWhere(filter.tab, new Date(filter.now))))
     .orderBy(filter.tab === "upcoming" || filter.tab === "unconfirmed" ? asc(booking.startAt) : desc(booking.startAt))
     .limit(200);

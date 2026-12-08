@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { execSql, guardBrowserErrors, pickOption, signUpAs } from "./helpers";
+import { execSql, guardBrowserErrors, pickOption, sectionAdd, signUpAs } from "./helpers";
 
 /**
  * Settings > Integrations > Calendars (INT-020): an admin adds a delegation in the sheet and
@@ -31,7 +31,7 @@ test("an admin adds a Microsoft 365 delegation, sees it listed, and removes it",
   await page.goto("/settings/integrations?tab=calendars");
   await expect(page.getByRole("heading", { name: "Calendar delegation" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Add delegation" }).click();
+  await sectionAdd(page, "Calendar delegation", "Add delegation").click();
   const sheet = page.locator("[data-shell=sheet]");
   await expect(sheet.getByRole("heading", { name: "Add delegation" })).toBeVisible();
   // The list has no form of its own; the sheet's form must be hydrated before typing.
@@ -56,7 +56,7 @@ test("an admin adds a Microsoft 365 delegation, sees it listed, and removes it",
   await expect(page.locator("[data-shell=sheet]")).toHaveCount(0);
 
   // A second one for the same provider and domain is refused at the domain.
-  await page.getByRole("link", { name: "Add delegation" }).click();
+  await sectionAdd(page, "Calendar delegation", "Add delegation").click();
   await pickOption(page, sheet.getByLabel("Provider"), "Microsoft 365");
   await sheet.getByLabel("Domain").fill(DOMAIN);
   await sheet.getByLabel("Directory (tenant) ID").fill(TENANT);

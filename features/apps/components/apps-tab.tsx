@@ -1,9 +1,6 @@
-import { Plus } from "lucide-react";
 import { getTranslations } from "next-intl/server";
-import Link from "next/link";
 import { ConfigCell, ConfigTable, ConfigTableRow } from "@/components/config-list";
-import { ConfigSection } from "@/components/config-page";
-import { Button } from "@/components/ui/button";
+import { ConfigSection, SectionAdd } from "@/components/config-page";
 import type { InstalledApp } from "../server/service";
 
 /** Name, Scopes, Last used, the chevron; a phone keeps Name, Last used and the chevron. */
@@ -14,13 +11,13 @@ export const appHref = (id: string) => `/settings/integrations/apps/${id}`;
 
 /**
  * Administration > Integrations > Apps (rule 14's list): the installed apps with their scopes and
- * when each last acted, "Install app" at the column's foot. A row opens the app's page.
+ * when each last acted, "Install app" in its heading. A row opens the app's page.
  * `when` writes a time in the viewer's language and zone.
  */
 export async function AppsTab({ apps, when }: { apps: readonly InstalledApp[]; when: (at: Date) => string }) {
   const t = await getTranslations("integrations.apps");
   return (
-    <ConfigSection id="apps-heading" title={t("title")} description={t("description")}>
+    <ConfigSection id="apps-heading" title={t("title")} description={t("description")} action={<SectionAdd href={INSTALL_APP_HREF} label={t("install")} />}>
       <ConfigTable
         label={t("tableLabel")}
         grid={GRID}
@@ -53,14 +50,6 @@ export async function AppsTab({ apps, when }: { apps: readonly InstalledApp[]; w
           );
         })}
       </ConfigTable>
-      <div className="flex justify-end">
-        <Button asChild variant="outline" className="h-8 font-normal max-medium:h-10">
-          <Link href={INSTALL_APP_HREF}>
-            <Plus aria-hidden />
-            {t("install")}
-          </Link>
-        </Button>
-      </div>
     </ConfigSection>
   );
 }

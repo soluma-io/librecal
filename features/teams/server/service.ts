@@ -23,7 +23,7 @@ import { changedKeys, personLabel, recordTeamEvent } from "./audit";
 
 export type TeamRow = typeof team.$inferSelect;
 /** A person in the team, and whether they manage it. */
-export type TeamMember = { userId: string; name: string; email: string; username: string | null; isManager: boolean };
+export type TeamMember = { userId: string; name: string; email: string; username: string | null; image: string | null; isManager: boolean };
 export type TeamInvitationRow = typeof teamInvitation.$inferSelect;
 
 export const INVITATION_TTL_MS = 14 * 24 * 3_600_000;
@@ -168,7 +168,7 @@ export async function isPrivateTeam(db: Database | Tx, teamId: string): Promise<
 
 export async function membersOf(db: Database | Tx, teamId: string): Promise<TeamMember[]> {
   return db
-    .select({ userId: user.id, name: user.name, email: user.email, username: user.username, isManager: membership.isManager })
+    .select({ userId: user.id, name: user.name, email: user.email, username: user.username, image: user.image, isManager: membership.isManager })
     .from(membership)
     .innerJoin(user, eq(user.id, membership.userId))
     .where(eq(membership.teamId, teamId))

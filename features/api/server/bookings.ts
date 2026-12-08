@@ -8,6 +8,7 @@ import { ACTIVE, isHostOf } from "@/features/bookings/server/core";
 import { LOCATION_LABELS, type LocationKind } from "@/features/event-types/schemas";
 import { apiPayment, type HostPayment } from "@/features/payments/host-view";
 import { paymentsByBooking } from "@/features/payments/server/summaries";
+import { bookingTeamOn } from "@/features/bookings/server/booking-team";
 
 /** Bookings as the REST API shows them to their host (API-009): read, list, filter. */
 
@@ -176,7 +177,7 @@ export async function listApiBookings(db: Database, hostId: string, query: Booki
     .select(selection)
     .from(booking)
     .innerJoin(eventType, eq(eventType.id, booking.eventTypeId))
-    .leftJoin(team, eq(team.id, eventType.teamId))
+    .leftJoin(team, bookingTeamOn())
     .where(
       and(
         isHostOf(hostId),
@@ -204,7 +205,7 @@ export async function getApiBooking(db: Database, hostId: string, uid: string, c
     .select(selection)
     .from(booking)
     .innerJoin(eventType, eq(eventType.id, booking.eventTypeId))
-    .leftJoin(team, eq(team.id, eventType.teamId))
+    .leftJoin(team, bookingTeamOn())
     .where(and(isHostOf(hostId), eq(booking.uid, uid)));
   if (!rows[0]) return null;
   const [view] = await details(db, rows, ctx);
