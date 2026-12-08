@@ -64,6 +64,8 @@ entries:
       invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
       client_type: confidential
       client_id: meetpad
+      # A provider made from a blueprint allows no grant types until they're listed.
+      grant_types: [authorization_code, refresh_token]
       client_secret: !Env MEETPAD_OIDC_SECRET
       redirect_uris:
         - matching_mode: strict

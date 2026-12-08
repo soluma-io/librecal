@@ -145,8 +145,14 @@ OIDC_NAME=Keycloak
    - **Signing Key**: pick one (such as *authentik Self-signed Certificate*). Without it authentik
      signs ID tokens with the client secret (HS256), which Meetpad refuses.
    - **Scopes**: the default `openid`, `email` and `profile`.
+   - **Grant types** (under advanced settings): keep **Authorization code**. A provider made from a
+     blueprint needs `grant_types: [authorization_code]` listed, or authentik answers `invalid_request`.
 2. The issuer is shown on the provider's page as **OpenID Configuration Issuer**:
    `https://{authentik}/application/o/{application slug}/`.
+3. authentik's default **email** scope sends `email_verified: false`. Meetpad still makes the
+   account, but treats the address as unverified: it isn't linked to an existing account with the
+   same address, and invitations sent to that address don't apply. To send `true`, give the
+   provider a scope mapping for `email` that returns `"email_verified": True`.
 
 ```
 OIDC_ISSUER=https://auth.example.com/application/o/meetpad/
