@@ -6,6 +6,9 @@ import { z } from "zod";
 import type { Database } from "@/db/client";
 import { user } from "@/db/schema";
 import { type AuditInput, actorLabel, recordAudit, recordAuditSafely } from "@/features/audit/server/record";
+import { impersonationStartedEmail } from "@/features/impersonation/server/email";
+import type { EmailRequest } from "@/lib/jobs/queues";
+import { errorSummary, logger } from "@/lib/logger";
 import { authEndpointVerdict, decideStart, IMPERSONATION_SECONDS, impersonationStatus, type Refusal, type StartRefusal } from "./impersonation-policy";
 
 /**
@@ -15,7 +18,7 @@ import { authEndpointVerdict, decideStart, IMPERSONATION_SECONDS, impersonationS
  * - `POST /impersonation/start` `{ userId, write, reason }`: an admin's own session signs in as a
  *   member who allowed it (`decideStart`). The new session carries `impersonatedBy` and
  *   `impersonationWrite`, lasts an hour and is never refreshed; the admin's session token waits in
- *   a signed cookie.
+ *   a signed cookie. The member gets an email about it (`sendEmail`), which never fails the start.
  * - `POST /impersonation/stop`: ends the impersonated session and gives the admin theirs back.
  * - A before hook on every endpoint: an impersonated session may only read its session, sign out
  *   and stop; with changes allowed it may do more, but never touch how the member signs in.
@@ -28,6 +31,13 @@ export type ImpersonationOptions = {
   /** The instance requires two-factor and this admin hasn't set it up: no admin powers yet. */
   twoFactorPending?: (person: { twoFactorEnabled?: boolean | null }) => Promise<boolean>;
   now?: () => number;
+  /**
+   * Tells the member by email that an admin signed in as them (queues it). A failure is logged and
+   * never fails or undoes the start.
+   */
+  sendEmail?: (request: EmailRequest) => Promise<void>;
+  /** The instance's address, for the email's link to Settings > Security. */
+  appUrl?: string;
 };
 
 const START_MESSAGES: Record<StartRefusal | "TWO_FACTOR_PENDING", string> = {
@@ -65,13 +75,23 @@ const requestMeta = (ctx: Ctx): Pick<AuditInput, "ip" | "userAgent"> => {
 
 async function person(db: Database, id: string) {
   const [row] = await db
-    .select({ id: user.id, name: user.name, email: user.email, role: user.role, disabledAt: user.disabledAt, twoFactorEnabled: user.twoFactorEnabled, impersonationConsent: user.impersonationConsent })
+    .select({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      disabledAt: user.disabledAt,
+      twoFactorEnabled: user.twoFactorEnabled,
+      impersonationConsent: user.impersonationConsent,
+      timeZone: user.timeZone,
+      timeFormat: user.timeFormat,
+    })
     .from(user)
     .where(eq(user.id, id));
   return row ?? null;
 }
 
-export function impersonation({ db, twoFactorPending = async () => false, now = Date.now }: ImpersonationOptions) {
+export function impersonation({ db, twoFactorPending = async () => false, now = Date.now, sendEmail, appUrl }: ImpersonationOptions) {
   return {
     id: "meetpad-impersonation",
     init() {
@@ -101,11 +121,12 @@ export function impersonation({ db, twoFactorPending = async () => false, now = 
         if (await twoFactorPending(actor ?? {})) throw new APIError("FORBIDDEN", { message: START_MESSAGES.TWO_FACTOR_PENDING, code: "TWO_FACTOR_PENDING" });
         if (!actor || !target) throw new APIError("NOT_FOUND", { message: START_MESSAGES.NOT_FOUND, code: "NOT_FOUND" });
 
-        const endsAt = new Date(now() + IMPERSONATION_SECONDS * 1000);
+        const startedAt = new Date(now());
+        const endsAt = new Date(startedAt.getTime() + IMPERSONATION_SECONDS * 1000);
         const session = await ctx.context.internalAdapter.createSession(
           target.id,
           true,
-          { impersonatedBy: actor.id, impersonationWrite: mode === "write", expiresAt: endsAt, createdAt: new Date(now()) },
+          { impersonatedBy: actor.id, impersonationWrite: mode === "write", expiresAt: endsAt, createdAt: startedAt },
           true,
         );
         if (!session) throw new APIError("INTERNAL_SERVER_ERROR", { message: "Could not start the session." });
@@ -133,6 +154,13 @@ export function impersonation({ db, twoFactorPending = async () => false, now = 
         const full = await ctx.context.internalAdapter.findSession(session.token);
         if (!full) throw new APIError("INTERNAL_SERVER_ERROR", { message: "Could not start the session." });
         await setSessionCookie(ctx, full, true);
+        if (sendEmail && appUrl) {
+          try {
+            await sendEmail(impersonationStartedEmail(appUrl, { member: target, admin: actor, mode, reason: ctx.body.reason, start: startedAt, end: endsAt }));
+          } catch (error) {
+            logger.warn("impersonation.email_failed", { targetId: target.id, ...errorSummary(error) });
+          }
+        }
         return ctx.json({ userId: target.id, mode, endsAt: endsAt.toISOString() });
       }),
 

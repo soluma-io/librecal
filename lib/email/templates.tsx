@@ -2,7 +2,7 @@ import { Body, Button, Container, Head, Heading, Hr, Html, Img, Preview, render,
 import type { CSSProperties, ReactElement } from "react";
 import { DEFAULT_EMAIL_BRANDING, type EmailBranding } from "@/features/instance/email-branding";
 import type { CalendarPart } from "@/lib/email/transport";
-import { formatDateTimeRange, timeZoneLabel } from "@/lib/format";
+import { formatDateLong, formatDateTimeRange, formatTime, timeZoneLabel } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import { matchLocale } from "@/lib/i18n/resolve";
 import { translator } from "@/lib/i18n/translator";
@@ -307,7 +307,7 @@ function build(input: EmailTemplateInput, b: EmailBranding, locale: Locale): { s
               {t("rescheduleRequested.cta")}
             </Button>
             <Text style={styles.muted}>
-              {t("rescheduleRequested.help")} <a href={p.manageUrl}>{t("rescheduleRequested.helpLink")}</a>.
+              {t("rescheduleRequested.help")} <a href={p.manageUrl}>{t("rescheduleRequested.helpLink")}</a>
             </Text>
           </Layout>
         ),
@@ -385,6 +385,43 @@ function build(input: EmailTemplateInput, b: EmailBranding, locale: Locale): { s
             url={input.props.url}
             note={t("instanceInvitation.note")}
           />
+        ),
+      };
+    }
+    case "impersonation-started": {
+      // ADM-016: tells the member, in their own time zone; no ignore-me footer, it's about their account.
+      const p = input.props;
+      const prefs = { locale, timeZone: p.timeZone, hour12: p.hour12 };
+      const admin = p.adminName;
+      return {
+        subject: t("impersonationStarted.subject", { admin, appName: b.appName }),
+        element: (
+          <Layout
+            branding={b}
+            locale={locale}
+            preview={t("impersonationStarted.preview", { appName: b.appName })}
+            heading={t("impersonationStarted.heading", { name: p.name })}
+            footer={b.customFooter ?? t("impersonationStarted.footer", { appName: b.appName })}
+          >
+            <Text style={styles.text}>{t("impersonationStarted.intro", { admin, appName: b.appName })}</Text>
+            <Text style={styles.text}>
+              <strong>{t("impersonationStarted.started")}</strong> {`${formatDateLong(p.start, prefs)}, ${formatTime(p.start, prefs)}`}
+              <br />
+              <strong>{t("impersonationStarted.ends")}</strong> {t("impersonationStarted.endsAt", { time: formatTime(p.end, prefs) })}
+              <br />
+              <strong>{t("label.timeZone")}</strong> {timeZoneLabel(p.timeZone, p.start, locale)}
+              <br />
+              <strong>{t("impersonationStarted.access")}</strong> {p.mode === "write" ? t("impersonationStarted.modeWrite") : t("impersonationStarted.modeRead")}
+              <br />
+              <strong>{t("impersonationStarted.reason")}</strong> {p.reason}
+            </Text>
+            <Text style={styles.text}>{p.mode === "write" ? t("impersonationStarted.whatWrite") : t("impersonationStarted.whatRead")}</Text>
+            <Button href={p.url} style={button}>
+              {t("impersonationStarted.cta")}
+            </Button>
+            <Text style={styles.muted}>{t("impersonationStarted.note")}</Text>
+            <Text style={styles.muted}>{t("common.pasteLink", { url: p.url })}</Text>
+          </Layout>
         ),
       };
     }

@@ -34,7 +34,15 @@ export async function clearAuditLog(db: Database): Promise<void> {
 
 export function testAuth(
   db: Database,
-  overrides: { signupMode?: SignupMode; oidc?: OidcProvider; oidcOnly?: boolean; onOidcSignIn?: (signIn: OidcSignIn) => void; onUserChanged?: (userId: string) => void } = {},
+  overrides: {
+    signupMode?: SignupMode;
+    oidc?: OidcProvider;
+    oidcOnly?: boolean;
+    onOidcSignIn?: (signIn: OidcSignIn) => void;
+    onUserChanged?: (userId: string) => void;
+    /** Replaces the recording fake, e.g. with one that fails. */
+    sendEmail?: (payload: EmailRequest) => Promise<void>;
+  } = {},
 ) {
   const sent: EmailRequest[] = [];
   const auth = createAuth({
@@ -48,9 +56,11 @@ export function testAuth(
       oidc: overrides.oidc ?? null,
       OIDC_ONLY: overrides.oidcOnly ?? false,
     },
-    sendEmail: async (payload) => {
-      sent.push(payload);
-    },
+    sendEmail:
+      overrides.sendEmail ??
+      (async (payload) => {
+        sent.push(payload);
+      }),
     onOidcSignIn: overrides.onOidcSignIn,
     onUserChanged: overrides.onUserChanged,
   });

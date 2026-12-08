@@ -57,6 +57,24 @@ export const emailContent = z.discriminatedUnion("template", [
     template: z.literal("instance-invitation"),
     props: z.object({ inviterName: name, role: z.enum(["user", "admin"]), url, signInWith: name.optional() }),
   }),
+  /**
+   * ADM-016: an administrator signed in as the member. Times are shown in the member's time zone
+   * and clock; the worker picks their language. `url`: their Settings > Security.
+   */
+  z.object({
+    template: z.literal("impersonation-started"),
+    props: z.object({
+      name,
+      adminName: name,
+      mode: z.enum(["read", "write"]),
+      reason: z.string().max(500),
+      start: z.number().int(),
+      end: z.number().int(),
+      timeZone: z.string().max(64),
+      hour12: z.boolean(),
+      url,
+    }),
+  }),
   z.object({
     template: z.literal("booking-scheduled"),
     props: bookingView.extend({
