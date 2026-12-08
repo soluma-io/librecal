@@ -26,10 +26,10 @@ referenced here: [security.md](./security.md).
   `cli.js` (`migrate`, `rotate-keys`, `create-admin`, `reset-two-factor`).
 - Default command: `node server.js`; migrations run on boot from `instrumentation.ts` (`MIGRATE_ON_START=true`), and `node cli.js migrate` is available for operators who disable that. `PORT` (default 3000) and
   `HOSTNAME=0.0.0.0` are honored by the standalone server.
-- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.20.0`), `:<major>.<minor>`
+- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.20.1`), `:<major>.<minor>`
   (`0.20`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
   tag `0.20`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
-  version (`0.20.0`) if you want to choose every upgrade yourself; you need one for a rollback.
+  version (`0.20.1`) if you want to choose every upgrade yourself; you need one for a rollback.
 - Releases up to 0.11 were published as LibreCal under `ghcr.io/soluma-io/librecal`. That image
   stays available but gets no new versions (see [Upgrading from LibreCal](#upgrading-from-librecal)).
 

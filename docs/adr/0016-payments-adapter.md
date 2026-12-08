@@ -135,6 +135,21 @@ lands in its dead-letter queue; the worker consumes `payment.expire.dead` and
 `payment.refund.dead` and writes `payment.checkout_close_failed` or `payment.refund_failed` to
 the audit log (system actor, reason, amount, Stripe ids), once per dead job.
 
+**Every deletion settles (0.20.1).** Bookings are also deleted with their event type (personal or
+team), with a managed template's member copies, with a copy taken from a member (`setManaged`), and
+with a team's event types (`deleteTeam`). Each of these runs `settleBeforeDelete`
+(`features/payments/server/deletion.ts`) in its deleting transaction, after locking the event type
+rows (so no booking slips in after the upcoming-bookings check) and then the payment rows, before
+the cascade takes the bookings: every open checkout gets a close queued
+(`payment-close-deleted:<payment>`), a cancelled or declined paid booking gets its refund decided
+by its policy (`decideRefundAndTell`: when this call is the one that decides it, the booker's
+email is queued too, `booking-cancelled` or `booking-rejected` with the refund line), and every
+payment not paid keeps its sealed refund notice. After the commit the open checkouts are closed
+inline (`closeAfterDelete`); the booking is gone by then, so a payment found is refunded in full.
+Account deletion's step 2 uses `decideRefundAndTell` as well. Removing a member deletes no booking
+(their copies are detached). Callers that pass no payment dependencies get the web process's own
+(`deletionPayments`), resolved only when a deletion finds payment rows.
+
 **Scope cuts.** One price per event type for all durations. Paid event types can't have seats or
 be recurring. Bookings a host makes for someone (REST API, booking any time) are not charged. A
 paid booking's reschedule moves the payment to the new booking; nobody pays twice. A booking still

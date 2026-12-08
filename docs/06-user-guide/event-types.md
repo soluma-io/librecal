@@ -42,7 +42,7 @@ again. Its ⋮ menu has:
 - **Embed** — Code to put it on your website (see [Embedding](./embedding-and-integrations.md)).
 - **Duplicate** — Copies it to a new event type.
 - **Move up** and **Move down** — Change the order on your booking page.
-- **Delete** — Removes it after asking. This isn't possible while it has upcoming bookings; turn it off instead, or cancel those bookings first.
+- **Delete** — Removes it after asking. This isn't possible while it has upcoming bookings; turn it off instead, or cancel those bookings first. Paid bookings deleted with it are settled first ([details](bookings.md#paid-bookings)).
 
 ## Durations
 

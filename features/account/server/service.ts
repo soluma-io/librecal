@@ -2,9 +2,9 @@ import { and, asc, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
 import { booking, eventType, membership, payment, routingForm, user, webhook, workflow } from "@/db/schema";
 import { BookingFailure, type BookingDetails, cancelBySystem, listFutureActiveBookingIds, lockHost } from "@/features/bookings/server/service";
-import { closeUnpaidCheckout, decideRefund, decideRefundIn, PAID_STATES, paymentForBooking, type TxEnqueue } from "@/features/payments/server/service";
+import { decideRefundAndTell, type DeletionPayments } from "@/features/payments/server/deletion";
+import { closeUnpaidCheckout, decideRefundIn, PAID_STATES, paymentForBooking } from "@/features/payments/server/service";
 import { keepRefundNotices } from "@/features/payments/server/refund-notice";
-import type { Cipher } from "@/lib/crypto/encryption";
 import { errorSummary, logger } from "@/lib/logger";
 
 export const DELETION_REASON = "The host deleted their account.";
@@ -27,7 +27,8 @@ export const DELETION_REASON = "The host deleted their account.";
  *    deletion that stops part-way leaves nothing cancelled without its refund.
  * 2. Bookings of the host cancelled or declined earlier whose booking job had not decided the
  *    refund yet (that job finds the booking gone once the account is deleted) get it decided too.
- *    `decideRefund` is idempotent and never lowers a refund already decided.
+ *    `decideRefund` is idempotent and never lowers a refund already decided. A refund decided
+ *    here is emailed to the booker (the job that would have told them finds the booking gone).
  * 3. Open checkouts are closed now, before the account goes, the way the hold's end does it: a
  *    payment that just went through is refunded. When the provider can't be reached the deletion
  *    goes on and the close queued in step 1 retries. With payments switched off there is nothing
@@ -45,14 +46,7 @@ const CLEANUP_CONCURRENCY = 4;
 
 const UNPAID_STATES = ["pending", "expired", "failed"] as const;
 
-export type DeletionPayments = {
-  /** Enqueues inside the cancelling transaction. */
-  enqueue: TxEnqueue;
-  /** Closes an open checkout now, as `payment.expire` does; null when payments are switched off. */
-  closeCheckout: ((paymentId: string) => Promise<void>) | null;
-  /** Seals the refund notice kept on an open checkout's payment; null when the key can't be read. */
-  cipher?: Cipher | null;
-};
+export type { DeletionPayments };
 
 export type DeleteAccountOptions = {
   payments: DeletionPayments;
@@ -91,8 +85,11 @@ async function cancelOne(db: Database, bookingId: string, now: number, options: 
   return details;
 }
 
-/** Step 2: decides (once) and queues the refund of each cancelled or declined paid booking of the host not fully refunded. */
-async function decideRefunds(db: Database, userId: string, now: number, enqueue: TxEnqueue): Promise<void> {
+/**
+ * Step 2: decides (once) and queues the refund of each cancelled or declined paid booking of the
+ * host not fully refunded; a refund decided here is emailed to the booker, as its job would have.
+ */
+async function decideRefunds(db: Database, userId: string, now: number, payments: DeletionPayments): Promise<void> {
   const rows = await db
     .selectDistinct({ id: booking.id })
     .from(booking)
@@ -104,7 +101,7 @@ async function decideRefunds(db: Database, userId: string, now: number, enqueue:
         inArray(payment.status, ["paid", "partially_refunded"]),
       ),
     );
-  for (const { id } of rows) await decideRefund(db, enqueue, id, now);
+  for (const { id } of rows) await db.transaction((tx) => decideRefundAndTell(tx, payments, id, now));
 }
 
 /** Step 3: closes every checkout still open on the host's bookings. */
@@ -180,7 +177,7 @@ export async function deleteAccount(
     const batch = await Promise.all(ids.slice(i, i + CLEANUP_CONCURRENCY).map((id) => cancelOne(db, id, now, options)));
     cancelled.push(...batch.filter((d): d is BookingDetails => d !== null));
   }
-  await decideRefunds(db, userId, now, options.payments.enqueue);
+  await decideRefunds(db, userId, now, options.payments);
   await closeCheckouts(db, userId, options.payments.closeCheckout);
   // The emails say what was paid and what goes back, so they read the payment as it is now. A
   // booking that was never paid was never confirmed to anyone: nobody is emailed about it.

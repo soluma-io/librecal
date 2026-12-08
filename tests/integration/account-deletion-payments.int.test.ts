@@ -172,6 +172,10 @@ describe("deleting a host with paid upcoming bookings", () => {
     expect(await paymentRow(made.payment.id)).toMatchObject({ bookingId: null, status: "partially_refunded", refundedAmount: 2500 });
     await runRefunds();
     expect(fake.refunds.map((r) => r.amount)).toEqual([2500]);
+    // The job that would have told the booker finds the booking gone: the deletion tells them.
+    expect(emails()).toEqual([
+      expect.objectContaining({ to: made.email, template: "booking-cancelled", props: expect.objectContaining({ cancelledBy: "attendee", refund: { amount: 5000, refunded: 2500, currency: "EUR" } }) }),
+    ]);
   });
 });
 

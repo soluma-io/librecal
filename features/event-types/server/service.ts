@@ -6,6 +6,7 @@ import { newId } from "@/lib/ids";
 import { type EventTypeForm, eventTypeFormSchema, type LocationKind, type Question } from "../schemas";
 import { createDefaultReminder } from "@/features/workflows/server/service";
 import { applyLocks } from "@/features/teams/managed";
+import { closeAfterDelete, type DeletionPayments, deletionPaymentsFor, settleBeforeDelete } from "@/features/payments/server/deletion";
 
 export type EventTypeRow = typeof eventType.$inferSelect;
 export type EventTypeLocationView = { kind: LocationKind; value: string | null };
@@ -199,26 +200,32 @@ export async function setEventTypeEnabled(db: Database, userId: string, id: stri
 
 /**
  * Deleting would cascade to bookings, so an event type with upcoming active bookings can't be
- * deleted (turn it off instead, or cancel those bookings first so invitees are notified).
+ * deleted (turn it off instead, or cancel those bookings first so invitees are notified). The
+ * bookings that do go with it (past, cancelled, declined) have their money settled first
+ * (`settleBeforeDelete`): refunds not decided yet, open checkouts, the bookers' refund notices.
+ * The event type row is locked first, so no booking can be added between the check and the delete.
  */
-export async function deleteEventType(db: Database, userId: string, id: string, now = Date.now()): Promise<void> {
-  const [upcoming] = await db
-    .select({ id: booking.id })
-    .from(booking)
-    .where(
-      and(
-        eq(booking.eventTypeId, id),
-        inArray(booking.status, ["accepted", "pending", "awaiting_payment"]),
-        gte(booking.endAt, new Date(now)),
-      ),
-    )
-    .limit(1);
-  if (upcoming) throw new EventTypeError("HAS_UPCOMING_BOOKINGS");
-  const deleted = await db
-    .delete(eventType)
-    .where(and(eq(eventType.id, id), personalOf(userId)))
-    .returning({ id: eventType.id });
-  if (!deleted.length) throw new EventTypeError("NOT_FOUND");
+export async function deleteEventType(db: Database, userId: string, id: string, now = Date.now(), payments?: DeletionPayments): Promise<void> {
+  const settled = await db.transaction(async (tx) => {
+    const [own] = await tx.select({ id: eventType.id }).from(eventType).where(and(eq(eventType.id, id), personalOf(userId))).for("update");
+    if (!own) throw new EventTypeError("NOT_FOUND");
+    const [upcoming] = await tx
+      .select({ id: booking.id })
+      .from(booking)
+      .where(
+        and(
+          eq(booking.eventTypeId, id),
+          inArray(booking.status, ["accepted", "pending", "awaiting_payment"]),
+          gte(booking.endAt, new Date(now)),
+        ),
+      )
+      .limit(1);
+    if (upcoming) throw new EventTypeError("HAS_UPCOMING_BOOKINGS");
+    const done = await settleBeforeDelete(tx, deletionPaymentsFor(db, payments), eq(booking.eventTypeId, id), now);
+    await tx.delete(eventType).where(eq(eventType.id, id));
+    return done;
+  });
+  await closeAfterDelete(settled);
 }
 
 /** Copies an event type with a free "-copy" slug. */

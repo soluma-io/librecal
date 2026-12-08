@@ -6,6 +6,7 @@ import { filterMatches } from "@/features/attributes/match";
 import { loadCatalog, loadMemberAttributes } from "@/features/attributes/server/service";
 import type { EventTypeForm } from "@/features/event-types/schemas";
 import { columns, type EventTypeView, loadEventTypeViews, type PublicHost, writeEventTypeDetails } from "@/features/event-types/server/service";
+import { closeAfterDelete, type DeletionPayments, deletionPaymentsFor, type Settled, settleBeforeDelete } from "@/features/payments/server/deletion";
 import { newId } from "@/lib/ids";
 import { logger } from "@/lib/logger";
 import { lockedValues, takeoverSlug, templateForm } from "../managed";
@@ -161,19 +162,31 @@ async function hasUpcoming(db: Database | Tx, eventTypeIds: string[], now: numbe
   return Boolean(row);
 }
 
-/** Refused while it (or, for a template, any member copy) has upcoming bookings. */
+/**
+ * Refused while it (or, for a template, any member copy) has upcoming bookings. The bookings that
+ * go with it and its copies have their money settled first (`settleBeforeDelete`). The rows are
+ * locked first, so no booking can be added between the check and the delete.
+ */
 export async function deleteTeamEventType(
   db: Database,
   actor: TeamActor,
   teamId: string,
   id: string,
   now: number,
+  payments?: DeletionPayments,
 ): Promise<void> {
   await getTeamEventType(db, actor, teamId, id); // access + team scope first: no cross-team oracle
-  const children = await db.select({ id: eventType.id }).from(eventType).where(eq(eventType.parentId, id));
-  if (await hasUpcoming(db, [id, ...children.map((c) => c.id)], now)) throw new TeamError("FORBIDDEN", "has_upcoming_bookings");
-  const deleted = await db.delete(eventType).where(and(eq(eventType.id, id), eq(eventType.teamId, teamId))).returning({ id: eventType.id });
-  if (!deleted.length) throw new TeamError("NOT_FOUND");
+  const settled = await db.transaction(async (tx) => {
+    const [own] = await tx.select({ id: eventType.id }).from(eventType).where(and(eq(eventType.id, id), eq(eventType.teamId, teamId))).for("update");
+    if (!own) throw new TeamError("NOT_FOUND");
+    const children = await tx.select({ id: eventType.id }).from(eventType).where(eq(eventType.parentId, id)).orderBy(asc(eventType.id)).for("update");
+    const ids = [id, ...children.map((c) => c.id)];
+    if (await hasUpcoming(tx, ids, now)) throw new TeamError("FORBIDDEN", "has_upcoming_bookings");
+    const done = await settleBeforeDelete(tx, deletionPaymentsFor(db, payments), inArray(booking.eventTypeId, ids), now);
+    await tx.delete(eventType).where(eq(eventType.id, id));
+    return done;
+  });
+  await closeAfterDelete(settled);
 }
 
 async function assertMembers(tx: Database | Tx, teamId: string, userIds: string[]) {
@@ -378,6 +391,7 @@ export async function setManaged(
   teamId: string,
   id: string,
   input: { lockedFields: string[]; assignees: string[]; assignAll?: boolean; takeOverSlugs?: boolean; assigneeFilter?: AttributeFilter | null; now: number },
+  payments?: DeletionPayments,
 ): Promise<{ detached: string[]; takenOver: TakenOver[]; matched: number }> {
   const et = await getTeamEventType(db, actor, teamId, id);
   if (et.schedulingType !== "managed") throw new TeamError("FORBIDDEN", "not_managed");
@@ -387,6 +401,8 @@ export async function setManaged(
   // A filter only means something with "assign all team members"; without it none is stored.
   const filter = input.assignAll ? (input.assigneeFilter ?? null) : null;
   let matched = 0;
+  const settled: Settled[] = [];
+  const pay = deletionPaymentsFor(db, payments);
   try {
     await db.transaction(async (tx) => {
       // Assign-all reads the members inside the transaction, so nobody who joins meanwhile is missed.
@@ -406,6 +422,8 @@ export async function setManaged(
           await detachCopies(tx, eq(eventType.id, child.id));
           detached.push(child.owner);
         } else {
+          // Its past and cancelled bookings go with it: their money is settled first.
+          settled.push(await settleBeforeDelete(tx, pay, eq(booking.eventTypeId, child.id), input.now));
           await tx.delete(eventType).where(eq(eventType.id, child.id));
         }
       }
@@ -423,6 +441,7 @@ export async function setManaged(
     if (isUniqueViolation(error)) throw new TeamError("SLUG_TAKEN");
     throw error;
   }
+  await closeAfterDelete(...settled);
   return { detached, takenOver, matched };
 }
 

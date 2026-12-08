@@ -290,7 +290,8 @@ Administrators see:
 - **Webhooks**: **Webhooks for this team** opens **Settings > Integrations** filtered to this
   team.
 - **Danger zone**: **Delete team** deletes the team, its event types and routing forms after you
-  confirm. It isn't possible while there are upcoming bookings.
+  confirm. It isn't possible while there are upcoming bookings. Paid bookings deleted with its
+  event types are settled first ([details](bookings.md#paid-bookings)).
 
 Managers see **Limits** only.
 
