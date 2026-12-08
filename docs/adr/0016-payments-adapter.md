@@ -152,6 +152,19 @@ while it decides the refund stops without emailing. Removing a member deletes no
 (their copies are detached). Callers that pass no payment dependencies get the web process's own
 (`deletionPayments`), resolved only when a deletion finds payment rows.
 
+**A refund decided, not told yet (0.20.2).** The booking job decides the refund before its
+calendar sync and emails after it, so a sync that fails transiently leaves a refund decided but
+not told while the job waits to retry; a deletion then found it decided and stayed silent, and the
+retry found the booking gone. The job now decides through `decideRefundForJob`, which, when it is
+the call that raises the refund, seals the booker's notice on the paid payment
+(`refund_notice_sealed`) in the deciding transaction. The job clears it (`refundTold`) once its
+emails are queued. `settleBeforeDelete` treats a paid payment carrying a notice as owed: it queues
+the notice and clears it. The job's email to the booker and the deletion's notice share one job id
+(`refundDecidedJobId`), so if the deletion lands between the job's emails and its clearing, the
+queue keeps one of them. A job that finds its paid booking deleted after the sync stops, as it
+does after deciding. A notice left by a job that never finished is cleared by maintenance after
+30 days like any other.
+
 **Scope cuts.** One price per event type for all durations. Paid event types can't have seats or
 be recurring. Bookings a host makes for someone (REST API, booking any time) are not charged. A
 paid booking's reschedule moves the payment to the new booking; nobody pays twice. A booking still

@@ -6,6 +6,25 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.20.2] - 2026-12-08
+
+A booker is told of their refund when the booking is deleted while its job waits to retry. No
+migration.
+
+### Fixed
+- **A refund decided before a calendar sync retry still reaches the booker by email** (PAY-004).
+  A cancelled or declined paid booking's job decides the refund, syncs the calendars, then emails.
+  When the sync failed and the job stopped to retry, and the booking was deleted before the retry
+  (with its event type, its team or its host's account), the refund was sent but the booker was
+  never told. The job now keeps the booker's notice on the payment until it has emailed; a
+  deletion that finds it sends it instead. The booker gets one email either way: the job's email
+  and the deletion's notice share one job id, so a deletion that lands while the job emails sends
+  nothing more.
+
+### Upgrade notes
+- No migration and no new setting. Update the worker as well as the web service: the booking job
+  changed. Rolling back to 0.20.1 needs no schema change.
+
 ## [0.20.1] - 2026-12-08
 
 Deleting an event type or a team settles its paid bookings the way deleting an account does. No
