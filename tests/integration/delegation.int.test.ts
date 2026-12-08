@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { auditEvent, connectedCalendar, credential, delegationCredential, destinationCalendar, user } from "@/db/schema";
+import { account, auditEvent, connectedCalendar, credential, delegationCredential, destinationCalendar, user } from "@/db/schema";
 import { ConnectionError, connectAccount, disconnectAccount, listConnections, setConflictCheck } from "@/features/calendars/server/connections";
 import { DELEGATION_TURNED_OFF, type IntegrationDeps, withCredential } from "@/features/calendars/server/credentials";
 import { needsProvisioning, provisionPerson } from "@/features/delegation/server/provision";
@@ -219,6 +219,32 @@ describe("provisioning (INT-020)", () => {
     ]);
   });
 
+  it("connects only addresses Meetpad can take as proven, and drops a connection once it can't", async () => {
+    // Fay's address was never verified; Gus signed up through Microsoft, which vouches for any address its tenant sets.
+    await db.insert(user).values([
+      { id: "fay", name: "Fay", email: "fay@example.com", emailVerified: false },
+      { id: "gus", name: "Gus", email: "gus@example.com", emailVerified: true },
+    ]);
+    await db.insert(account).values({ id: "gus-ms", userId: "gus", accountId: "ms-sub-gus", providerId: "microsoft" });
+    await addGoogle();
+    await runJobs();
+    expect(await delegatedOf("fay")).toEqual([]);
+    expect(await delegatedOf("gus")).toEqual([]);
+    expect(await delegatedOf("ada")).toHaveLength(1);
+
+    // A password proves it (signing up needed Meetpad's link): Gus is connected.
+    await db.insert(account).values({ id: "gus-pw", userId: "gus", accountId: "gus", providerId: "credential" });
+    expect(await needsProvisioning(db, "gus")).toBe(true);
+    await provisionPerson(integrations(), "gus");
+    expect(await delegatedOf("gus")).toHaveLength(1);
+
+    // Disabled: the connection goes.
+    await db.update(user).set({ disabledAt: new Date(NOW) }).where(eq(user.id, "ada"));
+    expect(await needsProvisioning(db, "ada")).toBe(true);
+    await provisionPerson(integrations(), "ada");
+    expect(await delegatedOf("ada")).toEqual([]);
+  });
+
   it("reads and writes with the person's own delegated token, minted once and cached", async () => {
     await addGoogle();
     await runJobs();
@@ -286,6 +312,9 @@ describe("provisioning (INT-020)", () => {
     expect(res.status).toBe(200);
     const [fay] = await db.select().from(user).where(eq(user.email, "fay@example.com"));
     expect(changed).toContain(fay.id);
+    // Not until Fay proves her address with Meetpad's link.
+    expect(await needsProvisioning(db, fay.id)).toBe(false);
+    await db.update(user).set({ emailVerified: true }).where(eq(user.id, fay.id));
     expect(await needsProvisioning(db, fay.id)).toBe(true);
     expect(await needsProvisioning(db, "carol")).toBe(false);
   });
