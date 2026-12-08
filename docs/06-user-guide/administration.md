@@ -118,7 +118,7 @@ change them in their own Settings. Below them:
 |---|---|
 | **Disable account** | Asks first. The account can't sign in, is signed out everywhere, no app can act for it, and it can't be booked until it is enabled again. |
 | **Enable account** | Undoes **Disable account**. |
-| **Delete account** | Cancels the account's upcoming bookings (invitees are notified; paid ones are refunded in full, open checkouts closed) and deletes the account with its schedules, event types and bookings permanently. Type the account's email to confirm. |
+| **Delete account** | Cancels the account's upcoming bookings (invitees are notified; paid ones are refunded in full, open checkouts closed) and deletes the account with its schedules, event types and bookings permanently. Type the account's email to confirm. The refunds and closes are made at Stripe before anything is deleted; if Stripe refuses one or can't be reached, nothing is deleted and a message says so (the account stays disabled, its upcoming bookings stay cancelled): delete it again a few minutes later. With payments switched off, an account with payments to settle can't be deleted until they are on again. |
 
 **Sign in as <name>** (in the page's **⋮** menu) appears only for a member who allows it in their
 settings, who isn't an administrator, isn't disabled and isn't you; see [Signing in as a

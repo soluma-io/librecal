@@ -115,10 +115,8 @@ part-way leaves no cancelled booking without its refund. Then the refunds of the
 cancelled or declined paid bookings that were not fully refunded are decided (a booker's
 cancellation whose booking job never ran; `decideRefund` never lowers a decision). Then every open
 checkout is closed inline, as `payment.expire` does it, and the user row is deleted, locking the
-payment rows before the bookings (the order `confirmPaid` uses). When Stripe can't be reached the
-deletion still goes on: the queued close retries, and a payment that completes meanwhile is
-refunded because its row stays. Deletion waits for the decisions and the
-provider's answer, not for refunds to arrive. A booking awaiting payment is never reassigned:
+payment rows before the bookings (the order `confirmPaid` uses). (0.21.0: the deletion now
+also sends the refunds inline and stops when Stripe can't be reached; see below.) A booking awaiting payment is never reassigned:
 manual or API reassignment answers `AWAITING_PAYMENT`, and removing its organizer from a team with
 "reassign" releases it instead.
 
@@ -164,6 +162,28 @@ the notice and clears it. The job's email to the booker about a refund and the d
 the job's emails and its clearing, or the job is retried after its emails, the queue keeps one. A job that finds its paid booking deleted after the sync stops, as it
 does after deciding. Maintenance counts such a notice's 30 days from the refund decision
 (`refunded_at`), not from the payment, so a booking paid long before keeps it through the retries.
+
+**A refund is told once, durably (0.21.0).** `payment.refund_told_amount` records the refund the
+booker has been told of (0 when told that nothing goes back; null until told). Every path that
+emails the booker about a refund sets it in the transaction that queues the email and skips a
+refund already told: the booking job (`tellRefund`, which replaces `refundTold`), a deletion
+(`queueDecidedRefundNotice`), a late payment's notice (`queueRefundNotice`) and an account
+deletion's cancellations. So a job retried after it told the booker, or a deletion long after the
+email job's row was pruned, emails nobody again; a refund raised later (a more generous policy) is
+told again. A paid booking cancelled with nothing to refund is told too: `decideRefundForJob`
+keeps the notice for a zero refund, and `decideRefundAndTell` tells any cancelled or declined paid
+booking not told yet, so a booking deleted mid-sync still gets its "no refund under the host's
+cancellation policy" email. Migration 0036 records bookers told more than a day before the upgrade.
+
+**Account deletion settles with the provider first (0.21.0).** Deleting an account no longer goes
+ahead when Stripe can't be reached. After cancelling the upcoming bookings (each refund decided in
+its cancelling transaction) and deciding and telling the refunds of earlier cancellations
+(`settleBeforeDelete` in its own transaction), it closes every open checkout and sends every refund
+due inline (`expirePayment`, `sendRefund`), waits, and reads the rows again. Anything still open or
+due stops it with `AccountDeletionStopped` (`provider_failed`): nothing is deleted, the account's
+`disabled_at` is put back, the bookings cancelled so far stay cancelled and their attendees are
+emailed, and a second attempt carries on. With payments switched off and money to settle it is
+refused before anything changes (`payments_off`). Payment rows stay, unlinked, as before.
 
 **A charge other than the price is kept and reviewed (0.21.0).** When the provider reports a paid
 amount or currency other than the payment row's, `confirmPaid` still confirms the booking (the
