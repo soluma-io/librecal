@@ -31,7 +31,7 @@ function readCertificate(cert: string): { pem: string; fingerprint: string; notA
   }
 }
 
-const WANTS_SIGNED_REQUESTS = /(<(?:[\w.-]+:)?IDPSSODescriptor\b[^>]*?\bWantAuthnRequestsSigned\s*=\s*)(["'])true\2/;
+const WANTS_SIGNED_REQUESTS = /(<(?:[\w.-]+:)?IDPSSODescriptor\b[^>]*?\bWantAuthnRequestsSigned\s*=\s*)(["'])true\2/g;
 
 /**
  * Meetpad sends unsigned AuthnRequests. Some identity providers publish `WantAuthnRequestsSigned`

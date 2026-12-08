@@ -1,3 +1,4 @@
+import { DEFAULT_MAX_SAML_RESPONSE_SIZE } from "@better-auth/sso";
 import { describe, expect, it } from "vitest";
 import { createTestIdp } from "@/tests/integration/fakes/saml-idp";
 import { isUnsolicitedSamlResponse } from "./saml-response";
@@ -20,6 +21,11 @@ describe("isUnsolicitedSamlResponse (ADR-0020)", () => {
     expect(moved).not.toBe(solicited);
     expect(isUnsolicitedSamlResponse(b64(moved))).toBe(true);
     expect(isUnsolicitedSamlResponse(b64(solicited.replace(/(<samlp:Response[^>]*? InResponseTo=)"[^"]*"/, '$1""')))).toBe(true);
+  });
+
+  it("doesn't read a response over the plugin's size limit: it counts as unsolicited", () => {
+    const solicited = idp.respond(person, sp, { inResponseTo: "_request-1" }).samlResponse;
+    expect(isUnsolicitedSamlResponse(solicited + " ".repeat(DEFAULT_MAX_SAML_RESPONSE_SIZE))).toBe(true);
   });
 
   it("counts anything it can't read as unsolicited", () => {
