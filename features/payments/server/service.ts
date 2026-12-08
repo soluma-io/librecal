@@ -43,7 +43,7 @@ export type PaymentDeps = {
 /** Stripe accepts a Checkout Session expiry between 30 minutes and 24 hours after it was made. */
 const MIN_CHECKOUT_MINUTES = 31;
 const MAX_CHECKOUT_MINUTES = 24 * 60 - 1;
-const PAID_STATES = ["paid", "partially_refunded", "refunded"] as const;
+export const PAID_STATES = ["paid", "partially_refunded", "refunded"] as const;
 
 export type PaymentSummary = Pick<PaymentRow, "id" | "amount" | "currency" | "status" | "refundedAmount" | "checkoutUrl" | "holdUntil" | "paidAt">;
 
@@ -286,33 +286,36 @@ export type RefundDecision = { amount: number; currency: string; refunded: numbe
  * Called again (a retried job), it reports the decision already made.
  */
 export async function decideRefund(db: Database, enqueue: TxEnqueue, bookingId: string, now: number): Promise<RefundDecision> {
-  return db.transaction(async (tx) => {
-    const [p] = await tx
-      .select()
-      .from(payment)
-      .where(and(eq(payment.bookingId, bookingId), inArray(payment.status, [...PAID_STATES])))
-      .orderBy(desc(payment.createdAt))
-      .limit(1)
-      .for("update");
-    if (!p) return null;
-    const [row] = await tx
-      .select({ status: booking.status, cancelledBy: booking.cancelledBy, cancelledAt: booking.cancelledAt, decidedAt: booking.decidedAt, startAt: booking.startAt, policy: eventType.refundPolicy })
-      .from(booking)
-      .innerJoin(eventType, eq(eventType.id, booking.eventTypeId))
-      .where(eq(booking.id, bookingId));
-    if (!row || (row.status !== "cancelled" && row.status !== "rejected")) return { amount: p.amount, currency: p.currency, refunded: p.refundedAmount };
-    const amount = refundAmount({
-      policy: row.policy,
-      paid: p.amount,
-      by: row.status === "rejected" ? "rejected" : (row.cancelledBy ?? "system"),
-      startAt: row.startAt.getTime(),
-      cancelledAt: (row.cancelledAt ?? row.decidedAt ?? new Date(now)).getTime(),
-    });
-    // The same inputs give the same amount, so a retried job queues nothing new. A refund made at
-    // the provider before counts towards it; anything more the policy grants is still sent.
-    await recordRefund(tx, enqueue, p, amount, now);
-    return { amount: p.amount, currency: p.currency, refunded: Math.max(amount, p.refundedAmount) };
+  return db.transaction((tx) => decideRefundIn(tx, enqueue, bookingId, now));
+}
+
+/** `decideRefund` inside the caller's transaction, e.g. the one that cancels the booking, so both commit together. */
+export async function decideRefundIn(tx: Tx, enqueue: TxEnqueue, bookingId: string, now: number): Promise<RefundDecision> {
+  const [p] = await tx
+    .select()
+    .from(payment)
+    .where(and(eq(payment.bookingId, bookingId), inArray(payment.status, [...PAID_STATES])))
+    .orderBy(desc(payment.createdAt))
+    .limit(1)
+    .for("update");
+  if (!p) return null;
+  const [row] = await tx
+    .select({ status: booking.status, cancelledBy: booking.cancelledBy, cancelledAt: booking.cancelledAt, decidedAt: booking.decidedAt, startAt: booking.startAt, policy: eventType.refundPolicy })
+    .from(booking)
+    .innerJoin(eventType, eq(eventType.id, booking.eventTypeId))
+    .where(eq(booking.id, bookingId));
+  if (!row || (row.status !== "cancelled" && row.status !== "rejected")) return { amount: p.amount, currency: p.currency, refunded: p.refundedAmount };
+  const amount = refundAmount({
+    policy: row.policy,
+    paid: p.amount,
+    by: row.status === "rejected" ? "rejected" : (row.cancelledBy ?? "system"),
+    startAt: row.startAt.getTime(),
+    cancelledAt: (row.cancelledAt ?? row.decidedAt ?? new Date(now)).getTime(),
   });
+  // The same inputs give the same amount, so a retried job queues nothing new. A refund made at
+  // the provider before counts towards it; anything more the policy grants is still sent.
+  await recordRefund(tx, enqueue, p, amount, now);
+  return { amount: p.amount, currency: p.currency, refunded: Math.max(amount, p.refundedAmount) };
 }
 
 /** The booking was cancelled before it was paid: close the checkout now instead of at the hold's end. */

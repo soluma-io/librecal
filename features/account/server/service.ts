@@ -1,8 +1,8 @@
-import { and, asc, eq, gte, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
 import { booking, eventType, membership, payment, routingForm, user, webhook, workflow } from "@/db/schema";
 import { BookingFailure, type BookingDetails, cancelBySystem, listFutureActiveBookingIds, lockHost } from "@/features/bookings/server/service";
-import { closeUnpaidCheckout, decideRefund, paymentForBooking, type TxEnqueue } from "@/features/payments/server/service";
+import { closeUnpaidCheckout, decideRefund, decideRefundIn, PAID_STATES, paymentForBooking, type TxEnqueue } from "@/features/payments/server/service";
 import { errorSummary, logger } from "@/lib/logger";
 
 export const DELETION_REASON = "The host deleted their account.";
@@ -20,23 +20,23 @@ export const DELETION_REASON = "The host deleted their account.";
  * Money (PAY-003/004): the deletion cancels as the host, so every paid booking it cancels is
  * refunded in full. Payment rows outlive the account (`payment.booking_id` is set to null), so the
  * refund jobs, the expiry job and the provider's webhooks still resolve afterwards.
- * 1. Each cancellation queues closing its open checkout in the same transaction (the backstop).
- * 2. The refunds are decided and queued (`payment.refund`, retried by the worker). That covers the
- *    bookings cancelled here and recent cancellations whose booking job had not run yet: that job
- *    finds the booking gone once the account is deleted.
+ * 1. Each cancellation, in its own transaction, decides the refund of a paid booking and queues it
+ *    (`payment.refund`, retried by the worker), or queues closing an unpaid booking's checkout. A
+ *    deletion that stops part-way leaves nothing cancelled without its refund.
+ * 2. Bookings of the host cancelled or declined earlier whose booking job had not decided the
+ *    refund yet (that job finds the booking gone once the account is deleted) get it decided too.
+ *    `decideRefund` is idempotent and never lowers a refund already decided.
  * 3. Open checkouts are closed now, before the account goes, the way the hold's end does it: a
- *    payment that just went through is refunded. When the provider can't be reached (or payments
- *    are switched off) the deletion goes on; the queued close finishes it, and anything still paid
- *    there is refunded because the payment row stays.
+ *    payment that just went through is refunded. When the provider can't be reached the deletion
+ *    goes on and the close queued in step 1 retries. With payments switched off there is nothing
+ *    to close with: the checkout stays payable until Stripe expires it, and a payment made then is
+ *    refunded when Stripe's webhook (retried for days) or the queued close reaches a configured
+ *    server, because the payment row stays.
  * Deletion waits for 1–3 (the decisions, the queue and the provider's answer), not for the refunds
  * to reach the provider.
  */
 const CLEANUP_CONCURRENCY = 4;
 
-/** Booking jobs normally run within seconds; a day covers a worker that was down for a while. */
-const RECENT_CANCELLATION_MS = 24 * 60 * 60 * 1000;
-
-const PAID_STATES = ["paid", "partially_refunded", "refunded"] as const;
 const UNPAID_STATES = ["pending", "expired", "failed"] as const;
 
 export type DeletionPayments = {
@@ -58,8 +58,17 @@ async function cancelOne(db: Database, bookingId: string, now: number, options: 
       bookingId,
       reason: DELETION_REASON,
       now,
-      // Unpaid: close its checkout even if this process stops before the inline close below.
-      onCommit: async (tx, row) => void (await closeUnpaidCheckout(tx, options.payments.enqueue, row.id)),
+      onCommit: async (tx, row) => {
+        // Paid: the full refund commits with the cancellation. Unpaid: its checkout is closed even
+        // if this process stops before the inline close below.
+        const [paid] = await tx
+          .select({ id: payment.id })
+          .from(payment)
+          .where(and(eq(payment.bookingId, row.id), inArray(payment.status, [...PAID_STATES])))
+          .limit(1);
+        if (paid) await decideRefundIn(tx, options.payments.enqueue, row.id, now);
+        else await closeUnpaidCheckout(tx, options.payments.enqueue, row.id);
+      },
     });
   } catch (error) {
     // Cancelled concurrently or just ended: nothing to notify, keep deleting.
@@ -74,9 +83,8 @@ async function cancelOne(db: Database, bookingId: string, now: number, options: 
   return details;
 }
 
-/** Step 2: decides (once) and queues the refund of each paid booking of the host that was cancelled recently. */
+/** Step 2: decides (once) and queues the refund of each cancelled or declined paid booking of the host not fully refunded. */
 async function decideRefunds(db: Database, userId: string, now: number, enqueue: TxEnqueue): Promise<void> {
-  const since = new Date(now - RECENT_CANCELLATION_MS);
   const rows = await db
     .selectDistinct({ id: booking.id })
     .from(booking)
@@ -85,8 +93,7 @@ async function decideRefunds(db: Database, userId: string, now: number, enqueue:
       and(
         eq(booking.organizerId, userId),
         inArray(booking.status, ["cancelled", "rejected"]),
-        inArray(payment.status, [...PAID_STATES]),
-        or(gte(booking.cancelledAt, since), gte(booking.decidedAt, since)),
+        inArray(payment.status, ["paid", "partially_refunded"]),
       ),
     );
   for (const { id } of rows) await decideRefund(db, enqueue, id, now);
@@ -176,6 +183,10 @@ export async function deleteAccount(
     notify.push(details.payment ? { ...details, payment: await paymentForBooking(db, details.booking.id) } : details);
   }
   await db.transaction(async (tx) => {
+    // Payment rows first, then the bookings (through the cascade): the order a webhook's
+    // confirmPaid takes them in, so the two can't deadlock.
+    const hostBookings = tx.select({ id: booking.id }).from(booking).where(eq(booking.organizerId, userId));
+    await tx.select({ id: payment.id }).from(payment).where(inArray(payment.bookingId, hostBookings)).for("update");
     await keepTeamResources(tx, userId);
     await tx.delete(membership).where(eq(membership.userId, userId));
     await tx.delete(user).where(eq(user.id, userId));

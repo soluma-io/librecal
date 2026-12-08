@@ -124,6 +124,19 @@ describe("deleting a host with paid upcoming bookings", () => {
     ]);
   });
 
+  it("commits each refund with its cancellation, so a deletion that stops part-way leaves none behind", async () => {
+    const made = await paidBooking(MONDAY);
+    jobs = [];
+    const seen: unknown[] = [];
+    // Runs right after the cancelling transaction commits, before anything else of the deletion.
+    const stop = async (bookingId: string) => {
+      seen.push(await paymentRow(made.payment.id), jobs.map((j) => j.key));
+      throw Object.assign(new Error("process stopped"), { bookingId });
+    };
+    await deleteAccount(db, "host1", now, { payments: payments(), cleanupExternal: stop });
+    expect(seen).toEqual([expect.objectContaining({ status: "refunded", refundedAmount: 5000 }), ["paymentRefund"]]);
+  });
+
   it("keeps a past paid booking's payment as it was, without a refund", async () => {
     const past = await paidBooking(MONDAY);
     jobs = [];
@@ -134,13 +147,14 @@ describe("deleting a host with paid upcoming bookings", () => {
     expect(jobs).toEqual([]);
   });
 
-  it("still decides the refund of a booker's own cancellation whose job had not run yet, by the policy", async () => {
+  it("still decides the refund of a booker's own cancellation whose job never ran, by the policy, however long ago", async () => {
     await db.update(eventType).set({ refundPolicy: { kind: "notice", hours: 48, latePercent: 50 } });
     const made = await paidBooking(MONDAY);
     jobs = [];
     now = MONDAY - 60 * MIN;
     await cancelByAttendee(db, { uid: made.created.booking.uid, token: made.created.token, now });
-    // The booking job that would decide it never ran before the account went.
+    // The booking job that would decide it never ran (the worker was down), and the account goes days later.
+    now += 3 * DAY;
     await deleteAccount(db, "host1", now, { payments: payments() });
     // The booker cancelled late: half goes back, as the policy says, not the host's full refund.
     expect(await paymentRow(made.payment.id)).toMatchObject({ bookingId: null, status: "partially_refunded", refundedAmount: 2500 });
@@ -193,7 +207,7 @@ describe("deleting a host while a booker is at the checkout", () => {
     expect(await paymentRow(open.payment.id)).toMatchObject({ status: "expired" });
   });
 
-  it("queues the close when payments are switched off, so it runs once they are back", async () => {
+  it("deletes with payments switched off, leaving the checkout's close queued and its payment on record", async () => {
     const open = await bookAndCheckout(MONDAY);
     jobs = [];
     await deleteAccount(db, "host1", now, { payments: { enqueue, closeCheckout: null } });

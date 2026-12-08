@@ -57,8 +57,9 @@ describe("reassigning a booking that waits for payment", () => {
     expect(reassigned).toEqual([]);
   });
 
-  it("still works for a paid or free booking", async () => {
+  it("still works for a paid booking, whose payment follows it", async () => {
     const b = await roundRobinBooking(false);
+    await db.insert(payment).values({ id: "pay-2", bookingId: b.id, provider: "stripe", amount: 5000, currency: "EUR", externalId: "cs_test_2", status: "paid", holdUntil: new Date(NOW) });
     const other = b.organizerId === "cy" ? "dee" : "cy";
     const out = await reassignBooking(db, { actorId: who("ada"), bookingId: b.id, toUserId: other, now: NOW }, hooks);
     expect(out.toUserId).toBe(other);
