@@ -6,6 +6,33 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.18.0] - 2026-12-08
+
+One app shell: every page has the same sidebar, the same top bar and the same content width.
+No migration.
+
+### Changed
+- **Settings replaces the sidebar.** Inside **Settings** the sidebar becomes the Settings nav, with
+  **Back to Meetpad** at its top, instead of a second column of sections beside the app's nav. On a
+  phone the menu shows the Settings nav.
+- **One content width.** Lists and tables (Bookings, Event types, Availability, Teams, Users, the
+  audit log) use the full width; configuration pages and editors (Settings, an event type, a
+  schedule, a routing form) are one column of at most 760 px. Both start at the same left edge on
+  every page; nothing is centred any more.
+- **One top bar.** Every page shows the icon and name of the sidebar item it belongs to (inside
+  Settings, the Settings section), then the levels below it, such as "Event types / Intro call" or
+  "Teams / Support / Office hours". The primary action sits at the right, with the ⋮ last.
+- The event type editor's sections are a row of tabs under the top bar, as on other pages with
+  tabs, instead of a column beside the form.
+
+### Fixed
+- Team event types on **Event types** had no booking link, and their **Where** and **This week**
+  were empty. They now show their link (`/team/<team>/<event>`), their locations and this week's
+  bookings (all of them for those who run the team, your own for a host). A hidden team event type
+  is listed under **Hidden**.
+- A used or expired single-use link now says when ("Used 2026-09-28").
+- A routing form's **Responses** name the event type a response was routed to, instead of its ID.
+
 ## [0.17.0] - 2026-12-08
 
 Follow-ups to 0.14.0 to 0.16.0: the audit log records what it missed, members hear when an admin
