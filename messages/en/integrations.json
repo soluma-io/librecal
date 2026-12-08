@@ -47,7 +47,6 @@
   },
   "webhook": {
     "newTitle": "New webhook",
-    "newCrumb": "New",
     "cancel": "Cancel",
     "save": "Save",
     "done": "Done",
@@ -141,7 +140,6 @@
   },
   "app": {
     "newTitle": "Install app",
-    "newCrumb": "New",
     "cancel": "Cancel",
     "install": "Install",
     "done": "Done",

@@ -9,6 +9,7 @@ import { getDb } from "@/db/client";
 import { getInstanceSettings } from "@/features/instance/server/service";
 import { ThemeSync } from "@/features/dashboard/components/theme-sync";
 import { buildNav, settingsNode } from "@/features/dashboard/nav";
+import { settingsGroups } from "@/features/settings/sections";
 import { countInvalidCredentials } from "@/features/calendars/server/connections";
 import { ImpersonationBannerSlot } from "@/features/impersonation/components/impersonation-banner-slot";
 import { countHostBookings } from "@/features/bookings/server/service";
@@ -23,7 +24,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const user = await requireUser();
   const db = getDb();
   const isAdmin = user.role === "admin";
-  const [profile, calendarsToReconnect, counts, teams, settings, navText] = await Promise.all([
+  const [profile, calendarsToReconnect, counts, teams, settings, navText, settingsText] = await Promise.all([
     getProfile(db, user.id),
     countInvalidCredentials(db, user.id),
     countHostBookings(db, user.id, { now: requestTime() }),
@@ -31,12 +32,22 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     isAdmin ? [] : listMyTeams(db, user.id),
     getInstanceSettings(db),
     getTranslations("shell.nav"),
+    getTranslations("settings.nav"),
   ]);
   const nodes = buildNav(
     { needs: { toConfirm: counts.unconfirmed, calendarsToReconnect }, managesTeam: teams.some((team) => team.isManager), isAdmin },
     navText,
   );
-  const panelProps = { nodes, settingsNode: settingsNode(navText), settings, account: { name: user.name, image: user.image ?? null } };
+  // Inside Settings the sidebar is the Settings nav: the sections this person can open, by group.
+  const settingsNav = {
+    label: settingsText("label"),
+    groups: settingsGroups(isAdmin).map((group) => ({
+      id: group.id,
+      label: settingsText(`groups.${group.id}`),
+      nodes: group.sections.map((s) => ({ href: s.href, label: settingsText(`sections.${s.id}`), icon: s.id })),
+    })),
+  };
+  const panelProps = { nodes, settingsNode: settingsNode(navText), settingsNav, settings, account: { name: user.name, image: user.image ?? null } };
 
   return (
     <I18nProvider namespaces={DASHBOARD_NAMESPACES}>

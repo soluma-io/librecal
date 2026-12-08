@@ -16,7 +16,6 @@ import {
   tabActions,
   tabFrom,
   TEAM_TABS,
-  teamCrumbs,
   teamTabHref,
   teamTabs,
   teamWebhooksHref,
@@ -78,11 +77,6 @@ describe("the top bar", () => {
       expect(tabActions(viewer, "availability")).toEqual([]);
       expect(tabActions(viewer, "settings")).toEqual([]);
     }
-  });
-
-  it("shows the path Administration / Teams to an admin and Teams to a manager", () => {
-    expect(teamCrumbs(admin)).toEqual([{ key: "teams", href: "/teams" }]);
-    expect(teamCrumbs(manager)).toEqual([{ key: "teams", href: "/teams" }]);
   });
 
   it("offers Add me to an admin who is not in the team, and to nobody else", () => {

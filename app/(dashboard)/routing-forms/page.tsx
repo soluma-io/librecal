@@ -1,7 +1,8 @@
 import { Route } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { PageHeader, PAGE_CLASS } from "@/components/page-header";
+import { PageHeader } from "@/components/page-header";
+import { PageFrame } from "@/components/shell/page-frame";
 import { EmptyState } from "@/components/shell/empty-state";
 import { PrimaryAction } from "@/components/shell/primary-action";
 import { getDb } from "@/db/client";
@@ -28,8 +29,7 @@ export default async function RoutingFormsPage() {
   const appUrl = getEnv().APP_URL.replace(/\/$/, "");
 
   return (
-    <div className={PAGE_CLASS}>
-      <PageHeader icon="routing-forms" title={t("title")} actions={<PrimaryAction href="/routing-forms/new" label={t("new")} />} />
+    <PageFrame kind="list" header={<PageHeader actions={<PrimaryAction href="/routing-forms/new" label={t("new")} />} />}>
       {forms.length === 0 ? (
         <EmptyState icon={Route} title={t("emptyTitle")}>
           {t("empty")}
@@ -37,6 +37,6 @@ export default async function RoutingFormsPage() {
       ) : (
         <FormsTable forms={forms} titles={titles} trend={trend} appUrl={appUrl} label={table("label")} />
       )}
-    </div>
+    </PageFrame>
   );
 }

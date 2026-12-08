@@ -104,11 +104,6 @@ export function settingsSections(viewer: TeamViewer): readonly SettingsSection[]
 /** Where the team's webhooks are kept: Settings > Integrations > Webhooks, filtered to the team. */
 export const teamWebhooksHref = (teamId: string) => `/settings/integrations?tab=webhooks&scope=team:${teamId}`;
 
-/** The path before the team's name: Teams (every team for an admin, the ones they manage for a manager). */
-export function teamCrumbs(_viewer: TeamViewer): readonly { key: "teams"; href: string }[] {
-  return [{ key: "teams", href: "/teams" }];
-}
-
 /** An admin who is not in the team gets one quiet line with Add me. */
 export const showsJoinLine = (viewer: TeamViewer) => viewer.admin && !viewer.inTeam;
 

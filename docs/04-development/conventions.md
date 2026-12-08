@@ -58,6 +58,8 @@ components/ui/            # shadcn/ui components (owned source) + DatePicker/Tim
 
 ## UI components
 
+- Every signed-in page follows the shell's rules in [ui-shell.md](ui-shell.md): wrap it in `PageFrame` with its kind (`list` or `form`) and a `PageHeader`, and add it to `tests/e2e/routes.ts`.
+
 - Every control is a shadcn/ui component; no browser-default form controls. Add new ones with `npx shadcn@latest add <name>` (the components are owned source and may be adapted, e.g. `Alert` has a `success` variant and uses `role="status"` unless destructive).
   The `radix-nova` registry imports `cn` from an npm package named `cn` and adds it as a dependency: after `add`, change `from "cn"` to `from "@/lib/cn"` and run `npm uninstall cn`. Answer "no" when it offers to overwrite an existing component.
 - Dates: `DatePicker`. Times: `TimePicker`. Long lists (time zones): `Combobox` with `timeZoneOptions`. Label + hint + error: `FormField`. Confirmations: `AlertDialog`, never `window.confirm`.

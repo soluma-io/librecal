@@ -7,7 +7,7 @@ import { Banner } from "@/components/banner";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/shell/empty-state";
 import { PrimaryAction } from "@/components/shell/primary-action";
-import { ShellView } from "@/components/shell/shell-view";
+import { PageFrame } from "@/components/shell/page-frame";
 import { StatTile } from "@/components/stat-tile";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -73,28 +73,31 @@ export default async function CalendarsPage({ searchParams }: PageProps<"/calend
 
   return (
     <ConnectProvider>
-      <ShellView sheet={one(params.sheet) === "connect" && <ConnectSheet how={how} preset={preset} signIn={oauthTiles} hints={hints} />}>
-        <PageHeader
-          icon="calendars"
-          title={t("title")}
-          actions={
-            <>
-              <PrimaryAction href={`${CALENDARS_PATH}?sheet=connect`} label={t("add")} />
-              <TopBarMenu>
-                <DropdownMenuItem asChild>
-                  <Link href={`${CALENDARS_PATH}?sheet=connect&how=caldav`} scroll={false}>
-                    {t("connectCaldav")}
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href={`${CALENDARS_PATH}?sheet=connect&how=feed`} scroll={false}>
-                    {t("addFeed")}
-                  </Link>
-                </DropdownMenuItem>
-              </TopBarMenu>
-            </>
-          }
-        />
+      <PageFrame
+        kind="list"
+        sheet={one(params.sheet) === "connect" && <ConnectSheet how={how} preset={preset} signIn={oauthTiles} hints={hints} />}
+        header={
+          <PageHeader
+            actions={
+              <>
+                <PrimaryAction href={`${CALENDARS_PATH}?sheet=connect`} label={t("add")} />
+                <TopBarMenu>
+                  <DropdownMenuItem asChild>
+                    <Link href={`${CALENDARS_PATH}?sheet=connect&how=caldav`} scroll={false}>
+                      {t("connectCaldav")}
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href={`${CALENDARS_PATH}?sheet=connect&how=feed`} scroll={false}>
+                      {t("addFeed")}
+                    </Link>
+                  </DropdownMenuItem>
+                </TopBarMenu>
+              </>
+            }
+          />
+        }
+      >
         {broken.map((conn) => (
           <Banner key={conn.id} tone="attention" title={t("attentionTitle", { name: accountDisplay(feedName, conn).title, kind: t(`kinds.${connectionKind(conn)}`) })}>
             {t("attentionBody", { error: (conn.lastError ? translateServerText(conn.lastError, locale) : t("stopped")).replace(/\.+$/, "") })}
@@ -134,7 +137,7 @@ export default async function CalendarsPage({ searchParams }: PageProps<"/calend
         )}
 
         {signInOffer && <SignInCalendarCard name={signInName} offer={signInOffer} />}
-      </ShellView>
+      </PageFrame>
     </ConnectProvider>
   );
 }

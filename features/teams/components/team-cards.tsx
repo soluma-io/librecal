@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Fragment, type ReactNode, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
-import { ConfigPage } from "@/components/config-page";
+import { PageHeader } from "@/components/page-header";
+import { PageFrame } from "@/components/shell/page-frame";
 import { type ConfigTab, ConfigTabs, useConfigTab } from "@/components/config-tabs";
 import { RowMenu, TopBarMenu } from "@/components/overflow-menu";
 import { EmptyState } from "@/components/shell/empty-state";
@@ -18,7 +19,7 @@ import { cn } from "@/lib/cn";
 import { useServerText } from "@/lib/i18n/server-text-client";
 import { initials } from "../overview";
 import type { SchedulingType } from "../schemas";
-import { TAB_ICONS, TAB_KEYS, tabActions, teamCrumbs, type TeamPanel, type TeamTabId, teamTabs, type TeamViewer } from "./team-tabs";
+import { TAB_ICONS, TAB_KEYS, tabActions, type TeamPanel, type TeamTabId, teamTabs, type TeamViewer } from "./team-tabs";
 
 /** A team's logo: its own image when it has one, otherwise its initials. Decorative, so no text of its own. */
 export function TeamLogo({ name, logoUrl, className }: { name: string; logoUrl: string | null; className?: string }) {
@@ -325,28 +326,32 @@ export function TeamPageView({ name, viewer, panels, menu, sheet, join }: {
     asked.current = tab;
     router.replace(`${window.location.pathname}${window.location.search}`, { scroll: false });
   }, [panel, tab, router]);
-  const crumbs = [...teamCrumbs(viewer).map((c) => ({ label: t(`crumbs.${c.key}`), href: c.href })), { label: name }];
   const actions = tabActions(viewer, tab).flatMap((action) => {
     const node = panel?.actions?.[action];
     return node ? [<Fragment key={action}>{node}</Fragment>] : [];
   });
   return (
     <>
-      <ConfigPage
-        crumbs={crumbs}
-        title={name}
-        actions={
-          <>
-            {actions}
-            <TeamMenu {...menu} items={panel?.menuItems} />
-          </>
+      <PageFrame
+        // The team's Settings tab is its configuration; every other tab is a list.
+        kind={tab === "settings" ? "form" : "list"}
+        header={
+          <PageHeader
+            crumbs={[{ label: name }]}
+            actions={
+              <>
+                {actions}
+                <TeamMenu {...menu} items={panel?.menuItems} />
+              </>
+            }
+          />
         }
         tabs={<ConfigTabs label={name} tabs={tabs} current={tab} />}
+        sheet={sheet ?? panel?.sheet}
       >
         {join}
         {panel ? panel.content : <p className="text-sm text-muted-foreground">{t("loading")}</p>}
-      </ConfigPage>
-      {sheet ?? panel?.sheet}
+      </PageFrame>
     </>
   );
 }

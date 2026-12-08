@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/page-header";
 import { PrimaryAction } from "@/components/shell/primary-action";
-import { ShellView } from "@/components/shell/shell-view";
+import { PageFrame } from "@/components/shell/page-frame";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db/client";
 import { listConnections } from "@/features/calendars/server/connections";
@@ -74,9 +74,8 @@ export default async function DashboardPage() {
   const week = weekNumbers(data.week, data.noShows);
 
   return (
-    <ShellView>
-      <PageHeader icon="home" title={t("title")} actions={<PrimaryAction href="/event-types/new" label={t("newEventType")} />} />
-      <div data-home="greeting" data-type-exception className="flex flex-col gap-0.5 pt-2">
+    <PageFrame kind="list" header={<PageHeader actions={<PrimaryAction href="/event-types/new" label={t("newEventType")} />} />}>
+      <div data-home="greeting" data-type-exception className="flex flex-col gap-0.5">
         <p className="text-[15px]">
           <span className="font-semibold">{t(hello.key as GreetingKey, { firstName })}</span> {t(summary.key as SummaryKey, summary.values as { count: number; wait: string })}
         </p>
@@ -132,6 +131,6 @@ export default async function DashboardPage() {
         </div>
         <ComingUp bookings={data.upcoming} prefs={prefs} now={now} />
       </div>
-    </ShellView>
+    </PageFrame>
   );
 }

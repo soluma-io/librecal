@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { ConfigPage } from "@/components/config-page";
+import { PageHeader } from "@/components/page-header";
+import { PageFrame } from "@/components/shell/page-frame";
 import { PrimaryAction } from "@/components/shell/primary-action";
 import { getDb } from "@/db/client";
 import { NewTeamSheet } from "@/features/admin-teams/components/new-team-sheet";
@@ -32,9 +33,9 @@ export default async function TeamsPage({ searchParams }: PageProps<"/teams">) {
     if (managed.length === 0) notFound();
     const rows = await listTeams(db, { teamIds: managed });
     return (
-      <ConfigPage crumbs={[{ label: t("title") }]} title={t("title")}>
+      <PageFrame kind="list" header={<PageHeader />}>
         <TeamsList rows={rows} managed />
-      </ConfigPage>
+      </PageFrame>
     );
   }
   const filter = parseTeamFilter(params);
@@ -42,11 +43,12 @@ export default async function TeamsPage({ searchParams }: PageProps<"/teams">) {
   const list = filter.query ? `/teams?${new URLSearchParams({ q: filter.query })}` : "/teams";
   const sheetHref = `${list}${filter.query ? "&" : "?"}sheet=new`;
   return (
-    <>
-      <ConfigPage crumbs={[{ label: t("title") }]} title={t("title")} actions={<PrimaryAction href={sheetHref} label={t("newTeamShort")} />}>
-        <TeamsList rows={rows} query={filter.query} />
-      </ConfigPage>
-      {one(params.sheet) === "new" && <NewTeamSheet appUrl={getEnv().APP_URL.replace(/\/$/, "")} closeHref={list} />}
-    </>
+    <PageFrame
+      kind="list"
+      header={<PageHeader actions={<PrimaryAction href={sheetHref} label={t("newTeamShort")} />} />}
+      sheet={one(params.sheet) === "new" && <NewTeamSheet appUrl={getEnv().APP_URL.replace(/\/$/, "")} closeHref={list} />}
+    >
+      <TeamsList rows={rows} query={filter.query} />
+    </PageFrame>
   );
 }

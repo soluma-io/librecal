@@ -17,7 +17,8 @@
     "menuDescription": "Main navigation",
     "openMenu": "Open menu",
     "shortcutCtrlEnter": "Ctrl ↵",
-    "profile": "Your profile: {name}"
+    "profile": "Your profile: {name}",
+    "backToApp": "Back to {app}"
   },
   "home": {
     "title": "Home",

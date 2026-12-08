@@ -86,9 +86,8 @@ export function InstallAppPage({ scopes }: { scopes: readonly string[] }) {
 
   return (
     <SettingsFrame
-      crumbs={[{ label: a("newCrumb") }]}
+      crumbs={[{ label: a("newTitle") }]}
       sectionHref="/settings/integrations?tab=apps"
-      title={a("newTitle")}
       footer={footer}
     >
       {made ? (

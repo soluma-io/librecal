@@ -2,8 +2,9 @@ import { Clock } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { ConfigPage } from "@/components/config-page";
+import { PageHeader } from "@/components/page-header";
 import { TopBarMenu } from "@/components/overflow-menu";
+import { PageFrame } from "@/components/shell/page-frame";
 import { PrimaryAction } from "@/components/shell/primary-action";
 import { SheetAction } from "@/components/shell/sheet-shortcut";
 import { ShellSheet } from "@/components/shell/shell-sheet";
@@ -39,10 +40,9 @@ export default async function AvailabilityPage({ searchParams }: PageProps<"/ava
   const timeZone = user.timeZone ?? "UTC";
   const weekStart = user.weekStart ?? 1;
   await ensureDefaultSchedule(db, user.id, timeZone);
-  const [cards, locale, page, list, sheet] = await Promise.all([
+  const [cards, locale, list, sheet] = await Promise.all([
     loadScheduleCards(db, user.id, weekStart),
     getLocale(),
-    getTranslations("availability.page"),
     getTranslations("availability.list"),
     getTranslations("availability.newSchedule"),
   ]);
@@ -57,38 +57,41 @@ export default async function AvailabilityPage({ searchParams }: PageProps<"/ava
   }));
 
   return (
-    <>
-      <ConfigPage
-        crumbs={[{ label: page("title") }]}
-        title={page("title")}
-        actions={
-          <>
-            <PrimaryAction href={`${LIST}?sheet=new`} label={list("newShort")} />
-            <TopBarMenu>
-              <DropdownMenuItem asChild>
-                <Link href="/availability/troubleshoot">{list("troubleshooter")}</Link>
-              </DropdownMenuItem>
-            </TopBarMenu>
-          </>
-        }
-      >
-        <ScheduleList rows={rows} />
-      </ConfigPage>
-      {one(params.sheet) === "new" && (
-        <ShellSheet
-          icon={Clock}
-          title={sheet("title")}
-          closeHref={LIST}
-          footer={{ action: <SheetAction form="new-schedule-form">{sheet("save")}</SheetAction> }}
-        >
-          <NewScheduleForm
-            id="new-schedule-form"
-            action={createScheduleFromSheetAction}
-            timeZones={listTimeZones()}
-            defaultTimeZone={timeZone}
-          />
-        </ShellSheet>
-      )}
-    </>
+    <PageFrame
+      kind="list"
+      header={
+        <PageHeader
+          actions={
+            <>
+              <PrimaryAction href={`${LIST}?sheet=new`} label={list("newShort")} />
+              <TopBarMenu>
+                <DropdownMenuItem asChild>
+                  <Link href="/availability/troubleshoot">{list("troubleshooter")}</Link>
+                </DropdownMenuItem>
+              </TopBarMenu>
+            </>
+          }
+        />
+      }
+      sheet={
+        one(params.sheet) === "new" && (
+          <ShellSheet
+            icon={Clock}
+            title={sheet("title")}
+            closeHref={LIST}
+            footer={{ action: <SheetAction form="new-schedule-form">{sheet("save")}</SheetAction> }}
+          >
+            <NewScheduleForm
+              id="new-schedule-form"
+              action={createScheduleFromSheetAction}
+              timeZones={listTimeZones()}
+              defaultTimeZone={timeZone}
+            />
+          </ShellSheet>
+        )
+      }
+    >
+      <ScheduleList rows={rows} />
+    </PageFrame>
   );
 }

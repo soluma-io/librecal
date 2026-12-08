@@ -6,7 +6,7 @@ import { Banner } from "@/components/banner";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/shell/empty-state";
 import { PrimaryAction } from "@/components/shell/primary-action";
-import { ShellView } from "@/components/shell/shell-view";
+import { PageFrame } from "@/components/shell/page-frame";
 import { ViewChips, ViewRow, ViewTabs } from "@/components/shell/view-row";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -32,7 +32,7 @@ import {
   visibleTeamTypes,
   weekSummary,
 } from "@/features/event-types/list-view";
-import { countWeekBookings, listMyTeamEventTypes } from "@/features/event-types/server/list";
+import { countTeamWeekBookings, countWeekBookings, listMyTeamEventTypes } from "@/features/event-types/server/list";
 import { durationsOf, type EventTypeView, listEventTypes } from "@/features/event-types/server/service";
 import { getProfile } from "@/features/settings/server/service";
 import { requireUser } from "@/lib/auth/session";
@@ -101,10 +101,13 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
   const profile = await getProfile(db, user.id);
   const timeZone = profile?.timeZone ?? "UTC";
   const weekStart = profile?.weekStart ?? 1;
-  const [eventTypes, weekCounts, allTeamTypes] = await Promise.all([
+  const week = { now: requestTime(), timeZone, weekStart };
+  const [eventTypes, weekCounts, [allTeamTypes, teamWeekCounts]] = await Promise.all([
     listEventTypes(db, user.id),
-    countWeekBookings(db, user.id, { now: requestTime(), timeZone, weekStart }),
-    listMyTeamEventTypes(db, sessionActor(user)),
+    countWeekBookings(db, user.id, week),
+    listMyTeamEventTypes(db, sessionActor(user)).then(
+      async (types) => [types, await countTeamWeekBookings(db, user.id, visibleTeamTypes(types), week)] as const,
+    ),
   ]);
   const teamTypes = visibleTeamTypes(allTeamTypes);
 
@@ -136,9 +139,10 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
           .map((item) => ({
             kind: "team" as const,
             item,
+            week: teamWeekCounts[item.id] ?? 0,
             status: teamStatus(item),
             title: item.title,
-            slug: "",
+            slug: item.slug,
           }))),
   ];
   const counts = filterCounts(all);
@@ -159,107 +163,109 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
         : null;
 
   return (
-    <ShellView sheet={target && <EmbedSheet target={target} closeHref={href(keep)} />}>
-      <PageHeader
-        className="-mb-4"
-        icon="event-types"
-        title={t("title")}
-        actions={
-          <>
-            <PrimaryAction href="/event-types/new" label={t("add")} />
-            {pageUrl && username && (
-              <BookingPageMenu pageUrl={pageUrl} previewHref={`/${username}`} embedHref={href({ ...keep, embed: "profile" })} />
-            )}
-          </>
-        }
-      />
-      {/* One block, so the chips line sits right under the row and both stay sticky while the list scrolls. */}
-      <div className="flex flex-col">
-        <ViewRow
-          end={
+    <PageFrame
+      kind="list"
+      sheet={target && <EmbedSheet target={target} closeHref={href(keep)} />}
+      // The view row and, under it, the chips line: both stay sticky while the list scrolls.
+      tabs={
+        <>
+          <ViewRow
+            end={
+              <>
+                {/* Search: a quiet icon and word (the icon alone on a phone) that opens into a field, and stays open while set. */}
+                <form action="/event-types" method="get" role="search" className="relative shrink-0">
+                  {tab !== "all" && <input type="hidden" name="tab" value={tab} />}
+                  {owner && <input type="hidden" name="owner" value={owner} />}
+                  <Search
+                    aria-hidden
+                    className="pointer-events-none absolute top-1/2 left-1.5 size-4 -translate-y-1/2 text-muted-foreground"
+                    strokeWidth={1.75}
+                  />
+                  <input
+                    type="search"
+                    name="q"
+                    defaultValue={q}
+                    aria-label={t("search")}
+                    placeholder={t("search")}
+                    className={`h-7 rounded-md border pl-7 text-sm transition-[width] placeholder:text-muted-foreground focus:w-44 focus:border-input focus:bg-background focus:pr-2 medium:focus:w-56 ${
+                      q
+                        ? "w-32 border-input bg-background pr-2 medium:w-56"
+                        : "w-7 border-transparent bg-transparent pr-0 placeholder:text-transparent max-medium:[&:not(:placeholder-shown):not(:focus)]:w-32 max-medium:[&:not(:placeholder-shown):not(:focus)]:border-input max-medium:[&:not(:placeholder-shown):not(:focus)]:pr-2 hover:bg-muted focus:placeholder:text-muted-foreground medium:w-44 medium:pr-2 medium:placeholder:text-muted-foreground"
+                    }`}
+                  />
+                </form>
+                {teams.length > 0 && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="bar" aria-label={owner ? t("filterApplied", { count: 1 }) : t("filter")} className={END_CONTROL}>
+                        <Funnel className="size-4" strokeWidth={1.75} aria-hidden />
+                        <span className="max-medium:sr-only">{t("filter")}</span>
+                        {owner && <span className="text-xs text-foreground tabular-nums">{1}</span>}
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="min-w-44">
+                      <DropdownMenuLabel>{t("colOwner")}</DropdownMenuLabel>
+                      {ownerOptions.map((o) => (
+                        <DropdownMenuItem key={o.value ?? ""} asChild>
+                          <Link href={o.href} scroll={false} aria-current={o.value === owner ? "true" : undefined}>
+                            <Check aria-hidden className={o.value === owner ? undefined : "invisible"} />
+                            {o.label}
+                          </Link>
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </>
+            }
+          >
+            <ViewTabs
+              label={t("statusLabel")}
+              tabs={EVENT_TYPE_FILTERS.map((f) => {
+                const Icon = TAB_ICONS[f.value];
+                return {
+                  label: t(FILTER_KEYS[f.value]),
+                  count: counts[f.value],
+                  current: f.value === tab,
+                  href: href({ ...keep, tab: f.value === "all" ? null : f.value }),
+                  icon: <Icon strokeWidth={1.75} />,
+                };
+              })}
+            />
+          </ViewRow>
+          {/* An owner picked in the filter shows as a chip under the row, with its X. */}
+          <ViewChips
+            chips={owner ? [{ id: "owner", name: t("colOwner"), value: ownerLabel, clearHref: href({ ...keep, owner: null }) }] : []}
+            resetHref={href({ ...keep, owner: null })}
+          />
+        </>
+      }
+      header={
+        <PageHeader
+          actions={
             <>
-              {/* Search: a quiet icon and word (the icon alone on a phone) that opens into a field, and stays open while set. */}
-              <form action="/event-types" method="get" role="search" className="relative shrink-0">
-                {tab !== "all" && <input type="hidden" name="tab" value={tab} />}
-                {owner && <input type="hidden" name="owner" value={owner} />}
-                <Search
-                  aria-hidden
-                  className="pointer-events-none absolute top-1/2 left-1.5 size-4 -translate-y-1/2 text-muted-foreground"
-                  strokeWidth={1.75}
-                />
-                <input
-                  type="search"
-                  name="q"
-                  defaultValue={q}
-                  aria-label={t("search")}
-                  placeholder={t("search")}
-                  className={`h-7 rounded-md border pl-7 text-sm transition-[width] placeholder:text-muted-foreground focus:w-44 focus:border-input focus:bg-background focus:pr-2 medium:focus:w-56 ${
-                    q
-                      ? "w-32 border-input bg-background pr-2 medium:w-56"
-                      : "w-7 border-transparent bg-transparent pr-0 placeholder:text-transparent max-medium:[&:not(:placeholder-shown):not(:focus)]:w-32 max-medium:[&:not(:placeholder-shown):not(:focus)]:border-input max-medium:[&:not(:placeholder-shown):not(:focus)]:pr-2 hover:bg-muted focus:placeholder:text-muted-foreground medium:w-44 medium:pr-2 medium:placeholder:text-muted-foreground"
-                  }`}
-                />
-              </form>
-              {teams.length > 0 && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="bar" aria-label={owner ? t("filterApplied", { count: 1 }) : t("filter")} className={END_CONTROL}>
-                      <Funnel className="size-4" strokeWidth={1.75} aria-hidden />
-                      <span className="max-medium:sr-only">{t("filter")}</span>
-                      {owner && <span className="text-xs text-foreground tabular-nums">{1}</span>}
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="min-w-44">
-                    <DropdownMenuLabel>{t("colOwner")}</DropdownMenuLabel>
-                    {ownerOptions.map((o) => (
-                      <DropdownMenuItem key={o.value ?? ""} asChild>
-                        <Link href={o.href} scroll={false} aria-current={o.value === owner ? "true" : undefined}>
-                          <Check aria-hidden className={o.value === owner ? undefined : "invisible"} />
-                          {o.label}
-                        </Link>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+              <PrimaryAction href="/event-types/new" label={t("add")} />
+              {pageUrl && username && (
+                <BookingPageMenu pageUrl={pageUrl} previewHref={`/${username}`} embedHref={href({ ...keep, embed: "profile" })} />
               )}
             </>
           }
-        >
-          <ViewTabs
-            label={t("statusLabel")}
-            tabs={EVENT_TYPE_FILTERS.map((f) => {
-              const Icon = TAB_ICONS[f.value];
-              return {
-                label: t(FILTER_KEYS[f.value]),
-                count: counts[f.value],
-                current: f.value === tab,
-                href: href({ ...keep, tab: f.value === "all" ? null : f.value }),
-                icon: <Icon strokeWidth={1.75} />,
-              };
-            })}
-          />
-        </ViewRow>
-        {/* An owner picked in the filter shows as a chip under the row, with its X. */}
-        <ViewChips
-          chips={owner ? [{ id: "owner", name: t("colOwner"), value: ownerLabel, clearHref: href({ ...keep, owner: null }) }] : []}
-          resetHref={href({ ...keep, owner: null })}
         />
-        <div className="mt-4 flex flex-col gap-4">
-          {typeof error === "string" && <Banner tone="attention" title={error.slice(0, 200)} />}
-          {!user.emailVerified && (
-            <Banner tone="warning" title={t("verifyTitle")}>
-              {t("verifyBody")}
-            </Banner>
-          )}
-          {all.length === 0 ? (
-            <EmptyState icon={LayoutGrid} title={t("emptyTitle")}>
-              {t("empty")}
-            </EmptyState>
-          ) : (
-            <EventTypeList rows={rows} canEmbed={Boolean(pageUrl)} />
-          )}
-        </div>
-      </div>
-    </ShellView>
+      }
+    >
+      {typeof error === "string" && <Banner tone="attention" title={error.slice(0, 200)} />}
+      {!user.emailVerified && (
+        <Banner tone="warning" title={t("verifyTitle")}>
+          {t("verifyBody")}
+        </Banner>
+      )}
+      {all.length === 0 ? (
+        <EmptyState icon={LayoutGrid} title={t("emptyTitle")}>
+          {t("empty")}
+        </EmptyState>
+      ) : (
+        <EventTypeList rows={rows} canEmbed={Boolean(pageUrl)} />
+      )}
+    </PageFrame>
   );
 }

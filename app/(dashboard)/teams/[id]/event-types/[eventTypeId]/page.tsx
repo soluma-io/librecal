@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { headerFor, PageHeader } from "@/components/page-header";
-import { ShellView } from "@/components/shell/shell-view";
+import { PageHeader } from "@/components/page-header";
+import { PageFrame } from "@/components/shell/page-frame";
 import { getDb } from "@/db/client";
 import { EmbedSheet } from "@/features/embed/components/embed-sheet";
 import { teamEventTypeTarget } from "@/features/embed/targets";
-import { SectionLayout } from "@/components/section-layout";
 import { editorSections, resolveSection } from "@/features/event-types/components/editor-sections";
 import {
   EditorFooter,
@@ -50,9 +49,9 @@ export default async function TeamEventTypePage({ params, searchParams }: PagePr
   const ts = await getTranslations("eventTypes.sections");
   const user = await requireUser();
   const db = getDb();
-  const { team, viewer } = await orNotFound(loadTeamPage(db, sessionActor(user), id));
+  const { team } = await orNotFound(loadTeamPage(db, sessionActor(user), id));
   const et = await orNotFound(getTeamEventType(db, sessionActor(user), id, eventTypeId));
-  const place = await teamEditorPlace(viewer, team, "event-types");
+  const place = teamEditorPlace(team, "event-types");
   const [memberRows, payments] = await Promise.all([listMembers(db, sessionActor(user), id), paymentsAvailable(db, getEnv())]);
   const members = memberRows.map((m) => ({ userId: m.userId, name: m.name }));
   const appUrl = getEnv().APP_URL;
@@ -74,69 +73,70 @@ export default async function TeamEventTypePage({ params, searchParams }: PagePr
 
   return (
     <EditorProvider>
-      <ShellView
+      <PageFrame
+        kind="form"
+        tabs={<SectionNav sections={sections} current={section} basePath={basePath} counts={{}} />}
+        footer={<EditorFooter />}
         sheet={
           first(query.embed) === embedValue && embed && (
             <EmbedSheet target={embed} closeHref={section === landing ? basePath : `${basePath}?section=${section}`} />
           )
         }
-      >
-        <PageHeader
-          className="-mb-4"
-          {...headerFor(place, et.title)}
-          actions={
-            <EditorMenu
-              title={et.title}
-              previewUrl={managed ? null : `/team/${team.slug}/${et.slug}`}
-              copyUrl={managed ? null : `${teamUrl}/${et.slug}`}
-              embedTarget={embed ? embedValue : null}
-              remove={deleteTeamEventTypeAction.bind(null, id, eventTypeId)}
-            />
-          }
-        />
-        <SectionLayout nav={<SectionNav sections={sections} current={section} basePath={basePath} counts={{}} />}>
-          <h2 className="sr-only">{et.title}</h2>
-          <p className="text-sm text-muted-foreground">{t(`scheduling.${et.schedulingType ?? "collective"}`)}</p>
-          <EventTypeFormView
-            meetingServerName={getEnv().meetingServer?.name ?? null}
-            initial={eventTypeToForm(et)}
-            schedules={[]}
-            profileUrl={teamUrl}
-            isNew={false}
-            calendars={[]}
-            connectedProviders={[]}
-            calendarSettings={{ conflictCalendarIds: [], destinationCalendarId: null }}
-            action={saveTeamEventTypeAction.bind(null, id, eventTypeId)}
-            paymentsAvailable={payments}
-            team
-            section={section}
+        header={
+          <PageHeader
+            crumbs={[...place.crumbs, { label: et.title }]}
+            actions={
+              <EditorMenu
+                title={et.title}
+                previewUrl={managed ? null : `/team/${team.slug}/${et.slug}`}
+                copyUrl={managed ? null : `${teamUrl}/${et.slug}`}
+                embedTarget={embed ? embedValue : null}
+                remove={deleteTeamEventTypeAction.bind(null, id, eventTypeId)}
+              />
+            }
           />
-          {section === "assignment" && (
-            <ManagedPanel
-              members={members}
-              assignees={et.hosts.map((h) => h.userId)}
-              lockedFields={et.lockedFields.filter((f): f is LockableField => f in LOCKABLE_FIELDS)}
-              action={saveManagedAction.bind(null, id, eventTypeId)}
-            />
-          )}
-          {section === "hosts" && (
-            <HostsPanel
-              members={members}
-              initial={et.hosts.map((h) => ({
-                userId: h.userId,
-                isFixed: h.isFixed,
-                weight: h.weight,
-                priority: h.priority,
-              }))}
-              initialAssignAll={et.assignAllTeamMembers}
-              windowDays={et.roundRobinWindowDays}
-              roundRobin={et.schedulingType === "round_robin"}
-              action={saveHostsAction.bind(null, id, eventTypeId)}
-            />
-          )}
-        </SectionLayout>
-        <EditorFooter />
-      </ShellView>
+        }
+      >
+        <h2 className="sr-only">{et.title}</h2>
+        <p className="text-sm text-muted-foreground">{t(`scheduling.${et.schedulingType ?? "collective"}`)}</p>
+        <EventTypeFormView
+          meetingServerName={getEnv().meetingServer?.name ?? null}
+          initial={eventTypeToForm(et)}
+          schedules={[]}
+          profileUrl={teamUrl}
+          isNew={false}
+          calendars={[]}
+          connectedProviders={[]}
+          calendarSettings={{ conflictCalendarIds: [], destinationCalendarId: null }}
+          action={saveTeamEventTypeAction.bind(null, id, eventTypeId)}
+          paymentsAvailable={payments}
+          team
+          section={section}
+        />
+        {section === "assignment" && (
+          <ManagedPanel
+            members={members}
+            assignees={et.hosts.map((h) => h.userId)}
+            lockedFields={et.lockedFields.filter((f): f is LockableField => f in LOCKABLE_FIELDS)}
+            action={saveManagedAction.bind(null, id, eventTypeId)}
+          />
+        )}
+        {section === "hosts" && (
+          <HostsPanel
+            members={members}
+            initial={et.hosts.map((h) => ({
+              userId: h.userId,
+              isFixed: h.isFixed,
+              weight: h.weight,
+              priority: h.priority,
+            }))}
+            initialAssignAll={et.assignAllTeamMembers}
+            windowDays={et.roundRobinWindowDays}
+            roundRobin={et.schedulingType === "round_robin"}
+            action={saveHostsAction.bind(null, id, eventTypeId)}
+          />
+        )}
+      </PageFrame>
     </EditorProvider>
   );
 }

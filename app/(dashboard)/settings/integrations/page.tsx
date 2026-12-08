@@ -39,7 +39,7 @@ export default async function IntegrationsSettingsPage({ searchParams }: PagePro
   if (admin.role !== "admin") {
     const profile = await getProfile(getDb(), admin.id);
     return (
-      <SettingsFrame>
+      <SettingsFrame kind="list">
         <PersonalIntegrations userId={admin.id} timeZone={profile?.timeZone ?? "UTC"} hour12={profile?.timeFormat === 12} />
       </SettingsFrame>
     );

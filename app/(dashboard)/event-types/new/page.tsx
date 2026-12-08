@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/page-header";
-import { ShellView } from "@/components/shell/shell-view";
+import { PageFrame } from "@/components/shell/page-frame";
 import { getDb } from "@/db/client";
-import { SectionLayout } from "@/components/section-layout";
 import { editorSections } from "@/features/event-types/components/editor-sections";
 import {
   EditorFooter,
@@ -45,31 +44,30 @@ export default async function NewEventTypePage() {
   const sections = editorSections({ team: false, isNew: true }, (key) => t(`sections.${key}`));
   return (
     <EditorProvider>
-      <ShellView>
-        <PageHeader
-          className="-mb-4"
-          icon="event-types"
-          title={t("list.title")}
-          titleHref="/event-types"
-          crumbs={[{ label: t("editor.newTitle") }]}
-        />
-        {/* A new event type shows every section in one scroll; the list jumps to them. */}
-        <SectionLayout nav={<SectionNav sections={sections} current={null} basePath="/event-types/new" counts={{}} />}>
-          <EventTypeFormView
-            meetingServerName={getEnv().meetingServer?.name ?? null}
-            initial={getEnv().meetingServer ? { ...DEFAULT_EVENT_TYPE, locations: [{ kind: "meeting_server", value: null }] } : DEFAULT_EVENT_TYPE}
-            schedules={schedules}
-            profileUrl={`${getEnv().APP_URL}/${user.username ?? "username"}`}
-            isNew
-            {...calendars}
-            calendarSettings={{ conflictCalendarIds: [], destinationCalendarId: null }}
-            action={createEventTypeAction}
-            paymentsAvailable={payments}
-            section={null}
+      <PageFrame
+        kind="form"
+        tabs={<SectionNav sections={sections} current={null} basePath="/event-types/new" counts={{}} />}
+        footer={<EditorFooter cancelHref="/event-types" />}
+        header={
+          <PageHeader
+            crumbs={[{ label: t("editor.newTitle") }]}
           />
-        </SectionLayout>
-        <EditorFooter cancelHref="/event-types" />
-      </ShellView>
+        }
+      >
+        {/* A new event type shows every section in one scroll; the list jumps to them. */}
+        <EventTypeFormView
+          meetingServerName={getEnv().meetingServer?.name ?? null}
+          initial={getEnv().meetingServer ? { ...DEFAULT_EVENT_TYPE, locations: [{ kind: "meeting_server", value: null }] } : DEFAULT_EVENT_TYPE}
+          schedules={schedules}
+          profileUrl={`${getEnv().APP_URL}/${user.username ?? "username"}`}
+          isNew
+          {...calendars}
+          calendarSettings={{ conflictCalendarIds: [], destinationCalendarId: null }}
+          action={createEventTypeAction}
+          paymentsAvailable={payments}
+          section={null}
+        />
+      </PageFrame>
     </EditorProvider>
   );
 }

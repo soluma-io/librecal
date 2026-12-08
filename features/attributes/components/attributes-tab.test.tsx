@@ -47,6 +47,7 @@ let locale: "en" | "de" = "en";
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => "/teams/t1/attributes/a1",
   notFound: () => {
     throw new Error("NEXT_NOT_FOUND");
   },
@@ -208,13 +209,11 @@ describe("an attribute's own page", () => {
     return html(<ShellProvider>{await TeamAttributePage({ params: Promise.resolve({ id: "t1", attributeId }) } as never)}</ShellProvider>);
   };
 
-  it("has the path to the team's Attributes tab and the attribute's name as its title", async () => {
+  it("reads Teams / the team (back to its Attributes tab) / the attribute", async () => {
     const out = await page("a1");
-    expect(out).toContain('href="/teams/t1?tab=attributes"');
-    expect(out).toContain(">Support<");
-    expect(out).toMatch(/<h1[^>]*>Region<\/h1>|title="Region"/);
-    const admin = await page("a1", { admin: true, manager: false, inTeam: false });
-    expect(admin).toContain('href="/teams"');
+    expect(out).toMatch(/<h1[^>]*><a [^>]*href="\/teams"[^>]*>Teams<\/a><\/h1>/);
+    expect(out).toMatch(/href="\/teams\/t1\?tab=attributes"[^>]*>Support<\/a>/);
+    expect(out).toMatch(/data-shell="crumb"[^>]*>.*Region<\/span>/);
   });
 
   it("shows the fields with the attribute's values, the Danger zone with Delete, and Cancel and Save pinned at the foot", async () => {

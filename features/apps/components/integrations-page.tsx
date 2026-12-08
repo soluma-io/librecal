@@ -21,7 +21,7 @@ export function IntegrationsPage({ webhooks, apps, calendars }: { webhooks: Reac
   ];
   const tab = useConfigTab(tabs);
   return (
-    <SettingsFrame tabs={<ConfigTabs label={t("title")} tabs={tabs} current={tab} />}>
+    <SettingsFrame kind="list" tabs={<ConfigTabs label={t("title")} tabs={tabs} current={tab} />}>
       {tab === "apps" ? apps : tab === "calendars" ? calendars : webhooks}
     </SettingsFrame>
   );

@@ -5,9 +5,6 @@
     "newEventType": "Neue Team-Terminart"
   },
   "page": {
-    "crumbs": {
-      "teams": "Teams"
-    },
     "tabs": {
       "eventTypes": "Terminarten",
       "members": "Mitglieder",

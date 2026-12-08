@@ -34,7 +34,7 @@ test("a German admin sees Administration > Teams, a team's page and its tabs in 
   const teamPath = new URL(page.url()).pathname;
 
   // The team page: path, tabs and the line for an admin who is not in the team.
-  await expect(bar).toContainText(de("teams", "page.crumbs.teams"));
+  await expect(bar).toContainText(de("shell", "nav.teams"));
   await expect(page.getByText(de("teams", "types.empty"))).toBeVisible();
   await expect(page.getByText(de("teams", "page.notInTeam"))).toBeVisible();
   const tabs = page.getByRole("navigation", { name: teamName });

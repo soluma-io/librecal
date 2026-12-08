@@ -1,0 +1,98 @@
+import type { Persona, World } from "./world";
+
+/**
+ * Every page of the app, for each role it differs for, on the organization world.ts seeds. The
+ * contact sheets (screens.spec.ts, COMPARE_SET=all) take each one; the layout check
+ * (layout-rules.spec.ts) holds every signed-in page to the shell's rules.
+ *
+ * `kind` is the page's width (docs/04-development/ui-shell.md): `list` pages (tables, lists, the
+ * calendar views) span the main view; `form` pages (configuration and editors) are one column of at
+ * most 760 px. Both start at the same left edge. Signed-out pages have no kind: they are not in the
+ * app shell.
+ */
+export type PageKind = "list" | "form";
+export type AppRoute = {
+  name: string;
+  as: Persona;
+  path: (w: World) => string;
+  kind?: PageKind;
+  /** The sidebar row this page lights up (its name), when it is not the page's own title. */
+  place?: string;
+  /** Screenshot with the sidebar drawer open below 1024 px. */
+  menu?: boolean;
+};
+
+export const APP_ROUTES: AppRoute[] = [
+  // Signed out: what a booker sees, and the way in.
+  { name: "booker-landing", as: "booker", path: () => "/" },
+  { name: "booker-login", as: "booker", path: () => "/login" },
+  { name: "booker-signup", as: "booker", path: () => "/signup" },
+  { name: "booker-forgot-password", as: "booker", path: () => "/forgot-password" },
+  { name: "booker-profile", as: "booker", path: (w) => `/${w.usernames.manager}` },
+  { name: "booker-event", as: "booker", path: (w) => `/${w.usernames.manager}/intro` },
+  { name: "booker-team", as: "booker", path: (w) => `/team/${w.teamSlug}` },
+  { name: "booker-team-event", as: "booker", path: (w) => `/team/${w.teamSlug}/onboarding` },
+  // Member.
+  { name: "member-home", as: "member", path: () => "/home", kind: "list" },
+  { name: "member-menu", as: "member", path: () => "/home", kind: "list", menu: true },
+  { name: "member-join", as: "member", path: (w) => w.joinPath },
+  { name: "member-bookings", as: "member", path: () => "/bookings", kind: "list" },
+  { name: "member-event-types", as: "member", path: () => "/event-types", kind: "list" },
+  { name: "member-event-type-new", as: "member", path: () => "/event-types/new", kind: "form", place: "Event types" },
+  { name: "member-routing-forms", as: "member", path: () => "/routing-forms", kind: "list" },
+  { name: "member-routing-form-new", as: "member", path: () => "/routing-forms/new", kind: "form", place: "Routing forms" },
+  { name: "member-availability", as: "member", path: () => "/availability", kind: "list" },
+  { name: "member-schedule", as: "member", path: (w) => `/availability/${w.memberSchedule}`, kind: "form", place: "Availability" },
+  { name: "member-troubleshooter", as: "member", path: () => "/availability/troubleshoot", kind: "list", place: "Availability" },
+  { name: "member-calendars", as: "member", path: () => "/calendars", kind: "list" },
+  { name: "member-settings", as: "member", path: () => "/settings", kind: "form" },
+  { name: "member-settings-menu", as: "member", path: () => "/settings", kind: "form", menu: true },
+  { name: "member-settings-preferences", as: "member", path: () => "/settings/preferences", kind: "form" },
+  { name: "member-settings-security", as: "member", path: () => "/settings/security", kind: "form" },
+  { name: "member-settings-integrations", as: "member", path: () => "/settings/integrations", kind: "list" },
+  { name: "member-settings-help", as: "member", path: () => "/settings/help", kind: "form" },
+  // Manager: a member who runs a team.
+  { name: "manager-home", as: "manager", path: () => "/home", kind: "list" },
+  { name: "manager-menu", as: "manager", path: () => "/home", kind: "list", menu: true },
+  { name: "manager-bookings", as: "manager", path: () => "/bookings", kind: "list" },
+  { name: "manager-event-types", as: "manager", path: () => "/event-types", kind: "list" },
+  { name: "manager-event-type", as: "manager", path: (w) => `/event-types/${w.intro}`, kind: "form", place: "Event types" },
+  { name: "manager-routing-forms", as: "manager", path: () => "/routing-forms", kind: "list" },
+  { name: "manager-routing-form", as: "manager", path: (w) => `/routing-forms/${w.personalForm}`, kind: "form", place: "Routing forms" },
+  { name: "manager-routing-form-responses", as: "manager", path: (w) => `/routing-forms/${w.personalForm}?tab=responses`, kind: "list", place: "Routing forms" },
+  { name: "manager-teams", as: "manager", path: () => "/teams", kind: "list" },
+  { name: "manager-team", as: "manager", path: (w) => `/teams/${w.team}`, kind: "list", place: "Teams" },
+  { name: "manager-team-members", as: "manager", path: (w) => `/teams/${w.team}?tab=members`, kind: "list", place: "Teams" },
+  { name: "manager-team-schedules", as: "manager", path: (w) => `/teams/${w.team}?tab=schedules`, kind: "list", place: "Teams" },
+  { name: "manager-team-forms", as: "manager", path: (w) => `/teams/${w.team}?tab=routing-forms`, kind: "list", place: "Teams" },
+  { name: "manager-team-attributes", as: "manager", path: (w) => `/teams/${w.team}?tab=attributes`, kind: "list", place: "Teams" },
+  { name: "manager-team-settings", as: "manager", path: (w) => `/teams/${w.team}?tab=settings`, kind: "form", place: "Teams" },
+  { name: "manager-team-event-type", as: "manager", path: (w) => `/teams/${w.team}/event-types/${w.teamType}`, kind: "form", place: "Teams" },
+  { name: "manager-team-event-type-new", as: "manager", path: (w) => `/teams/${w.team}/event-types/new?type=round_robin`, kind: "form", place: "Teams" },
+  { name: "manager-team-schedule", as: "manager", path: (w) => `/teams/${w.team}/schedules/${w.teamSchedule}`, kind: "form", place: "Teams" },
+  { name: "manager-team-form", as: "manager", path: (w) => `/teams/${w.team}/routing-forms/${w.form}`, kind: "form", place: "Teams" },
+  { name: "manager-team-form-new", as: "manager", path: (w) => `/teams/${w.team}/routing-forms/new`, kind: "form", place: "Teams" },
+  { name: "manager-team-attribute", as: "manager", path: (w) => `/teams/${w.team}/attributes/${w.attribute}`, kind: "form", place: "Teams" },
+  // Admin: the whole organization and its Settings.
+  { name: "admin-home", as: "admin", path: () => "/home", kind: "list" },
+  { name: "admin-menu", as: "admin", path: () => "/home", kind: "list", menu: true },
+  { name: "admin-teams", as: "admin", path: () => "/teams", kind: "list" },
+  { name: "admin-team", as: "admin", path: (w) => `/teams/${w.team}`, kind: "list", place: "Teams" },
+  { name: "admin-calendars", as: "admin", path: () => "/calendars", kind: "list" },
+  { name: "admin-settings", as: "admin", path: () => "/settings", kind: "form" },
+  { name: "admin-settings-menu", as: "admin", path: () => "/settings/users", kind: "list", menu: true },
+  { name: "admin-general", as: "admin", path: () => "/settings/general", kind: "form" },
+  { name: "admin-users", as: "admin", path: () => "/settings/users", kind: "list" },
+  { name: "admin-user", as: "admin", path: (w) => `/settings/users/${w.ids.manager}`, kind: "form", place: "Users" },
+  { name: "admin-access", as: "admin", path: () => "/settings/access", kind: "form" },
+  { name: "admin-branding", as: "admin", path: () => "/settings/branding", kind: "form" },
+  { name: "admin-payments", as: "admin", path: () => "/settings/payments", kind: "form" },
+  { name: "admin-audit-log", as: "admin", path: () => "/settings/audit-log", kind: "list" },
+  { name: "admin-integrations", as: "admin", path: () => "/settings/integrations", kind: "list" },
+  { name: "admin-integrations-apps", as: "admin", path: () => "/settings/integrations?tab=apps", kind: "list", place: "Integrations" },
+  { name: "admin-integrations-calendars", as: "admin", path: () => "/settings/integrations?tab=calendars", kind: "list", place: "Integrations" },
+  { name: "admin-webhook", as: "admin", path: (w) => `/settings/integrations/webhooks/${w.webhook}`, kind: "form", place: "Integrations" },
+  { name: "admin-webhook-new", as: "admin", path: () => "/settings/integrations/webhooks/new", kind: "form", place: "Integrations" },
+  { name: "admin-app", as: "admin", path: (w) => `/settings/integrations/apps/${w.app}`, kind: "form", place: "Integrations" },
+  { name: "admin-app-new", as: "admin", path: () => "/settings/integrations/apps/new", kind: "form", place: "Integrations" },
+];

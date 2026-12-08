@@ -1,11 +1,15 @@
 "use client";
 
+import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import { DrawerLink } from "@/components/shell/drawer-link";
 import { NAV_ICONS } from "@/components/shell/nav-icons";
 import { useShell } from "@/components/shell/shell-provider";
 import { cn } from "@/lib/cn";
-import { isCurrent, type NavNode } from "../nav";
+import { sectionAt } from "@/features/settings/sections";
+import { inSettings, isCurrent, type NavNode } from "../nav";
 
 /**
  * One sidebar row (layout standard A2): 28 px (44 on a touch screen), 13 px in from both edges, a 14 px
@@ -40,6 +44,72 @@ function Row({ node, current }: { node: NavNode; current: boolean }) {
         </span>
       )}
     </Link>
+  );
+}
+
+/** A Settings group: its name over its sections (the name is spoken only in the 64 px rail). */
+export type SettingsNavGroup = { id: string; label: string; nodes: NavNode[] };
+
+/**
+ * The sidebar's body. In the app: A1, the places (A2) and Settings pinned at the foot (A3). Inside
+ * Settings the sidebar becomes the Settings nav: a "Back to <app>" row takes A1's place, the sections
+ * follow in their groups, and nothing is pinned at the foot. Never a second nav column beside the page.
+ */
+export function PanelBody({ head, nodes, settingsNode, settingsNav, mainLabel, backLabel }: {
+  head: ReactNode;
+  nodes: NavNode[];
+  settingsNode: NavNode;
+  settingsNav: { label: string; groups: SettingsNavGroup[] };
+  mainLabel: string;
+  backLabel: string;
+}) {
+  const pathname = usePathname();
+  if (inSettings(pathname)) {
+    const current = sectionAt(pathname);
+    return (
+      <>
+        <div data-shell="panel-head" className="flex h-[var(--shell-bar)] shrink-0 items-center border-b border-sidebar-border px-2">
+          <DrawerLink
+            href="/home"
+            data-shell="back-to-app"
+            title={backLabel}
+            className="flex h-7 min-w-0 flex-1 items-center gap-2.5 rounded-md px-[5px] text-[14px] font-medium hover:bg-white/60 pointer-coarse:h-11 pointer-coarse:text-[15px] dark:hover:bg-white/5 group-data-[rail]/panel:wide:max-full:justify-center"
+          >
+            <ChevronLeft className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+            <span className="truncate group-data-[rail]/panel:wide:max-full:sr-only">{backLabel}</span>
+          </DrawerLink>
+        </div>
+        <nav data-shell="nav" data-nav="settings" aria-label={settingsNav.label} className="min-h-0 flex-1 overflow-y-auto py-2">
+          {settingsNav.groups.map((group) => (
+            <div key={group.id} role="group" aria-labelledby={`settings-group-${group.id}`} className="flex flex-col gap-px pb-3">
+              <h2
+                id={`settings-group-${group.id}`}
+                className={cn(
+                  "px-[21px] pt-1 pb-1 text-xs font-medium text-muted-foreground group-data-[rail]/panel:wide:max-full:sr-only",
+                  settingsNav.groups.length < 2 && "sr-only",
+                )}
+              >
+                {group.label}
+              </h2>
+              {group.nodes.map((node) => (
+                <Row key={node.href} node={node} current={sectionAt(node.href) === current} />
+              ))}
+            </div>
+          ))}
+        </nav>
+      </>
+    );
+  }
+  return (
+    <>
+      {head}
+      <nav data-shell="nav" data-nav="app" aria-label={mainLabel} className="min-h-0 flex-1 overflow-y-auto py-2">
+        <AppNav nodes={nodes} />
+      </nav>
+      <div data-shell="panel-foot" className="shrink-0 border-t border-sidebar-border py-2">
+        <SettingsRow node={settingsNode} />
+      </div>
+    </>
   );
 }
 

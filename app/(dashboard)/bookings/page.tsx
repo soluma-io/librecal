@@ -5,7 +5,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { TopBarMenu } from "@/components/overflow-menu";
-import { ShellView } from "@/components/shell/shell-view";
+import { PageFrame } from "@/components/shell/page-frame";
 import { ViewRow, ViewTabs } from "@/components/shell/view-row";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -121,7 +121,8 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   const filtered = Boolean(eventTypeId || teamFilter || from || to);
 
   return (
-    <ShellView
+    <PageFrame
+      kind="list"
       sheet={
         open && (
           <BookingSheet
@@ -141,92 +142,91 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
           />
         )
       }
+      // The view row and, under it, the chips line: both stay sticky while the list scrolls.
+      tabs={
+        <>
+          <ViewRow end={<BookingFilterButton {...filterProps} />}>
+            <ViewTabs
+              label={nav("bookings")}
+              tabs={BOOKING_TABS.map((id) => {
+                const Icon = TAB_ICONS[id];
+                return {
+                  label: tabs(id),
+                  // Switching the view keeps the filters; the open booking and a notice belong to the old view.
+                  href: href({ tab: id === "upcoming" ? null : id }),
+                  count: id === "upcoming" || id === "unconfirmed" ? counts[id] : undefined,
+                  current: id === tab,
+                  icon: <Icon strokeWidth={1.75} />,
+                };
+              })}
+            />
+          </ViewRow>
+          <BookingFilterChips {...filterProps} />
+        </>
+      }
+      header={
+        <PageHeader
+          actions={
+            <TopBarMenu>
+              <DropdownMenuItem asChild>
+                <Link href="/availability/troubleshoot">{t("troubleshooter")}</Link>
+              </DropdownMenuItem>
+            </TopBarMenu>
+          }
+        />
+      }
     >
-      <PageHeader
-        className="-mb-4"
-        icon="bookings"
-        title={nav("bookings")}
-        actions={
-          <TopBarMenu>
-            <DropdownMenuItem asChild>
-              <Link href="/availability/troubleshoot">{t("troubleshooter")}</Link>
-            </DropdownMenuItem>
-          </TopBarMenu>
-        }
-      />
-      {/* One block, so the chips line sits right under the row and both stay sticky while the list scrolls. */}
-      <div className="flex flex-col">
-        <ViewRow end={<BookingFilterButton {...filterProps} />}>
-          <ViewTabs
-            label={nav("bookings")}
-            tabs={BOOKING_TABS.map((id) => {
-              const Icon = TAB_ICONS[id];
-              return {
-                label: tabs(id),
-                // Switching the view keeps the filters; the open booking and a notice belong to the old view.
-                href: href({ tab: id === "upcoming" ? null : id }),
-                count: id === "upcoming" || id === "unconfirmed" ? counts[id] : undefined,
-                current: id === tab,
-                icon: <Icon strokeWidth={1.75} />,
-              };
+      {isNotice(params.notice) && (
+        <Alert variant="success">
+          <AlertDescription>{t(`notices.${params.notice}`)}</AlertDescription>
+        </Alert>
+      )}
+      {bookings.length === 0 ? (
+        <p className="py-8 text-center text-muted-foreground">
+          {t(`${filtered ? "emptyFiltered" : "empty"}.${tab}`)}
+          {!filtered && tab === "upcoming" && (
+            <>
+              {" "}
+              {t.rich("emptyShare", {
+                link: (chunks) => (
+                  <Link href="/event-types" className="text-foreground underline underline-offset-4">
+                    {chunks}
+                  </Link>
+                ),
+              })}
+            </>
+          )}
+        </p>
+      ) : (
+        <div>
+          <p data-testid="times-in" className="text-xs text-muted-foreground">
+            {t("timesIn", { zone: timeZoneLabel(tz, now, locale) })}
+          </p>
+          <div className="flex flex-col gap-4">
+            {groups.map((group) => {
+              const label = dayLabel(t, group, prefs, now);
+              return (
+                <section key={label} aria-label={label}>
+                  <h2 className="flex h-8 items-center text-xs font-medium text-muted-foreground">{label}</h2>
+                  <ul>
+                    {group.rows.map((b) => (
+                      <BookingListRow
+                        key={b.id}
+                        b={b}
+                        prefs={prefs}
+                        now={now}
+                        selected={open?.uid === b.uid}
+                        href={href({ booking: b.uid })}
+                        hosts={hostsOfRow(b)?.map((h) => h.name)}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              );
             })}
-          />
-        </ViewRow>
-        <BookingFilterChips {...filterProps} />
-        <div className="mt-4 flex flex-col gap-4">
-          {isNotice(params.notice) && (
-            <Alert variant="success">
-              <AlertDescription>{t(`notices.${params.notice}`)}</AlertDescription>
-            </Alert>
-          )}
-          {bookings.length === 0 ? (
-            <p className="py-8 text-center text-muted-foreground">
-              {t(`${filtered ? "emptyFiltered" : "empty"}.${tab}`)}
-              {!filtered && tab === "upcoming" && (
-                <>
-                  {" "}
-                  {t.rich("emptyShare", {
-                    link: (chunks) => (
-                      <Link href="/event-types" className="text-foreground underline underline-offset-4">
-                        {chunks}
-                      </Link>
-                    ),
-                  })}
-                </>
-              )}
-            </p>
-          ) : (
-            <div>
-              <p data-testid="times-in" className="text-xs text-muted-foreground">
-                {t("timesIn", { zone: timeZoneLabel(tz, now, locale) })}
-              </p>
-              <div className="flex flex-col gap-4">
-                {groups.map((group) => {
-                  const label = dayLabel(t, group, prefs, now);
-                  return (
-                    <section key={label} aria-label={label}>
-                      <h2 className="flex h-8 items-center text-xs font-medium text-muted-foreground">{label}</h2>
-                      <ul>
-                        {group.rows.map((b) => (
-                          <BookingListRow
-                            key={b.id}
-                            b={b}
-                            prefs={prefs}
-                            now={now}
-                            selected={open?.uid === b.uid}
-                            href={href({ booking: b.uid })}
-                            hosts={hostsOfRow(b)?.map((h) => h.name)}
-                          />
-                        ))}
-                      </ul>
-                    </section>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          </div>
         </div>
-      </div>
-    </ShellView>
+      )}
+    </PageFrame>
   );
 }

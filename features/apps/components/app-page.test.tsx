@@ -59,12 +59,11 @@ const at = (out: string, text: string) => {
 };
 
 describe("AppPage", () => {
-  it("names the place: Settings / Integrations / the app", () => {
+  it("names the place: Integrations (back to its Apps tab) / the app", () => {
     const out = html(<AppPage {...data} />);
-    expect(out).toMatch(
-      /<nav aria-label="[^"]*"[^>]*>[\s\S]*Settings[\s\S]*href="\/settings\/integrations\?tab=apps"[^>]*>Integrations</,
-    );
-    expect(out).toMatch(/<h1[^>]*>Mail Relay<\/h1>/);
+    expect(out).toContain('data-icon="integrations"');
+    expect(out).toMatch(/<h1[^>]*><a [^>]*href="\/settings\/integrations\?tab=apps"[^>]*>Integrations<\/a><\/h1>/);
+    expect(out).toMatch(/data-shell="crumb"[^>]*>.*Mail Relay<\/span>/);
   });
 
   it("stacks name, scopes, per-person last use, recent writes, then Rotate secret and, last in red, Revoke", () => {
@@ -127,7 +126,7 @@ describe("AppPage", () => {
     const out = html(<AppPage {...data} />, "de");
     expect(out).toContain("Geheimnis erneuern");
     expect(out).toContain("Widerrufen");
-    expect(out).toContain("Einstellungen");
+    expect(out).toContain(">Integrationen</a></h1>");
     expect(out).toContain("Eine Änderung gilt sofort, ab der nächsten Anfrage der App.");
   });
 
