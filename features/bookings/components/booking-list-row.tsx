@@ -62,11 +62,11 @@ export function BookingListRow({
         aria-current={selected ? "true" : undefined}
         className={cn(
           "grid min-h-12 w-full items-center gap-x-3 gap-y-0.5 border-b border-border p-2 text-left hover:bg-accent/60",
-          "grid-cols-[minmax(0,1fr)_auto] medium:grid-cols-[120px_minmax(0,1fr)_180px_200px]",
+          "grid-cols-[auto_minmax(0,1fr)] medium:grid-cols-[120px_minmax(0,1fr)_180px_200px]",
           selected && "bg-accent",
         )}
       >
-        <span className="tabular-nums">
+        <span className="whitespace-nowrap tabular-nums">
           {t("timeRange", { start: formatTime(b.startAt.getTime(), prefs), end: formatTime(b.endAt.getTime(), prefs) })}
         </span>
         <span className="order-3 col-span-2 flex min-w-0 flex-col gap-0.5 medium:order-none medium:col-span-1">
@@ -77,7 +77,7 @@ export function BookingListRow({
           )}
         </span>
         <span className="hidden truncate text-muted-foreground medium:block">{locationText(b.locationKind, b.locationValue)}</span>
-        <span className="flex flex-wrap justify-self-start gap-1">
+        <span className="flex flex-wrap justify-end justify-self-end gap-1 medium:justify-start medium:justify-self-start">
           <Chips b={b} now={now} />
         </span>
       </Link>

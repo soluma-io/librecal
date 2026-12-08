@@ -133,7 +133,7 @@ function ReviewSection({ items, prefs }: { items: PaymentToReview[]; prefs: Form
               </span>
               {money && <span>{money.known ? t("charged", { charged: money.charged, price: money.price }) : t("chargedUnknown", { price: money.price })}</span>}
               {p.stripeId && <span className="font-mono text-xs text-muted-foreground">{p.stripeId}</span>}
-              <div className="flex flex-wrap items-start gap-2">
+              <div className="flex flex-wrap items-start gap-2 max-medium:flex-col max-medium:items-stretch">
                 {b && (
                   <Button asChild variant="outline" className={ACTION_BUTTON}>
                     <Link href={`/bookings?booking=${encodeURIComponent(b.uid)}`}>{t("openBooking")}</Link>
