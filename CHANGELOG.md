@@ -6,7 +6,7 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
-## [Unreleased]
+## [0.14.0] - 2026-12-08
 
 **Paid event types**: bookers pay a fixed price on Stripe Checkout before their booking is
 confirmed, and get money back automatically when a booking is cancelled.
@@ -36,7 +36,7 @@ confirmed, and get money back automatically when a booking is cancelled.
   `payment` object (`amount`, `currency`, `status`, `refundedAmount`, amounts in minor units).
 
 ### For hosts: upgrading
-Migration 0031 (the `payment` and `payment_settings` tables, and `price_amount`, `price_currency`
+Pull `ghcr.io/soluma-io/meetpad:0.14.0` (or `0.14`) and restart. Migration 0031 (the `payment` and `payment_settings` tables, and `price_amount`, `price_currency`
 and `refund_policy` on event types) runs automatically on start; existing event types stay free.
 Payments stay off until you configure them. New, optional environment variables:
 
