@@ -91,17 +91,18 @@ export const AUTHENTIK = {
 };
 
 /**
- * authentik's default authentication flow: the username, then the password (on the same step or
- * the next), each submitted with the flow's own button; waits until authentik hands back.
+ * authentik's default authentication flow: the username ("Log in"), then the password on the next
+ * step ("Continue"). The first step also carries a password field for password managers; what's
+ * typed there isn't sent, so the password goes into the second step's field.
  */
 export async function signInAtAuthentik(page: Page, username: string): Promise<void> {
   await expect(page).toHaveURL(new RegExp(`^${lab.idpUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/`));
-  const submit = page.getByRole("button", { name: /^(Log in|Continue)$/ });
   await page.locator('input[name="uidField"]').fill(username);
-  const password = page.locator('input[name="password"]');
-  if (!(await password.isVisible())) await submit.click();
-  await password.fill(lab.password);
-  await submit.click();
+  await page.getByRole("button", { name: "Log in" }).click();
+  const next = page.getByRole("button", { name: "Continue" });
+  await next.waitFor();
+  await page.getByPlaceholder("Please enter your password").fill(lab.password);
+  await next.click();
   await expect(page).not.toHaveURL(/\/if\/flow\/default-authentication-flow\//, { timeout: 30_000 });
 }
 
