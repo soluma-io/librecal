@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { account, user } from "@/db/schema";
+import { account, ssoProvider, user } from "@/db/schema";
 import { addSsoProvider } from "@/features/sso/server/service";
 import { providerInputSchema } from "@/features/sso/schemas";
 import { serviceProviderValues } from "@/lib/auth/saml";
@@ -153,6 +153,15 @@ describe("SAML sign-in (AUTH-007, ADR-0020)", () => {
     const { res } = await signIn(auth, { nameId: "mallory", email: "mallory@elsewhere.test" }, { email: "grace@example.com" });
     expect(outcome(res)).toMatchObject({ path: "/login", error: "SSO_DOMAIN_MISMATCH" });
     expect(await db.select().from(user).where(eq(user.email, "mallory@elsewhere.test"))).toEqual([]);
+  });
+
+  it("checks the domain on every sign-in: a domain taken from the provider takes its sign-ins away", async () => {
+    const { auth } = testAuth(db);
+    expect(outcome((await signIn(auth, grace)).res).path).toBe("/dashboard");
+    await db.update(ssoProvider).set({ domain: "other.test" }).where(eq(ssoProvider.providerId, providerId));
+    const { res } = await signIn(auth, grace, { email: "someone@other.test" });
+    expect(outcome(res)).toMatchObject({ path: "/login", error: "SSO_DOMAIN_MISMATCH" });
+    expect(setsSession(res)).toBe(false);
   });
 
   it("refuses a disabled account", async () => {
