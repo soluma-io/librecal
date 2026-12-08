@@ -42,6 +42,13 @@ export const apiBookingResponse = z.object({
       currency: z.string().describe("ISO 4217 code"),
       status: z.enum(PAYMENT_STATUSES),
       refundedAmount: z.number().int().describe("Refunded or being refunded, in minor units"),
+      expectedAmount: z
+        .number()
+        .int()
+        .nullable()
+        .describe("The price, when Stripe charged another amount or currency (`amount` and `currency` then hold what was charged); null otherwise"),
+      expectedCurrency: z.string().nullable().describe("The price's currency, set with `expectedAmount`"),
+      reviewedAt: z.iso.datetime().nullable().describe("When the host or an administrator marked that charge as checked; null until then"),
     })
     .nullable()
     .describe("Paid event types: the booking's payment; null when nothing was charged"),

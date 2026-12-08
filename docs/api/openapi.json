@@ -3429,13 +3429,49 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991,
                                     "description": "Refunded or being refunded, in minor units"
+                                  },
+                                  "expectedAmount": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "The price, when Stripe charged another amount or currency (`amount` and `currency` then hold what was charged); null otherwise"
+                                  },
+                                  "expectedCurrency": {
+                                    "description": "The price's currency, set with `expectedAmount`",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "reviewedAt": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "When the host or an administrator marked that charge as checked; null until then"
                                   }
                                 },
                                 "required": [
                                   "amount",
                                   "currency",
                                   "status",
-                                  "refundedAmount"
+                                  "refundedAmount",
+                                  "expectedAmount",
+                                  "expectedCurrency",
+                                  "reviewedAt"
                                 ],
                                 "additionalProperties": false
                               },
@@ -4278,13 +4314,49 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991,
                                   "description": "Refunded or being refunded, in minor units"
+                                },
+                                "expectedAmount": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The price, when Stripe charged another amount or currency (`amount` and `currency` then hold what was charged); null otherwise"
+                                },
+                                "expectedCurrency": {
+                                  "description": "The price's currency, set with `expectedAmount`",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "reviewedAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "When the host or an administrator marked that charge as checked; null until then"
                                 }
                               },
                               "required": [
                                 "amount",
                                 "currency",
                                 "status",
-                                "refundedAmount"
+                                "refundedAmount",
+                                "expectedAmount",
+                                "expectedCurrency",
+                                "reviewedAt"
                               ],
                               "additionalProperties": false
                             },
@@ -5147,13 +5219,49 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991,
                                   "description": "Refunded or being refunded, in minor units"
+                                },
+                                "expectedAmount": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The price, when Stripe charged another amount or currency (`amount` and `currency` then hold what was charged); null otherwise"
+                                },
+                                "expectedCurrency": {
+                                  "description": "The price's currency, set with `expectedAmount`",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "reviewedAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "When the host or an administrator marked that charge as checked; null until then"
                                 }
                               },
                               "required": [
                                 "amount",
                                 "currency",
                                 "status",
-                                "refundedAmount"
+                                "refundedAmount",
+                                "expectedAmount",
+                                "expectedCurrency",
+                                "reviewedAt"
                               ],
                               "additionalProperties": false
                             },
@@ -5984,13 +6092,49 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991,
                                   "description": "Refunded or being refunded, in minor units"
+                                },
+                                "expectedAmount": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The price, when Stripe charged another amount or currency (`amount` and `currency` then hold what was charged); null otherwise"
+                                },
+                                "expectedCurrency": {
+                                  "description": "The price's currency, set with `expectedAmount`",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "reviewedAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "When the host or an administrator marked that charge as checked; null until then"
                                 }
                               },
                               "required": [
                                 "amount",
                                 "currency",
                                 "status",
-                                "refundedAmount"
+                                "refundedAmount",
+                                "expectedAmount",
+                                "expectedCurrency",
+                                "reviewedAt"
                               ],
                               "additionalProperties": false
                             },
@@ -6870,13 +7014,49 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991,
                                   "description": "Refunded or being refunded, in minor units"
+                                },
+                                "expectedAmount": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The price, when Stripe charged another amount or currency (`amount` and `currency` then hold what was charged); null otherwise"
+                                },
+                                "expectedCurrency": {
+                                  "description": "The price's currency, set with `expectedAmount`",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "reviewedAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "When the host or an administrator marked that charge as checked; null until then"
                                 }
                               },
                               "required": [
                                 "amount",
                                 "currency",
                                 "status",
-                                "refundedAmount"
+                                "refundedAmount",
+                                "expectedAmount",
+                                "expectedCurrency",
+                                "reviewedAt"
                               ],
                               "additionalProperties": false
                             },
@@ -7756,13 +7936,49 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991,
                                   "description": "Refunded or being refunded, in minor units"
+                                },
+                                "expectedAmount": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The price, when Stripe charged another amount or currency (`amount` and `currency` then hold what was charged); null otherwise"
+                                },
+                                "expectedCurrency": {
+                                  "description": "The price's currency, set with `expectedAmount`",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "reviewedAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "When the host or an administrator marked that charge as checked; null until then"
                                 }
                               },
                               "required": [
                                 "amount",
                                 "currency",
                                 "status",
-                                "refundedAmount"
+                                "refundedAmount",
+                                "expectedAmount",
+                                "expectedCurrency",
+                                "reviewedAt"
                               ],
                               "additionalProperties": false
                             },
@@ -8642,13 +8858,49 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991,
                                   "description": "Refunded or being refunded, in minor units"
+                                },
+                                "expectedAmount": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The price, when Stripe charged another amount or currency (`amount` and `currency` then hold what was charged); null otherwise"
+                                },
+                                "expectedCurrency": {
+                                  "description": "The price's currency, set with `expectedAmount`",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "reviewedAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "When the host or an administrator marked that charge as checked; null until then"
                                 }
                               },
                               "required": [
                                 "amount",
                                 "currency",
                                 "status",
-                                "refundedAmount"
+                                "refundedAmount",
+                                "expectedAmount",
+                                "expectedCurrency",
+                                "reviewedAt"
                               ],
                               "additionalProperties": false
                             },
@@ -9528,13 +9780,49 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991,
                                   "description": "Refunded or being refunded, in minor units"
+                                },
+                                "expectedAmount": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The price, when Stripe charged another amount or currency (`amount` and `currency` then hold what was charged); null otherwise"
+                                },
+                                "expectedCurrency": {
+                                  "description": "The price's currency, set with `expectedAmount`",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "reviewedAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "When the host or an administrator marked that charge as checked; null until then"
                                 }
                               },
                               "required": [
                                 "amount",
                                 "currency",
                                 "status",
-                                "refundedAmount"
+                                "refundedAmount",
+                                "expectedAmount",
+                                "expectedCurrency",
+                                "reviewedAt"
                               ],
                               "additionalProperties": false
                             },
@@ -10428,13 +10716,49 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991,
                                   "description": "Refunded or being refunded, in minor units"
+                                },
+                                "expectedAmount": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The price, when Stripe charged another amount or currency (`amount` and `currency` then hold what was charged); null otherwise"
+                                },
+                                "expectedCurrency": {
+                                  "description": "The price's currency, set with `expectedAmount`",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "reviewedAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "When the host or an administrator marked that charge as checked; null until then"
                                 }
                               },
                               "required": [
                                 "amount",
                                 "currency",
                                 "status",
-                                "refundedAmount"
+                                "refundedAmount",
+                                "expectedAmount",
+                                "expectedCurrency",
+                                "reviewedAt"
                               ],
                               "additionalProperties": false
                             },
@@ -11319,13 +11643,49 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991,
                                   "description": "Refunded or being refunded, in minor units"
+                                },
+                                "expectedAmount": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The price, when Stripe charged another amount or currency (`amount` and `currency` then hold what was charged); null otherwise"
+                                },
+                                "expectedCurrency": {
+                                  "description": "The price's currency, set with `expectedAmount`",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "reviewedAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "When the host or an administrator marked that charge as checked; null until then"
                                 }
                               },
                               "required": [
                                 "amount",
                                 "currency",
                                 "status",
-                                "refundedAmount"
+                                "refundedAmount",
+                                "expectedAmount",
+                                "expectedCurrency",
+                                "reviewedAt"
                               ],
                               "additionalProperties": false
                             },
@@ -12256,13 +12616,49 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991,
                                     "description": "Refunded or being refunded, in minor units"
+                                  },
+                                  "expectedAmount": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "The price, when Stripe charged another amount or currency (`amount` and `currency` then hold what was charged); null otherwise"
+                                  },
+                                  "expectedCurrency": {
+                                    "description": "The price's currency, set with `expectedAmount`",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "reviewedAt": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "When the host or an administrator marked that charge as checked; null until then"
                                   }
                                 },
                                 "required": [
                                   "amount",
                                   "currency",
                                   "status",
-                                  "refundedAmount"
+                                  "refundedAmount",
+                                  "expectedAmount",
+                                  "expectedCurrency",
+                                  "reviewedAt"
                                 ],
                                 "additionalProperties": false
                               },
@@ -13118,13 +13514,49 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991,
                                   "description": "Refunded or being refunded, in minor units"
+                                },
+                                "expectedAmount": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The price, when Stripe charged another amount or currency (`amount` and `currency` then hold what was charged); null otherwise"
+                                },
+                                "expectedCurrency": {
+                                  "description": "The price's currency, set with `expectedAmount`",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "reviewedAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "When the host or an administrator marked that charge as checked; null until then"
                                 }
                               },
                               "required": [
                                 "amount",
                                 "currency",
                                 "status",
-                                "refundedAmount"
+                                "refundedAmount",
+                                "expectedAmount",
+                                "expectedCurrency",
+                                "reviewedAt"
                               ],
                               "additionalProperties": false
                             },
@@ -14011,13 +14443,49 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991,
                                   "description": "Refunded or being refunded, in minor units"
+                                },
+                                "expectedAmount": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The price, when Stripe charged another amount or currency (`amount` and `currency` then hold what was charged); null otherwise"
+                                },
+                                "expectedCurrency": {
+                                  "description": "The price's currency, set with `expectedAmount`",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "reviewedAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "When the host or an administrator marked that charge as checked; null until then"
                                 }
                               },
                               "required": [
                                 "amount",
                                 "currency",
                                 "status",
-                                "refundedAmount"
+                                "refundedAmount",
+                                "expectedAmount",
+                                "expectedCurrency",
+                                "reviewedAt"
                               ],
                               "additionalProperties": false
                             },

@@ -67,7 +67,8 @@
       "paid": "Paid {amount}",
       "refunded": "Refunded",
       "partlyRefunded": "Partly refunded",
-      "awaitingPayment": "Awaiting payment"
+      "awaitingPayment": "Awaiting payment",
+      "checkPayment": "Check payment"
     }
   },
   "location": {
@@ -91,6 +92,8 @@
     "status": "Status",
     "payment": "Payment",
     "paymentValue": "{state, select, paid {{amount} paid} refunded {{amount} paid, {refunded} refunded} partlyRefunded {{amount} paid, {refunded} refunded} awaitingPayment {{amount}, awaiting payment} other {{amount}, not paid}}",
+    "paymentReview": "Charged {charged}, the price was {price}. Check the payment in Stripe.",
+    "paymentReviewUnknown": "Stripe reported a charge that doesn’t match the price of {price}. Check the payment in Stripe.",
     "answers": "Answers",
     "notes": "Notes",
     "yes": "Yes",

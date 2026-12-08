@@ -165,6 +165,17 @@ the job's emails and its clearing, or the job is retried after its emails, the q
 does after deciding. Maintenance counts such a notice's 30 days from the refund decision
 (`refunded_at`), not from the payment, so a booking paid long before keeps it through the retries.
 
+**A charge other than the price is kept and reviewed (0.21.0).** When the provider reports a paid
+amount or currency other than the payment row's, `confirmPaid` still confirms the booking (the
+money arrived) and, in the same transaction, sets `amount`/`currency` to what was charged and keeps
+the price in `expected_amount`/`expected_currency`, so refunds (computed from `amount`) match the
+money that moved, and writes `payment.amount_mismatch` to the audit log (system actor, both amounts,
+Stripe ids). A charge that can't be an amount (not positive, not an ISO currency, below what was
+already refunded or told) leaves `amount` at the price; the mismatch is still recorded. The host
+(row badge, a note in the booking's sheet) and administrators (Settings > Payments, "To review")
+see it until one of them marks it as checked (`reviewed_at`, audit `payment.reviewed`). The REST
+API's payment object exposes the three columns.
+
 **Scope cuts.** One price per event type for all durations. Paid event types can't have seats or
 be recurring. Bookings a host makes for someone (REST API, booking any time) are not charged. A
 paid booking's reschedule moves the payment to the new booking; nobody pays twice. A booking still

@@ -286,7 +286,7 @@ describe("POST /api/v1/bookings and /reschedule (API-009, API-011)", () => {
       { ...base, id: "pay-old", externalId: "cs_old", status: "expired", createdAt: new Date(NOW - 60_000) },
       { ...base, id: "pay-new", externalId: "cs_new", status: "partially_refunded", refundedAmount: 2500, createdAt: new Date(NOW) },
     ]);
-    const expected = { amount: 5000, currency: "EUR", status: "partially_refunded", refundedAmount: 2500 };
+    const expected = { amount: 5000, currency: "EUR", status: "partially_refunded", refundedAmount: 2500, expectedAmount: null, expectedCurrency: null, reviewedAt: null };
 
     const reader = await apiAuth(db, "ada", ["bookings:read"]);
     const one = await read(new Request(`https://cal.test/api/v1/bookings/${paid.uid}`, { headers: reader }), { params: Promise.resolve({ uid: paid.uid }) } as never);
@@ -299,7 +299,7 @@ describe("POST /api/v1/bookings and /reschedule (API-009, API-011)", () => {
     expect(page.find((b) => b.uid === free.uid)?.payment).toBeNull();
 
     const dashboard = await listHostBookings(db, "ada", { tab: "upcoming", now: NOW });
-    expect(dashboard.find((b) => b.uid === paid.uid)?.payment).toEqual(expected);
+    expect(dashboard.find((b) => b.uid === paid.uid)?.payment).toEqual({ ...expected, id: "pay-new" });
     expect(dashboard.find((b) => b.uid === free.uid)?.payment).toBeNull();
   });
 });

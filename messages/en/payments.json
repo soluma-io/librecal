@@ -1,5 +1,15 @@
 {
   "title": "Payments",
+  "review": {
+    "title": "To review",
+    "description": "Stripe charged these payments at another amount or currency than the price. Check each one in the Stripe Dashboard, then mark it as checked.",
+    "charged": "Charged {charged}, the price was {price}.",
+    "chargedUnknown": "Stripe reported a charge that doesn’t match the price of {price}.",
+    "booking": "{title}, hosted by {host}, {date}, {time}",
+    "bookingDeleted": "Booking deleted",
+    "openBooking": "Open booking",
+    "markChecked": "Mark as checked"
+  },
   "stripe": {
     "title": "Stripe",
     "description": "Bookers pay through Stripe Checkout. Use test keys (sk_test_…) to try it; switch to live keys when you are ready to take real payments.",
@@ -45,6 +55,7 @@
     "forbidden": "Only instance administrators can change these settings.",
     "fromEnv": "The Stripe keys are set in the server environment. Change them there.",
     "connected": "Stripe is connected.",
-    "disconnected": "Stripe is disconnected."
+    "disconnected": "Stripe is disconnected.",
+    "reviewFailed": "This payment can't be marked as checked."
   }
 }

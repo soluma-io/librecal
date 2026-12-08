@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { PaymentKeysSheet, PaymentsPage } from "@/features/payments/components/payments-page";
 import { webhookEndpoint } from "@/features/payments/schemas";
 import { paymentSettingsView } from "@/features/payments/server/config";
+import { paymentsToReview } from "@/features/payments/server/review";
 import { requireAdmin } from "@/lib/auth/session";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
@@ -17,16 +18,19 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 /**
  * Settings > Payments (PAY-001): the instance's Stripe account. Admins only. `?sheet=keys` opens the
  * sheet that saves the keys, unless they come from the server environment (then they are read-only).
+ * Payments Stripe charged at another amount than the price are listed to review.
  */
 export default async function PaymentsSettingsPage({ searchParams }: PageProps<"/settings/payments">) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const params = await searchParams;
   const env = getEnv();
+  const db = getDb();
   // Uncached: the admin sees exactly what is in effect.
-  const view = await paymentSettingsView(getDb(), env, cipherFromEnv(env));
+  const [view, review, locale] = await Promise.all([paymentSettingsView(db, env, cipherFromEnv(env)), paymentsToReview(db), getLocale()]);
+  const prefs = { locale, timeZone: admin.timeZone ?? "UTC", hour12: admin.timeFormat === 12 };
   return (
     <>
-      <PaymentsPage view={view} webhookUrl={webhookEndpoint(env.APP_URL)} />
+      <PaymentsPage view={view} webhookUrl={webhookEndpoint(env.APP_URL)} review={review} prefs={prefs} />
       {one(params.sheet) === "keys" && view.source !== "env" && <PaymentKeysSheet connected={view.source !== null} />}
     </>
   );

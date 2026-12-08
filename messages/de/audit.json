@@ -96,7 +96,9 @@
       "delegationUpdated": "Kalenderdelegierung geändert",
       "delegationRemoved": "Kalenderdelegierung entfernt",
       "paymentCheckoutCloseFailed": "Checkout konnte nicht geschlossen werden",
-      "paymentRefundFailed": "Erstattung konnte nicht gesendet werden"
+      "paymentRefundFailed": "Erstattung konnte nicht gesendet werden",
+      "paymentAmountMismatch": "Zahlung mit anderem Betrag als dem Preis belastet",
+      "paymentReviewed": "Zahlung als geprüft markiert"
     },
     "export": "Als CSV herunterladen"
   }

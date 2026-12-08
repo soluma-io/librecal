@@ -180,11 +180,19 @@ was paid (should the money arrive at that very moment, it goes back in full, and
 if the event type requires confirmation) and the usual emails and calendar invitations go out. The
 confirmation email says it was paid. The booker's page shows, for example, **€50.00 paid**.
 
+**Charged another amount than the price.** Stripe can charge something other than the price, for
+example when a price or a coupon was changed in Stripe. The booking is still confirmed, since the
+money arrived, and its payment shows what was actually charged, which is also what any refund is
+based on. The booking's row gets a **Check payment** badge, and the sheet says, for example,
+**Charged €45.00, the price was €50.00. Check the payment in Stripe.** Look the payment up in the
+Stripe Dashboard, sort it out with the booker if needed, then click **Mark as checked**: the badge
+goes away. Administrators see the same payments under **Settings > Payments** and can mark them too.
+
 **Refunds.** Refunds are sent automatically:
 
 | What happens | Refund |
 |---|---|
-| The booker cancels | What the event type's refund policy says: the full price, nothing, or the full price up to a number of hours before the start and a percentage after |
+| The booker cancels | What the event type's refund policy says: the full price, nothing, or the full price up to a number of hours before the start and a percentage after (of what was charged, when Stripe charged another amount) |
 | You cancel | The full price |
 | You decline a request | The full price |
 | The hold ends unpaid, then the payment arrives | The full price |

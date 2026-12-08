@@ -1,8 +1,9 @@
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { locationMessage, meetingJoinUrl } from "@/features/dashboard/overview";
-import { paymentLine } from "@/features/payments/host-view";
+import { paymentLine, paymentReview } from "@/features/payments/host-view";
 import { type FormatPrefs, formatDateLong, formatTime } from "@/lib/format";
 import type { HostBooking } from "../server/service";
 
@@ -42,8 +43,11 @@ const STATUSES = ["pending", "accepted", "awaiting_payment", "cancelled", "rejec
 const SOURCES = ["web", "embed", "api", "reschedule"] as const;
 const isOneOf = <T extends string>(list: readonly T[], value: string): value is T => (list as readonly string[]).includes(value);
 
-/** The booking sheet's body: when, who, where, the answers and the notes. */
-export function HostBookingDetails({ b, prefs, hosts }: { b: HostBooking; prefs: FormatPrefs; hosts?: string[] }) {
+/**
+ * The booking sheet's body: when, who, where, the answers and the notes. `reviewAction`: the
+ * "Mark as checked" shown under a payment charged at another amount than the price.
+ */
+export function HostBookingDetails({ b, prefs, hosts, reviewAction }: { b: HostBooking; prefs: FormatPrefs; hosts?: string[]; reviewAction?: ReactNode }) {
   const t = useTranslations("bookings.details");
   const locationText = useLocationText();
   const locale = useLocale();
@@ -62,6 +66,7 @@ export function HostBookingDetails({ b, prefs, hosts }: { b: HostBooking; prefs:
       : b.status === "cancelled"
         ? withReason(b.rescheduled ? t("ended.rescheduled") : t("ended.cancelledBy", { by: b.cancelledBy ?? "system" }), b.cancellationReason)
         : null;
+  const review = b.payment ? paymentReview(b.payment, locale) : null;
   const utm = Object.entries(b.utm ?? {}).map(([k, v]) => `${k}=${v}`);
   const sourceName = isOneOf(SOURCES, b.source) ? t(`sources.${b.source}`) : b.source;
   const source = b.source === "web" && utm.length === 0 ? null : [sourceName, ...utm].join(" · ");
@@ -98,6 +103,14 @@ export function HostBookingDetails({ b, prefs, hosts }: { b: HostBooking; prefs:
         <Detail label={t("status")}>{isOneOf(STATUSES, b.status) ? t(`statuses.${b.status}`) : b.status}</Detail>
         {b.payment && <Detail label={t("payment")}>{t("paymentValue", paymentLine(b.payment, locale))}</Detail>}
       </dl>
+      {review && (
+        <Alert data-testid="payment-review">
+          <AlertDescription className="flex flex-col gap-2">
+            <span>{review.known ? t("paymentReview", { charged: review.charged, price: review.price }) : t("paymentReviewUnknown", { price: review.price })}</span>
+            {reviewAction}
+          </AlertDescription>
+        </Alert>
+      )}
       {ended && <p className="text-destructive">{ended}</p>}
       {answers.length > 0 && (
         <section aria-label={t("answers")} className="flex flex-col">

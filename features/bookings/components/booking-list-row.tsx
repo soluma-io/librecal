@@ -20,6 +20,7 @@ function Chips({ b, now }: { b: HostBooking; now: number }) {
           {paid.state === "paid" ? t("payment.paid", { amount: paid.amount }) : t(`payment.${paid.state}`)}
         </Badge>
       )}
+      {paid?.review && <Badge variant="attention">{t("payment.checkPayment")}</Badge>}
       {b.status === "pending" && <Badge variant={decidable ? "warning" : "chip"}>{decidable ? t("needsConfirmation") : t("neverConfirmed")}</Badge>}
       {b.rescheduleRequestedAt && (b.status === "accepted" || b.status === "pending") && <Badge variant="chip">{t("newTimeRequested")}</Badge>}
       {b.recurringSeriesId && <Badge variant="chip">{t("recurring")}</Badge>}

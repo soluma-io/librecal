@@ -480,7 +480,8 @@ came from. Point at an address to see the browser it came from. It records:
 - which settings changed under Branding and Users (the names of the settings, not their values);
 - bookings moved to another host, and out-of-office entries a manager set for someone;
 - payments the server could not settle by itself (see [Payments the server could not
-  settle](#payments-the-server-could-not-settle)).
+  settle](#payments-the-server-could-not-settle)), and payments Stripe charged at another amount
+  than the price, with who marked them as checked (see [Payments to review](#payments-to-review)).
 
 It never holds passwords, codes, secrets or tokens. Reading pages and listing bookings are not
 recorded, nor are people's changes to their own schedules and event types.
@@ -529,6 +530,24 @@ there, followed by a restart.
 
 How long an unpaid booking holds its time (15 minutes by default) is set by the operator with
 `PAYMENT_HOLD_MINUTES`.
+
+### Payments to review
+
+When Stripe charges something other than the price (another amount or currency, for example after
+a price or a coupon was changed in Stripe), the booking is still confirmed and the payment records
+what was actually charged; refunds are based on that. **Settings > Payments** then shows a **To
+review** section above **Stripe**, one entry per payment: the booking (its title, host and time,
+with **Open booking**, which opens it for its host) or **Booking deleted**, what was charged and
+the price (**Charged €45.00, the price was €50.00.**), and the Stripe payment ID (`pi_…`) to look
+up in the Stripe Dashboard. When you have checked it, click **Mark as checked**; the booking's
+host can do the same from the booking. The section is not shown while nothing needs a check.
+
+The audit log records each such payment as the system, **Payment charged at another amount than
+the price** (`payment.amount_mismatch`, with `amount` and `currency` as charged, `expectedAmount`
+and `expectedCurrency` as the price, and the Stripe IDs; `kept=true` when Stripe reported an amount
+that can't be recorded, so the payment keeps the price), and each check as **Payment marked as
+checked** (`payment.reviewed`, by the person who clicked, `as=host` or `as=admin`). The REST API's
+`payment` object carries `expectedAmount`, `expectedCurrency` and `reviewedAt`.
 
 ### Payments the server could not settle
 

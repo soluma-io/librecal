@@ -51,6 +51,8 @@ export const ACTION_LABEL_KEYS = {
   "delegation.removed": "delegationRemoved",
   "payment.checkout_close_failed": "paymentCheckoutCloseFailed",
   "payment.refund_failed": "paymentRefundFailed",
+  "payment.amount_mismatch": "paymentAmountMismatch",
+  "payment.reviewed": "paymentReviewed",
 } as const satisfies Record<AuditAction, string>;
 
 /** The message key of each category's "All … events" option (audit.log.categories.*). */
