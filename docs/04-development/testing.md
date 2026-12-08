@@ -78,6 +78,32 @@ Use **property-based tests** (`fast-check`) for interval algebra invariants: `su
 
 The app must run with `ALLOW_PRIVATE_NETWORK_INTEGRATIONS=true` for the CalDAV/ICS flows (Radicale is on a private address).
 
+## Single sign-on lab
+
+`tests/sso/lab.sh` runs Meetpad's single sign-on against a real identity provider. It starts
+PostgreSQL and the identity provider in containers, with throwaway secrets and free ports, runs
+the production build (`npm run build` first) with an OIDC provider and a clock shim
+(`tests/sso/clock.mjs`, which moves Meetpad's clock and nothing else), then runs
+`playwright.sso.config.ts`. Containers are removed at the end (`SSO_LAB_KEEP=1` keeps them).
+
+- **Keycloak** (default, CI job `sso`): Keycloak 26.8.2 with the realm imported from
+  `dev/keycloak/meetpad-realm.json` (users, groups, one OIDC client and four SAML clients signed in
+  different ways), served over HTTPS with a certificate made for the run.
+  `tests/sso/01-saml.spec.ts` covers SAML started at Meetpad and at Keycloak (per provider),
+  responses and assertions signed, attributes mapped, accounts made at first sign-in, an admin
+  adding Keycloak through **Settings > Access** with its live metadata, sign-out, and the
+  refusals: unsigned, wrong certificate, tampered, replayed, a domain outside the provider's, a
+  response started at the provider where that's off, and clocks more than 5 minutes apart (both
+  ways; 2 minutes is tolerated). `tests/sso/02-oidc.spec.ts` covers OIDC: code flow with PKCE,
+  accounts at first sign-in, sign-out, no joining by email across sign-in methods, a replayed
+  callback, and ID-token clock checks (30 seconds tolerated, 2 and 10 minutes refused).
+- **authentik**: `SSO_LAB_IDP=authentik tests/sso/lab.sh` starts authentik 2026.8.6 (server and
+  worker, its database on the lab's PostgreSQL) set up by `dev/authentik/meetpad-blueprint.yaml`,
+  and runs `tests/sso/authentik.spec.ts`: SAML from both ends and OIDC. Not in CI (authentik takes
+  a few minutes to start); run it when the SSO code or the blueprint changes.
+
+The Keycloak lab needs about 2.5 GB of memory, the authentik one about 3 GB.
+
 ## Load tests (NFR-001, NFR-002)
 `scripts/loadtest.ts` seeds a host (30-day window, 60 bookings, 400 cached calendar events) and runs autocannon with 100 connections for 20 s against `/api/public/slots`. It fails unless p97.5 < 300 ms and p99 < 800 ms with no errors.
 
@@ -86,7 +112,7 @@ The app must run with `ALLOW_PRIVATE_NETWORK_INTEGRATIONS=true` for the CalDAV/I
 ## CI pipeline
 
 ```
-lint → typecheck → unit (TZ=UTC) → unit (TZ=America/New_York) → integration (Postgres service) → build → e2e (critical flows)
+lint → typecheck → unit (TZ=UTC) → unit (TZ=America/New_York) → integration (Postgres service) → build → e2e (critical flows) → sso (Keycloak lab)
 ```
 
 PRs must be green. Coverage is reported per package, and dropping below the thresholds fails CI.

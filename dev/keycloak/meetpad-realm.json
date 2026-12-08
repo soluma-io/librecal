@@ -1,0 +1,492 @@
+{
+  "realm": "meetpad",
+  "displayName": "Meetpad lab",
+  "enabled": true,
+  "sslRequired": "external",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "loginWithEmailAllowed": true,
+  "registrationAllowed": false,
+  "bruteForceProtected": false,
+  "groups": [
+    {
+      "name": "meetpad-admins"
+    },
+    {
+      "name": "sales"
+    }
+  ],
+  "users": [
+    {
+      "username": "ada",
+      "email": "ada@acme.test",
+      "emailVerified": true,
+      "firstName": "Ada",
+      "lastName": "Quill",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${MEETPAD_LAB_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/meetpad-admins",
+        "/sales"
+      ]
+    },
+    {
+      "username": "bea",
+      "email": "bea@acme.test",
+      "emailVerified": true,
+      "firstName": "Bea",
+      "lastName": "Marlow",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${MEETPAD_LAB_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/sales"
+      ]
+    },
+    {
+      "username": "carl",
+      "email": "carl@globex.test",
+      "emailVerified": true,
+      "firstName": "Carl",
+      "lastName": "Fenwick",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${MEETPAD_LAB_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "groups": []
+    },
+    {
+      "username": "ian",
+      "email": "ian@initech.test",
+      "emailVerified": true,
+      "firstName": "Ian",
+      "lastName": "Rook",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${MEETPAD_LAB_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "groups": []
+    },
+    {
+      "username": "uma",
+      "email": "uma@umbrella.test",
+      "emailVerified": true,
+      "firstName": "Uma",
+      "lastName": "Teller",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${MEETPAD_LAB_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "groups": []
+    },
+    {
+      "username": "mallory",
+      "email": "mallory@elsewhere.test",
+      "emailVerified": true,
+      "firstName": "Mallory",
+      "lastName": "Mint",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${MEETPAD_LAB_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "groups": []
+    },
+    {
+      "username": "olga",
+      "email": "olga@oidc.test",
+      "emailVerified": true,
+      "firstName": "Olga",
+      "lastName": "Brandt",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${MEETPAD_LAB_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/sales"
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "meetpad",
+      "name": "Meetpad (OpenID Connect)",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${MEETPAD_OIDC_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "${MEETPAD_URL}/api/auth/callback/oidc"
+      ],
+      "webOrigins": [
+        "${MEETPAD_URL}"
+      ],
+      "baseUrl": "${MEETPAD_URL}/home",
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${MEETPAD_URL}/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "${MEETPAD_URL}/api/auth/sso/saml2/sp/metadata?providerId=saml-ac0000000001",
+      "name": "Meetpad (SAML, Acme: signed response, IdP-initiated)",
+      "protocol": "saml",
+      "enabled": true,
+      "frontchannelLogout": true,
+      "redirectUris": [
+        "${MEETPAD_URL}/api/auth/sso/saml2/sp/acs/saml-ac0000000001"
+      ],
+      "baseUrl": "${MEETPAD_URL}/home",
+      "attributes": {
+        "saml.server.signature": "true",
+        "saml.assertion.signature": "false",
+        "saml.client.signature": "false",
+        "saml.authnstatement": "true",
+        "saml.signature.algorithm": "RSA_SHA256",
+        "saml_signature_canonicalization_method": "http://www.w3.org/2001/10/xml-exc-c14n#",
+        "saml_name_id_format": "email",
+        "saml_force_name_id_format": "true",
+        "saml.force.post.binding": "true",
+        "saml_assertion_consumer_url_post": "${MEETPAD_URL}/api/auth/sso/saml2/sp/acs/saml-ac0000000001",
+        "saml_idp_initiated_sso_url_name": "meetpad-acme"
+      },
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "email",
+          "protocol": "saml",
+          "protocolMapper": "saml-user-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "email",
+            "attribute.name": "email",
+            "attribute.nameformat": "Basic",
+            "friendly.name": "email"
+          }
+        },
+        {
+          "name": "given name",
+          "protocol": "saml",
+          "protocolMapper": "saml-user-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "firstName",
+            "attribute.name": "givenName",
+            "attribute.nameformat": "Basic",
+            "friendly.name": "givenName"
+          }
+        },
+        {
+          "name": "surname",
+          "protocol": "saml",
+          "protocolMapper": "saml-user-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "lastName",
+            "attribute.name": "surname",
+            "attribute.nameformat": "Basic",
+            "friendly.name": "surname"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "saml",
+          "protocolMapper": "saml-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "attribute.name": "groups",
+            "attribute.nameformat": "Basic",
+            "friendly.name": "groups",
+            "full.path": "false",
+            "single": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "${MEETPAD_URL}/api/auth/sso/saml2/sp/metadata?providerId=saml-ac0000000002",
+      "name": "Meetpad (SAML, Globex: signed assertion)",
+      "protocol": "saml",
+      "enabled": true,
+      "frontchannelLogout": true,
+      "redirectUris": [
+        "${MEETPAD_URL}/api/auth/sso/saml2/sp/acs/saml-ac0000000002"
+      ],
+      "baseUrl": "${MEETPAD_URL}/home",
+      "attributes": {
+        "saml.server.signature": "false",
+        "saml.assertion.signature": "true",
+        "saml.client.signature": "false",
+        "saml.authnstatement": "true",
+        "saml.signature.algorithm": "RSA_SHA256",
+        "saml_signature_canonicalization_method": "http://www.w3.org/2001/10/xml-exc-c14n#",
+        "saml_name_id_format": "email",
+        "saml_force_name_id_format": "true",
+        "saml.force.post.binding": "true",
+        "saml_assertion_consumer_url_post": "${MEETPAD_URL}/api/auth/sso/saml2/sp/acs/saml-ac0000000002",
+        "saml_idp_initiated_sso_url_name": "meetpad-globex"
+      },
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "email",
+          "protocol": "saml",
+          "protocolMapper": "saml-user-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "email",
+            "attribute.name": "email",
+            "attribute.nameformat": "Basic",
+            "friendly.name": "email"
+          }
+        },
+        {
+          "name": "given name",
+          "protocol": "saml",
+          "protocolMapper": "saml-user-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "firstName",
+            "attribute.name": "givenName",
+            "attribute.nameformat": "Basic",
+            "friendly.name": "givenName"
+          }
+        },
+        {
+          "name": "surname",
+          "protocol": "saml",
+          "protocolMapper": "saml-user-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "lastName",
+            "attribute.name": "surname",
+            "attribute.nameformat": "Basic",
+            "friendly.name": "surname"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "saml",
+          "protocolMapper": "saml-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "attribute.name": "groups",
+            "attribute.nameformat": "Basic",
+            "friendly.name": "groups",
+            "full.path": "false",
+            "single": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "${MEETPAD_URL}/api/auth/sso/saml2/sp/metadata?providerId=saml-ac0000000003",
+      "name": "Meetpad (SAML, Initech: unsigned)",
+      "protocol": "saml",
+      "enabled": true,
+      "frontchannelLogout": true,
+      "redirectUris": [
+        "${MEETPAD_URL}/api/auth/sso/saml2/sp/acs/saml-ac0000000003"
+      ],
+      "baseUrl": "${MEETPAD_URL}/home",
+      "attributes": {
+        "saml.server.signature": "false",
+        "saml.assertion.signature": "false",
+        "saml.client.signature": "false",
+        "saml.authnstatement": "true",
+        "saml.signature.algorithm": "RSA_SHA256",
+        "saml_signature_canonicalization_method": "http://www.w3.org/2001/10/xml-exc-c14n#",
+        "saml_name_id_format": "email",
+        "saml_force_name_id_format": "true",
+        "saml.force.post.binding": "true",
+        "saml_assertion_consumer_url_post": "${MEETPAD_URL}/api/auth/sso/saml2/sp/acs/saml-ac0000000003"
+      },
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "email",
+          "protocol": "saml",
+          "protocolMapper": "saml-user-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "email",
+            "attribute.name": "email",
+            "attribute.nameformat": "Basic",
+            "friendly.name": "email"
+          }
+        },
+        {
+          "name": "given name",
+          "protocol": "saml",
+          "protocolMapper": "saml-user-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "firstName",
+            "attribute.name": "givenName",
+            "attribute.nameformat": "Basic",
+            "friendly.name": "givenName"
+          }
+        },
+        {
+          "name": "surname",
+          "protocol": "saml",
+          "protocolMapper": "saml-user-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "lastName",
+            "attribute.name": "surname",
+            "attribute.nameformat": "Basic",
+            "friendly.name": "surname"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "saml",
+          "protocolMapper": "saml-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "attribute.name": "groups",
+            "attribute.nameformat": "Basic",
+            "friendly.name": "groups",
+            "full.path": "false",
+            "single": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "${MEETPAD_URL}/api/auth/sso/saml2/sp/metadata?providerId=saml-ac0000000004",
+      "name": "Meetpad (SAML, Umbrella: other certificate in Meetpad)",
+      "protocol": "saml",
+      "enabled": true,
+      "frontchannelLogout": true,
+      "redirectUris": [
+        "${MEETPAD_URL}/api/auth/sso/saml2/sp/acs/saml-ac0000000004"
+      ],
+      "baseUrl": "${MEETPAD_URL}/home",
+      "attributes": {
+        "saml.server.signature": "true",
+        "saml.assertion.signature": "false",
+        "saml.client.signature": "false",
+        "saml.authnstatement": "true",
+        "saml.signature.algorithm": "RSA_SHA256",
+        "saml_signature_canonicalization_method": "http://www.w3.org/2001/10/xml-exc-c14n#",
+        "saml_name_id_format": "email",
+        "saml_force_name_id_format": "true",
+        "saml.force.post.binding": "true",
+        "saml_assertion_consumer_url_post": "${MEETPAD_URL}/api/auth/sso/saml2/sp/acs/saml-ac0000000004"
+      },
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "email",
+          "protocol": "saml",
+          "protocolMapper": "saml-user-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "email",
+            "attribute.name": "email",
+            "attribute.nameformat": "Basic",
+            "friendly.name": "email"
+          }
+        },
+        {
+          "name": "given name",
+          "protocol": "saml",
+          "protocolMapper": "saml-user-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "firstName",
+            "attribute.name": "givenName",
+            "attribute.nameformat": "Basic",
+            "friendly.name": "givenName"
+          }
+        },
+        {
+          "name": "surname",
+          "protocol": "saml",
+          "protocolMapper": "saml-user-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "lastName",
+            "attribute.name": "surname",
+            "attribute.nameformat": "Basic",
+            "friendly.name": "surname"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "saml",
+          "protocolMapper": "saml-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "attribute.name": "groups",
+            "attribute.nameformat": "Basic",
+            "friendly.name": "groups",
+            "full.path": "false",
+            "single": "false"
+          }
+        }
+      ]
+    }
+  ]
+}

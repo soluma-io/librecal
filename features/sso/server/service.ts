@@ -4,7 +4,7 @@ import { asc, count, eq, isNotNull, ne, sql } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
 import { account, ssoProvider } from "@/db/schema";
 import { actorLabel, type AuditActor, recordAudit } from "@/features/audit/server/record";
-import { domainsOverlap, serviceProviderValues } from "@/lib/auth/saml";
+import { allowsIdpInitiated, domainsOverlap, serviceProviderValues } from "@/lib/auth/saml";
 import { newId } from "@/lib/ids";
 import type { ProviderInput } from "../schemas";
 import { type IdpField, type IdpSummary, readIdentityProvider, summarizeConfig } from "./idp-config";
@@ -42,6 +42,8 @@ export type SsoProviderView = {
   source: "metadata" | "manual";
   metadataXml: string;
   certificate: string;
+  /** Sign-in may start at the identity provider (its app list), not only on Meetpad's sign-in page. */
+  idpInitiated: boolean;
   sp: { entityId: string; acsUrl: string; metadataUrl: string };
 };
 
@@ -85,6 +87,7 @@ function toView(row: typeof ssoProvider.$inferSelect, appUrl: string): SsoProvid
     source: config.idpMetadata?.metadata ? "metadata" : "manual",
     metadataXml: config.idpMetadata?.metadata ?? "",
     certificate: Array.isArray(cert) ? (cert[0] ?? "") : (cert ?? ""),
+    idpInitiated: allowsIdpInitiated(config),
     sp: serviceProviderValues(appUrl, row.providerId),
   };
 }
@@ -147,7 +150,7 @@ export async function addSsoProvider(
       action: "sso.provider_added",
       actor: auditActor(actor),
       target: { type: "sso_provider", id: providerId, label: input.name },
-      data: { domains: input.domains, idpEntityId: idp.summary.entityId, source: input.source },
+      data: { domains: input.domains, idpEntityId: idp.summary.entityId, source: input.source, idpInitiated: input.idpInitiated },
       ip: options.ip,
       userAgent: options.userAgent,
     });
@@ -184,16 +187,19 @@ export async function updateSsoProvider(
       .update(ssoProvider)
       .set({ name: input.name, domain: input.domains.join(","), samlConfig: JSON.stringify(idp.config) })
       .where(eq(ssoProvider.providerId, providerId));
+    // The identity provider itself, without the IdP-initiated landing (its own change below).
+    const idpOnly = (config: SAMLConfig) => JSON.stringify({ ...config, idpInitiatedCallbackUrl: undefined });
     const changed = [
       row.name !== input.name && "name",
       row.domain !== input.domains.join(",") && "domains",
-      row.samlConfig !== JSON.stringify(idp.config) && "identityProvider",
+      idpOnly(current) !== idpOnly(idp.config) && "identityProvider",
+      allowsIdpInitiated(current) !== input.idpInitiated && "idpInitiated",
     ].filter(Boolean);
     await recordAudit(tx, {
       action: "sso.provider_updated",
       actor: auditActor(actor),
       target: { type: "sso_provider", id: providerId, label: input.name },
-      data: { changed, domains: input.domains, idpEntityId: idp.summary.entityId },
+      data: { changed, domains: input.domains, idpEntityId: idp.summary.entityId, idpInitiated: input.idpInitiated },
       ip: options.ip,
       userAgent: options.userAgent,
     });

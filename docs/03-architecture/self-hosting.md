@@ -26,10 +26,10 @@ referenced here: [security.md](./security.md).
   `cli.js` (`migrate`, `rotate-keys`, `create-admin`, `reset-two-factor`).
 - Default command: `node server.js`; migrations run on boot from `instrumentation.ts` (`MIGRATE_ON_START=true`), and `node cli.js migrate` is available for operators who disable that. `PORT` (default 3000) and
   `HOSTNAME=0.0.0.0` are honored by the standalone server.
-- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.20.2`), `:<major>.<minor>`
-  (`0.20`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
-  tag `0.20`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
-  version (`0.20.2`) if you want to choose every upgrade yourself; you need one for a rollback.
+- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.21.0`), `:<major>.<minor>`
+  (`0.21`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
+  tag `0.21`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
+  version (`0.21.0`) if you want to choose every upgrade yourself; you need one for a rollback.
 - Releases up to 0.11 were published as LibreCal under `ghcr.io/soluma-io/librecal`. That image
   stays available but gets no new versions (see [Upgrading from LibreCal](#upgrading-from-librecal)).
 
@@ -42,7 +42,7 @@ git clone https://github.com/soluma-io/meetpad.git && cd meetpad
 cp .env.example .env
 # edit .env: APP_URL=https://cal.example.com, AUTH_SECRET and ENCRYPTION_KEY (openssl rand -base64 32),
 #   POSTGRES_PASSWORD (openssl rand -hex 24 — it goes into a URL), and your SMTP settings
-MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.20 docker compose up -d --no-build
+MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.21 docker compose up -d --no-build
 ```
 
 Without `MEETPAD_IMAGE` (the older name `OPENCALENDAR_IMAGE` still works) the stack builds the
@@ -72,7 +72,7 @@ services:
       retries: 10
 
   app:
-    image: ghcr.io/soluma-io/meetpad:0.20
+    image: ghcr.io/soluma-io/meetpad:0.21
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -88,7 +88,7 @@ services:
       retries: 5
 
   worker:
-    image: ghcr.io/soluma-io/meetpad:0.20
+    image: ghcr.io/soluma-io/meetpad:0.21
     restart: unless-stopped
     command: ["node", "worker.js"]
     depends_on:
@@ -191,6 +191,8 @@ Zitadel, Authelia and similar), configured with the `OIDC_*` variables above (AU
 
 1. At the provider, register a confidential client (authorization code flow) with the redirect URI
    `{APP_URL}/api/auth/callback/oidc`, e.g. `https://cal.example.com/api/auth/callback/oidc`.
+   Keycloak and authentik step by step:
+   [Single sign-on with Keycloak and authentik](../06-user-guide/single-sign-on.md#openid-connect).
 2. Set `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` (and `OIDC_NAME` for the button),
    then restart. The sign-in and sign-up pages show **Sign in with {OIDC_NAME}** first.
 
@@ -239,17 +241,23 @@ At the identity provider, create a SAML app with the values the provider's sheet
   and `surname`, or `displayName`.
 - **Signing**: sign the response, the assertion, or both, with SHA-256 or stronger. Unsigned
   responses and SHA-1 are refused. Meetpad's requests are not signed, and assertions must not be
-  encrypted.
+  encrypted. Metadata that asks for signed requests (`WantAuthnRequestsSigned="true"`, as
+  Keycloak's realm metadata does) is accepted and stored as `false`: turn the requirement off for
+  Meetpad's client at the provider.
 
 Then paste the provider's metadata XML into Meetpad, or its entity ID, sign-in URL (HTTP-Redirect
 binding) and signing certificate (PEM).
+[Single sign-on with Keycloak and authentik](../06-user-guide/single-sign-on.md) walks through
+both providers, and Google Workspace and Entra ID, click by click.
 
 How it behaves:
 
 - A response must be signed by the provider's certificate, come from its entity ID, name this
   provider's entity ID as audience and its ACS URL as recipient, and answer a sign-in Meetpad
-  started in the last 5 minutes. Sign-ins started at the provider (IdP-initiated) are refused,
-  and each assertion is accepted once. Assertions need `NotBefore`/`NotOnOrAfter`; clocks may
+  started in the last 5 minutes. Sign-ins started at the provider (IdP-initiated) are refused
+  unless the provider's **Allow sign-in from the identity provider** is on; they then land on
+  **Home**, pass the same checks except the request, and must come without a relay state. Each
+  assertion is accepted once. Assertions need `NotBefore`/`NotOnOrAfter`; clocks may
   differ by up to 5 minutes, so keep the server's clock synchronised.
 - **Sign-up mode does not apply**: whoever the provider signs in, with an address in the
   provider's domains, gets an account here; an address outside them is refused. The first account

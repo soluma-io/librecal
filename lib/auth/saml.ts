@@ -11,6 +11,16 @@ export const SSO_SIGN_IN_PATH = "/sign-in/sso";
 /** The plugin's Service Provider metadata, public so an identity provider can read it. */
 export const SAML_METADATA_PATH = "/sso/saml2/sp/metadata";
 
+/**
+ * Where a sign-in started at the identity provider lands: the provider's `idpInitiatedCallbackUrl`,
+ * set only on providers whose admin allowed it. The sign-in hook refuses unsolicited responses for
+ * the others (the plugin's own switch, `allowIdpInitiated`, is instance-wide).
+ */
+export const IDP_INITIATED_LANDING = "/home";
+
+/** Whether a provider's SAML configuration accepts responses nobody asked for. */
+export const allowsIdpInitiated = (config: { idpInitiatedCallbackUrl?: string | null } | null | undefined): boolean => Boolean(config?.idpInitiatedCallbackUrl);
+
 /** The plugin's endpoints Meetpad uses; every other `/sso/...` one is refused (see `isSsoEndpointRefused`). */
 const ALLOWED_SSO_PATHS = new Set([SAML_ACS_PATH, SAML_METADATA_PATH]);
 

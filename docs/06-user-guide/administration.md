@@ -198,8 +198,13 @@ To add one:
    commas. Subdomains are included, and a domain can belong to one provider only.
 4. Under **Identity provider**, paste its **Metadata XML**, or choose to enter its **Entity ID**,
    **Sign-in URL** and **Signing certificate**.
-5. Click **Save** in the sheet's footer. Meetpad checks the details and shows what's wrong at the
+5. To let people start from the identity provider's own app list as well, turn on **Allow sign-in
+   from the identity provider**. Leave it off otherwise.
+6. Click **Save** in the sheet's footer. Meetpad checks the details and shows what's wrong at the
    field.
+
+Click-by-click setups for Keycloak, authentik, Google Workspace and Entra ID:
+[Single sign-on with Keycloak and authentik](./single-sign-on.md).
 
 The sign-in page now shows **Sign in with SSO**. People enter their work email and continue at
 their identity provider. The first time, Meetpad makes their account, whatever **Who can create an

@@ -35,6 +35,8 @@ export const providerInputSchema = z
     entityId: z.string().trim().max(ENTITY_ID_MAX, "At most 1024 characters").default(""),
     ssoUrl: z.string().trim().max(2000, "At most 2000 characters").default(""),
     certificate: z.string().trim().max(CERTIFICATE_MAX_LENGTH, "The certificate is too long").default(""),
+    /** Accept responses the identity provider sends unasked (sign-in started from its app list). */
+    idpInitiated: z.boolean().default(false),
   })
   .superRefine((value, ctx) => {
     const parsed = parseDomainList(value.domains);

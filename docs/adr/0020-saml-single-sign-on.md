@@ -3,7 +3,7 @@
 SAML 2.0 identity providers, added in the admin UI and chosen by the work email's domain, beside
 the OIDC provider from the environment (ADR-0008) and password or email-link sign-in.
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 
 - **Status:** Accepted
 - **Date:** 2026-12-07
@@ -77,9 +77,21 @@ Meetpad service.
 - `providersLimit: 0`;
 - `saml.requireTimestamps: true`;
 - `saml.algorithms.onDeprecated: "reject"`;
-- the defaults for InResponseTo validation (on), IdP-initiated sign-in (off) and
-  `wantAssertionsSigned` (off). samlify still requires the Response or the Assertion to be
-  signed; Keycloak and several others sign only the Response by default.
+- `saml.allowIdpInitiated: true`, gated per provider by a `hooks.before` on the ACS (below);
+- the defaults for InResponseTo validation (on) and `wantAssertionsSigned` (off). samlify still
+  requires the Response or the Assertion to be signed; Keycloak and several others sign only the
+  Response by default.
+
+**IdP-initiated sign-in** (amended 2026-12-08). The plugin's switch is global, so it is on in the
+plugin and decided per provider: the admin's **Allow sign-in from the identity provider** stores
+`idpInitiatedCallbackUrl: "/home"` in the provider's SAML config. Before the plugin sees a
+response, a `hooks.before` on the ACS reads its `InResponseTo` (`lib/auth/saml-response.ts`); a
+response without one, for a provider that doesn't allow it, is redirected to
+`/login?error=unsolicited_response` before any account is touched. A response with an
+`InResponseTo` is still checked against the requests Meetpad made, so a made-up one fails. All
+other checks (signature, audience, recipient, timestamps, replay, domains) are the same both ways.
+Off by default: an unsolicited response can't be bound to a request, which makes login CSRF and
+injected responses easier.
 
 **Endpoints.** A `hooks.before` refuses every `/sso/...` endpoint with 404, except the assertion
 consumer service (`/sso/saml2/sp/acs/:providerId`) and the SP metadata
@@ -116,8 +128,10 @@ providers, refuses non-admins and records `sso.provider_added|updated|removed` i
 transaction.
 
 - *Validation.* Each provider is validated with zod and parsed with samlify and the plugin's own
-  IdP construction. Metadata needs a signing certificate and an HTTP-Redirect SingleSignOnService
-  and must not ask for signed AuthnRequests. The manual fields are entity ID, sign-in URL and a
+  IdP construction. Metadata needs a signing certificate and an HTTP-Redirect SingleSignOnService.
+  Meetpad doesn't sign its AuthnRequests; metadata with `WantAuthnRequestsSigned="true"` is stored
+  with `false` (amended 2026-12-08: Keycloak's realm metadata says `true` for every client, and
+  the setting that matters is the client's own, which the admin guide turns off). The manual fields are entity ID, sign-in URL and a
   PEM certificate.
 - *Service provider values.* Each provider has its own SP entity ID: its metadata URL
   `{APP_URL}/api/auth/sso/saml2/sp/metadata?providerId=…`. The ACS URL is
@@ -148,7 +162,8 @@ made by SAML, so the sign-in audit records the method `sso`.
 - `samlify` is imported directly and should be listed in `package.json` (it is the plugin's
   dependency today).
 - Times in SAML validation come from `Date.now()`, so tests make fresh, valid responses rather
-  than fixed ones.
+  than fixed ones. The SSO lab (`tests/sso`) moves Meetpad's clock against a real Keycloak to
+  check the 5-minute skew.
 
 ### Follow-ups
 

@@ -160,6 +160,7 @@ async function signInAsMember(page: Page) {
 const ADMIN_SCREENS: Screen[] = [
   { name: "admin-audit-log", as: "admin", path: () => "/settings/audit-log" },
   { name: "admin-access", as: "admin", path: () => "/settings/access" },
+  { name: "admin-access-sso-new", as: "admin", path: () => "/settings/access?sheet=sso-new" },
   { name: "admin-user-menu", as: "admin", path: (w) => `/settings/users/${w.ids.member}`, open: barMenu },
   { name: "admin-impersonating", as: "admin", path: (w) => `/settings/users/${w.ids.member}`, open: signInAsMember, widths: [390, 1440] },
   { name: "member-security", as: "member", path: () => "/settings/security" },
