@@ -16,15 +16,15 @@ export const enqueueInTx: TxEnqueue = async (tx, key, payload, options) => {
 
 /** What deleting an account needs to settle its money from the web process (ADM-006, PAY-004). */
 export async function deletionPayments(db: Database): Promise<DeletionPayments> {
-  const env = getEnv();
-  const cipher = cipherFromEnv(env);
-  // A key that no longer decrypts must not stop the deletion: the queued closes wait for payments.
-  const config = await loadPaymentConfig(db, env, cipher).catch((error: unknown) => {
+  // A key that can't be read must not stop the deletion: the closes queued with it wait for payments.
+  const deps = await (async () => {
+    const env = getEnv();
+    const cipher = cipherFromEnv(env);
+    const config = await loadPaymentConfig(db, env, cipher);
+    return config ? { db, cipher, config, fetch: paymentFetch, enqueue: enqueueInTx, now: Date.now } : null;
+  })().catch((error: unknown) => {
     logger.error("payment.config_unreadable", errorSummary(error));
     return null;
   });
-  return {
-    enqueue: enqueueInTx,
-    closeCheckout: config ? (paymentId) => expirePayment({ db, cipher, config, fetch: paymentFetch, enqueue: enqueueInTx, now: Date.now }, paymentId) : null,
-  };
+  return { enqueue: enqueueInTx, closeCheckout: deps ? (paymentId) => expirePayment(deps, paymentId) : null };
 }
