@@ -28,6 +28,9 @@ import {
   setDefaultSchedule,
   updateSchedule,
 } from "@/features/schedules/server/service";
+import type { TxEnqueue } from "@/features/payments/server/service";
+import { createCipher } from "@/lib/crypto/encryption";
+import { emailJobPayload, openEmail } from "@/lib/jobs/queues";
 import { resetDatabase, testDatabase } from "./helpers";
 
 const { db, close } = testDatabase();
@@ -193,10 +196,18 @@ describe("account deletion (ADM-006)", () => {
       now,
     });
 
-    const { notify: cancelled } = await deleteAccount(db, "u1", now, { payments: { enqueue: async () => {}, closeCheckout: null } });
-    expect(cancelled).toHaveLength(1);
-    expect(cancelled[0].booking).toMatchObject({ status: "cancelled", cancelledBy: "system" });
-    expect(cancelled[0].attendees[0].email).toBe("grace@example.com");
+    const queued: { key: string; payload: unknown }[] = [];
+    const cipher = createCipher({ current: Buffer.alloc(32, 3).toString("base64") });
+    const enqueue: TxEnqueue = async (_tx, key, payload) => void queued.push({ key, payload });
+    const { cancelled } = await deleteAccount(db, "u1", now, { payments: { enqueue: async () => {}, closeCheckout: null }, emails: { appUrl: "https://meet.example", cipher, enqueue } });
+    expect(cancelled).toBe(1);
+    // The attendee's cancellation email was queued with the cancellation; the host is gone.
+    expect(queued.map((j) => j.key)).toEqual(["emailSend"]);
+    expect(openEmail(cipher, emailJobPayload.parse(queued[0].payload))).toMatchObject({
+      to: "grace@example.com",
+      template: "booking-cancelled",
+      props: expect.objectContaining({ cancelledBy: "system", ics: expect.objectContaining({ method: "CANCEL" }) }),
+    });
 
     expect(await db.select().from(user).where(eq(user.id, "u1"))).toHaveLength(0);
     expect(await db.select().from(schedule).where(eq(schedule.userId, "u1"))).toHaveLength(0);

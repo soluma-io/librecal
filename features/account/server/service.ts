@@ -1,10 +1,14 @@
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
 import { booking, eventType, membership, payment, routingForm, user, webhook, workflow } from "@/db/schema";
-import { BookingFailure, type BookingDetails, cancelBySystem, listFutureActiveBookingIds, lockHost } from "@/features/bookings/server/service";
+import { buildBookingEmails } from "@/features/bookings/server/notifications";
+import { BookingFailure, bookingDetails, cancelBySystem, listFutureActiveBookingIds, lockHost } from "@/features/bookings/server/service";
 import { type DeletionPayments, settleBeforeDelete } from "@/features/payments/server/deletion";
-import { markRefundTold } from "@/features/payments/server/refund-notice";
-import { closeUnpaidCheckout, decideRefundIn, PAID_STATES, paymentForBooking } from "@/features/payments/server/service";
+import { markRefundTold, refundDecidedJobId } from "@/features/payments/server/refund-notice";
+import { closeUnpaidCheckout, decideRefundIn, PAID_STATES, type TxEnqueue } from "@/features/payments/server/service";
+import type { Cipher } from "@/lib/crypto/encryption";
+import { stableJobId } from "@/lib/jobs/job-id";
+import { sealEmail } from "@/lib/jobs/queues";
 import { errorSummary, logger } from "@/lib/logger";
 
 export const DELETION_REASON = "The host deleted their account.";
@@ -13,7 +17,9 @@ export const DELETION_REASON = "The host deleted their account.";
  * Deletes an account (ADM-006): cancels the user's upcoming bookings first so attendees can be
  * notified, then hard-deletes the user. Sessions, OAuth accounts, schedules, event types,
  * bookings and attendee records cascade with it; integrations (M2) will cascade too.
- * Returns how many bookings it cancelled and those whose attendees are to be emailed.
+ * Returns how many bookings it cancelled. Their attendees' cancellation emails are queued in the
+ * transaction that cancels each booking, so a process that stops at any point after that commit
+ * loses none of them, and a deletion tried again (the booking is cancelled already) sends none twice.
  *
  * External events are removed inline (a few at a time), because the credentials needed to do so
  * are deleted with the user; a queued job would find them gone. Failures are logged and don't
@@ -25,15 +31,20 @@ export const DELETION_REASON = "The host deleted their account.";
  * 1. Payments switched off while there is money to settle: refused before anything changes
  *    (`AccountDeletionStopped`, `payments_off`).
  * 2. Each cancellation, in its own transaction, decides the refund of a paid booking (queued as
- *    `payment.refund` too, as a backstop) and records that the booker's cancellation email,
- *    which the caller sends, tells them of it; an unpaid booking gets its checkout's close queued.
+ *    `payment.refund` too, as a backstop) and queues the attendees' cancellation emails, the
+ *    booker's telling them of the refund (recorded as told in the same commit); an unpaid booking
+ *    gets its checkout's close queued and no email (it was never confirmed to anyone).
  * 3. `settleBeforeDelete` decides what is left (bookings cancelled or declined earlier whose job
- *    had not decided the refund, paid requests never confirmed) and tells those bookers.
+ *    had not decided the refund, paid requests never confirmed), so step 4 sends it. A booking
+ *    someone else cancelled or declined is told by its own job, which may not have run yet (its
+ *    email carries the calendar cancellation): the deletion tells it only in step 5, when the
+ *    booking goes and that job can no longer, and a fallback job tells it if neither happens.
  * 4. Every open checkout is closed and every refund due is sent, now, and the deletion waits for
  *    the provider's answers. A payment found during a close is refunded and sent too. If the
  *    provider refuses or can't be reached, the deletion stops (`provider_failed`): the account is
  *    left as it was (enabled again unless it was disabled before), its upcoming bookings stay
- *    cancelled and their bookers are told; deleting again picks up where this left off.
+ *    cancelled (their attendees' emails are queued already); deleting again picks up where this
+ *    left off.
  * 5. The final transaction settles again (nothing should be left), then deletes. Payment rows
  *    outlive the account (`payment.booking_id` is set to null), as the record of the money.
  */
@@ -46,30 +57,71 @@ export type { DeletionPayments };
 /**
  * The deletion stopped before anything was deleted because the money of the account's bookings
  * could not be settled. `payments_off`: refused up front, nothing changed. `provider_failed`: the
- * provider refused or could not be reached; the bookings in `notify` were cancelled and their
- * attendees are still to be emailed.
+ * provider refused or could not be reached; `cancelled` bookings were cancelled for good, and
+ * their attendees' emails were queued as each was cancelled.
  */
 export class AccountDeletionStopped extends Error {
   constructor(
     readonly reason: "payments_off" | "provider_failed",
     readonly unsettled: { checkouts: number; refunds: number },
     readonly cancelled: number = 0,
-    readonly notify: BookingDetails[] = [],
   ) {
     super(`account deletion stopped: ${reason} (${unsettled.checkouts} checkouts, ${unsettled.refunds} refunds)`);
     this.name = "AccountDeletionStopped";
   }
 }
 
+/** What the deletion needs to queue the attendees' cancellation emails inside its transactions. */
+export type DeletionEmails = { appUrl: string; cipher: Cipher; enqueue: TxEnqueue };
+
 export type DeleteAccountOptions = {
   payments: DeletionPayments;
+  emails: DeletionEmails;
   cleanupExternal?: (bookingId: string) => Promise<unknown>;
 };
 
-async function cancelOne(db: Database, bookingId: string, now: number, options: DeleteAccountOptions) {
-  let details: BookingDetails;
+/**
+ * Queues the cancellation emails of a booking the deletion just cancelled, in the cancelling
+ * transaction (attendees only: the host account is going). A booking never paid was never
+ * confirmed to anyone, so nobody is emailed about it. `told`: the booker's refund recorded as told
+ * in this transaction; their email takes the refund email's id, as the booking job's would.
+ * An email that can't be built is logged; it never holds up the cancellation.
+ */
+async function queueCancelledEmails(
+  tx: Tx,
+  emails: DeletionEmails,
+  row: typeof booking.$inferSelect,
+  told: { paymentId: string; refunded: number } | null,
+  now: number,
+): Promise<void> {
+  const details = await bookingDetails(tx, row);
+  if (details.payment && (UNPAID_STATES as readonly string[]).includes(details.payment.status)) return;
+  let built;
   try {
-    details = await cancelBySystem(db, {
+    built = buildBookingEmails({ kind: "cancelled", details, skipHost: true }, emails.appUrl, now);
+  } catch (error) {
+    logger.error("booking.email_build_failed", { bookingId: row.id, ...errorSummary(error) });
+    return;
+  }
+  for (const [i, email] of built.entries()) {
+    let job;
+    try {
+      job = sealEmail(emails.cipher, email);
+    } catch (error) {
+      // One bad recipient (an invalid address, say) must not silence the others.
+      logger.error("booking.email_enqueue_failed", { bookingId: row.id, template: email.template, ...errorSummary(error) });
+      continue;
+    }
+    const props = email.props as { audience?: string; refund?: unknown };
+    const id = told && props.audience === "attendee" && props.refund ? refundDecidedJobId(told.paymentId, told.refunded) : stableJobId(`${row.id}:deleted:${email.template}:${email.to}:${i}`);
+    await emails.enqueue(tx, "emailSend", job, { id });
+  }
+}
+
+/** Cancels one upcoming booking; false when it was cancelled concurrently or just ended. */
+async function cancelOne(db: Database, bookingId: string, now: number, options: DeleteAccountOptions): Promise<boolean> {
+  try {
+    await cancelBySystem(db, {
       bookingId,
       reason: DELETION_REASON,
       now,
@@ -82,18 +134,20 @@ async function cancelOne(db: Database, bookingId: string, now: number, options: 
           .where(and(eq(payment.bookingId, row.id), inArray(payment.status, [...PAID_STATES])))
           .orderBy(desc(payment.createdAt))
           .limit(1);
+        let told: { paymentId: string; refunded: number } | null = null;
         if (!paid) {
           await closeUnpaidCheckout(tx, options.payments.enqueue, row.id);
-          return;
+        } else {
+          const decision = await decideRefundIn(tx, options.payments.enqueue, row.id, now);
+          // The booker's cancellation email, queued below in this transaction, carries this refund.
+          if (decision && (await markRefundTold(tx, paid.id, decision.refunded))) told = { paymentId: paid.id, refunded: decision.refunded };
         }
-        const decision = await decideRefundIn(tx, options.payments.enqueue, row.id, now);
-        // The cancellation email the caller sends the booker carries this refund.
-        if (decision) await markRefundTold(tx, paid.id, decision.refunded);
+        await queueCancelledEmails(tx, options.emails, row, told, now);
       },
     });
   } catch (error) {
     // Cancelled concurrently or just ended: nothing to notify, keep deleting.
-    if (error instanceof BookingFailure) return null;
+    if (error instanceof BookingFailure) return false;
     throw error;
   }
   try {
@@ -101,7 +155,7 @@ async function cancelOne(db: Database, bookingId: string, now: number, options: 
   } catch (error) {
     logger.warn("account.external_cleanup_failed", { bookingId, ...errorSummary(error) });
   }
-  return details;
+  return true;
 }
 
 const UPCOMING_STATES = ["accepted", "pending"] as const;
@@ -219,12 +273,7 @@ export async function assertCanSettle(db: Database, userId: string, now: number,
   if (unsettled.checkouts || unsettled.refunds) throw new AccountDeletionStopped("payments_off", unsettled);
 }
 
-export async function deleteAccount(
-  db: Database,
-  userId: string,
-  now: number,
-  options: DeleteAccountOptions,
-): Promise<{ cancelled: number; notify: BookingDetails[] }> {
+export async function deleteAccount(db: Database, userId: string, now: number, options: DeleteAccountOptions): Promise<{ cancelled: number }> {
   const { payments } = options;
   const canSettle = Boolean(payments.closeCheckout && payments.sendRefund);
   await assertCanSettle(db, userId, now, payments);
@@ -235,37 +284,31 @@ export async function deleteAccount(
   // Wait out bookings already inside their transaction; later ones see disabledAt and fail.
   await db.transaction((tx) => lockHost(tx, userId));
   const ids = await listFutureActiveBookingIds(db, userId, now);
-  const cancelled: BookingDetails[] = [];
+  let cancelled = 0;
   for (let i = 0; i < ids.length; i += CLEANUP_CONCURRENCY) {
     const batch = await Promise.all(ids.slice(i, i + CLEANUP_CONCURRENCY).map((id) => cancelOne(db, id, now, options)));
-    cancelled.push(...batch.filter((d): d is BookingDetails => d !== null));
+    cancelled += batch.filter(Boolean).length;
   }
   const host = eq(booking.organizerId, userId);
-  // Step 3: refunds of bookings cancelled or declined earlier, decided and told now, so step 4 sends them.
-  await db.transaction((tx) => settleBeforeDelete(tx, () => Promise.resolve(payments), host, now));
+  // Step 3: refunds of bookings cancelled or declined earlier, decided now so step 4 sends them.
+  // Their bookers are told by the bookings' own jobs, or in step 5 when the bookings go.
+  await db.transaction((tx) => settleBeforeDelete(tx, () => Promise.resolve(payments), host, now, { deferTelling: true }));
   const unsettled = canSettle ? await settleWithProvider(db, userId, payments) : await moneyToSettle(db, userId, now);
-  // The emails say what was paid and what goes back, so they read the payment as it is now. A
-  // booking that was never paid was never confirmed to anyone: nobody is emailed about it.
-  const notify: BookingDetails[] = [];
-  for (const details of cancelled) {
-    // As the booking job does: what the payment was when the booking was cancelled decides.
-    if (details.payment && (UNPAID_STATES as readonly string[]).includes(details.payment.status)) continue;
-    notify.push(details.payment ? { ...details, payment: await paymentForBooking(db, details.booking.id) } : details);
-  }
   if (unsettled.checkouts || unsettled.refunds) {
     // Nothing is deleted: the account is left as it was, and deleting again carries on from here.
     await db.update(user).set({ disabledAt: before?.disabledAt ?? null }).where(eq(user.id, userId));
-    logger.warn("account.deletion_stopped", { ...unsettled, cancelledBookings: cancelled.length });
-    throw new AccountDeletionStopped("provider_failed", unsettled, cancelled.length, notify);
+    logger.warn("account.deletion_stopped", { ...unsettled, cancelledBookings: cancelled });
+    throw new AccountDeletionStopped("provider_failed", unsettled, cancelled);
   }
   await db.transaction(async (tx) => {
     // Under the payment rows' and then the bookings' locks (the order a webhook's confirmPaid
     // takes them in, so the two can't deadlock), right before the cascade: anything that changed
-    // since step 3 is settled too, and every payment not paid keeps its booker's refund notice.
+    // since step 3 is settled too, every booker still to be told of a refund is told (their
+    // booking's job will find it gone), and every payment not paid keeps its booker's refund notice.
     await settleBeforeDelete(tx, () => Promise.resolve(payments), host, now);
     await keepTeamResources(tx, userId);
     await tx.delete(membership).where(eq(membership.userId, userId));
     await tx.delete(user).where(eq(user.id, userId));
   });
-  return { cancelled: cancelled.length, notify };
+  return { cancelled };
 }

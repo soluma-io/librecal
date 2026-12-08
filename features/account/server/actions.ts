@@ -1,10 +1,9 @@
 "use server";
 
 import { getDb } from "@/db/client";
-import { sendBookingEmails } from "@/features/bookings/server/send";
 import { getIntegrationDeps } from "@/features/calendars/server/runtime";
 import { syncCancelled } from "@/features/calendars/server/sync";
-import { deletionPayments } from "@/features/payments/server/runtime";
+import { deletionEmails, deletionPayments } from "@/features/payments/server/runtime";
 import type { ActionState } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
@@ -27,20 +26,17 @@ export async function deleteAccountAction(_prev: ActionState, formData: FormData
   try {
     result = await deleteAccount(db, user.id, Date.now(), {
       payments: await deletionPayments(db),
+      emails: deletionEmails(),
       cleanupExternal: (bookingId) => syncCancelled(getIntegrationDeps(), bookingId),
     });
   } catch (error) {
     if (!(error instanceof AccountDeletionStopped)) throw error;
-    // The bookings it cancelled before it stopped are cancelled for good: their attendees are told.
-    for (const details of error.notify) await sendBookingEmails({ kind: "cancelled", details, skipHost: true });
+    // The bookings it cancelled before it stopped are cancelled for good; their attendees' emails are queued.
     logger.warn("account.delete_stopped", { reason: error.reason, ...error.unsettled, cancelledBookings: error.cancelled });
     return { status: "error", message: error.reason === "payments_off" ? PAYMENTS_OFF : PROVIDER_FAILED };
   }
-  const { cancelled, notify } = result;
-  for (const details of notify) {
-    // Attendees only: the host account no longer exists.
-    await sendBookingEmails({ kind: "cancelled", details, skipHost: true });
-  }
+  // The attendees' cancellation emails were queued as each booking was cancelled.
+  const { cancelled } = result;
   logger.info("account.deleted", { cancelledBookings: cancelled });
   // The client does a full page load afterwards so no state of the deleted account survives.
   return { status: "success", message: "Your account was deleted." };

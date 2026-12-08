@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import type { HostPayment } from "@/features/payments/host-view";
 import { paymentForBooking, type PaymentSummary } from "@/features/payments/server/service";
 import { paymentsByBooking } from "@/features/payments/server/summaries";
-import type { Database, Tx } from "@/db/client";
+import type { Database, DbOrTx, Tx } from "@/db/client";
 import { attendee, booking, bookingHost, bookingReference, eventType, eventTypeQuestion, slotReservation, team, user } from "@/db/schema";
 import { computeSlots, computeTeamSlots, isSlotAvailable, type TeamHostInput, type TeamSlot } from "@/lib/availability";
 import type { HostInput, Interval, Slot } from "@/lib/availability/types";
@@ -267,7 +267,8 @@ const toPublicHost = (row: typeof user.$inferSelect): PublicHost => ({
   image: row.image,
 });
 
-async function details(db: Database, row: BookingRow): Promise<BookingDetails> {
+/** Everything the emails and pages need of a booking; also inside a transaction, which sees its own changes. */
+export async function bookingDetails(db: DbOrTx, row: BookingRow): Promise<BookingDetails> {
   const [attendees, [et], hostRows, questions, paid] = await Promise.all([
     db.select().from(attendee).where(eq(attendee.bookingId, row.id)).orderBy(asc(attendee.createdAt)),
     db
@@ -305,12 +306,12 @@ async function details(db: Database, row: BookingRow): Promise<BookingDetails> {
 
 export async function findBookingById(db: Database, id: string): Promise<BookingDetails | null> {
   const [row] = await db.select().from(booking).where(eq(booking.id, id));
-  return row ? details(db, row) : null;
+  return row ? bookingDetails(db, row) : null;
 }
 
 export async function findBookingByUid(db: Database, uid: string): Promise<BookingDetails | null> {
   const [row] = await db.select().from(booking).where(eq(booking.uid, uid));
-  return row ? details(db, row) : null;
+  return row ? bookingDetails(db, row) : null;
 }
 
 /**
@@ -360,7 +361,7 @@ async function cancel(
     await input.onCommit?.(tx, next);
     return next;
   }));
-  return details(db, updated);
+  return bookingDetails(db, updated);
 }
 
 /** Runs inside the cancelling transaction, e.g. to enqueue the follow-up job atomically. */

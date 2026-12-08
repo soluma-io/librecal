@@ -80,6 +80,54 @@ export async function decideRefundAndTell(
   return decision;
 }
 
+/** How long the fallback waits: well past the booking job's retries, so that job tells first. */
+export const TELL_FALLBACK_MS = 30 * 60_000;
+
+/**
+ * Queues `payment.tell` for a refund decided but not told yet: if neither the booking's job nor a
+ * deletion has told the booker by the time it runs (the job died, or it had run before the refund
+ * was decided), it tells them. One per payment and amount.
+ */
+export async function queueTellFallback(tx: Tx, enqueue: TxEnqueue, paymentId: string, refunded: number, now: number): Promise<void> {
+  await enqueue(tx, "paymentTell", { paymentId }, { id: stableJobId(`payment-tell:${paymentId}:${refunded}`), startAfter: new Date(now + TELL_FALLBACK_MS) });
+}
+
+/**
+ * `decideRefundAndTell` without the telling: the refund is decided, and if the booker is still to
+ * hear of it, their notice is kept on the payment as owed (as `decideRefundForJob` keeps it), so
+ * the booking's job, the transaction that deletes the booking (even once the refund is sent and the
+ * payment `refunded`) or the fallback tells them. Without the key to keep it, told now.
+ */
+async function decideRefundAndDefer(tx: Tx, payments: Pick<DeletionPayments, "enqueue" | "cipher">, bookingId: string, now: number): Promise<void> {
+  if (!payments.cipher) {
+    await decideRefundAndTell(tx, payments, bookingId, now);
+    return;
+  }
+  const before = await lockPaidPayment(tx, bookingId);
+  if (!before) return;
+  const decision = await decideRefundIn(tx, payments.enqueue, bookingId, now);
+  if (!decision) return;
+  const [row] = await tx.select({ status: booking.status }).from(booking).where(eq(booking.id, bookingId));
+  if (row?.status !== "cancelled" && row?.status !== "rejected") return;
+  if (before.owed || (await refundToldAlready(tx, before.id, decision.refunded))) return;
+  const notice = await buildRefundNotice(tx, bookingId, decision);
+  if (!notice) return;
+  await tx.update(payment).set({ refundNoticeSealed: payments.cipher.encrypt(JSON.stringify(notice), before.id) }).where(eq(payment.id, before.id));
+  await queueTellFallback(tx, payments.enqueue, before.id, decision.refunded, now);
+}
+
+/**
+ * `payment.tell`: tells the booker of their payment's decided refund unless someone has already
+ * (the booking's job, a deletion, a late payment's notice). A booking that is gone was told by the
+ * transaction that deleted it.
+ */
+export async function tellIfUntold(db: Database, deps: Pick<DeletionPayments, "enqueue" | "cipher">, paymentId: string, now: number): Promise<void> {
+  const [p] = await db.select({ bookingId: payment.bookingId }).from(payment).where(eq(payment.id, paymentId));
+  if (!p?.bookingId) return;
+  const bookingId = p.bookingId;
+  await db.transaction((tx) => decideRefundAndTell(tx, deps, bookingId, now));
+}
+
 /** The open checkouts a deletion left, to close once it has committed. */
 export type Settled = { open: string[]; closeCheckout: DeletionPayments["closeCheckout"] };
 
@@ -87,13 +135,24 @@ export const NOTHING_SETTLED: Settled = { open: [], closeCheckout: null };
 
 /**
  * Settles the payments of the bookings matching `doomed` (a condition on `booking`), inside the
- * transaction that deletes them and right before the delete. The payment rows are locked first,
+ * transaction that deletes them and right before the delete.
+ * `deferTelling`: the bookings are not deleted in this transaction (an account's deletion settles
+ * once before it asks the provider, and may stop there). A booking cancelled or declined by someone
+ * else still has its own job to tell its booker, with the calendar cancellation, so the refund is
+ * decided here but told by that job, by the transaction that deletes the booking, or by the
+ * fallback (`queueTellFallback`), whichever comes first. The payment rows are locked first,
  * then their bookings: the order `confirmPaid` takes them in. With the bookings locked, a decline
  * or cancellation in flight has either committed (and is settled here) or waits for the delete.
  * A paid request its host never confirmed (its time passed) never took place: it is declined, so
  * it is refunded in full and the booker told, as a declined request is.
  */
-export async function settleBeforeDelete(tx: Tx, payments: () => Promise<DeletionPayments>, doomed: SQL, now: number): Promise<Settled> {
+export async function settleBeforeDelete(
+  tx: Tx,
+  payments: () => Promise<DeletionPayments>,
+  doomed: SQL,
+  now: number,
+  options: { deferTelling?: boolean } = {},
+): Promise<Settled> {
   const doomedIds = tx.select({ id: booking.id }).from(booking).where(doomed);
   const locked = await tx
     .select({ id: payment.id, bookingId: payment.bookingId, status: payment.status, owed: sql<boolean>`${payment.refundNoticeSealed} is not null` })
@@ -117,7 +176,11 @@ export async function settleBeforeDelete(tx: Tx, payments: () => Promise<Deletio
   if (unconfirmed.length) await tx.update(booking).set({ status: "rejected", decidedAt: new Date(now) }).where(inArray(booking.id, unconfirmed));
   // A refund its booking's job decided but did not tell yet (`decideRefundForJob`) is told here.
   const owed = locked.filter((p) => p.owed && (PAID_STATES as readonly string[]).includes(p.status)).map((p) => p.bookingId!);
-  for (const bookingId of new Set([...paid, ...owed])) await decideRefundAndTell(tx, deps, bookingId, now);
+  for (const bookingId of new Set([...paid, ...owed])) {
+    // A booking this call declined has no job of its own to tell its booker: told now, either way.
+    if (options.deferTelling && !unconfirmed.includes(bookingId)) await decideRefundAndDefer(tx, deps, bookingId, now);
+    else await decideRefundAndTell(tx, deps, bookingId, now);
+  }
   const unpaid = locked.filter((p) => UNPAID_STATES.includes(p.status));
   if (deps.cipher) await keepRefundNotices(tx, deps.cipher, unpaid);
   else if (unpaid.length) logger.warn("payment.refund_notice_missing", { payments: unpaid.length, reason: "key_unreadable" });
@@ -190,6 +253,8 @@ export async function decideRefundForJob(db: Database, deps: { enqueue: TxEnqueu
     const notice = await buildRefundNotice(tx, bookingId, decision);
     if (!notice) return null;
     await tx.update(payment).set({ refundNoticeSealed: deps.cipher.encrypt(JSON.stringify(notice), before.id) }).where(eq(payment.id, before.id));
+    // Should this job die before it emails, the booker still hears of the refund.
+    await queueTellFallback(tx, deps.enqueue, before.id, decision.refunded, now);
     return owed;
   });
 }

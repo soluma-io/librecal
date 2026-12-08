@@ -14,6 +14,12 @@ export const enqueueInTx: TxEnqueue = async (tx, key, payload, options) => {
   await enqueue(key, payload, { ...options, db: fromDrizzle(tx, sql) });
 };
 
+/** What an account's deletion needs to queue its attendees' cancellation emails in its transactions. */
+export function deletionEmails() {
+  const env = getEnv();
+  return { appUrl: env.APP_URL, cipher: cipherFromEnv(env), enqueue: enqueueInTx };
+}
+
 /** What a deletion (an account, an event type, a team) needs to settle its money from the web process (ADM-006, PAY-004). */
 export async function deletionPayments(db: Database): Promise<DeletionPayments> {
   // A key that can't be read must not stop the deletion: the closes queued with it wait for payments.
