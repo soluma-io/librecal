@@ -27,6 +27,7 @@ const NEAR = 1;
 
 let world: World;
 test.beforeAll(async ({ browser }) => {
+  test.setTimeout(240_000); // as screens.spec.ts: a development server compiles each page on first use
   world = await seed(browser);
 });
 test.afterAll(closeWorldPool);
