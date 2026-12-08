@@ -114,7 +114,7 @@ test("an English host picks Deutsch in Settings and finds settings, calendars an
     ["BOOKING_CREATED"],
   ]);
   try {
-    const me = await request.get("/api/v1/me", { headers: { authorization: `Bearer lc_app_${appId}_${secret}`, "meetpad-act-as": email } });
+    const me = await request.get("/api/v1/me", { headers: { authorization: `Bearer mp_app_${appId}_${secret}`, "meetpad-act-as": email } });
     expect(me.status()).toBe(200);
 
     await page.goto("/settings/integrations");

@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
-import { EMBED_EVENTS, EMBED_SOURCE, EMBED_VERSION } from "./protocol";
+import { EMBED_EVENTS, EMBED_SOURCE, EMBED_VERSION, embedSourceFor, LEGACY_EMBED_SOURCE } from "./protocol";
 
 const SOURCE_CODE = readFileSync(fileURLToPath(new URL("../../public/embed.js", import.meta.url)), "utf8");
 const MAX_GZIP_BYTES = 15 * 1024; // NFR-003
@@ -176,14 +176,15 @@ describe("public/embed.js", () => {
     expect(params.get("company")).toBe("ACME");
     expect(params.getAll("topics")).toEqual(["a", "b"]);
     expect(params.has("notes")).toBe(false);
-    expect(api.buildUrl("ada")).toBe("https://cal.example/ada?embed=1");
+    expect(api.buildUrl("ada")).toBe("https://cal.example/ada?embedSource=meetpad&embed=1");
+    expect(new URL(api.buildUrl("ada", { embedSource: "opencalendar" })).searchParams.getAll("embedSource")).toEqual(["meetpad"]);
   });
 
   it("passes booking-link parameters: layout, date, month, duration and slot", () => {
     const { api } = load();
     const params = (config: Record<string, unknown>) => new URL(api.buildUrl("ada/intro", config)).searchParams;
     const url = params({ layout: "week", date: "2026-10-01", month: "2026-10", duration: 45, slot: "2026-10-01T09:30:00Z" });
-    expect(Object.fromEntries(url)).toEqual({ layout: "week", date: "2026-10-01", month: "2026-10", duration: "45", slot: "2026-10-01T09:30:00Z", embed: "1" });
+    expect(Object.fromEntries(url)).toEqual({ layout: "week", date: "2026-10-01", month: "2026-10", duration: "45", slot: "2026-10-01T09:30:00Z", embed: "1", embedSource: "meetpad" });
     expect(params({ layout: "month" }).get("layout")).toBe("month");
     // Epoch milliseconds and Date objects become ISO 8601 UTC starts.
     expect(params({ slot: Date.UTC(2026, 9, 1, 9, 30) }).get("slot")).toBe("2026-10-01T09:30:00.000Z");
@@ -247,6 +248,18 @@ describe("public/embed.js", () => {
     expect(all).toHaveBeenCalledTimes(3);
     expect(customEvents.map((e) => e.type)).toContain("meetpad:bookingSuccessful");
     expect(customEvents.map((e) => e.type)).toContain("opencalendar:bookingSuccessful");
+  });
+
+  it("accepts messages under the Meetpad source and the source frames used before the rename", () => {
+    const { api, post } = load();
+    const { iframe } = api.inline({ calLink: "ada/intro", elementOrSelector: "#host" });
+    const all = vi.fn();
+    api.on("*", all);
+    const from = (source: string) => ({ origin: "https://cal.example", source: iframe.contentWindow, data: { ...message("ready"), source } });
+    post(from(EMBED_SOURCE));
+    post(from(LEGACY_EMBED_SOURCE));
+    post(from("meetpad-host"));
+    expect(all).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -318,5 +331,13 @@ describe("public/embed.js names: Meetpad, and the older OpenCalendar ones", () =
   it("names itself Meetpad in the errors it reports", () => {
     const { api } = load();
     expect(() => api.buildUrl("../x")).toThrow(/^Meetpad: calLink/);
+  });
+});
+
+describe("the frame's message source", () => {
+  it("is meetpad when the frame's URL asks for it, and the protocol v1 source otherwise", () => {
+    expect(embedSourceFor("?embed=1&embedSource=meetpad")).toBe("meetpad");
+    expect(embedSourceFor("?embed=1")).toBe("opencalendar");
+    expect(embedSourceFor("?embed=1&embedSource=other")).toBe("opencalendar");
   });
 });

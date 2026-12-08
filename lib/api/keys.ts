@@ -3,8 +3,8 @@ import { hashToken } from "@/lib/ids";
 
 /**
  * API scopes and app secrets. An admin installs an app with its scopes; its secret reads
- * `lc_app_<appId>_<secret>`, 32 random bytes of secret in base64url. Only the SHA-256 of the
- * secret part is stored.
+ * `mp_app_<appId>_<secret>`, 32 random bytes of secret in base64url. Only the SHA-256 of the
+ * secret part is stored. Secrets issued before 0.21 start with `lc_app_` and are still accepted.
  */
 
 export const API_SCOPES = [
@@ -57,14 +57,18 @@ export function normalizeScopes(requested: unknown): ApiScope[] {
 }
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const APP_TOKEN_RE = new RegExp(`^lc_app_(${UUID})_([A-Za-z0-9_-]{43})$`);
+/** The prefix of new app secrets. */
+export const APP_TOKEN_PREFIX = "mp_app_";
+/** The prefix of app secrets issued before 0.21; still verified, because clients store their secret. */
+export const LEGACY_APP_TOKEN_PREFIX = "lc_app_";
+const APP_TOKEN_RE = new RegExp(`^(?:${APP_TOKEN_PREFIX}|${LEGACY_APP_TOKEN_PREFIX})(${UUID})_([A-Za-z0-9_-]{43})$`);
 
 export type NewAppSecret = { token: string; hash: string };
 
 /** A fresh secret for the app `appId`: the token to show once and the hash to store. */
 export function generateAppSecret(appId: string): NewAppSecret {
   const secret = randomBytes(32).toString("base64url");
-  return { token: `lc_app_${appId}_${secret}`, hash: hashToken(secret) };
+  return { token: `${APP_TOKEN_PREFIX}${appId}_${secret}`, hash: hashToken(secret) };
 }
 
 /** The app id and secret in a token of the app shape, or null. */

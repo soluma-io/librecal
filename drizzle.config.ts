@@ -5,7 +5,7 @@ export default defineConfig({
   schema: "./db/schema/index.ts",
   out: "./db/migrations",
   casing: "snake_case",
-  dbCredentials: { url: process.env.DATABASE_URL ?? "postgres://opencal:opencal@localhost:5433/opencal" },
+  dbCredentials: { url: process.env.DATABASE_URL ?? "postgres://meetpad:meetpad@localhost:5433/meetpad" },
   strict: true,
   verbose: true,
 });

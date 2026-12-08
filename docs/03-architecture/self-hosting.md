@@ -61,13 +61,13 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: opencalendar
+      POSTGRES_USER: ${POSTGRES_USER:-opencalendar}   # .env.example sets meetpad; see below
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: opencalendar
+      POSTGRES_DB: ${POSTGRES_DB:-opencalendar}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U opencalendar"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       retries: 10
 
@@ -78,7 +78,7 @@ services:
       postgres: { condition: service_healthy }
     env_file: .env
     environment:
-      DATABASE_URL: postgres://opencalendar:${POSTGRES_PASSWORD}@postgres:5432/opencalendar
+      DATABASE_URL: postgres://${POSTGRES_USER:-opencalendar}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-opencalendar}
       WORKER_MODE: external
     ports:
       - "127.0.0.1:3000:3000"                # only the local reverse proxy reaches it
@@ -95,7 +95,7 @@ services:
       app: { condition: service_healthy }   # app runs migrations first
     env_file: .env
     environment:
-      DATABASE_URL: postgres://opencalendar:${POSTGRES_PASSWORD}@postgres:5432/opencalendar
+      DATABASE_URL: postgres://${POSTGRES_USER:-opencalendar}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-opencalendar}
     healthcheck:                             # the worker's own heartbeat, not the web port
       test: ["CMD", "node", "worker.js", "--health"]
       interval: 30s
@@ -124,7 +124,8 @@ with a readable error listing missing/invalid values.
 
 | Variable | Required | Example / default | Purpose |
 |---|---|---|---|
-| `DATABASE_URL` | yes | `postgres://user:pass@host:5432/opencalendar` | Postgres connection |
+| `DATABASE_URL` | yes | `postgres://user:pass@host:5432/meetpad` | Postgres connection |
+| `POSTGRES_USER`, `POSTGRES_DB` | `docker-compose.yml` only | `meetpad` (in `.env.example`) | Name of the bundled Postgres's user and database. Left out, they are `opencalendar`: an install made before 0.21 keeps its names ([database names](#database-and-volume-names)) |
 | `APP_URL` | yes | `https://cal.example.com` | Public base URL (links, OAuth callbacks, ICS, CSP); runtime, no rebuild |
 | `AUTH_SECRET` | yes | 32+ random bytes | Better Auth signing secret; also encrypts stored sign-in OAuth tokens (changing it signs everyone out and those users sign in with Google/Microsoft again) |
 | `ENCRYPTION_KEY` | yes | `openssl rand -base64 32` | AES-256-GCM key for credentials |
@@ -396,7 +397,7 @@ How it behaves:
 1. In Coolify: **New Resource → Docker Compose Empty**, paste the file and save.
 2. Set `SMTP_HOST` and `SMTP_FROM` (plus `SMTP_USER`/`SMTP_PASSWORD`/`SMTP_PORT` if needed).
    Coolify marks them as required and will not deploy without them.
-3. Give the `opencalendar` service a domain (Coolify generates one otherwise) and deploy.
+3. Give the `meetpad` service a domain (Coolify generates one otherwise) and deploy.
 
 Coolify generates `AUTH_SECRET`, the Postgres password and `ENCRYPTION_KEY`. The key uses
 `SERVICE_REALBASE64_32_*` because it must decode to 32 bytes; Coolify's `SERVICE_BASE64_*` values
@@ -404,6 +405,14 @@ are plain random text despite the name. **Back the generated `ENCRYPTION_KEY` up
 stored calendar credentials cannot be decrypted. Coolify's proxy is on a private Docker network,
 so the default `TRUSTED_PROXIES` already covers it. Sign up right after the first deploy: the first
 account becomes the administrator.
+
+**Updating a Coolify deployment:** change the image tags of the two services in the compose file
+you deployed. Do not paste a newer template over it. A deployment made from the template before
+0.21 has older names: the web service `opencalendar` (Coolify keys its URL on it,
+`SERVICE_URL_OPENCALENDAR`), the volume `opencalendar-postgres-data` and the database
+`opencalendar`. Coolify names the volume after the resource and the volume name, so pasting the
+newer template would start an empty database beside the old one, and the first account to sign up
+there would become the administrator. Both sets of names work; only new deployments get `meetpad`.
 
 ## Modified builds (AGPL)
 
@@ -490,19 +499,49 @@ changes: same database, volumes and environment variables. Run Compose from the 
 before: it names the database volume after the folder. If you move to a new folder (for example a
 fresh `meetpad` clone), set `COMPOSE_PROJECT_NAME` to the old folder's name first.
 
+### Upgrading to 0.21: the last OpenCalendar and LibreCal names
+
+0.21 gives every remaining name a Meetpad name. Nothing needs to change on your side when you
+upgrade; the older names keep working as the table below says. Worth doing in your own time:
+
+- **Prometheus:** move dashboards and alerts from `opencalendar_*` to `meetpad_*`. 0.21 publishes
+  every metric under both names with the same values; 0.22 drops the `opencalendar_*` aliases.
+- **API apps:** new and rotated app secrets start with `mp_app_`. Secrets that start with `lc_app_`
+  keep working; rotate them when convenient, nothing forces it.
+- **Embeds:** frames the loader (`/embed.js`) and the embed builder make now post
+  `source: "meetpad"`. A page that listens to a frame directly, without the loader, keeps getting
+  `source: "opencalendar"` until it adds `embedSource=meetpad` to the frame URL
+  ([embeds](./embeds.md#names-from-before-the-rename)).
+- **Database:** see [database and volume names](#database-and-volume-names); an existing install
+  keeps its names and needs no change.
+
+#### Database and volume names
+
+| | New install (0.21 on) | Install made before 0.21 |
+|---|---|---|
+| `docker-compose.yml` database and user | `meetpad`, from `POSTGRES_DB` and `POSTGRES_USER` in `.env` (copied from `.env.example`) | `opencalendar`: its `.env` has neither variable, and Compose falls back to the older names |
+| `docker-compose.yml` volume | `<folder>_pgdata` | the same, unchanged |
+| Coolify service, URL variable, volume, database | `meetpad`, `SERVICE_URL_MEETPAD`, `meetpad-postgres-data`, `meetpad` | `opencalendar`, `SERVICE_URL_OPENCALENDAR`, `opencalendar-postgres-data`, `opencalendar`: keep the file you deployed |
+| Development database (`docker-compose.dev.yml`) | `meetpad` | `opencal`; keep the older `DATABASE_URL` in `.env` ([setup](../04-development/setup.md)) |
+
+Meetpad never renames or moves a database: there is no data migration. To give an existing
+install the new names anyway, dump the database, start a new install with the `meetpad` names and
+restore the dump into it ([backups](#backups)). Do not add `POSTGRES_USER=meetpad` to the `.env`
+of an existing install: Postgres only reads it when it creates an empty volume, so the app would
+fail to sign in to the database.
+
 ### Renamed internal names
 
-The project was called OpenCalendar, then LibreCal, now Meetpad. Names that still said OpenCalendar
-now say Meetpad where that is safe; wherever outside code, stored data or an earlier version of a
-running process uses the old name, the old name is still accepted or kept. Nothing needs to change
-on your side when you upgrade.
+The project was called OpenCalendar, then LibreCal, now Meetpad. Every name says Meetpad; wherever
+outside code, stored data or an earlier version of a running process uses the old name, the old
+name is still accepted or kept. Nothing needs to change on your side when you upgrade.
 
 | Name | New name | Old still accepted? | Why |
 |---|---|---|---|
 | `window.OpenCalendar` (embed API) | `window.Meetpad` | Yes, the same object | Partner sites call the old name |
 | `data-opencalendar-inline`, `-link`, `-config`, `-ready` | `data-meetpad-*` | Yes, read when the new attribute is absent | Partner sites' HTML; the embed builder now generates the new names |
 | `opencalendar:<event>` DOM events | `meetpad:<event>` | Yes, both dispatched | Partner sites listen to the old names |
-| Embed postMessage `source: "opencalendar"` | unchanged | Kept | Part of embed protocol v1; pages that listen to the frame directly check it ([embeds](./embeds.md#names-from-before-the-rename)) |
+| Embed postMessage `source: "opencalendar"` | `source: "meetpad"` (0.21), for frames whose URL has `embedSource=meetpad`, as the loader and the embed builder's iframe code make them | Yes: a frame without the parameter keeps the older source, and the loader accepts both | Pages that listen to a frame directly check the older source ([embeds](./embeds.md#names-from-before-the-rename)) |
 | `X-OpenCalendar-Event`, `-Delivery`, `-Signature` (webhooks) | `X-Meetpad-*` | Yes, both sent with the same values (old ones deprecated) | Receivers verify the old signature header |
 | Webhook User-Agent `OpenCalendar-Webhooks/1` | `Meetpad-Webhooks/1 OpenCalendar-Webhooks/1` | Yes, both product tokens | Receivers may match on the old token |
 | Custom webhook header prefix `X-OpenCalendar-` (refused) | `X-Meetpad-` also refused | Yes | Both prefixes belong to the fixed headers |
@@ -511,11 +550,14 @@ on your side when you upgrade.
 | Signed email links (accept/reject), key label `opencalendar:signed-link:v1` | `meetpad:signed-link:v1` | Yes, verified with either | Links in emails sent before the upgrade must keep working until they expire |
 | OAuth connect state cookie, encryption label `opencalendar:oauth-state` | `meetpad:oauth-state` | Yes, opened with either | A connection started just before the upgrade can finish |
 | Booking captcha key label `opencalendar:captcha:v1` | `meetpad:captcha:v1` | Yes, verified with either | A challenge issued just before the upgrade can be solved |
-| Advisory lock `opencalendar:first-admin` | unchanged | Kept | Old and new processes overlapping during an upgrade must take the same lock |
-| Prometheus metrics `opencalendar_*` | unchanged | Kept | Dashboards and alerts query these names; duplicating every series is not worth it |
+| Advisory lock `opencalendar:first-admin` | `meetpad:first-admin` (0.21) | Yes, 0.21 takes both, until 0.22 | Old and new processes overlapping during an upgrade must exclude each other |
+| Prometheus metrics `opencalendar_*` | `meetpad_*` (0.21) | Yes, both published with the same values, until 0.22 | Dashboards and alerts query the older names; move them in 0.21 |
+| App secret prefix `lc_app_` | `mp_app_` (0.21) | Yes, verified for good | Apps store their secret |
+| OAuth connect state cookie `oc_oauth` | `meetpad_oauth` (0.21) | Yes, read and cleared, until 0.22 | A connection started just before the upgrade can finish |
 | Calendar file `PRODID:-//OpenCalendar//EN` | `-//Meetpad//EN` | No | Names the producing software only; event UIDs are unchanged |
-| Database name and user, Compose volume, `OPENCALENDAR_IMAGE`, Coolify service `opencalendar` | unchanged (`MEETPAD_IMAGE` is read first) | Kept | Existing installs keep their data, secrets and settings |
-| In-process globals (`__opencalDb`, `__ocInstanceSettingsCache`, …), the proxy's `x-opencal-embed` request header | `__meetpad*`, `x-meetpad-embed` | No | Internal to one process; never stored or seen outside |
+| `OPENCALENDAR_IMAGE` | `MEETPAD_IMAGE` | Yes, read when `MEETPAD_IMAGE` is not set | Existing installs' `.env` |
+| Database name and user, Coolify service and volume | `meetpad` for new installs (0.21) | Yes, an install keeps its names ([database and volume names](#database-and-volume-names)) | Existing installs keep their data, secrets and settings |
+| In-process globals (`__opencalDb`, `__ocInstanceSettingsCache`, …), the proxy's `x-opencal-embed` and `x-oc-lang` request headers | `__meetpad*`, `x-meetpad-embed`, `x-meetpad-lang` | No | Internal to one process; never stored or seen outside |
 
 ### Upgrading to 0.11: the organization model
 
@@ -572,7 +614,7 @@ accounts, settings) is lost; export or note it first if you need it.
 1. Stop the app and the worker, so nothing writes while you restore:
    `docker compose stop app worker`.
 2. Restore the dump taken right before the upgrade (Postgres keeps running):
-   `docker compose exec -T postgres pg_restore -U opencalendar -d opencalendar --clean --if-exists < backup-before-upgrade.dump`.
+   `docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < backup-before-upgrade.dump`.
 3. Set the image back to the version you ran before, as a full version: for example
    `MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.12.0` in `.env`, or `image:` in your compose
    file. A minor tag such as `0.12` would pull the newer patch again. Versions up to 0.11 exist
@@ -589,13 +631,14 @@ upgrade to the last minor of the previous major first.
 Everything (users, bookings, encrypted credentials, job queue) is in Postgres.
 
 ```bash
-# nightly logical backup
-docker compose exec -T postgres pg_dump -U opencalendar -Fc opencalendar > backup-$(date +%F).dump
+# nightly logical backup (the container knows its own user and database: meetpad, or opencalendar
+# for an install made before 0.21)
+docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > backup-$(date +%F).dump
 # restore into an empty database
-docker compose exec -T postgres pg_restore -U opencalendar -d opencalendar --clean --if-exists < backup-2026-09-28.dump
+docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < backup-2026-09-28.dump
 ```
 
-- **Restore drill (NFR-014):** `docker compose exec -T postgres pg_restore -U opencalendar -d opencalendar --clean --if-exists < backup.dump`, then restart `app` and `worker`. Run it against a scratch instance before every release.
+- **Restore drill (NFR-014):** `docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < backup.dump`, then restart `app` and `worker`. Run it against a scratch instance before every release.
 - Restoring with a different `ENCRYPTION_KEY` does not corrupt anything, but queued emails and (from M2) stored credentials can't be decrypted: the worker logs `email.invalid_payload` and calendar connections show as errored until reconnected.
 - **Back up `ENCRYPTION_KEY` separately** (password manager). Without it, calendar credentials
   in a restored database are unusable (users would have to reconnect).

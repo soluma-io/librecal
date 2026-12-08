@@ -6,7 +6,7 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
-## [0.21.0] - 2026-12-08
+## [0.22.0] - 2026-12-08
 
 Single sign-on tested against real identity providers: Keycloak in CI, authentik in a lab run.
 Keycloak's metadata now saves, and each SAML provider can allow sign-in started at the identity
@@ -37,8 +37,52 @@ provider. No migration.
 
 ### Upgrade notes
 - No migration and no new setting. Existing SAML providers keep refusing sign-ins started at the
-  identity provider until an admin turns the switch on. Rolling back to 0.20.2 needs no schema
+  identity provider until an admin turns the switch on. Rolling back to 0.21.0 needs no schema
   change; a provider saved with the switch on is then refused again at those sign-ins.
+## [0.21.0] - 2026-12-08
+
+The last OpenCalendar and LibreCal names become Meetpad names. Everything written for the older
+names keeps working. No migration.
+
+### Changed
+- **App secrets start with `mp_app_`** (API-001). Secrets issued before, starting with `lc_app_`,
+  are still accepted; rotate them when convenient.
+- **Prometheus metrics are named `meetpad_*`** (NFR-010): `meetpad_bookings`,
+  `meetpad_job_queue_jobs`, `meetpad_calendar_sync_errors`, `meetpad_invalid_credentials` and
+  `meetpad_slot_request_duration_seconds`. Every metric is also still published under its
+  `opencalendar_*` name with the same values, marked deprecated; 0.22 drops those aliases.
+- **Embed frames post `source: "meetpad"`** (EMB-003) when their URL has `embedSource=meetpad`,
+  which `/embed.js` and the embed builder's iframe code now add. A frame without it keeps posting
+  `source: "opencalendar"`, so pages that listen to a frame directly keep working, and the loader
+  accepts both. Routing forms pass the parameter on to the booking page. A page that uses the
+  loader and also listens to its frames itself now gets `"meetpad"`; use `Meetpad.on` instead.
+- **New installs get `meetpad` database names.** `docker-compose.yml` reads `POSTGRES_USER` and
+  `POSTGRES_DB` from `.env`, and `.env.example` sets both to `meetpad`; without them Compose falls
+  back to `opencalendar`, so an existing install keeps its database. The Coolify template's
+  service, URL variable, volume and database are now `meetpad`. The development database
+  (`docker-compose.dev.yml`, CI) is `meetpad`.
+- Internal names: the admin role lock is `meetpad:first-admin` (0.21 also takes the older key, so
+  processes of both versions exclude each other during a rolling upgrade), the OAuth connect
+  cookie is `meetpad_oauth` (`oc_oauth` is still read), and the proxy's language header is
+  `x-meetpad-lang`.
+- A unit test (`lib/old-names.test.ts`) fails when an older project name appears outside the
+  compatibility shims, the history and the attribution.
+- The Coolify template pinned `0.13`; it now follows `0.21`.
+
+### Upgrade notes
+- **Nothing to change on upgrade.** No migration, no new required setting.
+- **Compose installs made before 0.21:** do not add `POSTGRES_USER` or `POSTGRES_DB` to your
+  `.env`. Your install keeps its `opencalendar` database and user; Postgres reads those variables
+  only when it creates an empty volume
+  ([database and volume names](docs/03-architecture/self-hosting.md#database-and-volume-names)).
+- **Coolify deployments made before 0.21:** change the two image tags in the file you deployed;
+  do not paste the new template over it, or Coolify starts an empty database beside the old one.
+- **Prometheus:** move dashboards and alerts to `meetpad_*` before 0.22.
+- **Development:** a `pgdata-dev` volume made before 0.21 keeps the `opencal` user; keep the older
+  `DATABASE_URL` in `.env`, or start with a fresh volume.
+- Rolling back to 0.20.2 needs no schema change. 0.20.2 does not know the `mp_app_` prefix: an
+  app given a secret by 0.21 sends it with `lc_app_` in place of `mp_app_` (the rest is the same)
+  until you upgrade again.
 
 ## [0.20.2] - 2026-12-08
 

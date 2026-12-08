@@ -297,6 +297,9 @@ test("metrics endpoint requires its token (NFR-010)", async ({ request }) => {
   const res = await request.get("/api/metrics", { headers: { authorization: `Bearer ${token}` } });
   expect(res.status()).toBe(200);
   const text = await res.text();
+  expect(text).toContain("# TYPE meetpad_slot_request_duration_seconds histogram");
+  expect(text).toContain("meetpad_bookings{status=");
+  // The names before 0.21 stay as aliases for one release.
   expect(text).toContain("# TYPE opencalendar_slot_request_duration_seconds histogram");
   expect(text).toContain("opencalendar_bookings{status=");
 });
