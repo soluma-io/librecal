@@ -204,7 +204,7 @@ test("team page: tabs, Availability from another tab, invitations, Settings save
   await expect(admin.getByRole("button", { name: /^Save/ })).toHaveCount(0);
   await expect(admin.getByRole("link", { name: "Webhooks for this team" })).toHaveAttribute(
     "href",
-    `/admin/integrations?tab=webhooks&scope=team:${teamId}`,
+    `/settings/integrations?tab=webhooks&scope=team:${teamId}`,
   );
   await expectAccessible(admin);
   // A refused value stays in its field with the reason under it, and holds back nothing else.
