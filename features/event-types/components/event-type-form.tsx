@@ -18,7 +18,6 @@ import {
 } from "react";
 import { useTimeZones } from "@/lib/use-time-zones";
 import { FormField } from "@/components/form-field";
-import { PAGE_FOOTER_CLASS } from "@/components/page-header";
 import { SaveFooter } from "@/components/shell/save-footer";
 import { TopBarMenu } from "@/components/overflow-menu";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -138,22 +137,20 @@ export function EditorFooter({ cancelHref }: { cancelHref?: string }) {
   const { state } = useContext(EditorContext);
   const t = useTranslations("eventTypes.editor");
   return (
-    <div className={PAGE_FOOTER_CLASS}>
-      <SaveFooter
-        form={FORM_ID}
-        label={t("save")}
-        saving={state.pending}
-        note={state.dirty ? t("unsaved") : null}
-        cancel={cancelHref ? { href: cancelHref, label: t("cancel") } : undefined}
-      />
-    </div>
+    <SaveFooter
+      form={FORM_ID}
+      label={t("save")}
+      saving={state.pending}
+      note={state.dirty ? t("unsaved") : null}
+      cancel={cancelHref ? { href: cancelHref, label: t("cancel") } : undefined}
+    />
   );
 }
 
 /**
- * The section list: a column beside the form from 1100 px, a row of tabs in the view row below.
- * `current` is null on a page that shows every section in one scroll (a new event type); the links
- * then jump to the section instead.
+ * The section list: a row of tabs under the top bar, as on every page with tabs. `current` is null
+ * on a page that shows every section in one scroll (a new event type); the links then jump to the
+ * section instead.
  */
 export function SectionNav({ sections, current, basePath, counts }: {
   sections: { key: SectionKey; label: string }[];
@@ -166,11 +163,7 @@ export function SectionNav({ sections, current, basePath, counts }: {
   const t = useTranslations("eventTypes.sections");
   const shown = { ...counts, ...state.counts };
   return (
-    <nav
-      aria-label={t("nav")}
-      data-shell="view-row"
-      className={SECTION_NAV_CLASS}
-    >
+    <nav aria-label={t("nav")} data-shell="view-row" className={SECTION_NAV_CLASS}>
       {sections.map((s) => {
         const count = shown[s.key];
         const invalid = state.invalid.includes(s.key);

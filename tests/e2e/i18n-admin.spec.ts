@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { execSql, signUpVerified, waitForHydration } from "./helpers";
+import { execSql, expectTopBar, signUpVerified, waitForHydration } from "./helpers";
 import { de, expectNoEnglish, makeGerman } from "./i18n";
 
 test.describe.configure({ timeout: 240_000 });
@@ -60,7 +60,7 @@ test("a German administrator finds Users, Sign-ups, an account's page and Brandi
   await page.goto("/settings/users");
   await page.getByTestId(`user-row-${memberEmail}`).click();
   await expect(page).toHaveURL(/\/settings\/users\/[^/?]+$/);
-  await expect(bar.getByRole("heading", { level: 1 })).toHaveText("Max Beispiel");
+  await expectTopBar(page, de("settings", "nav.sections.users"), ["Max Beispiel"]);
   await expect(page.getByText(de("admin", "user.roleDescription"))).toBeVisible();
   await expect(page.getByRole("button", { name: de("admin", "user.disable") })).toBeVisible();
   await expectNoEnglish(page, [...NAMESPACES], fixtures);

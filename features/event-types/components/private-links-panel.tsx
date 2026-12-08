@@ -12,7 +12,14 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { deletePrivateLinkAction } from "../server/extras-actions";
 import { PrivateLinkSheet } from "./private-link-sheet";
 
-export type PrivateLinkItem = { id: string; url: string; status: "active" | "used" | "expired"; expires: string | null };
+export type PrivateLinkItem = {
+  id: string;
+  url: string;
+  status: "active" | "used" | "expired";
+  /** Dates as YYYY-MM-DD. */
+  expires: string | null;
+  used: string | null;
+};
 
 const STATUS_KEY = { active: "statusActive", used: "statusUsed", expired: "statusExpired" } as const;
 
@@ -23,10 +30,10 @@ const codeOf = (url: string) => new URL(url).searchParams.get("link") ?? url;
 export function PrivateLinksPanel({ eventTypeId, links, linkOnly }: { eventTypeId: string; links: PrivateLinkItem[]; linkOnly: boolean }) {
   const [deleting, startDelete] = useTransition();
   const t = useTranslations("eventTypes.privateLinks");
-  /** "Expires 2026-12-31, unused": the row's quiet line. */
+  /** "Expires 2026-12-31, unused", "Used 2026-09-28": the row's quiet line. */
   const describe = (l: PrivateLinkItem): string => {
-    if (l.status === "used") return t("lineUsed");
-    if (l.status === "expired") return t("lineExpired");
+    if (l.status === "used") return l.used ? t("lineUsedOn", { date: l.used }) : t("lineUsed");
+    if (l.status === "expired") return l.expires ? t("lineExpiredOn", { date: l.expires }) : t("lineExpired");
     return l.expires ? t("lineExpires", { date: l.expires }) : t("lineNever");
   };
   const pathname = usePathname();

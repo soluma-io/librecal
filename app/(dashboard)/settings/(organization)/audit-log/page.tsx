@@ -19,7 +19,7 @@ export default async function AuditLogSettingsPage({ searchParams }: PageProps<"
   const audit = await loadAuditLogView(getDb(), admin, await searchParams);
   if (!audit) notFound();
   return (
-    <SettingsFrame wide>
+    <SettingsFrame kind="list">
       <AuditLog data={audit} path={PATH} />
     </SettingsFrame>
   );

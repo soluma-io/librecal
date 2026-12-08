@@ -4,26 +4,14 @@ import { FieldDescription, FieldError } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 
 /**
- * A page of sections under the bars: the section list beside the column that shows one section at a
- * time (the list is a row of tabs in the view row below 1100 px). The event type editor and Settings use it.
- */
-export function SectionLayout({ nav, children }: { nav: ReactNode; children: ReactNode }) {
-  return (
-    <div className="-mt-4 grid gap-x-8 gap-y-4 wide:mt-0 wide:grid-cols-[220px_minmax(0,1fr)]">
-      {nav}
-      <div className="flex min-w-0 max-w-[760px] flex-col gap-4 wide:pt-4">{children}</div>
-    </div>
-  );
-}
-
-/**
- * The section list: a sticky row of tabs in the view row below 1100 px, a column beside the form from
- * there. Its links carry `aria-current="page"` on the shown section.
+ * An editor's section list (the event type editor): a sticky row of tabs under the top bar, PageFrame's
+ * `tabs`, like every row of tabs; the form below shows one section at a time. Its links carry
+ * `aria-current="page"` on the shown section.
  */
 export const SECTION_NAV_CLASS =
-  "sticky top-[calc(var(--shell-bar)+1px)] z-10 -mx-4 flex h-[var(--shell-row)] items-center gap-1 overflow-x-auto border-b border-border bg-background px-4 wide:top-[calc(var(--shell-bar)+1rem)] wide:z-0 wide:mx-0 wide:h-auto wide:flex-col wide:items-stretch wide:self-start wide:overflow-visible wide:border-b-0 wide:px-0";
+  "sticky top-[calc(var(--shell-bar)+1px)] z-10 flex h-[var(--shell-row)] shrink-0 items-stretch gap-1 overflow-x-auto border-b border-border bg-background px-2 [scrollbar-width:none]";
 export const SECTION_LINK_CLASS =
-  "flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm hover:bg-accent/60 aria-[current=page]:bg-accent aria-[current=page]:font-medium wide:h-8 wide:justify-between";
+  "flex h-full shrink-0 items-center gap-1.5 px-2 text-sm whitespace-nowrap text-muted-foreground outline-offset-[-2px] hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_-1px_0_var(--foreground)]";
 
 /** The dot and the spoken word that mark a section holding a field with an error. */
 export function InvalidMark() {

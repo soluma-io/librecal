@@ -12,8 +12,6 @@ import {
   type TeamPanel,
   type TeamTabContext,
   type TeamTabId,
-  type TeamViewer,
-  teamCrumbs,
   teamTabHref,
 } from "@/features/teams/components/team-tabs";
 import { getTeamScheduleView } from "../server/service";
@@ -34,16 +32,13 @@ export const teamScheduleHref = (teamId: string, id: string) => `/teams/${teamId
 export const newTeamScheduleHref = (teamId: string) => `${teamTabHref(teamId, "schedules")}&schedule=new`;
 
 /**
- * Where a page under a team's page stands (a team schedule, event type or routing form), as
- * PageHeader's `path`: the viewer's way to the team (Administration / Teams for an admin, Teams for
- * a manager), then the team, linking back to the tab the item lives on. The item's own name is the
- * title, as on the team's page and an attribute's page.
+ * Where a page under a team's page stands (a team schedule, event type or routing form), as the
+ * levels PageHeader puts after Teams: the team, linking back to the tab the item lives on (`listHref`).
+ * The page adds the item's own name after it.
  */
-export async function teamEditorPlace(viewer: TeamViewer, team: { id: string; name: string }, tab: TeamTabId): Promise<{ path: Crumb[] }> {
-  const t = await getTranslations("teams.page");
-  return {
-    path: [...teamCrumbs(viewer).map((c) => ({ label: t(`crumbs.${c.key}`), href: c.href })), { label: team.name, href: teamTabHref(team.id, tab) }],
-  };
+export function teamEditorPlace(team: { id: string; name: string }, tab: TeamTabId): { crumbs: Crumb[]; listHref: string } {
+  const listHref = teamTabHref(team.id, tab);
+  return { crumbs: [{ label: team.name, href: listHref }], listHref };
 }
 
 export type TeamScheduleRow = { id: string; name: string; timeZone: string; hours: string };

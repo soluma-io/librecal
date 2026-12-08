@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { configureProfile, execSql, expectAccessible, expectSaved, guardBrowserErrors, pickOption, queryValue, signUpAs, signUpVerified, waitForHydration } from "./helpers";
+import { configureProfile, execSql, expectAccessible, expectSaved, expectTopBar, guardBrowserErrors, pickOption, queryValue, signUpAs, signUpVerified, waitForHydration } from "./helpers";
 
 /**
  * Settings (0.14): one page per section, a section nav beside the page (a row of tabs on a phone),
@@ -15,8 +15,7 @@ test("settings: sections are pages beside a section nav; the frame follows the s
   await waitForHydration(page);
 
   const bar = page.locator("[data-shell=top-bar]");
-  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/Settings/);
-  await expect(bar.locator("h1")).toHaveText("Profile");
+  await expectTopBar(page, "Profile");
   await expect(bar.getByRole("button", { name: /save/i })).toHaveCount(0);
   const sections = page.getByRole("navigation", { name: "Settings" });
   await expect(sections.getByRole("link", { name: "Profile" })).toHaveAttribute("aria-current", "page");
@@ -55,6 +54,7 @@ test("settings save as they change: text after a pause, switches and selects at 
   await page.getByRole("switch", { name: "Allow group bookings with you" }).click();
   await expectSaved(page);
   // The sidebar's picture follows the new name.
+  await page.goto("/home");
   await expect(page.locator("[data-shell=panel]").first().getByRole("link", { name: "Your profile: Sol Saved" })).toBeVisible();
 
   await page.goto("/settings/preferences");
@@ -82,7 +82,8 @@ test("each person picks their language; the app and its sidebar switch at once a
   await waitForHydration(page);
   await pickOption(page, page.getByRole("combobox", { name: "Language" }), "Deutsch");
   await expect(page.locator("[data-shell=top-bar] h1")).toHaveText("Präferenzen");
-  await expect(page.locator("[data-shell=panel]").first().getByRole("link", { name: "Einstellungen" })).toBeVisible();
+  // Inside Settings the sidebar is the Settings nav; its way back reads in German too.
+  await expect(page.locator("[data-shell=panel]").first().getByRole("link", { name: "Zurück zu Meetpad" })).toBeVisible();
   await page.goto("/home");
   await expect(page.locator("html")).toHaveAttribute("lang", "de");
   await page.goto("/settings/preferences");
@@ -162,7 +163,7 @@ test("a refused save shows its error at the field, keeps the value and holds bac
   await page.context().close();
 });
 
-test("settings on a phone: one bar, the sections as a row of tabs that scrolls sideways", async ({ page }) => {
+test("settings on a phone: one bar, the sections in the menu in place of the app's", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signUpVerified(page, "Pia Settings", "settingsp");
   await page.goto("/settings");
@@ -170,12 +171,15 @@ test("settings on a phone: one bar, the sections as a row of tabs that scrolls s
   await expect(page.locator("header:visible")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
   await expect(page.locator("[data-shell=top-bar] h1")).toHaveText("Profile");
-  await expect(page.getByRole("navigation", { name: "Path" })).toBeHidden();
-  const row = page.locator("[data-settings-nav]");
-  expect(await row.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
-  await row.getByRole("link", { name: "Help" }).click();
+  await expect(page.locator("[data-settings-nav]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Open menu" }).click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer.locator("[data-nav=settings]")).toBeVisible();
+  await expect(drawer.locator("[data-nav=app]")).toHaveCount(0);
+  await expect(drawer.getByRole("link", { name: "Back to Meetpad" })).toHaveAttribute("href", "/home");
+  await drawer.getByRole("link", { name: "Help" }).click();
   await expect(page).toHaveURL(/\/settings\/help$/);
-  await expect(row.getByRole("link", { name: "Help" })).toBeInViewport();
+  await expect(page.locator("[data-shell=top-bar] h1")).toHaveText("Help");
   // The column takes the width, 16 px at the sides.
   const section = (await page.getByRole("heading", { name: "Keyboard" }).locator("xpath=ancestor::section[1]").boundingBox())!;
   expect(section.x).toBe(16);

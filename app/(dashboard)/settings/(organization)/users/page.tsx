@@ -145,12 +145,13 @@ export default async function UsersAdminPage({ searchParams }: PageProps<"/setti
   const inviteHref = `${here}${here.includes("?") ? "&" : "?"}sheet=invite`;
 
   return (
-    <>
-      <SettingsFrame actions={<PrimaryAction href={inviteHref} label={t("inviteShort")} />}>
-        {list}
-        <PendingInvitations invitations={pending} />
-      </SettingsFrame>
-      {one(params.sheet) === "invite" && <InviteUsersSheet closeHref={here} />}
-    </>
+    <SettingsFrame
+      kind="list"
+      actions={<PrimaryAction href={inviteHref} label={t("inviteShort")} />}
+      sheet={one(params.sheet) === "invite" && <InviteUsersSheet closeHref={here} />}
+    >
+      {list}
+      <PendingInvitations invitations={pending} />
+    </SettingsFrame>
   );
 }

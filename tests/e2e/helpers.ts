@@ -121,6 +121,16 @@ export async function pickDate(page: Page, trigger: Locator, iso: string) {
  * Waits until React has hydrated the page's first form. Typing earlier is lost: hydration puts a
  * controlled input back to its state value (seen in WebKit against the slower dev server).
  */
+/**
+ * The top bar reads "<place> / <level> / …" (docs/04-development/ui-shell.md): the place (the lit
+ * sidebar row) is the title, each level after it. With no levels, the page is the place itself.
+ */
+export async function expectTopBar(page: Page, place: string | RegExp, levels: (string | RegExp)[] = []) {
+  const bar = page.locator("[data-shell=top-bar]");
+  await expect(bar.locator("h1")).toHaveText(place);
+  await expect(bar.locator("[data-shell=crumb]")).toHaveText(levels.map((l) => (typeof l === "string" ? `/ ${l}` : l)));
+}
+
 export async function waitForHydration(page: Page) {
   await page.waitForFunction(() => {
     const form = document.querySelector("main form");

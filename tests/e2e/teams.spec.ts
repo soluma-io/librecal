@@ -1,16 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import {
-  addMemberAsAdmin,
-  configureProfile,
-  createTeamAsAdmin,
-  expectAccessible,
-  firstSlotButton,
-  guardBrowserErrors,
-  pickFirstAvailableDay,
-  pickOption,
-  signUpAs,
-  waitForHydration,
-} from "./helpers";
+import { addMemberAsAdmin, configureProfile, createTeamAsAdmin, expectAccessible, expectTopBar, firstSlotButton, guardBrowserErrors, pickFirstAvailableDay, pickOption, signUpAs, waitForHydration } from "./helpers";
 import { uniqueEmail, waitForEmail } from "./mailpit";
 
 /**
@@ -149,7 +138,7 @@ test("team page: tabs, Availability from another tab, invitations, Settings save
   const teamId = await createTeamAsAdmin(admin, `Tabs ${stamp}`);
   const teamPath = `/teams/${teamId}`;
   const bar = admin.locator("[data-shell=top-bar]");
-  await expect(bar.getByRole("heading", { level: 1 })).toHaveText(`Tabs ${stamp}`);
+  await expectTopBar(admin, "Teams", [`Tabs ${stamp}`]);
   await expect(admin.getByText("No event types yet")).toBeVisible();
   // Eight tabs; the ones that do not fit fold into "+N More" (rule 13).
   const tabs = admin.getByRole("navigation", { name: `Tabs ${stamp}` });
@@ -218,7 +207,7 @@ test("team page: tabs, Availability from another tab, invitations, Settings save
   await expect(admin.locator("main form[data-saving]")).toHaveCount(0);
   await expect(admin.locator("main form > [role=status]").first()).toHaveText("Saved.");
   await admin.reload();
-  await expect(bar.getByRole("heading", { level: 1 })).toHaveText(`Tabs ${stamp} renamed`);
+  await expectTopBar(admin, "Teams", [`Tabs ${stamp} renamed`]);
   await expect(admin.getByLabel("Brand color", { exact: true })).toHaveValue("#2563eb");
   // Delete team is the Danger zone, behind a confirm.
   await expect(admin.getByRole("heading", { name: "Danger zone" })).toBeVisible();

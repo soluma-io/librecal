@@ -100,10 +100,10 @@ describe("ViewRow", () => {
     expect(html(<ViewRow end="Times in UTC" />)).toMatch(/<span class="[^"]*text-xs[^"]*text-muted-foreground[^"]*">Times in UTC</);
   });
 
-  it("is padded 0 12, 16 on a phone", () => {
+  it("is padded 0 8, so the first tab's word starts 16 px in, on the content's edge", () => {
     const row = html(<ViewRow />).match(/data-shell="view-row" class="([^"]*)"/)?.[1].split(" ") ?? [];
-    expect(row).toContain("px-4");
-    expect(row).toContain("medium:px-3");
+    expect(row).toContain("px-2");
+    expect(row.some((c) => c.startsWith("medium:px-"))).toBe(false);
   });
 });
 
@@ -125,7 +125,7 @@ describe("ViewChips", () => {
   it("is a sticky 40 px line under the view row, with the board's chips", () => {
     const out = html(<ViewChips chips={[chip]} resetHref="/b" />);
     const line = out.match(/data-shell="view-chips" class="([^"]*)"/)?.[1].split(" ") ?? [];
-    expect(line).toEqual(expect.arrayContaining(["sticky", "top-[calc(var(--shell-bar)+1px+var(--shell-row))]", "h-[var(--shell-row)]", "bg-background", "px-4", "medium:px-3"]));
+    expect(line).toEqual(expect.arrayContaining(["sticky", "top-[calc(var(--shell-bar)+1px+var(--shell-row))]", "h-[var(--shell-row)]", "bg-background", "px-4"]));
     const chipClass = out.match(/data-shell="view-chip" class="([^"]*)"/)?.[1].split(" ") ?? [];
     expect(chipClass).toEqual(expect.arrayContaining(["h-6", "rounded-md", "bg-muted"]));
     expect(chipClass).not.toContain("rounded-full");

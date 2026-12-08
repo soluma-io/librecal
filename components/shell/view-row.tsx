@@ -7,8 +7,8 @@ import { type ReactNode, useRef } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { splitTabs, useCurrentTabInView, useTabFit } from "./use-tab-fit";
 
-/** Padding 0 12, 16 on a phone; the negative margin cancels the page column's own padding. */
-const LINE_CLASS = "-mx-4 flex h-[var(--shell-row)] items-center border-b border-border bg-background px-4 medium:px-3";
+/** A 40 px line across the main view, under the top bar (PageFrame's `tabs`). */
+const LINE_CLASS = "flex h-[var(--shell-row)] shrink-0 items-center border-b border-border bg-background";
 
 /**
  * The 40 px row under the top bar: the page's views at the start (`children`, usually a `ViewTabs`), and at the end
@@ -18,7 +18,7 @@ const LINE_CLASS = "-mx-4 flex h-[var(--shell-row)] items-center border-b border
  */
 export function ViewRow({ children, end }: { children?: ReactNode; end?: ReactNode }) {
   return (
-    <div data-shell="view-row" className={`sticky top-[calc(var(--shell-bar)+1px)] z-10 gap-2 ${LINE_CLASS}`}>
+    <div data-shell="view-row" className={`sticky top-[calc(var(--shell-bar)+1px)] z-10 gap-2 px-2 ${LINE_CLASS}`}>
       <div data-shell="view-row-start" className="flex h-full min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none]">
         {children}
       </div>
@@ -123,7 +123,7 @@ export function ViewChips({ chips, resetHref, add }: { chips: ViewChip[]; resetH
   return (
     <div
       data-shell="view-chips"
-      className={`sticky top-[calc(var(--shell-bar)+1px+var(--shell-row))] z-10 gap-1.5 overflow-x-auto text-sm [scrollbar-width:none] ${LINE_CLASS}`}
+      className={`sticky top-[calc(var(--shell-bar)+1px+var(--shell-row))] z-10 gap-1.5 overflow-x-auto px-4 text-sm [scrollbar-width:none] ${LINE_CLASS}`}
     >
       {chips.map((chip) => (
         <span key={chip.id} data-shell="view-chip" className="flex h-6 shrink-0 items-center gap-1 rounded-md bg-muted pr-1 pl-2 whitespace-nowrap">

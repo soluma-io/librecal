@@ -11,7 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { minutesText } from "@/features/dashboard/overview";
 import { toggleTeamEventTypeAction } from "@/features/teams/server/actions";
 import { cn } from "@/lib/cn";
-import { type EventTypeStatus, teamAccess } from "../list-view";
+import { type EventTypeStatus, type ListText, locationLabel, teamAccess, teamLinkPath, weekSummary } from "../list-view";
 import type { MyTeamEventType } from "../server/list";
 
 const KIND = {
@@ -50,26 +50,33 @@ function TeamEventTypeSwitch({ item }: { item: MyTeamEventType }) {
 
 /**
  * A team's event type as a row of the one table: the owner column names the team and how it schedules.
- * Admins and the team's managers get the switch and ⋮ Edit, and the title opens the team's editor. A
- * team member who only hosts it sees the row read only: plain title, its state as a word, no ⋮.
+ * The link, Where and This week read as on the person's own rows. Admins and the team's managers get
+ * the switch and ⋮ Edit, and the title opens the team's editor. A team member who only hosts it sees
+ * the row read only: plain title, its state as a word, no ⋮.
  */
 export function TeamEventTypeRow({
   item,
   status,
+  week,
   className,
   cellsClassName,
 }: {
   item: MyTeamEventType;
   status: EventTypeStatus;
+  /** This week's bookings: all of them for those who run the team, a host's own otherwise. */
+  week: number;
   className: string;
   /** The list's class for the cells after the title. */
   cellsClassName: string;
 }) {
   const t = useTranslations("eventTypes.list");
   const locale = useLocale();
+  const say = (text: ListText) => ("text" in text ? text.text : t(text.key, text.values));
   const manage = teamAccess(item) === "manage";
   const href = `/teams/${item.teamId}/event-types/${item.id}`;
   const off = status === "off";
+  const place = locationLabel(item.locations);
+  const summary = weekSummary(status, week);
   const titleClass = cn("min-w-0 text-sm font-medium break-words", off && "text-muted-foreground");
   return (
     <li className={className}>
@@ -81,16 +88,18 @@ export function TeamEventTypeRow({
         ) : (
           <span className={titleClass}>{item.title}</span>
         )}
-        {item.isHost && <span className="text-xs text-muted-foreground">{t("teamYouHost")}</span>}
+        <span className="flex min-w-0 flex-wrap gap-x-2 text-xs text-muted-foreground">
+          <span className="break-all">{teamLinkPath(item)}</span>
+          {item.isHost && <span>{t("teamYouHost")}</span>}
+        </span>
       </div>
-      {/* The team list query carries no location and no weekly count, so Where and This week stay empty. */}
       <div className={cellsClassName}>
         <span className="tabular-nums">{minutesText(item.durationMinutes, locale)}</span>
-        <span className="@max-[60rem]:hidden" />
+        <span className="min-w-0 break-words">{place.more ? `${say(place.main)} +${place.more}` : say(place.main)}</span>
         <span className="min-w-0 break-words">
           {t("teamOwner", { team: item.teamName, kind: t(KIND[item.schedulingType]) })}
         </span>
-        <span className="@max-[60rem]:hidden" />
+        <span className="tabular-nums">{status === "active" ? summary.value : say(summary.label)}</span>
       </div>
       <div className="@max-[60rem]:col-start-2 @max-[60rem]:row-start-1">
         {manage ? (

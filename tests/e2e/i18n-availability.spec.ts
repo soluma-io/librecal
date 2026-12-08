@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { configureProfile, createEventType, execSql, signUpVerified, waitForHydration } from "./helpers";
+import { configureProfile, createEventType, execSql, expectTopBar, signUpVerified, waitForHydration } from "./helpers";
 import { de, expectNoEnglish, makeGerman } from "./i18n";
 
 test.describe.configure({ timeout: 120_000 });
@@ -40,7 +40,7 @@ test("a German host sees the list, a schedule, the new schedule sheet and the tr
   await expect(page).toHaveURL(/\/availability\/[^/?]+$/);
   await waitForHydration(page);
   await expect(page).toHaveTitle(new RegExp(de("availability", "page.editTitle")));
-  await expect(bar.getByRole("heading", { name: "Sprechzeiten", level: 1 })).toBeVisible();
+  await expectTopBar(page, de("availability", "page.title"), ["Sprechzeiten"]);
   const footer = page.locator('[data-shell="save-footer"]');
   await expect(footer.getByRole("button", { name: de("availability", "editor.save") })).toBeVisible();
   await expect(main.getByLabel(de("availability", "editor.name"), { exact: true })).toHaveValue("Sprechzeiten");
@@ -90,7 +90,7 @@ test("a German host sees the list, a schedule, the new schedule sheet and the tr
   await expectNoEnglish(page, [...namespaces], fixtures);
   await sheet.getByLabel(de("availability", "newSchedule.name")).fill("Sprechstunde");
   await sheet.getByRole("button", { name: de("availability", "newSchedule.save") }).click();
-  await expect(bar.getByRole("heading", { name: "Sprechstunde", level: 1 })).toBeVisible({ timeout: 30_000 });
+  await expect(bar.locator("[data-shell=crumb]")).toHaveText("/ Sprechstunde", { timeout: 30_000 });
   await expect(page).toHaveURL(/\/availability\/[^/?]+$/);
   await expect(page).toHaveTitle(new RegExp(de("availability", "page.editTitle")));
   await footer.getByRole("button", { name: de("availability", "editor.save") }).waitFor();
@@ -106,8 +106,8 @@ test("a German host sees the list, a schedule, the new schedule sheet and the tr
 
   // The troubleshooter.
   await page.goto("/availability/troubleshoot");
-  await expect(bar.getByRole("heading", { name: de("availability", "troubleshoot.title"), level: 1 })).toBeVisible();
-  await expect(bar.getByRole("navigation").getByRole("link", { name: de("availability", "page.title") })).toBeVisible();
+  await expectTopBar(page, de("availability", "page.title"), [de("availability", "troubleshoot.title")]);
+  await expect(bar.locator("h1").getByRole("link", { name: de("availability", "page.title") })).toBeVisible();
   const controls = page.locator('[data-shell="view-row"]');
   await expect(controls).toContainText(de("availability", "troubleshoot.eventType"));
   await expect(controls).toContainText(de("availability", "troubleshoot.host"));

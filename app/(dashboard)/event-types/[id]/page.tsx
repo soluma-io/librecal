@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { Banner } from "@/components/banner";
 import { PageHeader } from "@/components/page-header";
-import { ShellView } from "@/components/shell/shell-view";
+import { PageFrame } from "@/components/shell/page-frame";
 import { LOCKABLE_LABELS, type LockableField } from "@/features/teams/schemas";
 import { managedParentOf } from "@/features/teams/server/event-types";
 import { getDb } from "@/db/client";
@@ -16,7 +16,6 @@ import {
   EventTypeFormView,
   SectionNav,
 } from "@/features/event-types/components/event-type-form";
-import { SectionLayout } from "@/components/section-layout";
 import { editorSections, resolveSection } from "@/features/event-types/components/editor-sections";
 import { saveEventTypeAction, deleteEventTypeAction, duplicateEventTypeAction } from "@/features/event-types/server/actions";
 import { eventTypeToForm } from "@/features/event-types/form-input";
@@ -83,81 +82,80 @@ export default async function EditEventTypePage({ params, searchParams }: PagePr
 
   return (
     <EditorProvider>
-      <ShellView sheet={first(query.embed) === `eventType:${id}` && embed && <EmbedSheet target={embed} closeHref={`${basePath}${sectionQuery}`} />}>
-        <PageHeader
-          className="-mb-4"
-          icon="event-types"
-          title={t("list.title")}
-          titleHref="/event-types"
-          crumbs={[{ label: et.title }]}
-          actions={
-            <EditorMenu
-              title={et.title}
-              previewUrl={user.username ? `/${user.username}/${et.slug}` : null}
-              copyUrl={user.username ? `${profileUrl}/${et.slug}` : null}
-              embedTarget={embed ? `eventType:${id}` : null}
-              duplicate={duplicateEventTypeAction.bind(null, id)}
-              remove={deleteEventTypeAction.bind(null, id)}
-            />
-          }
-        />
-        <SectionLayout
-          nav={<SectionNav sections={sections} current={section} basePath={basePath} counts={{ workflows: workflows.length, links: links.length }} />}
-        >
-          <h2 className="sr-only">{et.title}</h2>
-          {parent && (
-            <Banner tone="info" title={t("editor.managedTitle", { team: parent.teamName })}>
-              {parent.lockedFields.length
-                ? t("editor.managedFields", { fields: parent.lockedFields.map((f) => LOCKABLE_LABELS[f as LockableField] ?? f).join(", ") })
-                : t("editor.managedUrl")}
-            </Banner>
-          )}
-          <EventTypeFormView
-            meetingServerName={getEnv().meetingServer?.name ?? null}
-            initial={eventTypeToForm(et)}
-            schedules={schedules}
-            profileUrl={profileUrl}
-            isNew={false}
-            {...calendars}
-            calendarSettings={calendarSettings}
-            action={saveEventTypeAction.bind(null, id)}
-            paymentsAvailable={payments}
-            section={section}
+      <PageFrame
+        kind="form"
+        tabs={<SectionNav sections={sections} current={section} basePath={basePath} counts={{ workflows: workflows.length, links: links.length }} />}
+        footer={<EditorFooter />}
+        sheet={first(query.embed) === `eventType:${id}` && embed && <EmbedSheet target={embed} closeHref={`${basePath}${sectionQuery}`} />}
+        header={
+          <PageHeader
+            crumbs={[{ label: et.title }]}
+            actions={
+              <EditorMenu
+                title={et.title}
+                previewUrl={user.username ? `/${user.username}/${et.slug}` : null}
+                copyUrl={user.username ? `${profileUrl}/${et.slug}` : null}
+                embedTarget={embed ? `eventType:${id}` : null}
+                duplicate={duplicateEventTypeAction.bind(null, id)}
+                remove={deleteEventTypeAction.bind(null, id)}
+              />
+            }
           />
-          {section === "workflows" && (
-            <WorkflowsPanel
-              scope={{ kind: "event_type", id }}
-              workflows={workflows.map(
-                ({ id: wid, name, trigger, offsetMinutes, recipient, address, subject, body, enabled, isDefault }) => ({
-                  id: wid,
-                  name,
-                  trigger,
-                  offsetMinutes,
-                  recipient,
-                  address,
-                  subject,
-                  body,
-                  enabled,
-                  isDefault,
-                }),
-              )}
-            />
-          )}
-          {section === "links" && (
-            <PrivateLinksPanel
-              eventTypeId={id}
-              linkOnly={et.linkOnly}
-              links={links.map((l) => ({
-                id: l.id,
-                url: `${profileUrl}/${et.slug}?link=${encodeURIComponent(l.token)}`,
-                status: l.usedAt ? "used" : l.expiresAt && l.expiresAt.getTime() < now ? "expired" : "active",
-                expires: l.expiresAt ? l.expiresAt.toISOString().slice(0, 10) : null,
-              }))}
-            />
-          )}
-        </SectionLayout>
-        <EditorFooter />
-      </ShellView>
+        }
+      >
+        <h2 className="sr-only">{et.title}</h2>
+        {parent && (
+          <Banner tone="info" title={t("editor.managedTitle", { team: parent.teamName })}>
+            {parent.lockedFields.length
+              ? t("editor.managedFields", { fields: parent.lockedFields.map((f) => LOCKABLE_LABELS[f as LockableField] ?? f).join(", ") })
+              : t("editor.managedUrl")}
+          </Banner>
+        )}
+        <EventTypeFormView
+          meetingServerName={getEnv().meetingServer?.name ?? null}
+          initial={eventTypeToForm(et)}
+          schedules={schedules}
+          profileUrl={profileUrl}
+          isNew={false}
+          {...calendars}
+          calendarSettings={calendarSettings}
+          action={saveEventTypeAction.bind(null, id)}
+          paymentsAvailable={payments}
+          section={section}
+        />
+        {section === "workflows" && (
+          <WorkflowsPanel
+            scope={{ kind: "event_type", id }}
+            workflows={workflows.map(
+              ({ id: wid, name, trigger, offsetMinutes, recipient, address, subject, body, enabled, isDefault }) => ({
+                id: wid,
+                name,
+                trigger,
+                offsetMinutes,
+                recipient,
+                address,
+                subject,
+                body,
+                enabled,
+                isDefault,
+              }),
+            )}
+          />
+        )}
+        {section === "links" && (
+          <PrivateLinksPanel
+            eventTypeId={id}
+            linkOnly={et.linkOnly}
+            links={links.map((l) => ({
+              id: l.id,
+              url: `${profileUrl}/${et.slug}?link=${encodeURIComponent(l.token)}`,
+              status: l.usedAt ? "used" : l.expiresAt && l.expiresAt.getTime() < now ? "expired" : "active",
+              expires: l.expiresAt ? l.expiresAt.toISOString().slice(0, 10) : null,
+              used: l.usedAt ? l.usedAt.toISOString().slice(0, 10) : null,
+            }))}
+          />
+        )}
+      </PageFrame>
     </EditorProvider>
   );
 }

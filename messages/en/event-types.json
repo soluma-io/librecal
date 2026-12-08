@@ -85,6 +85,8 @@
     "statusExpired": "Expired",
     "lineUsed": "used",
     "lineExpired": "expired",
+    "lineUsedOn": "Used {date}",
+    "lineExpiredOn": "Expired {date}",
     "lineExpires": "Expires {date}, unused",
     "lineNever": "Never expires, unused",
     "rowLabel": "link {code}",

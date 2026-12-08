@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { booking, eventType, membership, routingForm, routingFormResponse, team, user } from "@/db/schema";
 import type { RoutingAction } from "@/db/schema/routing";
 import { routingFormSchema } from "@/features/routing-forms/schemas";
-import { LATEST_RESPONSES, loadRoutingOverview } from "@/features/routing-forms/server/overview";
+import { LATEST_RESPONSES, loadRoutingOverview, responseTitles } from "@/features/routing-forms/server/overview";
 import { createForm, getManagedForm, getPublicForm, listManageableTeams, RoutingError, setFormDisabled } from "@/features/routing-forms/server/service";
 import { resetDatabase, testDatabase } from "./helpers";
 import { TeamError, type TeamActor } from "@/features/teams/server/access";
@@ -278,5 +278,18 @@ describe("where each form opens: one's own under Routing forms, a team's under i
     await expect(loadManagedTeam(db, who("carol"), "t1")).rejects.toEqual(new TeamError("FORBIDDEN"));
     await expect(loadManagedTeam(db, who("eve"), "t1")).rejects.toEqual(new TeamError("NOT_FOUND"));
     await expect(loadManagedTeam(db, who("alice"), "missing")).rejects.toBeInstanceOf(TeamError);
+  });
+});
+
+describe("responseTitles (a form's Responses tab)", () => {
+  it("names the event types the responses went to; a deleted one is left out", async () => {
+    const id = await createForm(db, who("alice"), null, input("Lead intake", msg("Thanks")));
+    await respond(id, NOW - DAY, { kind: "event_type", eventTypeId: "et-demo" });
+    await respond(id, NOW - DAY, { kind: "event_type", eventTypeId: "et-demo" });
+    await respond(id, NOW - DAY, { kind: "event_type", eventTypeId: "et-gone" });
+    await respond(id, NOW - DAY, msg("Thanks"));
+    const { rows } = await loadOwnFormPage(db, who("alice"), id);
+    expect(await responseTitles(db, rows)).toEqual({ "et-demo": "Product demo" });
+    expect(await responseTitles(db, [])).toEqual({});
   });
 });

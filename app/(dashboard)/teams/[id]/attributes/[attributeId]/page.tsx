@@ -6,7 +6,6 @@ import { toDef } from "@/features/attributes/components/attribute-draft";
 import { AttributePage } from "@/features/attributes/components/attribute-page";
 import { attributesHref } from "@/features/attributes/components/attributes-tab";
 import { listAttributes } from "@/features/attributes/server/service";
-import { teamCrumbs } from "@/features/teams/components/team-tabs";
 import { sessionActor } from "@/features/teams/server/actor";
 import { orNotFound } from "@/features/teams/server/load";
 import { requireUser } from "@/lib/auth/session";
@@ -28,11 +27,11 @@ export default async function TeamAttributePage({ params }: PageProps<"/teams/[i
   const user = await requireUser();
   const db = getDb();
   const actor = sessionActor(user);
-  const { team, viewer } = await orNotFound(loadTeamPage(db, actor, id));
-  const [tPage, attributes] = await Promise.all([getTranslations("teams.page"), orNotFound(listAttributes(db, actor, id))]);
+  const { team } = await orNotFound(loadTeamPage(db, actor, id));
+  const attributes = await orNotFound(listAttributes(db, actor, id));
   const attribute = attributes.find((a) => a.id === attributeId);
   if (!attribute) notFound();
   const list = attributesHref(id);
-  const crumbs = [...teamCrumbs(viewer).map((c) => ({ label: tPage(`crumbs.${c.key}`), href: c.href })), { label: team.name, href: list }];
+  const crumbs = [{ label: team.name, href: list }];
   return <AttributePage key={attribute.id} teamId={id} attribute={toDef(attribute)} crumbs={crumbs} listHref={list} />;
 }

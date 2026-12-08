@@ -1,6 +1,5 @@
-import { useTranslations } from "next-intl";
-import { Suspense } from "react";
-import { AppNav, SettingsRow } from "@/features/dashboard/components/app-nav";
+import { getTranslations } from "next-intl/server";
+import { PanelBody, type SettingsNavGroup } from "@/features/dashboard/components/app-nav";
 import type { NavNode } from "@/features/dashboard/nav";
 import type { ResolvedSettings } from "@/features/instance/defaults";
 import { cn } from "@/lib/cn";
@@ -8,13 +7,15 @@ import { type PanelAccount, PanelHead } from "./panel-head";
 
 /**
  * The sidebar (layout standard A): A1 the app and the person's picture, A2 the places, A3 Settings pinned
- * to the bottom under a hairline. `rail`: the copy beside the page, which folds to a 64 px column of
- * icons between 1024 and 1279 px; the drawer's copy is always full.
+ * to the bottom under a hairline. Inside Settings it is the Settings nav instead (PanelBody). `rail`: the
+ * copy beside the page, which folds to a 64 px column of icons between 1024 and 1279 px; the drawer's copy
+ * is always full.
  */
-export function Panel({ nodes, settingsNode, account, settings, rail = false }: {
-  nodes: NavNode[]; settingsNode: NavNode; account: PanelAccount; settings: ResolvedSettings; rail?: boolean;
+export async function Panel({ nodes, settingsNode, settingsNav, account, settings, rail = false }: {
+  nodes: NavNode[]; settingsNode: NavNode; settingsNav: { label: string; groups: SettingsNavGroup[] };
+  account: PanelAccount; settings: ResolvedSettings; rail?: boolean;
 }) {
-  const t = useTranslations("shell.chrome");
+  const t = await getTranslations("shell.chrome");
   return (
     <aside
       data-shell="panel"
@@ -25,17 +26,14 @@ export function Panel({ nodes, settingsNode, account, settings, rail = false }: 
         rail && "wide:max-full:w-16",
       )}
     >
-      <PanelHead account={account} settings={settings} />
-      <nav data-shell="nav" aria-label={t("main")} className="min-h-0 flex-1 overflow-y-auto py-2">
-        <Suspense fallback={null}>
-          <AppNav nodes={nodes} />
-        </Suspense>
-      </nav>
-      <div data-shell="panel-foot" className="shrink-0 border-t border-sidebar-border py-2">
-        <Suspense fallback={null}>
-          <SettingsRow node={settingsNode} />
-        </Suspense>
-      </div>
+      <PanelBody
+        head={<PanelHead account={account} settings={settings} />}
+        nodes={nodes}
+        settingsNode={settingsNode}
+        settingsNav={settingsNav}
+        mainLabel={t("main")}
+        backLabel={t("backToApp", { app: settings.appName })}
+      />
     </aside>
   );
 }

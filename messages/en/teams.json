@@ -5,9 +5,6 @@
     "newEventType": "New team event type"
   },
   "page": {
-    "crumbs": {
-      "teams": "Teams"
-    },
     "tabs": {
       "eventTypes": "Event types",
       "members": "Members",

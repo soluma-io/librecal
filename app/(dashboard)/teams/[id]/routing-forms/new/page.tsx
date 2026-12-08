@@ -18,5 +18,5 @@ export default async function NewTeamRoutingFormPage({ params }: PageProps<"/tea
   const user = await requireUser();
   const db = getDb();
   const managed = await orFormNotFound(loadManagedTeam(db, sessionActor(user), id));
-  return <NewRoutingFormView db={db} userId={user.id} teamId={managed.team.id} place={await teamEditorPlace(managed.viewer, managed.team, "routing-forms")} />;
+  return <NewRoutingFormView db={db} userId={user.id} teamId={managed.team.id} place={teamEditorPlace(managed.team, "routing-forms")} />;
 }

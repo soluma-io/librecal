@@ -4,8 +4,10 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
 import { ConfigField } from "@/components/config-fields";
-import { ConfigPage, ConfigSection, type Crumb } from "@/components/config-page";
+import { ConfigSection, type Crumb } from "@/components/config-page";
+import { PageHeader } from "@/components/page-header";
 import { TopBarMenu } from "@/components/overflow-menu";
+import { PageFrame } from "@/components/shell/page-frame";
 import { SaveFooter } from "@/components/shell/save-footer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -53,10 +55,9 @@ export function ScheduleEditor(props: {
   setDefault?: () => Promise<void>;
   remove: () => Promise<void>;
   /** A team's schedule: the path before its name and the delete confirmation's text. */
-  team?: { path: Crumb[]; deleteBody: string };
+  team?: { crumbs: Crumb[]; deleteBody: string };
 }) {
   const t = useTranslations("availability.editor");
-  const page = useTranslations("availability.page");
   const st = useServerText();
   const [form, setForm] = useState<ScheduleForm>(props.initial);
   const [saved, setSaved] = useState<ScheduleForm>(props.initial);
@@ -116,26 +117,30 @@ export function ScheduleEditor(props: {
   ) : null;
 
   return (
-    <ConfigPage
-      crumbs={[...(team?.path ?? [{ label: page("title"), href: "/availability" }]), { label: saved.name }]}
-      title={saved.name}
-      actions={
-        <TopBarMenu>
-          {setDefault && (
-            <DropdownMenuItem disabled={props.isDefault || busy} onSelect={() => startTransition(() => setDefault())}>
-              {t("setDefault")}
-            </DropdownMenuItem>
-          )}
-          {!team && (
-            <DropdownMenuItem asChild>
-              <Link href="/availability/troubleshoot">{t("troubleshooter")}</Link>
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" disabled={props.isDefault} onSelect={() => setConfirmDelete(true)}>
-            {t("delete")}
-          </DropdownMenuItem>
-        </TopBarMenu>
+    <PageFrame
+      kind="form"
+      header={
+        <PageHeader
+          crumbs={[...(team?.crumbs ?? []), { label: saved.name }]}
+          actions={
+            <TopBarMenu>
+              {setDefault && (
+                <DropdownMenuItem disabled={props.isDefault || busy} onSelect={() => startTransition(() => setDefault())}>
+                  {t("setDefault")}
+                </DropdownMenuItem>
+              )}
+              {!team && (
+                <DropdownMenuItem asChild>
+                  <Link href="/availability/troubleshoot">{t("troubleshooter")}</Link>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" disabled={props.isDefault} onSelect={() => setConfirmDelete(true)}>
+                {t("delete")}
+              </DropdownMenuItem>
+            </TopBarMenu>
+          }
+        />
       }
       footer={<SaveFooter form={FORM_ID} label={t("save")} saving={pending} note={note} />}
     >
@@ -210,6 +215,6 @@ export function ScheduleEditor(props: {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </ConfigPage>
+    </PageFrame>
   );
 }

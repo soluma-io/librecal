@@ -31,9 +31,10 @@ To let people book you, you need a verified email address, a username and at lea
 
 ### Your settings
 
-Click your picture at the top of the sidebar, or **Settings** at its foot. **Settings**
-(`/settings`) lists its sections on the left: **Profile**, **Preferences**, **Security**,
-**Integrations** and **Help** (on a phone, a row of tabs). **Integrations** is read only: it lists
+Click your picture at the top of the sidebar, or **Settings** at its foot. In **Settings**
+(`/settings`) the sidebar shows its sections instead of the app's pages: **Profile**,
+**Preferences**, **Security**, **Integrations** and **Help** (on a phone, in the menu). **Back to
+Meetpad** at its top takes you back to the app. **Integrations** is read only: it lists
 the apps an administrator installed that may act for you, and the webhooks that receive your
 bookings (see [Apps](./embedding-and-integrations.md#apps)).
 

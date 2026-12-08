@@ -7,8 +7,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { SheetAction } from "./sheet-shortcut";
 
 /**
- * A full-page editor's footer (layout standard: Save is never in the top bar): pinned to the foot of
- * the page column, a note on the left (unsaved changes, an error), then Cancel, Save with its ⌘↵, and
+ * A full-page editor's footer (layout standard: Save is never in the top bar): PageFrame's `footer`,
+ * pinned to the foot of the main view across its width, a note on the left (unsaved changes, an error), then Cancel, Save with its ⌘↵, and
  * the page's ⋮ when it has one. Save presses on ⌘↵ wherever focus is in the page.
  */
 export function SaveFooter({ form, label, disabled, saving, cancel, menu, note }: {
@@ -25,7 +25,7 @@ export function SaveFooter({ form, label, disabled, saving, cancel, menu, note }
   return (
     <div
       data-shell="save-footer"
-      className="sticky bottom-0 z-10 -mx-4 mt-auto flex min-h-12 items-center gap-2 border-t border-border bg-background/95 px-4 py-2 backdrop-blur medium:-mx-8 medium:px-8"
+      className="sticky bottom-0 z-10 -mx-4 mt-auto flex min-h-12 items-center gap-2 border-t border-border bg-background/95 px-4 py-2 backdrop-blur"
     >
       <div className="min-w-0 flex-1 truncate text-xs text-muted-foreground" aria-live="polite">{note}</div>
       {cancel && (

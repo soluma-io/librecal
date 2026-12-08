@@ -45,6 +45,12 @@ export function actionLabel(action: RoutingAction, titles: Titles, say: Say = en
   return action.kind === "external_url" ? hostOf(action.url) : say("message");
 }
 
+/** Where a response went, in full: the event type's title, the whole link, or the message itself. */
+export function routedTo(action: RoutingAction, titles: Titles, say: Say): string {
+  if (action.kind === "event_type") return titles[action.eventTypeId] ?? say("deletedEventType");
+  return action.kind === "external_url" ? action.url : action.message;
+}
+
 /** Distinct targets of the rules, in order, then the fallback's. */
 export function routeLabels(form: { rules: readonly RoutingRule[]; fallback: RoutingAction }, titles: Titles, say: Say): string[] {
   return [...new Set([...form.rules.map((r) => actionLabel(r.action, titles, say)), actionLabel(form.fallback, titles, say)])];

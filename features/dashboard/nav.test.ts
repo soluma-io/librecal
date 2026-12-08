@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NAV_ICONS } from "@/components/shell/nav-icons";
-import { buildNav, currentNode, isCurrent, type NavInput, type NavKey, type NavNode, settingsNode } from "./nav";
+import { buildNav, currentNode, inSettings, isCurrent, type NavInput, type NavKey, type NavNode, placeAt, settingsNode } from "./nav";
 
 const words: Record<NavKey, string> = {
   home: "Home", bookings: "Bookings", eventTypes: "Event types", routingForms: "Routing forms", availability: "Availability",
@@ -56,5 +56,31 @@ describe("isCurrent and currentNode", () => {
   it("names the place the top bar shows", () => {
     expect(currentNode(build(member), at("/routing-forms/f1"))?.label).toBe("Routing forms");
     expect(currentNode(build(member), at("/settings"))).toBeNull();
+  });
+});
+
+describe("placeAt (the top bar's place)", () => {
+  it("names the main place of a page and of every page below it", () => {
+    expect(placeAt("/home")).toEqual({ in: "app", key: "home", icon: "home", href: "/home" });
+    expect(placeAt("/event-types/e1")).toMatchObject({ in: "app", key: "eventTypes", icon: "event-types", href: "/event-types" });
+    expect(placeAt("/availability/troubleshoot")).toMatchObject({ key: "availability", icon: "availability" });
+    expect(placeAt("/teams/t1/routing-forms/f1")).toMatchObject({ key: "teams", icon: "teams" });
+    expect(placeAt("/homework")).toBeNull();
+  });
+  it("names the Settings section inside Settings, with the section's own icon", () => {
+    expect(placeAt("/settings")).toEqual({ in: "settings", key: "profile", icon: "profile", href: "/settings" });
+    expect(placeAt("/settings/users/u1")).toEqual({ in: "settings", key: "users", icon: "users", href: "/settings/users" });
+    expect(placeAt("/settings/integrations/apps/new")).toMatchObject({ key: "integrations", icon: "integrations" });
+  });
+  it("has a glyph for every place it can name", () => {
+    for (const path of ["/home", "/bookings", "/event-types", "/routing-forms", "/availability", "/calendars", "/teams",
+      "/settings", "/settings/preferences", "/settings/security", "/settings/integrations", "/settings/help", "/settings/general",
+      "/settings/users", "/settings/access", "/settings/branding", "/settings/payments", "/settings/audit-log"]) {
+      expect(NAV_ICONS[placeAt(path)!.icon], path).toBeDefined();
+    }
+  });
+  it("knows when the sidebar is the Settings nav", () => {
+    for (const url of ["/settings", "/settings/users/u1"]) expect(inSettings(url)).toBe(true);
+    for (const url of ["/home", "/settingsx", "/teams/t1?tab=settings"]) expect(inSettings(new URL(url, "http://x").pathname)).toBe(false);
   });
 });

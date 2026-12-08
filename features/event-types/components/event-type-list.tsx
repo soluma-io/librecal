@@ -36,7 +36,7 @@ const CELLS_CLASS =
 /** A list row: one of the host's own event types, or one from a team the host belongs to. */
 type RowKey = { status: EventTypeStatus; title: string; slug: string };
 export type ListRow = RowKey &
-  ({ kind: "mine"; row: EventTypeListRow; first: boolean; last: boolean } | { kind: "team"; item: MyTeamEventType });
+  ({ kind: "mine"; row: EventTypeListRow; first: boolean; last: boolean } | { kind: "team"; item: MyTeamEventType; week: number });
 
 function MineRow({
   row,
@@ -117,6 +117,7 @@ export function EventTypeList({ rows, canEmbed }: { rows: ListRow[]; canEmbed: b
                 key={r.item.id}
                 item={r.item}
                 status={r.status}
+                week={r.week}
                 cellsClassName={CELLS_CLASS}
                 className={cn(
                   ROW_GRID,

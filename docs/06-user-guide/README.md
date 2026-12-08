@@ -36,7 +36,7 @@ Start here if you're new to Meetpad: [Getting started](./getting-started.md) cov
 
 ## Settings
 
-**Settings** has a section list on the left (a row of tabs on a phone).
+In **Settings** the sidebar lists the Settings sections instead of the app's pages, with **Back to Meetpad** at its top (on a phone, in the menu).
 
 | Section | Who | What |
 |---|---|---|

@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { DANGER_BUTTON_CLASS, DangerZone } from "@/components/config-fields";
-import { ConfigPage, type Crumb } from "@/components/config-page";
+import { type Crumb, PageHeader } from "@/components/page-header";
+import { PageFrame } from "@/components/shell/page-frame";
 import { SaveFooter } from "@/components/shell/save-footer";
 import {
   AlertDialog,
@@ -96,9 +97,9 @@ export function AttributePage({ teamId, attribute, crumbs, listHref }: { teamId:
   const router = useRouter();
   const form = useAttributeForm(teamId, attribute, () => router.replace(listHref));
   return (
-    <ConfigPage
-      crumbs={[...crumbs, { label: attribute.name }]}
-      title={attribute.name}
+    <PageFrame
+      kind="form"
+      header={<PageHeader crumbs={[...crumbs, { label: attribute.name }]} />}
       footer={
         <SaveFooter
           form={FORM_ID}
@@ -111,6 +112,6 @@ export function AttributePage({ teamId, attribute, crumbs, listHref }: { teamId:
     >
       <AttributeFields form={form} formId={FORM_ID} />
       <DeleteAttribute teamId={teamId} attribute={attribute} listHref={listHref} />
-    </ConfigPage>
+    </PageFrame>
   );
 }

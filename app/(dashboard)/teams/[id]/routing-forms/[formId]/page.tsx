@@ -21,13 +21,13 @@ export default async function TeamRoutingFormPage({ params, searchParams }: Page
   const { id, formId } = await params;
   const user = await requireUser();
   const db = getDb();
-  const { team, viewer, form, rows } = await orFormNotFound(loadTeamFormPage(db, sessionActor(user), id, formId));
+  const { team, form, rows } = await orFormNotFound(loadTeamFormPage(db, sessionActor(user), id, formId));
   return (
     <RoutingFormView
       db={db}
       form={form}
       rows={rows}
-      place={await teamEditorPlace(viewer, team, "routing-forms")}
+      place={teamEditorPlace(team, "routing-forms")}
       owner={team.name}
       query={await searchParams}
     />

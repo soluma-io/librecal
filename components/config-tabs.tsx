@@ -24,7 +24,8 @@ const TAB_CLASS =
 const MORE_WIDTH = 96;
 
 /**
- * Centred icon tabs under the top bar (rule 13), 40 high with a line at its foot. Switching tabs
+ * Icon tabs under the top bar (rule 13), 40 high with a line at its foot, starting at the content's
+ * left edge like every row of tabs. Switching tabs
  * changes the address without a trip to the server, so what is typed in the page stays. Tabs that
  * do not fit fold into "+N More"; on a phone the row scrolls sideways instead. One tab: no row.
  */
@@ -35,7 +36,7 @@ export function ConfigTabs<T extends string>({ label, tabs, current }: { label: 
   const rowRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   const fit = useTabFit(rowRef, measureRef, tabs.length, {
-    gutter: 24,
+    gutter: 16,
     moreWidth: MORE_WIDTH,
     key: tabs.map((t) => `${t.label}\u0000${t.invalid ? 1 : 0}`).join("\u0001"),
   });
@@ -73,9 +74,9 @@ export function ConfigTabs<T extends string>({ label, tabs, current }: { label: 
     <div
       ref={rowRef}
       data-shell="view-row"
-      className="sticky top-[calc(var(--shell-bar)+1px)] z-10 flex h-[var(--shell-row)] shrink-0 overflow-x-auto border-b border-border bg-background px-2 medium:px-3"
+      className="sticky top-[calc(var(--shell-bar)+1px)] z-10 flex h-[var(--shell-row)] shrink-0 overflow-x-auto border-b border-border bg-background px-2"
     >
-      <nav aria-label={label} className="flex h-full items-stretch gap-1 medium:mx-auto">
+      <nav aria-label={label} className="flex h-full items-stretch gap-1">
         {shown.map((t) => tab(t))}
         {folded.length > 0 && (
           <DropdownMenu>

@@ -439,7 +439,7 @@ export function WebhookPage({
   const created = !hook && state.status === "success" && state.id ? { id: state.id, secret: state.secret } : null;
   const errors = state.fieldErrors ?? {};
 
-  const crumb = hook ? shortUrl(hook.url) : w("newCrumb");
+  const crumb = hook ? shortUrl(hook.url) : w("newTitle");
   const footer = created ? (
     <div data-shell="save-footer" className="sticky bottom-0 -mx-4 flex min-h-12 items-center justify-end border-t border-border bg-background px-4 py-2 medium:-mx-8 medium:px-8">
       <Button size="primary" asChild>
@@ -453,7 +453,7 @@ export function WebhookPage({
   return (
     <SettingsFrame
       crumbs={[{ label: crumb }]}
-      title={hook ? shortUrl(hook.url) : w("newTitle")}
+      sectionHref="/settings/integrations?tab=webhooks"
       footer={footer}
     >
       {created ? (

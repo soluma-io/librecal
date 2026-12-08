@@ -11,7 +11,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** A new routing form of the person's own. A team's new form is made under its team. */
 export default async function NewRoutingFormPage() {
-  const index = await getTranslations("routingForms.index");
   const user = await requireUser();
-  return <NewRoutingFormView db={getDb()} userId={user.id} teamId={null} place={{ icon: "routing-forms", title: index("title"), href: "/routing-forms", crumbs: [] }} />;
+  return <NewRoutingFormView db={getDb()} userId={user.id} teamId={null} place={{ crumbs: [], listHref: "/routing-forms" }} />;
 }

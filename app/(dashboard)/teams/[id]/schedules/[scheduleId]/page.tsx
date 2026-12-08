@@ -27,11 +27,11 @@ export default async function TeamSchedulePage({ params }: PageProps<"/teams/[id
   const user = await requireUser();
   const db = getDb();
   const actor = sessionActor(user);
-  const { team, viewer } = await orNotFound(loadTeamPage(db, actor, id));
-  const [t, place, schedule, eventTypes] = await Promise.all([
+  const { team } = await orNotFound(loadTeamPage(db, actor, id));
+  // The schedule's name follows the team in the editor, which keeps it as saved.
+  const place = teamEditorPlace(team, "schedules");
+  const [t, schedule, eventTypes] = await Promise.all([
     getTranslations("teamSchedules"),
-    // The schedule's name follows the path in the editor, which keeps it as saved.
-    teamEditorPlace(viewer, team, "schedules"),
     orNotFound(getTeamSchedule(db, actor, id, scheduleId)),
     orNotFound(listTeamEventTypes(db, actor, id)),
   ]);
@@ -48,7 +48,7 @@ export default async function TeamSchedulePage({ params }: PageProps<"/teams/[id
       eventTypeCount={eventTypes.filter((et) => et.scheduleId === schedule.id).length}
       action={saveTeamScheduleAction.bind(null, id, schedule.id)}
       remove={deleteTeamScheduleAction.bind(null, id, schedule.id)}
-      team={{ ...place, deleteBody: t("editor.deleteBody") }}
+      team={{ crumbs: place.crumbs, deleteBody: t("editor.deleteBody") }}
     />
   );
 }

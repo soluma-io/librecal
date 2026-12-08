@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function RoutingFormPage({ params, searchParams }: PageProps<"/routing-forms/[id]">) {
   const { id } = await params;
-  const [index, t] = await Promise.all([getTranslations("routingForms.index"), getTranslations("routingForms.form")]);
+  const t = await getTranslations("routingForms.form");
   const user = await requireUser();
   const db = getDb();
   const { form, rows } = await orFormNotFound(loadOwnFormPage(db, sessionActor(user), id));
@@ -26,7 +26,7 @@ export default async function RoutingFormPage({ params, searchParams }: PageProp
       db={db}
       form={form}
       rows={rows}
-      place={{ icon: "routing-forms", title: index("title"), href: "/routing-forms", crumbs: [] }}
+      place={{ crumbs: [], listHref: "/routing-forms" }}
       owner={t("ownerYou")}
       query={await searchParams}
     />

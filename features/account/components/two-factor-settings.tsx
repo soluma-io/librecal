@@ -319,7 +319,7 @@ export function TwoFactorSettings({ enabled, hasPassword, email, required, onEna
         </form>
       ) : (
         <div className="flex flex-col gap-2">
-          <Button type="button" className="self-start" disabled={pending} onClick={() => (hasPassword ? setPhase("password") : begin(new FormData()))}>
+          <Button type="button" variant="outline" className="self-start" disabled={pending} onClick={() => (hasPassword ? setPhase("password") : begin(new FormData()))}>
             {pending && <Spinner />}
             {t("start")}
           </Button>
