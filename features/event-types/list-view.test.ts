@@ -13,6 +13,7 @@ import {
   rowBadges,
   statusOf,
   teamAccess,
+  teamLinkPath,
   teamStatus,
   visibleTeamTypes,
   weekSummary,
@@ -144,13 +145,17 @@ describe("event types list helpers", () => {
     expect(initials("  ")).toBe("?");
   });
 
-  const teamType = (id: string, over: Partial<{ teamId: string; teamName: string; canEdit: boolean; schedulingType: "collective" | "round_robin" | "managed"; enabled: boolean }> = {}) => ({
+  const teamType = (
+    id: string,
+    over: Partial<{ teamId: string; teamName: string; canEdit: boolean; schedulingType: "collective" | "round_robin" | "managed"; enabled: boolean; hidden: boolean }> = {},
+  ) => ({
     id,
     teamId: "t1",
     teamName: "Sales",
     canEdit: false,
     schedulingType: "round_robin" as const,
     enabled: true,
+    hidden: false,
     ...over,
   });
 
@@ -159,9 +164,18 @@ describe("event types list helpers", () => {
     expect(teamAccess(teamType("a"))).toBe("read");
   });
 
-  it("files a team's event type as active or off", () => {
+  it("files a team's event type as active, hidden or off, off before hidden", () => {
     expect(teamStatus(teamType("a"))).toBe("active");
+    expect(teamStatus(teamType("a", { hidden: true }))).toBe("hidden");
     expect(teamStatus(teamType("a", { enabled: false }))).toBe("off");
+    expect(teamStatus(teamType("a", { enabled: false, hidden: true }))).toBe("off");
+  });
+
+  it("links a team's event type to its booking page on the team's page", () => {
+    expect(teamLinkPath({ teamSlug: "sales", slug: "discovery", schedulingType: "round_robin" })).toBe("/team/sales/discovery");
+    expect(teamLinkPath({ teamSlug: "sales", slug: "review", schedulingType: "collective" })).toBe("/team/sales/review");
+    // A managed template has no page of its own: each member's copy is booked under the member's name.
+    expect(teamLinkPath({ teamSlug: "sales", slug: "onboarding", schedulingType: "managed" })).toBe("/onboarding");
   });
 
   it("leaves out managed templates a host does not run: their own copy stands for them", () => {

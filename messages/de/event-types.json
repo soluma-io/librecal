@@ -85,6 +85,8 @@
     "statusExpired": "Abgelaufen",
     "lineUsed": "verwendet",
     "lineExpired": "abgelaufen",
+    "lineUsedOn": "Am {date} verwendet",
+    "lineExpiredOn": "Am {date} abgelaufen",
     "lineExpires": "Läuft am {date} ab, ungenutzt",
     "lineNever": "Läuft nie ab, ungenutzt",
     "rowLabel": "Link {code}",

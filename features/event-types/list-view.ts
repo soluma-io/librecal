@@ -136,8 +136,16 @@ export function filterRows<T extends { status: EventTypeStatus; title: string; s
 export type TeamTypeAccess = "manage" | "read";
 export const teamAccess = (item: { canEdit: boolean }): TeamTypeAccess => (item.canEdit ? "manage" : "read");
 
-/** A team's event type under the status tabs: bookable, or switched off. */
-export const teamStatus = (item: { enabled: boolean }): EventTypeStatus => (item.enabled ? "active" : "off");
+/** A team's event type under the status tabs, as the person's own: bookable, by link only, or switched off. */
+export const teamStatus = (item: { enabled: boolean; hidden: boolean }): EventTypeStatus => statusOf(item);
+
+/**
+ * The link under a team event type's title: its booking page on the team's page. A managed template
+ * has no page of its own (each member's copy is booked under their name), so it shows the slug alone.
+ */
+export function teamLinkPath(item: { teamSlug: string; slug: string; schedulingType: string }): string {
+  return item.schedulingType === "managed" ? `/${item.slug}` : `/team/${item.teamSlug}/${item.slug}`;
+}
 
 /**
  * The team event types the list shows. Everything in the teams the viewer runs; elsewhere the ones

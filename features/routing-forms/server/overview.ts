@@ -38,6 +38,11 @@ async function eventTypeTitles(db: DbOrTx, ids: string[]): Promise<Record<string
   return Object.fromEntries(rows.map((r) => [r.id, r.title]));
 }
 
+/** Titles of the event types a form's responses were sent to (a deleted one is missing). */
+export async function responseTitles(db: DbOrTx, rows: readonly { action: RoutingAction }[]): Promise<Record<string, string>> {
+  return eventTypeTitles(db, [...new Set(rows.flatMap((r) => (r.action.kind === "event_type" ? [r.action.eventTypeId] : [])))]);
+}
+
 async function responseTrend(db: DbOrTx, formIds: string[], now: number): Promise<Record<string, number[]>> {
   const { since, bucketSeconds } = trendWindow(now);
   const bucket = sql<number>`floor(extract(epoch from (${routingFormResponse.createdAt} - ${since.toISOString()}::timestamptz)) / ${bucketSeconds})::int`;

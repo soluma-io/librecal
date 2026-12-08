@@ -7,6 +7,7 @@ import {
   responseOutcome,
   responseSummary,
   responseWhen,
+  routedTo,
   sayIn,
   routeLabels,
   ruleSummaries,
@@ -36,6 +37,16 @@ const rules: RoutingRule[] = [
   },
   { id: "r3", match: "all", conditions: [{ field: "tags", operator: "in", value: ["a", "b"] }], action: { kind: "external_url", url: "https://crm.example.com/x" } },
 ];
+
+describe("routedTo", () => {
+  it("names the event type a response went to, and shows a link or message in full", () => {
+    expect(routedTo({ kind: "event_type", eventTypeId: "et2" }, titles, en)).toBe("Intro call");
+    expect(routedTo({ kind: "event_type", eventTypeId: "gone" }, titles, en)).toBe("Deleted event type");
+    expect(routedTo({ kind: "event_type", eventTypeId: "gone" }, titles, sayIn("de"))).toBe("Gelöschte Terminart");
+    expect(routedTo({ kind: "external_url", url: "https://crm.example.com/lead?x=1" }, titles, en)).toBe("https://crm.example.com/lead?x=1");
+    expect(routedTo({ kind: "message", message: "We will write to you." }, titles, en)).toBe("We will write to you.");
+  });
+});
 
 describe("actionLabel / routeLabels", () => {
   it("names event types, messages and URL hosts", () => {
