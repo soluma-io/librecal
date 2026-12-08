@@ -134,7 +134,10 @@ export async function waitForHydration(page: Page) {
  */
 export async function expectSaved(page: Page) {
   await expect(page.locator("main form[data-saving]")).toHaveCount(0);
-  await expect(page.locator("main form > [role=status]")).toHaveText("Saved.");
+  // A page may hold more than one form (Access: sign-ups, sign-in options): one saved, none refused.
+  const status = page.locator("main form > [role=status]");
+  await expect(status.filter({ hasText: /^Saved\.$/ }).first()).toHaveText("Saved.");
+  await expect(status.filter({ hasText: "Not saved." })).toHaveCount(0);
 }
 
 /** Sets username and time zone for a host. */
