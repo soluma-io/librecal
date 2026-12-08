@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { accountsOf, closePool, lab, signInAtKeycloak, signOut, skewMeetpadClock, sql, userByEmail } from "./lab";
+import { accountsOf, closePool, lab, resetRateLimits, signInAtKeycloak, signOut, skewMeetpadClock, sql, userByEmail } from "./lab";
 
 /**
  * OpenID Connect sign-in through a real identity provider (Keycloak 26, client "meetpad" in
@@ -8,6 +8,7 @@ import { accountsOf, closePool, lab, signInAtKeycloak, signOut, skewMeetpadClock
  * must refuse because of the clocks. Better Auth allows 30 seconds of skew on ID tokens.
  */
 test.describe.configure({ mode: "serial" });
+test.beforeEach(resetRateLimits);
 
 test.afterEach(async () => {
   await skewMeetpadClock(0);

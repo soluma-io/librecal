@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, type Request, test } from "@playwright/test";
-import { accountsOf, acsUrl, closePool, keycloakAdmin, lab, PROVIDERS, signInAtKeycloak, signOut, skewMeetpadClock, sql, startSamlSignIn, userByEmail } from "./lab";
+import { accountsOf, acsUrl, closePool, keycloakAdmin, lab, PROVIDERS, resetRateLimits, signInAtKeycloak, signOut, skewMeetpadClock, sql, startSamlSignIn, userByEmail } from "./lab";
 
 /**
  * SAML 2.0 sign-in through a real identity provider (Keycloak 26, realm from
@@ -9,6 +9,7 @@ import { accountsOf, acsUrl, closePool, keycloakAdmin, lab, PROVIDERS, signInAtK
  * domains, too far off in time).
  */
 test.describe.configure({ mode: "serial" });
+test.beforeEach(resetRateLimits);
 
 test.afterEach(async () => {
   await skewMeetpadClock(0);

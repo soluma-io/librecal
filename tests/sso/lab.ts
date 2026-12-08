@@ -75,6 +75,14 @@ export async function signInAtKeycloak(page: Page, username: string): Promise<vo
   await page.locator("#kc-login").click();
 }
 
+/**
+ * Every lab sign-in comes from one address, faster than a person: Meetpad's sign-in rate limits
+ * (10 SSO starts a minute) would refuse them. Each test starts with none counted.
+ */
+export const resetRateLimits = async (): Promise<void> => {
+  await sql(`DELETE FROM rate_limit`);
+};
+
 /** authentik as dev/authentik/meetpad-blueprint.yaml sets it up (SSO_LAB_IDP=authentik). */
 export const AUTHENTIK = {
   providerId: process.env.SSO_LAB_SAML_PROVIDER_ID ?? "saml-0a0000000001",

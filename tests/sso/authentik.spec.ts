@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { accountsOf, AUTHENTIK, closePool, lab, signInAtAuthentik, signOut, startSamlSignIn, userByEmail } from "./lab";
+import { accountsOf, AUTHENTIK, closePool, lab, resetRateLimits, signInAtAuthentik, signOut, startSamlSignIn, userByEmail } from "./lab";
 
 /**
  * Single sign-on through authentik (2026.8, set up from dev/authentik/meetpad-blueprint.yaml as the
@@ -8,6 +8,7 @@ import { accountsOf, AUTHENTIK, closePool, lab, signInAtAuthentik, signOut, star
  * Meetpad's own checks and run against Keycloak in the numbered specs.
  */
 test.describe.configure({ mode: "serial" });
+test.beforeEach(resetRateLimits);
 test.afterAll(closePool);
 
 const freshPage = async (browser: Browser): Promise<Page> => (await browser.newContext()).newPage();
