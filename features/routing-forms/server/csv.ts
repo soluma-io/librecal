@@ -1,6 +1,6 @@
 import type { Locale } from "@/lib/i18n/config";
-import { translator } from "@/lib/i18n/translator";
 import type { RoutingAnswers, RoutingField, RoutingAction, RoutingTraceStep } from "@/db/schema/routing";
+import { routedTo, sayIn, type Titles } from "../overview";
 
 /** CSV export of routing-form responses (RTE-005), RFC 4180 with spreadsheet formula neutralization. */
 
@@ -23,23 +23,24 @@ export function csvCell(value: string | number): string {
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
-export function describeAction(action: RoutingAction, locale: Locale = "en"): string {
-  if (action.kind === "event_type") return translator(locale, "routingForms")("responses.eventType", { id: action.eventTypeId });
-  return action.kind === "external_url" ? action.url : action.message;
-}
-
 const answerCell = (value: RoutingAnswers[string] | undefined): string | number =>
   value === undefined ? "" : Array.isArray(value) ? value.join("; ") : value;
 
-export function responsesCsv(fields: readonly RoutingField[], rows: readonly CsvResponse[], locale: Locale = "en"): string {
-  const header = ["submitted_at", ...fields.map((f) => f.key), "matched_rule", "trace", "target"];
+/**
+ * One line per response. `target` says where it went as the Responses tab does (an event type by its
+ * title from `titles`, else "Deleted event type" in `locale`); `target_id` holds the event type's id.
+ */
+export function responsesCsv(fields: readonly RoutingField[], rows: readonly CsvResponse[], titles: Titles = {}, locale: Locale = "en"): string {
+  const say = sayIn(locale);
+  const header = ["submitted_at", ...fields.map((f) => f.key), "matched_rule", "trace", "target", "target_id"];
   const lines = rows.map((r) =>
     [
       r.createdAt.toISOString(),
       ...fields.map((f) => answerCell(r.answers[f.key])),
       r.matchedRuleId ?? "fallback",
       r.trace.map((s) => `${s.ruleId}:${s.matched ? "match" : "no"}`).join(" "),
-      describeAction(r.action, locale),
+      routedTo(r.action, titles, say),
+      r.action.kind === "event_type" ? r.action.eventTypeId : "",
     ]
       .map(csvCell)
       .join(","),

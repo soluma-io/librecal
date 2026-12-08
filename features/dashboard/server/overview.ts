@@ -4,6 +4,7 @@ import { attendee, booking, eventType, team } from "@/db/schema";
 import { ACTIVE, isHostOf } from "@/features/bookings/server/core";
 import { addDays, localDateOf, wallToUtc } from "@/lib/availability/tz";
 import { type OverviewBooking, weekWindow } from "../overview";
+import { bookingTeamOn } from "@/features/bookings/server/booking-team";
 
 const DAY = 86_400_000;
 
@@ -37,7 +38,7 @@ async function listWindow(db: Database, hostId: string, from: number, to: number
     .select({ booking, eventTitle: eventType.title, teamName: team.name })
     .from(booking)
     .innerJoin(eventType, eq(eventType.id, booking.eventTypeId))
-    .leftJoin(team, eq(team.id, eventType.teamId))
+    .leftJoin(team, bookingTeamOn())
     .where(and(isHostOf(hostId), inArray(booking.status, [...ACTIVE]), gte(booking.startAt, new Date(from)), lt(booking.startAt, new Date(to))))
     .orderBy(asc(booking.startAt))
     .limit(100);

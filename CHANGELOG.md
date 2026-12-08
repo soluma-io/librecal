@@ -6,6 +6,37 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.22.0] - 2026-12-08
+
+People show with their pictures in Users and Members, bookings of a managed event type's copies
+carry their team, the routing-form export names the event type, and every section that lists
+records has its own add button in its heading. No migration.
+
+### Added
+- **Settings > Users shows each account's username** in a column of its own (the address of their
+  booking page).
+- **The routing-form responses CSV has a `target_id` column** with the event type's ID (empty for a
+  link or a message).
+
+### Changed
+- **Settings > Users and a team's Members tab show each person's profile picture**, like the rest of
+  the app; initials only when there is none.
+- **Bookings of your copy of a managed event type carry the team's badge** on Bookings and Home,
+  in the team's own bookings list, and as `team` in the REST API's bookings. The Bookings page's
+  Team filter files them under the team, not under Personal.
+- **The routing-form responses CSV's `target` column names the event type** by its title ("Deleted
+  event type" when it no longer exists) instead of "event type <ID>". A spreadsheet that read the
+  ID from `target` should read `target_id` now.
+- **Add buttons sit in their section's heading.** On pages that hold several lists (Settings >
+  Access: single sign-on and the blocklist; Settings > Integrations: webhooks, apps and
+  delegations), each section's **Add provider**, **Add entry**, **Create webhook**, **Install app**
+  and **Add delegation** moved from the section's foot (or its search row) to the end of its
+  heading's line. The top bar keeps one primary action per page. The blocklist's button now reads
+  **Add entry**.
+
+### Upgrade notes
+- No migration and no new setting. Rolling back to 0.21.0 needs no schema change.
+
 ## [0.21.0] - 2026-12-08
 
 The last OpenCalendar and LibreCal names become Meetpad names. Everything written for the older
