@@ -26,10 +26,10 @@ referenced here: [security.md](./security.md).
   `cli.js` (`migrate`, `rotate-keys`, `create-admin`, `reset-two-factor`).
 - Default command: `node server.js`; migrations run on boot from `instrumentation.ts` (`MIGRATE_ON_START=true`), and `node cli.js migrate` is available for operators who disable that. `PORT` (default 3000) and
   `HOSTNAME=0.0.0.0` are honored by the standalone server.
-- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.17.0`), `:<major>.<minor>`
-  (`0.17`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
-  tag `0.17`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
-  version (`0.17.0`) if you want to choose every upgrade yourself; you need one for a rollback.
+- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.18.0`), `:<major>.<minor>`
+  (`0.18`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
+  tag `0.18`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
+  version (`0.18.0`) if you want to choose every upgrade yourself; you need one for a rollback.
 - Releases up to 0.11 were published as LibreCal under `ghcr.io/soluma-io/librecal`. That image
   stays available but gets no new versions (see [Upgrading from LibreCal](#upgrading-from-librecal)).
 
@@ -42,7 +42,7 @@ git clone https://github.com/soluma-io/meetpad.git && cd meetpad
 cp .env.example .env
 # edit .env: APP_URL=https://cal.example.com, AUTH_SECRET and ENCRYPTION_KEY (openssl rand -base64 32),
 #   POSTGRES_PASSWORD (openssl rand -hex 24 — it goes into a URL), and your SMTP settings
-MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.17 docker compose up -d --no-build
+MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.18 docker compose up -d --no-build
 ```
 
 Without `MEETPAD_IMAGE` (the older name `OPENCALENDAR_IMAGE` still works) the stack builds the
@@ -72,7 +72,7 @@ services:
       retries: 10
 
   app:
-    image: ghcr.io/soluma-io/meetpad:0.17
+    image: ghcr.io/soluma-io/meetpad:0.18
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -88,7 +88,7 @@ services:
       retries: 5
 
   worker:
-    image: ghcr.io/soluma-io/meetpad:0.17
+    image: ghcr.io/soluma-io/meetpad:0.18
     restart: unless-stopped
     command: ["node", "worker.js"]
     depends_on:

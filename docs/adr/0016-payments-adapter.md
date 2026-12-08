@@ -105,6 +105,23 @@ the provider hasn't refunded yet (`refunded_amount` − `provider_refunded_amoun
 idempotency key `refund:<paymentId>:<refunded_amount>`, so a retry after a timeout cannot refund
 twice, and a refund already made in the Stripe dashboard counts towards the decision.
 
+**Payments outlive their booking (0.18.0).** `payment.booking_id` is nullable with `ON DELETE SET
+NULL`: when a booking goes with its host's account (or a past booking with its event type), the
+payment row stays, unlinked, so `payment.refund`, `payment.expire` and the webhooks (`confirmPaid`
+finds no booking to confirm and refunds in full) still resolve. Deleting an account (ADM-006)
+cancels as the host: each cancellation decides the full refund of a paid booking (`decideRefundIn`)
+or queues closing an unpaid booking's checkout in the same transaction, so a deletion that stops
+part-way leaves no cancelled booking without its refund. Then the refunds of the host's earlier
+cancelled or declined paid bookings that were not fully refunded are decided (a booker's
+cancellation whose booking job never ran; `decideRefund` never lowers a decision). Then every open
+checkout is closed inline, as `payment.expire` does it, and the user row is deleted, locking the
+payment rows before the bookings (the order `confirmPaid` uses). When Stripe can't be reached the
+deletion still goes on: the queued close retries, and a payment that completes meanwhile is
+refunded because its row stays. Deletion waits for the decisions and the
+provider's answer, not for refunds to arrive. A booking awaiting payment is never reassigned:
+manual or API reassignment answers `AWAITING_PAYMENT`, and removing its organizer from a team with
+"reassign" releases it instead.
+
 **Scope cuts.** One price per event type for all durations. Paid event types can't have seats or
 be recurring. Bookings a host makes for someone (REST API, booking any time) are not charged. A
 paid booking's reschedule moves the payment to the new booking; nobody pays twice. A booking still

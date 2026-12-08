@@ -123,7 +123,9 @@ export async function removeMember(
     await lockHosts(tx, [input.userId, ...teamHosts.map((h) => h.userId)]);
     const result = { cancelled: 0, reassigned: 0 };
     for (const { booking: row } of await futureTeamBookings(tx, input.teamId, input.userId, input.now)) {
-      if (input.futureBookings === "reassign" && (await reassignOne(tx, row, input.userId, by, input.now, hooks, source))) result.reassigned += 1;
+      // PAY-003: a booking still waiting for its payment is never handed over; it is released.
+      const handOver = input.futureBookings === "reassign" && !(row.status === "awaiting_payment" && row.organizerId === input.userId);
+      if (handOver && (await reassignOne(tx, row, input.userId, by, input.now, hooks, source))) result.reassigned += 1;
       else {
         await cancelOne(tx, row, input.now, hooks);
         result.cancelled += 1;

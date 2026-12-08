@@ -127,6 +127,8 @@ What happens on removal:
   the attendee isn't emailed.
 - Reassigned confirmed meetings email the attendees and hosts and move the calendar event.
 - When a collective co-host leaves, the meeting continues without them and nobody is emailed.
+- A booking they organize that is still awaiting payment is never handed over: it is released
+  (cancelled, its checkout closed), as when its hold ends.
 
 ### Attribute values
 

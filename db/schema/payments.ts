@@ -18,10 +18,12 @@ export const payment = pgTable(
   "payment",
   {
     id: text("id").primaryKey(),
-    /** Moves to the new booking when a paid booking is rescheduled. */
-    bookingId: text("booking_id")
-      .notNull()
-      .references(() => booking.id, { onDelete: "cascade" }),
+    /**
+     * Moves to the new booking when a paid booking is rescheduled. Null once the booking is gone
+     * (its host's account or its event type was deleted): the record of the money stays, so
+     * refunds, the expiry job and the provider's webhooks still find it (0.18.0).
+     */
+    bookingId: text("booking_id").references(() => booking.id, { onDelete: "set null" }),
     provider: paymentProvider("provider").notNull(),
     /** The provider's checkout id (Stripe: the Checkout Session id); null until the checkout opened (the hold is written first). */
     externalId: text("external_id"),

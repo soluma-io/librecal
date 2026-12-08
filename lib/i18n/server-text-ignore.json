@@ -60,6 +60,11 @@
     "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
   },
   {
+    "file": "features/api/server/booking-actions.ts",
+    "text": "This booking is waiting for its payment and stays with its host.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
     "file": "features/api/server/booking-create.ts",
     "text": "Enter the number in international format, e.g. +14155550100",
     "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
