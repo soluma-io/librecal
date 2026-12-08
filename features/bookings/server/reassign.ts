@@ -14,7 +14,7 @@ import { type TeamActor, requireTeamFor } from "@/features/teams/server/actor";
  * removal, it checks schedules and bookings, not external calendars (no network I/O under locks).
  */
 
-export type ReassignErrorCode = "NOT_FOUND" | "FORBIDDEN" | "NOT_ROUND_ROBIN" | "IN_PAST" | "NOT_A_HOST" | "HOST_BUSY" | "NO_FREE_HOST";
+export type ReassignErrorCode = "NOT_FOUND" | "FORBIDDEN" | "NOT_ROUND_ROBIN" | "IN_PAST" | "NOT_A_HOST" | "HOST_BUSY" | "NO_FREE_HOST" | "AWAITING_PAYMENT";
 
 export class ReassignError extends Error {
   constructor(public readonly code: ReassignErrorCode) {
@@ -46,9 +46,18 @@ async function authorize(db: DbOrTx, actor: TeamActor, bookingId: string): Promi
   return { row, et };
 }
 
+/**
+ * PAY-003: a booking still waiting for its payment stays with its host. There is no payment flow
+ * for a reassignment yet, so the server refuses it whatever the client sends.
+ */
+function assertNotAwaitingPayment(row: BookingRow) {
+  if (row.status === "awaiting_payment") throw new ReassignError("AWAITING_PAYMENT");
+}
+
 function assertReassignable({ row, et }: Context, now: number) {
   if (et.schedulingType !== "round_robin") throw new ReassignError("NOT_ROUND_ROBIN");
   if (row.startAt.getTime() <= now) throw new ReassignError("IN_PAST");
+  assertNotAwaitingPayment(row);
 }
 
 /** Non-fixed pool hosts who are still team members. */
@@ -102,6 +111,7 @@ export async function reassignBooking(
         const [row] = await tx.select().from(booking).where(eq(booking.id, bookingId)).for("update");
         if (!row || !(ACTIVE as readonly string[]).includes(row.status) || row.organizerId !== first.row.organizerId) throw new ReassignError("NOT_FOUND");
         if (row.startAt.getTime() <= now) throw new ReassignError("IN_PAST");
+        assertNotAwaitingPayment(row); // re-checked under the lock
         const from = row.organizerId;
 
         let to: string;

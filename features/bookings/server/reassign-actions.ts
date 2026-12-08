@@ -21,6 +21,7 @@ const MESSAGES: Record<ReassignErrorCode, string> = {
   NOT_A_HOST: "That person isn't another host of this event type.",
   HOST_BUSY: "That host is busy at this time.",
   NO_FREE_HOST: "No other host is free at this time.",
+  AWAITING_PAYMENT: "This booking is waiting for its payment and stays with its host.",
 };
 
 /** The dialog's "Pick automatically" choice. */
