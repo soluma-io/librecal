@@ -3,8 +3,9 @@
 An administrator can sign in as a member to help them, when the member allowed it. The session is
 read-only unless the member allowed changes and the admin chose them, never touches how the member
 signs in, lasts an hour, shows a banner, and every start, stop and change is audited (ADM-016).
+The member is emailed each time it starts.
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 
 - **Status:** Accepted
 - **Date:** 2026-12-07
@@ -69,7 +70,11 @@ decisions as pure functions (`lib/auth/impersonation-policy.ts`):
      other audit writers the same actor.
 6. **Transparency.** A warning banner at the top of the dashboard while it runs (who, mode, end
    time, Stop). The member's Settings > Security lists the latest starts from the audit log (who,
-   when, mode, reason).
+   when, mode, reason). Each start also emails the member (`impersonation-started`, queued like
+   every email, in their language, time zone and clock): who, when, view only or changes allowed,
+   the reason, when it ends at the latest, and a link to Settings > Security, where they see the
+   history and can lower their consent. It carries no tokens. The email is queued after the session
+   and its audit record exist; a failure to queue it is logged and never fails or undoes the start.
 
 ## Consequences
 
