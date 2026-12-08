@@ -291,11 +291,14 @@ export async function cancelInvitation(
   invitationId: string,
 ): Promise<void> {
   await requireTeamFor(db, actor, teamId, "admin");
-  const deleted = await db
-    .delete(teamInvitation)
-    .where(and(eq(teamInvitation.id, invitationId), eq(teamInvitation.teamId, teamId)))
-    .returning({ id: teamInvitation.id });
-  if (!deleted.length) throw new TeamError("INVITATION_NOT_FOUND");
+  await db.transaction(async (tx) => {
+    const [deleted] = await tx
+      .delete(teamInvitation)
+      .where(and(eq(teamInvitation.id, invitationId), eq(teamInvitation.teamId, teamId)))
+      .returning({ id: teamInvitation.id, email: teamInvitation.email });
+    if (!deleted) throw new TeamError("INVITATION_NOT_FOUND");
+    await recordTeamEvent(tx, teamAuditSource(actor), "user.invitation_revoked", { id: teamId }, { email: deleted.email, invitationId: deleted.id });
+  });
 }
 
 type Invitee = { id: string; email: string; emailVerified: boolean };

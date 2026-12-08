@@ -21,6 +21,7 @@ import { periodLimitsSchema } from "@/features/settings/schemas";
 import { hostsSchema, managedSchema, removeMemberSchema, SCHEDULING_TYPES, type SchedulingType, teamFormSchema } from "../schemas";
 import { TeamError } from "./access";
 import { isAdmin, sessionActor, type TeamActor } from "./actor";
+import { audited } from "./audited";
 import { createTeamEventType, type TakenOver, deleteTeamEventType, setHosts, setManaged, setTeamEventTypeEnabled, updateTeamEventType } from "./event-types";
 import { invitationEmail } from "./invitation-email";
 import { removeMember } from "./removal";
@@ -61,10 +62,6 @@ async function run(fn: () => Promise<void>, success?: string): Promise<ActionSta
 
 const teamPath = (teamId: string) => `/teams/${teamId}`;
 
-/** The signed-in person as a team actor, with the request's audit source (ADM-010). */
-async function audited(user: Parameters<typeof sessionActor>[0] & { name?: string | null; email?: string | null }): Promise<TeamActor> {
-  return { ...sessionActor(user), source: await requestAuditSource(user) };
-}
 
 const inviteInput = z.object({ email: z.string().trim().toLowerCase().email("Enter a valid email").max(254) });
 const addMemberInput = z.object({ userId: z.string().min(1).max(64), isManager: z.boolean().default(false) });
@@ -138,7 +135,8 @@ export async function inviteMemberAction(teamId: string, _prev: ActionState, for
 
 export async function cancelInvitationAction(teamId: string, invitationId: string): Promise<void> {
   const user = await requireUser();
-  await run(() => cancelInvitation(getDb(), sessionActor(user), teamId, invitationId));
+  const actor = await audited(user);
+  await run(() => cancelInvitation(getDb(), actor, teamId, invitationId));
   revalidatePath(teamPath(teamId));
 }
 

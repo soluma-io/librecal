@@ -9,7 +9,8 @@ import { resolveClientIp } from "@/lib/security/client-ip";
 import { OIDC_PROVIDER_ID } from "./oidc";
 
 /**
- * The audit log's sign-in, sign-out and two-factor events (ADM-010, ADR-0017).
+ * The audit log's sign-in, sign-out and two-factor events (ADM-010, ADR-0017), including refused
+ * passwords and refused two-factor codes at sign-in.
  *
  * Sign-ins are recorded by a plugin after-hook, not by a session-create database hook: the
  * two-factor plugin (and our email-link challenge) delete the first-factor session when a code is
@@ -97,24 +98,78 @@ async function recordTwoFactor(db: Database, ctx: HookContext, person: Person, e
   });
 }
 
+/** The cookie the two-factor plugin keeps the sign-in challenge in (between the first factor and the code). */
+const TWO_FACTOR_CHALLENGE_COOKIE = "two_factor";
+
+/**
+ * Whose sign-in a two-factor code is for, read before the endpoint runs: a wrong code can use up
+ * the challenge (too many attempts), and then it no longer names anyone afterwards. Keyed by the
+ * request (or the headers of a server-side call), which the before and after hooks share.
+ */
+const challengeOwners = new WeakMap<object, string>();
+const requestKey = (ctx: { request?: Request; headers?: Headers }): object | undefined => ctx.request ?? ctx.headers;
+
+async function rememberChallengeOwner(ctx: HookContext): Promise<void> {
+  const key = requestKey(ctx);
+  if (!key) return;
+  const cookie = ctx.context.createAuthCookie(TWO_FACTOR_CHALLENGE_COOKIE);
+  const signed = await ctx.getSignedCookie(cookie.name, ctx.context.secret);
+  if (!signed) return;
+  const challenge = await ctx.context.internalAdapter.findVerificationValue(signed);
+  if (challenge && new Date(challenge.expiresAt).getTime() > Date.now()) challengeOwners.set(key, challenge.value);
+}
+
+/**
+ * A refused two-factor code at sign-in: the person whose challenge it was and the refusal's code,
+ * never the code typed. A code refused while setting two-factor up (the request has a session) or
+ * sent without a challenge is not a sign-in and is not recorded.
+ */
+async function recordTwoFactorRefused(db: Database, ctx: HookContext, code: string, trustedProxies: readonly string[]): Promise<void> {
+  const key = requestKey(ctx);
+  const userId = key ? challengeOwners.get(key) : undefined;
+  if (!userId || ctx.context.session) return;
+  const [person] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
+  await recordAuditSafely(db, {
+    action: "auth.sign_in_failed",
+    actor: null,
+    target: { type: "user", id: userId, label: person?.email ?? null },
+    data: { method: "two_factor", code },
+    ...requestOrigin(ctx, trustedProxies),
+  });
+}
+
 /**
  * A code that completed a sign-in versus one that confirmed two-factor setup: the plugin checks a
  * code against the request's session when there is one (setup, which also replaces the session)
  * and against the sign-in challenge cookie otherwise, and leaves the session it found on the context.
  */
 async function afterTwoFactorCode(db: Database, ctx: HookContext, trustedProxies: readonly string[]) {
+  const returned = ctx.context.returned;
+  if (isAPIError(returned)) return recordTwoFactorRefused(db, ctx, errorCode(returned), trustedProxies);
   const fresh = ctx.context.newSession;
-  if (!fresh || isAPIError(ctx.context.returned)) return;
+  if (!fresh) return;
   const existing = ctx.context.session;
   if (!existing) return recordSignIn(db, fresh, "two_factor");
   if (ctx.path === "/two-factor/verify-totp") return recordTwoFactor(db, ctx, existing.user, true, trustedProxies);
 }
 
-/** The plugin that records sign-ins, refused password sign-ins and two-factor changes. */
+/** The plugin that records sign-ins, refused password sign-ins and codes, and two-factor changes. */
 export function auditPlugin(db: Database, trustedProxies: readonly string[]): BetterAuthPlugin {
   return {
     id: "audit",
     hooks: {
+      before: [
+        {
+          matcher: (ctx) => isTwoFactorVerify(ctx.path),
+          handler: createAuthMiddleware(async (ctx) => {
+            try {
+              await rememberChallengeOwner(ctx);
+            } catch {
+              // Only the audit row loses its person; the sign-in itself goes on.
+            }
+          }),
+        },
+      ],
       after: [
         {
           matcher: () => true,

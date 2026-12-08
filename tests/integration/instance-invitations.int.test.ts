@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { instanceInvitation, user } from "@/db/schema";
+import { auditEvent, instanceInvitation, user } from "@/db/schema";
+import type { AuditSource } from "@/features/audit/server/source";
 import {
   acceptInstanceInvitation,
   hasOpenInstanceInvitation,
@@ -10,7 +11,7 @@ import {
   renewInstanceInvitation,
   revokeInstanceInvitation,
 } from "@/features/admin-users/server/invitations";
-import { authRequest, resetDatabase, testAuth, testDatabase } from "./helpers";
+import { authRequest, clearAuditLog, resetDatabase, testAuth, testDatabase } from "./helpers";
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -20,6 +21,7 @@ const DAY = 86_400_000;
 
 const invitationOf = async (email: string) => (await db.select().from(instanceInvitation).where(eq(instanceInvitation.email, email)))[0];
 const accountOf = async (email: string) => (await db.select().from(user).where(eq(user.email, email)))[0];
+const events = (action: string) => db.select().from(auditEvent).where(eq(auditEvent.action, action));
 
 describe("instance invitations (Settings > Users)", () => {
   beforeEach(async () => {
@@ -103,6 +105,59 @@ describe("instance invitations (Settings > Users)", () => {
     await inviteToInstance(db, "a1", { emails: ["member@example.com"], role: "user" }, NOW);
     expect(await acceptInstanceInvitation(db, { id: "a1", email: "member@example.com" }, new Date(NOW))).toBe("user");
     expect((await accountOf("ada@example.com")).role).toBe("admin");
+  });
+});
+
+describe("instance invitations in the audit log (ADM-010)", () => {
+  const source: AuditSource = { actor: { id: "a1", label: "Ada Admin <ada@example.com>" }, ip: "203.0.113.40", userAgent: "UA" };
+  beforeEach(async () => {
+    await resetDatabase(db);
+    await clearAuditLog(db);
+    await db.insert(user).values([
+      { id: "a1", name: "Ada Admin", email: "ada@example.com", role: "admin", emailVerified: true },
+      { id: "u1", name: "Grace", email: "grace@example.com", emailVerified: true },
+    ]);
+  });
+
+  it("records each invited address with its role, by the admin", async () => {
+    await inviteToInstance(db, "a1", { emails: ["New@Example.com", "two@example.com"], role: "admin" }, NOW, source);
+    const rows = await events("user.invited");
+    expect(rows.map((r) => r.targetId).sort()).toEqual(["new@example.com", "two@example.com"]);
+    expect(rows[0]).toMatchObject({ actorId: "a1", actorLabel: "Ada Admin <ada@example.com>", targetType: "email", ip: "203.0.113.40", data: { role: "admin" } });
+    expect(rows[0].data).toHaveProperty("invitationId");
+  });
+
+  it("records nothing when the invitation is refused (an address has an account)", async () => {
+    await inviteToInstance(db, "a1", { emails: ["fresh@example.com", "grace@example.com"], role: "user" }, NOW, source);
+    expect(await events("user.invited")).toEqual([]);
+  });
+
+  it("records a resend and a revoke, and nothing when there was nothing to do", async () => {
+    await inviteToInstance(db, "a1", { emails: ["new@example.com"], role: "user" }, NOW, source);
+    const { id } = await invitationOf("new@example.com");
+    await renewInstanceInvitation(db, "a1", id, NOW, source);
+    expect(await events("user.invitation_renewed")).toMatchObject([
+      { actorId: "a1", targetType: "email", targetId: "new@example.com", ip: "203.0.113.40", data: { invitationId: id, role: "user" } },
+    ]);
+    expect(await revokeInstanceInvitation(db, id, source)).toBe(true);
+    expect(await events("user.invitation_revoked")).toMatchObject([
+      { actorId: "a1", targetType: "email", targetId: "new@example.com", ip: "203.0.113.40", data: { invitationId: id, role: "user" } },
+    ]);
+    expect(await revokeInstanceInvitation(db, id, source)).toBe(false);
+    expect(await renewInstanceInvitation(db, "a1", id, NOW, source)).toBeNull();
+    expect(await events("user.invitation_revoked")).toHaveLength(1);
+    expect(await events("user.invitation_renewed")).toHaveLength(1);
+  });
+
+  it("records an accepted invitation as the new account, with the role it gave", async () => {
+    await inviteToInstance(db, "a1", { emails: ["new@example.com"], role: "admin" }, NOW, source);
+    await db.insert(user).values({ id: "n1", name: "New", email: "new@example.com", emailVerified: true });
+    await acceptInstanceInvitation(db, { id: "n1", email: "new@example.com" }, new Date(NOW + DAY));
+    expect(await events("user.invitation_accepted")).toMatchObject([
+      { actorId: "n1", targetType: "user", targetId: "n1", targetLabel: "new@example.com", data: { role: "admin" } },
+    ]);
+    await acceptInstanceInvitation(db, { id: "n1", email: "new@example.com" }, new Date(NOW + DAY));
+    expect(await events("user.invitation_accepted")).toHaveLength(1);
   });
 });
 
