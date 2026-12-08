@@ -4,26 +4,39 @@
     "editTitle": "Edit schedule",
     "troubleshooterTitle": "Availability troubleshooter"
   },
+  "list": {
+    "newShort": "Schedule",
+    "troubleshooter": "Troubleshooter",
+    "label": "Schedules",
+    "default": "Default",
+    "noDays": "No working days",
+    "hoursVary": "Hours vary by day",
+    "emptyTitle": "No schedules yet",
+    "emptyBody": "Your working hours and any other schedules for your event types appear here."
+  },
   "newSchedule": {
     "title": "New schedule",
-    "create": "Create",
+    "save": "Save",
     "name": "Name",
     "namePlaceholder": "Working hours",
     "timeZone": "Time zone",
     "searchTimeZones": "Search time zones…"
   },
   "editor": {
-    "default": "Default",
+    "defaultSchedule": "Default schedule",
     "save": "Save",
-    "newSchedule": "New schedule",
-    "setDefault": "Set as default",
-    "discard": "Discard changes",
+    "unsaved": "Unsaved changes",
+    "setDefault": "Make default",
+    "troubleshooter": "Troubleshooter",
+    "discard": "Discard",
     "delete": "Delete",
     "usedBy": "Used by {count, plural, one {# event type} other {# event types}}",
-    "name": "Name:",
-    "timeZone": "Time zone:",
+    "name": "Name",
+    "timeZone": "Time zone",
     "searchTimeZones": "Search time zones…",
     "weeklyHours": "Weekly hours",
+    "hoursPerWeek": "{hours, plural, one {# hour a week} other {# hours a week}}",
+    "noHours": "No weekly hours",
     "footnote": "Changes apply to times offered from now on; existing bookings stay as they are.",
     "deleteTitle": "Delete “{name}”?",
     "deleteBody": "Event types that use this schedule switch to your default schedule.",
@@ -35,13 +48,11 @@
     "copyDescription": "Pick the days that get the same hours as {day}.",
     "selectAll": "Select all",
     "apply": "Apply",
-    "rangeButton": "{start} to {end}, {label}",
-    "rangeText": "{start} to {end}",
     "rangeName": "{day} range {number}",
     "available": "{day} available",
     "unavailable": "Unavailable",
-    "copyToOther": "Copy to other days",
-    "addRange": "Add a range"
+    "addRange": "Add a range to {day}",
+    "copy": "Copy {day}’s hours to other days"
   },
   "range": {
     "start": "{label} start",
@@ -66,19 +77,8 @@
     "addButton": "Add override",
     "taken": "That date already has an override."
   },
-  "glance": {
-    "title": "Week at a glance",
-    "ranges": "{day}: {ranges}",
-    "and": "and",
-    "unavailable": "{day}: unavailable",
-    "rangeText": "{start} to {end}",
-    "hoursPerWeek": "{hours, plural, one {# hour a week} other {# hours a week}}",
-    "noHours": "No weekly hours"
-  },
   "troubleshoot": {
     "title": "Troubleshooter",
-    "newSchedule": "New schedule",
-    "openDefault": "Open your default schedule",
     "createFirst": "<link>Create an event type</link> first.",
     "timesLabel": "Times of the day",
     "summary": "{date} · {zone} · {minutes} min",

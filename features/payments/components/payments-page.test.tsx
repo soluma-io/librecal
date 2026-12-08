@@ -2,14 +2,10 @@ import { NextIntlClientProvider } from "next-intl";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ShellProvider } from "@/components/shell/shell-provider";
-import commonEn from "@/messages/en/common.json";
-import paymentsDe from "@/messages/de/payments.json";
-import paymentsEn from "@/messages/en/payments.json";
-import shellEn from "@/messages/en/shell.json";
-import uiEn from "@/messages/en/ui.json";
+import { MESSAGES } from "@/lib/i18n/messages";
 import type { PaymentSettingsView } from "../server/config";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => {}, refresh: () => {} }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => {}, refresh: () => {} }), usePathname: () => "/settings/payments" }));
 vi.mock("../server/actions", () => ({ savePaymentKeysAction: async () => ({ status: "idle" }), disconnectPaymentsAction: async () => ({ status: "idle" }) }));
 
 const { PaymentKeysSheet, PaymentsPage } = await import("./payments-page");
@@ -18,7 +14,7 @@ const URL = "https://cal.test/api/payments/stripe/webhook";
 const none: PaymentSettingsView = { source: null, mode: null, secretKeyHint: null, webhookSecretHint: null };
 const html = (view: PaymentSettingsView, locale: "en" | "de" = "en") =>
   renderToStaticMarkup(
-    <NextIntlClientProvider locale={locale} timeZone="UTC" messages={{ payments: locale === "en" ? paymentsEn : paymentsDe, common: commonEn, ui: uiEn, shell: shellEn }}>
+    <NextIntlClientProvider locale={locale} timeZone="UTC" messages={MESSAGES[locale]}>
       <ShellProvider>
         <PaymentsPage view={view} webhookUrl={URL} />
       </ShellProvider>
@@ -60,7 +56,7 @@ describe("Settings > Payments (PAY-001)", () => {
 
   it("asks for both secrets as hidden fields, with Save in the sheet's footer", () => {
     const out = renderToStaticMarkup(
-      <NextIntlClientProvider locale="en" timeZone="UTC" messages={{ payments: paymentsEn, common: commonEn, ui: uiEn, shell: shellEn }}>
+      <NextIntlClientProvider locale="en" timeZone="UTC" messages={MESSAGES.en}>
         <PaymentKeysSheet connected={false} />
       </NextIntlClientProvider>,
     );

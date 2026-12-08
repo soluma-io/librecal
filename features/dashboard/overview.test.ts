@@ -1,22 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   bookedMinutes,
-  dayGroups,
   greeting,
   hoursSummary,
   locationMessage,
-  locationSummary,
   minutesText,
   meetingJoinUrl,
-  nextOverride,
   type OverviewBooking,
-  relativeStart,
   todaySummary,
-  weekDelta,
   weekWindow,
-  weekdayChips,
   workingDaysLabel,
-  stepsLeft,
 } from "./overview";
 
 const TZ = "Europe/Istanbul"; // UTC+3, no DST
@@ -46,22 +39,6 @@ describe("greeting", () => {
   });
 });
 
-describe("relativeStart", () => {
-  it("describes how soon a meeting starts", () => {
-    const wait = (ms: number, locale?: string) => relativeStart(NOW + ms, NOW, locale).values?.duration;
-    expect(wait(25 * 60_000)).toBe("25 min");
-    expect(wait(30_000)).toBe("1 min");
-    expect(wait(120 * 60_000)).toBe("2 h");
-    expect(wait(95 * 60_000)).toBe("1 h 35 min");
-    expect(relativeStart(NOW + 25 * 60_000, NOW).key).toBe("startsIn");
-    expect(relativeStart(NOW - 60_000, NOW)).toEqual({ key: "startsNow" });
-  });
-
-  it("writes the wait with Intl in another language", () => {
-    expect(relativeStart(NOW + 95 * 60_000, NOW, "de").values?.duration).toMatch(/1\s*Std\.?\s*35\s*Min/);
-  });
-});
-
 describe("bookedMinutes", () => {
   it("formats a total as hours and minutes", () => {
     expect(bookedMinutes(135)).toBe("2 h 15 min");
@@ -77,30 +54,6 @@ describe("minutesText", () => {
     expect(minutesText(30)).toBe("30 min");
     expect(minutesText(90)).toBe("90 min");
     expect(minutesText(90, "de")).toMatch(/90\s*Min/);
-  });
-});
-
-describe("dayGroups", () => {
-  it("splits bookings into today and tomorrow in the host's time zone", () => {
-    const groups = dayGroups(
-      [
-        booking("2026-09-29T11:30:00Z", 30),
-        booking("2026-09-29T20:30:00Z", 30), // 23:30 Istanbul, still today
-        booking("2026-09-29T21:30:00Z", 30), // 00:30 Istanbul, tomorrow
-      ],
-      NOW,
-      TZ,
-    );
-    expect(groups.map((g) => [g.day, g.bookings.length])).toEqual([
-      ["today", 2],
-      ["tomorrow", 1],
-    ]);
-    expect(groups[0].date).toEqual({ year: 2026, month: 9, day: 29 });
-  });
-
-  it("omits empty days", () => {
-    expect(dayGroups([booking("2026-09-30T08:00:00Z", 30)], NOW, TZ).map((g) => g.day)).toEqual(["tomorrow"]);
-    expect(dayGroups([], NOW, TZ)).toEqual([]);
   });
 });
 
@@ -128,24 +81,6 @@ describe("weekWindow", () => {
   });
 });
 
-describe("weekDelta", () => {
-  it("compares with last week", () => {
-    expect(weekDelta(12, 8)).toEqual({ message: { key: "delta.more", values: { count: 4 } }, tone: "up" });
-    expect(weekDelta(5, 6)).toEqual({ message: { key: "delta.fewer", values: { count: 1 } }, tone: "down" });
-    expect(weekDelta(3, 3)).toEqual({ message: { key: "delta.same" }, tone: "flat" });
-  });
-});
-
-describe("locationSummary", () => {
-  it("maps location kinds to an icon and label", () => {
-    expect(locationSummary("jitsi", "https://meet.jit.si/x")).toEqual({ icon: "video", label: "Jitsi Meet" });
-    expect(locationSummary("phone_attendee", "+905550000000")).toEqual({ icon: "phone", label: "Phone call · +905550000000" });
-    expect(locationSummary("in_person", "Kadıköy office")).toEqual({ icon: "pin", label: "In person · Kadıköy office" });
-    expect(locationSummary("link", "https://example.com/room")).toEqual({ icon: "video", label: "Meeting link" });
-    expect(locationSummary(null, null)).toEqual({ icon: "video", label: "No location" });
-  });
-});
-
 describe("locationMessage", () => {
   it("names the message and its argument, and leaves brand names as they are", () => {
     expect(locationMessage("jitsi", "https://meet.jit.si/x")).toEqual({ icon: "video", message: { label: "Jitsi Meet" } });
@@ -168,14 +103,6 @@ describe("meetingJoinUrl", () => {
   });
 });
 
-describe("weekdayChips", () => {
-  it("orders days from the week start and marks working days", () => {
-    const rules = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start: "09:00", end: "17:00" }));
-    expect(weekdayChips(rules, 1).map((d) => `${d.letter}${d.on ? "+" : "-"}`)).toEqual(["M+", "T+", "W+", "T+", "F+", "S-", "S-"]);
-    expect(weekdayChips(rules, 0)[0]).toEqual({ weekday: 0, letter: "S", name: "Sunday", on: false });
-  });
-});
-
 describe("hoursSummary", () => {
   it("shows one range when every working day matches", () => {
     const rules = [1, 2, 3].map((weekday) => ({ weekday, start: "09:00", end: "17:00" }));
@@ -187,19 +114,6 @@ describe("hoursSummary", () => {
     expect(hoursSummary([{ weekday: 1, start: "09:00", end: "12:00" }, { weekday: 1, start: "13:00", end: "17:00" }])).toBe("Hours vary by day");
     expect(hoursSummary([])).toBeNull();
     expect(hoursSummary([{ weekday: 1, start: "09:00", end: "17:00" }, { weekday: 2, start: "10:00", end: "17:00" }], "Zeiten je nach Tag verschieden")).toBe("Zeiten je nach Tag verschieden");
-  });
-});
-
-describe("nextOverride", () => {
-  it("finds the first override from today on", () => {
-    const overrides = [
-      { date: "2026-09-20", ranges: [] },
-      { date: "2026-10-09", ranges: [{ start: "10:00", end: "12:00" }] },
-      { date: "2026-10-02", ranges: [] },
-    ];
-    expect(nextOverride(overrides, { year: 2026, month: 9, day: 29 })).toEqual({ date: { year: 2026, month: 10, day: 2 }, unavailable: true });
-    expect(nextOverride(overrides, { year: 2026, month: 10, day: 3 })).toEqual({ date: { year: 2026, month: 10, day: 9 }, unavailable: false });
-    expect(nextOverride(overrides, { year: 2026, month: 11, day: 1 })).toBeNull();
   });
 });
 
@@ -217,13 +131,5 @@ describe("workingDaysLabel", () => {
   });
   it("names the days in the page's language", () => {
     expect(workingDaysLabel(rules([1, 2, 3, 4, 5]), 1, "de")).toBe("Mo – Fr");
-    expect(weekdayChips(rules([1]), 1, "de")[0]).toMatchObject({ letter: "M", name: "Montag", on: true });
-  });
-});
-
-describe("stepsLeft", () => {
-  it("passes the remaining setup steps as a count", () => {
-    expect(stepsLeft(1)).toEqual({ key: "stepsLeft", values: { count: 1 } });
-    expect(stepsLeft(4)).toEqual({ key: "stepsLeft", values: { count: 4 } });
   });
 });

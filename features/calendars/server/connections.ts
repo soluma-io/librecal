@@ -289,8 +289,13 @@ export async function setEventTypeCalendars(db: Database, userId: string, eventT
 
 /** For the credential health banner (INT-012). */
 export async function hasInvalidCredentials(db: Database, userId: string): Promise<boolean> {
+  return (await countInvalidCredentials(db, userId)) > 0;
+}
+
+/** Connections that stopped working and must be connected again: the Calendars count in the sidebar. */
+export async function countInvalidCredentials(db: Database, userId: string): Promise<number> {
   const rows = await db.select({ id: credential.id, invalidAt: credential.invalidAt }).from(credential).where(eq(credential.userId, userId));
-  return rows.some((r) => r.invalidAt !== null);
+  return rows.filter((r) => r.invalidAt !== null).length;
 }
 
 export { decryptCredential };

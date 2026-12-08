@@ -7,6 +7,7 @@ import { magicLink } from "better-auth/plugins/magic-link";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { and, count, eq, gt } from "drizzle-orm";
 import type { Database } from "@/db/client";
+import { acceptInstanceInvitation, hasOpenInstanceInvitation } from "@/features/admin-users/server/invitations";
 import { resolveSignupMode } from "@/features/instance/defaults";
 import { loadInstanceSettings } from "@/features/instance/server/service";
 import * as schema from "@/db/schema";
@@ -50,6 +51,9 @@ const bodyEmail = (body: unknown): string | undefined => {
 // Right-most X-Forwarded-For hop: the address appended by our own reverse proxy.
 const forwardedFor = (headers?: Headers): string | null =>
   headers?.get("x-forwarded-for")?.split(",").at(-1)?.trim() || null;
+
+/** Endpoints whose user update marks the address verified because its owner opened a link sent to it. */
+const ADDRESS_PROOF_PATHS = new Set(["/verify-email", "/magic-link/verify"]);
 
 const SIGNUP_MESSAGES = {
   SIGNUP_DISABLED: "Sign-ups are disabled on this instance.",
@@ -112,7 +116,8 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
   };
 
   /**
-   * Invite-only (AUTH-005, TEAM-002): an invited address may create its account, but only through
+   * Invite-only (AUTH-005, TEAM-002): an address with an open team invitation or instance
+   * invitation (Settings > Users) may create its account, but only through
    * a path that proves the address (email sign-in link or OAuth), never with a password: a
    * password sign-up would reveal that an invitation exists and could pre-create the invitee's
    * account with an attacker's password. People from the OIDC provider (AUTH-007) are let in
@@ -122,11 +127,30 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
     // Admins can override SIGNUP_MODE in the UI (ADM-009); read uncached, sign-ups are rare.
     const mode = resolveSignupMode(await loadInstanceSettings(db), env.SIGNUP_MODE);
     const [{ value }] = await db.select({ value: count() }).from(schema.user);
+    const now = new Date();
     const invited =
       mode === "invite_only" && email && !via.passwordSignup && !via.singleSignOn
-        ? (await db.$count(schema.teamInvitation, and(eq(schema.teamInvitation.email, email.toLowerCase()), gt(schema.teamInvitation.expiresAt, new Date())))) > 0
+        ? (await db.$count(schema.teamInvitation, and(eq(schema.teamInvitation.email, email.toLowerCase()), gt(schema.teamInvitation.expiresAt, now)))) > 0 ||
+          (await hasOpenInstanceInvitation(db, email, now))
         : false;
     return decideSignup({ mode, existingUserCount: value, invited, singleSignOn: via.singleSignOn });
+  };
+
+  /**
+   * An instance invitation is used up (its role given) only by an account that has proven it owns
+   * the address: made through an email link or Google/Microsoft with a verified address, or
+   * verified later through the verification link. Never on an OIDC sign-in: that provider's
+   * `email_verified` is no proof (see `accountLinking` below), so its accounts keep "user".
+   */
+  const acceptInvitationIfProven = async (account: { id: string; email: string; emailVerified: boolean }, context: Parameters<typeof isOidcCallback>[0]) => {
+    if (!account.emailVerified || isOidcCallback(context)) return;
+    try {
+      const role = await acceptInstanceInvitation(db, account, new Date());
+      if (role) logger.info("auth.instance_invitation_accepted", { userId: account.id, role });
+    } catch (error) {
+      // The account exists either way; an admin can still set the role by hand.
+      logger.error("auth.instance_invitation_accept_failed", { userId: account.id, ...errorSummary(error) });
+    }
   };
 
   return betterAuth({
@@ -223,8 +247,9 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
             return { data: { ...user, ...(await newUserDefaults(db, acceptLanguageOf(context), env.DEFAULT_LOCALE)), role: "user" } };
           },
           // First-run bootstrap happens after commit, under a lock: exactly one admin (AUTH-005).
-          after: async (user) => {
+          after: async (user, context) => {
             if (await promoteIfNoAdmin(db, user.id)) logger.info("auth.first_admin_created");
+            await acceptInvitationIfProven(user, context);
           },
         },
         update: {
@@ -233,6 +258,16 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn }: AuthDeps) {
           // update and skips undefined fields, so these two are left out of the write.
           before: async (data, context) => {
             if (isOidcCallback(context) && "email" in data) return { data: { email: undefined, emailVerified: undefined } };
+          },
+          // An email link proves the address, but not who made the account: anyone can sign up
+          // with a password for an invited address before its owner does, and the owner's later
+          // link would then hand the invited role to that password's holder. So only an account
+          // with no password takes its invitation here; a password account stays Member and an
+          // administrator sets its role by hand.
+          after: async (user, context) => {
+            if (!context || !ADDRESS_PROOF_PATHS.has(context.path)) return;
+            const passwords = await db.$count(schema.account, and(eq(schema.account.userId, user.id), eq(schema.account.providerId, "credential")));
+            if (passwords === 0) await acceptInvitationIfProven(user, context);
           },
         },
       },

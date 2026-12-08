@@ -39,16 +39,18 @@ beforeAll(async () => {
   await book(intro, "2026-10-01T10:00:00Z", at("2026-10-01T08:00:00Z"));
   await book(consult, "2026-10-01T13:00:00Z", at("2026-10-01T08:00:00Z")); // pending
   await book(intro, "2026-10-02T09:00:00Z", at("2026-10-01T08:00:00Z")); // tomorrow
-  await book(intro, "2026-10-05T09:00:00Z", at("2026-10-01T08:00:00Z")); // next week: not shown
+  await book(intro, "2026-10-05T09:00:00Z", at("2026-10-01T08:00:00Z")); // next Monday: within the seven days
+  await book(intro, "2026-10-08T09:00:00Z", at("2026-10-01T08:00:00Z")); // a week out: not shown
 });
 
 describe("loadDashboard (ADM-005)", () => {
-  it("lists today's and tomorrow's active bookings, keeping one in progress", async () => {
+  it("lists the next seven days' active bookings, keeping one in progress", async () => {
     const data = await loadDashboard(db, "host1", { now: NOW, timeZone: "UTC", weekStart: 1 });
     expect(data.upcoming.map((b) => [new Date(b.startAt).toISOString(), b.status])).toEqual([
       ["2026-10-01T10:00:00.000Z", "accepted"],
       ["2026-10-01T13:00:00.000Z", "pending"],
       ["2026-10-02T09:00:00.000Z", "accepted"],
+      ["2026-10-05T09:00:00.000Z", "accepted"],
     ]);
     expect(data.upcoming[0]).toMatchObject({ eventTitle: "Intro", attendeeName: "Grace" });
     expect(data.today).toHaveLength(2);

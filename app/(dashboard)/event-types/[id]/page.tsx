@@ -10,12 +10,11 @@ import { getDb } from "@/db/client";
 import { EmbedSheet } from "@/features/embed/components/embed-sheet";
 import { eventTypeTarget } from "@/features/embed/targets";
 import {
+  EditorFooter,
   EditorMenu,
   EditorProvider,
   EventTypeFormView,
-  SaveButton,
   SectionNav,
-  UnsavedStatus,
 } from "@/features/event-types/components/event-type-form";
 import { SectionLayout } from "@/components/section-layout";
 import { editorSections, resolveSection } from "@/features/event-types/components/editor-sections";
@@ -91,19 +90,15 @@ export default async function EditEventTypePage({ params, searchParams }: PagePr
           title={t("list.title")}
           titleHref="/event-types"
           crumbs={[{ label: et.title }]}
-          status={<UnsavedStatus />}
           actions={
-            <>
-              <SaveButton isNew={false} />
-              <EditorMenu
-                title={et.title}
-                previewUrl={user.username ? `/${user.username}/${et.slug}` : null}
-                copyUrl={user.username ? `${profileUrl}/${et.slug}` : null}
-                embedTarget={embed ? `eventType:${id}` : null}
-                duplicate={duplicateEventTypeAction.bind(null, id)}
-                remove={deleteEventTypeAction.bind(null, id)}
-              />
-            </>
+            <EditorMenu
+              title={et.title}
+              previewUrl={user.username ? `/${user.username}/${et.slug}` : null}
+              copyUrl={user.username ? `${profileUrl}/${et.slug}` : null}
+              embedTarget={embed ? `eventType:${id}` : null}
+              duplicate={duplicateEventTypeAction.bind(null, id)}
+              remove={deleteEventTypeAction.bind(null, id)}
+            />
           }
         />
         <SectionLayout
@@ -161,6 +156,7 @@ export default async function EditEventTypePage({ params, searchParams }: PagePr
             />
           )}
         </SectionLayout>
+        <EditorFooter />
       </ShellView>
     </EditorProvider>
   );

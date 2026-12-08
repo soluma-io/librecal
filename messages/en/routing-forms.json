@@ -1,18 +1,21 @@
 {
   "index": {
     "title": "Routing forms",
-    "new": "New form",
-    "empty": "No routing forms yet. Ask a few questions first, then send people to the right event type or a message."
+    "new": "Form",
+    "emptyTitle": "No routing forms yet",
+    "empty": "A form asks a few questions, then sends people to the right event type or a message."
   },
   "team": {
     "label": "Routing forms of {team}",
-    "new": "New form",
-    "empty": "This team has no routing forms yet. A team form can send people to the team's event types."
+    "new": "Form",
+    "emptyTitle": "No routing forms yet",
+    "empty": "A team form can send people to the team's event types."
   },
   "newPage": {
     "title": "New routing form",
     "crumb": "New form",
-    "create": "Create form"
+    "save": "Save",
+    "cancel": "Cancel"
   },
   "form": {
     "metaTitle": "Routing form",
@@ -29,7 +32,8 @@
     "tabShare": "Share"
   },
   "responses": {
-    "empty": "No responses yet.",
+    "emptyTitle": "No responses yet",
+    "empty": "Each time someone fills in this form, their answers show here.",
     "label": "Responses to {name}",
     "colTime": "Time",
     "colAnswers": "Answers",

@@ -49,6 +49,14 @@ export const emailContent = z.discriminatedUnion("template", [
     template: z.literal("team-invitation"),
     props: z.object({ teamName: name, inviterName: name, role: z.enum(["owner", "admin", "member"]), url, signInWith: name.optional() }),
   }),
+  /**
+   * An invitation to the instance (Settings > Users): the link opens the sign-in page, where an
+   * email link to the invited address creates the account. `signInWith`: as for a team invitation.
+   */
+  z.object({
+    template: z.literal("instance-invitation"),
+    props: z.object({ inviterName: name, role: z.enum(["user", "admin"]), url, signInWith: name.optional() }),
+  }),
   z.object({
     template: z.literal("booking-scheduled"),
     props: bookingView.extend({

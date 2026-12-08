@@ -14,7 +14,8 @@
       "eventTypes": "Event types",
       "private": "Private"
     },
-    "empty": "No teams yet.",
+    "emptyTitle": "No teams yet",
+    "empty": "A team shares event types, schedules and routing forms among its members.",
     "emptyFiltered": "No teams match your search.",
     "open": "Open {name}",
     "noManagers": "None",
@@ -22,7 +23,8 @@
     "no": "No",
     "managed": {
       "title": "Teams you manage",
-      "description": "A row opens the team, where you run its event types, schedules, routing forms, workflows, attributes and limits. An admin decides who is in it."
+      "description": "A row opens the team, where you run its event types, schedules, routing forms, workflows, attributes and limits. An admin decides who is in it.",
+      "empty": "Teams you manage show here once an admin makes you a manager."
     }
   },
   "sheet": {
@@ -39,5 +41,6 @@
     "fixFields": "Please fix the highlighted fields.",
     "urlTaken": "This URL is already taken",
     "verifyEmail": "Verify your email address first."
-  }
+  },
+  "newTeamShort": "Team"
 }

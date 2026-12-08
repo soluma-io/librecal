@@ -19,7 +19,7 @@ test("a German host sees the event type list, the new page and every editor sect
   await page.goto("/event-types");
   const bar = page.locator('[data-shell="top-bar"]');
   await expect(bar.getByRole("heading", { level: 1 })).toHaveText(de("eventTypes", "list.title"));
-  await expect(bar.getByRole("link", { name: de("eventTypes", "list.newEventType") })).toBeVisible();
+  await expect(bar.getByRole("link", { name: de("eventTypes", "list.add") })).toBeVisible();
   const tabs = page.locator('[data-shell="view-row"]').getByRole("navigation", { name: de("eventTypes", "list.statusLabel") });
   await expect(tabs.getByRole("link", { name: new RegExp(`^${de("eventTypes", "list.filterAll")}`) })).toBeVisible();
   await expect(page.getByRole("searchbox", { name: de("eventTypes", "list.search") })).toBeVisible();
@@ -40,7 +40,9 @@ test("a German host sees the event type list, the new page and every editor sect
   // The new page shows every section in one scroll.
   await page.goto("/event-types/new");
   await waitForHydration(page);
-  await expect(bar.getByRole("button", { name: de("eventTypes", "editor.create") })).toBeVisible();
+  const footer = page.locator("[data-shell=save-footer]");
+  await expect(footer.getByRole("button", { name: de("eventTypes", "editor.save") })).toBeVisible();
+  await expect(footer.getByRole("link", { name: de("eventTypes", "editor.cancel") })).toBeVisible();
   const sections = page.getByRole("navigation", { name: de("eventTypes", "sections.nav") });
   for (const key of ["basics", "duration", "limits", "locations", "questions", "advanced", "policies", "calendars"]) {
     await expect(sections.getByRole("link", { name: de("eventTypes", `sections.${key}`) })).toBeVisible();
@@ -54,7 +56,7 @@ test("a German host sees the event type list, the new page and every editor sect
   await page.getByRole("link", { name: "Alpha chat", exact: true }).click();
   await expect(page).toHaveURL(/\/event-types\/[^/?]+$/, { timeout: 30_000 });
   await waitForHydration(page);
-  await expect(bar.getByRole("button", { name: de("eventTypes", "editor.saveChanges") })).toHaveText(de("eventTypes", "editor.save"));
+  await expect(footer.getByRole("button", { name: de("eventTypes", "editor.save") })).toBeVisible();
   const editorSections = page.getByRole("navigation", { name: de("eventTypes", "sections.nav") });
   for (const key of ["basics", "duration", "limits", "locations", "questions", "advanced", "policies", "calendars", "workflows", "links"]) {
     await editorSections.getByRole("link", { name: de("eventTypes", `sections.${key}`) }).click();
@@ -75,7 +77,7 @@ test("a German host sees the event type list, the new page and every editor sect
   // Unsaved changes and the delete dialog speak German too.
   await editorSections.getByRole("link", { name: de("eventTypes", "sections.basics") }).click();
   await page.getByLabel(de("eventTypes", "basics.title")).fill("Alpha chat 2");
-  await expect(bar.getByText(de("eventTypes", "editor.unsaved"))).toBeVisible();
+  await expect(footer.getByText(de("eventTypes", "editor.unsaved"))).toBeVisible();
   await bar.getByRole("button", { name: "Weitere Aktionen" }).click();
   for (const key of ["previewPage", "embed", "copyLink", "duplicate", "delete"]) {
     await expect(page.getByRole("menuitem", { name: de("eventTypes", `editor.${key}`) })).toBeVisible();
@@ -88,5 +90,5 @@ test("?lang=en shows the editor in English for a German account", async ({ page 
   await makeGerman(email);
   await page.goto("/event-types/new?lang=en");
   await expect(page.getByLabel("Title")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Create event type" })).toBeVisible();
+  await expect(page.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" })).toBeVisible();
 });

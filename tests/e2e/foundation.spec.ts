@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { expectSaved, guardBrowserErrors, pickOption } from "./helpers";
+import { expectSaved, guardBrowserErrors, pickOption, signOut } from "./helpers";
 import { uniqueEmail, waitForEmailLink } from "./mailpit";
 
 const PASSWORD = "e2e correct horse battery";
@@ -48,20 +48,19 @@ test("sign up → verify email → dashboard → save settings → sign out → 
   // Verification link from the queued email (sent by the pg-boss worker through SMTP).
   await page.goto(await waitForEmailLink(email, /verify/i));
   await expect(page).toHaveURL(/\/home/);
-  await expect(page.getByRole("heading", { name: /welcome, erin/i })).toBeVisible();
+  await expect(page.locator("[data-home=greeting]")).toContainText("Erin");
 
   // Settings: each preference saves as it changes (rule 13: no Save button).
-  await page.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await page.locator("[data-shell=panel-head]").first().getByRole("link", { name: /^Your profile/ }).click();
+  await expect(page).toHaveURL(/\/settings$/);
   const username = `erin${Date.now()}`;
   await page.getByLabel("Username").fill(username);
   await expectSaved(page);
-  await page.getByRole("link", { name: "Region & time" }).click();
+  await page.getByRole("link", { name: "Preferences" }).click();
   await pickOption(page, page.getByLabel("Time zone"), "Europe/Istanbul");
   await pickOption(page, page.getByLabel("First day"), "Sunday");
   await pickOption(page, page.getByLabel("Clock"), "12-hour (2:30 PM)");
   await expectSaved(page);
-  await page.getByRole("link", { name: "Appearance" }).click();
   await page.getByRole("radio", { name: "Dark", exact: true }).check();
   await expectSaved(page);
   // App shell: only <main> scrolls. Radix's hidden form inputs (mounted after hydration, so check
@@ -72,6 +71,7 @@ test("sign up → verify email → dashboard → save settings → sign out → 
   await page.goto("/settings");
   await expect(page.getByLabel("Username")).toHaveValue(username);
   await page.goto("/settings?tab=region");
+  await expect(page).toHaveURL(/\/settings\/preferences/);
   await expect(page.getByLabel("Time zone")).toContainText("Europe/Istanbul");
 
   // Reserved usernames are refused with a field error.
@@ -82,8 +82,7 @@ test("sign up → verify email → dashboard → save settings → sign out → 
   page.once("dialog", (dialog) => void dialog.accept());
 
   // Sign out, then open a protected page: sign in returns there (safe `next` redirect).
-  await page.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login/);
   await page.goto("/settings");
   await expect(page).toHaveURL(/\/login\?next=/);
@@ -114,10 +113,8 @@ test("password reset (AUTH-001)", async ({ page }) => {
   await signUp(page, email);
   await page.goto(await waitForEmailLink(email, /verify/i));
   await expect(page).toHaveURL(/\/home/);
-  await page.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("menuitem", { name: "Sign out" }).click();
   // Sign out ends in a navigation to /login; a goto before it lands is interrupted by it.
-  await expect(page).toHaveURL(/\/login/);
+  await signOut(page);
 
   await page.goto("/forgot-password");
   await page.getByLabel("Email").fill(email);

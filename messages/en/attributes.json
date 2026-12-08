@@ -15,9 +15,10 @@
       "type": "Type",
       "options": "Options"
     },
-    "empty": "No attributes",
+    "emptyTitle": "No attributes yet",
+    "empty": "Routing forms and managed event types choose hosts by them, such as region or language.",
     "open": "Open {name}",
-    "newAttribute": "New attribute"
+    "add": "Attribute"
   },
   "menu": {
     "import": "Import CSV",

@@ -3,15 +3,14 @@
 import { AppWindow, Webhook } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import { ConfigPage } from "@/components/config-page";
+import { SettingsFrame } from "@/features/settings/components/settings-frame";
 import { type ConfigTab, ConfigTabs, useConfigTab } from "@/components/config-tabs";
 
 type IntegrationsTab = "webhooks" | "apps";
 
 /**
- * Administration / Integrations (rules 13 to 15): the path on the left, the title centred, the
- * icon tabs Webhooks and Apps centred under it, then one column. The server draws both lists;
- * switching tabs needs no trip to the server.
+ * Settings > Integrations for an admin: tabs Webhooks and Apps, every one of them, to manage. The
+ * server draws both lists; switching tabs needs no trip to the server.
  */
 export function IntegrationsPage({ webhooks, apps }: { webhooks: ReactNode; apps: ReactNode }) {
   const t = useTranslations("integrations");
@@ -21,12 +20,8 @@ export function IntegrationsPage({ webhooks, apps }: { webhooks: ReactNode; apps
   ];
   const tab = useConfigTab(tabs);
   return (
-    <ConfigPage
-      crumbs={[{ label: t("administration") }, { label: t("title") }]}
-      title={t("title")}
-      tabs={<ConfigTabs label={t("title")} tabs={tabs} current={tab} />}
-    >
+    <SettingsFrame tabs={<ConfigTabs label={t("title")} tabs={tabs} current={tab} />}>
       {tab === "apps" ? apps : webhooks}
-    </ConfigPage>
+    </SettingsFrame>
   );
 }

@@ -15,14 +15,14 @@ export function ShellSheet({ icon: Icon, title, closeHref, defaultOpen, footer, 
   return (
     <>
       {!defaultOpen && (
-        <Link href={closeHref} scroll={false} aria-hidden tabIndex={-1} className="fixed inset-0 z-30 hidden bg-black/40 medium:block wide:hidden" />
+        <Link href={closeHref} scroll={false} aria-hidden tabIndex={-1} className="fixed inset-0 z-30 hidden bg-black/40 medium:block full:hidden" />
       )}
       <aside
         data-shell="sheet"
         aria-label={title}
         className={cn(
-          "fixed inset-y-0 right-0 z-40 flex w-full flex-col bg-background medium:w-[var(--shell-sheet)] medium:border-l medium:border-border medium:shadow-lg wide:z-10 wide:shadow-none",
-          defaultOpen && "hidden wide:flex",
+          "fixed inset-y-0 right-0 z-40 flex w-full flex-col bg-background medium:w-[var(--shell-sheet)] medium:border-l medium:border-border medium:shadow-lg full:z-10 full:shadow-none",
+          defaultOpen && "hidden full:flex",
         )}
       >
         <div data-shell="sheet-head" className="flex h-[var(--shell-bar)] shrink-0 items-center gap-2 border-b border-border bg-background px-3">

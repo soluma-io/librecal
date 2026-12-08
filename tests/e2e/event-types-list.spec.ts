@@ -14,19 +14,23 @@ test("event types: one table with tabs and search in the view row, row menu, and
   await page.getByRole("link", { name: "Beta talk", exact: true }).click();
   await waitForHydration(page);
   await page.getByLabel("Hide from my booking page (still bookable by direct link)").check();
-  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Event type saved." })).toBeVisible();
   await page.goto("/event-types");
 
-  // Top bar: the place, one primary link and a ⋮.
+  // Top bar: the place, its one "+ Event type" and a ⋮ holding the booking page.
   const bar = page.locator('[data-shell="top-bar"]');
   await expect(bar.getByRole("heading", { level: 1, name: "Event types" })).toBeVisible();
   await expect(bar.locator('[data-icon="event-types"]')).toBeVisible();
-  await expect(bar.getByRole("link", { name: "New event type" })).toBeVisible();
+  await expect(bar.locator("[data-primary-action]")).toHaveCount(1);
+  await expect(bar.getByRole("link", { name: "Event type" })).toHaveAttribute("href", "/event-types/new");
   await bar.getByRole("button", { name: "More actions", exact: true }).click();
-  for (const name of ["Copy page link", "Preview page", "Embed"]) {
+  await expect(page.getByRole("menu").getByText("Your booking page")).toBeVisible();
+  for (const name of ["Copy link", "Preview page", "Embed"]) {
     await expect(page.getByRole("menuitem", { name })).toBeVisible();
   }
+  await expect(page.getByRole("menuitem", { name: "Preview page" })).toHaveAttribute("target", "_blank");
+  await expect(page.getByRole("menuitem", { name: "Embed" })).toHaveAttribute("href", /embed=profile/);
   await page.keyboard.press("Escape");
 
   // View row: tabs with counts and a search field.

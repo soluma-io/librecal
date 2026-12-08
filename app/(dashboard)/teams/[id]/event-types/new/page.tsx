@@ -7,11 +7,10 @@ import { getDb } from "@/db/client";
 import { SectionLayout } from "@/components/section-layout";
 import { editorSections } from "@/features/event-types/components/editor-sections";
 import {
+  EditorFooter,
   EditorProvider,
   EventTypeFormView,
-  SaveButton,
   SectionNav,
-  UnsavedStatus,
 } from "@/features/event-types/components/event-type-form";
 import { DEFAULT_EVENT_TYPE } from "@/features/event-types/schemas";
 import { SCHEDULING_TYPES, type SchedulingType } from "@/features/teams/schemas";
@@ -48,8 +47,6 @@ export default async function NewTeamEventTypePage({ params, searchParams }: Pag
         <PageHeader
           className="-mb-4"
           {...headerFor(place, t("meta.newEventType"))}
-          status={<UnsavedStatus />}
-          actions={<SaveButton isNew />}
         />
         <SectionLayout nav={<SectionNav sections={sections} current={null} basePath={`/teams/${id}/event-types/new`} counts={{}} />}>
           <p className="text-sm text-muted-foreground">{t("newType.hostsLater", { description: t(`scheduling.${kind}`) })}</p>
@@ -68,6 +65,7 @@ export default async function NewTeamEventTypePage({ params, searchParams }: Pag
             section={null}
           />
         </SectionLayout>
+        <EditorFooter cancelHref={`/teams/${id}`} />
       </ShellView>
     </EditorProvider>
   );

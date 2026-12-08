@@ -14,7 +14,8 @@
       "eventTypes": "Terminarten",
       "private": "Privat"
     },
-    "empty": "Noch keine Teams.",
+    "emptyTitle": "Noch keine Teams",
+    "empty": "Ein Team teilt Terminarten, Zeitpläne und Routing-Formulare unter seinen Mitgliedern.",
     "emptyFiltered": "Keine Teams entsprechen Ihrer Suche.",
     "open": "{name} öffnen",
     "noManagers": "Keine",
@@ -22,7 +23,8 @@
     "no": "Nein",
     "managed": {
       "title": "Teams, die Sie verwalten",
-      "description": "Eine Zeile öffnet das Team. Dort verwalten Sie seine Terminarten, Zeitpläne, Routing-Formulare, Workflows, Attribute und Limits. Wer im Team ist, entscheidet ein Administrator."
+      "description": "Eine Zeile öffnet das Team. Dort verwalten Sie seine Terminarten, Zeitpläne, Routing-Formulare, Workflows, Attribute und Limits. Wer im Team ist, entscheidet ein Administrator.",
+      "empty": "Teams, die Sie verwalten, erscheinen hier, sobald ein Administrator Sie zum Manager macht."
     }
   },
   "sheet": {
@@ -39,5 +41,6 @@
     "fixFields": "Bitte korrigieren Sie die markierten Felder.",
     "urlTaken": "Diese URL ist bereits vergeben",
     "verifyEmail": "Bestätigen Sie zuerst Ihre E-Mail-Adresse."
-  }
+  },
+  "newTeamShort": "Team"
 }

@@ -3,10 +3,10 @@
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
+import { ConfigField } from "@/components/config-fields";
+import { ConfigPage, ConfigSection, type Crumb } from "@/components/config-page";
 import { TopBarMenu } from "@/components/overflow-menu";
-import type { Crumb } from "@/components/config-page";
-import { BarLabel, PageHeader } from "@/components/page-header";
-import { ViewRow } from "@/components/shell/view-row";
+import { SaveFooter } from "@/components/shell/save-footer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -18,29 +18,28 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Combobox, timeZoneOptions } from "@/components/ui/combobox";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { type ActionState, idle } from "@/lib/actions";
 import { useServerText } from "@/lib/i18n/server-text-client";
 import { submitWithoutReset } from "@/lib/submit-without-reset";
-import { Plus } from "lucide-react";
 import type { ScheduleForm } from "../schemas";
-import type { Range } from "../week";
+import { type Range, weeklyHours, weeklyMinutes } from "../week";
 import { DateOverrides } from "./date-overrides";
-import { WeekGlance } from "./week-glance";
+import { SCHEDULE_FIELD_CLASS } from "./new-schedule-form";
 import { WeeklyHours } from "./weekly-hours";
 
+const FORM_ID = "schedule-form";
+
 /**
- * One schedule's page body and its bars. The top bar holds Save, "+ New schedule" and a ⋮ (set as
- * default, delete, discard); the view row holds the name, the time zone and how many event types
- * use it. The weekly hours and the date overrides are on the left, the week at a glance beside them.
- * Everything is saved at once.
+ * One schedule as a configuration page: the path ("Availability / <name>") in the top bar with a ⋮
+ * (make default, troubleshooter, delete), then one column: a quiet line (default, usage), the name
+ * and time zone side by side (stacked on a phone), the weekly hours, the date overrides. Everything
+ * is saved at once from the footer's Save (⌘↵), which also says when there are unsaved changes.
  *
- * A team's schedule uses the same editor in its team mode (`team`): the top bar leads through the
- * team's path to the schedule's name as its title, New schedule makes a team schedule, and there is no default to set.
+ * A team's schedule uses the same editor in its team mode (`team`): the path leads through the
+ * team to the schedule, there is no default to set and no troubleshooter.
  */
 export function ScheduleEditor(props: {
   initial: ScheduleForm;
@@ -53,10 +52,11 @@ export function ScheduleEditor(props: {
   /** Absent for a team schedule: a team has no default schedule. */
   setDefault?: () => Promise<void>;
   remove: () => Promise<void>;
-  /** A team's schedule: the top bar's path (the schedule's name is the title), New schedule's address, the delete confirmation's text. */
-  team?: { path: Crumb[]; newHref: string; deleteBody: string };
+  /** A team's schedule: the path before its name and the delete confirmation's text. */
+  team?: { path: Crumb[]; deleteBody: string };
 }) {
   const t = useTranslations("availability.editor");
+  const page = useTranslations("availability.page");
   const st = useServerText();
   const [form, setForm] = useState<ScheduleForm>(props.initial);
   const [saved, setSaved] = useState<ScheduleForm>(props.initial);
@@ -68,6 +68,7 @@ export function ScheduleEditor(props: {
     return result;
   }, idle);
   const errors = state.fieldErrors ?? {};
+  const fieldError = (key: string) => (errors[key] ? st(errors[key]) : undefined);
   const dirty = JSON.stringify(form) !== JSON.stringify(saved);
 
   const setOverride = (date: string, ranges: Range[] | null) =>
@@ -80,115 +81,119 @@ export function ScheduleEditor(props: {
               a.date.localeCompare(b.date),
             ),
     }));
-  const usage = t("usedBy", { count: props.eventTypeCount });
   const { setDefault, team } = props;
+  const minutes = weeklyMinutes(form.rules);
+  const about = [props.isDefault && t("defaultSchedule"), t("usedBy", { count: props.eventTypeCount })]
+    .filter(Boolean)
+    .join(" · ");
+
+  // The footer's note: a refused save or unsaved changes (each with Discard while there are changes), else the last save.
+  const refused = state.status === "error" && state.message ? st(state.message) : null;
+  const discard = dirty && (
+    <>
+      {" · "}
+      <button
+        type="button"
+        onClick={() => setForm(saved)}
+        className="underline underline-offset-2 hover:text-foreground"
+      >
+        {t("discard")}
+      </button>
+    </>
+  );
+  const note = pending ? null : refused ? (
+    <>
+      <span className="text-destructive">{refused}</span>
+      {discard}
+    </>
+  ) : dirty ? (
+    <>
+      {t("unsaved")}
+      {discard}
+    </>
+  ) : state.status === "success" && state.message ? (
+    <span role="status">{st(state.message)}</span>
+  ) : null;
 
   return (
-    <>
-      <PageHeader
-        icon={team ? undefined : "availability"}
-        path={team?.path}
-        title={saved.name}
-        status={props.isDefault && <Badge variant="chip">{t("default")}</Badge>}
-        actions={
-          <>
-            <Button size="bar" type="submit" form="schedule-form" disabled={pending}>
-              {t("save")}
-            </Button>
-            <Button size="bar" variant="outline" asChild>
-              <Link href={team?.newHref ?? "/availability?sheet=new"}>
-                <Plus aria-hidden />
-                <BarLabel>{t("newSchedule")}</BarLabel>
-              </Link>
-            </Button>
-            <TopBarMenu>
-              {setDefault && (
-                <DropdownMenuItem disabled={props.isDefault || busy} onSelect={() => startTransition(() => setDefault())}>
-                  {t("setDefault")}
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuItem disabled={!dirty || pending} onSelect={() => setForm(saved)}>
-                {t("discard")}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" disabled={props.isDefault} onSelect={() => setConfirmDelete(true)}>
-                {t("delete")}
-              </DropdownMenuItem>
-            </TopBarMenu>
-          </>
-        }
-      />
-      <ViewRow end={usage}>
-        <div className="flex shrink-0 items-center gap-4 text-xs text-muted-foreground">
-          <label htmlFor="name" className="flex items-center gap-1.5">
-            {t("name")}
+    <ConfigPage
+      crumbs={[...(team?.path ?? [{ label: page("title"), href: "/availability" }]), { label: saved.name }]}
+      title={saved.name}
+      actions={
+        <TopBarMenu>
+          {setDefault && (
+            <DropdownMenuItem disabled={props.isDefault || busy} onSelect={() => startTransition(() => setDefault())}>
+              {t("setDefault")}
+            </DropdownMenuItem>
+          )}
+          {!team && (
+            <DropdownMenuItem asChild>
+              <Link href="/availability/troubleshoot">{t("troubleshooter")}</Link>
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" disabled={props.isDefault} onSelect={() => setConfirmDelete(true)}>
+            {t("delete")}
+          </DropdownMenuItem>
+        </TopBarMenu>
+      }
+      footer={<SaveFooter form={FORM_ID} label={t("save")} saving={pending} note={note} />}
+    >
+      <form id={FORM_ID} action={action} onSubmit={submitWithoutReset(action)} className="flex min-w-0 flex-col gap-8">
+        <input type="hidden" name="payload" value={JSON.stringify(form)} />
+        <p className="-mb-4 text-[13px] text-muted-foreground">{about}</p>
+        {state.status === "error" && state.message && Object.keys(errors).length > 0 && (
+          <Alert variant="destructive">
+            <AlertDescription>
+              {st(state.message)}
+              <ul className="mt-1 list-disc pl-5">
+                {Object.entries(errors).map(([key, message]) => (
+                  <li key={key}>{st(message)}</li>
+                ))}
+              </ul>
+            </AlertDescription>
+          </Alert>
+        )}
+        <div className="grid gap-3.5 medium:grid-cols-2">
+          <ConfigField name="schedule-name" label={t("name")} error={fieldError("name")}>
             <Input
-              id="name"
+              id="schedule-name"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               required
-              form="schedule-form"
               maxLength={100}
               aria-invalid={errors.name ? true : undefined}
-              className="h-7 w-44 bg-background px-2 text-foreground"
+              aria-describedby={errors.name ? "schedule-name-error" : undefined}
+              className={SCHEDULE_FIELD_CLASS}
             />
-          </label>
-          <span className="flex items-center gap-1.5">
-            <label htmlFor="timeZone">{t("timeZone")}</label>
+          </ConfigField>
+          <ConfigField name="schedule-time-zone" label={t("timeZone")} error={fieldError("timeZone")}>
             <Combobox
-              id="timeZone"
+              id="schedule-time-zone"
               options={timeZoneOptions(props.timeZones, form.timeZone)}
               value={form.timeZone}
               onValueChange={(timeZone) => setForm({ ...form, timeZone })}
               searchPlaceholder={t("searchTimeZones")}
               aria-invalid={errors.timeZone ? true : undefined}
-              className="h-7 w-56 bg-background text-foreground"
+              aria-describedby={errors.timeZone ? "schedule-time-zone-error" : undefined}
+              className={SCHEDULE_FIELD_CLASS}
             />
-          </span>
+          </ConfigField>
         </div>
-      </ViewRow>
-
-      <form
-        id="schedule-form"
-        action={action}
-        onSubmit={submitWithoutReset(action)}
-        className="grid items-start gap-6 wide:grid-cols-[minmax(0,1fr)_320px]"
-      >
-        <input type="hidden" name="payload" value={JSON.stringify(form)} />
-        <div className="flex min-w-0 flex-col gap-4">
-          {state.status === "success" && !dirty && (
-            <p role="status" className="text-xs text-muted-foreground">
-              {st(state.message)}
-            </p>
-          )}
-          {state.status === "error" && state.message && (
-            <Alert variant="destructive">
-              <AlertDescription>
-                {st(state.message)}
-                {Object.keys(errors).length > 0 && (
-                  <ul className="mt-1 list-disc pl-5">
-                    {Object.entries(errors).map(([key, message]) => (
-                      <li key={key}>{st(message)}</li>
-                    ))}
-                  </ul>
-                )}
-              </AlertDescription>
-            </Alert>
-          )}
-          <section aria-labelledby="weekly-hours">
-            <h2 id="weekly-hours" className="flex h-8 items-center text-xs font-medium text-muted-foreground">
-              {t("weeklyHours")}
-            </h2>
-            <WeeklyHours
-              rules={form.rules}
-              weekStart={props.weekStart}
-              onRulesChange={(update) => setForm((f) => ({ ...f, rules: update(f.rules) }))}
-            />
-          </section>
-          <DateOverrides overrides={form.overrides} weekStart={props.weekStart} onOverrideChange={setOverride} />
-          <p className="text-xs text-muted-foreground">{t("footnote")}</p>
-        </div>
-        <WeekGlance rules={form.rules} weekStart={props.weekStart} />
+        <ConfigSection
+          id="weekly-hours"
+          title={t("weeklyHours")}
+          description={minutes > 0 ? t("hoursPerWeek", { hours: weeklyHours(minutes) }) : t("noHours")}
+        >
+          <WeeklyHours
+            labelledBy="weekly-hours"
+            rules={form.rules}
+            weekStart={props.weekStart}
+            onRulesChange={(update) => setForm((f) => ({ ...f, rules: update(f.rules) }))}
+          />
+        </ConfigSection>
+        <DateOverrides overrides={form.overrides} weekStart={props.weekStart} onOverrideChange={setOverride} />
+        <p className="text-[13px] text-muted-foreground">{t("footnote")}</p>
       </form>
 
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
@@ -205,6 +210,6 @@ export function ScheduleEditor(props: {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </ConfigPage>
   );
 }

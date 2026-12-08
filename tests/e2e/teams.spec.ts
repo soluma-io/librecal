@@ -61,7 +61,7 @@ test("round robin assigns each booking to the correct host (flow 7)", async ({ b
   await waitForHydration(admin);
   await admin.getByLabel("Title").fill("Team intro");
   await admin.getByLabel("Minimum notice", { exact: true }).fill("0");
-  await admin.getByRole("button", { name: "Create event type" }).click();
+  await admin.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect(admin.locator("[data-shell=top-bar]")).toContainText("Team intro");
   await admin.getByLabel("Olga Host").check();
   await admin.getByLabel("Rui Robin").check();
@@ -119,7 +119,7 @@ test("round robin assigns each booking to the correct host (flow 7)", async ({ b
   await admin.goto(`${teamPath}/event-types/new?type=collective`);
   await waitForHydration(admin);
   await admin.getByLabel("Title").fill("All hands");
-  await admin.getByRole("button", { name: "Create event type" }).click();
+  await admin.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect(admin.getByText(/No hosts yet, so the booking page shows no times/)).toBeVisible();
   await admin.goto(teamPath);
   await expect(admin.getByText("No hosts · no times offered")).toBeVisible();
@@ -150,7 +150,7 @@ test("team page: tabs, Availability from another tab, invitations, Settings save
   const teamPath = `/teams/${teamId}`;
   const bar = admin.locator("[data-shell=top-bar]");
   await expect(bar.getByRole("heading", { level: 1 })).toHaveText(`Tabs ${stamp}`);
-  await expect(admin.getByText("No team event types yet.")).toBeVisible();
+  await expect(admin.getByText("No event types yet")).toBeVisible();
   // Eight tabs; the ones that do not fit fold into "+N More" (rule 13).
   const tabs = admin.getByRole("navigation", { name: `Tabs ${stamp}` });
   await expect(tabs.getByRole("link", { name: /^Event types/ })).toHaveAttribute("aria-current", "page");
@@ -169,7 +169,9 @@ test("team page: tabs, Availability from another tab, invitations, Settings save
 
   // Invite by email from the Members tab's sheet; the person answers on their Home.
   await admin.goto(`${teamPath}?tab=members`);
-  await bar.getByRole("link", { name: /^Invite/ }).click();
+  await expect(bar.locator("[data-primary-action]")).toHaveText("Member");
+  await bar.getByRole("button", { name: "More actions", exact: true }).click();
+  await admin.getByRole("menuitem", { name: "Invite" }).click();
   const sheet = admin.locator("[data-shell=sheet]");
   await waitForHydration(admin);
   await sheet.getByLabel("Email address").fill(invitedEmail);
@@ -202,7 +204,7 @@ test("team page: tabs, Availability from another tab, invitations, Settings save
   await expect(admin.getByRole("button", { name: /^Save/ })).toHaveCount(0);
   await expect(admin.getByRole("link", { name: "Webhooks for this team" })).toHaveAttribute(
     "href",
-    `/admin/integrations?tab=webhooks&scope=team:${teamId}`,
+    `/settings/integrations?tab=webhooks&scope=team:${teamId}`,
   );
   await expectAccessible(admin);
   // A refused value stays in its field with the reason under it, and holds back nothing else.

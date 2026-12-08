@@ -10,14 +10,14 @@ import {
   signUpVerified,
   waitForHydration,
 } from "./helpers";
-import { uniqueEmail, waitForEmail } from "./mailpit";
+import { uniqueEmail, waitForEmail, waitForEmailLink } from "./mailpit";
 
 /**
- * Instance administration (ADM-009, ADM-011), as an admin and as everyone else. Two menu items,
- * each a configuration page with tabs (design-kit rules 13 to 15): Users (the accounts list,
- * Sign-ups, Security; each account has its own page) and Branding (Identity, Theme, Emails, Pages). They
- * save each change by itself and show a refusal at its field. The old addresses (Overview, Theme,
- * Emails, Platform) redirect. Runs in order; the last test (and afterAll, as a backstop) puts the
+ * Instance administration (ADM-009, ADM-011), as an admin and as everyone else: Settings' Organization
+ * sections, Users (the accounts list and invitations; each account has its own page), Access
+ * (sign-ups, sign-in options, required two-factor), General (defaults) and Branding (Identity, Theme,
+ * Emails, Pages). They save each change by itself and show a refusal at its field. The old
+ * /admin addresses redirect. Runs in order; the last test (and afterAll, as a backstop) puts the
  * instance back to its defaults for the other specs.
  */
 test.describe.configure({ mode: "serial" });
@@ -50,69 +50,77 @@ test("members can't reach the admin area", async ({ browser }) => {
   await execSql(`UPDATE "user" SET role = 'user' WHERE email = $1`, [memberEmail]);
   await member.reload();
   await expect(member.getByRole("link", { name: "Branding" })).toHaveCount(0);
-  for (const path of ["/admin/branding", "/admin/users", "/admin/users/anyone"]) {
+  for (const path of ["/settings/branding", "/settings/users", "/settings/users/anyone", "/settings/access", "/settings/general", "/admin/users"]) {
     await member.goto(path);
     await expect(member).toHaveURL(/\/home$/);
   }
 });
 
-test("Administration holds Teams, Users, Branding and Integrations; Users and Branding have tabs (rule 15)", async ({ browser }) => {
+test("Settings holds the Organization sections for an admin: Integrations, General, Users, Access, Branding", async ({ browser }) => {
   admin = await freshPage(browser);
   adminEmail = await signUpVerified(admin, "Admin Ada", "admin");
   await execSql(`UPDATE "user" SET role = 'admin' WHERE email = $1`, [adminEmail]);
   await admin.reload();
   const panel = admin.locator("[data-shell=panel]");
-  await expect(panel.getByRole("link", { name: "Overview" })).toHaveCount(0);
-  await expect(panel.getByRole("link", { name: "Platform" })).toHaveCount(0);
-  await panel.getByRole("link", { name: "Users", exact: true }).click();
-  await expect(admin).toHaveURL(/\/admin\/users$/);
+  await expect(panel.getByRole("link", { name: "Users", exact: true })).toHaveCount(0);
+  await panel.getByRole("link", { name: "Settings" }).click();
+  const sections = admin.getByRole("navigation", { name: "Settings" });
+  await sections.getByRole("link", { name: "Users" }).click();
+  await expect(admin).toHaveURL(/\/settings\/users$/);
   const bar = admin.locator("[data-shell=top-bar]");
   await expect(bar.locator("h1")).toHaveText("Users");
-  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/Administration\s*\/\s*Users/);
-  const tabs = admin.getByRole("navigation", { name: "Users" });
-  await expect(tabs.getByRole("link")).toHaveText(["Users", "Sign-ups", "Security"]);
-  // The Overview's counts sit on the list's quick filters.
+  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/^Settings\s*\/$/);
+  await expect(bar.getByRole("link", { name: /Invite/ })).toBeVisible();
+  // The account counts sit on the list's quick filters.
   const chips = admin.getByRole("navigation", { name: "Quick filters" });
   await expect(chips.getByRole("link", { name: /^All \d+$/ })).toBeVisible();
   await expect(chips.getByRole("link", { name: /^Admins \d+$/ })).toBeVisible();
   await expect(chips.getByRole("link", { name: /^Disabled \d+$/ })).toBeVisible();
   await expectAccessible(admin);
-  // Security: requiring two-factor is off until an administrator turns it on.
-  await tabs.getByRole("link", { name: "Security" }).click();
-  await expect(admin).toHaveURL(/\/admin\/users\?tab=security$/);
+  // Access: requiring two-factor is off until an administrator turns it on.
+  await sections.getByRole("link", { name: "Access" }).click();
+  await expect(admin).toHaveURL(/\/settings\/access$/);
   await expect(admin.getByRole("switch", { name: "Require two-factor" })).not.toBeChecked();
+  await expectAccessible(admin);
 
-  await panel.getByRole("link", { name: "Branding", exact: true }).click();
+  await sections.getByRole("link", { name: "Branding" }).click();
   await expect(bar.locator("h1")).toHaveText("Branding");
   await expect(admin.getByRole("navigation", { name: "Branding" }).getByRole("link")).toHaveText(["Identity", "Theme", "Emails", "Pages"]);
 });
 
 test("the old addresses go to the new homes of their parts", async () => {
   for (const [from, to] of [
-    ["/admin", /\/admin\/users$/],
-    ["/admin/theme", /\/admin\/branding\?tab=theme$/],
-    ["/admin/emails", /\/admin\/branding\?tab=emails$/],
-    ["/admin/platform", /\/admin\/users\?tab=signups$/],
+    ["/admin", /\/settings\/users$/],
+    ["/admin/users", /\/settings\/users$/],
+    ["/admin/teams", /\/teams$/],
+    ["/admin/theme", /\/settings\/branding\?tab=theme$/],
+    ["/admin/emails", /\/settings\/branding\?tab=emails$/],
+    ["/admin/users?tab=security", /\/settings\/access(\?tab=security)?$/],
+    ["/admin/integrations?tab=apps", /\/settings\/integrations\?tab=apps$/],
+    ["/admin/platform", /\/settings\/access$/],
   ] as const) {
     await admin.goto(from);
     await expect(admin, from).toHaveURL(to);
   }
-  // Platform's sign-up settings are on Sign-ups; its home page text and notice are on Branding > Pages.
+  // Platform's sign-up settings are on Access, its defaults on General, and its home page text and
+  // notice on Branding > Pages.
   await expect(admin.getByLabel("Who can create an account")).toBeVisible();
-  await expect(admin.getByLabel("Time zone")).toBeVisible();
   await admin.getByRole("link", { name: "Branding, Pages" }).click();
-  await expect(admin).toHaveURL(/\/admin\/branding\?tab=pages$/);
+  await expect(admin).toHaveURL(/\/settings\/branding\?tab=pages$/);
   await expect(admin.getByLabel("Landing page headline")).toBeVisible();
   await expect(admin.getByLabel("Sign-in notice")).toBeVisible();
+  await admin.goto("/settings/general");
+  await expect(admin.getByLabel("Default language")).toBeVisible();
+  await expect(admin.getByLabel("Time zone")).toBeVisible();
 });
 
 test("branding renames the app and controls the footer (ADM-011)", async ({ browser }) => {
-  await admin.goto("/admin/branding");
+  await admin.goto("/settings/branding");
   await waitForHydration(admin);
   await expectAccessible(admin);
-  // Administration / Branding on the left, the title centred, no Save button.
+  // Settings / Branding on the left, no Save button.
   const bar = admin.locator("[data-shell=top-bar]");
-  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/Administration\s*\/\s*Branding/);
+  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/^Settings\s*\/$/);
   await expect(bar.locator("h1")).toHaveText("Branding");
   await expect(admin.getByRole("button", { name: /^Save/ })).toHaveCount(0);
   // A blank app name is refused at its field and the saved name stays.
@@ -131,7 +139,7 @@ test("branding renames the app and controls the footer (ADM-011)", async ({ brow
   await expect(footer.getByRole("link", { name: "Source code (AGPL-3.0)" })).toBeVisible();
 
   // Hiding the source link moves it to /about, which always offers the code.
-  await admin.goto("/admin/branding");
+  await admin.goto("/settings/branding");
   await waitForHydration(admin);
   await admin.getByRole("switch", { name: "Hide the source code link" }).click();
   await expect(admin.getByText(/AGPL-3.0 \(section 13\)/)).toBeVisible();
@@ -147,7 +155,7 @@ test("branding renames the app and controls the footer (ADM-011)", async ({ brow
 });
 
 test("uploads a favicon served from the database (ADM-011)", async () => {
-  await admin.goto("/admin/branding");
+  await admin.goto("/settings/branding");
   await waitForHydration(admin);
   // Picking the file uploads it.
   await admin.locator("#asset-favicon").setInputFiles({ name: "icon.png", mimeType: "image/png", buffer: PNG });
@@ -169,7 +177,7 @@ test("uploads a favicon served from the database (ADM-011)", async () => {
 test("an uploaded logo fits the header instead of filling it (ADM-011)", async () => {
   // A 6:1 wordmark, cropped tight like most logo files.
   const wide = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 100" width="600" height="100"><rect width="600" height="100"/></svg>');
-  await admin.goto("/admin/branding");
+  await admin.goto("/settings/branding");
   await waitForHydration(admin);
   await admin.locator("#asset-logo").setInputFiles({ name: "logo.svg", mimeType: "image/svg+xml", buffer: wide });
   await expect(admin.getByRole("img", { name: "Current logo" })).toBeVisible();
@@ -181,14 +189,14 @@ test("an uploaded logo fits the header instead of filling it (ADM-011)", async (
   expect(box?.width).toBeCloseTo(128, 0);
   expect(box?.height).toBeCloseTo(128 / 6, 0);
 
-  await admin.goto("/admin/branding");
+  await admin.goto("/settings/branding");
   await waitForHydration(admin);
   await admin.getByRole("button", { name: "Use the default logo", exact: true }).click();
   await expect(admin.getByRole("img", { name: "Current logo" })).toHaveCount(0);
 });
 
 test("theme colors apply everywhere and unreadable ones are refused (ADM-011)", async () => {
-  await admin.goto("/admin/branding?tab=theme");
+  await admin.goto("/settings/branding?tab=theme");
   await waitForHydration(admin);
   await expectAccessible(admin);
   await admin.getByLabel("Primary (light)", { exact: true }).fill("#f5f5f5");
@@ -211,7 +219,7 @@ test("surfaces follow the neutral base, background and sidebar colors, embeds in
   await configureProfile(admin, username, "UTC");
   await createEventType(admin, "Theme check", { minNotice: "0" });
 
-  await admin.goto("/admin/branding?tab=theme");
+  await admin.goto("/settings/branding?tab=theme");
   await waitForHydration(admin);
   await admin.getByLabel("Background (dark)", { exact: true }).fill("#d4d4d8");
   await expect(admin.getByText(/Too close to the text colors/)).toBeVisible();
@@ -222,7 +230,7 @@ test("surfaces follow the neutral base, background and sidebar colors, embeds in
   await admin.getByLabel("Sidebar (light)", { exact: true }).fill("#f6f0e6");
   await save(admin);
   // Reloaded (and not hovering the save button): the saved surfaces, the previews and the form pass axe.
-  await admin.goto("/admin/branding?tab=theme");
+  await admin.goto("/settings/branding?tab=theme");
   await waitForHydration(admin);
   await expect(admin.getByLabel("Background (light)", { exact: true })).toHaveValue("#fffdf8");
   await expectAccessible(admin);
@@ -255,11 +263,11 @@ test("surfaces follow the neutral base, background and sidebar colors, embeds in
 });
 
 test("emails carry the instance name and footer (ADM-011)", async ({ browser }) => {
-  await admin.goto("/admin/branding");
+  await admin.goto("/settings/branding");
   await waitForHydration(admin);
   // Tabs switch without a trip to the server, and each is its own address.
   await admin.getByRole("navigation", { name: "Branding" }).getByRole("link", { name: "Emails" }).click();
-  await expect(admin).toHaveURL(/\/admin\/branding\?tab=emails$/);
+  await expect(admin).toHaveURL(/\/settings\/branding\?tab=emails$/);
   await expectAccessible(admin);
   // A button too light for a white email is refused at its field; the footer still saves.
   await admin.getByLabel("Button color", { exact: true }).fill("#fefefe");
@@ -287,22 +295,22 @@ test("emails carry the instance name and footer (ADM-011)", async ({ browser }) 
 });
 
 test("a row opens the account's page, where an admin disables and promotes it (ADM-009)", async () => {
-  await admin.goto(`/admin/users?q=${encodeURIComponent(memberEmail)}`);
+  await admin.goto(`/settings/users?q=${encodeURIComponent(memberEmail)}`);
   await waitForHydration(admin);
   await expectAccessible(admin);
   const row = admin.getByTestId(`user-row-${memberEmail}`);
   await expect(row.getByRole("cell").nth(2)).toHaveText("Active");
   await row.getByRole("link", { name: "Open Member Mo" }).click();
-  await expect(admin).toHaveURL(/\/admin\/users\/[^/?]+$/);
-  const userPage = admin.url();
+  await expect(admin).toHaveURL(/\/settings\/users\/[^/?]+$/);
   await waitForHydration(admin);
-  // Administration / Users / Member Mo, the name centred, tabs Infos, Security and Teams.
+  // Settings / Users / Member Mo, everything on one page: no tabs.
   const bar = admin.locator("[data-shell=top-bar]");
   await expect(bar.locator("h1")).toHaveText("Member Mo");
-  await expect(bar.getByRole("navigation", { name: "Path" }).getByRole("link", { name: "Users" })).toHaveAttribute("href", "/admin/users");
-  await expect(admin.getByRole("navigation", { name: "Member Mo" }).getByRole("link")).toHaveText(["Infos", "Security", "Teams"]);
-  await expect(admin.getByLabel("Email", { exact: true })).toHaveValue(memberEmail);
-  await expect(admin.getByLabel("Email", { exact: true })).toHaveAttribute("readonly", "");
+  await expect(bar.getByRole("navigation", { name: "Path" }).getByRole("link", { name: "Users" })).toHaveAttribute("href", "/settings/users");
+  await expect(admin.getByRole("navigation", { name: "Member Mo" })).toHaveCount(0);
+  await expect(admin.locator("[data-shell=main]").getByText(memberEmail).first()).toBeVisible();
+  await expect(admin.getByText("Member Mo hasn't set up two-factor sign-in.")).toBeVisible();
+  await expect(admin.getByText(/Last active /)).toBeVisible();
   await expectAccessible(admin);
 
   // Disable asks first, signs them out, and turns into Enable.
@@ -317,17 +325,15 @@ test("a row opens the account's page, where an admin disables and promotes it (A
   // The role saves as it changes.
   await pickOption(admin, admin.getByLabel("Role", { exact: true }), "Admin");
   await save(admin);
-  await admin.goto(`/admin/users?q=${encodeURIComponent(memberEmail)}`);
+  await admin.goto(`/settings/users?q=${encodeURIComponent(memberEmail)}`);
   await expect(row.getByRole("cell").nth(1)).toHaveText("Admin");
 
-  // Security: their two-factor state and activity.
-  await admin.goto(`${userPage}?tab=security`);
-  await expect(admin.getByText("Member Mo hasn't set up two-factor sign-in.")).toBeVisible();
-  await expect(admin.getByText(/^Last active /)).toBeVisible();
-  await expectAccessible(admin);
 
   // Your own row opens nothing, and your own page offers no role control or actions.
-  await admin.goto("/admin/users?role=admin&status=active");
+  await admin.goto("/settings/users?role=admin&status=active");
+  // "/" puts the cursor in the list's search (layout standard, Keyboard).
+  await admin.locator("body").press("/");
+  await expect(admin.getByRole("search").getByRole("textbox")).toBeFocused();
   const own = admin.getByTestId(`user-row-${adminEmail}`);
   await expect(own).toContainText("(you)");
   await expect(own.getByRole("link")).toHaveCount(0);
@@ -336,11 +342,62 @@ test("a row opens the account's page, where an admin disables and promotes it (A
   await expect(admin.getByText("No accounts match your search.")).toBeVisible();
 });
 
+test("+ Invite emails people a way in with a role; pending invitations resend and revoke (Settings > Users)", async ({ browser }) => {
+  const invitee = uniqueEmail("invitee");
+  const other = uniqueEmail("other");
+  await admin.goto("/settings/users");
+  await waitForHydration(admin);
+  await admin.locator("[data-shell=top-bar]").getByRole("link", { name: "Invite" }).click();
+  await expect(admin).toHaveURL(/[?&]sheet=invite/);
+  const sheet = admin.locator("[data-shell=sheet]");
+  await expect(sheet.getByRole("heading", { name: "Invite people" })).toBeVisible();
+  await expectAccessible(admin);
+
+  // An address with an account is refused at the field, and nobody is invited.
+  await sheet.getByLabel("Email addresses").fill(`${invitee}\n${memberEmail}`);
+  await sheet.getByRole("button", { name: /Send invite/ }).click();
+  await expect(sheet.getByText(`Already has an account: ${memberEmail}`)).toBeVisible();
+
+  await sheet.getByLabel("Email addresses").fill(`${invitee}, ${other}`);
+  await sheet.getByTestId("invite-role-admin").click();
+  await sheet.getByRole("button", { name: /Send invite/ }).click();
+  await expect(admin).toHaveURL(/\/settings\/users$/);
+  const pending = admin.getByRole("table", { name: "Pending invitations" });
+  const row = pending.getByTestId(`invitation-row-${invitee}`);
+  await expect(row.getByRole("cell").nth(1)).toHaveText("Admin");
+  await expect(pending.getByTestId(`invitation-row-${other}`)).toBeVisible();
+  const message = await waitForEmail(invitee, /invited you to/);
+  expect(message.text).toContain("as an admin");
+
+  // ⋮ > Resend sends it again; ⋮ > Revoke takes the row away.
+  await row.getByRole("button", { name: `More actions for ${invitee}` }).click();
+  await admin.getByRole("menuitem", { name: "Resend" }).click();
+  await expect(admin.getByText(`Invitation sent again to ${invitee}.`)).toBeVisible();
+  const otherRow = pending.getByTestId(`invitation-row-${other}`);
+  await otherRow.getByRole("button", { name: `More actions for ${other}` }).click();
+  await admin.getByRole("menuitem", { name: "Revoke" }).click();
+  await expect(otherRow).toHaveCount(0);
+
+  // The invitee creates the account with an email link and gets the invitation's role.
+  const visitor = await freshPage(browser);
+  await visitor.goto("/login");
+  await visitor.getByRole("button", { name: /email link instead/i }).click();
+  await visitor.getByLabel("Email").fill(invitee);
+  await visitor.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect(visitor.getByRole("status")).toContainText(/check your inbox/i);
+  await visitor.goto(await waitForEmailLink(invitee, /sign in/i));
+  await expect(visitor).not.toHaveURL(/\/login/);
+  await visitor.context().close();
+  await admin.goto(`/settings/users?q=${encodeURIComponent(invitee)}`);
+  await expect(admin.getByTestId(`user-row-${invitee}`).getByRole("cell").nth(1)).toHaveText("Admin");
+  await expect(admin.getByTestId(`invitation-row-${invitee}`)).toHaveCount(0);
+});
+
 test("Delete account, last and red, asks for the email and goes back to the list (ADM-009)", async ({ browser }) => {
   const doomed = await freshPage(browser);
   const doomedEmail = await signUpVerified(doomed, "Doomed Dan", "doomed");
   await doomed.context().close();
-  await admin.goto(`/admin/users?q=${encodeURIComponent(doomedEmail)}`);
+  await admin.goto(`/settings/users?q=${encodeURIComponent(doomedEmail)}`);
   await admin.getByRole("link", { name: "Open Doomed Dan" }).click();
   await waitForHydration(admin);
   const actions = admin.locator("section", { has: admin.getByRole("heading", { name: "Admin actions" }) }).getByRole("button");
@@ -360,26 +417,26 @@ test("Delete account, last and red, asks for the email and goes back to the list
   await expect(dialog.getByText("Doesn't match")).toBeVisible();
   await dialog.getByLabel(`Type ${doomedEmail} to confirm`).fill(doomedEmail);
   await dialog.getByRole("button", { name: "Delete account" }).click();
-  await expect(admin).toHaveURL(/\/admin\/users$/);
-  await admin.goto(`/admin/users?q=${encodeURIComponent(doomedEmail)}`);
+  await expect(admin).toHaveURL(/\/settings\/users$/);
+  await admin.goto(`/settings/users?q=${encodeURIComponent(doomedEmail)}`);
   await expect(admin.getByText("No accounts match your search.")).toBeVisible();
 });
 
-test("Sign-ups and Pages control sign-ups and the sign-in notice (ADM-009)", async ({ browser }) => {
-  await admin.goto("/admin/users?tab=signups");
+test("Access and Pages control sign-ups and the sign-in notice (ADM-009)", async ({ browser }) => {
+  await admin.goto("/settings/access");
   await waitForHydration(admin);
   await expectAccessible(admin);
   await expect(admin.getByText(/Sign-ups this month: \d+\./)).toBeVisible();
   await admin.getByLabel("Who can create an account").click();
   await admin.getByRole("option", { name: "Closed" }).click();
   await save(admin);
-  await admin.goto("/admin/branding?tab=pages");
+  await admin.goto("/settings/branding?tab=pages");
   await waitForHydration(admin);
   await expectAccessible(admin);
   await admin.getByLabel("Sign-in notice").fill("Ask IT for an account.");
   await save(admin);
   // Saving the notice left the sign-up mode alone.
-  await admin.goto("/admin/users?tab=signups");
+  await admin.goto("/settings/access");
   await expect(admin.getByLabel("Who can create an account")).toHaveText("Closed");
 
   const visitor = await freshPage(browser);
@@ -391,30 +448,30 @@ test("Sign-ups and Pages control sign-ups and the sign-in notice (ADM-009)", asy
 
 test("restores the default branding", async () => {
   for (const [path, fill] of [
-    ["/admin/branding", async () => {
+    ["/settings/branding", async () => {
       await admin.getByLabel("App name").fill("Meetpad");
       await admin.getByRole("switch", { name: /Hide “Powered by Meetpad”/ }).click();
       await admin.getByRole("switch", { name: "Hide the source code link" }).click();
     }],
-    ["/admin/branding?tab=theme", async () => {
+    ["/settings/branding?tab=theme", async () => {
       await pickOption(admin, admin.getByLabel("Neutral base", { exact: true }), "Slate (default)");
       for (const label of ["Primary (light)", "Background (light)", "Background (dark)", "Sidebar (light)"]) {
         await admin.getByLabel(label, { exact: true }).fill("");
       }
     }],
-    ["/admin/branding?tab=emails", async () => admin.getByLabel("Footer text", { exact: true }).fill("")],
-    ["/admin/users?tab=signups", async () => {
+    ["/settings/branding?tab=emails", async () => admin.getByLabel("Footer text", { exact: true }).fill("")],
+    ["/settings/access", async () => {
       await admin.getByLabel("Who can create an account").click();
       await admin.getByRole("option", { name: /^Server default/ }).click();
     }],
-    ["/admin/branding?tab=pages", async () => admin.getByLabel("Sign-in notice").fill("")],
+    ["/settings/branding?tab=pages", async () => admin.getByLabel("Sign-in notice").fill("")],
   ] as const) {
     await admin.goto(path);
     await waitForHydration(admin);
     await fill();
     await save(admin);
   }
-  await admin.goto("/admin/branding");
+  await admin.goto("/settings/branding");
   await admin.getByRole("button", { name: "Use the default favicon" }).click();
   await expect(admin.getByRole("img", { name: "Current favicon" })).toHaveCount(0);
   await admin.goto("/home");

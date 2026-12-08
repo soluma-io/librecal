@@ -13,6 +13,7 @@
     "noDays": "No working days",
     "hoursVary": "Hours vary by day"
   },
+  "add": "Schedule",
   "newSchedule": "New schedule",
   "create": "Create",
   "meta": {

@@ -70,7 +70,7 @@ export function TeamEventTypeRow({
   const manage = teamAccess(item) === "manage";
   const href = `/teams/${item.teamId}/event-types/${item.id}`;
   const off = status === "off";
-  const titleClass = cn("truncate text-sm font-medium", off && "text-muted-foreground");
+  const titleClass = cn("min-w-0 text-sm font-medium break-words", off && "text-muted-foreground");
   return (
     <li className={className}>
       <div className="flex min-w-0 flex-col gap-0.5 @max-[60rem]:col-start-1 @max-[60rem]:row-start-1">
@@ -81,13 +81,13 @@ export function TeamEventTypeRow({
         ) : (
           <span className={titleClass}>{item.title}</span>
         )}
-        {item.isHost && <span className="truncate text-xs text-muted-foreground">{t("teamYouHost")}</span>}
+        {item.isHost && <span className="text-xs text-muted-foreground">{t("teamYouHost")}</span>}
       </div>
       {/* The team list query carries no location and no weekly count, so Where and This week stay empty. */}
       <div className={cellsClassName}>
         <span className="tabular-nums">{minutesText(item.durationMinutes, locale)}</span>
         <span className="@max-[60rem]:hidden" />
-        <span className="truncate">
+        <span className="min-w-0 break-words">
           {t("teamOwner", { team: item.teamName, kind: t(KIND[item.schedulingType]) })}
         </span>
         <span className="@max-[60rem]:hidden" />

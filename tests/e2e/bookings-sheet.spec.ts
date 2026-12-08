@@ -22,7 +22,7 @@ async function hostWithOneBooking(page: Page, browser: Browser, options: { confi
     await expect(page.locator("[data-shell=top-bar]")).toContainText("Intro call");
     await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Advanced" }).click();
     await page.getByLabel("Requires confirmation").check();
-    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Event type saved.")).toBeVisible();
   }
   const context = await browser.newContext({ timezoneId: "Europe/Istanbul", locale: "en-US" });
@@ -46,9 +46,9 @@ test("Bookings is one menu item; its views are tabs, Filter sets chips, a row op
   const bar = page.locator("[data-shell=top-bar]");
   await expect(bar.getByRole("heading", { name: "Bookings", level: 1 })).toBeVisible();
   await expect(bar.getByRole("link", { name: /New booking/ })).toHaveCount(0);
-  // The menu: one Bookings item with what needs attention, and no children.
+  // The menu: one Bookings item, no children, and no count: a confirmed booking does not need you.
   const panel = page.locator("[data-shell=panel]").first();
-  await expect(panel.locator("[aria-current=page]")).toHaveText(/^Bookings\s*1\b/);
+  await expect(panel.locator("[aria-current=page]")).toHaveText(/^Bookings$/);
   for (const name of ["Upcoming", "Unconfirmed", "Past", "Cancelled"]) await expect(panel.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveCount(0);
   // The view row: the four tabs on the left, Upcoming picked with its count; Filter at the end.
   const row = page.locator("[data-shell=view-row]");

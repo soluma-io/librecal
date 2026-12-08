@@ -8,12 +8,11 @@ import { teamEventTypeTarget } from "@/features/embed/targets";
 import { SectionLayout } from "@/components/section-layout";
 import { editorSections, resolveSection } from "@/features/event-types/components/editor-sections";
 import {
+  EditorFooter,
   EditorMenu,
   EditorProvider,
   EventTypeFormView,
-  SaveButton,
   SectionNav,
-  UnsavedStatus,
 } from "@/features/event-types/components/event-type-form";
 import { eventTypeToForm } from "@/features/event-types/form-input";
 import { durationsOf } from "@/features/event-types/server/service";
@@ -85,18 +84,14 @@ export default async function TeamEventTypePage({ params, searchParams }: PagePr
         <PageHeader
           className="-mb-4"
           {...headerFor(place, et.title)}
-          status={<UnsavedStatus />}
           actions={
-            <>
-              <SaveButton isNew={false} />
-              <EditorMenu
-                title={et.title}
-                previewUrl={managed ? null : `/team/${team.slug}/${et.slug}`}
-                copyUrl={managed ? null : `${teamUrl}/${et.slug}`}
-                embedTarget={embed ? embedValue : null}
-                remove={deleteTeamEventTypeAction.bind(null, id, eventTypeId)}
-              />
-            </>
+            <EditorMenu
+              title={et.title}
+              previewUrl={managed ? null : `/team/${team.slug}/${et.slug}`}
+              copyUrl={managed ? null : `${teamUrl}/${et.slug}`}
+              embedTarget={embed ? embedValue : null}
+              remove={deleteTeamEventTypeAction.bind(null, id, eventTypeId)}
+            />
           }
         />
         <SectionLayout nav={<SectionNav sections={sections} current={section} basePath={basePath} counts={{}} />}>
@@ -140,6 +135,7 @@ export default async function TeamEventTypePage({ params, searchParams }: PagePr
             />
           )}
         </SectionLayout>
+        <EditorFooter />
       </ShellView>
     </EditorProvider>
   );

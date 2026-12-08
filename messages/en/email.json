@@ -125,5 +125,16 @@
     "roleOwner": "an owner",
     "cta": "View invitation",
     "note": "The invitation expires in 14 days."
+  },
+  "instanceInvitation": {
+    "subject": "{inviter} invited you to {appName}",
+    "preview": "Your invitation to {appName}",
+    "heading": "Join {appName}",
+    "introSignIn": "{inviter} invited you to {appName} as {role}. Sign in with {signInWith}, using this email address, to create your account.",
+    "introLink": "{inviter} invited you to {appName} as {role}. To create your account, open the sign-in page, enter this email address and use “Email me a sign-in link”.",
+    "roleMember": "a member",
+    "roleAdmin": "an admin",
+    "cta": "Create your account",
+    "note": "The invitation expires in 14 days. If you weren't expecting it, you can ignore this email."
   }
 }

@@ -1,14 +1,14 @@
-import { ChevronDown, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { BarLabel } from "@/components/page-header";
+import { PrimaryAction } from "@/components/shell/primary-action";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cachedExternalBusyFor } from "@/features/calendars/server/runtime";
 import { EmbedSheet } from "@/features/embed/components/embed-sheet";
 import { teamEventTypeTarget } from "@/features/embed/targets";
 import { durationsOf } from "@/features/event-types/server/service";
 import { AvailabilityGrid } from "@/features/teams/components/availability-grid";
+import { NewTeamEventTypeAction } from "@/features/teams/components/new-team-event-type";
 import { TeamTypeRows } from "@/features/teams/components/team-cards";
 import { TeamSettings } from "@/features/teams/components/team-settings";
 import { type TeamPanel, type TeamTabContext, teamTabHref } from "@/features/teams/components/team-tabs";
@@ -24,7 +24,7 @@ import { requestTime } from "@/lib/clock";
 
 /** The team page's own tabs: Event types, Availability, Workflows and Settings. */
 
-/** Event types: the team's event types (TEAM-004…008); New event type in the top bar picks the kind. */
+/** Event types: the team's event types (TEAM-004…008); "+ Event type" in the top bar picks the kind. */
 export async function eventTypesTab({ db, actor, team, query, appUrl }: TeamTabContext): Promise<TeamPanel> {
   const [t, eventTypes] = await Promise.all([getTranslations("teams"), listTeamEventTypes(db, actor, team.id)]);
   const base = `/teams/${team.id}`;
@@ -64,22 +64,10 @@ export async function eventTypesTab({ db, actor, team, query, appUrl }: TeamTabC
     ),
     actions: {
       "new-event-type": (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button size="bar">
-              <Plus aria-hidden />
-              <BarLabel>{t("types.newEventType")}</BarLabel>
-              <ChevronDown aria-hidden className="max-medium:hidden" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-48">
-            {SCHEDULING_TYPES.map((kind) => (
-              <DropdownMenuItem key={kind} asChild>
-                <Link href={`${base}/event-types/new?type=${kind}`}>{t(`kinds.${kind}`)}</Link>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <NewTeamEventTypeAction
+          label={t("types.add")}
+          kinds={SCHEDULING_TYPES.map((kind) => ({ href: `${base}/event-types/new?type=${kind}`, label: t(`kinds.${kind}`) }))}
+        />
       ),
     },
     sheet: embedTarget ? <EmbedSheet target={embedTarget} closeHref={base} /> : undefined,
@@ -142,7 +130,7 @@ export async function availabilityTab({ db, actor, team, user, query }: TeamTabC
   };
 }
 
-/** Workflows (NTF-007): the team's automatic emails; New workflow in the top bar opens its sheet. */
+/** Workflows (NTF-007): the team's automatic emails; "+ Workflow" in the top bar opens its sheet. */
 export async function workflowsTab({ db, actor, team }: TeamTabContext): Promise<TeamPanel> {
   const [t, workflows] = await Promise.all([getTranslations("teams.page"), listTeamWorkflows(db, actor, team.id)]);
   return {
@@ -165,14 +153,7 @@ export async function workflowsTab({ db, actor, team }: TeamTabContext): Promise
       />
     ),
     actions: {
-      "new-workflow": (
-        <Button size="bar" asChild>
-          <Link href={`${teamTabHref(team.id, "workflows")}&workflow=new`} scroll={false}>
-            <Plus aria-hidden />
-            <BarLabel>{t("newWorkflow")}</BarLabel>
-          </Link>
-        </Button>
-      ),
+      "new-workflow": <PrimaryAction href={`${teamTabHref(team.id, "workflows")}&workflow=new`} label={t("addWorkflow")} />,
     },
   };
 }

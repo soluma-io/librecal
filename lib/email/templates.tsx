@@ -364,6 +364,28 @@ function build(input: EmailTemplateInput, b: EmailBranding, locale: Locale): { s
         ),
       };
     }
+    case "instance-invitation": {
+      const { inviterName: inviter, signInWith } = input.props;
+      const role = input.props.role === "admin" ? t("instanceInvitation.roleAdmin") : t("instanceInvitation.roleMember");
+      return {
+        subject: t("instanceInvitation.subject", { inviter, appName: b.appName }),
+        element: (
+          <ActionEmail
+            {...action}
+            preview={t("instanceInvitation.preview", { appName: b.appName })}
+            heading={t("instanceInvitation.heading", { appName: b.appName })}
+            intro={
+              signInWith
+                ? t("instanceInvitation.introSignIn", { inviter, appName: b.appName, role, signInWith })
+                : t("instanceInvitation.introLink", { inviter, appName: b.appName, role })
+            }
+            cta={t("instanceInvitation.cta")}
+            url={input.props.url}
+            note={t("instanceInvitation.note")}
+          />
+        ),
+      };
+    }
     case "magic-link":
       return {
         subject: t("magicLink.subject"),

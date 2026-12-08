@@ -134,7 +134,10 @@ export async function waitForHydration(page: Page) {
  */
 export async function expectSaved(page: Page) {
   await expect(page.locator("main form[data-saving]")).toHaveCount(0);
-  await expect(page.locator("main form > [role=status]")).toHaveText("Saved.");
+  // A page may hold more than one form (Access: sign-ups, sign-in options): one saved, none refused.
+  const status = page.locator("main form > [role=status]");
+  await expect(status.filter({ hasText: /^Saved\.$/ }).first()).toHaveText("Saved.");
+  await expect(status.filter({ hasText: "Not saved." })).toHaveCount(0);
 }
 
 /** Sets username and time zone for a host. */
@@ -143,8 +146,12 @@ export async function configureProfile(page: Page, username: string, timeZone: s
   await waitForHydration(page);
   await page.getByLabel("Username").fill(username);
   await expectSaved(page);
-  await page.getByRole("link", { name: "Region & time" }).click();
-  await pickOption(page, page.getByLabel("Time zone"), timeZone.replaceAll("_", " "));
+  await page.goto("/settings/preferences");
+  await waitForHydration(page);
+  // A new account may already have this zone (the server's default): then nothing is saved.
+  const zone = timeZone.replaceAll("_", " ");
+  if ((await page.getByLabel("Time zone").textContent())?.includes(zone)) return;
+  await pickOption(page, page.getByLabel("Time zone"), zone);
   await expectSaved(page);
 }
 
@@ -154,7 +161,7 @@ export async function createEventType(page: Page, title: string, options: { minN
   await waitForHydration(page);
   await page.getByLabel("Title").fill(title);
   if (options.minNotice !== undefined) await page.getByLabel("Minimum notice", { exact: true }).fill(options.minNotice);
-  await page.getByRole("button", { name: "Create event type" }).click();
+  await page.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect(page).toHaveURL(/\/event-types$/);
   await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
 }
@@ -232,9 +239,9 @@ export async function signUpAs(page: Page, role: "admin" | "user", name: string,
   return email;
 }
 
-/** An admin makes a team in Administration > Teams (nobody in it yet); returns its id. */
+/** An admin makes a team from Teams' "+ Team" (nobody in it yet); returns its id. */
 export async function createTeamAsAdmin(page: Page, name: string): Promise<string> {
-  await page.goto("/admin/teams?sheet=new");
+  await page.goto("/teams?sheet=new");
   const sheet = page.locator("[data-shell=sheet]");
   await waitForHydration(page);
   await sheet.getByLabel("Name", { exact: true }).fill(name);
@@ -256,9 +263,17 @@ export async function addMemberAsAdmin(page: Page, teamId: string, email: string
   await expect(page.getByRole("table", { name: "Team members" }).getByRole("row").filter({ hasText: email })).toBeVisible();
 }
 
-/** The labels of the panel's top-level items, as shown on Home (where no parent is open). */
+/** The labels of the sidebar's places (A2), Settings at the foot not included. */
 export async function topLevelMenu(page: Page): Promise<string[]> {
   return page
-    .locator("[data-shell=panel] [data-shell=nav-item]")
+    .locator("[data-shell=panel] [data-shell=nav] [data-shell=nav-item]")
     .evaluateAll((items) => items.map((item) => item.querySelector("span.flex-1")?.textContent?.trim() ?? ""));
+}
+
+/** Signs out from Settings > Profile (there is no account menu: the sidebar's picture opens Profile). */
+export async function signOut(page: Page) {
+  await page.goto("/settings");
+  await waitForHydration(page);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login/);
 }

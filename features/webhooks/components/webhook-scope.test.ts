@@ -48,8 +48,8 @@ describe("tokens", () => {
       expect(scopeToken(parseWebhookFilter(token)!)).toBe(token);
   });
   it("links the list under a filter", () => {
-    expect(webhooksHref({ kind: "team", id: "t1" })).toBe("/admin/integrations?scope=team%3At1");
-    expect(webhooksHref(null)).toBe("/admin/integrations");
+    expect(webhooksHref({ kind: "team", id: "t1" })).toBe("/settings/integrations?scope=team%3At1");
+    expect(webhooksHref(null)).toBe("/settings/integrations");
   });
   it("is no target until a scope is picked (none is preselected)", () => {
     expect(targetFromFields("", "")).toBeNull();

@@ -52,12 +52,12 @@ function MineRow({
   const off = row.status === "off";
   const t = useTranslations("eventTypes.list");
   return (
-    <li className={cn(ROW_GRID, "min-h-14 gap-y-1 border-b border-border py-2 @min-[60rem]:gap-y-0 @min-[60rem]:py-0")}>
+    <li className={cn(ROW_GRID, "min-h-14 gap-y-1 border-b border-border py-2 @min-[60rem]:gap-y-0")}>
       <div className="flex min-w-0 flex-col gap-0.5 @max-[60rem]:col-start-1 @max-[60rem]:row-start-1">
         <span className="flex min-w-0 flex-wrap items-center gap-1.5">
           <Link
             href={`/event-types/${row.id}`}
-            className={cn("truncate text-sm font-medium hover:underline", off && "text-muted-foreground")}
+            className={cn("min-w-0 text-sm font-medium break-words hover:underline", off && "text-muted-foreground")}
           >
             {row.title}
           </Link>
@@ -67,12 +67,12 @@ function MineRow({
             </Badge>
           ))}
         </span>
-        <span className="truncate text-xs text-muted-foreground">{linkPath(row)}</span>
+        <span className="text-xs break-all text-muted-foreground">{linkPath(row)}</span>
       </div>
       <div className={CELLS_CLASS}>
         <span className="tabular-nums">{row.durations}</span>
-        <span className="truncate">{row.location}</span>
-        <span className="truncate">{t("you")}</span>
+        <span className="min-w-0 break-words">{row.location}</span>
+        <span className="min-w-0 break-words">{t("you")}</span>
         <span className="tabular-nums">{weekText(row)}</span>
       </div>
       <div className="@max-[60rem]:col-start-2 @max-[60rem]:row-start-1">
@@ -120,7 +120,7 @@ export function EventTypeList({ rows, canEmbed }: { rows: ListRow[]; canEmbed: b
                 cellsClassName={CELLS_CLASS}
                 className={cn(
                   ROW_GRID,
-                  "min-h-14 gap-y-1 border-b border-border py-2 @min-[60rem]:gap-y-0 @min-[60rem]:py-0",
+                  "min-h-14 gap-y-1 border-b border-border py-2 @min-[60rem]:gap-y-0",
                 )}
               />
             ),

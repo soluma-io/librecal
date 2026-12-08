@@ -1,13 +1,9 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { Plus } from "lucide-react";
-import { TopBarMenu } from "@/components/overflow-menu";
-import { BarLabel, PageHeader } from "@/components/page-header";
+import { PageHeader } from "@/components/page-header";
 import { ShellView } from "@/components/shell/shell-view";
 import { ViewRow } from "@/components/shell/view-row";
-import { Button } from "@/components/ui/button";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { TroubleshootControls } from "@/features/schedules/components/troubleshoot-controls";
 import { getDb } from "@/db/client";
 import { explainDay } from "@/features/bookings/server/explain";
@@ -61,10 +57,11 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 /**
  * AVL-008: why is (or isn't) each time bookable on a given day? For your own event types, and —
  * for team admins — for any host of their teams' event types (without the host's meeting titles).
+ * It sits under Availability: the top bar reads "Availability / Troubleshooter".
  */
 export default async function TroubleshootPage({ searchParams }: PageProps<"/availability/troubleshoot">) {
   const user = await requireUser();
-  const t = await getTranslations("availability.troubleshoot");
+  const [t, page] = await Promise.all([getTranslations("availability.troubleshoot"), getTranslations("availability.page")]);
   const feedName = await requestFeedName();
   const params = await searchParams;
   const db = getDb();
@@ -107,25 +104,7 @@ export default async function TroubleshootPage({ searchParams }: PageProps<"/ava
 
   return (
     <ShellView>
-      <PageHeader
-        icon="availability"
-        title={t("title")}
-        actions={
-          <>
-            <Button size="bar" variant="outline" asChild>
-              <Link href="/availability?sheet=new">
-                <Plus aria-hidden />
-                <BarLabel>{t("newSchedule")}</BarLabel>
-              </Link>
-            </Button>
-            <TopBarMenu>
-              <DropdownMenuItem asChild>
-                <Link href="/availability">{t("openDefault")}</Link>
-              </DropdownMenuItem>
-            </TopBarMenu>
-          </>
-        }
-      />
+      <PageHeader path={[{ label: page("title"), href: "/availability" }]} title={t("title")} />
       {!eventType ? (
         <p className="py-8 text-center text-muted-foreground">
           {t.rich("createFirst", {

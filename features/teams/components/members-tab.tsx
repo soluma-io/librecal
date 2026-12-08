@@ -1,9 +1,9 @@
 import { and, asc, eq, ilike, isNull, notExists, or } from "drizzle-orm";
-import { MailPlus, UserPlus } from "lucide-react";
+import { MailPlus } from "lucide-react";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { BarLabel } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
+import { PrimaryAction } from "@/components/shell/primary-action";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import type { Database } from "@/db/client";
 import { membership, user as userTable } from "@/db/schema";
 import type { AttributeDef } from "@/features/attributes/components/attribute-draft";
@@ -28,7 +28,7 @@ import { type TeamPanel, type TeamTabContext, teamTabHref, type TeamViewer } fro
 /**
  * The team page's Members tab (rules 2, 13 and 14). Everyone who opens the page (admins and the
  * team's managers) sees the table: Name, Email, Manager and the members' attribute values, and
- * sets those values. An admin decides who is in the team: Add member and Invite in the top bar,
+ * sets those values. An admin decides who is in the team: "+ Member" in the top bar, Invite in its ⋮,
  * Make manager, Not a manager and Remove in a row's ⋮, and under the table the pending email
  * invitations and the invite links. Every action is checked again on the server.
  */
@@ -161,25 +161,17 @@ export async function membersTab({ db, actor, viewer, team, user, query, appUrl 
   );
 
   const actions: TeamPanel["actions"] = viewer.admin
-    ? {
-        "add-member": (
-          <Button size="bar" asChild>
-            <Link href={`${tabHref}&sheet=add`} scroll={false}>
-              <UserPlus aria-hidden />
-              <BarLabel>{t("addMember")}</BarLabel>
-            </Link>
-          </Button>
-        ),
-        invite: (
-          <Button size="bar" variant="outline" asChild>
-            <Link href={`${tabHref}&sheet=invite`} scroll={false}>
-              <MailPlus aria-hidden />
-              <BarLabel>{t("invite")}</BarLabel>
-            </Link>
-          </Button>
-        ),
-      }
+    ? { "add-member": <PrimaryAction href={`${tabHref}&sheet=add`} label={t("add")} /> }
     : undefined;
+  // Inviting by email, link or file opens its own sheet from the team's ⋮.
+  const menuItems = viewer.admin ? (
+    <DropdownMenuItem asChild>
+      <Link href={`${tabHref}&sheet=invite`} scroll={false}>
+        <MailPlus aria-hidden />
+        {t("invite")}
+      </Link>
+    </DropdownMenuItem>
+  ) : undefined;
 
   let sheet: TeamPanel["sheet"];
   const editing = hasAttributes && query.memberAttributes ? data.members.find((m) => m.userId === query.memberAttributes) : undefined;
@@ -220,5 +212,5 @@ export async function membersTab({ db, actor, viewer, team, user, query, appUrl 
     );
   }
 
-  return { content, actions, sheet };
+  return { content, actions, menuItems, sheet };
 }

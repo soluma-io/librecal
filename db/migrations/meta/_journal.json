@@ -225,6 +225,13 @@
       "when": 1796683876574,
       "tag": "0031_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796690748877,
+      "tag": "0032_instance_invitations",
+      "breakpoints": true
     }
   ]
 }

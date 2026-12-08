@@ -8,7 +8,7 @@ import { WebhookPage } from "./webhook-page";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
-  usePathname: () => "/admin/integrations/webhooks/new",
+  usePathname: () => "/settings/integrations/webhooks/new",
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("../server/actions", () => ({
@@ -34,7 +34,7 @@ describe("WebhookPage", () => {
     expect(save(out)).toContain('disabled=""');
     expect(out).toContain('name="active" value="true"');
     expect(out).toMatch(/role="switch"[^>]*aria-checked="true"|aria-checked="true"[^>]*role="switch"/);
-    expect(out).toContain('href="/admin/integrations"');
+    expect(out).toContain('href="/settings/integrations"');
   });
 
   it("opens a saved webhook with its scope picked and its delivery log and Delete below", () => {

@@ -61,7 +61,7 @@ test.beforeAll(async ({ browser }) => {
   await expect(page.locator("[data-shell=top-bar]")).toContainText("Review");
   await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Advanced" }).click();
   await page.getByLabel("Requires confirmation").check();
-  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Event type saved.")).toBeVisible();
   await guestBooks(browser, `/${username}/intro-call`);
   await guestBooks(browser, `/${username}/review`, true);
@@ -75,7 +75,7 @@ test.beforeAll(async ({ browser }) => {
   await expect(page.getByRole("button", { name: "Add me" })).toHaveCount(0);
   await page.goto(`/teams/${teamId}/event-types/new?type=collective`);
   await page.getByLabel("Title").fill("Team sync");
-  await page.getByRole("button", { name: "Create event type" }).click();
+  await page.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect(page.locator("[data-shell=top-bar]")).toContainText("Team sync");
 
   await page.goto("/routing-forms/new");
@@ -84,7 +84,7 @@ test.beforeAll(async ({ browser }) => {
   await page.getByRole("button", { name: "Add question" }).click();
   await page.locator("#f-label-0").fill("Company");
   await page.locator("#f-key-0").fill("company");
-  await page.getByRole("button", { name: "Create form" }).click();
+  await page.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect(page).toHaveURL(/\/routing-forms\/(?!new$)[^/]+$/);
   formPath = new URL(page.url()).pathname;
 
@@ -150,9 +150,9 @@ for (const width of [390, 768, 1440]) {
       const heading = page.locator("[data-shell=top-bar]").getByRole("heading", { name: "Bookings", level: 1 });
       await expect(heading).toBeVisible();
 
-      // The menu: one Bookings item, no children, its count the Upcoming tab's.
+      // The menu: one Bookings item, no children, its count what needs you (the one to confirm).
       const menu = await openMenu(page);
-      await expect(menu.locator("[aria-current=page]")).toHaveText(/^Bookings\s*2\b/);
+      await expect(menu.locator("[aria-current=page]")).toHaveText(/^Bookings\s*1 to confirm$/);
       for (const name of ["Upcoming", "Unconfirmed", "Past", "Cancelled"]) {
         await expect(menu.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveCount(0);
       }

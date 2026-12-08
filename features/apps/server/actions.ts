@@ -26,7 +26,7 @@ const installInput = z.object({
 });
 const appInput = z.object({ appId: z.string().min(1).max(64) });
 
-const refresh = () => revalidatePath("/admin/integrations", "layout");
+const refresh = () => revalidatePath("/settings/integrations", "layout");
 
 export async function installAppAction(_prev: AppActionState, formData: FormData): Promise<AppActionState> {
   const admin = await requireAdminAction();

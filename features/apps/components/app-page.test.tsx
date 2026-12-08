@@ -10,7 +10,7 @@ import { InstallAppPage } from "./install-app-page";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
-  usePathname: () => "/admin/integrations/apps/a1",
+  usePathname: () => "/settings/integrations/apps/a1",
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("../server/actions", () => ({
@@ -57,10 +57,10 @@ const at = (out: string, text: string) => {
 };
 
 describe("AppPage", () => {
-  it("names the place: Administration / Integrations / the app, its name centred", () => {
+  it("names the place: Settings / Integrations / the app", () => {
     const out = html(<AppPage {...data} />);
     expect(out).toMatch(
-      /<nav aria-label="[^"]*"[^>]*>[\s\S]*Administration[\s\S]*href="\/admin\/integrations\?tab=apps"[^>]*>Integrations<[\s\S]*aria-current="page"[^>]*>Mail Relay</,
+      /<nav aria-label="[^"]*"[^>]*>[\s\S]*Settings[\s\S]*href="\/settings\/integrations\?tab=apps"[^>]*>Integrations</,
     );
     expect(out).toMatch(/<h1[^>]*>Mail Relay<\/h1>/);
   });
@@ -104,7 +104,7 @@ describe("AppPage", () => {
     const out = html(<AppPage {...data} />, "de");
     expect(out).toContain("Geheimnis erneuern");
     expect(out).toContain("Widerrufen");
-    expect(out).toContain("Verwaltung");
+    expect(out).toContain("Einstellungen");
   });
 
   it("confirms a rotation with the words the app's admin needs", () => {
@@ -120,6 +120,6 @@ describe("InstallAppPage", () => {
     for (const scope of API_SCOPES) expect(out).toContain(`>${scope}<`);
     expect(out).not.toMatch(/data-state="checked"|aria-checked="true"/);
     expect(out).toMatch(/<button[^>]*type="submit"[^>]*form="install-app-form"[^>]*disabled=""/);
-    expect(out).toContain('href="/admin/integrations?tab=apps"');
+    expect(out).toContain('href="/settings/integrations?tab=apps"');
   });
 });

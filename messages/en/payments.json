@@ -1,8 +1,5 @@
 {
   "title": "Payments",
-  "crumbs": {
-    "settings": "Settings"
-  },
   "stripe": {
     "title": "Stripe",
     "description": "Bookers pay through Stripe Checkout. Use test keys (sk_test_…) to try it; switch to live keys when you are ready to take real payments.",

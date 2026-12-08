@@ -11,7 +11,8 @@ export type SignupDecision =
   | { allowed: false; reason: "SIGNUP_DISABLED" | "INVITE_REQUIRED" };
 
 /**
- * `invited`: the address has a pending, unexpired team invitation (TEAM-002).
+ * `invited`: the address has a pending, unexpired team invitation (TEAM-002) or instance
+ * invitation (Settings > Users).
  * `singleSignOn`: the person arrives through the instance's OIDC provider (AUTH-007). The
  * identity provider decides who exists, so the sign-up mode does not apply to them.
  */
@@ -30,7 +31,7 @@ export function decideSignup(input: {
     case "disabled":
       return { allowed: false, reason: "SIGNUP_DISABLED" };
     case "invite_only":
-      // Only people a team invited (they still have to verify the address to join the team).
+      // Only invited addresses: by a team (they still have to verify the address to join it) or by an admin.
       return input.invited ? { allowed: true, role: "user" } : { allowed: false, reason: "INVITE_REQUIRED" };
   }
 }

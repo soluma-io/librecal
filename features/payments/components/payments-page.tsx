@@ -6,7 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { CONFIG_FIELD_CLASS, ConfigActions, ConfigField, DANGER_BUTTON_CLASS, ReadOnlySetting } from "@/components/config-fields";
-import { ConfigPage, ConfigSection } from "@/components/config-page";
+import { ConfigSection } from "@/components/config-page";
+import { SettingsFrame } from "@/features/settings/components/settings-frame";
 import { ShellSheet } from "@/components/shell/shell-sheet";
 import { SheetAction } from "@/components/shell/sheet-shortcut";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -49,7 +50,7 @@ export function PaymentsPage({ view, webhookUrl }: { view: PaymentSettingsView; 
   const t = useTranslations("payments");
   const connected = view.source !== null;
   return (
-    <ConfigPage crumbs={[{ label: t("crumbs.settings"), href: "/settings" }, { label: t("title") }]} title={t("title")}>
+    <SettingsFrame>
       <ConfigSection id="stripe-heading" title={t("stripe.title")} description={t("stripe.description")}>
         <div className="flex flex-wrap items-center gap-2" data-testid="stripe-status">
           <Badge variant={connected ? "success" : "muted"}>{connected ? t("stripe.connected") : t("stripe.notConnected")}</Badge>
@@ -90,7 +91,7 @@ export function PaymentsPage({ view, webhookUrl }: { view: PaymentSettingsView; 
           </ul>
         </div>
       </ConfigSection>
-    </ConfigPage>
+    </SettingsFrame>
   );
 }
 

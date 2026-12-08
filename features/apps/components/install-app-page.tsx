@@ -1,22 +1,22 @@
 "use client";
 
-import { Download, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { CONFIG_FIELD_CLASS, ConfigField } from "@/components/config-fields";
-import { ConfigPage, ConfigSection } from "@/components/config-page";
+import { ConfigSection } from "@/components/config-page";
+import { SettingsFrame } from "@/features/settings/components/settings-frame";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/spinner";
+import { SaveFooter } from "@/components/shell/save-footer";
 import { scopeLabel } from "@/features/api/components/scopes";
 import { useServerText } from "@/lib/i18n/server-text-client";
 import { installAppAction } from "../server/actions";
 import type { AppActionState } from "../server/service";
 import { ShownOnceSecret } from "./shown-once-secret";
 
-export const APPS_HREF = "/admin/integrations?tab=apps";
+export const APPS_HREF = "/settings/integrations?tab=apps";
 const NAME_MAX = 60;
 const idle: AppActionState = { status: "idle" };
 
@@ -63,7 +63,6 @@ export function ScopeList({
  * secret once; Done then opens the app's page.
  */
 export function InstallAppPage({ scopes }: { scopes: readonly string[] }) {
-  const t = useTranslations("integrations");
   const a = useTranslations("integrations.app");
   const serverText = useServerText();
   const [state, install, installing] = useActionState<AppActionState, FormData>(installAppAction, idle);
@@ -74,30 +73,22 @@ export function InstallAppPage({ scopes }: { scopes: readonly string[] }) {
     state.status === "success" && state.appId && state.secret ? { id: state.appId, secret: state.secret } : null;
   const errors = state.fieldErrors ?? {};
 
-  const actions = made ? (
-    <Button size="bar" asChild>
-      <Link href={`/admin/integrations/apps/${made.id}`}>{a("done")}</Link>
-    </Button>
+  const footer = made ? (
+    <div data-shell="save-footer" className="sticky bottom-0 -mx-4 flex min-h-12 items-center justify-end border-t border-border bg-background px-4 py-2 medium:-mx-8 medium:px-8">
+      <Button size="primary" asChild>
+        <Link href={`/settings/integrations/apps/${made.id}`}>{a("done")}</Link>
+      </Button>
+    </div>
   ) : (
-    <>
-      <Button variant="ghost" size="bar" asChild>
-        <Link href={APPS_HREF}>
-          <X aria-hidden className="medium:hidden" />
-          <span className="max-medium:sr-only">{a("cancel")}</span>
-        </Link>
-      </Button>
-      <Button size="bar" type="submit" form="install-app-form" disabled={!ready}>
-        {installing ? <Spinner /> : <Download aria-hidden />}
-        {a("install")}
-      </Button>
-    </>
+    <SaveFooter form="install-app-form" label={a("install")} disabled={!ready} saving={installing} cancel={{ href: APPS_HREF, label: a("cancel") }} />
   );
 
   return (
-    <ConfigPage
-      crumbs={[{ label: t("administration") }, { label: t("title"), href: APPS_HREF }, { label: a("newCrumb") }]}
+    <SettingsFrame
+      crumbs={[{ label: a("newCrumb") }]}
+      sectionHref="/settings/integrations?tab=apps"
       title={a("newTitle")}
-      actions={actions}
+      footer={footer}
     >
       {made ? (
         <ConfigSection id="secret-heading" title={a("secretTitle")} description={a("installed")}>
@@ -155,6 +146,6 @@ export function InstallAppPage({ scopes }: { scopes: readonly string[] }) {
           )}
         </form>
       )}
-    </ConfigPage>
+    </SettingsFrame>
   );
 }

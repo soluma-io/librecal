@@ -115,12 +115,13 @@ describe("the Schedules tab", () => {
     expect(html).toContain("Sat · 10:00 – 14:00");
   });
 
-  it("puts New schedule in the top bar, opening the tab's sheet", async () => {
+  it("puts + Schedule in the top bar, opening the tab's sheet", async () => {
     const panel = await teamSchedulesTab(ctx());
     expect(Object.keys(panel.actions ?? {})).toEqual(["new-schedule"]);
     const bar = render(panel.actions!["new-schedule"]);
     expect(bar).toContain('href="/teams/t1?tab=schedules&amp;schedule=new"');
-    expect(bar).toContain("New schedule");
+    expect(bar).toContain("Schedule");
+    expect(bar).toContain("data-primary-action");
     expect(panel.sheet).toBeUndefined();
   });
 
@@ -164,7 +165,7 @@ describe("the Schedules tab", () => {
     expect(html).toContain("Team-Zeitpläne");
     expect(html).toContain("Mo – Fr · 09:00 – 17:00");
     expect(html).toContain('aria-label="Support hours öffnen"');
-    expect(render(panel.actions!["new-schedule"])).toContain("Neuer Zeitplan");
+    expect(render(panel.actions!["new-schedule"])).toContain("Zeitplan");
     expect(render(panel.sheet)).toContain("Erstellen");
   });
 });
@@ -199,36 +200,50 @@ describe("the schedule editor", () => {
     deleteBody: "Team event types that use this schedule go back to each host's own hours.",
   };
 
-  it("on a team schedule: the team's path, the schedule's name as the title, a team New schedule, no default to set", () => {
+  it("on a team schedule: the team's path, the schedule's name as the title, no default to set, Save in the footer", () => {
     const html = editor(team);
     expect(html).not.toContain("data-icon=");
     expect(html).toMatch(/<h1[^>]*>Support hours<\/h1>/);
     expect(html).toMatch(/<nav aria-label="Path"[^>]*><span[^>]*>Administration<\/span>.*href="\/admin\/teams".*href="\/teams\/t1\?tab=schedules"[^>]*>Support<\/a><span aria-hidden="true">\/<\/span><\/nav><h1/);
     expect(html).toMatch(/aria-label="Back to Support"[^>]*href="\/teams\/t1\?tab=schedules"|href="\/teams\/t1\?tab=schedules"[^>]*aria-label="Back to Support"/);
-    expect(html).toContain('href="/teams/t1?tab=schedules&amp;schedule=new"');
-    expect(html).not.toContain("/availability?sheet=new");
-    expect(html).not.toContain("Set as default");
-    expect(html).toContain("Discard changes");
+    expect(html).not.toContain("schedule=new");
+    expect(html).not.toContain("/availability");
+    expect(html).not.toContain("Make default");
+    expect(html).not.toContain("Troubleshooter");
+    expect(html).toMatch(/data-shell="save-footer"[^]*form="schedule-form"[^]*Save/);
     expect(html).toContain("go back to each host&#x27;s own hours");
     expect(html).toContain("Used by 2 event types");
   });
 
-  it("keeps a person's own schedule as it was", () => {
+  it("on a person's own schedule: Availability / <name>, and the ⋮ makes it the default or opens the troubleshooter", () => {
     const html = editor(undefined, async () => {});
-    expect(html).toContain('data-icon="availability"');
-    expect(html).toMatch(/<h1[^>]*>Support hours<\/h1>/);
-    expect(html).toContain('href="/availability?sheet=new"');
-    expect(html).toContain("Set as default");
+    expect(html).toMatch(/<nav aria-label="Path"[^>]*><a[^>]*href="\/availability"[^>]*>Availability<\/a><span aria-hidden="true">\/<\/span><\/nav><h1[^>]*>Support hours<\/h1>/);
+    expect(html).not.toContain("sheet=new");
+    expect(html).toContain("Make default");
+    expect(html).toContain('href="/availability/troubleshoot"');
     expect(html).toContain("switch to your default schedule");
+  });
+
+  it("shows the time zone as a field, each day as a switch with its hours inline, an unavailable day in words", () => {
+    const html = editor(undefined, async () => {});
+    expect(html).toContain('id="schedule-time-zone"');
+    expect(html).toContain('aria-label="Monday available"');
+    expect(html).toContain('aria-label="Monday range 1 start"');
+    expect(html).toContain('aria-label="Remove Monday range 1"');
+    expect(html).toContain('aria-label="Add a range to Monday"');
+    expect(html).toContain('aria-label="Copy Monday’s hours to other days"');
+    expect(html).toContain("Unavailable");
+    expect(html).toContain("40 hours a week");
+    expect(html).not.toContain("Week at a glance");
   });
 });
 
 describe("the path of a page under a team's page", () => {
   const team = { id: "t1", name: "Support" };
 
-  it("leads an admin through Administration / Teams / <team>, the team back to the item's tab", async () => {
+  it("leads an admin through Teams / <team>, the team back to the item's tab", async () => {
     expect(await teamEditorPlace({ admin: true, manager: false, inTeam: false }, team, "event-types")).toEqual({
-      path: [{ label: "Administration" }, { label: "Teams", href: "/admin/teams" }, { label: "Support", href: "/teams/t1" }],
+      path: [{ label: "Teams", href: "/teams" }, { label: "Support", href: "/teams/t1" }],
     });
   });
 
@@ -241,6 +256,6 @@ describe("the path of a page under a team's page", () => {
   it("reads in German", async () => {
     state.locale = "de";
     const { path } = await teamEditorPlace({ admin: true, manager: true, inTeam: true }, team, "schedules");
-    expect(path.slice(0, 2)).toEqual([{ label: "Verwaltung" }, { label: "Teams", href: "/admin/teams" }]);
+    expect(path).toEqual([{ label: "Teams", href: "/teams" }, { label: "Support", href: "/teams/t1?tab=schedules" }]);
   });
 });

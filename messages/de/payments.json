@@ -1,8 +1,5 @@
 {
   "title": "Zahlungen",
-  "crumbs": {
-    "settings": "Einstellungen"
-  },
   "stripe": {
     "title": "Stripe",
     "description": "Buchende bezahlen über Stripe Checkout. Verwenden Sie Testschlüssel (sk_test_…), um es auszuprobieren, und wechseln Sie zu Live-Schlüsseln, wenn Sie echte Zahlungen annehmen möchten.",

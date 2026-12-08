@@ -4,9 +4,6 @@
     "users": "Users",
     "user": "User"
   },
-  "crumbs": {
-    "administration": "Administration"
-  },
   "branding": {
     "title": "Branding",
     "tabs": {
@@ -141,7 +138,7 @@
     "noticeLabel": "Sign-in notice"
   },
   "platform": {
-    "defaultLanguage": "Language",
+    "defaultLanguage": "Default language",
     "defaultLanguageHint": "Used for visitors whose browser asks for a language Meetpad does not have, and for new accounts.",
     "serverDefault": "Server default ({language})"
   },
@@ -179,10 +176,6 @@
   },
   "users": {
     "title": "Users",
-    "tabs": {
-      "users": "Users",
-      "signups": "Sign-ups"
-    },
     "accountsTitle": "Accounts",
     "accountsDescription": "Everyone who can sign in here. A row opens the account's page.",
     "searchLabel": "Search accounts",
@@ -226,14 +219,39 @@
       "active": "Active",
       "disabled": "Disabled"
     },
-    "roleName": "{role, select, admin {Admin} other {Member}}"
+    "roleName": "{role, select, admin {Admin} other {Member}}",
+    "inviteShort": "Invite",
+    "invite": {
+      "title": "Invite people",
+      "intro": "Each address gets an email with a link to create an account here, even while sign-ups are invite-only. Invitations expire after 14 days.",
+      "emails": "Email addresses",
+      "emailsHint": "One per line or separated by commas, up to {max} at a time.",
+      "emailsPlaceholder": "name@example.com",
+      "role": "Role",
+      "roles": {
+        "user": "Member",
+        "admin": "Admin"
+      },
+      "roleMemberHint": "Members manage their own scheduling.",
+      "roleAdminHint": "Admins also manage this instance: its settings, accounts and teams.",
+      "send": "Send invite"
+    },
+    "pending": {
+      "title": "Pending invitations",
+      "description": "Invited addresses that have not created an account yet.",
+      "tableLabel": "Pending invitations",
+      "columns": {
+        "email": "Email",
+        "role": "Role",
+        "invited": "Invited"
+      },
+      "roleName": "{role, select, admin {Admin} other {Member}}",
+      "expired": "Expired",
+      "resend": "Resend",
+      "revoke": "Revoke"
+    }
   },
   "user": {
-    "tabs": {
-      "infos": "Infos",
-      "security": "Security",
-      "teams": "Teams"
-    },
     "deleteButton": "Delete account",
     "deleteTitle": "Delete {name}’s account?",
     "deleteDescription": "Their upcoming bookings are cancelled (invitees are notified), and their account, schedules, event types and bookings are deleted permanently. This cannot be undone.",
@@ -244,9 +262,6 @@
     "disable": "Disable account",
     "disableTitle": "Disable {name}’s account?",
     "disableDescription": "They are signed out everywhere and can’t sign in or be booked until the account is enabled again.",
-    "pictureTitle": "Picture",
-    "pictureProvider": "From the provider they sign in with.",
-    "pictureInitials": "Their initials; a picture comes from the provider they sign in with.",
     "nameTitle": "Name",
     "nameDescription": "As it shows on booking pages and in emails. They change it in their own settings.",
     "nameLabel": "Name",
@@ -254,7 +269,6 @@
     "notSet": "Not set yet",
     "emailTitle": "Email",
     "emailVerified": "The email this account signs in with; verified.",
-    "emailUnverified": "The email this account signs in with; not verified yet.",
     "emailLabel": "Email",
     "roleTitle": "Role",
     "roleDescription": "An admin opens Administration and can change any team. A member changes only what is theirs; who manages a team is set on the team.",
@@ -269,7 +283,6 @@
     "twoFactorTitle": "Two-factor sign-in",
     "twoFactorOn": "{name} has set up an authenticator app.",
     "twoFactorOff": "{name} hasn't set up two-factor sign-in.",
-    "sessionsTitle": "Sessions",
     "sessionsDescription": "Last active {lastActive}. Joined {joined}. Disabling the account ends every session.",
     "never": "never",
     "teams": {
@@ -327,6 +340,15 @@
     "doesntMatch": "Doesn't match",
     "deleteFailed": "The account was disabled, but deleting it failed. Try deleting it again.",
     "accountDeleted": "Account deleted.",
+    "onlyAdminsInvite": "Only admins can invite people.",
+    "tooManyInvitations": "Too many invitations sent. Try again in an hour.",
+    "invitationGone": "This invitation is no longer pending.",
+    "invitationResent": "Invitation sent again to {email}.",
+    "invitationRevoked": "Invitation revoked.",
+    "alreadyHasAccount": "Already has an account: {emails}",
+    "invalidInviteEmail": "Not a valid email address: {emails}",
+    "noInviteEmail": "Enter at least one email address",
+    "tooManyInviteEmails": "Invite at most {max} addresses at a time",
     "tooCloseLightBackgroundAt45": "Too close to the light background (needs 4.5:1 contrast)",
     "tooCloseLightSurfaceAt45": "Too close to the light surface (needs 4.5:1 contrast)",
     "tooCloseLightSidebarAt45": "Too close to the light sidebar (needs 4.5:1 contrast)",

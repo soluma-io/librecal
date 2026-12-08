@@ -90,12 +90,13 @@ describe("the team page's Routing forms tab", () => {
     expect((panel.content as ReactElement<{ forms: FormListItem[] }>).props.forms.map((f) => f.id)).toEqual(["t1-a", "t1-b"]);
   });
 
-  it("puts New form in the top bar, opening a new form under the team", async () => {
+  it("puts \"+ Form\" in the top bar as its one primary action, opening a new form under the team", async () => {
     const { db } = fakeDb([{ isManager: true }]);
     const panel = await teamFormsTab(ctx(db, manager));
     const html = renderToStaticMarkup(panel.actions!["new-form"] as ReactElement);
     expect(html).toContain('href="/teams/t1/routing-forms/new"');
-    expect(html).toContain("New form");
+    expect(html).toContain("data-primary-action");
+    expect(html).toContain(`${enForms.team.new}</a>`);
     expect(Object.keys(panel.actions!)).toEqual(["new-form"]);
   });
 
@@ -116,7 +117,9 @@ describe("the team page's Routing forms tab", () => {
     overview.load.mockResolvedValue({ ...ALL, forms: [form("mine", null)] });
     const { db } = fakeDb([{ isManager: true }]);
     const panel = await teamFormsTab(ctx(db, manager));
-    expect((panel.content as ReactElement<{ children: string }>).props.children).toBe(enForms.team.empty);
+    const empty = panel.content as ReactElement<{ title: string; children: string }>;
+    expect(empty.props.title).toBe(enForms.team.emptyTitle);
+    expect(empty.props.children).toBe(enForms.team.empty);
   });
 
   it("refuses a team member who does not manage the team, before reading any form", async () => {

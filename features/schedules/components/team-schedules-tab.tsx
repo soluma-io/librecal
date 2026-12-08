@@ -1,13 +1,11 @@
-import { CalendarClock, Plus } from "lucide-react";
-import Link from "next/link";
+import { CalendarClock } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ConfigCell, ConfigTable, ConfigTableRow } from "@/components/config-list";
 import { ConfigSection, type Crumb } from "@/components/config-page";
-import { BarLabel } from "@/components/page-header";
+import { PrimaryAction } from "@/components/shell/primary-action";
 import { SheetAction } from "@/components/shell/sheet-shortcut";
 import { ShellSheet } from "@/components/shell/shell-sheet";
-import { Button } from "@/components/ui/button";
 import { hoursSummary, workingDaysLabel } from "@/features/dashboard/overview";
 import { listTimeZones } from "@/features/settings/schemas";
 import {
@@ -105,14 +103,7 @@ export async function teamSchedulesTab({ db, actor, team, user, query }: TeamTab
   return {
     content: <TeamSchedulesList teamId={team.id} rows={rows} />,
     actions: {
-      "new-schedule": (
-        <Button size="bar" asChild>
-          <Link href={newTeamScheduleHref(team.id)} scroll={false}>
-            <Plus aria-hidden />
-            <BarLabel>{t("newSchedule")}</BarLabel>
-          </Link>
-        </Button>
-      ),
+      "new-schedule": <PrimaryAction href={newTeamScheduleHref(team.id)} label={t("add")} />,
     },
     sheet:
       query.schedule === "new" ? (

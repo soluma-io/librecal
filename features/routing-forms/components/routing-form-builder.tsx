@@ -27,7 +27,7 @@ type Props = {
   view: "all" | "questions" | "rules";
 };
 
-/** The DOM id of the form: the top bar's Save (or Create form) button submits it from outside. */
+/** The DOM id of the form: the page footer's Save submits it from outside. */
 export const ROUTING_FORM_ID = "routing-form";
 
 const nonBlank = (v: string) => v.trim() !== "";

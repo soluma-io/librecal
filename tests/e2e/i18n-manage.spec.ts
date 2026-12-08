@@ -14,7 +14,7 @@ test("a German visitor sees the manage page, the cancel form and the decide page
   await page.getByRole("link", { name: "Kennenlernen", exact: true }).click();
   await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Advanced" }).click();
   await page.getByLabel("Requires confirmation").check();
-  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Event type saved.")).toBeVisible();
 
   // Booked with an English browser.
@@ -86,7 +86,7 @@ test("the public routing form shows its chrome in German and follows ?lang=", as
   await page.getByRole("button", { name: "Add question" }).click();
   await page.locator("#f-label-0").fill("Firma");
   await page.locator("#f-key-0").fill("company");
-  await page.getByRole("button", { name: "Create form" }).click();
+  await page.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect(page).toHaveURL(/\/routing-forms\/(?!new$)[^/]+$/);
   const formId = new URL(page.url()).pathname.split("/").at(-1)!;
 

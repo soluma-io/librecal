@@ -2,15 +2,17 @@
 
 A Meetpad server is one organization. Its administrators set it up and run it: the teams and who
 manages them, the accounts, how the app looks, and what it sends to other services. Only
-administrators see the **Administration** group in the sidebar, with four items:
+administrators see:
 
-- **Teams**: every team, who is in it and who manages it.
-- **Users**: every account, a page for each one, who can sign up, and whether two-factor sign-in is required.
-- **Branding**: the app's name, logo, colors, emails and the landing page.
-- **Integrations**: the webhooks that send bookings to other services, and the apps that use the API.
-
-The server's Stripe account, which takes payments for paid event types, is set up under
-**Settings > Payments**, a tab only administrators see (see [Payments](#payments)).
+- **Teams** in the sidebar: every team, who is in it and who manages it.
+- The **Organization** group in **Settings**:
+  - **Integrations**: the webhooks that send bookings to other services, and the apps that use the API.
+  - **General**: the server's default language, and the time zone, week start and clock new accounts start with.
+  - **Users**: every account, a page for each one, and invitations.
+  - **Access**: who can sign up, which sign-in buttons show, and whether two-factor sign-in is required.
+  - **Branding**: the app's name, logo, colors, emails and the landing page.
+  - **Payments**: the server's Stripe account, which takes payments for paid event types (see
+    [Payments](#payments)).
 
 **Last updated:** 2026-12-07
 
@@ -29,7 +31,7 @@ schedules, routing forms, workflows, attributes and limits (see [Teams](./teams.
 
 ## How saving works
 
-The Administration pages save each setting as soon as you change it; there is no Save button. The
+The Organization sections save each setting as soon as you change it; there is no Save button. The
 page says **Saved.** when it is done. A value that is refused (a color with too little contrast,
 for example) stays in its field with the reason under it, and its tab is marked; your other
 changes are still saved.
@@ -37,30 +39,51 @@ changes are still saved.
 Changes apply immediately on the server you saved them on, and within about 15 seconds on other
 replicas.
 
-Addresses from older versions still work: `/admin` opens **Users**, `/admin/theme` and
-`/admin/emails` open the matching **Branding** tabs, and `/admin/platform` opens **Users** →
-**Sign-ups**. `/dashboard` opens **Home** (`/home`), `/settings/profile` opens **Settings**
-(`/settings`) and `/settings/calendars` opens **Calendars** (`/calendars`). The old personal pages
-`/settings/webhooks`, `/settings/apps` and `/settings/connect/...` are gone: webhooks and apps are
-now set up under **Integrations**, and those addresses open the **Integrations** tab of each
-person's **Settings** (`/settings?tab=integrations`), which lists them read only. The redirects
-are temporary and keep the query string. API paths did not change.
+Addresses from older versions still work, with their query strings:
+
+| Old address | Opens |
+|---|---|
+| `/admin`, `/admin/users` | **Settings > Users** (`/settings/users`) |
+| `/admin/users/<id>` | that account's page (`/settings/users/<id>`) |
+| `/admin/users?tab=signups`, `?tab=security`, `/admin/platform` | **Settings > Access** |
+| `/admin/teams` | **Teams** (`/teams`) |
+| `/admin/branding`, `/admin/theme`, `/admin/emails` | **Settings > Branding** (and its tab) |
+| `/admin/integrations/...` | **Settings > Integrations** (`/settings/integrations/...`) |
+| `/settings?tab=region`, `?tab=appearance` | **Settings > Preferences** |
+| `/settings?tab=security` | **Settings > Security** |
+| `/settings?tab=integrations`, `/settings/webhooks`, `/settings/apps`, `/settings/connect/...` | **Settings > Integrations** |
+| `/dashboard`, `/settings/profile`, `/settings/calendars` | **Home**, **Settings**, **Calendars** |
+
+The redirects are temporary. API paths did not change.
 
 ## Teams
 
-**Teams** lists every team on the server with **Name** (and its URL), **Members**, **Managers**,
-**Event types** and **Private**. **Search** finds a team by name or URL. **New team** in the top bar
+**Teams** in the sidebar lists every team on the server with **Name** (and its URL), **Members**, **Managers**,
+**Event types** and **Private**. **Search** finds a team by name or URL. **+ Team** in the top bar
 creates one; it starts with nobody in it. Click a team to open its page, where you add people, make
 managers, invite by email, link or CSV file, and change everything about the team, without joining
 it. See [Teams](./teams.md) for the team page.
 
 ## Users
 
-**Users** has three tabs: **Users**, **Sign-ups** and **Security**.
+**Settings > Users** lists the accounts, and the invitations that are still open.
+
+### Invite people
+
+**+ Invite** in the top bar opens a side panel: enter up to 20 email addresses and the role
+(**Member** or **Admin**), then send. Each person gets an email asking them to sign in with
+**Email me a sign-in link** at the sign-in page; that creates their account, even when **Access**
+is set to **Invite only**, and gives it the role. An invitation lasts 14 days; inviting the same
+address again renews it. Addresses that already have an account are refused. Someone who signs up
+with a password instead keeps the role **Member**, even with an invitation; set their role on their
+account's page. **Pending
+invitations** under the accounts lists who hasn't joined yet (expired ones included), with
+**Resend** and **Revoke**. To add someone to a team as well, invite them from the team's
+**Members** tab.
 
 ### The account list
 
-The **Users** tab lists everyone who can sign in, newest first, with their role (**Admin** or
+The list shows everyone who can sign in, newest first, with their role (**Admin** or
 **Member**), their status
 (**Active**, **Unverified** or **Disabled**), when they joined and when they were last active.
 
@@ -72,26 +95,22 @@ The **Users** tab lists everyone who can sign in, newest first, with their role 
 
 ### An account's page
 
-Each account has its own page, with three tabs: **Infos**, **Security** and **Teams**.
+An account's page shows, on one page, its picture, name, email and username, whether it is active,
+and when it joined and was last active. These belong to the person and can't be changed here; they
+change them in their own Settings. Below them:
 
-**Infos** shows the account's picture, name, username and email. These belong to the person and
-can't be changed here; they change them in their own settings. Below them:
-
-- **Role**: **Member** or **Admin**. An admin can open Administration and change any team. The
-  change is saved at once and the account is signed out, so it applies right away.
+- **Role**: **Member** or **Admin**. An admin can open the Organization sections and change any
+  team. The change is saved at once and the account is signed out, so it applies right away.
+- **Teams**: the teams the person is in, with a check where they are a manager. Click a team to
+  open it; who is in it and who manages it are set on its **Members** tab.
+- **Two-factor**: whether it is on, and **Reset two-factor** (see [Access](#access)).
 - **Admin actions**:
 
 | Action | What happens |
 |---|---|
-| **Disable account** | Asks first. The account can't sign in, is signed out everywhere, and can't be booked until it is enabled again. |
+| **Disable account** | Asks first. The account can't sign in, is signed out everywhere, no app can act for it, and it can't be booked until it is enabled again. |
 | **Enable account** | Undoes **Disable account**. |
 | **Delete account** | Cancels the account's upcoming bookings (invitees are notified) and deletes the account with its schedules, event types and bookings permanently. Type the account's email to confirm. |
-
-**Security** shows when the account was last active and when it joined. Disabling the account
-ends every session, and no app can act for it any more.
-
-**Teams** lists the teams the person is in, with a check where they are a manager. Click a team to
-open it; who is in it and who manages it are set on its **Members** tab.
 
 Two rules keep the instance manageable:
 
@@ -99,31 +118,32 @@ Two rules keep the instance manageable:
 - The last active administrator can't be demoted, disabled or deleted. Make someone else an
   administrator first.
 
-### Sign-ups
+## General
+
+- **Default language** is the language of new accounts, of the sign-in pages, and of visitors whose
+  browser asks for one Meetpad doesn't have. Its server default is the `DEFAULT_LOCALE`
+  environment variable, else English. Each person chooses their own under **Settings >
+  Preferences**.
+- **Time zone**, **First day of the week** and **Time format** for accounts created from now on.
+  People can change their own later.
+
+## Access
 
 - **Who can create an account**: **Server default** follows the `SIGNUP_MODE` environment
   variable (the choice shows which one it is); **Open to everyone**, **Invite only** and
-  **Closed** override it. With **Invite only**, people a team invited can join with a sign-in
-  link or with Google or Microsoft. The first account can always be created, and people who sign
-  in through the instance's single sign-on provider (`OIDC_*` variables) always get an account.
-  The section also shows how many accounts were created this month.
+  **Closed** override it. With **Invite only**, people invited under **Users** or by a team can
+  join with a sign-in link or with Google or Microsoft. The first account can always be created,
+  and people who sign in through the instance's single sign-on provider (`OIDC_*` variables)
+  always get an account. The section also shows how many accounts were created this month.
 - **Sign-in options** (only when Google or Microsoft sign-in is set up on the server): **Hide
   "Continue with Google"** and **Hide "Continue with Microsoft"** hide a button on the sign-in
   page. To turn a provider off completely, remove its credentials from the server environment.
-- **New account defaults**: time zone, first day of the week, time format and language for
-  accounts created from now on. People can change their own later. The language is also used for
-  visitors whose browser asks for one Meetpad doesn't have; its server default is the
-  `DEFAULT_LOCALE` environment variable, else English.
+- **Require two-factor** (off by default) sends every member without two-factor sign-in to its setup when they next open the app; the app's pages, and connecting a calendar, wait until it is on. The section counts the active accounts that haven't set it up. Some things are outside it:
+  - Sign-ins through Google, Microsoft or single sign-on don't ask for the code; the provider's own second factor applies there. Members who only sign in that way are still asked to set it up, but the code protects their password and email-link sign-ins only. On an instance that signs in only through single sign-on, the switch has no effect.
+  - Apps installed under **Integrations** act for people through the API without a second factor;
+    the app's secret is the credential. Revoke an app if it must not.
 
-### Security
-
-**Require two-factor** (off by default) sends every member without two-factor sign-in to its setup when they next open the app; the app's pages, and connecting a calendar, wait until it is on. The tab counts the active accounts that haven't set it up. Some things are outside it:
-
-- Sign-ins through Google, Microsoft or single sign-on don't ask for the code; the provider's own second factor applies there. Members who only sign in that way are still asked to set it up, but the code protects their password and email-link sign-ins only. On an instance that signs in only through single sign-on, the switch has no effect.
-- Apps installed under **Integrations** act for people through the API without a second factor;
-  the app's secret is the credential. Revoke an app if it must not.
-
-On an account's page, the **Security** tab shows whether two-factor is on. **Reset two-factor** turns it off for someone who lost their authenticator app and backup codes, and signs them out everywhere; they set it up again at their next sign-in. You can't reset your own. If you are the only administrator and have lost your app and your codes, whoever runs the server resets it with `node cli.js reset-two-factor <email>` (see [Locked out of two-factor](../03-architecture/self-hosting.md#locked-out-of-two-factor)). Keep your backup codes somewhere safe, or make a second administrator.
+On an account's page, **Two-factor** shows whether it is on. **Reset two-factor** turns it off for someone who lost their authenticator app and backup codes, and signs them out everywhere; they set it up again at their next sign-in. You can't reset your own. If you are the only administrator and have lost your app and your codes, whoever runs the server resets it with `node cli.js reset-two-factor <email>` (see [Locked out of two-factor](../03-architecture/self-hosting.md#locked-out-of-two-factor)). Keep your backup codes somewhere safe, or make a second administrator.
 
 ## Branding
 
@@ -181,7 +201,7 @@ On an account's page, the **Security** tab shows whether two-factor is on. **Res
   setting.
 - A team's brand color and an embed's `brand` parameter still win on their booking pages.
 - The theme reaches every page: the dashboard, booking pages, embeds (also those with
-  `theme=light` or `theme=dark`), sign-in and Administration. Emails keep their own light look;
+  `theme=light` or `theme=dark`), sign-in and Settings. Emails keep their own light look;
   their button color is set under **Emails**.
 
 ### Emails
@@ -202,8 +222,8 @@ On an account's page, the **Security** tab shows whether two-factor is on. **Res
 
 ## Integrations
 
-**Integrations** has two tabs: **Webhooks** and **Apps**. Only administrators set them up; each
-member sees under **Settings**, tab **Integrations**, which apps may act for them and which webhooks
+**Settings > Integrations** has two tabs for administrators: **Webhooks** and **Apps**. Only
+administrators set them up; each member sees under **Settings > Integrations** which apps may act for them and which webhooks
 receive their bookings.
 
 ### Webhooks
@@ -231,7 +251,7 @@ To add one, click **Create webhook** at the foot of the list. The webhook's page
    **Routing forms**, **Out of office**) and one event, or **All**. A new webhook starts with
    booking created, cancelled and rescheduled.
 4. **Active** is on: turn it off to pause deliveries.
-5. Click **Save** in the top bar (it stays disabled until the URL, a scope and a filter are set).
+5. Click **Save** at the foot of the page (it stays disabled until the URL, a scope and a filter are set).
    The **Signing secret** shows once: copy it, your receiver needs it to check requests.
 
 Click a webhook in the list to open its page again. There you change it and click **Save**, roll
@@ -254,7 +274,7 @@ webmail that shows bookings and booking links. You install it once; nobody else 
 
 An app acts for one person at a time, named in each request, with that person's rights and never
 with administrator rights, even when it acts for an administrator. It can act for every active
-account. Each person's **Settings**, tab **Integrations**, lists it with when it last acted for them.
+account. Each person's **Settings > Integrations** lists it with when it last acted for them.
 
 The list shows each app's **Name**, **Scopes** and **Last used**. Click one to open its page:
 

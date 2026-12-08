@@ -125,5 +125,16 @@
     "roleOwner": "Inhaber",
     "cta": "Einladung ansehen",
     "note": "Die Einladung läuft nach 14 Tagen ab."
+  },
+  "instanceInvitation": {
+    "subject": "{inviter} hat Sie zu {appName} eingeladen",
+    "preview": "Ihre Einladung zu {appName}",
+    "heading": "Willkommen bei {appName}",
+    "introSignIn": "{inviter} hat Sie als {role} zu {appName} eingeladen. Melden Sie sich mit {signInWith} und dieser E-Mail-Adresse an, um Ihr Konto zu erstellen.",
+    "introLink": "{inviter} hat Sie als {role} zu {appName} eingeladen. Um Ihr Konto zu erstellen, öffnen Sie die Anmeldeseite, geben Sie diese E-Mail-Adresse ein und verwenden Sie „Anmeldelink per E-Mail senden“.",
+    "roleMember": "Mitglied",
+    "roleAdmin": "Administrator",
+    "cta": "Konto erstellen",
+    "note": "Die Einladung läuft nach 14 Tagen ab. Falls Sie diese Einladung nicht erwartet haben, können Sie diese E-Mail ignorieren."
   }
 }

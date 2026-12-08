@@ -23,6 +23,9 @@ const buttonVariants = cva(
         // Below 600 px a bar button whose text is visually hidden (BarLabel) becomes a 28 px square.
         bar: "h-7 gap-1.5 rounded-md px-2.5 [&_svg:not([class*='size-'])]:size-3.5 max-medium:has-[>[data-bar-label]]:w-7 max-medium:has-[>[data-bar-label]]:px-0",
         "icon-bar": "size-7 rounded-md",
+        // The layout standard's primary pair: "+ <object>" in the top bar and Save in the panel footer.
+        // 23 px, 13 px medium text, 5 px radius; on a touch screen an invisible 44 px tap area around it.
+        primary: "relative h-[23px] gap-1 rounded-[5px] px-2 text-[13px] font-medium [&_svg:not([class*='size-'])]:size-[11px] pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-[11px] pointer-coarse:after:content-['']",
         default:
           "h-8 gap-1.5 rounded-lg px-3.5 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5",
         xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
