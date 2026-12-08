@@ -8,6 +8,7 @@ import { enqueueWith } from "@/lib/jobs/enqueue";
 import { createCipher } from "@/lib/crypto/encryption";
 import { parseEnv } from "@/lib/env";
 import { type EmailRequest, QUEUES, sealEmail } from "@/lib/jobs/queues";
+import { refundDecidedJobId } from "@/features/payments/server/refund-notice";
 import { testDatabase } from "./helpers";
 
 const { db, url, close } = testDatabase();
@@ -135,6 +136,21 @@ describe("email queue (NTF-001)", () => {
       );
     });
     await waitFor(() => sent.find((m) => m.to === "tx@example.com"));
+  });
+
+  it("sends one email for one job id, whether it was queued in a transaction or after (PAY-004 refund notices)", async () => {
+    const { fromDrizzle } = await import("pg-boss");
+    const id = refundDecidedJobId("pay_once", 5000);
+    const notice = () => email({ to: "once@example.com", template: "magic-link", props: { url: "https://x.test/m?token=4" } });
+    // A deletion queues the booker's notice in its transaction; the booking job queues its email after.
+    await db.transaction(async (tx) => {
+      await enqueueWith(boss, "emailSend", notice(), { id, db: fromDrizzle(tx, sql) });
+    });
+    await enqueueWith(boss, "emailSend", notice(), { id });
+    await waitFor(() => sent.find((m) => m.to === "once@example.com"));
+    await enqueueWith(boss, "emailSend", notice(), { id });
+    await new Promise((r) => setTimeout(r, 3000));
+    expect(sent.filter((m) => m.to === "once@example.com")).toHaveLength(1);
   });
 });
 

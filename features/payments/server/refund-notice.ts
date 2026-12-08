@@ -65,6 +65,12 @@ export async function buildRefundNotice(db: DbOrTx, bookingId: string, refund: R
 }
 
 /**
+ * The id of the booker's email about a decided refund. The booking's job and a deletion that
+ * lands while it emails both use it, so the queue keeps one of the two.
+ */
+export const refundDecidedJobId = (paymentId: string, refunded: number) => stableJobId(`payment-refund-decided:${paymentId}:${refunded}`);
+
+/**
  * A refund decided while the booking is being deleted (with its host's account, its event type or
  * its team) instead of by the booking's own job, which would have told the booker but now finds
  * the booking gone. Queued in the deciding transaction, while the booking still exists.
@@ -81,7 +87,7 @@ export async function queueDecidedRefundNotice(
     logger.warn("payment.refund_notice_missing", { paymentId });
     return;
   }
-  await deps.enqueue(tx, "emailSend", sealEmail(deps.cipher, email), { id: stableJobId(`payment-refund-decided:${paymentId}:${refund.refunded}`) });
+  await deps.enqueue(tx, "emailSend", sealEmail(deps.cipher, email), { id: refundDecidedJobId(paymentId, refund.refunded) });
   logger.info("payment.refund_notice_queued", { paymentId });
 }
 
