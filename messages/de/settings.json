@@ -248,6 +248,7 @@
     "keysDescription": "Überall in der App, solange nichts eingegeben wird.",
     "keys": {
       "new": "Neues Element auf der aktuellen Seite",
+      "search": "Liste auf der Seite durchsuchen",
       "close": "Seitenleiste schließen",
       "save": "Seitenleiste speichern"
     },

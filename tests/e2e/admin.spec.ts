@@ -331,6 +331,9 @@ test("a row opens the account's page, where an admin disables and promotes it (A
 
   // Your own row opens nothing, and your own page offers no role control or actions.
   await admin.goto("/settings/users?role=admin&status=active");
+  // "/" puts the cursor in the list's search (layout standard, Keyboard).
+  await admin.locator("body").press("/");
+  await expect(admin.getByRole("search").getByRole("textbox")).toBeFocused();
   const own = admin.getByTestId(`user-row-${adminEmail}`);
   await expect(own).toContainText("(you)");
   await expect(own.getByRole("link")).toHaveCount(0);
