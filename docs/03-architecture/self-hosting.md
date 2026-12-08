@@ -26,10 +26,10 @@ referenced here: [security.md](./security.md).
   `cli.js` (`migrate`, `rotate-keys`, `create-admin`, `reset-two-factor`).
 - Default command: `node server.js`; migrations run on boot from `instrumentation.ts` (`MIGRATE_ON_START=true`), and `node cli.js migrate` is available for operators who disable that. `PORT` (default 3000) and
   `HOSTNAME=0.0.0.0` are honored by the standalone server.
-- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.13.0`), `:<major>.<minor>`
-  (`0.13`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
-  tag `0.13`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
-  version (`0.13.0`) if you want to choose every upgrade yourself; you need one for a rollback.
+- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.15.0`), `:<major>.<minor>`
+  (`0.15`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
+  tag `0.15`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
+  version (`0.15.0`) if you want to choose every upgrade yourself; you need one for a rollback.
 - Releases up to 0.11 were published as LibreCal under `ghcr.io/soluma-io/librecal`. That image
   stays available but gets no new versions (see [Upgrading from LibreCal](#upgrading-from-librecal)).
 
@@ -42,7 +42,7 @@ git clone https://github.com/soluma-io/meetpad.git && cd meetpad
 cp .env.example .env
 # edit .env: APP_URL=https://cal.example.com, AUTH_SECRET and ENCRYPTION_KEY (openssl rand -base64 32),
 #   POSTGRES_PASSWORD (openssl rand -hex 24 — it goes into a URL), and your SMTP settings
-MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.13 docker compose up -d --no-build
+MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.15 docker compose up -d --no-build
 ```
 
 Without `MEETPAD_IMAGE` (the older name `OPENCALENDAR_IMAGE` still works) the stack builds the
@@ -72,7 +72,7 @@ services:
       retries: 10
 
   app:
-    image: ghcr.io/soluma-io/meetpad:0.13
+    image: ghcr.io/soluma-io/meetpad:0.15
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -88,7 +88,7 @@ services:
       retries: 5
 
   worker:
-    image: ghcr.io/soluma-io/meetpad:0.13
+    image: ghcr.io/soluma-io/meetpad:0.15
     restart: unless-stopped
     command: ["node", "worker.js"]
     depends_on:
@@ -168,12 +168,15 @@ with a readable error listing missing/invalid values.
 | `SMS_HTTP_FROM` | no | | Sender id or number passed to the gateway as `from` |
 | `SMS_INBOUND_SECRET` | with `http` | 32+ random characters | Bearer secret the gateway sends when it POSTs replies (STOP) to `/api/sms/inbound/http` |
 | `SMS_PER_NUMBER_DAILY` / `SMS_DAILY_LIMIT` | no | `5` / `500` | Most SMS per number per day, and in total per day |
+| `STRIPE_SECRET_KEY` | no | `sk_test_…` / `sk_live_…` | Stripe secret (or restricted `rk_…`) key for paid event types (PAY-001). Set together with `STRIPE_WEBHOOK_SECRET`; both win over keys saved under Settings > Payments ([below](#taking-payments)) |
+| `STRIPE_WEBHOOK_SECRET` | no | `whsec_…` | Signing secret of the Stripe webhook endpoint `{APP_URL}/api/payments/stripe/webhook` |
+| `PAYMENT_HOLD_MINUTES` | no | `15` | How long an unpaid booking holds its slot before it is released (5–1380) |
+| `STRIPE_API_BASE` | no | | Tests and local mocks only (stripe-mock, the E2E fake): Stripe's API origin. Never set it in production |
 | `DATABASE_POOL_MAX` | no | `20` | Postgres connections per app process; keep replicas × this + worker below `max_connections` |
 | `SOURCE_URL` | no | `https://github.com/soluma-io/meetpad` | Target of the "Source code" link in every page footer (AGPL-3.0 §13). **Point it at your fork if you modify Meetpad** ([below](#modified-builds-agpl)). |
 | `PORT` / `HOSTNAME` | no | `3000` / `0.0.0.0` | Standalone server bind |
 
-Not yet available (later milestones): Stripe payments (`STRIPE_*`, M5), third-party CAPTCHA
-providers such as Turnstile/hCaptcha.
+Not yet available (later milestones): third-party CAPTCHA providers such as Turnstile/hCaptcha.
 
 Browser code that needs a config value (e.g. `APP_URL` for the embed snippet) receives it as a
 prop from a Server Component or from `GET /api/config`, never from `process.env.NEXT_PUBLIC_*`.
@@ -257,6 +260,67 @@ How it behaves:
 - It doesn't appear among the **Connect** choices. Someone who also connected the same server
   with a password sees its calendars twice until they remove one of the two connections.
 - Without `OIDC_CALDAV_URL` nothing changes: sign-ins store their tokens as before.
+
+## Taking payments
+
+Event types can ask for a price that bookers pay by card (or any method your Stripe account offers)
+on Stripe Checkout before the booking is confirmed (PAY-001…005,
+[ADR-0016](../adr/0016-payments-adapter.md)). One Stripe account takes the payments for the whole
+server; connecting a Stripe account per person or team (Stripe Connect) is not available.
+
+1. **Create the webhook endpoint in Stripe.** In the Stripe Dashboard, open **Developers →
+   Webhooks** (Workbench → Webhooks) and add an endpoint:
+   - URL: `{APP_URL}/api/payments/stripe/webhook`, e.g. `https://cal.example.com/api/payments/stripe/webhook`.
+     Stripe must reach it from the internet over HTTPS.
+   - Events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+     `checkout.session.async_payment_failed`, `checkout.session.expired` and `charge.refunded`.
+   - Any API version works; Meetpad reads only fields that are stable across versions.
+   Copy the endpoint's **signing secret** (`whsec_…`).
+2. **Give Meetpad the keys**, either way:
+   - `STRIPE_SECRET_KEY` (the secret key `sk_…`, or a restricted key `rk_…` with write access to
+     Checkout Sessions and Refunds) and `STRIPE_WEBHOOK_SECRET` in the environment, then restart. Set
+     both or neither. They win over keys saved in the app; Settings > Payments then shows that
+     the keys come from the server's environment.
+   - Or, without a restart, an administrator enters both under **Settings > Payments**. They are
+     stored encrypted with `ENCRYPTION_KEY`, like calendar credentials.
+3. **Set a price** on an event type: its editor's **Payment** section
+   ([user guide](../06-user-guide/event-types.md#payment)).
+
+**Test mode first.** Use the keys from Stripe's test mode (`sk_test_…`) and a test-mode webhook
+endpoint (its own `whsec_…`) to try the whole flow with Stripe's test cards (`4242 4242 4242 4242`,
+any future date, any CVC); Settings > Payments says when a test key is in use. When
+you switch to live keys (`sk_live_…`), create the webhook endpoint again in live mode: test and live
+endpoints have different signing secrets. Bookings paid in test mode stay test payments; refund
+them in test mode.
+
+For local development, the Stripe CLI forwards events to a machine without a public URL:
+`stripe listen --forward-to localhost:3000/api/payments/stripe/webhook` prints a `whsec_…` to use as
+`STRIPE_WEBHOOK_SECRET`.
+
+How it behaves:
+
+- A booking of a paid event type is created **awaiting payment** and holds its slot for
+  `PAYMENT_HOLD_MINUTES` (default 15). The signed webhook confirms it; until then no emails,
+  calendar events or webhooks go out. If the booker doesn't pay in time, the slot is released;
+  before that, the worker asks Stripe once more, so a payment whose webhook is late still counts.
+  A payment that arrives after the release is refunded in full.
+- The webhook endpoint answers `400` to anything not signed with the secret, and `404` while
+  payments are not configured. Retries from Stripe are harmless.
+- Refunds follow the event type's refund policy when the booker cancels; cancellations by the
+  host, declined requests and released holds are refunded in full. Refunds are sent by the worker
+  (`payment.refund` queue), retried with backoff (12 attempts over about half a day) and never sent
+  twice: each carries an idempotency key.
+- Checkout offers cards and wallets (Apple Pay, Google Pay, Link, as enabled in your Stripe
+  account), not methods that settle days later (SEPA and other bank debits, bank transfers,
+  vouchers such as Boleto or OXXO, Sofort): the slot is held only briefly. If a checkout still
+  finishes unpaid with a delayed method, its hold stays until Stripe reports the outcome.
+- Rescheduling a paid booking keeps the payment; a booking awaiting payment can't be rescheduled.
+  Bookings a host makes for someone (the REST API, booking any
+  time) are not charged.
+- The worker must run (or `WORKER_MODE=inline`): holds are released and refunds sent by the
+  `payment.expire` and `payment.refund` jobs.
+- If the keys are removed while payments are pending, those jobs fail and retry with backoff
+  instead of dropping the payment; configure payments again before they give up.
 
 ## Coolify
 

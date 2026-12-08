@@ -1,6 +1,6 @@
 "use client";
 
-import { AppWindow, Building2, CircleHelp, KeyRound, Palette, ShieldCheck, SlidersHorizontal, User, Users, type LucideIcon } from "lucide-react";
+import { AppWindow, Building2, CircleHelp, CreditCard, KeyRound, Palette, ShieldCheck, SlidersHorizontal, User, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -20,6 +20,7 @@ const ICONS: Record<SettingsSectionId, LucideIcon> = {
   users: Users,
   access: KeyRound,
   branding: Palette,
+  payments: CreditCard,
 };
 
 const IsAdmin = createContext(false);

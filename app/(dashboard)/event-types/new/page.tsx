@@ -17,6 +17,7 @@ import { calendarName } from "@/features/calendars/components/display";
 import { requestFeedName } from "@/features/calendars/server/feed-name";
 import { listConnections } from "@/features/calendars/server/connections";
 import { ensureDefaultSchedule, listSchedules } from "@/features/schedules/server/service";
+import { paymentsAvailable } from "@/features/payments/server/config";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 
@@ -40,7 +41,7 @@ export default async function NewEventTypePage() {
   const t = await getTranslations("eventTypes");
   const db = getDb();
   await ensureDefaultSchedule(db, user.id, user.timeZone ?? "UTC");
-  const [schedules, calendars] = await Promise.all([listSchedules(db, user.id), calendarProps(user.id)]);
+  const [schedules, calendars, payments] = await Promise.all([listSchedules(db, user.id), calendarProps(user.id), paymentsAvailable(db, getEnv())]);
   const sections = editorSections({ team: false, isNew: true }, (key) => t(`sections.${key}`));
   return (
     <EditorProvider>
@@ -63,6 +64,7 @@ export default async function NewEventTypePage() {
             {...calendars}
             calendarSettings={{ conflictCalendarIds: [], destinationCalendarId: null }}
             action={createEventTypeAction}
+            paymentsAvailable={payments}
             section={null}
           />
         </SectionLayout>

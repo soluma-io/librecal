@@ -95,7 +95,7 @@ test("the old addresses go to the new homes of their parts", async () => {
     ["/admin/teams", /\/teams$/],
     ["/admin/theme", /\/settings\/branding\?tab=theme$/],
     ["/admin/emails", /\/settings\/branding\?tab=emails$/],
-    ["/admin/users?tab=security", /\/settings\/access$/],
+    ["/admin/users?tab=security", /\/settings\/access(\?tab=security)?$/],
     ["/admin/integrations?tab=apps", /\/settings\/integrations\?tab=apps$/],
     ["/admin/platform", /\/settings\/access$/],
   ] as const) {

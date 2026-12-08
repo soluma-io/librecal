@@ -1,0 +1,50 @@
+{
+  "title": "Zahlungen",
+  "stripe": {
+    "title": "Stripe",
+    "description": "Buchende bezahlen über Stripe Checkout. Verwenden Sie Testschlüssel (sk_test_…), um es auszuprobieren, und wechseln Sie zu Live-Schlüsseln, wenn Sie echte Zahlungen annehmen möchten.",
+    "connected": "Verbunden",
+    "notConnected": "Nicht verbunden",
+    "testMode": "Testmodus",
+    "live": "Live",
+    "source": "Schlüssel",
+    "fromEnv": "In der Serverumgebung festgelegt (STRIPE_SECRET_KEY)",
+    "fromEnvHint": "Ändern oder entfernen Sie sie in der Umgebung des Servers und starten Sie Meetpad dann neu.",
+    "savedHere": "Hier gespeichert. Nur die letzten Zeichen werden angezeigt.",
+    "connect": "Stripe verbinden",
+    "changeKeys": "Schlüssel ändern",
+    "disconnect": "Trennen"
+  },
+  "disconnect": {
+    "title": "Stripe trennen?",
+    "body": "Die gespeicherten Schlüssel werden entfernt. Kostenpflichtige Terminarten können erst wieder gebucht werden, wenn Stripe erneut verbunden ist; bereits geleistete Zahlungen bleiben in Stripe.",
+    "cancel": "Abbrechen",
+    "confirm": "Trennen"
+  },
+  "webhook": {
+    "title": "Webhook",
+    "description": "Fügen Sie im Stripe-Dashboard einen Endpunkt mit dieser URL hinzu und wählen Sie die Ereignisse unten aus. Stripe zeigt danach das Signaturgeheimnis des Endpunkts an (whsec_…).",
+    "endpoint": "Endpunkt-URL",
+    "copy": "Kopieren",
+    "copied": "Endpunkt-URL kopiert",
+    "events": "Auszuwählende Ereignisse"
+  },
+  "keys": {
+    "title": "Stripe verbinden",
+    "changeTitle": "Stripe-Schlüssel ändern",
+    "intro": "Den geheimen Schlüssel finden Sie im Stripe-Dashboard unter Entwickler > API-Schlüssel, das Signaturgeheimnis beim hinzugefügten Webhook-Endpunkt.",
+    "secretKey": "Geheimer Schlüssel",
+    "secretKeyHint": "Beginnt mit sk_ (oder rk_ für einen eingeschränkten Schlüssel).",
+    "webhookSecret": "Webhook-Signaturgeheimnis",
+    "webhookSecretHint": "Beginnt mit whsec_.",
+    "save": "Speichern"
+  },
+  "server": {
+    "secretKeyShape": "Geben Sie einen geheimen Stripe-Schlüssel (sk_…) oder einen eingeschränkten Schlüssel (rk_…) ein",
+    "webhookSecretShape": "Geben Sie das Webhook-Signaturgeheimnis ein (whsec_…)",
+    "forbidden": "Nur Administratoren der Instanz können diese Einstellungen ändern.",
+    "fromEnv": "Die Stripe-Schlüssel sind in der Serverumgebung festgelegt. Ändern Sie sie dort.",
+    "connected": "Stripe ist verbunden.",
+    "disconnected": "Stripe ist getrennt."
+  }
+}

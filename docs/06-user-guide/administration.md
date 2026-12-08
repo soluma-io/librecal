@@ -12,6 +12,9 @@ administrators see:
   - **Access**: who can sign up, which sign-in buttons show, and whether two-factor sign-in is required.
   - **Branding**: the app's name, logo, colors, emails and the landing page.
 
+The server's Stripe account, which takes payments for paid event types, is set up under
+**Settings > Payments**, a tab only administrators see (see [Payments](#payments)).
+
 **Last updated:** 2026-12-07
 
 ## Who is an administrator
@@ -284,3 +287,36 @@ The list shows each app's **Name**, **Scopes** and **Last used**. Click one to o
 - **Revoke** stops the app for good.
 
 Disabling an account stops every app from acting for it.
+
+## Payments
+
+Event types can ask bookers to pay before their booking is confirmed (see
+[Payment](./event-types.md#payment)). The money goes to one Stripe account for the whole server.
+Administrators set it up under **Settings > Payments** (`/settings/payments`); other people don't
+see this tab.
+
+1. In the Stripe Dashboard, add a webhook endpoint. **Settings > Payments** shows its **Endpoint
+   URL** (`{your Meetpad address}/api/payments/stripe/webhook`, with **Copy**) and the **Events to
+   select**: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed`, `checkout.session.expired` and `charge.refunded`.
+   Stripe then shows the endpoint's signing secret (`whsec_…`).
+   [Self-hosting](../03-architecture/self-hosting.md#taking-payments) has the details.
+2. Click **Connect Stripe**, enter the **Secret key** (`sk_…`, from Developers > API keys in the
+   Stripe Dashboard, or a restricted key `rk_…`) and the **Webhook signing secret** (`whsec_…`),
+   and click **Save**.
+
+The page then shows Stripe as **Connected**, in **Test mode** or **Live**, with only the last
+characters of each key: Meetpad stores them encrypted and never shows them again. **Change keys**
+replaces them; **Disconnect** removes them. Bookings already paid keep their payments, but paid
+event types can't be booked until Stripe is connected again.
+
+Start with **test mode** keys: bookers then pay with Stripe's test cards (such as
+`4242 4242 4242 4242`) and no real money moves. When you switch to live keys, create the webhook
+endpoint again in live mode, since it has its own signing secret.
+
+If the server's operator set the keys in the environment (`STRIPE_SECRET_KEY` and
+`STRIPE_WEBHOOK_SECRET`), the page says they are set in the server environment; they are changed
+there, followed by a restart.
+
+How long an unpaid booking holds its time (15 minutes by default) is set by the operator with
+`PAYMENT_HOLD_MINUTES`.

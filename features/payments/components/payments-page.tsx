@@ -1,0 +1,197 @@
+"use client";
+
+import { CreditCard, KeyRound, Unplug } from "lucide-react";
+import { useTranslations } from "next-intl";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect, useState, useTransition } from "react";
+import { CONFIG_FIELD_CLASS, ConfigActions, ConfigField, DANGER_BUTTON_CLASS, ReadOnlySetting } from "@/components/config-fields";
+import { ConfigSection } from "@/components/config-page";
+import { SettingsFrame } from "@/features/settings/components/settings-frame";
+import { ShellSheet } from "@/components/shell/shell-sheet";
+import { SheetAction } from "@/components/shell/sheet-shortcut";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import { CopyButton } from "@/features/dashboard/components/copy-button";
+import { type ActionState, idle } from "@/lib/actions";
+import { cn } from "@/lib/cn";
+import { useServerText } from "@/lib/i18n/server-text-client";
+import { submitWithoutReset } from "@/lib/submit-without-reset";
+import { STRIPE_WEBHOOK_EVENTS } from "../schemas";
+import { disconnectPaymentsAction, savePaymentKeysAction } from "../server/actions";
+import type { PaymentSettingsView } from "../server/config";
+
+export const PAYMENTS_HREF = "/settings/payments";
+export const PAYMENT_KEYS_HREF = `${PAYMENTS_HREF}?sheet=keys`;
+
+const ACTION_BUTTON = "h-8 font-normal max-medium:h-11 max-medium:w-full";
+const FORM_ID = "payment-keys-form";
+
+/**
+ * Settings > Payments (PAY-001): the instance's Stripe account. Its state (connected or not, test
+ * or live, keys from the environment or saved here), the webhook endpoint to add in Stripe with the
+ * events it needs, and the keys' sheet. The keys themselves never reach this page, only their ends.
+ */
+export function PaymentsPage({ view, webhookUrl }: { view: PaymentSettingsView; webhookUrl: string }) {
+  const t = useTranslations("payments");
+  const connected = view.source !== null;
+  return (
+    <SettingsFrame>
+      <ConfigSection id="stripe-heading" title={t("stripe.title")} description={t("stripe.description")}>
+        <div className="flex flex-wrap items-center gap-2" data-testid="stripe-status">
+          <Badge variant={connected ? "success" : "muted"}>{connected ? t("stripe.connected") : t("stripe.notConnected")}</Badge>
+          {view.mode && <Badge variant={view.mode === "live" ? "highlight" : "warning"}>{view.mode === "live" ? t("stripe.live") : t("stripe.testMode")}</Badge>}
+        </div>
+        {view.source === "env" && (
+          <ReadOnlySetting id="stripe-source" label={t("stripe.source")} value={t("stripe.fromEnv")} hint={t("stripe.fromEnvHint")} />
+        )}
+        {view.source === "settings" && (
+          <>
+            <ReadOnlySetting id="stripe-secret-hint" label={t("keys.secretKey")} value={view.secretKeyHint ?? ""} hint={t("stripe.savedHere")} />
+            <ReadOnlySetting id="stripe-webhook-hint" label={t("keys.webhookSecret")} value={view.webhookSecretHint ?? ""} />
+          </>
+        )}
+        {view.source !== "env" && <StripeActions connected={connected} />}
+      </ConfigSection>
+
+      <ConfigSection id="webhook-heading" title={t("webhook.title")} description={t("webhook.description")}>
+        <ConfigField name="stripe-webhook-url" label={t("webhook.endpoint")}>
+          <div className="flex min-w-0 gap-2">
+            <Input
+              id="stripe-webhook-url"
+              value={webhookUrl}
+              readOnly
+              className={cn(CONFIG_FIELD_CLASS, "bg-muted/60 font-mono text-xs text-muted-foreground focus-visible:ring-0")}
+            />
+            <CopyButton value={webhookUrl} variant="outline" className="h-8 shrink-0 max-medium:h-10" copiedMessage={t("webhook.copied")}>
+              {t("webhook.copy")}
+            </CopyButton>
+          </div>
+        </ConfigField>
+        <div className="flex flex-col gap-1.5">
+          <span id="stripe-events-label" className="text-xs text-muted-foreground">{t("webhook.events")}</span>
+          <ul aria-labelledby="stripe-events-label" className="flex flex-col gap-1 rounded-md border border-border p-3">
+            {STRIPE_WEBHOOK_EVENTS.map((event) => (
+              <li key={event} className="font-mono text-xs">{event}</li>
+            ))}
+          </ul>
+        </div>
+      </ConfigSection>
+    </SettingsFrame>
+  );
+}
+
+/** "Connect Stripe" (or "Change keys") opens the keys' sheet; "Disconnect" asks first. */
+function StripeActions({ connected }: { connected: boolean }) {
+  const t = useTranslations("payments");
+  const st = useServerText();
+  const router = useRouter();
+  const [error, setError] = useState<string>();
+  const [pending, startTransition] = useTransition();
+  const disconnect = () =>
+    startTransition(async () => {
+      const state = await disconnectPaymentsAction();
+      setError(state.status === "error" ? st(state.message) : undefined);
+      if (state.status === "success") router.refresh();
+    });
+  return (
+    <ConfigActions error={error}>
+      <Button asChild variant="outline" className={ACTION_BUTTON}>
+        <Link href={PAYMENT_KEYS_HREF} scroll={false}>
+          <KeyRound aria-hidden />
+          {connected ? t("stripe.changeKeys") : t("stripe.connect")}
+        </Link>
+      </Button>
+      {connected && (
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button type="button" variant="outline" className={cn(DANGER_BUTTON_CLASS, ACTION_BUTTON)} disabled={pending}>
+              {pending ? <Spinner /> : <Unplug aria-hidden />}
+              {t("stripe.disconnect")}
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t("disconnect.title")}</AlertDialogTitle>
+              <AlertDialogDescription>{t("disconnect.body")}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel className="h-8 rounded-md">{t("disconnect.cancel")}</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" className="h-8 rounded-md" onClick={disconnect}>
+                {t("disconnect.confirm")}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
+    </ConfigActions>
+  );
+}
+
+/**
+ * The keys' sheet: the secret key and the webhook signing secret, both hidden as typed. "Save" in
+ * the footer (Mod+Enter); saving closes the sheet. The fields start empty: a saved key is never sent back.
+ */
+export function PaymentKeysSheet({ connected }: { connected: boolean }) {
+  const t = useTranslations("payments.keys");
+  const st = useServerText();
+  const router = useRouter();
+  const [state, action] = useActionState<ActionState, FormData>(savePaymentKeysAction, idle);
+  const [values, setValues] = useState({ secretKey: "", webhookSecret: "" });
+  const errors = state.fieldErrors ?? {};
+  useEffect(() => {
+    if (state.status === "success") router.replace(PAYMENTS_HREF, { scroll: false });
+  }, [state, router]);
+  const field = (name: "secretKey" | "webhookSecret", id: string, placeholder: string, hint: string) => (
+    <ConfigField name={id} label={t(name)} hint={hint} error={errors[name] ? st(errors[name]) : undefined}>
+      <Input
+        id={id}
+        type="password"
+        autoComplete="off"
+        spellCheck={false}
+        required
+        maxLength={255}
+        placeholder={placeholder}
+        className={CONFIG_FIELD_CLASS}
+        value={values[name]}
+        aria-invalid={errors[name] ? true : undefined}
+        aria-describedby={errors[name] ? `${id}-error` : `${id}-hint`}
+        onChange={(e) => setValues((v) => ({ ...v, [name]: e.target.value }))}
+      />
+    </ConfigField>
+  );
+  return (
+    <ShellSheet
+      icon={CreditCard}
+      title={connected ? t("changeTitle") : t("title")}
+      closeHref={PAYMENTS_HREF}
+      footer={{ action: <SheetAction form={FORM_ID}>{t("save")}</SheetAction> }}
+    >
+      <form id={FORM_ID} action={action} onSubmit={submitWithoutReset(action)} className="flex flex-col gap-4">
+        <input type="hidden" name="payload" value={JSON.stringify(values)} />
+        <p className="text-sm text-muted-foreground">{t("intro")}</p>
+        {field("secretKey", "stripe-secret-key", "sk_test_…", t("secretKeyHint"))}
+        {field("webhookSecret", "stripe-webhook-secret", "whsec_…", t("webhookSecretHint"))}
+        {state.status === "error" && state.message && (
+          <Alert variant="destructive">
+            <AlertDescription>{st(state.message)}</AlertDescription>
+          </Alert>
+        )}
+      </form>
+    </ShellSheet>
+  );
+}

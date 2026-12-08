@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { credential, user, webhook } from "@/db/schema";
+import { credential, paymentSettings, user, webhook } from "@/db/schema";
 import { createCipher } from "@/lib/crypto/encryption";
 import { rotateKeys } from "@/lib/crypto/rotate";
 import { resetDatabase, testDatabase } from "./helpers";
@@ -33,6 +33,21 @@ describe("rotate-keys (NFR-007)", () => {
     const [w] = await db.select().from(webhook).where(eq(webhook.id, "w1"));
     expect(onlyNew.decrypt(c.encryptedPayload, "c1")).toBe('{"password":"s3cret"}');
     expect(onlyNew.decrypt(w.encryptedSecret, "w1")).toBe("whsec");
+  });
+
+  it("re-encrypts the instance's saved Stripe keys", async () => {
+    await db.execute(sql`TRUNCATE "payment_settings"`);
+    const old = createCipher({ current: OLD });
+    await db.insert(paymentSettings).values({
+      secretKeySealed: old.encrypt("sk_test_abc", "payment_settings:secret_key"),
+      webhookSecretSealed: old.encrypt("whsec_abc", "payment_settings:webhook_secret"),
+    });
+    const report = await rotateKeys(db, createCipher({ current: NEW, previous: OLD }));
+    expect(report).toMatchObject({ payment_settings_secret_key: { reencrypted: 1, failed: [] }, payment_settings_webhook_secret: { reencrypted: 1, failed: [] } });
+    const onlyNew = createCipher({ current: NEW });
+    const [row] = await db.select().from(paymentSettings);
+    expect(onlyNew.decrypt(row.secretKeySealed!, "payment_settings:secret_key")).toBe("sk_test_abc");
+    expect(onlyNew.decrypt(row.webhookSecretSealed!, "payment_settings:webhook_secret")).toBe("whsec_abc");
   });
 
   it("reports values readable with neither key and still rotates the rest", async () => {

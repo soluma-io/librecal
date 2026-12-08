@@ -121,6 +121,53 @@ describe("personal event types (API-009)", () => {
   });
 });
 
+describe("prices and refund policies (PAY-002, PAY-004)", () => {
+  const notice = { kind: "notice", hours: 48, latePercent: 50 };
+
+  it("reads and writes `price` as one object and the refund policy, never the editor's two price fields", async () => {
+    const created = data(await createApiEventType(db, "ada", body({ price: { amount: 5000, currency: "EUR" }, refundPolicy: notice }), ctx));
+    expect(created.price).toEqual({ amount: 5000, currency: "EUR" });
+    expect(created.refundPolicy).toEqual(notice);
+    expect(created).not.toHaveProperty("priceAmount");
+    expect(created).not.toHaveProperty("priceCurrency");
+    expect((await getApiEventType(db, "ada", created.id, ctx))!.price).toEqual({ amount: 5000, currency: "EUR" });
+
+    // A PATCH without `price` keeps it; the editor's field names are not part of the API and change nothing.
+    const renamed = data(await patchApiEventType(db, "ada", created.id, { title: "Paid intro", priceAmount: 1 }, ctx));
+    expect(renamed.price).toEqual({ amount: 5000, currency: "EUR" });
+    expect(data(await patchApiEventType(db, "ada", created.id, { price: { amount: 1500, currency: "USD" } }, ctx)).price).toEqual({ amount: 1500, currency: "USD" });
+
+    const free = data(await patchApiEventType(db, "ada", created.id, { price: null, refundPolicy: { kind: "full" } }, ctx));
+    expect(free.price).toBeNull();
+    expect(free.refundPolicy).toEqual({ kind: "full" });
+    expect(data(await createApiEventType(db, "ada", body({ slug: "free" }), ctx)).price).toBeNull();
+  });
+
+  it("names the price's problems under `price`", async () => {
+    const created = data(await createApiEventType(db, "ada", body(), ctx));
+    const patch = (form: Record<string, unknown>) => patchApiEventType(db, "ada", created.id, form, ctx);
+    expect(failure(await patch({ price: { amount: 10, currency: "EUR" } }))).toEqual({ code: "validation_failed", paths: ["price.amount"] });
+    expect(failure(await patch({ price: { amount: 5000, currency: "XYZ" } })).paths).toEqual(["price.currency"]);
+    expect(failure(await patch({ price: { amount: "50", currency: "EUR" } })).paths).toEqual(["price.amount"]);
+    expect(failure(await patch({ price: { amount: 5000, currency: "EUR", extra: 1 } })).paths).toEqual(["price"]);
+    expect(failure(await patch({ price: 50 })).paths).toEqual(["price"]);
+    expect(failure(await patch({ price: { amount: 5000, currency: "EUR" }, seatsPerSlot: 5 })).paths).toContain("price.amount");
+    expect(failure(await patch({ refundPolicy: { kind: "notice", hours: 0, latePercent: 100 } })).paths.sort()).toEqual(["refundPolicy.hours", "refundPolicy.latePercent"]);
+    expect((await getApiEventType(db, "ada", created.id, ctx))!.price).toBeNull();
+  });
+
+  it("does the same for team event types", async () => {
+    const created = data(await createApiTeamEventType(db, who("bob"), teamId, body({ schedulingType: "collective", price: { amount: 2000, currency: "GBP" }, refundPolicy: { kind: "none" } })));
+    expect(created.price).toEqual({ amount: 2000, currency: "GBP" });
+    expect(created.refundPolicy).toEqual({ kind: "none" });
+    expect(created).not.toHaveProperty("priceAmount");
+    expect(data(await getApiTeamEventType(db, who("bob"), teamId, created.id)).price).toEqual({ amount: 2000, currency: "GBP" });
+    const patched = data(await patchApiTeamEventType(db, who("bob"), teamId, created.id, { price: null }));
+    expect(patched.price).toBeNull();
+    expect(failure(await patchApiTeamEventType(db, who("bob"), teamId, created.id, { price: { amount: 1, currency: "JPY" } })).paths).toEqual(["price.amount"]);
+  });
+});
+
 describe("team event types (API-009)", () => {
   it("lets the team's manager create a round-robin type and set weighted hosts; members read only", async () => {
     const created = data(await createApiTeamEventType(db, who("bob"), teamId, body({ schedulingType: "round_robin" })));

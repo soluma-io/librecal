@@ -11,7 +11,7 @@ describe("settings sections (one home per setting)", () => {
   it("give an admin the Organization group, with Integrations there and not twice", () => {
     expect(ids(true)).toEqual([
       ["account", ["profile", "preferences", "security", "help"]],
-      ["organization", ["integrations", "general", "users", "access", "branding"]],
+      ["organization", ["integrations", "general", "users", "access", "branding", "payments"]],
     ]);
     const all = settingsGroups(true).flatMap((g) => g.sections.map((s) => s.href));
     expect(new Set(all).size).toBe(all.length);

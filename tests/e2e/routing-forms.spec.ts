@@ -104,7 +104,7 @@ test("routing form: rule to a prefilled booking page, fallback message, headless
   // The form page: the top bar names Routing forms with the form in its path, tabs carry counts, Share offers the three ways to use it.
   const bar = page.locator("[data-shell=top-bar]");
   await expect(bar.locator("h1")).toHaveText("Routing forms");
-  await expect(bar.locator('[data-icon="event-types"]')).toBeVisible();
+  await expect(bar.locator('[data-icon="routing-forms"]')).toBeVisible();
   await expect(bar).toContainText("Qualify");
   await expect(page.getByRole("link", { name: /^Questions 1$/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Rules 1$/ })).toBeVisible();

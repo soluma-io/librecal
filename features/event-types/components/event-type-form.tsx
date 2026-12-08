@@ -57,6 +57,7 @@ import {
 import { AdvancedSettings, BookingLimits, PolicySettings } from "./advanced-settings";
 import { FieldRow, InvalidMark, SECTION_LINK_CLASS, SECTION_NAV_CLASS } from "@/components/section-layout";
 import type { SectionKey } from "./editor-sections";
+import { PaymentSettings } from "./payment-settings";
 import { QuestionsEditor } from "./questions-editor";
 
 export type CalendarOption = { id: string; name: string; account: string; readOnly: boolean };
@@ -350,6 +351,8 @@ export function EventTypeFormView(props: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   /** Team event types: hosts use their own schedules; seats, series and private links are personal-only. */
   team?: boolean;
+  /** A payment account is connected, so the Payment section can ask for a price (PAY-001). */
+  paymentsAvailable?: boolean;
   /** The section shown; null shows every section in one scroll (a new event type). */
   section: SectionKey | null;
 }) {
@@ -770,6 +773,10 @@ export function EventTypeFormView(props: {
 
       <Section id="policies" current={props.section}>
         <PolicySettings form={form} set={set} errors={errors} timeZones={timeZones} />
+      </Section>
+
+      <Section id="payments" current={props.section}>
+        <PaymentSettings form={form} set={set} errors={errors} available={Boolean(props.paymentsAvailable)} />
       </Section>
 
       {!props.team && (

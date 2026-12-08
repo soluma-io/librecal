@@ -77,32 +77,7 @@ export interface ConferencingAdapter<C> {
   deleteMeeting(ctx: ProviderContext<C>, meetingId: string): Promise<void>;
 }
 
-export interface CheckoutInput {
-  bookingUid: string;
-  /** Minor units (cents). */
-  amount: number;
-  /** ISO 4217, e.g. "EUR". */
-  currency: string;
-  customerEmail: string;
-  successUrl: string;
-  cancelUrl: string;
-}
-
-export type PaymentEvent =
-  | { type: "paid"; externalId: string; bookingUid: string; amount: number; currency: string }
-  | { type: "failed" | "expired"; externalId: string; bookingUid: string }
-  | { type: "refunded"; externalId: string; amount: number };
-
-/**
- * Payment providers (INT-001). The interface is part of the adapter framework now so core code
- * never talks to a payment API directly; the first implementation (Stripe, PAY-001…005) is M5.
- */
-export interface PaymentAdapter<C> {
-  createCheckout(ctx: ProviderContext<C>, input: CheckoutInput): Promise<{ redirectUrl: string; externalId: string; expiresAt: number }>;
-  /** Verifies the provider's signature; null for events that don't concern OpenCalendar. */
-  parseWebhook(request: Request, secret: string): Promise<PaymentEvent | null>;
-  refund(ctx: ProviderContext<C>, externalId: string, amount?: number): Promise<void>;
-}
+/** Payment providers have their own adapter contract: lib/payments/types.ts (ADR-0016). */
 
 export type OAuthConfig = {
   authorizeUrl: string;
@@ -153,5 +128,4 @@ export interface ProviderDefinition<C = unknown> {
   credentialSchema: z.ZodType<C>;
   calendar?: CalendarAdapter<C>;
   conferencing?: ConferencingAdapter<C>;
-  payment?: PaymentAdapter<C>;
 }

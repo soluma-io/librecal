@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Meetpad API",
-    "version": "0.13.1"
+    "version": "0.15.0"
   },
   "servers": [
     {
@@ -3398,6 +3398,53 @@
                               "null"
                             ]
                           },
+                          "payment": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "amount": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "description": "In the currency's minor units (cents)"
+                                  },
+                                  "currency": {
+                                    "type": "string",
+                                    "description": "ISO 4217 code"
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "pending",
+                                      "paid",
+                                      "partially_refunded",
+                                      "refunded",
+                                      "expired",
+                                      "failed"
+                                    ]
+                                  },
+                                  "refundedAmount": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "description": "Refunded or being refunded, in minor units"
+                                  }
+                                },
+                                "required": [
+                                  "amount",
+                                  "currency",
+                                  "status",
+                                  "refundedAmount"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Paid event types: the booking's payment; null when nothing was charged"
+                          },
                           "links": {
                             "type": "object",
                             "properties": {
@@ -3439,6 +3486,7 @@
                           "actions",
                           "cancellation",
                           "rejectionReason",
+                          "payment",
                           "links"
                         ],
                         "additionalProperties": false
@@ -4199,6 +4247,53 @@
                             "null"
                           ]
                         },
+                        "payment": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "In the currency's minor units (cents)"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "description": "ISO 4217 code"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "pending",
+                                    "paid",
+                                    "partially_refunded",
+                                    "refunded",
+                                    "expired",
+                                    "failed"
+                                  ]
+                                },
+                                "refundedAmount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Refunded or being refunded, in minor units"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency",
+                                "status",
+                                "refundedAmount"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Paid event types: the booking's payment; null when nothing was charged"
+                        },
                         "links": {
                           "type": "object",
                           "properties": {
@@ -4240,6 +4335,7 @@
                         "actions",
                         "cancellation",
                         "rejectionReason",
+                        "payment",
                         "links"
                       ],
                       "additionalProperties": false
@@ -5020,6 +5116,53 @@
                             "null"
                           ]
                         },
+                        "payment": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "In the currency's minor units (cents)"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "description": "ISO 4217 code"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "pending",
+                                    "paid",
+                                    "partially_refunded",
+                                    "refunded",
+                                    "expired",
+                                    "failed"
+                                  ]
+                                },
+                                "refundedAmount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Refunded or being refunded, in minor units"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency",
+                                "status",
+                                "refundedAmount"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Paid event types: the booking's payment; null when nothing was charged"
+                        },
                         "links": {
                           "type": "object",
                           "properties": {
@@ -5061,6 +5204,7 @@
                         "actions",
                         "cancellation",
                         "rejectionReason",
+                        "payment",
                         "links"
                       ],
                       "additionalProperties": false
@@ -5809,6 +5953,53 @@
                             "null"
                           ]
                         },
+                        "payment": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "In the currency's minor units (cents)"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "description": "ISO 4217 code"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "pending",
+                                    "paid",
+                                    "partially_refunded",
+                                    "refunded",
+                                    "expired",
+                                    "failed"
+                                  ]
+                                },
+                                "refundedAmount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Refunded or being refunded, in minor units"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency",
+                                "status",
+                                "refundedAmount"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Paid event types: the booking's payment; null when nothing was charged"
+                        },
                         "links": {
                           "type": "object",
                           "properties": {
@@ -5850,6 +6041,7 @@
                         "actions",
                         "cancellation",
                         "rejectionReason",
+                        "payment",
                         "links"
                       ],
                       "additionalProperties": false
@@ -6647,6 +6839,53 @@
                             "null"
                           ]
                         },
+                        "payment": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "In the currency's minor units (cents)"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "description": "ISO 4217 code"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "pending",
+                                    "paid",
+                                    "partially_refunded",
+                                    "refunded",
+                                    "expired",
+                                    "failed"
+                                  ]
+                                },
+                                "refundedAmount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Refunded or being refunded, in minor units"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency",
+                                "status",
+                                "refundedAmount"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Paid event types: the booking's payment; null when nothing was charged"
+                        },
                         "links": {
                           "type": "object",
                           "properties": {
@@ -6688,6 +6927,7 @@
                         "actions",
                         "cancellation",
                         "rejectionReason",
+                        "payment",
                         "links"
                       ],
                       "additionalProperties": false
@@ -7485,6 +7725,53 @@
                             "null"
                           ]
                         },
+                        "payment": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "In the currency's minor units (cents)"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "description": "ISO 4217 code"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "pending",
+                                    "paid",
+                                    "partially_refunded",
+                                    "refunded",
+                                    "expired",
+                                    "failed"
+                                  ]
+                                },
+                                "refundedAmount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Refunded or being refunded, in minor units"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency",
+                                "status",
+                                "refundedAmount"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Paid event types: the booking's payment; null when nothing was charged"
+                        },
                         "links": {
                           "type": "object",
                           "properties": {
@@ -7526,6 +7813,7 @@
                         "actions",
                         "cancellation",
                         "rejectionReason",
+                        "payment",
                         "links"
                       ],
                       "additionalProperties": false
@@ -8323,6 +8611,53 @@
                             "null"
                           ]
                         },
+                        "payment": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "In the currency's minor units (cents)"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "description": "ISO 4217 code"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "pending",
+                                    "paid",
+                                    "partially_refunded",
+                                    "refunded",
+                                    "expired",
+                                    "failed"
+                                  ]
+                                },
+                                "refundedAmount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Refunded or being refunded, in minor units"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency",
+                                "status",
+                                "refundedAmount"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Paid event types: the booking's payment; null when nothing was charged"
+                        },
                         "links": {
                           "type": "object",
                           "properties": {
@@ -8364,6 +8699,7 @@
                         "actions",
                         "cancellation",
                         "rejectionReason",
+                        "payment",
                         "links"
                       ],
                       "additionalProperties": false
@@ -9161,6 +9497,53 @@
                             "null"
                           ]
                         },
+                        "payment": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "In the currency's minor units (cents)"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "description": "ISO 4217 code"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "pending",
+                                    "paid",
+                                    "partially_refunded",
+                                    "refunded",
+                                    "expired",
+                                    "failed"
+                                  ]
+                                },
+                                "refundedAmount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Refunded or being refunded, in minor units"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency",
+                                "status",
+                                "refundedAmount"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Paid event types: the booking's payment; null when nothing was charged"
+                        },
                         "links": {
                           "type": "object",
                           "properties": {
@@ -9202,6 +9585,7 @@
                         "actions",
                         "cancellation",
                         "rejectionReason",
+                        "payment",
                         "links"
                       ],
                       "additionalProperties": false
@@ -10013,6 +10397,53 @@
                             "null"
                           ]
                         },
+                        "payment": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "In the currency's minor units (cents)"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "description": "ISO 4217 code"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "pending",
+                                    "paid",
+                                    "partially_refunded",
+                                    "refunded",
+                                    "expired",
+                                    "failed"
+                                  ]
+                                },
+                                "refundedAmount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Refunded or being refunded, in minor units"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency",
+                                "status",
+                                "refundedAmount"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Paid event types: the booking's payment; null when nothing was charged"
+                        },
                         "links": {
                           "type": "object",
                           "properties": {
@@ -10054,6 +10485,7 @@
                         "actions",
                         "cancellation",
                         "rejectionReason",
+                        "payment",
                         "links"
                       ],
                       "additionalProperties": false
@@ -10856,6 +11288,53 @@
                             "null"
                           ]
                         },
+                        "payment": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "In the currency's minor units (cents)"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "description": "ISO 4217 code"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "pending",
+                                    "paid",
+                                    "partially_refunded",
+                                    "refunded",
+                                    "expired",
+                                    "failed"
+                                  ]
+                                },
+                                "refundedAmount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Refunded or being refunded, in minor units"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency",
+                                "status",
+                                "refundedAmount"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Paid event types: the booking's payment; null when nothing was charged"
+                        },
                         "links": {
                           "type": "object",
                           "properties": {
@@ -10897,6 +11376,7 @@
                         "actions",
                         "cancellation",
                         "rejectionReason",
+                        "payment",
                         "links"
                       ],
                       "additionalProperties": false
@@ -11745,6 +12225,53 @@
                               "null"
                             ]
                           },
+                          "payment": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "amount": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "description": "In the currency's minor units (cents)"
+                                  },
+                                  "currency": {
+                                    "type": "string",
+                                    "description": "ISO 4217 code"
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "pending",
+                                      "paid",
+                                      "partially_refunded",
+                                      "refunded",
+                                      "expired",
+                                      "failed"
+                                    ]
+                                  },
+                                  "refundedAmount": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "description": "Refunded or being refunded, in minor units"
+                                  }
+                                },
+                                "required": [
+                                  "amount",
+                                  "currency",
+                                  "status",
+                                  "refundedAmount"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Paid event types: the booking's payment; null when nothing was charged"
+                          },
                           "links": {
                             "type": "object",
                             "properties": {
@@ -11786,6 +12313,7 @@
                           "actions",
                           "cancellation",
                           "rejectionReason",
+                          "payment",
                           "links"
                         ],
                         "additionalProperties": false
@@ -12559,6 +13087,53 @@
                             "null"
                           ]
                         },
+                        "payment": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "In the currency's minor units (cents)"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "description": "ISO 4217 code"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "pending",
+                                    "paid",
+                                    "partially_refunded",
+                                    "refunded",
+                                    "expired",
+                                    "failed"
+                                  ]
+                                },
+                                "refundedAmount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Refunded or being refunded, in minor units"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency",
+                                "status",
+                                "refundedAmount"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Paid event types: the booking's payment; null when nothing was charged"
+                        },
                         "links": {
                           "type": "object",
                           "properties": {
@@ -12600,6 +13175,7 @@
                         "actions",
                         "cancellation",
                         "rejectionReason",
+                        "payment",
                         "links"
                       ],
                       "additionalProperties": false
@@ -13404,6 +13980,53 @@
                             "null"
                           ]
                         },
+                        "payment": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "In the currency's minor units (cents)"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "description": "ISO 4217 code"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "pending",
+                                    "paid",
+                                    "partially_refunded",
+                                    "refunded",
+                                    "expired",
+                                    "failed"
+                                  ]
+                                },
+                                "refundedAmount": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Refunded or being refunded, in minor units"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency",
+                                "status",
+                                "refundedAmount"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Paid event types: the booking's payment; null when nothing was charged"
+                        },
                         "links": {
                           "type": "object",
                           "properties": {
@@ -13445,6 +14068,7 @@
                         "actions",
                         "cancellation",
                         "rejectionReason",
+                        "payment",
                         "links"
                       ],
                       "additionalProperties": false
@@ -16332,6 +16956,108 @@
                     "default": false,
                     "type": "boolean"
                   },
+                  "refundPolicy": {
+                    "default": {
+                      "kind": "full"
+                    },
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "full"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "none"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "notice"
+                          },
+                          "hours": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 720
+                          },
+                          "latePercent": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 99
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "hours",
+                          "latePercent"
+                        ]
+                      }
+                    ]
+                  },
+                  "price": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "In the currency's minor units (cents); at least the currency's smallest charge"
+                          },
+                          "currency": {
+                            "type": "string",
+                            "enum": [
+                              "EUR",
+                              "USD",
+                              "GBP",
+                              "CHF",
+                              "CAD",
+                              "AUD",
+                              "NZD",
+                              "SEK",
+                              "NOK",
+                              "DKK",
+                              "PLN",
+                              "CZK",
+                              "SGD",
+                              "HKD",
+                              "INR",
+                              "BRL",
+                              "MXN",
+                              "JPY"
+                            ],
+                            "description": "ISO 4217 code"
+                          }
+                        },
+                        "required": [
+                          "amount",
+                          "currency"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "What a booker pays when they book (Stripe Checkout); null for free. Needs a connected payment account to be charged"
+                  },
                   "enabled": {
                     "description": "Turn the event type on or off",
                     "type": "boolean"
@@ -16768,6 +17494,112 @@
                         "requiresBookerEmailVerification": {
                           "default": false,
                           "type": "boolean"
+                        },
+                        "refundPolicy": {
+                          "default": {
+                            "kind": "full"
+                          },
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "full"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "none"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "notice"
+                                },
+                                "hours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 720
+                                },
+                                "latePercent": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 99
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "hours",
+                                "latePercent"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "price": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amount": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "description": "In the currency's minor units (cents); at least the currency's smallest charge"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "enum": [
+                                    "EUR",
+                                    "USD",
+                                    "GBP",
+                                    "CHF",
+                                    "CAD",
+                                    "AUD",
+                                    "NZD",
+                                    "SEK",
+                                    "NOK",
+                                    "DKK",
+                                    "PLN",
+                                    "CZK",
+                                    "SGD",
+                                    "HKD",
+                                    "INR",
+                                    "BRL",
+                                    "MXN",
+                                    "JPY"
+                                  ],
+                                  "description": "ISO 4217 code"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "What a booker pays when they book (Stripe Checkout); null for free. Needs a connected payment account to be charged"
                         }
                       },
                       "required": [
@@ -16815,7 +17647,9 @@
                         "rescheduleCutoffMinutes",
                         "splitName",
                         "emailDomainRule",
-                        "requiresBookerEmailVerification"
+                        "requiresBookerEmailVerification",
+                        "refundPolicy",
+                        "price"
                       ],
                       "additionalProperties": false
                     },
@@ -17705,6 +18539,112 @@
                         "requiresBookerEmailVerification": {
                           "default": false,
                           "type": "boolean"
+                        },
+                        "refundPolicy": {
+                          "default": {
+                            "kind": "full"
+                          },
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "full"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "none"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "notice"
+                                },
+                                "hours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 720
+                                },
+                                "latePercent": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 99
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "hours",
+                                "latePercent"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "price": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amount": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "description": "In the currency's minor units (cents); at least the currency's smallest charge"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "enum": [
+                                    "EUR",
+                                    "USD",
+                                    "GBP",
+                                    "CHF",
+                                    "CAD",
+                                    "AUD",
+                                    "NZD",
+                                    "SEK",
+                                    "NOK",
+                                    "DKK",
+                                    "PLN",
+                                    "CZK",
+                                    "SGD",
+                                    "HKD",
+                                    "INR",
+                                    "BRL",
+                                    "MXN",
+                                    "JPY"
+                                  ],
+                                  "description": "ISO 4217 code"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "What a booker pays when they book (Stripe Checkout); null for free. Needs a connected payment account to be charged"
                         }
                       },
                       "required": [
@@ -17752,7 +18692,9 @@
                         "rescheduleCutoffMinutes",
                         "splitName",
                         "emailDomainRule",
-                        "requiresBookerEmailVerification"
+                        "requiresBookerEmailVerification",
+                        "refundPolicy",
+                        "price"
                       ],
                       "additionalProperties": false
                     },
@@ -18679,6 +19621,108 @@
                     "default": false,
                     "type": "boolean"
                   },
+                  "refundPolicy": {
+                    "default": {
+                      "kind": "full"
+                    },
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "full"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "none"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "notice"
+                          },
+                          "hours": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 720
+                          },
+                          "latePercent": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 99
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "hours",
+                          "latePercent"
+                        ]
+                      }
+                    ]
+                  },
+                  "price": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "In the currency's minor units (cents); at least the currency's smallest charge"
+                          },
+                          "currency": {
+                            "type": "string",
+                            "enum": [
+                              "EUR",
+                              "USD",
+                              "GBP",
+                              "CHF",
+                              "CAD",
+                              "AUD",
+                              "NZD",
+                              "SEK",
+                              "NOK",
+                              "DKK",
+                              "PLN",
+                              "CZK",
+                              "SGD",
+                              "HKD",
+                              "INR",
+                              "BRL",
+                              "MXN",
+                              "JPY"
+                            ],
+                            "description": "ISO 4217 code"
+                          }
+                        },
+                        "required": [
+                          "amount",
+                          "currency"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "What a booker pays when they book (Stripe Checkout); null for free. Needs a connected payment account to be charged"
+                  },
                   "enabled": {
                     "description": "Turn the event type on or off",
                     "type": "boolean"
@@ -19112,6 +20156,112 @@
                         "requiresBookerEmailVerification": {
                           "default": false,
                           "type": "boolean"
+                        },
+                        "refundPolicy": {
+                          "default": {
+                            "kind": "full"
+                          },
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "full"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "none"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "notice"
+                                },
+                                "hours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 720
+                                },
+                                "latePercent": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 99
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "hours",
+                                "latePercent"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "price": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amount": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "description": "In the currency's minor units (cents); at least the currency's smallest charge"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "enum": [
+                                    "EUR",
+                                    "USD",
+                                    "GBP",
+                                    "CHF",
+                                    "CAD",
+                                    "AUD",
+                                    "NZD",
+                                    "SEK",
+                                    "NOK",
+                                    "DKK",
+                                    "PLN",
+                                    "CZK",
+                                    "SGD",
+                                    "HKD",
+                                    "INR",
+                                    "BRL",
+                                    "MXN",
+                                    "JPY"
+                                  ],
+                                  "description": "ISO 4217 code"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "What a booker pays when they book (Stripe Checkout); null for free. Needs a connected payment account to be charged"
                         }
                       },
                       "required": [
@@ -19159,7 +20309,9 @@
                         "rescheduleCutoffMinutes",
                         "splitName",
                         "emailDomainRule",
-                        "requiresBookerEmailVerification"
+                        "requiresBookerEmailVerification",
+                        "refundPolicy",
+                        "price"
                       ],
                       "additionalProperties": false
                     },
@@ -20980,6 +22132,112 @@
                             "default": false,
                             "type": "boolean"
                           },
+                          "refundPolicy": {
+                            "default": {
+                              "kind": "full"
+                            },
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "full"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "none"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "notice"
+                                  },
+                                  "hours": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 720
+                                  },
+                                  "latePercent": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 99
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "hours",
+                                  "latePercent"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "price": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "amount": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991,
+                                    "description": "In the currency's minor units (cents); at least the currency's smallest charge"
+                                  },
+                                  "currency": {
+                                    "type": "string",
+                                    "enum": [
+                                      "EUR",
+                                      "USD",
+                                      "GBP",
+                                      "CHF",
+                                      "CAD",
+                                      "AUD",
+                                      "NZD",
+                                      "SEK",
+                                      "NOK",
+                                      "DKK",
+                                      "PLN",
+                                      "CZK",
+                                      "SGD",
+                                      "HKD",
+                                      "INR",
+                                      "BRL",
+                                      "MXN",
+                                      "JPY"
+                                    ],
+                                    "description": "ISO 4217 code"
+                                  }
+                                },
+                                "required": [
+                                  "amount",
+                                  "currency"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "What a booker pays when they book (Stripe Checkout); null for free. Needs a connected payment account to be charged"
+                          },
                           "teamId": {
                             "type": [
                               "string",
@@ -21151,6 +22409,8 @@
                           "splitName",
                           "emailDomainRule",
                           "requiresBookerEmailVerification",
+                          "refundPolicy",
+                          "price",
                           "teamId",
                           "schedulingType",
                           "assignAllTeamMembers",
@@ -22092,6 +23352,108 @@
                     "default": false,
                     "type": "boolean"
                   },
+                  "refundPolicy": {
+                    "default": {
+                      "kind": "full"
+                    },
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "full"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "none"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "notice"
+                          },
+                          "hours": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 720
+                          },
+                          "latePercent": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 99
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "hours",
+                          "latePercent"
+                        ]
+                      }
+                    ]
+                  },
+                  "price": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "In the currency's minor units (cents); at least the currency's smallest charge"
+                          },
+                          "currency": {
+                            "type": "string",
+                            "enum": [
+                              "EUR",
+                              "USD",
+                              "GBP",
+                              "CHF",
+                              "CAD",
+                              "AUD",
+                              "NZD",
+                              "SEK",
+                              "NOK",
+                              "DKK",
+                              "PLN",
+                              "CZK",
+                              "SGD",
+                              "HKD",
+                              "INR",
+                              "BRL",
+                              "MXN",
+                              "JPY"
+                            ],
+                            "description": "ISO 4217 code"
+                          }
+                        },
+                        "required": [
+                          "amount",
+                          "currency"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "What a booker pays when they book (Stripe Checkout); null for free. Needs a connected payment account to be charged"
+                  },
                   "enabled": {
                     "description": "Turn the event type on or off",
                     "type": "boolean"
@@ -22538,6 +23900,112 @@
                           "default": false,
                           "type": "boolean"
                         },
+                        "refundPolicy": {
+                          "default": {
+                            "kind": "full"
+                          },
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "full"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "none"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "notice"
+                                },
+                                "hours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 720
+                                },
+                                "latePercent": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 99
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "hours",
+                                "latePercent"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "price": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amount": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "description": "In the currency's minor units (cents); at least the currency's smallest charge"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "enum": [
+                                    "EUR",
+                                    "USD",
+                                    "GBP",
+                                    "CHF",
+                                    "CAD",
+                                    "AUD",
+                                    "NZD",
+                                    "SEK",
+                                    "NOK",
+                                    "DKK",
+                                    "PLN",
+                                    "CZK",
+                                    "SGD",
+                                    "HKD",
+                                    "INR",
+                                    "BRL",
+                                    "MXN",
+                                    "JPY"
+                                  ],
+                                  "description": "ISO 4217 code"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "What a booker pays when they book (Stripe Checkout); null for free. Needs a connected payment account to be charged"
+                        },
                         "teamId": {
                           "type": [
                             "string",
@@ -22709,6 +24177,8 @@
                         "splitName",
                         "emailDomainRule",
                         "requiresBookerEmailVerification",
+                        "refundPolicy",
+                        "price",
                         "teamId",
                         "schedulingType",
                         "assignAllTeamMembers",
@@ -23622,6 +25092,112 @@
                           "default": false,
                           "type": "boolean"
                         },
+                        "refundPolicy": {
+                          "default": {
+                            "kind": "full"
+                          },
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "full"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "none"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "notice"
+                                },
+                                "hours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 720
+                                },
+                                "latePercent": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 99
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "hours",
+                                "latePercent"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "price": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amount": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "description": "In the currency's minor units (cents); at least the currency's smallest charge"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "enum": [
+                                    "EUR",
+                                    "USD",
+                                    "GBP",
+                                    "CHF",
+                                    "CAD",
+                                    "AUD",
+                                    "NZD",
+                                    "SEK",
+                                    "NOK",
+                                    "DKK",
+                                    "PLN",
+                                    "CZK",
+                                    "SGD",
+                                    "HKD",
+                                    "INR",
+                                    "BRL",
+                                    "MXN",
+                                    "JPY"
+                                  ],
+                                  "description": "ISO 4217 code"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "What a booker pays when they book (Stripe Checkout); null for free. Needs a connected payment account to be charged"
+                        },
                         "teamId": {
                           "type": [
                             "string",
@@ -23793,6 +25369,8 @@
                         "splitName",
                         "emailDomainRule",
                         "requiresBookerEmailVerification",
+                        "refundPolicy",
+                        "price",
                         "teamId",
                         "schedulingType",
                         "assignAllTeamMembers",
@@ -24742,6 +26320,108 @@
                     "default": false,
                     "type": "boolean"
                   },
+                  "refundPolicy": {
+                    "default": {
+                      "kind": "full"
+                    },
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "full"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "none"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "notice"
+                          },
+                          "hours": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 720
+                          },
+                          "latePercent": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 99
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "hours",
+                          "latePercent"
+                        ]
+                      }
+                    ]
+                  },
+                  "price": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "In the currency's minor units (cents); at least the currency's smallest charge"
+                          },
+                          "currency": {
+                            "type": "string",
+                            "enum": [
+                              "EUR",
+                              "USD",
+                              "GBP",
+                              "CHF",
+                              "CAD",
+                              "AUD",
+                              "NZD",
+                              "SEK",
+                              "NOK",
+                              "DKK",
+                              "PLN",
+                              "CZK",
+                              "SGD",
+                              "HKD",
+                              "INR",
+                              "BRL",
+                              "MXN",
+                              "JPY"
+                            ],
+                            "description": "ISO 4217 code"
+                          }
+                        },
+                        "required": [
+                          "amount",
+                          "currency"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "What a booker pays when they book (Stripe Checkout); null for free. Needs a connected payment account to be charged"
+                  },
                   "enabled": {
                     "description": "Turn the event type on or off",
                     "type": "boolean"
@@ -25176,6 +26856,112 @@
                           "default": false,
                           "type": "boolean"
                         },
+                        "refundPolicy": {
+                          "default": {
+                            "kind": "full"
+                          },
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "full"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "none"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "notice"
+                                },
+                                "hours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 720
+                                },
+                                "latePercent": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 99
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "hours",
+                                "latePercent"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "price": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amount": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "description": "In the currency's minor units (cents); at least the currency's smallest charge"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "enum": [
+                                    "EUR",
+                                    "USD",
+                                    "GBP",
+                                    "CHF",
+                                    "CAD",
+                                    "AUD",
+                                    "NZD",
+                                    "SEK",
+                                    "NOK",
+                                    "DKK",
+                                    "PLN",
+                                    "CZK",
+                                    "SGD",
+                                    "HKD",
+                                    "INR",
+                                    "BRL",
+                                    "MXN",
+                                    "JPY"
+                                  ],
+                                  "description": "ISO 4217 code"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "What a booker pays when they book (Stripe Checkout); null for free. Needs a connected payment account to be charged"
+                        },
                         "teamId": {
                           "type": [
                             "string",
@@ -25347,6 +27133,8 @@
                         "splitName",
                         "emailDomainRule",
                         "requiresBookerEmailVerification",
+                        "refundPolicy",
+                        "price",
                         "teamId",
                         "schedulingType",
                         "assignAllTeamMembers",
@@ -26896,6 +28684,112 @@
                           "default": false,
                           "type": "boolean"
                         },
+                        "refundPolicy": {
+                          "default": {
+                            "kind": "full"
+                          },
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "full"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "none"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "notice"
+                                },
+                                "hours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 720
+                                },
+                                "latePercent": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 99
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "hours",
+                                "latePercent"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "price": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amount": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "description": "In the currency's minor units (cents); at least the currency's smallest charge"
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "enum": [
+                                    "EUR",
+                                    "USD",
+                                    "GBP",
+                                    "CHF",
+                                    "CAD",
+                                    "AUD",
+                                    "NZD",
+                                    "SEK",
+                                    "NOK",
+                                    "DKK",
+                                    "PLN",
+                                    "CZK",
+                                    "SGD",
+                                    "HKD",
+                                    "INR",
+                                    "BRL",
+                                    "MXN",
+                                    "JPY"
+                                  ],
+                                  "description": "ISO 4217 code"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "What a booker pays when they book (Stripe Checkout); null for free. Needs a connected payment account to be charged"
+                        },
                         "teamId": {
                           "type": [
                             "string",
@@ -27067,6 +28961,8 @@
                         "splitName",
                         "emailDomainRule",
                         "requiresBookerEmailVerification",
+                        "refundPolicy",
+                        "price",
                         "teamId",
                         "schedulingType",
                         "assignAllTeamMembers",

@@ -15,9 +15,9 @@ describe("editor section names", () => {
 });
 
 describe("editor sections", () => {
-  it("lists the personal edit page's ten sections in order", () => {
+  it("lists the personal edit page's eleven sections in order", () => {
     expect(editorSections({ team: false, isNew: false }).map((s) => s.key)).toEqual([
-      "basics", "duration", "limits", "locations", "questions", "advanced", "policies", "calendars", "workflows", "links",
+      "basics", "duration", "limits", "locations", "questions", "advanced", "policies", "payments", "calendars", "workflows", "links",
     ]);
   });
 
@@ -29,9 +29,19 @@ describe("editor sections", () => {
 
   it("puts hosts or assignment after basics for team event types, and drops calendars and links", () => {
     expect(editorSections({ team: true, isNew: false, managed: false }).map((s) => s.key)).toEqual([
-      "basics", "hosts", "duration", "limits", "locations", "questions", "advanced", "policies",
+      "basics", "hosts", "duration", "limits", "locations", "questions", "advanced", "policies", "payments",
     ]);
     expect(editorSections({ team: true, isNew: false, managed: true })[1]?.key).toBe("assignment");
+  });
+
+  it("puts Payment after Policies on every editor, new or not, personal or team", () => {
+    for (const opts of [{ team: false, isNew: true }, { team: false, isNew: false }, { team: true, isNew: true }, { team: true, isNew: false, managed: true }]) {
+      const keys = editorSections(opts).map((s) => s.key);
+      expect(keys[keys.indexOf("policies") + 1]).toBe("payments");
+    }
+    expect(editorSections({ team: false, isNew: false }).find((s) => s.key === "payments")?.label).toBe("Payment");
+    const t = translator("de", "eventTypes");
+    expect(editorSections({ team: true, isNew: false }, (key) => t(`sections.${key}`)).find((s) => s.key === "payments")?.label).toBe("Zahlung");
   });
 
   it("falls back to the first section, or the given one, for a missing or unknown key", () => {

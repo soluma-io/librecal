@@ -1,4 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import type { HostPayment } from "@/features/payments/host-view";
+import { paymentForBooking, type PaymentSummary } from "@/features/payments/server/service";
+import { paymentsByBooking } from "@/features/payments/server/summaries";
 import type { Database, Tx } from "@/db/client";
 import { attendee, booking, bookingHost, bookingReference, eventType, eventTypeQuestion, slotReservation, team, user } from "@/db/schema";
 import { computeSlots, computeTeamSlots, isSlotAvailable, type TeamHostInput, type TeamSlot } from "@/lib/availability";
@@ -248,6 +251,8 @@ export type BookingDetails = {
   host: PublicHost;
   /** Every host of the booking, organizer first (collective co-hosts too, TEAM-004). */
   hosts: PublicHost[];
+  /** Paid event types (PAY-005): the booking's payment, if it has one. */
+  payment: PaymentSummary | null;
 };
 
 const toPublicHost = (row: typeof user.$inferSelect): PublicHost => ({
@@ -262,7 +267,7 @@ const toPublicHost = (row: typeof user.$inferSelect): PublicHost => ({
 });
 
 async function details(db: Database, row: BookingRow): Promise<BookingDetails> {
-  const [attendees, [et], hostRows, questions] = await Promise.all([
+  const [attendees, [et], hostRows, questions, paid] = await Promise.all([
     db.select().from(attendee).where(eq(attendee.bookingId, row.id)).orderBy(asc(attendee.createdAt)),
     db
       .select({
@@ -288,12 +293,13 @@ async function details(db: Database, row: BookingRow): Promise<BookingDetails> {
       .from(eventTypeQuestion)
       .where(eq(eventTypeQuestion.eventTypeId, row.eventTypeId))
       .orderBy(asc(eventTypeQuestion.position)),
+    paymentForBooking(db, row.id),
   ]);
   // The organizer row is loaded separately: a co-host may have left, the organizer always exists.
   const organizer = hostRows.find((h) => h.user.id === row.organizerId)?.user ?? (await db.select().from(user).where(eq(user.id, row.organizerId)))[0];
   const host = toPublicHost(organizer);
   const coHosts = hostRows.filter((h) => h.user.id !== row.organizerId).map((h) => toPublicHost(h.user)).toSorted((a, b) => a.name.localeCompare(b.name));
-  return { booking: row, attendees, eventType: { ...et, questions }, host, hosts: [host, ...coHosts] };
+  return { booking: row, attendees, eventType: { ...et, questions }, host, hosts: [host, ...coHosts], payment: paid };
 }
 
 export async function findBookingById(db: Database, id: string): Promise<BookingDetails | null> {
@@ -315,7 +321,11 @@ export async function findBookingForManage(db: Database, uid: string, token: str
   if (!found) return null;
   const canManage = tokenMatches(token, found.booking.manageTokenHash);
   const seat = canManage ? null : await findSeat(db, found.booking.id, token);
-  return { ...found, canManage, seat };
+  // PAY-004: a paid booking's cancel form says what cancelling now gives back.
+  const [policy] = found.payment
+    ? await db.select({ refundPolicy: eventType.refundPolicy }).from(eventType).where(eq(eventType.id, found.booking.eventTypeId))
+    : [];
+  return { ...found, eventType: { ...found.eventType, refundPolicy: policy?.refundPolicy ?? null }, canManage, seat };
 }
 
 async function cancel(
@@ -469,6 +479,8 @@ export type HostBooking = BookingRow & {
   /** An external calendar/meeting couldn't be updated for this booking (INT-012). */
   syncFailed: boolean;
   questionLabels: Record<string, string>;
+  /** Paid event types (PAY-005): the latest payment, or null. */
+  payment: HostPayment | null;
 };
 
 /** The host's bookings (any role on the booking) narrowed by the dashboard's filters. */
@@ -514,7 +526,7 @@ type BookingRowInput = { booking: BookingRow; eventTitle: string; teamName: stri
 export async function enrichBookingRows(db: Database, rows: BookingRowInput[]): Promise<HostBooking[]> {
   const ids = rows.map((r) => r.booking.id);
   const typeIds = [...new Set(rows.map((r) => r.booking.eventTypeId))];
-  const [attendees, failed, questions] = ids.length
+  const [attendees, failed, questions, payments] = ids.length
     ? await Promise.all([
         db.select().from(attendee).where(inArray(attendee.bookingId, ids)).orderBy(asc(attendee.createdAt)),
         db
@@ -522,8 +534,9 @@ export async function enrichBookingRows(db: Database, rows: BookingRowInput[]): 
           .from(bookingReference)
           .where(and(inArray(bookingReference.bookingId, ids), eq(bookingReference.status, "failed"))),
         db.select({ eventTypeId: eventTypeQuestion.eventTypeId, key: eventTypeQuestion.key, label: eventTypeQuestion.label }).from(eventTypeQuestion).where(inArray(eventTypeQuestion.eventTypeId, typeIds)),
+        paymentsByBooking(db, ids),
       ])
-    : [[], [], []];
+    : [[], [], [], new Map<string, HostPayment>()];
   const failedIds = new Set(failed.map((f) => f.bookingId));
   return rows.map((r) => ({
     ...r.booking,
@@ -536,6 +549,7 @@ export async function enrichBookingRows(db: Database, rows: BookingRowInput[]): 
     /** An external calendar/meeting couldn't be updated for this booking (INT-012). */
     syncFailed: failedIds.has(r.booking.id),
     questionLabels: Object.fromEntries(questions.filter((q) => q.eventTypeId === r.booking.eventTypeId).map((q) => [q.key, q.label])) as Record<string, string>,
+    payment: payments.get(r.booking.id) ?? null,
   }));
 }
 

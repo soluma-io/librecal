@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db/client";
-import { CancelBookingForm, LocalTime } from "@/features/bookings/components/manage-booking";
+import { CancelBookingForm, HoldNote, LocalTime, PaymentConfirming } from "@/features/bookings/components/manage-booking";
 import { mapLink } from "@/features/bookings/location";
+import { type PaymentFact, payNowUrl, paymentFact, refundIfCancelledNow, releasedUnpaid } from "@/features/bookings/payment-view";
 import { bookingPagePath } from "@/features/bookings/server/booking-path";
 import { attendeeMayCancel, remainingOccurrences } from "@/features/bookings/server/decisions";
 import { findBookingForManage } from "@/features/bookings/server/service";
@@ -15,6 +16,7 @@ import { googleCalendarUrl, outlookCalendarUrl } from "@/lib/calendar-links";
 import { requestTime } from "@/lib/clock";
 import { getEnv } from "@/lib/env";
 import { withLangParam } from "@/lib/i18n/links";
+import { formatMoney } from "@/lib/payments/money";
 
 // The URL carries the manage token: never send it as a referrer, never index it.
 export async function generateMetadata(): Promise<Metadata> {
@@ -25,16 +27,18 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * Confirmation and self-service page (BKG-007/008/009). With a valid manage token the booker
  * sees attendee details and can cancel or reschedule; without it only the basics are shown.
+ * A paid booking (PAY-003/005) waits here for its payment: `?paid=1` is the return from the
+ * checkout, while the provider's confirmation may still be on its way.
  */
 export default async function BookingPage({ params, searchParams }: PageProps<"/booking/[uid]">) {
   const { uid } = await params;
-  const { token, new: isNew, lang } = await searchParams;
-  const t = await getTranslations("manage");
+  const { token, new: isNew, lang, paid } = await searchParams;
+  const [t, locale] = await Promise.all([getTranslations("manage"), getLocale()]);
   const langParam = typeof lang === "string" ? lang : null;
   const tokenValue = typeof token === "string" ? token : null;
   const found = await findBookingForManage(getDb(), uid, tokenValue);
   if (!found) notFound();
-  const { booking: b, host, eventType, seat } = found;
+  const { booking: b, host, eventType, seat, payment } = found;
   // Seat holders (EVT-012) see their own booking details; other seats only if the host allows.
   const canManage = found.canManage || seat !== null;
   const attendees = seat && !eventType.seatsShowAttendees ? [seat] : found.attendees;
@@ -44,9 +48,24 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   const end = b.endAt.getTime();
   const cancelled = b.status === "cancelled" || b.status === "rejected";
   const pending = b.status === "pending";
+  // PAY-003: the time is held while the booker pays; no calendar entries or new times until then.
+  const awaiting = b.status === "awaiting_payment";
+  const released = releasedUnpaid(b, payment);
   const upcoming = !cancelled && end > now;
   const selfCancel = attendeeMayCancel(eventType, start, now);
-  const selfReschedule = found.canManage && !eventType.disableRescheduling && !b.recurringSeriesId && selfCancel;
+  const selfReschedule = found.canManage && !awaiting && !eventType.disableRescheduling && !b.recurringSeriesId && selfCancel;
+  const payUrl = found.canManage && tokenValue ? payNowUrl(b, payment, now) : null;
+  const holdUntil = awaiting && payment?.holdUntil && payment.holdUntil.getTime() > now ? payment.holdUntil.getTime() : null;
+  // Back from the checkout with the payment's confirmation still on its way.
+  const confirming = awaiting && paid === "1" && found.canManage && payment?.status === "pending";
+  const fresh = Boolean(isNew) || paid === "1";
+  const paymentLabel = found.canManage && payment ? paymentText(paymentFact(payment, locale, !cancelled), t) : null;
+  const refund =
+    found.canManage && payment && eventType.refundPolicy && !awaiting
+      ? refundIfCancelledNow({ payment, policy: eventType.refundPolicy, startAt: start, now })
+      : null;
+  const refundNote =
+    refund === null || !payment ? undefined : refund > 0 ? t("cancelForm.refund", { amount: formatMoney(refund, payment.currency, locale) }) : t("cancelForm.noRefund");
   const series = found.canManage && b.recurringSeriesId ? await remainingOccurrences(getDb(), b.recurringSeriesId, now) : [];
   // Where to book this event type again: /team/{team}/{slug} for team event types, not the
   // organizer's own page (that one 404s for them). Only looked up when a link is shown.
@@ -60,23 +79,42 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   return (
     <main className="flex flex-1 flex-col items-center bg-muted medium:px-4 medium:py-12">
       <div className="flex w-full max-w-[560px] flex-col gap-4 rounded-xl border border-border bg-card p-6 max-medium:flex-1 max-medium:rounded-none max-medium:border-x-0">
-        <Badge variant={cancelled ? "attention" : pending ? "warning" : "chip"} className="self-start">
-          {cancelled ? t("badge.cancelled") : pending ? t("badge.pending", { host: host.name }) : t("badge.confirmed")}
-        </Badge>
-        <h1 data-type-exception className="text-xl font-semibold">
-          {b.status === "rejected"
-            ? t("heading.rejected")
-            : cancelled
-              ? b.rescheduled
-                ? t("heading.rescheduled")
-                : t("heading.cancelled")
+        <Badge variant={cancelled ? "attention" : pending || awaiting ? "warning" : "chip"} className="self-start">
+          {cancelled
+            ? t("badge.cancelled")
+            : awaiting
+              ? t("badge.awaitingPayment")
               : pending
-                ? t("heading.pending")
-                : isNew
-                  ? t("heading.scheduled")
-                  : t("heading.confirmed")}
-        </h1>
-        {isNew && !cancelled && !pending && <p className="text-muted-foreground">{t("notes.invitationOnWay")}</p>}
+                ? t("badge.pending", { host: host.name })
+                : t("badge.confirmed")}
+        </Badge>
+        {awaiting ? (
+          confirming ? (
+            <PaymentConfirming>
+              <AwaitingPayment t={t} holdUntil={holdUntil} payUrl={payUrl} />
+            </PaymentConfirming>
+          ) : (
+            <AwaitingPayment t={t} holdUntil={holdUntil} payUrl={payUrl} />
+          )
+        ) : (
+          <h1 data-type-exception className="text-xl font-semibold">
+            {b.status === "rejected"
+              ? t("heading.rejected")
+              : released
+                ? t("heading.paymentNotCompleted")
+                : cancelled
+                  ? b.rescheduled
+                    ? t("heading.rescheduled")
+                    : t("heading.cancelled")
+                  : pending
+                    ? t("heading.pending")
+                    : fresh
+                      ? t("heading.scheduled")
+                      : t("heading.confirmed")}
+          </h1>
+        )}
+        {released && <p className="text-muted-foreground">{t("notes.paymentNotCompleted")}</p>}
+        {fresh && !cancelled && !pending && !awaiting && <p className="text-muted-foreground">{t("notes.invitationOnWay")}</p>}
         {pending && <p className="text-muted-foreground">{t("notes.pending", { host: host.name })}</p>}
         {series.length > 1 && <p className="text-muted-foreground">{t("notes.series", { count: series.length })}</p>}
         <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-x-4 gap-y-2 border-y border-border py-4">
@@ -110,6 +148,12 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
               </dd>
             </>
           )}
+          {paymentLabel && (
+            <>
+              <dt className="text-muted-foreground">{t("facts.payment")}</dt>
+              <dd>{paymentLabel}</dd>
+            </>
+          )}
           {canManage && (b.cancellationReason || b.rejectionReason) && cancelled && (
             <>
               <dt className="text-muted-foreground">{t("facts.reason")}</dt>
@@ -118,7 +162,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
           )}
         </dl>
 
-        {upcoming && !pending && (
+        {upcoming && !pending && !awaiting && (
           <div className="flex flex-col gap-2">
             <p className="font-semibold">{t("calendar.title")}</p>
             <div className="flex flex-wrap gap-2">
@@ -148,7 +192,13 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
                 <Link href={withLangParam(`${bookingPath}?reschedule=${encodeURIComponent(uid)}&token=${encodeURIComponent(tokenValue)}`, langParam)}>{t("actions.reschedule")}</Link>
               </Button>
             )}
-            <CancelBookingForm uid={uid} token={tokenValue} label={seat ? t("actions.cancelSeat") : pending ? t("actions.withdraw") : t("actions.cancel")} series={series.length > 1} />
+            <CancelBookingForm
+              uid={uid}
+              token={tokenValue}
+              label={seat ? t("actions.cancelSeat") : pending ? t("actions.withdraw") : t("actions.cancel")}
+              series={series.length > 1}
+              refundNote={refundNote}
+            />
           </div>
         ) : (
           <p className="text-muted-foreground">{t("actions.locked", { host: host.name })}</p>
@@ -156,7 +206,8 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
         {cancelled && bookingPath && (
           <Alert>
             <AlertDescription>
-              {t("actions.newTime")}{" "}
+              {/* A released hold already said the booker can book again. */}
+              {!released && <>{t("actions.newTime")} </>}
               <Link className="text-foreground underline underline-offset-4" href={withLangParam(bookingPath, langParam)}>
                 {t("actions.bookAgain")}
               </Link>
@@ -169,6 +220,42 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
 }
 
 type Say = Awaited<ReturnType<typeof getTranslations<"manage">>>;
+
+/** The "Payment" fact (PAY-005): what was paid, refunded or is still due. */
+function paymentText(fact: PaymentFact, t: Say): string {
+  switch (fact.key) {
+    case "paid":
+      return t("payment.paid", { amount: fact.amount });
+    case "refunded":
+      return t("payment.refunded", { amount: fact.amount });
+    case "partlyRefunded":
+      return t("payment.partlyRefunded", { amount: fact.amount, refunded: fact.refunded });
+    case "due":
+      return t("payment.due", { amount: fact.amount });
+    case "notPaid":
+      return t("payment.notPaid");
+  }
+}
+
+/** PAY-003: the booking waits for its payment; the booker can pay while the hold lasts. */
+function AwaitingPayment({ t, holdUntil, payUrl }: { t: Say; holdUntil: number | null; payUrl: string | null }) {
+  return (
+    <>
+      <h1 data-type-exception className="text-xl font-semibold">
+        {t("heading.awaitingPayment")}
+      </h1>
+      {holdUntil !== null && <HoldNote until={holdUntil} />}
+      {payUrl && (
+        <Button asChild className="self-start">
+          {/* The provider's hosted checkout: a full page load, and no referrer carrying the manage token. */}
+          <a href={payUrl} rel="noreferrer">
+            {t("actions.payNow")}
+          </a>
+        </Button>
+      )}
+    </>
+  );
+}
 
 const VIDEO_NAMES: Record<string, string> = { google_meet: "Google Meet", ms_teams: "Microsoft Teams", zoom: "Zoom", jitsi: "Jitsi Meet" };
 

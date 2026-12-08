@@ -80,7 +80,8 @@
       "FORM_SUBMITTED": "Routing-Formular abgeschickt",
       "FORM_SUBMITTED_NO_EVENT": "Routing-Formular abgeschickt, ohne Buchung",
       "ROUTING_FORM_FALLBACK_HIT": "Routing-Formular: Auffangregel genutzt",
-      "LOCATION_UPDATED": "Ort geändert"
+      "LOCATION_UPDATED": "Ort geändert",
+      "BOOKING_PAID": "Buchung bezahlt"
     },
     "triggerLog": {
       "BOOKING_CREATED": "Buchung erstellt",
@@ -96,7 +97,8 @@
       "FORM_SUBMITTED": "Routing-Formular abgeschickt",
       "FORM_SUBMITTED_NO_EVENT": "Routing-Formular abgeschickt, ohne Buchung",
       "ROUTING_FORM_FALLBACK_HIT": "Routing-Formular: Auffangregel genutzt",
-      "LOCATION_UPDATED": "Ort geändert"
+      "LOCATION_UPDATED": "Ort geändert",
+      "BOOKING_PAID": "Buchung bezahlt"
     },
     "triggerShort": {
       "BOOKING_CREATED": "Erstellt",
@@ -112,7 +114,8 @@
       "FORM_SUBMITTED": "Routing-Formular abgeschickt",
       "FORM_SUBMITTED_NO_EVENT": "Routing-Formular abgeschickt, ohne Buchung",
       "ROUTING_FORM_FALLBACK_HIT": "Routing-Formular: Auffangregel genutzt",
-      "LOCATION_UPDATED": "Ort geändert"
+      "LOCATION_UPDATED": "Ort geändert",
+      "BOOKING_PAID": "Bezahlt"
     },
     "text": {
       "justNow": "gerade eben",

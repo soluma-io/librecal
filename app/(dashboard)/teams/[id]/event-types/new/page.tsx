@@ -18,6 +18,7 @@ import { createTeamEventTypeAction } from "@/features/teams/server/actions";
 import { orNotFound } from "@/features/teams/server/load";
 import { teamEditorPlace } from "@/features/schedules/components/team-schedules-tab";
 import { loadTeamPage } from "../../load";
+import { paymentsAvailable } from "@/features/payments/server/config";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 import { sessionActor } from "@/features/teams/server/actor";
@@ -39,6 +40,7 @@ export default async function NewTeamEventTypePage({ params, searchParams }: Pag
   if (!kind) notFound();
   const place = await teamEditorPlace(viewer, team, "event-types");
   const sections = editorSections({ team: true, isNew: true }, (key) => ts(key));
+  const payments = await paymentsAvailable(getDb(), getEnv());
   return (
     <EditorProvider>
       <ShellView>
@@ -58,6 +60,7 @@ export default async function NewTeamEventTypePage({ params, searchParams }: Pag
             connectedProviders={[]}
             calendarSettings={{ conflictCalendarIds: [], destinationCalendarId: null }}
             action={createTeamEventTypeAction.bind(null, id, kind)}
+            paymentsAvailable={payments}
             team
             section={null}
           />

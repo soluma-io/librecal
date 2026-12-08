@@ -2,6 +2,7 @@ import { formatDateTimeRange, prefers12Hour } from "@/lib/format";
 import { buildIcs, buildIcsCalendar, type IcsEvent } from "@/lib/ics";
 import type { EmailRequest } from "@/lib/jobs/queues";
 import { hostBookingUrl } from "../booking-link";
+import { paidMoney } from "../payment-view";
 import type { AttendeeRow, BookingDetails, BookingRow } from "./service";
 
 /**
@@ -205,6 +206,8 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
   const answers = answerList(event.details, "seat" in event && event.seat ? event.seat.responses : undefined);
   /** Seat cancellation while the booking itself goes on (EVT-012). */
   const seatOnly = event.kind === "cancelled" && Boolean(event.seat) && b.status !== "cancelled";
+  /** PAY-004/005: money that came in; for a cancellation the refund is already decided on it. */
+  const money = paidMoney(event.details.payment);
 
   return recipients(event, appUrl).map((r): EmailRequest => {
     const view = { ...common, audience: r.audience, timeZone: r.timeZone, locale: r.locale, hour12: r.hour12 };
@@ -216,6 +219,8 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
     // The booker's notes and answers go to the host and the booker only, never to guests.
     const notes = privateNotes(event.details, b, viewer ?? ("seat" in event ? event.seat : undefined));
     const privateBits = r.guest ? {} : { ...(notes && { notes }), ...(answers.length && { answers }) };
+    // The booker and the hosts see what was paid and what goes back; guests paid nothing.
+    const paidBits = money && !r.guest ? { payment: { amount: money.amount, currency: money.currency } } : {};
     // Only the organizer's calendar is written by the sync; co-hosts still need the invitation.
     const inHostCalendar = Boolean(r.organizer && "hostCalendarSynced" in event && event.hostCalendarSynced);
     switch (event.kind) {
@@ -235,6 +240,7 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
             ...(event.reassigned && { reassigned: true }),
             manageUrl: r.link,
             ...privateBits,
+            ...paidBits,
           },
         };
       }
@@ -257,14 +263,19 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
           to: r.to,
           ...reply,
           template: "booking-requested",
-          props: { ...view, manageUrl: r.link, ...privateBits, ...(r.audience === "host" && event.decision) },
+          props: { ...view, manageUrl: r.link, ...privateBits, ...paidBits, ...(r.audience === "host" && event.decision) },
         };
       case "rejected":
         return {
           to: r.to,
           ...reply,
           template: "booking-rejected",
-          props: { ...view, ...(b.rejectionReason && { reason: b.rejectionReason }), ...(event.rebookUrl && { rebookUrl: event.rebookUrl }) },
+          props: {
+            ...view,
+            ...(b.rejectionReason && { reason: b.rejectionReason }),
+            ...(event.rebookUrl && { rebookUrl: event.rebookUrl }),
+            ...(money && !r.guest && { refund: money }),
+          },
         };
       case "reassigned_away":
         return {
@@ -292,6 +303,8 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
             cancelledBy: b.cancelledBy ?? (event.seat ? "attendee" : "system"),
             ...(b.cancellationReason && { reason: b.cancellationReason }),
             ...(r.audience === "attendee" && event.rebookUrl && { rebookUrl: event.rebookUrl }),
+            // A seat leaving a booking that goes on refunds nothing of the booking's payment.
+            ...(money && !r.guest && !seatOnly && { refund: money }),
           },
         };
     }

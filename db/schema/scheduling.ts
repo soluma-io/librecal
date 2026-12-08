@@ -32,6 +32,13 @@ const timestamps = {
     .$onUpdate(() => new Date()),
 };
 
+/**
+ * PAY-004: refunds when the booker cancels a paid booking. `notice`: a full refund up to `hours`
+ * before the start, `latePercent` of the price after that. Host cancellations, declines and
+ * released holds are always refunded in full.
+ */
+export type RefundPolicy = { kind: "full" } | { kind: "none" } | { kind: "notice"; hours: number; latePercent: number };
+
 // ---------------------------------------------------------------------------- availability
 
 export const schedule = pgTable(
@@ -204,6 +211,12 @@ export const eventType = pgTable(
     /** Managed template: take over a member's clashing slug. */
     managedSlugTakeover: boolean("managed_slug_takeover").notNull().default(false),
     lockTimeZone: text("lock_time_zone"),
+    /** PAY-002: bookers pay this before the booking is confirmed (minor units); null = free. */
+    priceAmount: integer("price_amount"),
+    /** ISO 4217, upper case; set together with `priceAmount`. */
+    priceCurrency: text("price_currency"),
+    /** PAY-004: what a booker gets back when they cancel a paid booking. */
+    refundPolicy: jsonb("refund_policy").$type<RefundPolicy>().notNull().default({ kind: "full" }),
     enabled: boolean("enabled").notNull().default(true),
     position: integer("position").notNull().default(0),
     ...timestamps,
@@ -231,6 +244,10 @@ export const eventType = pgTable(
     ),
     check("event_type_reschedule_cutoff_range", sql`${t.rescheduleCutoffMinutes} IS NULL OR ${t.rescheduleCutoffMinutes} BETWEEN 1 AND 43200`),
     check("event_type_seats_positive", sql`${t.seatsPerSlot} IS NULL OR ${t.seatsPerSlot} BETWEEN 1 AND 1000`),
+    check(
+      "event_type_price_pair",
+      sql`(${t.priceAmount} IS NULL) = (${t.priceCurrency} IS NULL) AND (${t.priceAmount} IS NULL OR ${t.priceAmount} > 0)`,
+    ),
     check(
       "event_type_recurring_pair",
       sql`(${t.recurringFrequency} IS NULL) = (${t.recurringMaxCount} IS NULL) AND (${t.recurringMaxCount} IS NULL OR ${t.recurringMaxCount} BETWEEN 2 AND 52)`,
