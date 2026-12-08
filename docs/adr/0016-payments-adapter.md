@@ -139,14 +139,16 @@ the audit log (system actor, reason, amount, Stripe ids), once per dead job.
 team), with a managed template's member copies, with a copy taken from a member (`setManaged`), and
 with a team's event types (`deleteTeam`). Each of these runs `settleBeforeDelete`
 (`features/payments/server/deletion.ts`) in its deleting transaction, after locking the event type
-rows (so no booking slips in after the upcoming-bookings check) and then the payment rows, before
-the cascade takes the bookings: every open checkout gets a close queued
+rows (so no booking slips in after the upcoming-bookings check), then the payment rows, then their
+bookings, before the cascade takes them: a paid request never confirmed is declined, every open checkout gets a close queued
 (`payment-close-deleted:<payment>`), a cancelled or declined paid booking gets its refund decided
 by its policy (`decideRefundAndTell`: when this call is the one that decides it, the booker's
 email is queued too, `booking-cancelled` or `booking-rejected` with the refund line), and every
 payment not paid keeps its sealed refund notice. After the commit the open checkouts are closed
 inline (`closeAfterDelete`); the booking is gone by then, so a payment found is refunded in full.
-Account deletion's step 2 uses `decideRefundAndTell` as well. Removing a member deletes no booking
+Account deletion's final transaction runs `settleBeforeDelete` too (its refund decisions moved
+there, so a booking job can't email beside them), and a booking job whose booking is deleted
+while it decides the refund stops without emailing. Removing a member deletes no booking
 (their copies are detached). Callers that pass no payment dependencies get the web process's own
 (`deletionPayments`), resolved only when a deletion finds payment rows.
 

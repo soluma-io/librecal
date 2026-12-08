@@ -80,7 +80,10 @@ export const NOTHING_SETTLED: Settled = { open: [], closeCheckout: null };
 /**
  * Settles the payments of the bookings matching `doomed` (a condition on `booking`), inside the
  * transaction that deletes them and right before the delete. The payment rows are locked first,
- * then the bookings (by the delete's cascade): the order `confirmPaid` takes them in.
+ * then their bookings: the order `confirmPaid` takes them in. With the bookings locked, a decline
+ * or cancellation in flight has either committed (and is settled here) or waits for the delete.
+ * A paid request its host never confirmed (its time passed) never took place: it is declined, so
+ * it is refunded in full and the booker told, as a declined request is.
  */
 export async function settleBeforeDelete(tx: Tx, payments: () => Promise<DeletionPayments>, doomed: SQL, now: number): Promise<Settled> {
   const doomedIds = tx.select({ id: booking.id }).from(booking).where(doomed);
@@ -91,11 +94,19 @@ export async function settleBeforeDelete(tx: Tx, payments: () => Promise<Deletio
     .orderBy(asc(payment.id))
     .for("update");
   if (!locked.length) return NOTHING_SETTLED;
+  const bookings = await tx
+    .select({ id: booking.id, status: booking.status })
+    .from(booking)
+    .where(inArray(booking.id, [...new Set(locked.map((p) => p.bookingId!))]))
+    .orderBy(asc(booking.id))
+    .for("update");
   const deps = await payments();
   const open = locked.filter((p) => p.status === "pending");
   // Its own id: an earlier close (the booker's cancellation) may have run and given up already.
   for (const p of open) await deps.enqueue(tx, "paymentExpire", { paymentId: p.id }, { id: stableJobId(`payment-close-deleted:${p.id}`) });
   const paid = new Set(locked.filter((p) => p.status === "paid" || p.status === "partially_refunded").map((p) => p.bookingId!));
+  const unconfirmed = bookings.filter((b) => b.status === "pending" && paid.has(b.id)).map((b) => b.id);
+  if (unconfirmed.length) await tx.update(booking).set({ status: "rejected", decidedAt: new Date(now) }).where(inArray(booking.id, unconfirmed));
   for (const bookingId of paid) await decideRefundAndTell(tx, deps, bookingId, now);
   const unpaid = locked.filter((p) => UNPAID_STATES.includes(p.status));
   if (deps.cipher) await keepRefundNotices(tx, deps.cipher, unpaid);

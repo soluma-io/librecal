@@ -232,7 +232,9 @@ describe("deleting a host while a booker is at the checkout", () => {
     jobs = [];
     await deleteAccount(db, "host1", now, { payments: { enqueue, closeCheckout: null, cipher } });
     expect(await db.select().from(user)).toHaveLength(0);
-    expect(jobs.filter((j) => j.key === "paymentExpire").map((j) => j.payload)).toEqual([{ paymentId: open.payment.id }]);
+    // Queued with the cancellation and again in the final transaction (closing twice is a no-op).
+    expect(jobs.filter((j) => j.key === "paymentExpire").map((j) => j.options?.id)).toEqual([expect.any(String), expect.any(String)]);
+    expect(new Set(jobs.filter((j) => j.key === "paymentExpire").map((j) => j.payload.paymentId))).toEqual(new Set([open.payment.id]));
     expect(await paymentRow(open.payment.id)).toMatchObject({ bookingId: null, status: "pending" });
     expect(emails()).toEqual([]);
 

@@ -14,7 +14,10 @@ import type { TeamActor } from "@/features/teams/server/access";
 import { createTeamEventType, deleteTeamEventType, setHosts, setManaged } from "@/features/teams/server/event-types";
 import { removeMember } from "@/features/teams/server/removal";
 import { deleteTeam } from "@/features/teams/server/service";
+import type { IntegrationDeps } from "@/features/calendars/server/credentials";
+import { createBookingProcessHandler } from "@/jobs/booking-process";
 import { createCipher } from "@/lib/crypto/encryption";
+import { parseEnv } from "@/lib/env";
 import { emailJobPayload, openEmail } from "@/lib/jobs/queues";
 import { stripe } from "@/lib/payments/stripe";
 import { createFakeStripe, type FakeStripe } from "./fakes/stripe";
@@ -238,6 +241,49 @@ describe("deleting an event type", () => {
     await deleteEventType(db, "ada", consult.eventType.id, now, payments());
     expect(await paymentRow(made.payment.id)).toMatchObject({ bookingId: null, status: "refunded", refundedAmount: 5000 });
     expect(jobs).toEqual([]);
+  });
+
+  it("declines a paid request its host never confirmed, refunding it in full and telling the booker", async () => {
+    const consult = await personalType({ requiresConfirmation: true, refundPolicy: { kind: "none" } });
+    const made = await paidBooking(consult);
+    expect((await db.select().from(booking).where(eq(booking.id, made.created.booking.id)))[0].status).toBe("pending");
+    now = MONDAY + DAY; // its time passed without a decision
+    jobs = [];
+    await deleteEventType(db, "ada", consult.eventType.id, now, payments());
+    expect(await paymentRow(made.payment.id)).toMatchObject({ bookingId: null, status: "refunded", refundedAmount: 5000 });
+    expect(emails()).toEqual([notice(made.email, fullRefund, "booking-rejected")]);
+  });
+
+  it("tells the booker once when the booking's own job runs while the event type is deleted", async () => {
+    const consult = await personalType({ refundPolicy: { kind: "full" } });
+    const made = await paidBooking(consult);
+    now = MONDAY - 3 * DAY;
+    await cancelByAttendee(db, { uid: made.created.booking.uid, token: made.created.token, now });
+    jobs = [];
+    const env = parseEnv({ DATABASE_URL: "postgres://x@localhost/x", APP_URL: APP, AUTH_SECRET: "x".repeat(32), ENCRYPTION_KEY: Buffer.alloc(32, 9).toString("base64"), SMTP_HOST: "localhost", SMTP_FROM: "t@x.test" });
+    const integrations: IntegrationDeps = { db, env, cipher, fetchFor: () => fake.fetch, now: () => now, onCredentialInvalid: async () => undefined };
+    const jobEmails: unknown[] = [];
+    await createBookingProcessHandler({
+      db,
+      cipher,
+      appUrl: APP,
+      authSecret: "s".repeat(32),
+      integrations,
+      now: () => now,
+      enqueueEmail: async (email) => void jobEmails.push(email),
+      enqueueJob: async () => undefined,
+      payments: {
+        // The job has read the booking; the deletion takes the payment's lock first and commits.
+        decideRefund: async (id) => {
+          await deleteEventType(db, "ada", consult.eventType.id, now, payments());
+          return decideRefund(db, enqueue, id, now);
+        },
+        closeUnpaid: async () => false,
+      },
+    })([{ id: "j1", data: { bookingId: made.created.booking.id, event: "cancelled" }, retryCount: 0, retryLimit: 5 }]);
+    expect(jobEmails).toEqual([]);
+    expect(await paymentRow(made.payment.id)).toMatchObject({ bookingId: null, status: "refunded", refundedAmount: 5000 });
+    expect(emails()).toEqual([notice(made.email, { cancelledBy: "attendee", ...fullRefund })]);
   });
 
   it("keeps a past paid booking's payment as it was, without a refund or an email", async () => {

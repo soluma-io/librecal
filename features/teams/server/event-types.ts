@@ -415,7 +415,13 @@ export async function setManaged(
         .set({ lockedFields: [...new Set(input.lockedFields)], assignAllTeamMembers: Boolean(input.assignAll), managedSlugTakeover: takeOver, assigneeFilter: filter })
         .where(eq(eventType.id, id));
       const template = await templateView(tx, id);
-      const children = await tx.select({ id: eventType.id, owner: eventType.ownerUserId }).from(eventType).where(eq(eventType.parentId, id));
+      // Locked: no booking can be added to a copy between its check and its delete.
+      const children = await tx
+        .select({ id: eventType.id, owner: eventType.ownerUserId })
+        .from(eventType)
+        .where(eq(eventType.parentId, id))
+        .orderBy(asc(eventType.id))
+        .for("update");
       const wanted = new Set(assignees);
       for (const child of children.filter((c) => !wanted.has(c.owner))) {
         if (await hasUpcoming(tx, [child.id], input.now)) {

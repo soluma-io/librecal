@@ -166,6 +166,11 @@ export function createBookingProcessHandler(deps: BookingProcessDeps) {
           continue;
         }
         await deps.payments?.decideRefund(first.booking.id);
+        // Deleted meanwhile (with its event type, team or host): the deletion decided the refund and told the booker.
+        if (deps.payments && !(await findBookingById(deps.db, first.booking.id))) {
+          logger.warn("booking.process_missing", { jobId: job.id });
+          continue;
+        }
       }
       if (wantsActive && INACTIVE.has(first.booking.status)) {
         logger.info("booking.process_skipped_inactive", { jobId: job.id, bookingEvent: payload.event });

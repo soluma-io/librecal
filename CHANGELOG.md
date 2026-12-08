@@ -19,12 +19,14 @@ migration.
   without an email; a paid booking cancelled moments before had its refund decided by a job that
   then found the booking gone. Now, before the bookings go, every open checkout is closed (at once,
   or by a queued retry) and keeps the booker's notice, and a refund not decided yet is decided by
-  the refund policy and emailed to the booker. A past paid booking keeps its payment.
+  the refund policy and emailed to the booker. A paid request whose time passed without the host
+  confirming it is declined, so it is refunded in full and the booker told. A past paid booking
+  keeps its payment.
 - **The same for every deletion that takes bookings with it**: a team event type with its members'
   managed copies, a managed copy taken away from a member, and a team. Removing a member deletes no
   booking (their copies stay as their own event types).
 - **Deleting an account** now also emails the booker of a paid booking they cancelled shortly
-  before whose refund was not sent yet.
+  before whose refund was not sent yet, and declines and refunds a paid request never confirmed.
 
 ### Upgrade notes
 - No migration and no new setting. Rolling back to 0.20.0 needs no schema change.

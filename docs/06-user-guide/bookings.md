@@ -213,7 +213,9 @@ copies deleted with their template. Before they go:
   says, and the booker is emailed what goes back.
 - A checkout a booker still has open is closed. Should a payment still go through, it is refunded
   in full and the booker is emailed, even after the event type is gone.
-- A past paid booking keeps its payment: nothing is refunded.
+- A paid request whose time passed without your confirmation is declined: it is refunded in full
+  and the booker is told.
+- A past paid booking that took place keeps its payment: nothing is refunded.
 
 Removing a member from a team deletes none of their bookings: their copies of managed event types
 stay as their own event types.
