@@ -132,9 +132,9 @@ cp .env.example .env   # set APP_URL, AUTH_SECRET, ENCRYPTION_KEY, POSTGRES_PASS
 MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.20 docker compose up -d --no-build
 ```
 
-Environment variables and database names keep their OpenCalendar names, and embeds, webhook
-receivers and links written for OpenCalendar or LibreCal keep working, so an existing installation
-switches by changing only the image ([renamed internal names](./docs/03-architecture/self-hosting.md#renamed-internal-names)). The app listens on `127.0.0.1:3000`. Put a TLS reverse proxy (e.g. Caddy) in front and create your account right away: the first account becomes the administrator. Full guide: [self-hosting](./docs/03-architecture/self-hosting.md).
+An existing installation keeps its database names and environment variables, and embeds, webhook
+receivers, API apps and links written for OpenCalendar or LibreCal keep working, so it switches by
+changing only the image ([renamed internal names](./docs/03-architecture/self-hosting.md#renamed-internal-names)). The app listens on `127.0.0.1:3000`. Put a TLS reverse proxy (e.g. Caddy) in front and create your account right away: the first account becomes the administrator. Full guide: [self-hosting](./docs/03-architecture/self-hosting.md).
 
 **Coolify:** paste [`deploy/coolify/meetpad.yaml`](./deploy/coolify/meetpad.yaml) into a *Docker Compose Empty* resource, set your SMTP values and deploy. Coolify generates the secrets and the domain ([details](./docs/03-architecture/self-hosting.md#coolify)).
 

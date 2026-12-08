@@ -1,17 +1,19 @@
 # Local development backing services. Run: docker compose -f docker-compose.dev.yml up -d
+# A pgdata-dev volume made before 0.21 keeps its older user and database: see
+# docs/04-development/setup.md.
 services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: opencal
-      POSTGRES_PASSWORD: opencal
-      POSTGRES_DB: opencal
+      POSTGRES_USER: meetpad
+      POSTGRES_PASSWORD: meetpad
+      POSTGRES_DB: meetpad
     ports:
       - "5433:5432" # 5433 on the host to avoid clashing with a local Postgres
     volumes:
       - pgdata-dev:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U opencal"]
+      test: ["CMD-SHELL", "pg_isready -U meetpad"]
       interval: 3s
       retries: 20
 

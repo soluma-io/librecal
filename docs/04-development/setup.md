@@ -74,4 +74,5 @@ Read the bundled guides in `node_modules/next/dist/docs/` before using framework
 - **Emails don't arrive:** check http://localhost:8025 and the server log for `email.sent` / `email.failed` events. Nothing reaches real inboxes in development.
 - **"Too many requests" while testing:** sign-up and sign-in are rate-limited per IP. `DELETE FROM rate_limit;` in the dev DB resets the counters.
 - **Port 5433 is taken:** change the mapping in `docker-compose.dev.yml` and `DATABASE_URL`.
+- **`password authentication failed for user "meetpad"`:** your dev database volume was made before 0.21, with the user, password and database `opencal`. Keep `DATABASE_URL=postgres://opencal:opencal@localhost:5433/opencal` in your `.env`, or remove the `pgdata-dev` volume to start with an empty `meetpad` database.
 - **Startup exits with "Invalid environment configuration":** fix the listed variables in `.env`.

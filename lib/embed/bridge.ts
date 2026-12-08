@@ -1,6 +1,6 @@
 "use client";
 
-import { EMBED_SOURCE, EMBED_VERSION, type EmbedEvent, type EmbedMessage } from "./protocol";
+import { EMBED_VERSION, type EmbedEvent, type EmbedMessage, embedSourceFor } from "./protocol";
 
 /** True when the page runs inside an iframe (the embed). */
 export const isEmbedded = () => typeof window !== "undefined" && window.parent !== window;
@@ -11,7 +11,7 @@ export const isEmbedded = () => typeof window !== "undefined" && window.parent !
  */
 export function emitEmbed(type: EmbedEvent, data: Record<string, unknown> = {}): void {
   if (!isEmbedded()) return;
-  const message: EmbedMessage = { source: EMBED_SOURCE, version: EMBED_VERSION, type, data };
+  const message: EmbedMessage = { source: embedSourceFor(window.location.search), version: EMBED_VERSION, type, data };
   window.parent.postMessage(message, "*");
 }
 

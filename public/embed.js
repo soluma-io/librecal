@@ -8,9 +8,11 @@
     return;
   }
 
-  // The protocol v1 message source keeps its original name: pages that listen to the booking
-  // frame's messages directly check it (docs/03-architecture/embeds.md).
-  var SOURCE = "opencalendar";
+  // Frames this loader makes post source "meetpad" (it asks with embedSource=meetpad). Frames
+  // without that parameter keep protocol v1's first source, "opencalendar", for pages that listen
+  // to the frame directly; both are accepted (docs/03-architecture/embeds.md).
+  var SOURCE = "meetpad";
+  var SOURCES = [SOURCE, "opencalendar"];
   // Host markup: data-meetpad-*, or the older data-opencalendar-* when the new attribute is absent.
   var PREFIXES = ["data-meetpad-", "data-opencalendar-"];
   var VERSION = 1;
@@ -83,10 +85,11 @@
         // A Date or epoch milliseconds becomes the ISO 8601 UTC start the page expects.
         var ms = Object.prototype.toString.call(value) === "[object Date]" ? value.getTime() : typeof value === "number" ? value : NaN;
         set(key, isFinite(ms) ? new Date(ms).toISOString() : value);
-      } else if (key !== "embed" && key !== "title") {
+      } else if (key !== "embed" && key !== "embedSource" && key !== "title") {
         set(key, value);
       }
     });
+    params.set("embedSource", SOURCE);
     params.set("embed", "1");
     return url.href;
   }
@@ -295,7 +298,7 @@
   // EMB-003: accept only v1 protocol messages from this instance's origin and our own frames.
   w.addEventListener("message", function (e) {
     var msg = e.data;
-    if (e.origin !== origin || !msg || msg.source !== SOURCE || msg.version !== VERSION || EVENTS.indexOf(msg.type) < 0) return;
+    if (e.origin !== origin || !msg || SOURCES.indexOf(msg.source) < 0 || msg.version !== VERSION || EVENTS.indexOf(msg.type) < 0) return;
     var frame = frames.filter(function (f) {
       return f.contentWindow === e.source;
     })[0];

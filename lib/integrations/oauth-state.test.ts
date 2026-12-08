@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createCipher } from "@/lib/crypto/encryption";
-import { checkOAuthState, sealOAuthState } from "./oauth-state";
+import { checkOAuthState, oauthCookieFrom, sealOAuthState } from "./oauth-state";
 
 const cipher = createCipher({ current: Buffer.alloc(32, 3).toString("base64") });
 const state = { state: "s".repeat(22), verifier: "v".repeat(43), provider: "google", userId: "u1", expiresAt: 10_000 };
@@ -34,5 +34,13 @@ describe("OAuth state cookie", () => {
     expect(checkOAuthState(cipher, before, expected)).toEqual({ ok: true, state });
     const otherLabel = cipher.encrypt(JSON.stringify(state), "something-else");
     expect(checkOAuthState(cipher, otherLabel, expected)).toMatchObject({ reason: "tampered" });
+  });
+
+  it("reads the meetpad_oauth cookie, and the oc_oauth cookie set before the rename", () => {
+    expect(oauthCookieFrom("a=1; meetpad_oauth=new%3D; b=2")).toBe("new%3D");
+    expect(oauthCookieFrom("a=1; oc_oauth=old")).toBe("old");
+    expect(oauthCookieFrom("oc_oauth=old; meetpad_oauth=new")).toBe("new");
+    expect(oauthCookieFrom("xmeetpad_oauth=no")).toBeUndefined();
+    expect(oauthCookieFrom(null)).toBeUndefined();
   });
 });

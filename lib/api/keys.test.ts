@@ -14,14 +14,22 @@ const LABELS_08 = {
 };
 
 describe("app secrets", () => {
-  it("makes lc_app_<appId>_<secret> tokens and stores only the hash of the secret", () => {
+  it("makes mp_app_<appId>_<secret> tokens and stores only the hash of the secret", () => {
     const appId = randomUUID();
     const made = generateAppSecret(appId);
-    expect(made.token).toMatch(new RegExp(`^lc_app_${appId}_[A-Za-z0-9_-]{43}$`));
+    expect(made.token).toMatch(new RegExp(`^mp_app_${appId}_[A-Za-z0-9_-]{43}$`));
     const parsed = parseAppToken(made.token)!;
     expect(parsed.appId).toBe(appId);
     expect(made.hash).toBe(hashToken(parsed.secret));
     expect(made.hash).not.toContain(parsed.secret);
+  });
+
+  it("still reads secrets issued before the rename, with the lc_app_ prefix", () => {
+    const appId = randomUUID();
+    const secret = "s".repeat(43);
+    expect(parseAppToken(`lc_app_${appId}_${secret}`)).toEqual({ appId, secret });
+    expect(bearerToken(`Bearer lc_app_${appId}_${secret}`)).toBe(`lc_app_${appId}_${secret}`);
+    expect(parseAppToken(`xx_app_${appId}_${secret}`)).toBeNull();
   });
 
   it("never makes the same secret twice", () => {
@@ -41,6 +49,7 @@ describe("app secrets", () => {
     expect(bearerToken(`Bearer oc_live_abcdefgh_${"x".repeat(43)}`)).toBeNull();
     expect(bearerToken(null)).toBeNull();
     expect(parseAppToken(`lc_app_not-a-uuid_${"x".repeat(43)}`)).toBeNull();
+    expect(parseAppToken(`mp_app_not-a-uuid_${"x".repeat(43)}`)).toBeNull();
   });
 });
 

@@ -41,7 +41,7 @@ describe("teams OpenAPI fragment", () => {
   });
 
   it("documents the app secret, the Meetpad-Act-As header and what authentication answers", () => {
-    expect(doc.components.securitySchemes.bearerAuth.description).toContain("lc_app_");
+    expect(doc.components.securitySchemes.bearerAuth.description).toContain("mp_app_");
     expect(doc.components.securitySchemes.bearerAuth.description).toContain("Meetpad-Act-As");
     const get = doc.paths["/api/v1/teams"].get;
     expect(get.parameters?.find((p) => p.name === "Meetpad-Act-As")).toMatchObject({ in: "header", required: true });

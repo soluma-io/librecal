@@ -7,9 +7,9 @@ hand-written, dependency-free ES2019 with no build step, and stays under **15 KB
 
 ```
 host page ──<script src=instance/embed.js>──► window.Meetpad (also window.OpenCalendar)
-    │ creates <iframe src="instance/user/event?embed=1&…">
+    │ creates <iframe src="instance/user/event?…&embedSource=meetpad&embed=1">
     ▼
-booking page (embed mode) ──postMessage {source:"opencalendar",version:1,type,data}──► host page
+booking page (embed mode) ──postMessage {source:"meetpad",version:1,type,data}──► host page
 ```
 
 ## Names from before the rename
@@ -25,11 +25,14 @@ Meetpad names.
 | `data-meetpad-ready` (set by the loader) | `data-opencalendar-ready` | Set with the same prefix as the element's inline attribute; either one stops a second render |
 | `meetpad:<type>` DOM events | `opencalendar:<type>` | Both are dispatched for every event, with the same `detail` |
 
-The postMessage protocol keeps its original value, `source: "opencalendar"`. It is part of protocol
-version 1: pages that listen to the booking frame directly, without the loader, check it (see
-[Origin check](#origin-check)). Posting every message twice under two sources would make listeners
-that skip the source check handle each event twice, so the source changes only with a protocol
-version 2.
+| postMessage `source: "meetpad"` | `source: "opencalendar"` | A frame posts `"meetpad"` when its URL has `embedSource=meetpad`, which the loader and the embed builder's iframe code add (0.21). A frame without it keeps the older source. The loader accepts both |
+
+Pages that listen to the booking frame directly, without the loader, check the source (see
+[Origin check](#origin-check)). A frame written before 0.21 has no `embedSource` parameter, so it
+keeps posting `source: "opencalendar"` and those pages keep working. To move such a page to the
+Meetpad name, add `embedSource=meetpad` to the frame URL and check `source === "meetpad"`. Posting
+every message under both names would make listeners that skip the source check handle each event
+twice, so each frame posts under one source only.
 
 ## Snippets
 
@@ -181,10 +184,11 @@ uses `column` and hides the switcher.
 The booking page (`lib/embed/bridge.ts`) posts messages to `window.parent`:
 
 ```ts
-{ source: "opencalendar", version: 1, type: EmbedEvent, data: {...} } // lib/embed/protocol.ts
+{ source: "meetpad", version: 1, type: EmbedEvent, data: {...} } // lib/embed/protocol.ts
 ```
 
-The source keeps the project's original name; see [Names from before the rename](#names-from-before-the-rename).
+A frame whose URL has no `embedSource=meetpad` posts `source: "opencalendar"` instead; see
+[Names from before the rename](#names-from-before-the-rename).
 
 | `type` | `data` | When |
 |---|---|---|
@@ -221,10 +225,11 @@ The loader records the instance origin from its own `<script src>` (`document.cu
 message only when all of these hold:
 
 1. `event.origin === Meetpad.origin` (the instance origin);
-2. `data.source === "opencalendar"` and `data.version === 1`, and `type` is a known event;
+2. `data.source` is `"meetpad"` or `"opencalendar"`, `data.version === 1`, and `type` is a known event;
 3. `event.source` is one of the iframes this loader created.
 
-If you write your own listener without the loader, apply at least checks 1 and 2.
+If you write your own listener without the loader, apply at least checks 1 and 2: put
+`embedSource=meetpad` in your frame URL and check `data.source === "meetpad"`.
 
 ### Versioning
 
