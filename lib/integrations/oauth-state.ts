@@ -7,7 +7,9 @@ import type { Cipher } from "@/lib/crypto/encryption";
  * injection protection).
  */
 
-export const OAUTH_COOKIE = "oc_oauth";
+export const OAUTH_COOKIE = "meetpad_oauth";
+/** The cookie's name before 0.21 (it lives ten minutes): still read, and cleared with the new one. */
+export const LEGACY_OAUTH_COOKIE = "oc_oauth";
 export const OAUTH_STATE_TTL_MS = 10 * 60_000;
 const AAD = "meetpad:oauth-state";
 /** The label of cookies sealed before the rename (they live ten minutes); still opened. */
@@ -21,6 +23,16 @@ const stateSchema = z.object({
   expiresAt: z.number(),
 });
 export type OAuthState = z.infer<typeof stateSchema>;
+
+/** The raw state cookie in a `Cookie` header: the Meetpad name first, then the older name. */
+export function oauthCookieFrom(header: string | null): string | undefined {
+  const pairs = header?.split(/;\s*/) ?? [];
+  for (const name of [OAUTH_COOKIE, LEGACY_OAUTH_COOKIE]) {
+    const pair = pairs.find((c) => c.startsWith(`${name}=`));
+    if (pair) return pair.slice(name.length + 1);
+  }
+  return undefined;
+}
 
 export const sealOAuthState = (cipher: Cipher, value: OAuthState) => cipher.encrypt(JSON.stringify(value), AAD);
 

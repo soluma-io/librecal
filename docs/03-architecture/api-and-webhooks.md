@@ -25,8 +25,9 @@ Code: `app/api/v1/**`, `features/api/server/*`, `lib/api/*`, `features/apps/serv
 ## Apps and acting for a person
 
 **Install.** The admin names the app and ticks its scopes (none is preselected). Meetpad shows the
-secret once, as `lc_app_<appId>_<secret>`, where the secret is 32 random bytes in base64url. Only
-its SHA-256 is stored (`app.secret_hash`).
+secret once, as `mp_app_<appId>_<secret>`, where the secret is 32 random bytes in base64url. Only
+its SHA-256 is stored (`app.secret_hash`). Secrets issued before 0.21 start with `lc_app_` and are
+still accepted.
 
 **Change.** On the app's page the admin can rename it and tick or untick scopes (at least one
 stays). The scopes are read from `app` on every request, so a change applies from the app's next
@@ -36,7 +37,7 @@ request with the same secret; a revoked app cannot be changed. Each change is in
 **A request** carries two headers:
 
 ```text
-Authorization: Bearer lc_app_<appId>_<secret>
+Authorization: Bearer mp_app_<appId>_<secret>
 Meetpad-Act-As: <the person's OIDC subject, or the verified email address of their account>
 ```
 
@@ -420,16 +421,8 @@ comes from the `embedOrigin` query parameter validated against the event owner's
 domains (if configured) and never `*` for events that carry attendee data.
 
 ```ts
-type EmbedMessage =
-  | { source: 'opencalendar'; type: 'ready' }
-  | { source: 'opencalendar'; type: 'resize'; height: number }
-  | { source: 'opencalendar'; type: 'slot_selected'; start: string; eventTypeSlug: string }
-  | { source: 'opencalendar'; type: 'booking_created'; bookingUid: string; start: string; end: string }
-  | { source: 'opencalendar'; type: 'booking_rescheduled'; bookingUid: string }
-  | { source: 'opencalendar'; type: 'booking_cancelled'; bookingUid: string }
-  | { source: 'opencalendar'; type: 'error'; code: string };
+type EmbedMessage = { source: "meetpad"; version: 1; type: EmbedEvent; data: Record<string, unknown> };
 ```
 
-The parent can send `{ source: 'opencalendar-host', type: 'prefill', name, email, answers }`
-and `{ type: 'theme', ... }`; the iframe accepts these only from the validated parent origin.
+The events, their data and the older source name are in [embeds.md](./embeds.md#events-emb-003).
 Attendee PII is not included in outgoing embed messages beyond the booking uid.

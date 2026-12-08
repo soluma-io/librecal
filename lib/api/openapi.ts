@@ -175,7 +175,7 @@ export function buildOpenApi(fragments: OpenApiFragment[], info: { version: stri
           type: "http",
           scheme: "bearer",
           description:
-            "An app secret, `lc_app_<appId>_<secret>`, shown once when an admin installs the app. Send it with the `Meetpad-Act-As` header naming the person the app acts for. Answers: 400 `act_as_required` without the header; 403 `not_in_app_audience` for an unknown, ambiguous or disabled person; 401 for an unknown, revoked or rotated secret.",
+            "An app secret, `mp_app_<appId>_<secret>`, shown once when an admin installs the app (secrets issued before 0.21 start with `lc_app_` and still work). Send it with the `Meetpad-Act-As` header naming the person the app acts for. Answers: 400 `act_as_required` without the header; 403 `not_in_app_audience` for an unknown, ambiguous or disabled person; 401 for an unknown, revoked or rotated secret.",
         },
       },
     },

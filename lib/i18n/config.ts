@@ -9,7 +9,7 @@ export function isLocale(value: unknown): value is Locale {
 }
 
 export const LANG_PARAM = "lang";
-export const LANG_HEADER = "x-oc-lang";
+export const LANG_HEADER = "x-meetpad-lang";
 
 export const NAMESPACES = [
   "common",

@@ -71,14 +71,14 @@ jobs:
     services:
       postgres:
         image: postgres:16-alpine
-        env: { POSTGRES_USER: opencal, POSTGRES_PASSWORD: opencal, POSTGRES_DB: opencal }
+        env: { POSTGRES_USER: meetpad, POSTGRES_PASSWORD: meetpad, POSTGRES_DB: meetpad }
         ports: ["5432:5432"]
-        options: --health-cmd "pg_isready -U opencal" --health-interval 5s --health-retries 20
+        options: --health-cmd "pg_isready -U meetpad" --health-interval 5s --health-retries 20
       mailpit:
         image: axllent/mailpit:latest
         ports: ["1025:1025", "8025:8025"]
     env:
-      DATABASE_URL: postgres://opencal:opencal@localhost:5432/opencal
+      DATABASE_URL: postgres://meetpad:meetpad@localhost:5432/meetpad
       APP_URL: http://localhost:3000
       SMTP_HOST: localhost
       SMTP_PORT: "1025"

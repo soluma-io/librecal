@@ -14,7 +14,7 @@ import { user } from "./auth";
 export const app = pgTable("app", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
-  /** SHA-256 of the secret in `lc_app_<id>_<secret>`. */
+  /** SHA-256 of the secret in `mp_app_<id>_<secret>` (`lc_app_` before 0.21). */
   secretHash: text("secret_hash").notNull(),
   scopes: text("scopes").array().notNull(),
   createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),

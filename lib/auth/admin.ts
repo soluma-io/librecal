@@ -9,10 +9,11 @@ import { user } from "@/db/schema";
  */
 /**
  * Serializes every change to who is an (active) admin: first-run promotion and ADM-009 actions.
- * The key keeps its original "opencalendar:" name: during a rolling upgrade old and new processes
- * must take the same lock.
+ * Takes the Meetpad key, then the "opencalendar:" key that processes before 0.21 take, so old and
+ * new processes overlapping during a rolling upgrade still exclude each other. Always in this
+ * order, so two new processes cannot deadlock. 0.22 drops the older key.
  */
-export const ADMIN_ROLE_LOCK = sql`SELECT pg_advisory_xact_lock(hashtext('opencalendar:first-admin'))`;
+export const ADMIN_ROLE_LOCK = sql`SELECT pg_advisory_xact_lock(hashtext('meetpad:first-admin')), pg_advisory_xact_lock(hashtext('opencalendar:first-admin'))`;
 
 export async function promoteIfNoAdmin(db: Database, userId: string): Promise<boolean> {
   return db.transaction(async (tx) => {

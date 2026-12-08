@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { getEnv } from "@/lib/env";
-import { gauge, slotLatency } from "@/lib/metrics";
+import { renderMetrics, slotLatency } from "@/lib/metrics";
 
 export const dynamic = "force-dynamic";
 
@@ -27,16 +27,12 @@ export async function GET(request: Request) {
     db.execute(sql`SELECT count(*)::int AS n FROM booking_reference WHERE status = 'failed'`),
     db.execute(sql`SELECT count(*)::int AS n FROM credential WHERE invalid_at IS NOT NULL`),
   ]);
-  const body = [
-    gauge("opencalendar_bookings", "Bookings by status", rows<{ status: string; n: number }>(bookings).map((r) => ({ labels: { status: r.status }, value: r.n }))),
-    gauge(
-      "opencalendar_job_queue_jobs",
-      "Background jobs by queue and state",
-      rows<{ name: string; state: string; n: number }>(queues).map((r) => ({ labels: { queue: r.name, state: r.state }, value: r.n })),
-    ),
-    gauge("opencalendar_calendar_sync_errors", "Booking references whose sync failed", [{ value: rows<{ n: number }>(syncErrors)[0]?.n ?? 0 }]),
-    gauge("opencalendar_invalid_credentials", "Calendar/video connections needing reconnection", [{ value: rows<{ n: number }>(invalid)[0]?.n ?? 0 }]),
-    slotLatency().render(),
-  ].join("\n\n");
-  return new Response(`${body}\n`, { headers: { "content-type": "text/plain; version=0.0.4", "cache-control": "no-store" } });
+  const body = renderMetrics({
+    bookings: rows<{ status: string; n: number }>(bookings),
+    queues: rows<{ name: string; state: string; n: number }>(queues),
+    syncErrors: rows<{ n: number }>(syncErrors)[0]?.n ?? 0,
+    invalidCredentials: rows<{ n: number }>(invalid)[0]?.n ?? 0,
+    slotLatency: slotLatency(),
+  });
+  return new Response(body, { headers: { "content-type": "text/plain; version=0.0.4", "cache-control": "no-store" } });
 }
