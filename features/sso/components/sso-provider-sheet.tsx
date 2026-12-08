@@ -22,6 +22,7 @@ import {
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { CopyButton } from "@/features/dashboard/components/copy-button";
 import { idle } from "@/lib/actions";
@@ -87,6 +88,7 @@ export function SsoProviderSheet({ sheet, closeHref }: { sheet: Sheet; closeHref
     entityId: provider?.source === "manual" ? provider.idp.entityId : "",
     ssoUrl: provider?.source === "manual" ? provider.idp.ssoUrl : "",
     certificate: provider?.certificate ?? "",
+    idpInitiated: provider?.idpInitiated ?? false,
   });
   const [confirming, setConfirming] = useState(false);
   const [removeError, setRemoveError] = useState<string>();
@@ -103,7 +105,7 @@ export function SsoProviderSheet({ sheet, closeHref }: { sheet: Sheet; closeHref
     "aria-invalid": errors[key] ? true : undefined,
     "aria-describedby": errors[key] ? `sso-${key}-error` : undefined,
   });
-  const set = (key: keyof typeof values) => (e: { target: { value: string } }) => setValues((v) => ({ ...v, [key]: e.target.value }));
+  const set = (key: Exclude<keyof typeof values, "idpInitiated">) => (e: { target: { value: string } }) => setValues((v) => ({ ...v, [key]: e.target.value }));
   const payload = { ...values, providerId, isNew: provider === null };
 
   const remove = () =>
@@ -218,6 +220,19 @@ export function SsoProviderSheet({ sheet, closeHref }: { sheet: Sheet; closeHref
             ))}
           </ul>
         )}
+
+        <div className="flex min-h-14 items-center gap-3 rounded-lg border border-border px-3 py-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <label htmlFor="sso-idpInitiated" className="text-sm font-medium">{t("idpInitiated")}</label>
+            <span id="sso-idpInitiated-hint" className="text-xs text-muted-foreground">{t("idpInitiatedHint")}</span>
+          </div>
+          <Switch
+            id="sso-idpInitiated"
+            checked={values.idpInitiated}
+            onCheckedChange={(idpInitiated) => setValues((v) => ({ ...v, idpInitiated }))}
+            aria-describedby="sso-idpInitiated-hint"
+          />
+        </div>
 
         <ServiceProviderValues sp={sp} saved={provider !== null} />
 

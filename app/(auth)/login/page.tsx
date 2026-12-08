@@ -31,7 +31,7 @@ const ERRORS = {
   saml_error: "ssoFailed",
   invalid_saml_response: "ssoFailed",
   replay_detected: "ssoFailed",
-  unsolicited_response: "ssoFailed",
+  unsolicited_response: "ssoUnsolicited",
   invalid_state: "ssoFailed",
 } as const;
 

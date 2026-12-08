@@ -6,6 +6,44 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.23.0] - 2026-12-08
+
+Single sign-on tested against real identity providers: Keycloak in CI, authentik in a lab run.
+Keycloak's metadata now saves, and each SAML provider can allow sign-in started at the identity
+provider. No migration.
+
+### Added
+- **Sign-in started at the identity provider, per SAML provider** (AUTH-007). **Settings > Access
+  > Single sign-on**, a provider's **Allow sign-in from the identity provider**: people can then
+  start from the identity provider's app list (Keycloak's account console, authentik's library,
+  Entra's My Apps) and land on **Home**. Off by default. A provider that doesn't allow it now says
+  so on the sign-in page ("This sign-in was started at the identity provider…") instead of a
+  general failure. The responses pass every other check as before: signature, audience,
+  recipient, timestamps, single use and domains.
+- **Single sign-on guide for administrators**: Keycloak and authentik, SAML and OpenID Connect,
+  click by click, plus Google Workspace and Entra ID
+  ([docs/06-user-guide/single-sign-on.md](docs/06-user-guide/single-sign-on.md)).
+- **SSO lab** (`tests/sso/lab.sh`): Meetpad's production build against Keycloak 26.8 (realm
+  from `dev/keycloak/meetpad-realm.json`) in a new CI job, and against authentik 2026.8
+  (`dev/authentik/meetpad-blueprint.yaml`) on demand. It signs in by SAML from both ends and by
+  OIDC, and checks the refusals: unsigned, wrong certificate, tampered, replayed, wrong domain,
+  expired, and clocks more than 5 minutes apart.
+
+### Fixed
+- **Keycloak's SAML metadata is accepted.** Keycloak's realm metadata says
+  `WantAuthnRequestsSigned="true"` for every client, and Meetpad refused it ("asks for signed
+  requests"). It is now saved with `false`; the guide has the Keycloak client setting that
+  matters ("Client signature required" off).
+- **A sign-in link opened twice explains itself.** Opening a Google, Microsoft or single sign-on
+  callback again (a second tab, a link pasted into another browser) sent people to the landing
+  page with nothing said. They now come back to the sign-in page, which says "Sign-in didn't
+  complete" (AUTH-007).
+
+### Upgrade notes
+- No migration and no new setting. Existing SAML providers keep refusing sign-ins started at the
+  identity provider until an admin turns the switch on. Rolling back to 0.22.0 needs no schema
+  change; a provider saved with the switch on is then refused again at those sign-ins.
+
 ## [0.22.0] - 2026-12-08
 
 People show with their pictures in Users and Members, bookings of a managed event type's copies
