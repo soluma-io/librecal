@@ -71,7 +71,11 @@ function asServerAction(cookie: string, path = "/settings?tab=profile") {
 }
 /** A form posted before JavaScript loaded: Next.js runs the action from the form body, no `next-action`. */
 function asFormPost(cookie: string, path = "/settings?tab=profile") {
-  request.headers = new Headers({ cookie, "content-type": "multipart/form-data; boundary=----meetpad", "x-meetpad-path": path });
+  request.headers = new Headers({ cookie, "content-type": "multipart/form-data; boundary=----meetpad", "x-meetpad-method": "POST", "x-meetpad-path": path });
+}
+/** An action's redirect target, rendered by Next.js with a GET that keeps the action's content type. */
+function asActionRedirect(cookie: string, path = "/home") {
+  request.headers = new Headers({ cookie, "content-type": "multipart/form-data; boundary=----meetpad", "x-meetpad-method": "GET", "x-meetpad-path": path });
 }
 function asPage(cookie: string) {
   request.headers = new Headers({ cookie, "x-meetpad-path": "/settings" });
@@ -129,6 +133,9 @@ describe("Server Actions while an admin views as a member (ADM-016)", () => {
     await expect(saveImpersonationConsentAction("write")).rejects.toMatchObject({ href: "/settings?tab=profile&impersonation=account" });
     expect(await nameOf(member.id)).toBe("mo");
     expect((await db.select().from(user).where(eq(user.id, member.id)))[0].impersonationConsent).toBe("read");
+    // The page an action redirects to renders: it is not the action.
+    asActionRedirect(cookie);
+    expect((await requireUser()).id).toBe(member.id);
   });
 
   it("an impersonated session is never an admin, and calendar connections follow the mode", async () => {

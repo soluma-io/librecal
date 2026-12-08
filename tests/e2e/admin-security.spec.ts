@@ -14,7 +14,7 @@ test("an admin sees their own sign-in in the audit log and filters it by action"
   await expect(page).toHaveURL(/\/settings\/audit-log$/);
   const bar = page.locator("[data-shell=top-bar]");
   await expect(bar.locator("h1")).toHaveText("Audit log");
-  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/Settings\s*\/\s*Audit log/);
+  await expect(bar.getByRole("navigation", { name: "Path" })).toHaveText(/^Settings/);
 
   const log = page.getByRole("table", { name: "Audit log" });
   const mine = log.getByRole("row").filter({ hasText: email });

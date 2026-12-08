@@ -123,14 +123,21 @@ export function authEndpointVerdict(path: string, write: boolean): "allow" | Ref
  */
 export type ActionAccess = "write" | "read" | "account";
 
+/** The request's method, set by the proxy (Server Components can't read it otherwise). */
+export const REQUEST_METHOD_HEADER = "x-meetpad-method";
+
 /**
  * Whether a request may run a Server Action, judged the way Next.js does: one sent by the client
  * runtime carries `next-action`; a form posted before JavaScript loads carries only a form body
  * (the action id is a form field). Either must count, or a form posted without the header would
- * pass as a page render. A page render (GET) has neither. Fails closed: any form body counts.
+ * pass as a page render. A form body counts only on a POST: when an action redirects, Next.js
+ * renders the target with a GET that drops `next-action` but keeps the action's other headers,
+ * its content type included. Fails closed: without the proxy's method header, a form body counts.
  */
 export function isServerActionRequest(headers: Headers): boolean {
   if (headers.has("next-action")) return true;
+  const method = headers.get(REQUEST_METHOD_HEADER);
+  if (method !== null && method.toUpperCase() !== "POST") return false;
   const type = headers.get("content-type")?.toLowerCase() ?? "";
   return type.startsWith("multipart/form-data") || type.startsWith("application/x-www-form-urlencoded");
 }

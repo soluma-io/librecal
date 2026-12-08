@@ -46,11 +46,11 @@ test("an admin adds an identity provider and copies Meetpad's values first", asy
 
   await sheet.getByLabel("Name", { exact: true }).fill("Test IdP");
   await sheet.getByLabel("Email domains").fill(DOMAIN);
-  await sheet.getByLabel("Metadata XML").fill("<not-metadata/>");
+  await sheet.getByLabel("Metadata XML", { exact: true }).fill("<not-metadata/>");
   await sheet.getByRole("button", { name: /^Save/ }).click();
   await expect(sheet.getByText("This is not SAML identity provider metadata")).toBeVisible();
 
-  await sheet.getByLabel("Metadata XML").fill(idp.metadataXml);
+  await sheet.getByLabel("Metadata XML", { exact: true }).fill(idp.metadataXml);
   await sheet.getByRole("button", { name: /^Save/ }).click();
   await expect(sheet).toHaveCount(0);
   const row = admin.getByRole("row").filter({ hasText: "Test IdP" });

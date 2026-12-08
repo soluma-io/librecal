@@ -204,6 +204,11 @@ describe("isServerActionRequest", () => {
     expect(isServerActionRequest(h({ "content-type": "application/x-www-form-urlencoded" }))).toBe(true);
     expect(isServerActionRequest(h({ "content-type": "Multipart/Form-Data; boundary=y" }))).toBe(true);
   });
+  it("counts a form body only on a POST", () => {
+    expect(isServerActionRequest(h({ "content-type": "multipart/form-data; boundary=x", "x-meetpad-method": "POST" }))).toBe(true);
+    // An action's redirect is rendered by a GET that keeps the action's content type.
+    expect(isServerActionRequest(h({ "content-type": "multipart/form-data; boundary=x", "x-meetpad-method": "GET" }))).toBe(false);
+  });
   it("lets a page render through", () => {
     expect(isServerActionRequest(h({ accept: "text/html" }))).toBe(false);
     expect(isServerActionRequest(h({}))).toBe(false);

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { execSql, guardBrowserErrors, pickOption, signUpAs, waitForHydration } from "./helpers";
+import { execSql, guardBrowserErrors, pickOption, signUpAs } from "./helpers";
 
 /**
  * Settings > Integrations > Calendars (INT-020): an admin adds a delegation in the sheet and
@@ -29,12 +29,16 @@ test("a member can't open the Calendars tab", async ({ page }) => {
 test("an admin adds a Microsoft 365 delegation, sees it listed, and removes it", async ({ page }) => {
   await signUpAs(page, "admin", "Admin Ida", "delegadmin");
   await page.goto("/settings/integrations?tab=calendars");
-  await waitForHydration(page);
   await expect(page.getByRole("heading", { name: "Calendar delegation" })).toBeVisible();
 
   await page.getByRole("link", { name: "Add delegation" }).click();
   const sheet = page.locator("[data-shell=sheet]");
   await expect(sheet.getByRole("heading", { name: "Add delegation" })).toBeVisible();
+  // The list has no form of its own; the sheet's form must be hydrated before typing.
+  await page.waitForFunction(() => {
+    const form = document.querySelector("[data-shell=sheet] form");
+    return !!form && Object.keys(form).some((key) => key.startsWith("__reactFiber$"));
+  });
   await expect(sheet.getByText("Set up in Google Workspace")).toBeVisible();
   await pickOption(page, sheet.getByLabel("Provider"), "Microsoft 365");
   await expect(sheet.getByText("Set up in Microsoft Entra")).toBeVisible();

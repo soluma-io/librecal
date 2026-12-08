@@ -11,7 +11,8 @@ import { signUpVerified, waitForHydration } from "./helpers";
  *   COMPARE_DIR=/some/folder npx playwright test tests/e2e/screens.spec.ts --project=chromium
  * Every screen is taken at 390, 768 and 1440 px, light and dark. One admin, one manager and one
  * member sign up; the rest (teams, bookings, webhooks, apps, schedules, forms, attributes) is
- * written straight to the database, so the screens show filled pages.
+ * written straight to the database, so the screens show filled pages. COMPARE_SET picks another
+ * set: `ia` (every main screen per role) or `admin` (administration and security).
  */
 
 const OUT = process.env.COMPARE_DIR ? path.resolve(process.env.COMPARE_DIR) : "";
@@ -410,6 +411,31 @@ const IA_SCREENS: Screen[] = [
   { name: "admin-settings", as: "admin", path: () => "/settings" },
 ];
 
+/** Signs the admin in as the member (who allowed changes), so the screen shows the banner. */
+async function signInAsMember(page: Page) {
+  await barMenu(page);
+  await page.getByRole("menuitem", { name: /^Sign in as / }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Reason").fill("Checking a booking");
+  await dialog.getByRole("button", { name: /^Sign in as / }).click();
+  await expect(page.getByText(/You’re signed in as/)).toBeVisible();
+  await page.waitForLoadState("networkidle");
+}
+
+/**
+ * The administration and security set (COMPARE_SET=admin): the audit log, Access with single
+ * sign-on and the blocklist, the member page's menu with Sign in as, the impersonation banner,
+ * the member's consent and the organization's calendar delegations.
+ */
+const ADMIN_SCREENS: Screen[] = [
+  { name: "admin-audit-log", as: "admin", path: () => "/settings/audit-log" },
+  { name: "admin-access", as: "admin", path: () => "/settings/access" },
+  { name: "admin-user-menu", as: "admin", path: (w) => `/settings/users/${w.ids.member}`, open: barMenu },
+  { name: "admin-impersonating", as: "admin", path: (w) => `/settings/users/${w.ids.member}`, open: signInAsMember, widths: [390, 1440] },
+  { name: "member-security", as: "member", path: () => "/settings/security" },
+  { name: "admin-delegation", as: "admin", path: () => "/settings/integrations?tab=calendars" },
+];
+
 async function shoot(browser: Browser, screen: Screen) {
   for (const size of WIDTHS) {
     if (screen.widths && !screen.widths.includes(size.width)) continue;
@@ -453,7 +479,17 @@ test("seed the organization", async ({ browser }) => {
   world = await seed(browser);
 });
 
-for (const screen of process.env.COMPARE_SET === "ia" ? IA_SCREENS : SCREENS) {
+test("administration extras", async () => {
+  test.skip(process.env.COMPARE_SET !== "admin");
+  await sql(`UPDATE "user" SET impersonation_consent = 'write' WHERE id = $1`, [world.ids.member]);
+  await sql(
+    `INSERT INTO blocklist_entry (id, kind, value, reason, created_by) VALUES ($1, 'domain', 'spam.example', 'Repeated fake bookings', $3), ($2, 'email', 'no-show@example.net', NULL, $3) ON CONFLICT DO NOTHING`,
+    [randomUUID(), randomUUID(), world.ids.admin],
+  );
+});
+
+const SETS: Record<string, Screen[]> = { ia: IA_SCREENS, admin: ADMIN_SCREENS };
+for (const screen of SETS[process.env.COMPARE_SET ?? ""] ?? SCREENS) {
   test(`screen ${screen.name}`, async ({ browser }) => {
     test.setTimeout(240_000); // a development server compiles each page on first use
     await shoot(browser, screen);
