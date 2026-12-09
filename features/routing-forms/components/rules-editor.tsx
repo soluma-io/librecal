@@ -246,7 +246,7 @@ export function RulesEditor({ rules, fallback, fields, eventTypes, onChange, onF
 
   return (
     <section className="flex flex-col" aria-labelledby="rules-heading">
-      <h2 id="rules-heading" className="flex h-8 items-center text-xs font-medium text-muted-foreground">
+      <h2 id="rules-heading" className="flex h-8 items-center text-sm font-medium">
         {t("heading")}
       </h2>
       <ol className="flex flex-col">

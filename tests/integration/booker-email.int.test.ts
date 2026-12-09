@@ -1,8 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bookerEmailCode } from "@/db/schema";
-import { createBooking } from "@/features/bookings/server/service";
-import { checkBookerCode, sendBookerCode } from "@/features/bookings/server/verify-email";
+import { cancelByAttendee, createBooking } from "@/features/bookings/server/service";
+import { BookerCodeUsed, checkBookerCode, consumeBookerCode, sendBookerCode } from "@/features/bookings/server/verify-email";
 import { createEventType, findPublicEventType, findPublicHost } from "@/features/event-types/server/service";
 import { createMaintenanceHandler } from "@/jobs/maintenance";
 import { booker, code, form, MON, NOW, world } from "./team-fixtures";
@@ -107,22 +107,79 @@ describe("booker email verification (EVT-022)", () => {
     const [row] = await db.select().from(bookerEmailCode);
     expect(row.codeHash).not.toContain(real);
     const wrong = real === "000000" ? "000001" : "000000";
-    expect(await checkBookerCode(db, { eventTypeId: id, email: "b1@example.com", code: wrong, now: NOW })).toBe(false);
-    expect(await checkBookerCode(db, { eventTypeId: id, email: "B1@example.com", code: real, now: NOW })).toBe(true);
+    expect(await checkBookerCode(db, { eventTypeId: id, email: "b1@example.com", code: wrong, now: NOW })).toBeNull();
+    expect(await checkBookerCode(db, { eventTypeId: id, email: "B1@example.com", code: real, now: NOW })).toBe(row.id);
   });
 
   it("locks a code after six attempts, even for the right one", async () => {
     const id = await setup({ requiresBookerEmailVerification: true });
     const { code: real } = await sendBookerCode(db, { eventTypeId: id, email: "b1@example.com", now: NOW });
     const wrong = real === "000000" ? "000001" : "000000";
-    for (let i = 0; i < 5; i++) expect(await checkBookerCode(db, { eventTypeId: id, email: "b1@example.com", code: wrong, now: NOW })).toBe(false);
-    expect(await checkBookerCode(db, { eventTypeId: id, email: "b1@example.com", code: real, now: NOW })).toBe(false);
+    for (let i = 0; i < 5; i++) expect(await checkBookerCode(db, { eventTypeId: id, email: "b1@example.com", code: wrong, now: NOW })).toBeNull();
+    expect(await checkBookerCode(db, { eventTypeId: id, email: "b1@example.com", code: real, now: NOW })).toBeNull();
   });
 
   it("an expired code fails", async () => {
     const id = await setup({ requiresBookerEmailVerification: true });
     const { code: real } = await sendBookerCode(db, { eventTypeId: id, email: "b1@example.com", now: NOW });
-    expect(await checkBookerCode(db, { eventTypeId: id, email: "b1@example.com", code: real, now: NOW + 10 * MINUTE + 1 })).toBe(false);
+    expect(await checkBookerCode(db, { eventTypeId: id, email: "b1@example.com", code: real, now: NOW + 10 * MINUTE + 1 })).toBeNull();
+  });
+
+  it("a booking the booker limit refuses leaves the code unused for the next try", async () => {
+    await setup({ requiresBookerEmailVerification: true, maxActiveBookingsPerBooker: 1 });
+    const host = (await findPublicHost(db, "ada"))!;
+    const eventType = (await findPublicEventType(db, host.id, "intro"))!;
+    const held = await createBooking(db, { host, eventType, start: MON("10:00"), durationMin: 30, booker: booker(), guests: [], now: NOW });
+    await sendBookerCodeAction({ ...ref, email: "b1@example.com" });
+    const emailCode = sentCode();
+
+    const refused = await attempt({ emailCode, start: MON("11:00") });
+    expect(refused).toMatchObject({ ok: false, message: expect.stringContaining("maximum number of upcoming bookings") });
+    const [row] = await db.select().from(bookerEmailCode);
+    expect(row.consumedAt).toBeNull();
+
+    // The booker frees their place and tries again with the same code: no Resend needed.
+    await cancelByAttendee(db, { uid: held.booking.uid, token: held.token, now: NOW });
+    expect((await attempt({ emailCode, start: MON("11:00") })).ok).toBe(true);
+    const [used] = await db.select().from(bookerEmailCode);
+    expect(used.consumedAt).not.toBeNull();
+  });
+
+  it("a taken slot leaves the code unused, and a booking that is made uses it up", async () => {
+    await setup({ requiresBookerEmailVerification: true });
+    const host = (await findPublicHost(db, "ada"))!;
+    const eventType = (await findPublicEventType(db, host.id, "intro"))!;
+    await createBooking(db, { host, eventType, start: MON("10:00"), durationMin: 30, booker: booker(2), guests: [], now: NOW });
+    await sendBookerCodeAction({ ...ref, email: "b1@example.com" });
+    const emailCode = sentCode();
+
+    expect(await attempt({ emailCode, start: MON("10:00") })).toMatchObject({ ok: false, message: expect.stringContaining("just taken") });
+    expect((await attempt({ emailCode, start: MON("11:00") })).ok).toBe(true);
+    // Used up: another booking with it is refused.
+    expect(await attempt({ emailCode, start: MON("12:00") })).toMatchObject({ ok: false, fieldErrors: { emailCode: "That code is not right or has expired." } });
+  });
+
+  it("a wrong code still counts as an attempt, through the booking form too", async () => {
+    await setup({ requiresBookerEmailVerification: true });
+    await sendBookerCodeAction({ ...ref, email: "b1@example.com" });
+    const emailCode = sentCode();
+    const wrong = emailCode === "000000" ? "000001" : "000000";
+    for (let i = 0; i < 5; i++) {
+      expect(await attempt({ emailCode: wrong })).toMatchObject({ ok: false, fieldErrors: { emailCode: expect.any(String) } });
+    }
+    const [row] = await db.select().from(bookerEmailCode);
+    expect(row).toMatchObject({ attempts: 5, consumedAt: null });
+    // The sixth try fails even with the right code.
+    expect(await attempt({ emailCode })).toMatchObject({ ok: false, fieldErrors: { emailCode: expect.any(String) } });
+  });
+
+  it("a code another booking used in the meantime is not used twice", async () => {
+    const id = await setup({ requiresBookerEmailVerification: true });
+    const { code: real } = await sendBookerCode(db, { eventTypeId: id, email: "b1@example.com", now: NOW });
+    const codeId = (await checkBookerCode(db, { eventTypeId: id, email: "b1@example.com", code: real, now: NOW }))!;
+    expect(codeId).not.toBeNull();
+    await db.transaction((tx) => consumeBookerCode(tx, codeId, NOW));
+    await expect(db.transaction((tx) => consumeBookerCode(tx, codeId, NOW))).rejects.toBeInstanceOf(BookerCodeUsed);
   });
 
   it("limits sends to five an hour per email", async () => {

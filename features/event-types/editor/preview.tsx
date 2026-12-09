@@ -71,25 +71,39 @@ function sampleSlot(minutes: number): { start: number; end: number } {
 }
 
 /**
- * Scales its child from the booking page's design width down to the space there is, as CSS
- * `zoom` (layout shrinks with it, so nothing overflows). A phone shows it at full size.
+ * Scales its child from the booking page's design width down to the space there is. A phone shows it
+ * at full size. It is laid out at the design width and drawn smaller with a transform, its box set to
+ * the scaled height: CSS `zoom` lays text out at the small size, where each glyph's place is rounded
+ * to a whole pixel and times read "9:4 5 AM". Geometric text keeps the scaled words' spaces whole.
  */
 function Scaled({ children }: { children: ReactNode }) {
   const [box, setBox] = useState<HTMLDivElement | null>(null);
-  // Unknown until the column is measured: the page stays invisible rather than jump from 1 to its zoom.
-  const [zoom, setZoom] = useState<number | null>(null);
+  const [page, setPage] = useState<HTMLDivElement | null>(null);
+  // Unknown until the column is measured: the page stays invisible rather than jump from 1 to its scale.
+  const [scale, setScale] = useState<number | null>(null);
+  const [height, setHeight] = useState(0);
   useLayoutEffect(() => {
-    if (!box) return;
-    const fit = () => setZoom(box.clientWidth >= DESIGN_WIDTH || box.clientWidth < 420 ? 1 : box.clientWidth / DESIGN_WIDTH);
+    if (!box || !page) return;
+    const fit = () => {
+      setScale(box.clientWidth >= DESIGN_WIDTH || box.clientWidth < 420 ? 1 : box.clientWidth / DESIGN_WIDTH);
+      setHeight(page.offsetHeight);
+    };
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(box);
+    observer.observe(page);
     return () => observer.disconnect();
-  }, [box]);
-  const style = zoom === null ? { visibility: "hidden" as const } : zoom < 1 ? { zoom, width: DESIGN_WIDTH } : undefined;
+  }, [box, page]);
+  const scaled = scale !== null && scale < 1;
   return (
-    <div ref={setBox} className="min-w-0">
-      <div style={style}>{children}</div>
+    <div ref={setBox} data-preview-scale={scale ?? undefined} className="min-w-0" style={scaled ? { height: height * scale, overflow: "clip" } : undefined}>
+      <div
+        ref={setPage}
+        className="[text-rendering:geometricPrecision]"
+        style={scale === null ? { visibility: "hidden" } : scaled ? { width: DESIGN_WIDTH, transform: `scale(${scale})`, transformOrigin: "top left" } : undefined}
+      >
+        {children}
+      </div>
     </div>
   );
 }

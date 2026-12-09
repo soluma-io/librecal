@@ -138,12 +138,19 @@ export async function findSeat(db: Database, bookingId: string, token: string | 
 }
 
 /**
- * EVT-012: an attendee gives up their seat. The last seat cancels the whole booking, which the
- * caller learns from `bookingCancelled`.
+ * EVT-012: an attendee gives up their seat, with the reason the event type may ask bookers for.
+ * The last seat cancels the whole booking, which keeps that reason; the caller learns it from
+ * `bookingCancelled`. Otherwise the seat row is deleted and the reason only travels in the emails.
  */
 export async function cancelSeat(
   db: Database,
-  input: { uid: string; token: string; now: number; onCommit?: (tx: Tx, row: BookingRow, seat: AttendeeRow, bookingCancelled: boolean) => Promise<void> },
+  input: {
+    uid: string;
+    token: string;
+    reason?: string;
+    now: number;
+    onCommit?: (tx: Tx, row: BookingRow, seat: AttendeeRow, bookingCancelled: boolean) => Promise<void>;
+  },
 ): Promise<{ booking: BookingRow; seatId: string; bookingCancelled: boolean }> {
   return refreshDisplay(db.transaction(async (tx) => {
     const [row] = await tx.select().from(booking).where(eq(booking.uid, input.uid)).for("update");
@@ -157,6 +164,7 @@ export async function cancelSeat(
     if (row.endAt.getTime() <= input.now) throw new BookingFailure("IN_PAST");
     const policy = await policyFor(tx, row.eventTypeId);
     if (policy && !attendeeMayCancel(policy, row.startAt.getTime(), input.now)) throw new BookingFailure("NOT_ALLOWED");
+    assertCancelReason(policy?.cancellationReasonRequired, "attendee", input.reason);
     const remaining = await tx.select({ id: attendee.id }).from(attendee).where(and(eq(attendee.bookingId, row.id), eq(attendee.isGuest, false)));
     const last = remaining.length <= 1;
     let next = row;
@@ -164,7 +172,14 @@ export async function cancelSeat(
       await deactivate(tx, row.id);
       [next] = await tx
         .update(booking)
-        .set({ status: "cancelled", manageTokenSealed: null, cancelledBy: "attendee", cancelledAt: new Date(input.now), sequence: row.sequence + 1 })
+        .set({
+          status: "cancelled",
+          manageTokenSealed: null,
+          cancelledBy: "attendee",
+          cancellationReason: input.reason?.trim() || null,
+          cancelledAt: new Date(input.now),
+          sequence: row.sequence + 1,
+        })
         .where(eq(booking.id, row.id))
         .returning();
     } else {

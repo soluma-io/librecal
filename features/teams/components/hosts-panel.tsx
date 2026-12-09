@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { FormField } from "@/components/form-field";
+import { FieldRow } from "@/components/section-layout";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -67,10 +67,11 @@ export function HostsPanel({
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className={inEditor ? "text-base font-semibold" : "font-medium"}>{t("title")}</h2>
-      <p className="text-sm text-muted-foreground">
-        {roundRobin ? t("introRoundRobin") : t("introCollective")}
-      </p>
+      {/* The heading and its intro as every editor section has them (Section in the editor's state). */}
+      <div className="flex flex-col gap-1">
+        <h2 className={inEditor ? "text-base font-semibold" : "font-medium"}>{t("title")}</h2>
+        <p className="text-sm text-muted-foreground">{roundRobin ? t("introRoundRobin") : t("introCollective")}</p>
+      </div>
       {hosts.length === 0 && (
         <Alert variant="destructive">
           <AlertDescription>{t("none")}</AlertDescription>
@@ -88,7 +89,7 @@ export function HostsPanel({
                 </span>
               </div>
             </div>
-            <ul className="flex flex-col gap-2">
+            <ul data-pick-list className="flex flex-col gap-2">
               {members.map((m) => {
                 const host = byId.get(m.userId);
                 return (
@@ -110,10 +111,10 @@ export function HostsPanel({
                     {host && roundRobin && (
                       <>
                         <Field orientation="horizontal" className="w-auto">
-                          <Checkbox
+                          <Switch
                             id={`host-fixed-${m.userId}`}
                             checked={host.isFixed}
-                            onCheckedChange={(v) => patch(m.userId, { isFixed: v === true })}
+                            onCheckedChange={(isFixed) => patch(m.userId, { isFixed })}
                           />
                           <FieldLabel htmlFor={`host-fixed-${m.userId}`} className="font-normal">
                             {t("fixed")}
@@ -157,17 +158,18 @@ export function HostsPanel({
             </ul>
             {errors.hosts && <p className="text-xs text-destructive">{errors.hosts}</p>}
             {roundRobin && (
-              <FormField label={t("window")} htmlFor="rr-window" error={errors.roundRobinWindowDays}>
+              // A setting of the section, so a row like the editor's others (label left, the number beside it).
+              <FieldRow label={t("window")} htmlFor="rr-window" error={errors.roundRobinWindowDays}>
                 <Input
                   id="rr-window"
                   type="number"
                   min={1}
                   max={365}
-                  className="w-32"
+                  className="w-40"
                   value={rrWindow}
                   onChange={(e) => setRrWindow(Number(e.target.value) || 1)}
                 />
-              </FormField>
+              </FieldRow>
             )}
           </>
         )}

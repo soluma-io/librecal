@@ -1,11 +1,11 @@
 "use client";
 
-import { CheckIcon, ChevronsUpDownIcon } from "lucide-react";
+import { CheckIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { useId, useState } from "react";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { FIELD_TRIGGER_CLASS, FieldChevron } from "@/components/ui/select";
 import { cn } from "@/lib/cn";
 
 export type ComboboxOption = { value: string; label: string };
@@ -48,6 +48,7 @@ export function Combobox({
   const searchPlaceholder = searchPlaceholderProp ?? t("search");
   const emptyText = emptyTextProp ?? t("noResults");
   const [open, setOpen] = useState(false);
+  const listId = useId();
   const [internal, setInternal] = useState(defaultValue ?? "");
   const current = value ?? internal;
   const selected = options.find((o) => o.value === current);
@@ -55,21 +56,23 @@ export function Combobox({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
+        <button
           id={id}
           type="button"
-          variant="outline"
           role="combobox"
           aria-expanded={open}
+          aria-controls={listId}
           disabled={disabled}
-          className={cn("w-full justify-between font-normal", !selected && "text-muted-foreground", className)}
+          data-slot="combobox-trigger"
+          data-placeholder={selected ? undefined : ""}
+          className={cn(FIELD_TRIGGER_CLASS, "h-8 w-full", className)}
           {...aria}
         >
           <span className="truncate">{selected?.label ?? placeholder}</span>
-          <ChevronsUpDownIcon className="opacity-50" aria-hidden />
-        </Button>
+          <FieldChevron />
+        </button>
       </PopoverTrigger>
-      <PopoverContent className="w-(--radix-popover-trigger-width) min-w-64 p-0" align="start">
+      <PopoverContent id={listId} className="w-(--radix-popover-trigger-width) min-w-64 p-0" align="start">
         <Command>
           <CommandInput placeholder={searchPlaceholder} />
           <CommandList>

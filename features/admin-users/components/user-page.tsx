@@ -82,7 +82,7 @@ function DeleteAccount({ user }: { user: UserPageData }) {
         <form action={dispatch} className="flex flex-col gap-4">
           <input type="hidden" name="userId" value={user.id} />
           <FormField label={t("deleteConfirm", { email: user.email })} htmlFor="confirm-delete" error={serverText(state.fieldErrors?.confirm)}>
-            <Input id="confirm-delete" name="confirm" autoComplete="off" className="h-8 rounded-md" />
+            <Input id="confirm-delete" name="confirm" autoComplete="off" className="h-8" />
           </FormField>
           {state.status === "error" && !state.fieldErrors && (
             <Alert variant="destructive">
@@ -90,7 +90,7 @@ function DeleteAccount({ user }: { user: UserPageData }) {
             </Alert>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel className="h-8 rounded-md">{t("cancel")}</AlertDialogCancel>
+            <AlertDialogCancel className="h-8">{t("cancel")}</AlertDialogCancel>
             <Button type="submit" disabled={pending} className="h-8 rounded-md bg-destructive-soft px-3 text-destructive hover:bg-destructive-soft/80">
               {pending && <Spinner />}
               {pending ? t("deleting") : t("deleteButton")}
@@ -134,8 +134,8 @@ function AdminActions({ user }: { user: UserPageData }) {
               <AlertDialogDescription>{t("disableDescription")}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel className="h-8 rounded-md">{t("cancel")}</AlertDialogCancel>
-              <AlertDialogAction className="h-8 rounded-md" onClick={() => setDisabled(true)}>{t("disable")}</AlertDialogAction>
+              <AlertDialogCancel className="h-8">{t("cancel")}</AlertDialogCancel>
+              <AlertDialogAction className="h-8" onClick={() => setDisabled(true)}>{t("disable")}</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

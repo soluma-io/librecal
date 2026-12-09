@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 import { SectionAdd } from "@/components/config-page";
+import { cn } from "@/lib/cn";
 import { RowMenu } from "@/components/overflow-menu";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
@@ -56,9 +57,10 @@ export function WorkflowsPanel({ scope, workflows, newInTopBar = false, inEditor
   const current = open && open !== "new" ? (workflows.find((w) => w.id === open) ?? null) : null;
 
   return (
-    <section aria-labelledby="workflows-title" className="flex flex-col gap-2">
-      {/* The section's add button ends its heading's line (docs/04-development/ui-shell.md). */}
-      <div data-section-head className="flex min-w-0 items-center justify-between gap-3">
+    <section aria-labelledby="workflows-title" className={cn("flex flex-col", inEditor ? "gap-1" : "gap-2")}>
+      {/* The section's add button ends its heading's line (docs/04-development/ui-shell.md). In the
+          editor the line keeps the heading's height, so the heading sits where every section's does. */}
+      <div data-section-head className={cn("flex min-w-0 items-center justify-between gap-3", inEditor && "h-6")}>
         <h2 id="workflows-title" className={inEditor ? "text-base font-semibold" : "text-sm font-semibold"}>
           {t("title")}
         </h2>
@@ -66,7 +68,7 @@ export function WorkflowsPanel({ scope, workflows, newInTopBar = false, inEditor
       </div>
       <p className="text-sm text-muted-foreground">{scope.kind === "team" ? t("introTeam") : t("introEventType")}</p>
       {workflows.length > 0 && (
-        <ul className="flex flex-col">
+        <ul className={cn("flex flex-col", inEditor && "pt-1")}>
           {workflows.map((w) => (
             <li key={w.id} className="flex min-h-14 items-center gap-3 border-b border-border px-2">
               <Link href={hrefFor(w.id)} scroll={false} className="flex min-w-0 flex-1 flex-col py-2 hover:underline">

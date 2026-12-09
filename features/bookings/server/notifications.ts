@@ -54,6 +54,11 @@ export type BookingEmailEvent =
       rebookUrl?: string;
       skipHost?: boolean;
       seat?: AttendeeRow;
+      /**
+       * Why `seat` gave up their seat (EVT-012). The booking goes on and keeps no reason of its
+       * own, so it travels here; otherwise the booking's cancellation reason is used.
+       */
+      reason?: string;
       /** As for `scheduled`: the sync deletes the organizer's calendar event, so no CANCEL is mailed. */
       hostCalendarSynced?: boolean;
     };
@@ -315,7 +320,7 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
             // A single seat leaving must not cancel the host's (still running) event.
             ...(!(seatOnly && r.audience === "host") && !inHostCalendar && { ics: { method: "CANCEL" as const, content: bookingIcs(event.details, "CANCEL", appUrl, now, { viewer, anonymous }) } }),
             cancelledBy: b.cancelledBy ?? (event.seat ? "attendee" : "system"),
-            ...(b.cancellationReason && { reason: b.cancellationReason }),
+            ...((event.reason || b.cancellationReason) && { reason: event.reason || b.cancellationReason! }),
             ...(r.audience === "attendee" && event.rebookUrl && { rebookUrl: event.rebookUrl }),
             // A seat leaving a booking that goes on refunds nothing of the booking's payment.
             ...(money && !r.guest && !seatOnly && { refund: money }),

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import type { RoutingField, RoutingFieldType } from "@/db/schema/routing";
 import { useServerText } from "@/lib/i18n/server-text-client";
@@ -61,7 +62,7 @@ export function FieldsEditor({ fields, onChange, errors: rawErrors }: Props) {
 
   return (
     <section className="flex flex-col" aria-labelledby="fields-heading">
-      <h2 id="fields-heading" className="flex h-8 items-center text-xs font-medium text-muted-foreground">
+      <h2 id="fields-heading" className="flex h-8 items-center text-sm font-medium">
         {t("heading")}
       </h2>
       {errors.fields && (
@@ -102,17 +103,15 @@ export function FieldsEditor({ fields, onChange, errors: rawErrors }: Props) {
                   )}
                 </div>
                 <span className="flex h-8 items-center text-sm text-muted-foreground">{serverText(FIELD_LABELS[f.type])}</span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="bar"
-                  aria-pressed={f.required}
-                  aria-label={t("requiredLabel", { n: i + 1 })}
-                  className="justify-start medium:mt-0.5 medium:self-start"
-                  onClick={() => update(i, { required: !f.required })}
-                >
-                  {f.required ? t("required") : t("optional")}
-                </Button>
+                {/* One setting on or off: a switch (ui-shell §7). */}
+                <label className="flex h-8 items-center gap-2 text-sm">
+                  <Switch
+                    checked={f.required}
+                    aria-label={t("requiredLabel", { n: i + 1 })}
+                    onCheckedChange={(required) => update(i, { required })}
+                  />
+                  {t("required")}
+                </label>
                 <RowMenu label={f.label || t("rowFallback", { n: i + 1 })}>
                   <DropdownMenuItem disabled={i === 0} onSelect={() => move(i, -1)}>
                     <ArrowUp aria-hidden />
@@ -152,9 +151,9 @@ export function FieldsEditor({ fields, onChange, errors: rawErrors }: Props) {
         })}
       </ol>
       {fields.length < MAX_FIELDS && (
-        <div className="flex flex-wrap items-center gap-2 py-2">
+        <div className="flex items-center gap-2 py-2">
           <Select value={newType} onValueChange={(v) => setNewType(v as RoutingFieldType)}>
-            <SelectTrigger id="newFieldType" aria-label={t("newType")} className="w-64">
+            <SelectTrigger id="newFieldType" aria-label={t("newType")} className="w-auto min-w-0 flex-1">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

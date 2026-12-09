@@ -8,9 +8,8 @@ import { TimePicker } from "@/components/ui/time-picker";
 import { cn } from "@/lib/cn";
 import type { Range } from "../week";
 
-/** 84 px time fields on the field fill, white while focused; 40 high on a phone. */
-const TIME_CLASS =
-  "w-[84px] rounded-md border-border bg-muted focus-visible:bg-background data-[size=default]:h-8 max-medium:data-[size=default]:h-10";
+/** 84 px time fields (every field's look); 40 high on a phone. */
+const TIME_CLASS = "w-[84px] data-[size=default]:h-8 max-medium:data-[size=default]:h-10";
 
 /** The schedule pages' small icon buttons: 28 px, 40 on a phone. */
 export const ICON_BUTTON_CLASS = "text-muted-foreground hover:text-foreground max-medium:size-10";

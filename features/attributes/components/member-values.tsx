@@ -187,7 +187,7 @@ export function MemberAttributesSheet({ teamId, member, attributes, values, clos
             return (
               <fieldset key={a.id} className="flex min-w-0 flex-col gap-1.5">
                 <legend className="mb-1.5 text-xs text-muted-foreground">{a.name}</legend>
-                <ul className="flex flex-col gap-1">
+                <ul data-pick-list className="flex flex-col gap-1">
                   {a.options.map((o) => {
                     const checked = entry.picked[o.id] !== undefined;
                     const boxId = fieldId(`${a.id}-${o.id}`);

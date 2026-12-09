@@ -24,7 +24,7 @@ import { emailAllowed } from "../email-domains";
 import { type BlockedRole, findBlockedEmail, recordBlocked } from "@/features/blocklist/server/check";
 import { queueCreatedEffects } from "./after-create";
 import { bookingPagePath } from "./booking-path";
-import { checkBookerCode, sendBookerCode } from "./verify-email";
+import { BookerCodeUsed, checkBookerCode, consumeBookerCode, sendBookerCode } from "./verify-email";
 import { answersSchema, type Answers } from "../responses";
 import { bookingRedirectUrl } from "../redirect";
 import { isUsablePrivateLink } from "@/features/event-types/server/private-links";
@@ -126,6 +126,7 @@ function validateAnswers(questions: Parameters<typeof answersSchema>[0], raw: un
 }
 
 const CODE_ERROR = "That code is not right or has expired.";
+const CODE_REFUSED = { ok: false as const, message: "Please check the form.", fieldErrors: { emailCode: CODE_ERROR } };
 
 /** Sends the booker a six-digit code for an event type that verifies email addresses (EVT-022). */
 /** The request locale; outside a request (jobs, scripts) there is none, so the default applies. */
@@ -253,11 +254,15 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
     target.eventType.id,
   );
   if (blocked) return { ok: false, message: blocked };
+  // EVT-022: the code is checked (and the attempt counted) now, but used up only with the booking,
+  // so a booking that is then refused (limit, slot taken, duplicate) leaves it for the next try.
+  let emailCodeId: string | null = null;
   if (target.eventType.requiresBookerEmailVerification && !(await rescheduleKeepsVerifiedEmail(target.db, input.reschedule, input.booker.email))) {
-    const verified =
-      input.emailCode !== undefined &&
-      (await checkBookerCode(target.db, { eventTypeId: target.eventType.id, email: input.booker.email, code: input.emailCode, now: Date.now() }));
-    if (!verified) return { ok: false, message: "Please check the form.", fieldErrors: { emailCode: CODE_ERROR } };
+    emailCodeId =
+      input.emailCode === undefined
+        ? null
+        : await checkBookerCode(target.db, { eventTypeId: target.eventType.id, email: input.booker.email, code: input.emailCode, now: Date.now() });
+    if (!emailCodeId) return CODE_REFUSED;
   }
   const cipher = cipherFromEnv(getEnv());
   // PAY-002: a paid event type needs the instance's payment account before anything is held.
@@ -294,6 +299,7 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
       recurringCount: input.recurringCount,
       // Side effects (calendar sync, meeting links, emails) are queued in the same transaction.
       onCommit: async (tx, result) => {
+        if (emailCodeId) await consumeBookerCode(tx, emailCodeId, Date.now());
         await queueCreatedEffects(tx, result, { cipher, enqueue });
         // PAY-003: the hold and its end are written with the booking, before the checkout opens.
         if (result.booking.status === "awaiting_payment" && payments) {
@@ -341,6 +347,8 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
     };
   } catch (error) {
     if (error instanceof BookingFailure) return { ok: false, message: failureMessage(error, "Booking failed.") };
+    // A concurrent booking used the same code first; this one rolled back.
+    if (error instanceof BookerCodeUsed) return CODE_REFUSED;
     throw error;
   }
 }
@@ -362,16 +370,18 @@ export async function cancelBookingAction(raw: unknown): Promise<PublicResult> {
       await cancelSeat(db, {
         uid: input.uid,
         token: input.token,
+        reason: input.reason,
         now: Date.now(),
         onCommit: async (tx, b, cancelledSeat, last) => {
-          // The last seat cancels the booking (full cleanup through the job). Otherwise only this
-          // seat and the host are told; the seat row is gone by then, so emails are built here.
+          // The last seat cancels the booking (full cleanup through the job; the booking keeps the
+          // reason). Otherwise only this seat and the host are told, with the seat's reason; the
+          // seat row is gone by then, so emails are built here.
           if (last || !details) {
             await enqueue("bookingProcess", { bookingId: b.id, event: "cancelled" }, { db: fromDrizzle(tx, sql) });
             return;
           }
           const cipher = cipherFromEnv(getEnv());
-          const emails = buildBookingEmails({ kind: "cancelled", details: { ...details, booking: b }, seat: cancelledSeat }, getEnv().APP_URL, Date.now());
+          const emails = buildBookingEmails({ kind: "cancelled", details: { ...details, booking: b }, seat: cancelledSeat, ...(input.reason && { reason: input.reason }) }, getEnv().APP_URL, Date.now());
           for (const email of emails) await enqueue("emailSend", sealEmail(cipher, email), { db: fromDrizzle(tx, sql) });
         },
       });

@@ -3,7 +3,6 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { PageFrame } from "@/components/shell/page-frame";
-import { ViewRow } from "@/components/shell/view-row";
 import { TroubleshootControls } from "@/features/schedules/components/troubleshoot-controls";
 import { getDb } from "@/db/client";
 import { explainDay } from "@/features/bookings/server/explain";
@@ -107,20 +106,6 @@ export default async function TroubleshootPage({ searchParams }: PageProps<"/ava
     <PageFrame
       kind="list"
       header={<PageHeader crumbs={[{ label: t("title") }]} />}
-      tabs={
-        eventType && (
-          <ViewRow>
-            <TroubleshootControls
-              eventTypes={typeOptions}
-              eventTypeId={eventType.id}
-              hosts={isTeam ? hosts.map((h) => ({ id: h.userId, label: h.name })) : null}
-              hostId={isTeam ? host.id : undefined}
-              date={date}
-              weekStart={user.weekStart ?? 1}
-            />
-          </ViewRow>
-        )
-      }
     >
       {!eventType ? (
         <p className="py-8 text-center text-muted-foreground">
@@ -133,7 +118,15 @@ export default async function TroubleshootPage({ searchParams }: PageProps<"/ava
           })}
         </p>
       ) : (
-        <section aria-label={t("timesLabel")}>
+        <section aria-label={t("timesLabel")} className="flex flex-col gap-3">
+          <TroubleshootControls
+            eventTypes={typeOptions}
+            eventTypeId={eventType.id}
+            hosts={isTeam ? hosts.map((h) => ({ id: h.userId, label: h.name })) : null}
+            hostId={isTeam ? host.id : undefined}
+            date={date}
+            weekStart={user.weekStart ?? 1}
+          />
           <h2 className="flex h-8 items-center text-xs font-medium text-muted-foreground">
             {t(isTeam ? "summaryHost" : "summary", {
               date,
@@ -142,37 +135,33 @@ export default async function TroubleshootPage({ searchParams }: PageProps<"/ava
               host: host.name,
             })}
           </h2>
+          {/* On a phone "Because of" folds under the status, so no column is squeezed (ui-shell.md §5). */}
           <table className="w-full table-fixed border-collapse text-sm">
-            <colgroup>
-              <col className="w-[120px]" />
-              <col className="w-[160px]" />
-              <col />
-            </colgroup>
             <thead>
               <tr className="h-8 border-b border-border text-left text-xs font-medium text-muted-foreground">
-                <th scope="col" className="px-2 font-medium">{t("colTime")}</th>
-                <th scope="col" className="px-2 font-medium">{t("colStatus")}</th>
-                <th scope="col" className="px-2 font-medium">{t("colReason")}</th>
+                <th scope="col" className="w-[120px] px-2 font-medium">{t("colTime")}</th>
+                <th scope="col" className="px-2 font-medium medium:w-[160px]">{t("colStatus")}</th>
+                <th scope="col" className="px-2 font-medium max-medium:hidden">{t("colReason")}</th>
               </tr>
             </thead>
             <tbody>
               {result?.slots.map((s) => {
                 const offered = s.status === "available";
                 const reason = s.status === "available" ? undefined : t(`reasons.${REASON_KEYS[s.status]}`);
+                const because = [reason, reason && s.source && `(${calendarName(feedName, s.source)})`].filter(Boolean).join(" ");
                 return (
-                  <tr key={s.start} className="h-8 border-b border-border">
-                    <td className="px-2 tabular-nums">
+                  <tr key={s.start} data-troubleshoot-slot className="h-8 border-b border-border">
+                    <td className="px-2 align-top tabular-nums max-medium:py-1.5 medium:align-middle">
                       {formatTime(s.start, prefs)} – {formatTime(s.end, prefs)}
                     </td>
-                    <td className={cn("px-2", !offered && "text-muted-foreground")}>
+                    <td className={cn("px-2 max-medium:py-1.5", !offered && "text-muted-foreground")}>
                       {offered ? t("offered") : t("notOffered")}
                       {offered && s.seatsRemaining !== undefined && (
                         <span className="text-muted-foreground"> {t("seatsLeft", { count: s.seatsRemaining })}</span>
                       )}
+                      {because && <span className="block text-xs medium:hidden">{because}</span>}
                     </td>
-                    <td className="px-2 text-muted-foreground">
-                      {[reason, reason && s.source && `(${calendarName(feedName, s.source)})`].filter(Boolean).join(" ")}
-                    </td>
+                    <td className="px-2 text-muted-foreground max-medium:hidden">{because}</td>
                   </tr>
                 );
               })}

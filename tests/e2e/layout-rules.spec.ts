@@ -86,6 +86,14 @@ async function checkWidth(page: Page, route: AppRoute & { kind: string }) {
   if (split) {
     const preview = await box(page, "#editor-preview");
     check(Math.round(preview.x + preview.width), `${route.name}: the preview ends 16 px before the main view's right`).toBeGreaterThanOrEqual(Math.round(main.x + main.width - GUTTER - NEAR));
+    // The page is drawn smaller, never laid out smaller: CSS zoom rounds each glyph and times read "9:4 5 AM".
+    const scaled = await page.locator("#editor-preview [data-preview-scale]").evaluateAll((els) =>
+      els.map((el) => ({ zoom: getComputedStyle(el.firstElementChild!).zoom, height: Math.round(el.getBoundingClientRect().height), drawn: Math.round(el.firstElementChild!.getBoundingClientRect().height) })),
+    );
+    for (const s of scaled) {
+      check(s.zoom, `${route.name}: the preview is scaled with a transform, not zoom`).toBe("1");
+      check(Math.abs(s.height - s.drawn), `${route.name}: the preview's box is as tall as the page it draws`).toBeLessThanOrEqual(1);
+    }
   }
 }
 
@@ -244,6 +252,72 @@ async function checkPhone(page: Page, route: AppRoute) {
   check(filters, `${route.name}: filters are full width or half`).toEqual([]);
 }
 
+/**
+ * Fields and controls (ui-shell.md §7): every field (text, number, textarea, select, searchable list, date) has one
+ * look — the text field's border, corners and background — and a field that opens a list ends with the one chevron
+ * (⌄, never ⇕). A checkbox only picks items from a list (`data-pick-list`); one setting on or off is a switch. Filter
+ * chips (`data-chip`) and read-only values are their own kinds.
+ */
+const FIELDS =
+  "[data-shell=content] :is([data-slot=input], [data-slot=textarea], [data-slot=select-trigger], [data-slot=combobox-trigger], [data-slot=date-picker-trigger], [data-slot=input-group])";
+
+async function checkFields(page: Page, route: AppRoute) {
+  const looks = await page.locator(FIELDS).evaluateAll((els) =>
+    els
+      // A field group (a prefix and its input) is one field: its own box is measured, not the input inside it.
+      .filter((el) => (el as HTMLElement).offsetParent !== null && !el.closest("[data-chip]") && !el.parentElement?.closest("[data-slot=input-group]"))
+      .filter((el) => !(el as HTMLInputElement).readOnly && !(el as HTMLInputElement).disabled)
+      .filter((el) => el.getAttribute("aria-invalid") !== "true" && !el.contains(document.activeElement))
+      .map((el) => {
+        const cs = getComputedStyle(el);
+        return `${cs.borderTopStyle} ${cs.borderTopColor} ${cs.borderTopLeftRadius} ${cs.backgroundColor}`;
+      }),
+  );
+  check([...new Set(looks)].length, `${route.name}: one field look (${[...new Set(looks)].join(" | ")})`).toBeLessThanOrEqual(1);
+  await check(page.locator("[data-shell=content] .lucide-chevrons-up-down"), `${route.name}: a list field ends with ⌄, not ⇕`).toHaveCount(0);
+  const loose = await page.locator("[data-shell=content] [role=checkbox]").evaluateAll((boxes) =>
+    boxes
+      .filter((b) => (b as HTMLElement).offsetParent !== null && !b.closest("[data-pick-list]"))
+      .map((b) => b.id || b.getAttribute("aria-label") || (b.closest("[data-slot=field]")?.textContent ?? "").trim().slice(0, 40)),
+  );
+  check(loose, `${route.name}: a checkbox only picks from a list; one setting is a switch`).toEqual([]);
+}
+
+/**
+ * The event type editor's column (1440): a select or list field fills its line to the 600 px column's edge (an add
+ * row's select up to its Add button); a hint sits under its label, never under a field; the section's heading sits
+ * where every section's does, with or without an add button beside it.
+ */
+const EDITOR_HEADING_TOP = 0;
+async function checkEditorColumn(page: Page, route: AppRoute) {
+  const short = await page.locator("[data-field-control]").evaluateAll((cols) =>
+    cols.flatMap((col) => {
+      const edge = col.getBoundingClientRect().right;
+      return [...col.querySelectorAll("[data-slot=select-trigger], [data-slot=combobox-trigger]")]
+        .filter((t) => (t as HTMLElement).offsetParent !== null && t.getBoundingClientRect().width >= 160)
+        .map((t) => {
+          const line = t.parentElement && getComputedStyle(t.parentElement).display === "flex" ? t.parentElement : t;
+          const right = Math.max(...[...(line === t ? [t] : line.children)].map((c) => c.getBoundingClientRect().right));
+          return { id: t.id || t.getAttribute("aria-label"), gap: Math.round(edge - right) };
+        })
+        .filter((g) => Math.abs(g.gap) > 1);
+    }),
+  );
+  check(short, `${route.name}: select fields reach the column's edge`).toEqual([]);
+  // A row's hint is under the row's name or its switch's label, never under a field (an item of a list, a question
+  // or a location, stacks its own fields like a settings form).
+  const loose = await page.locator("[data-field-control] [data-slot=field-description]").evaluateAll((hints) =>
+    hints.filter((h) => (h as HTMLElement).offsetParent !== null && !h.closest("[data-slot=field-content], li")).map((h) => (h.textContent ?? "").slice(0, 40)),
+  );
+  check(loose, `${route.name}: hints sit under their labels`).toEqual([]);
+  // Measured from the section's own top, so a managed copy's notice above it moves both alike.
+  const top = await page.locator("[data-shell=content] section:not([hidden])").evaluateAll((sections) => {
+    const s = sections.find((el) => (el as HTMLElement).offsetParent !== null && el.querySelector("h2"));
+    return s ? Math.round(s.querySelector("h2")!.getBoundingClientRect().top - s.getBoundingClientRect().top) : null;
+  });
+  if (top !== null) check(top, `${route.name}: the section's heading sits where every section's does`).toBe(EDITOR_HEADING_TOP);
+}
+
 /** The nav column a page shows: the app's, or the one that takes its place. */
 const navOf = (route: AppRoute) => (route.kind === "editor" ? "editor" : route.path(world).startsWith("/settings") ? "settings" : "app");
 
@@ -260,6 +334,8 @@ test("every page keeps the shell's rules at 1440", async ({ browser }) => {
         await checkOverflow(page, route);
         await checkBarsReach(page, route);
         await checkNumbers(page, route);
+        await checkFields(page, route);
+        if (route.kind === "editor") await checkEditorColumn(page, route);
       } catch (error) {
         // A page that cannot be measured at all is a failure of its own; the walk goes on.
         check(String(error), `${route.name} could be checked`).toBe("");
@@ -281,6 +357,7 @@ test("every page keeps the shell's rules at 390", async ({ browser }) => {
         await checkOverflow(page, route);
         await checkBarsReach(page, route);
         await checkNumbers(page, route);
+        await checkFields(page, route);
         await checkPhone(page, route);
         await page.getByRole("button", { name: "Open menu" }).click();
         await expect(page.getByRole("dialog")).toBeVisible();

@@ -1,9 +1,8 @@
-import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { Banner } from "@/components/banner";
 import { EditorFrame } from "@/features/event-types/editor/editor-frame";
 import { EditorHeader } from "@/features/event-types/editor/editor-header";
 import { EditorSections } from "@/features/event-types/editor/editor-sections";
+import { ManagedNotice } from "@/features/event-types/editor/managed-notice";
 import { loadPersonalEditor } from "@/features/event-types/editor/load";
 import { editorBase, editorSectionKeys } from "@/features/event-types/editor/sections";
 import { EditorFooter, EditorStateProvider } from "@/features/event-types/editor/state";
@@ -11,7 +10,6 @@ import { eventTypeToForm } from "@/features/event-types/form-input";
 import { deleteEventTypeAction, duplicateEventTypeAction, saveEventTypeAction } from "@/features/event-types/server/actions";
 import { durationsOf } from "@/features/event-types/server/service";
 import { eventTypeTarget } from "@/features/embed/targets";
-import { LOCKABLE_LABELS, type LockableField } from "@/features/teams/schemas";
 import { getEnv } from "@/lib/env";
 
 /**
@@ -24,7 +22,6 @@ export default async function EventTypeEditorLayout({ params, children }: Layout
   const editor = await loadPersonalEditor(id);
   if (!editor) notFound();
   const { user, et, parent } = editor;
-  const t = await getTranslations("eventTypes");
   const env = getEnv();
   const base = editorBase({ kind: "personal", id });
   const embed = eventTypeTarget(user.username, { slug: et.slug, title: et.title, durations: durationsOf(et) });
@@ -64,13 +61,7 @@ export default async function EventTypeEditorLayout({ params, children }: Layout
         }
         form={
           <>
-            {parent && (
-              <Banner tone="info" title={t("editor.managedTitle", { team: parent.teamName })}>
-                {parent.lockedFields.length
-                  ? t("editor.managedFields", { fields: parent.lockedFields.map((f) => LOCKABLE_LABELS[f as LockableField] ?? f).join(", ") })
-                  : t("editor.managedUrl")}
-              </Banner>
-            )}
+            {parent && <ManagedNotice team={parent.teamName} lockedFields={parent.lockedFields} />}
             <EditorSections base={base} sections={editorSectionKeys({ kind: "personal" })} />
           </>
         }

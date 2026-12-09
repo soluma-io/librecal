@@ -1,11 +1,14 @@
 "use client";
 
-import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 
-/** A checkbox with its label and an optional line under it. */
-export function Check({ id, label, checked, onChange, hint, disabled }: {
+/**
+ * One setting turned on or off: a switch, its label and an optional line under it. A checkbox is
+ * only for picking items from a list (docs/04-development/ui-shell.md, "Controls").
+ */
+export function SettingSwitch({ id, label, checked, onChange, hint, disabled }: {
   id: string;
   label: string;
   checked: boolean;
@@ -15,11 +18,11 @@ export function Check({ id, label, checked, onChange, hint, disabled }: {
 }) {
   return (
     <Field orientation="horizontal" data-disabled={disabled || undefined}>
-      <Checkbox
+      <Switch
         id={id}
         checked={checked}
         disabled={disabled}
-        onCheckedChange={(v) => onChange(v === true)}
+        onCheckedChange={onChange}
         aria-describedby={hint ? `${id}-hint` : undefined}
       />
       <FieldContent>

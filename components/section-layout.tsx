@@ -41,7 +41,7 @@ export function FieldRow({ label, htmlFor, labelId, hint, error, children }: {
         )}
         {hint && !error && <FieldDescription id={htmlFor ? `${htmlFor}-hint` : undefined} className="text-xs [overflow-wrap:anywhere]">{hint}</FieldDescription>}
       </div>
-      <div className="flex min-w-0 flex-col gap-1.5">
+      <div data-field-control className="flex min-w-0 flex-col gap-1.5">
         {children}
         {error && <FieldError id={htmlFor ? `${htmlFor}-error` : undefined}>{error}</FieldError>}
       </div>

@@ -5,10 +5,9 @@ import { useState } from "react";
 import { CONFIG_FIELD_CLASS, ConfigField } from "@/components/config-fields";
 import { Combobox, timeZoneOptions } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/cn";
 
 /** The schedule pages' fields: the field fill, white while focused. */
-export const SCHEDULE_FIELD_CLASS = cn(CONFIG_FIELD_CLASS, "border-border bg-muted focus-visible:bg-background");
+export const SCHEDULE_FIELD_CLASS = CONFIG_FIELD_CLASS;
 
 /** The new-schedule sheet's body: a name and a time zone. Its Save sits in the sheet's footer (`form` = `id`). */
 export function NewScheduleForm({

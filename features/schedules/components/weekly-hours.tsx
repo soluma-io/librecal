@@ -53,7 +53,7 @@ function CopyDayDialog({
           <DialogTitle>{t("copyTitle", { day: name })}</DialogTitle>
           <DialogDescription className="sr-only">{t("copyDescription", { day: name })}</DialogDescription>
         </DialogHeader>
-        <ul className="flex flex-col gap-1">
+        <ul data-pick-list className="flex flex-col gap-1">
           {others.map((day) => (
             <li key={day} className="flex min-h-8 items-center gap-2.5">
               <Checkbox

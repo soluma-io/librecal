@@ -108,7 +108,7 @@ export function BasicsFields() {
           </FieldLabel>
         </Field>
         {multiple && (
-          <div role="group" aria-label={t("duration.alsoChoose")} className="flex flex-wrap gap-x-4 gap-y-3 pt-1">
+          <div role="group" data-pick-list aria-label={t("duration.alsoChoose")} className="flex flex-wrap gap-x-4 gap-y-3 pt-1">
             {DURATION_CHOICES.filter((d) => d !== form.durationMinutes).map((d) => (
               <Field key={d} orientation="horizontal" className="w-auto">
                 <Checkbox id={`extra-${d}`} checked={form.extraDurations.includes(d)} onCheckedChange={() => toggleExtra(d)} />
@@ -180,7 +180,7 @@ function Locations() {
         <div className="flex items-center gap-2">
           {/* "" (Radix's empty value) shows the placeholder again after "Add". */}
           <Select value={adding} onValueChange={(value) => setAdding(value as LocationKind)}>
-            <SelectTrigger id="newLocation" aria-label={t("locations.add")} className="w-full max-w-72">
+            <SelectTrigger id="newLocation" aria-label={t("locations.add")} className="min-w-0 flex-1">
               <SelectValue placeholder={t("locations.add")} />
             </SelectTrigger>
             <SelectContent>
@@ -223,7 +223,7 @@ function DestinationCalendar() {
           value={calendarSettings.destinationCalendarId ?? NONE}
           onValueChange={(value) => setCalendarSettings((c) => ({ ...c, destinationCalendarId: fromSelect(value) }))}
         >
-          <SelectTrigger id="destinationCalendarId" className="w-full max-w-80">
+          <SelectTrigger id="destinationCalendarId" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -300,7 +300,7 @@ export function AvailabilityFields({ base }: { base: string | null }) {
       )}
       <FieldRow label={t("limits.schedule")} htmlFor="scheduleId" error={errors.scheduleId}>
         <Select value={form.scheduleId ?? NONE} onValueChange={(value) => set({ scheduleId: fromSelect(value) })}>
-          <SelectTrigger id="scheduleId" className="w-full max-w-80">
+          <SelectTrigger id="scheduleId" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

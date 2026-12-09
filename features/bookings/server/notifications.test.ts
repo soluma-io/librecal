@@ -183,6 +183,14 @@ describe("seat privacy (EVT-012)", () => {
     expect(host.ics).toBeUndefined();
     for (const e of emails) expect(emailContent.safeParse(e).success).toBe(true);
   });
+
+  it("a seat leaving with a reason tells the host and the seat that reason", () => {
+    const d = seatedDetails();
+    const emails = buildBookingEmails({ kind: "cancelled", details: d, seat: d.attendees[1], reason: "Can't make it" }, APP, NOW);
+    const props = emails.map((e) => (e.template === "booking-cancelled" ? e.props : null)!);
+    expect(props.map((p) => p.reason)).toEqual(["Can't make it", "Can't make it"]);
+    for (const e of emails) expect(emailContent.safeParse(e).success).toBe(true);
+  });
 });
 
 describe("Reply-To (Soluma: mail goes out from a no-reply sender)", () => {

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { FieldDescription, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,7 +23,7 @@ type Values = Record<string, unknown>;
 type Bound<V extends Values> = { form: Autosave<V>; name: keyof V & string };
 
 /** 32 high (40 on a phone) and the column's width. */
-export const CONFIG_FIELD_CLASS = "h-8 w-full rounded-md max-medium:h-10";
+export const CONFIG_FIELD_CLASS = "h-8 w-full max-medium:h-10";
 
 const describedBy = (name: string, error?: string, hint?: ReactNode) =>
   error ? `${name}-error` : hint ? `${name}-hint` : undefined;
@@ -64,10 +65,13 @@ export function TextSetting<V extends Values>({ form, name, label, hint, multili
       {multiline ? (
         <Textarea rows={3} {...common} />
       ) : prefix ? (
-        <div className="flex h-8 min-w-0 items-stretch rounded-md border border-input focus-within:border-foreground has-aria-invalid:border-destructive max-medium:h-10">
-          <span className="flex max-w-[55%] shrink-0 items-center truncate border-r border-input px-3 text-sm text-muted-foreground">{prefix}</span>
-          <Input {...common} className="h-full rounded-l-none border-0 focus-visible:border-0 aria-invalid:ring-0" />
-        </div>
+        // One prefixed-field look across the app: the input group, its prefix an addon.
+        <InputGroup className="max-medium:h-10">
+          <InputGroupAddon className="max-w-[55%] font-normal">
+            <span className="truncate" dir="ltr">{prefix}</span>
+          </InputGroupAddon>
+          <InputGroupInput {...common} />
+        </InputGroup>
       ) : (
         <Input {...common} className={CONFIG_FIELD_CLASS} />
       )}
@@ -223,7 +227,7 @@ export function ColorSetting<V extends Values>({ form, name, label, placeholder,
           value={valid ? value.toLowerCase() : /^#[0-9a-f]{6}$/i.test(placeholder) ? placeholder.toLowerCase() : "#000000"}
           onChange={(e) => form.set(name, e.target.value as V[typeof name], { debounce: true })}
           onBlur={() => form.flush(name)}
-          className="h-8 w-10 shrink-0 cursor-pointer rounded-md border border-input bg-background p-1 max-medium:h-10"
+          className="h-8 w-10 shrink-0 cursor-pointer rounded-lg border border-input bg-background p-1 max-medium:h-10"
         />
         <Input
           id={name}

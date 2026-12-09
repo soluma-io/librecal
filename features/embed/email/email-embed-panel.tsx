@@ -174,7 +174,7 @@ function EmailEmbedEditor({ target, booking, appUrl }: { target: EmbedTarget; bo
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="email-embed-duration">{t("duration")}</Label>
                 <Select value={String(duration)} onValueChange={changeDuration}>
-                  <SelectTrigger id="email-embed-duration" className="w-full rounded-md">
+                  <SelectTrigger id="email-embed-duration" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -195,7 +195,7 @@ function EmailEmbedEditor({ target, booking, appUrl }: { target: EmbedTarget; bo
                 value={timeZone}
                 onValueChange={changeTimeZone}
                 searchPlaceholder={t("searchTimeZones")}
-                className="w-full rounded-md"
+                className="w-full"
               />
             </div>
             <div className="flex flex-col gap-1.5">

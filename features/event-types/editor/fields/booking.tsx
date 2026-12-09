@@ -12,7 +12,7 @@ import { PaymentSettings } from "../../components/payment-settings";
 import { QuestionsEditor } from "../../components/questions-editor";
 import { EVENT_NAME_VARIABLES, type Question } from "../../schemas";
 import { useEditorState } from "../state";
-import { Check, NumberInput, OptionalNumberInput } from "./controls";
+import { SettingSwitch, NumberInput, OptionalNumberInput } from "./controls";
 
 /** The default name of a calendar event (a title is data, so it stays English). */
 export const DEFAULT_EVENT_NAME = "{event} between {host} and {attendee}";
@@ -32,7 +32,7 @@ export function BookingFormFields() {
   return (
     <>
       <FieldRow label={t("bookingForm.splitName")} hint={t("bookingForm.splitNameHint")}>
-        <Check id="splitName" label={t("bookingForm.splitNameLabel")} checked={Boolean(form.splitName)} onChange={(v) => set({ splitName: v })} />
+        <SettingSwitch id="splitName" label={t("bookingForm.splitNameLabel")} checked={Boolean(form.splitName)} onChange={(v) => set({ splitName: v })} />
       </FieldRow>
       <div className="border-b border-border">
         <QuestionsEditor questions={(form.questions ?? []) as Question[]} onChange={(questions) => set({ questions })} errors={errors} />
@@ -73,7 +73,7 @@ export function ConfirmationFields() {
           onChange={(e) => set({ redirectUrl: e.target.value || null })}
         />
         {form.redirectUrl && (
-          <Check
+          <SettingSwitch
             id="redirectForwardParams"
             label={t("redirectForward")}
             hint={t("redirectForwardHint")}
@@ -106,7 +106,7 @@ export function AppearanceFields() {
     <>
       <FieldRow label={t("appearance.defaultLayout")} htmlFor="defaultLayout" hint={t("appearance.layoutsBody")} error={errors.defaultLayout}>
         <Select value={form.defaultLayout ?? "month"} onValueChange={(value) => set({ defaultLayout: value === "month" ? null : (value as "week" | "column") })}>
-          <SelectTrigger id="defaultLayout" className="w-full max-w-80">
+          <SelectTrigger id="defaultLayout" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -118,7 +118,7 @@ export function AppearanceFields() {
       </FieldRow>
       <FieldRow label={t("appearance.weekStart")} htmlFor="weekStart" error={errors.weekStart}>
         <Select value={form.weekStart == null ? HOST : String(form.weekStart)} onValueChange={(value) => set({ weekStart: value === HOST ? null : Number(value) })}>
-          <SelectTrigger id="weekStart" className="w-full max-w-80">
+          <SelectTrigger id="weekStart" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -156,7 +156,7 @@ export function PaymentsFields() {
         <FieldRow label={t("seats")} htmlFor="seatsPerSlot" hint={t("seatsHint")} error={errors.seatsPerSlot}>
           <OptionalNumberInput id="seatsPerSlot" min={1} max={1000} value={form.seatsPerSlot} onChange={(v) => set({ seatsPerSlot: v })} invalid={Boolean(errors.seatsPerSlot)} />
           {form.seatsPerSlot ? (
-            <Check id="seatsShowAttendees" label={t("seatsShow")} checked={Boolean(form.seatsShowAttendees)} onChange={(v) => set({ seatsShowAttendees: v })} />
+            <SettingSwitch id="seatsShowAttendees" label={t("seatsShow")} checked={Boolean(form.seatsShowAttendees)} onChange={(v) => set({ seatsShowAttendees: v })} />
           ) : null}
         </FieldRow>
       )}
@@ -177,7 +177,7 @@ export function RecurringFields() {
           set({ recurringFrequency: v, recurringMaxCount: v ? (form.recurringMaxCount ?? 4) : null });
         }}
       >
-        <SelectTrigger id="recurringFrequency" className="w-full max-w-80">
+        <SelectTrigger id="recurringFrequency" className="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
