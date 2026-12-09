@@ -199,8 +199,8 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
               label={seat ? t("actions.cancelSeat") : pending ? t("actions.withdraw") : t("actions.cancel")}
               series={series.length > 1}
               refundNote={refundNote}
-              // A seat holder gives up only their seat, which keeps no reason (EVT-012).
-              reasonRequired={!seat && cancelReasonRequired(eventType.cancellationReasonRequired, "attendee")}
+              // A seat holder giving up their seat is asked like any booker (EVT-012).
+              reasonRequired={cancelReasonRequired(eventType.cancellationReasonRequired, "attendee")}
             />
           </div>
         ) : (

@@ -217,7 +217,7 @@ These settings are in the **Reschedule & cancel**, **Confirmation** and **Appear
    - **Invitees can't cancel online** — hides self-service cancelling. This also turns off online rescheduling.
    - **Invitees can't reschedule online** — hides self-service rescheduling.
    - **No self-service changes within (hours of the start)** — invitees can't cancel or reschedule online within this many hours of the start.
-   - **Cancellation reason** — optional for everyone, or required from the booker, the host, or both. Whoever must give one cannot cancel with the field left empty (this also applies to the REST API, which acts as the host).
+   - **Cancellation reason** — optional for everyone, or required from the booker, the host, or both. Whoever must give one cannot cancel with the field left empty (this also applies to the REST API, which acts as the host). A seat holder giving up their seat is asked like the booker, and you get their reason in the email.
 2. Click **Save**.
 
 ### Reply-to address
@@ -242,7 +242,7 @@ Under **Limits & buffers**, tick **Only the first free time of each day** to off
 
 ### Confirm the booker's email
 
-Under **Privacy & security**, tick **Confirm the email with a code**. The first press on **Confirm** emails the booker a code; the booking is made once they enter it. Rescheduling through the booking's own link does not ask again.
+Under **Privacy & security**, tick **Confirm the email with a code**. The first press on **Confirm** emails the booker a code; the booking is made once they enter it. A code is used up only by a booking that is made: if the booking is refused (the time was just taken, say), the booker can try again with the same code. Rescheduling through the booking's own link does not ask again.
 
 ### Leave notes out of calendar events
 
