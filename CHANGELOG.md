@@ -39,6 +39,7 @@ Settings > Payments opens the booking. No migration.
 - Update the worker as well as the web service: it runs the new `payment.tell` queue. No
   migration and no new setting. Rolling back to 0.26.0 needs nothing else (0.26.0 leaves queued
   `payment.tell` jobs alone).
+
 ## [0.26.0] - 2026-12-08
 
 Six settings the event type editor lacked, each in its section. Migration 0037 adds their columns;
