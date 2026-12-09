@@ -15,6 +15,7 @@ const SERVER_WIDE: Record<string, string> = {
   captcha_solution: "spent proof-of-work solutions, keyed by their signature",
   sms_opt_out: "a STOP to the server's sender number covers every message sent from that number",
   organization_domain: "which host serves which organization, read before an organization is known",
+  ip_rate_limit: "one client address's hits on public endpoints across every organization (hashed address)",
 };
 
 const CURRENT = "current_setting('app.organization_id'::text, true)";

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, pgEnum, primaryKey, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { check, index, integer, pgEnum, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { booking } from "./scheduling";
 import { tenantTable } from "./organization";
@@ -84,20 +84,21 @@ export const payment = tenantTable(
 );
 
 /**
- * The provider account an administrator connected in Administration (ADM-011). The secrets are
- * sealed with the instance's encryption key; environment variables take precedence over this row.
+ * The provider account an organization's administrator connected (ADM-011, ADR-0023): one row per
+ * organization. The secrets are sealed with the server's encryption key, the organization in the
+ * associated data. STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET belong to the `default`
+ * organization and take precedence over its row.
  */
 export const paymentSettings = tenantTable(
   "payment_settings",
   {
-    id: smallint("id").notNull().default(1),
     provider: paymentProvider("provider").notNull().default("stripe"),
     secretKeySealed: text("secret_key_sealed"),
     webhookSecretSealed: text("webhook_secret_sealed"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
   },
-  (t) => [primaryKey({ name: "payment_settings_pkey", columns: [t.organizationId, t.id] }), check("payment_settings_singleton", sql`${t.id} = 1`)],
+  (t) => [primaryKey({ name: "payment_settings_pkey", columns: [t.organizationId] })],
 );
 
 export type PaymentRow = typeof payment.$inferSelect;

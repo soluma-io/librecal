@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { headers } from "next/headers";
+import { workUnitAsyncStorage } from "next/dist/server/app-render/work-unit-async-storage.external";
 import { Pool, type PoolClient, type PoolConfig } from "pg";
 import type { Database } from "./client";
 import * as schema from "./schema";
@@ -63,6 +64,20 @@ export async function currentOrganization(): Promise<string | undefined> {
   if (fromContext) return fromContext;
   if (!isMultiTenant()) return DEFAULT_ORGANIZATION_ID;
   return requestHeaderOrganization();
+}
+
+/**
+ * `currentOrganization` for code that can't wait: `runAsTenant`'s organization, else `default` on
+ * a server with one organization, else the header of the request being served, read from Next's
+ * request store (the store `headers()` reads; it is not public API, so
+ * db/tenant-now.test.ts proves it on every upgrade). Undefined outside a request.
+ */
+export function currentOrganizationNow(): string | undefined {
+  const fromContext = tenant.getStore();
+  if (fromContext) return fromContext;
+  if (!isMultiTenant()) return DEFAULT_ORGANIZATION_ID;
+  const store = workUnitAsyncStorage.getStore();
+  return store?.type === "request" ? store.headers.get(ORGANIZATION_HEADER) || undefined : undefined;
 }
 
 /**

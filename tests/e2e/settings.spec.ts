@@ -110,7 +110,7 @@ test("an admin sets the instance's default language in General; new accounts sta
     await expect(login.locator("html")).toHaveAttribute("lang", "de");
     await visitor.close();
   } finally {
-    await execSql("UPDATE instance_settings SET default_locale = NULL");
+    await execSql("UPDATE organization_settings SET default_locale = NULL");
     // Each server process caches the instance settings for 15 s.
     await new Promise((resolve) => setTimeout(resolve, 15_500));
   }

@@ -1,10 +1,10 @@
-import { sql } from "drizzle-orm";
-import { boolean, check, customType, integer, jsonb, pgEnum, primaryKey, smallint, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, customType, integer, jsonb, pgEnum, primaryKey, smallint, text, timestamp } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { themePreference } from "./profile";
 import { tenantTable } from "./organization";
 
 export const signupModeEnum = pgEnum("signup_mode", ["open", "invite_only", "disabled"]);
+export const captchaModeEnum = pgEnum("captcha_mode", ["off", "altcha"]);
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType: () => "bytea",
@@ -19,14 +19,14 @@ export type NeutralBase = "slate" | "gray" | "zinc" | "neutral" | "stone";
 export type InstanceTheme = { light?: ThemePalette; dark?: ThemePalette; neutral?: NeutralBase };
 
 /**
- * Instance-wide branding and platform settings (ADM-009, ADM-011). A single row (id = 1); every
- * column is nullable and null means "use the built-in default" (features/instance/defaults.ts),
- * so an empty table behaves exactly like an instance that was never customized.
+ * An organization's branding and platform settings (ADM-009, ADM-011, ADR-0023). One row per
+ * organization; every column is nullable and null means "use the default" (the built-in one in
+ * features/instance/defaults.ts, or the environment variable for the settings that have one), so
+ * an organization without a row behaves exactly like one that was never customized.
  */
-export const instanceSettings = tenantTable(
-  "instance_settings",
+export const organizationSettings = tenantTable(
+  "organization_settings",
   {
-    id: smallint("id").notNull().default(1),
     // Branding
     appName: text("app_name"),
     description: text("description"),
@@ -40,7 +40,14 @@ export const instanceSettings = tenantTable(
     emailFooterText: text("email_footer_text"),
     emailButtonColor: text("email_button_color"),
     // Platform
+    /** null: SIGNUP_MODE decides. */
     signupMode: signupModeEnum("signup_mode"),
+    /** null: CAPTCHA decides. */
+    captcha: captchaModeEnum("captcha"),
+    /** Who may embed booking pages (EMB-005), as EMBED_ALLOWED_ORIGINS reads it; null: that variable decides. */
+    embedAllowedOrigins: text("embed_allowed_origins"),
+    /** Sign-in only through the identity provider (AUTH-007); null: OIDC_ONLY decides. */
+    oidcOnly: boolean("oidc_only"),
     landingHeadline: text("landing_headline"),
     landingBody: text("landing_body"),
     loginMessage: text("login_message"),
@@ -55,7 +62,7 @@ export const instanceSettings = tenantTable(
     updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
   },
   // One row per organization (ADR-0023).
-  (t) => [primaryKey({ name: "instance_settings_pkey", columns: [t.organizationId, t.id] }), check("instance_settings_singleton", sql`${t.id} = 1`)],
+  (t) => [primaryKey({ name: "organization_settings_pkey", columns: [t.organizationId] })],
 );
 
 export const instanceAssetKind = pgEnum("instance_asset_kind", ["logo", "logo_dark", "favicon", "apple_icon"]);

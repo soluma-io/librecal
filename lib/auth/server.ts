@@ -6,7 +6,7 @@ import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
 import { enqueue } from "@/lib/jobs/enqueue";
 import { sealEmail } from "@/lib/jobs/queues";
-import { domainDirectory, originForHost } from "@/lib/tenant/domains";
+import { organizationOrigins } from "@/lib/tenant/origin";
 import { type Auth, createAuth } from "./auth";
 import type { OidcSignIn } from "./oidc-tokens";
 
@@ -50,26 +50,17 @@ function provisionDelegatedAfterResponse(organizationId: string, userId: string)
   );
 }
 
-/** The organization's primary origin and its other origins, from its hosts (APP_URL without any). */
-async function originsOf(organizationId: string, appUrl: string): Promise<{ primary: string; others: string[] }> {
-  if (!isMultiTenant()) return { primary: appUrl, others: [] };
-  const { primary, hosts } = await domainDirectory().hostsFor(organizationId);
-  const origins = hosts.map((host) => originForHost(host, appUrl));
-  const main = primary ? originForHost(primary, appUrl) : (origins[0] ?? appUrl);
-  return { primary: main, others: origins.filter((origin) => origin !== main) };
-}
-
 /** The auth instance of the current organization (the request's host, or `runAsTenant`'s). */
 export async function getAuth(): Promise<Auth> {
   const organizationId = isMultiTenant() ? await requireOrganization() : DEFAULT_ORGANIZATION_ID;
   const env = getEnv();
-  const { primary, others } = await originsOf(organizationId, env.APP_URL);
+  const { primary, others } = await organizationOrigins(organizationId, env.APP_URL);
   const instances = (globalForAuth.__meetpadAuth ??= new Map());
   const key = `${organizationId}|${primary}|${others.join(",")}`;
   let auth = instances.get(key);
   if (!auth) {
     for (const stale of instances.keys()) if (stale.startsWith(`${organizationId}|`)) instances.delete(stale);
-    const cipher = cipherFromEnv(env);
+    const cipher = cipherFromEnv(env).forOrganization(organizationId);
     auth = createAuth({
       db: getDb(),
       env: { ...env, APP_URL: primary },

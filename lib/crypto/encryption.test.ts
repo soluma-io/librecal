@@ -61,3 +61,36 @@ describe("createCipher", () => {
     expect(() => createCipher({ current: Buffer.alloc(8).toString("base64") })).toThrow();
   });
 });
+
+describe("sealing per organization (ADR-0023)", () => {
+  const key = Buffer.alloc(32, 7).toString("base64");
+
+  it("binds a value to its organization", () => {
+    const sealed = createCipher({ current: key }).forOrganization("acme").encrypt("sk_test", "payment_settings:secret_key");
+    expect(createCipher({ current: key }).forOrganization("acme").decrypt(sealed, "payment_settings:secret_key")).toBe("sk_test");
+    expect(() => createCipher({ current: key }).forOrganization("beta").decrypt(sealed, "payment_settings:secret_key")).toThrow(DecryptionError);
+    expect(() => createCipher({ current: key }).decrypt(sealed, "payment_settings:secret_key")).toThrow(DecryptionError);
+  });
+
+  it("still opens a value sealed before values carried their organization, and asks for it to be sealed again", () => {
+    const old = createCipher({ current: key }).encrypt("whsec", "w1");
+    const acme = createCipher({ current: key }).forOrganization("acme");
+    expect(acme.decrypt(old, "w1")).toBe("whsec");
+    expect(acme.needsReencryption(old, "w1")).toBe(true);
+    expect(acme.needsReencryption(acme.encrypt("whsec", "w1"), "w1")).toBe(false);
+  });
+
+  it("takes the organization from its source at each call", () => {
+    let organization: string | undefined = "acme";
+    const cipher = createCipher({ current: key }, () => organization);
+    const sealed = cipher.encrypt("x", "a");
+    organization = "beta";
+    expect(() => cipher.decrypt(sealed, "a")).toThrow(DecryptionError);
+    organization = "acme";
+    expect(cipher.decrypt(sealed, "a")).toBe("x");
+  });
+
+  it("refuses to seal with an organization source that finds none", () => {
+    expect(() => createCipher({ current: key }, () => undefined).encrypt("x")).toThrow(/needs an organization/);
+  });
+});

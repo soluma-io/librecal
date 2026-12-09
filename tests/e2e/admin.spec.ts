@@ -30,7 +30,7 @@ async function freshPage(browser: Browser): Promise<Page> {
 const save = expectSaved;
 
 test.afterAll(async () => {
-  await execSql("DELETE FROM instance_settings");
+  await execSql("DELETE FROM organization_settings");
   await execSql("DELETE FROM instance_asset");
 });
 

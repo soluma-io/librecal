@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { Database, DbOrTx } from "@/db/client";
-import { instanceAsset, instanceSettings } from "@/db/schema";
+import { instanceAsset, organizationSettings } from "@/db/schema";
 import { recordAudit } from "@/features/audit/server/record";
 import { type AuditSource, sourceFields } from "@/features/audit/server/source";
 import type { SignupMode } from "@/lib/auth/policy";
@@ -18,7 +18,7 @@ export type SettingsPatch = Partial<BrandingInput & ThemeInput & EmailInput & Pl
 /** Reads the settings row and asset hashes and applies the defaults. Uncached; see getInstanceSettings. */
 export async function loadInstanceSettings(db: Database): Promise<ResolvedSettings> {
   const [[row], assets] = await Promise.all([
-    db.select().from(instanceSettings).where(eq(instanceSettings.id, 1)),
+    db.select().from(organizationSettings),
     db.select({ kind: instanceAsset.kind, sha256: instanceAsset.sha256, mimeType: instanceAsset.mimeType }).from(instanceAsset),
   ]);
   const d = DEFAULT_SETTINGS;
@@ -78,11 +78,8 @@ const settingsSource = (actorId: string | null, audit?: SettingsAudit): AuditSou
 export async function updateInstanceSettings(db: Database, patch: SettingsPatch, actorId: string, audit?: SettingsAudit): Promise<void> {
   const values = { ...patch, updatedAt: new Date(), updatedBy: actorId };
   await db.transaction(async (tx) => {
-    const [stored] = await tx.select().from(instanceSettings).where(eq(instanceSettings.id, 1)).for("update");
-    await tx
-      .insert(instanceSettings)
-      .values({ id: 1, ...values })
-      .onConflictDoUpdate({ target: [instanceSettings.organizationId, instanceSettings.id], set: values });
+    const [stored] = await tx.select().from(organizationSettings).for("update");
+    await tx.insert(organizationSettings).values(values).onConflictDoUpdate({ target: organizationSettings.organizationId, set: values });
     const keys = changedSettingKeys(stored, patch);
     if (keys.length) {
       await recordAudit(tx, {

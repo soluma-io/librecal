@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
 import { paymentSettings } from "@/db/schema";
 import type { Cipher } from "@/lib/crypto/encryption";
@@ -38,7 +37,7 @@ export async function loadPaymentConfig(db: Database | Tx, env: EnvPart, cipher:
       apiBase: env.STRIPE_API_BASE,
     };
   }
-  const [row] = await db.select().from(paymentSettings).where(eq(paymentSettings.id, 1));
+  const [row] = await db.select().from(paymentSettings);
   if (!row?.secretKeySealed || !row.webhookSecretSealed) return null;
   const secretKey = cipher.decrypt(row.secretKeySealed, AAD_SECRET);
   return {
@@ -81,26 +80,24 @@ export async function savePaymentSettings(
   adminId: string,
 ): Promise<void> {
   const values = {
-    id: 1,
     provider: "stripe" as const,
     secretKeySealed: cipher.encrypt(input.secretKey, AAD_SECRET),
     webhookSecretSealed: cipher.encrypt(input.webhookSecret, AAD_WEBHOOK),
     updatedAt: new Date(),
     updatedBy: adminId,
   };
-  await db.insert(paymentSettings).values(values).onConflictDoUpdate({ target: [paymentSettings.organizationId, paymentSettings.id], set: values });
+  await db.insert(paymentSettings).values(values).onConflictDoUpdate({ target: paymentSettings.organizationId, set: values });
 }
 
 export async function clearPaymentSettings(db: Database, adminId: string): Promise<void> {
   await db
     .update(paymentSettings)
-    .set({ secretKeySealed: null, webhookSecretSealed: null, updatedAt: new Date(), updatedBy: adminId })
-    .where(eq(paymentSettings.id, 1));
+    .set({ secretKeySealed: null, webhookSecretSealed: null, updatedAt: new Date(), updatedBy: adminId });
 }
 
 /** True when bookers can be asked to pay: the editor and the booking page check it. */
 export async function paymentsAvailable(db: Database | Tx, env: EnvPart): Promise<boolean> {
   if (env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET) return true;
-  const [row] = await db.select({ key: paymentSettings.secretKeySealed, hook: paymentSettings.webhookSecretSealed }).from(paymentSettings).where(eq(paymentSettings.id, 1));
+  const [row] = await db.select({ key: paymentSettings.secretKeySealed, hook: paymentSettings.webhookSecretSealed }).from(paymentSettings);
   return Boolean(row?.key && row.hook);
 }

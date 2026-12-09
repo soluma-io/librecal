@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { instanceSettings, user } from "@/db/schema";
+import { organizationSettings, user } from "@/db/schema";
 import { DEFAULT_SETTINGS } from "@/features/instance/defaults";
 import { themeSchema } from "@/features/instance/schemas";
 import { themeCss } from "@/features/instance/theme/css";
@@ -41,7 +41,7 @@ describe("instance settings (ADM-011)", () => {
     await updateInstanceSettings(db, { theme: { light: { primary: "#1d4ed8" } }, radius: "1rem" }, "admin");
     const settings = await loadInstanceSettings(db);
     expect(settings).toMatchObject({ appName: "Acme Meet", hidePoweredBy: true, theme: { light: { primary: "#1d4ed8" } }, radius: "1rem" });
-    const rows = await db.select().from(instanceSettings);
+    const rows = await db.select().from(organizationSettings);
     expect(rows).toHaveLength(1);
     expect(rows[0].updatedBy).toBe("admin");
   });

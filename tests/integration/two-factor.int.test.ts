@@ -2,7 +2,7 @@ import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { instanceSettings, session, twoFactor, user, verification } from "@/db/schema";
+import { organizationSettings, session, twoFactor, user, verification } from "@/db/schema";
 import {
   confirmTwoFactor,
   disableTwoFactor,
@@ -25,7 +25,7 @@ beforeEach(async () => {
 
 /** Administration > Users > Security, "Require two-factor" (the settings cache is cleared like a save does). */
 async function requireTwoFactorOn() {
-  await db.insert(instanceSettings).values({ id: 1, requireTwoFactor: true }).onConflictDoUpdate({ target: [instanceSettings.organizationId, instanceSettings.id], set: { requireTwoFactor: true } });
+  await db.insert(organizationSettings).values({ requireTwoFactor: true }).onConflictDoUpdate({ target: organizationSettings.organizationId, set: { requireTwoFactor: true } });
   invalidateInstanceSettings();
 }
 
