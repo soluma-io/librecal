@@ -103,9 +103,9 @@ test.describe("a server with several organizations", () => {
     await expect(acme).toHaveURL(new RegExp(`^${escape(at(BETA.host, "/login"))}`));
     // Each host shows its own account.
     await acme.goto(at(ACME.host, "/settings"));
-    await expect(acme.getByLabel("Name")).toHaveValue("Maya Acme");
+    await expect(acme.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Maya Acme");
     await beta.goto(at(BETA.host, "/settings"));
-    await expect(beta.getByLabel("Name")).toHaveValue("Maya Beta");
+    await expect(beta.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Maya Beta");
 
     // Acme's password does not open Beta's account.
     await resetRateLimits();
