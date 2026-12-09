@@ -8,7 +8,8 @@ image and restart"; migrations run automatically (see
 
 ## [0.28.1] - 2026-12-09
 
-A sheet's footer no longer offers "Cancel" where nothing can be cancelled. No migration.
+A sheet's footer no longer offers "Cancel" where nothing can be cancelled, and two fixes found in
+the release screenshots. No migration.
 
 ### Fixed
 - **Bookings: the booking sheet's footer says Close.** Its first button only goes back to the list,
@@ -16,6 +17,10 @@ A sheet's footer no longer offers "Cancel" where nothing can be cancelled. No mi
   stays where it was, under ⋮ > **Cancel booking**, with its dialog, reason and emails to the
   attendees. The **Embed** sheet, which saves nothing either, says Close too. Sheets with a form
   keep Cancel, which drops what you typed.
+- **Managed event types: Availability points to Assignment.** It said "Choose the hosts in Hosts",
+  but a managed event type has no Hosts section; its members are chosen under **Assignment**.
+- **German:** six texts of the event type editor addressed you with "du"; they now use "Sie" like the
+  rest of the app.
 
 ## [0.28.0] - 2026-12-09
 

@@ -36,6 +36,9 @@ export function editorSectionKeys(of: EditorKind): SectionKey[] {
   });
 }
 
+/** Where a team event type's people are chosen: Hosts, or Assignment on a managed template (it has no Hosts). */
+export const hostsSection = (managed: boolean): SectionKey => (managed ? "assignment" : "hosts");
+
 export type EditorGroup = { id: EditorGroupId; sections: SectionKey[] };
 
 export function editorGroups(of: EditorKind): EditorGroup[] {

@@ -482,6 +482,7 @@
   },
   "availability": {
     "team": "Times come from the schedule of each host. Choose the hosts in <link>Hosts</link>.",
+    "managed": "Times come from the schedule of each assigned member. Choose the members in <link>Assignment</link>.",
     "brokenTitle": "A calendar needs reconnecting",
     "brokenBody": "Conflicts cannot be checked in: {accounts}.",
     "reconnect": "Reconnect",

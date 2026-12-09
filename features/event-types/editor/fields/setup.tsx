@@ -20,7 +20,7 @@ import { minutesText } from "@/features/dashboard/overview";
 import { dayOrder, weekdayName } from "@/features/schedules/week";
 import { useServerText } from "@/lib/i18n/server-text-client";
 import { LOCATION_KINDS, LOCATION_NEEDS_VALUE, type LocationKind, locationKindLabel, slugify } from "../../schemas";
-import { sectionHref } from "../sections";
+import { hostsSection, sectionHref } from "../sections";
 import { useEditorState } from "../state";
 import { NumberInput } from "./controls";
 
@@ -267,10 +267,10 @@ export function AvailabilityFields({ base }: { base: string | null }) {
   if (config.team) {
     return (
       <p className="py-3 text-sm text-muted-foreground">
-        {t.rich("availability.team", {
+        {t.rich(config.managed ? "availability.managed" : "availability.team", {
           link: (chunks) =>
             base ? (
-              <Link href={sectionHref(base, "hosts")} className="text-foreground underline underline-offset-4">
+              <Link href={sectionHref(base, hostsSection(Boolean(config.managed)))} className="text-foreground underline underline-offset-4">
                 {chunks}
               </Link>
             ) : (

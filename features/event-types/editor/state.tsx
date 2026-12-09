@@ -41,6 +41,8 @@ export type ConnectionOption = { id: string; provider: string; providerName: str
 /** What the editor knows besides the event type's own fields: the same on every section. */
 export type EditorConfig = {
   team: boolean;
+  /** A managed template: its members are chosen under Assignment, not Hosts. */
+  managed?: boolean;
   isNew: boolean;
   /** The booking page's address without the slug: `https://…/ada` or `https://…/team/support`. */
   profileUrl: string;

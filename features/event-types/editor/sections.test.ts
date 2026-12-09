@@ -5,6 +5,7 @@ import {
   editorGroups,
   editorPathAt,
   editorSectionKeys,
+  hostsSection,
   isEditorPath,
   legacySection,
   previewStage,
@@ -106,5 +107,12 @@ describe("a field's section", () => {
     expect(sectionOfField("requiresConfirmation")).toBe("privacy");
     expect(sectionOfField("emailDomainRule.domains.0")).toBe("privacy");
     expect(sectionOfField("unknown")).toBeNull();
+  });
+
+  it("sends a team's Availability to where its people are chosen, a section the editor has", () => {
+    for (const managed of [false, true]) {
+      expect(editorSectionKeys({ kind: "team", managed })).toContain(hostsSection(managed));
+    }
+    expect(hostsSection(true)).toBe("assignment");
   });
 });
