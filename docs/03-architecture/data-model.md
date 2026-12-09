@@ -2,7 +2,7 @@
 
 Drizzle/PostgreSQL table design for Meetpad, with milestones, indexes and double-booking protection.
 
-Last updated: 2026-12-07
+Last updated: 2026-12-09
 
 Principles ([ADR-0002](../adr/0002-postgres-drizzle.md)):
 
@@ -14,6 +14,12 @@ Principles ([ADR-0002](../adr/0002-postgres-drizzle.md)):
 - Typed columns and child tables instead of JSON blobs. `jsonb` only for opaque provider data.
 - Enums are `pgEnum`. Money is `integer` minor units + `char(3)` currency.
 - Milestone tag: **M0**-**M6** is when the table is introduced (see [roadmap](../05-roadmap/roadmap.md)).
+- Organizations ([ADR-0023](../adr/0023-many-organizations-in-one-server.md)): every table except
+  `organization`, `worker_heartbeat`, `captcha_solution` and `sms_opt_out` is a tenant table, made
+  with `tenantTable` (`db/schema/organization.ts`). It adds `organization_id` (omitted below), a
+  unique key on `(organization_id, id)`, the `tenant_isolation` row-level security policy, and turns
+  each `.references()` to another tenant table into a composite key on `(organization_id, column)`.
+  `tests/integration/tenant-catalog.int.test.ts` fails for a table that skips this.
 
 ## Core ER diagram
 

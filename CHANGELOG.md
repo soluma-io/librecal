@@ -6,6 +6,34 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.28.0] - 2026-12-09
+
+The database is ready for several organizations in one server
+([ADR-0023](docs/adr/0023-many-organizations-in-one-server.md)). Nothing changes for a server with
+one organization: same setup, same behaviour. Migration `0038_organizations`.
+
+### Added
+- **Organizations in the database.** A new `organization` table, with every existing row in the
+  organization `default`. Every other table carries `organization_id`, and PostgreSQL row-level
+  security shows a database user that is subject to it only the rows of its own organization.
+  References between tables include the organization, so a row can't point into another one.
+- **Two database roles** are documented ([database roles](docs/03-architecture/self-hosting.md#database-roles)):
+  the owner, which runs migrations, and an app role for a server with several organizations. The
+  app keeps connecting as the owner in this release.
+- Tests that read the database catalog and fail for any table that skips isolation, and a test,
+  generated for every table, that one organization can't read, change or create another's rows.
+
+### Changed
+- **PostgreSQL 15 or later is required** (the bundled database is 16). The migration stops with a
+  message on an older server, before changing anything.
+- `sso_provider`'s unused `organization_id` column, from the SSO plugin, is now
+  `sso_organization_id`.
+
+### Upgrade notes
+- Pull and restart, as usual. If the app connects as a database user that does not own the tables
+  (not a documented setup), point it at the owner: such a user sees no rows from this release on.
+  See [upgrading to 0.28](docs/03-architecture/self-hosting.md#upgrading-to-028-organizations-in-the-database).
+
 ## [0.27.3] - 2026-12-09
 
 Polish left by 0.27.2: empty cells, hints, the save footer on team settings and apps, and a few
