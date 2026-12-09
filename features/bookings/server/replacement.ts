@@ -37,7 +37,9 @@ export async function findReplacement(tx: Tx, row: BookingRow, opts: { exclude: 
     .where(and(eq(eventTypeHost.eventTypeId, et.id), eq(eventTypeHost.isFixed, false), group ? eq(eventTypeHost.groupId, group) : isNull(eventTypeHost.groupId), ...exclude.map((id) => sql`${eventTypeHost.userId} <> ${id}`)));
   if (!pool.length) return null;
   const slot = { start: row.startAt.getTime(), end: row.endAt.getTime() };
-  const engineEvent = { ...toEngineEvent(et, (slot.end - slot.start) / MIN), minNoticeMin: 0 };
+  // The booking's time is settled: only whether this host can take it matters, not which time
+  // of the day it is.
+  const engineEvent = { ...toEngineEvent(et, (slot.end - slot.start) / MIN), minNoticeMin: 0, onlyFirstSlot: false };
   const common = await scheduleForTeamEventType(tx, et); // TEAM-016
   const free = [];
   for (const p of pool) {

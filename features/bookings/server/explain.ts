@@ -31,6 +31,7 @@ export const REASON_LABELS: Record<ExclusionReason, string> = {
   slot_held: "Held by someone filling in the form",
   limit_reached: "Booking limit reached",
   seats_full: "All seats taken",
+  not_first_slot: "Not the first free time of the day",
 };
 
 export async function explainDay(

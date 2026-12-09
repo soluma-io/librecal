@@ -52,6 +52,7 @@
     "onlyThis": "Nur diesen Termin",
     "allRemaining": "Diesen und alle weiteren Termine",
     "reason": "Grund der Absage (optional)",
+    "reasonRequired": "Grund der Absage (erforderlich)",
     "cancelling": "Wird abgesagt…",
     "confirm": "Absage bestätigen",
     "keep": "Buchung behalten",
@@ -83,6 +84,7 @@
     "validEmail": "Geben Sie eine gültige E-Mail-Adresse ein",
     "validPhone": "Geben Sie eine gültige Telefonnummer ein",
     "number": "Geben Sie eine Zahl ein",
-    "pickOption": "Wählen Sie eine der Optionen"
+    "pickOption": "Wählen Sie eine der Optionen",
+    "reasonRequired": "Bitte geben Sie einen Grund für die Absage an."
   }
 }

@@ -9,6 +9,7 @@ import { getDb } from "@/db/client";
 import { CancelBookingForm, HoldNote, LocalTime, PaymentConfirming } from "@/features/bookings/components/manage-booking";
 import { mapLink } from "@/features/bookings/location";
 import { type PaymentFact, payNowUrl, paymentFact, refundIfCancelledNow, releasedUnpaid } from "@/features/bookings/payment-view";
+import { cancelReasonRequired } from "@/features/bookings/cancel-reason";
 import { bookingPagePath } from "@/features/bookings/server/booking-path";
 import { attendeeMayCancel, remainingOccurrences } from "@/features/bookings/server/decisions";
 import { findBookingForManage } from "@/features/bookings/server/service";
@@ -198,6 +199,8 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
               label={seat ? t("actions.cancelSeat") : pending ? t("actions.withdraw") : t("actions.cancel")}
               series={series.length > 1}
               refundNote={refundNote}
+              // A seat holder gives up only their seat, which keeps no reason (EVT-012).
+              reasonRequired={!seat && cancelReasonRequired(eventType.cancellationReasonRequired, "attendee")}
             />
           </div>
         ) : (

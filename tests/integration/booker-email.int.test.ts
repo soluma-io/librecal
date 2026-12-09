@@ -146,6 +146,20 @@ describe("booker email verification (EVT-022)", () => {
     expect(moved.ok).toBe(true);
   });
 
+  it("a reschedule with the manage token but another email still needs a code", async () => {
+    await setup({ requiresBookerEmailVerification: true });
+    await sendBookerCodeAction({ ...ref, email: "b1@example.com" });
+    const first = await attempt({ emailCode: sentCode() });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    const url = new URL(first.data.redirect, "https://cal.test");
+    const moved = await attempt(
+      { start: MON("11:00"), reschedule: { uid: first.data.uid, token: url.searchParams.get("token")! } },
+      "someone-else@example.com",
+    );
+    expect(moved).toMatchObject({ ok: false, fieldErrors: { emailCode: expect.any(String) } });
+  });
+
   it("a reschedule with a wrong token still needs a code", async () => {
     await setup({ requiresBookerEmailVerification: true });
     const moved = await attempt({ start: MON("11:00"), reschedule: { uid: "nope", token: "x".repeat(20) } });

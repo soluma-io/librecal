@@ -22,6 +22,14 @@ const schema = z.object({
   reason: z.string().trim().max(500).optional(),
 });
 
+const REASON_REQUIRED = "Please give a reason for cancelling.";
+
+/** A refused host cancel: a missing required reason is shown under the reason field. */
+function cancelFailure(error: BookingFailure): ActionState {
+  if (error.code === "REASON_REQUIRED") return { status: "error", message: REASON_REQUIRED, fieldErrors: { reason: REASON_REQUIRED } };
+  return { status: "error", message: "This booking can't be cancelled anymore." };
+}
+
 /** Host cancels a booking (BKG-010). Only a host of the booking can; the service enforces it. */
 export async function hostCancelAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
@@ -41,7 +49,7 @@ export async function hostCancelAction(_prev: ActionState, formData: FormData): 
     });
     notice = cancelNotice(cancelled.payment);
   } catch (error) {
-    if (error instanceof BookingFailure) return { status: "error", message: "This booking can't be cancelled anymore." };
+    if (error instanceof BookingFailure) return cancelFailure(error);
     throw error;
   }
   revalidatePath("/bookings");

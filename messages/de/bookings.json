@@ -143,6 +143,8 @@
     "bodyUnpaid": "{name} hat noch nicht bezahlt. Es wird keine E-Mail versendet: Der Bezahlvorgang wird geschlossen, und die Zeit ist wieder frei.",
     "reasonLabel": "Grund der Absage (wird an {name} gesendet)",
     "reasonLabelUnpaid": "Grund der Absage (wird bei der Buchung gespeichert, nicht versendet)",
+    "reasonLabelRequired": "Grund der Absage (erforderlich, wird an {name} gesendet)",
+    "reasonLabelUnpaidRequired": "Grund der Absage (erforderlich, wird bei der Buchung gespeichert, nicht versendet)",
     "back": "Zurück",
     "submit": "Buchung absagen"
   },
@@ -214,6 +216,7 @@
     "noFreeHost": "Kein anderer Gastgeber ist zu dieser Zeit frei.",
     "awaitingPaymentStays": "Diese Buchung wartet auf ihre Zahlung und bleibt bei ihrem Gastgeber.",
     "blocked": "Diese E-Mail-Adresse kann hier nicht für Buchungen verwendet werden.",
-    "blockedGuest": "Die E-Mail-Adresse eines Gastes kann hier nicht für Buchungen verwendet werden."
+    "blockedGuest": "Die E-Mail-Adresse eines Gastes kann hier nicht für Buchungen verwendet werden.",
+    "reasonRequired": "Bitte geben Sie einen Grund für die Absage an."
   }
 }

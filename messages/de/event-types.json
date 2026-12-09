@@ -176,7 +176,10 @@
     "buffers": "Puffer",
     "buffersHint": "Freie Zeit vor und nach jeder Buchung.",
     "perBooker": "Anstehende Buchungen pro Buchendem",
-    "perBookerHint": "Leer lassen für keine Begrenzung."
+    "perBookerHint": "Leer lassen für keine Begrenzung.",
+    "firstSlot": "Angebotene Zeiten",
+    "firstSlotOnly": "Nur die erste freie Zeit jedes Tages",
+    "firstSlotHint": "Buchende sehen eine Zeit pro Tag: die früheste freie."
   },
   "locations": {
     "intro": "Fügen Sie einen oder mehrere hinzu. Bei mehreren wählt der Teilnehmer bei der Buchung.",
@@ -248,7 +251,14 @@
     "redirectForwardHint": "uid, title, start, end, status, type, name und email als Abfrageparameter.",
     "cutoffHint": "Leer lassen, um Änderungen bis zum Beginn zu erlauben.",
     "rescheduleCutoff": "Kein Verschieben innerhalb von (Stunden vor Beginn)",
-    "rescheduleCutoffHint": "Leer lassen, um die Grenze darüber zu verwenden."
+    "rescheduleCutoffHint": "Leer lassen, um die Grenze darüber zu verwenden.",
+    "reasonLabel": "Grund für die Stornierung",
+    "reasonNone": "Für alle freiwillig",
+    "reasonAttendee": "Pflicht für Buchende",
+    "reasonHost": "Pflicht für Gastgebende",
+    "reasonBoth": "Pflicht für beide",
+    "replyTo": "Antwortadresse",
+    "replyToHint": "Antworten auf die E-Mails an Buchende gehen an diese Adresse statt an die gastgebende Person."
   },
   "payments": {
     "paidBookings": "Kostenpflichtige Buchungen",
@@ -309,6 +319,7 @@
     "isoDate": "Verwenden Sie JJJJ-MM-TT",
     "slugChars": "Nur Buchstaben, Ziffern und Bindestriche",
     "domain": "Geben Sie eine Domain wie acme.com oder *.acme.com ein",
+    "emailAddress": "Geben Sie eine E-Mail-Adresse ein",
     "titleRequired": "Ein Titel ist erforderlich",
     "daysRequired": "Die Anzahl der Tage ist erforderlich",
     "startRequired": "Ein Startdatum ist erforderlich",
@@ -449,11 +460,23 @@
     "organizer": "Deine Angaben",
     "hideOrganizerEmail": "Meine E-Mail-Adresse vor Buchenden verbergen",
     "hideOrganizerEmailHint": "Bestätigungs-E-Mails und Kalendereinladungen zeigen sie nicht.",
-    "linkOnlyHint": "Lege die Links unten an. Jeder Link bucht einmal."
+    "linkOnlyHint": "Lege die Links unten an. Jeder Link bucht einmal.",
+    "bookerEmail": "E-Mail der Buchenden",
+    "verifyEmail": "E-Mail-Adresse mit einem Code bestätigen",
+    "verifyEmailHint": "Buchende geben einen Code ein, der an ihre Adresse geschickt wird, bevor die Buchung entsteht.",
+    "calendarEvent": "Kalendertermin",
+    "hideCalendarNotes": "Notizen und Antworten der Buchenden weglassen",
+    "hideCalendarNotesHint": "Kalendertermine und ihre Einladungen zeigen nur Zeit und Ort; die Notizen bleiben in Meetpad und in den E-Mails."
   },
   "appearance": {
     "layouts": "Layouts",
-    "layoutsBody": "Buchende sehen einen Monat und können zu einer Woche oder einer Spalte von Tagen wechseln. Ein Link kann mit ?layout=week oder ?layout=column eine andere Ansicht öffnen."
+    "layoutsBody": "Buchende können zwischen Monat, Woche und einer Spalte von Tagen wechseln. Ein Link kann mit ?layout=week oder ?layout=column eine andere Ansicht öffnen.",
+    "defaultLayout": "Öffnet in",
+    "layoutMonth": "Monat",
+    "layoutWeek": "Woche",
+    "layoutColumn": "Spalte",
+    "weekStart": "Woche beginnt am",
+    "weekStartHost": "Wie in den Einstellungen der gastgebenden Person"
   },
   "availability": {
     "team": "Die Zeiten kommen aus dem eigenen Zeitplan jedes Gastgebers. Wähle die Gastgeber unter <link>Gastgeber</link>.",
@@ -464,6 +487,9 @@
     "editSchedule": "Zeitplan bearbeiten"
   },
   "bookingForm": {
-    "guestsHint": "Wie viele weitere Personen Buchende hinzufügen dürfen."
+    "guestsHint": "Wie viele weitere Personen Buchende hinzufügen dürfen.",
+    "splitName": "Name",
+    "splitNameLabel": "Vor- und Nachname getrennt abfragen",
+    "splitNameHint": "Zwei Felder statt einem. Kalendertermin und E-Mails verwenden den vollständigen Namen."
   }
 }

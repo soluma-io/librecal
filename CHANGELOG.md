@@ -39,6 +39,35 @@ Every page follows the same layout rules at desktop and phone widths, and the na
   during calendar and app connections. An OAuth connection started on 0.20 or earlier and finished
   after this upgrade has to be started again.
 
+## [0.26.0] - 2026-12-08
+
+Six settings the event type editor lacked, each in its section. Migration 0037 adds their columns;
+existing event types keep today's behaviour.
+
+### Added
+- **Booking form: first and last name.** Ask for them in two fields instead of one name; prefill
+  links can use `firstName` and `lastName`. Event types that had this turned on through the API
+  can now be booked from the booking page.
+- **Privacy & security: confirm the booker's email with a code.** The first press on Confirm
+  emails a code; the booking is made once it is entered. A reschedule through the booking's own
+  link is not asked again.
+- **Privacy & security: leave the booker's notes out of calendar events** written to connected
+  calendars and attached to emails. The emails and Meetpad still show them.
+- **Reschedule & cancel: require a cancellation reason** from the booker, the host, or both. The
+  server refuses an empty reason on every path (booking link, dashboard, team admins, bulk cancel,
+  REST API); cancellations Meetpad makes itself are never asked.
+- **Limits & buffers: only the first free time of each day.** Counted in the host's schedule time
+  zone; a later time cannot be booked with a crafted link either, and the troubleshooter explains
+  the hidden times.
+- **Confirmation: reply-to address** for the booker's emails (confirmations, reminders,
+  cancellations, reschedule requests), used even when the host's email is hidden.
+- **Appearance: the layout the booking page opens in, and the first day of its week.** A
+  `?layout=` link still wins; the week follows the host's setting unless one is chosen.
+
+### Changed
+- A reschedule request email follows "Hide my email address from bookers" like the other booker
+  emails.
+
 ## [0.25.0] - 2026-12-08
 
 The event type editor takes over the sidebar, like Settings: its sections in four groups, each at

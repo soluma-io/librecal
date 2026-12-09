@@ -55,6 +55,8 @@
   "form": {
     "when": "{date}, {start} bis {end}",
     "name": "Ihr Name",
+    "firstName": "Vorname",
+    "lastName": "Nachname",
     "email": "E-Mail",
     "guests": "Gäste (freiwillig)",
     "guestsHint": "Bis zu {count} E-Mail-Adressen, durch Kommas getrennt.",
@@ -76,7 +78,12 @@
     "request": "Buchung anfragen",
     "confirmNew": "Neuen Zeitpunkt bestätigen",
     "continueToPayment": "Weiter zur Zahlung",
-    "paymentNote": "Sie zahlen {amount} im nächsten Schritt. Der Termin wird {minutes, plural, one {# Minute} other {# Minuten}} für Sie reserviert."
+    "paymentNote": "Sie zahlen {amount} im nächsten Schritt. Der Termin wird {minutes, plural, one {# Minute} other {# Minuten}} für Sie reserviert.",
+    "verifyNote": "Wir senden Ihnen einen Code per E-Mail, um Ihre Adresse vor der Buchung zu prüfen.",
+    "code": "Code aus der E-Mail",
+    "codeSent": "Wir haben einen sechsstelligen Code an {email} gesendet. Er ist 10 Minuten gültig.",
+    "resendCode": "Neuen Code senden",
+    "codeResent": "Ein neuer Code ist unterwegs."
   },
   "question": { "optional": "{label} (freiwillig)", "choose": "Auswählen…" },
   "server": {
@@ -112,6 +119,7 @@
     "bookerLimit": "Sie haben bereits die maximale Anzahl anstehender Buchungen für diesen Termin. Verschieben Sie stattdessen Ihre bestehende Buchung.",
     "emailDomain": "Buchungen von dieser E-Mail-Adresse werden für diesen Termin nicht angenommen.",
     "invalidRecurrence": "Diese Anzahl an Terminen ist für diesen Termin nicht verfügbar.",
+    "reasonRequired": "Bitte geben Sie einen Grund für die Absage an.",
     "paymentUnavailable": "Die Zahlung konnte nicht gestartet werden. Bitte versuchen Sie es gleich noch einmal.",
     "invalidRequest": "Ungültige Anfrage.",
     "unavailable": "Nicht verfügbar.",

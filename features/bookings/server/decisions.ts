@@ -4,6 +4,7 @@ import { attendee, booking, eventType } from "@/db/schema";
 import { hashToken, tokenMatches } from "@/lib/ids";
 import { ACTIVE, type AttendeeRow, BookingFailure, type BookingRow, deactivate, isHostOf, MIN } from "./core";
 import { refreshDisplay } from "./host-data";
+import { type CancellationReasonRequired, missingCancelReason } from "../cancel-reason";
 
 /**
  * Host decisions and attendee self-service beyond plain cancel (M3): accept/reject pending
@@ -96,6 +97,11 @@ export function attendeeMayCancel(policy: Policy, start: number, now: number): b
   return policy.cancelCutoffMinutes === null || start - now >= policy.cancelCutoffMinutes * MIN;
 }
 
+/** Throws REASON_REQUIRED when the event type asks this side for a reason to cancel and none was given. */
+export function assertCancelReason(setting: CancellationReasonRequired | null | undefined, by: "attendee" | "host" | "system", reason: string | null | undefined) {
+  if (missingCancelReason(setting, by, reason)) throw new BookingFailure("REASON_REQUIRED");
+}
+
 type ReschedulePolicy = { disableRescheduling: boolean; rescheduleCutoffMinutes: number | null; cancelCutoffMinutes: number | null };
 
 /** EVT-009: may the attendee reschedule right now? The reschedule cutoff, when set, replaces the cancel cutoff. */
@@ -112,6 +118,7 @@ export async function policyFor(db: Database | Tx, eventTypeId: string) {
       disableRescheduling: eventType.disableRescheduling,
       cancelCutoffMinutes: eventType.cancelCutoffMinutes,
       rescheduleCutoffMinutes: eventType.rescheduleCutoffMinutes,
+      cancellationReasonRequired: eventType.cancellationReasonRequired,
       seatsPerSlot: eventType.seatsPerSlot,
       seatsShowAttendees: eventType.seatsShowAttendees,
     })

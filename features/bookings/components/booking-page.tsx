@@ -57,6 +57,8 @@ export async function BookingPageView({ target, query }: { target: BookingTarget
         uid: reschedule,
         token,
         name: primary.name,
+        firstName: primary.firstName ?? undefined,
+        lastName: primary.lastName ?? undefined,
         email: primary.email,
         previousStart: manage.booking.startAt.getTime(),
       };
@@ -67,7 +69,8 @@ export async function BookingPageView({ target, query }: { target: BookingTarget
 
   const embed = parseEmbedOptions(query);
   const linkParams = parseBookingLinkParams(query);
-  const weekStart = await hostWeekStart(db, target.host.id);
+  // The event type's own first day of the week wins over the host's.
+  const weekStart = eventType.weekStart ?? (await hostWeekStart(db, target.host.id));
   const routing = one(query.routing);
   const theme = embed?.theme === "dark" ? "dark" : embed?.theme === "light" ? "light" : undefined;
   const brandColor = embed?.brand ?? target.team?.brandColor ?? undefined;
@@ -117,7 +120,7 @@ export async function BookingPageView({ target, query }: { target: BookingTarget
             initialDate={linkParams.date}
             initialMonth={linkParams.month}
             initialSlot={linkParams.slot}
-            initialLayout={linkParams.layout}
+            initialLayout={linkParams.layout ?? eventType.defaultLayout ?? undefined}
             weekStart={weekStart}
             hideDetails={embed?.hideDetails}
             form={{
@@ -136,6 +139,8 @@ export async function BookingPageView({ target, query }: { target: BookingTarget
                   ? { frequency: eventType.recurringFrequency, maxCount: eventType.recurringMaxCount }
                   : null,
               requiresConfirmation: eventType.requiresConfirmation,
+              splitName: eventType.splitName,
+              emailVerification: eventType.requiresBookerEmailVerification,
               // PAY-002: a new booking of a paid event type goes on to the checkout; a reschedule keeps its payment.
               ...(eventType.priceAmount && eventType.priceCurrency && !rescheduleProps && {
                 price: { amount: eventType.priceAmount, currency: eventType.priceCurrency, holdMinutes: getEnv().PAYMENT_HOLD_MINUTES },
@@ -143,6 +148,8 @@ export async function BookingPageView({ target, query }: { target: BookingTarget
               reschedule: rescheduleProps,
               prefill: {
                 name: one(query.name)?.slice(0, 100),
+                firstName: one(query.firstName)?.slice(0, 60),
+                lastName: one(query.lastName)?.slice(0, 60),
                 email: one(query.email)?.slice(0, 254),
                 notes: one(query.notes)?.slice(0, 2000),
                 answers: prefillAnswers(eventType.questions, query),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeTeamSlots, teamSlotAvailability } from "./team";
+import { computeTeamSlots, isTeamSlotOffered, teamSlotAvailability } from "./team";
 import type { EventTypeInput, HostInput, WeeklyRule } from "./types";
 
 const t = (iso: string) => Date.parse(iso);
@@ -138,5 +138,27 @@ describe("teamSlotAvailability", () => {
     expect(teamSlotAvailability((id) => id !== "lead", hosts)).toEqual({ ok: false, blockedBy: "lead" });
     expect(teamSlotAvailability((id) => id === "lead", hosts)).toEqual({ ok: false, blockedBy: "pool" });
     expect(teamSlotAvailability(() => true, [{ userId: "x", fixed: true }])).toEqual({ ok: true, poolHostIds: [] });
+  });
+});
+
+describe("computeTeamSlots — only the first slot of the day", () => {
+  const first = { ...event, onlyFirstSlot: true };
+
+  it("round robin: the team's earliest time, not each host's", () => {
+    const hosts = [
+      { host: host("a", "10:00", "12:00"), fixed: false },
+      { host: host("b", "09:00", "11:00"), fixed: false },
+    ];
+    expect(computeTeamSlots(first, hosts, query).slots.map((s) => [hhmm(s.start), s.poolHostIds])).toEqual([["09:00", ["b"]]]);
+    expect(isTeamSlotOffered(first, hosts, { start: t("2026-10-05T09:00:00Z"), end: t("2026-10-05T10:00:00Z") }, { now: query.now })).toBe(true);
+    expect(isTeamSlotOffered(first, hosts, { start: t("2026-10-05T10:00:00Z"), end: t("2026-10-05T11:00:00Z") }, { now: query.now })).toBe(false);
+  });
+
+  it("collective: the earliest time every host shares, even when it is no host's own first", () => {
+    const hosts = [
+      { host: host("a", "09:00", "13:00"), fixed: true },
+      { host: host("b", "11:00", "15:00"), fixed: true },
+    ];
+    expect(computeTeamSlots(first, hosts, query).slots.map((s) => hhmm(s.start))).toEqual(["11:00"]);
   });
 });

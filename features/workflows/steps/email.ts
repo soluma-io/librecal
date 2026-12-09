@@ -3,7 +3,7 @@ import { user } from "@/db/schema";
 import type { WorkflowStepConfig } from "@/db/schema/automation";
 import { hostBookingUrl } from "@/features/bookings/booking-link";
 import { bookingPagePath } from "@/features/bookings/server/booking-path";
-import { answerList, bookingIcs, manageUrl, replyToFor } from "@/features/bookings/server/notifications";
+import { answerList, bookingIcs, mailSettings, manageUrl, replyToFor } from "@/features/bookings/server/notifications";
 import type { AttendeeRow, BookingDetails } from "@/features/bookings/server/service";
 import { prefers12Hour } from "@/lib/format";
 import { stableJobId } from "@/lib/jobs/job-id";
@@ -72,7 +72,7 @@ function recipientsFor(config: EmailConfig, details: BookingDetails, links: Link
     return [{ to: config.address, ...host, ctx: { ...hostCtx, bookingUrl: "", cancelUrl: "", rescheduleUrl: "" }, ...replyToFor("host", config.address, details.host, booker) }];
   return details.attendees.map((a) => ({
     to: a.email,
-    ...replyToFor("attendee", a.email, details.host, undefined, details.eventType.hideOrganizerEmail),
+    ...replyToFor("attendee", a.email, details.host, undefined, mailSettings(details)),
     locale: a.locale,
     timeZone: a.timeZone,
     hour12: prefers12Hour(a.locale),

@@ -24,7 +24,8 @@ export type ExclusionReason =
   | "buffer"
   | "slot_held"
   | "limit_reached"
-  | "seats_full";
+  | "seats_full"
+  | "not_first_slot";
 
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6; // 0 = Sunday
 
@@ -113,6 +114,11 @@ export interface EventTypeInput {
   readonly limits?: { readonly bookings?: PeriodLimits; readonly minutes?: PeriodLimits };
   /** EVT-012: attendees per slot. */
   readonly seats?: number;
+  /**
+   * Offer only the earliest free start of each local day, in the schedule's time zone (a team
+   * uses one zone for all its hosts, see `computeTeamSlots`).
+   */
+  readonly onlyFirstSlot?: boolean;
 }
 
 export interface SlotQuery {
