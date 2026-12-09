@@ -11,7 +11,7 @@ const outline = (l: Locator) =>
     return { style: s.outlineStyle, width: s.outlineWidth };
   });
 
-test("keyboard focus shows a 2 px solid outline on a button, a switch and a field", async ({ page }) => {
+test("keyboard focus shows a 2 px solid outline on a button and a switch, and a field its one ring, the border", async ({ page }) => {
   await signUpVerified(page, "Fay Focus", "focus");
   await createEventType(page, "Focus check");
   await page.goto("/event-types");
@@ -26,7 +26,10 @@ test("keyboard focus shows a 2 px solid outline on a button, a switch and a fiel
   }
   await page.goto("/settings");
   await page.keyboard.press("Tab");
+  // A field's focus is its foreground border (ui-shell §7), never an outline around it as well.
   const field = page.getByLabel("Username");
+  const before = await field.evaluate((el) => getComputedStyle(el).borderTopColor);
   await field.focus();
-  expect((await outline(field)).style).toBe("solid");
+  expect((await outline(field)).style).toBe("none");
+  expect(await field.evaluate((el) => getComputedStyle(el).borderTopColor)).not.toBe(before);
 });

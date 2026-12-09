@@ -43,6 +43,9 @@ test("routing form: rule to a prefilled booking page, fallback message, headless
   await page.getByLabel("Name", { exact: true }).fill("Qualify");
   await pickOption(page, page.locator("#newFieldType"), "Text");
   await page.getByRole("button", { name: "Add question" }).click();
+  // Each question's fields carry visible labels, not placeholders alone.
+  await expect(page.locator("label[for=f-label-0]")).toHaveText("Question 1");
+  await expect(page.locator("label[for=f-key-0]")).toHaveText("Identifier");
   await page.locator("#f-label-0").fill("Company");
   await page.locator("#f-key-0").fill("company");
   await page.getByRole("button", { name: "Add rule" }).click();

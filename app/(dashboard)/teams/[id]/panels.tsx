@@ -10,8 +10,9 @@ import { durationsOf } from "@/features/event-types/server/service";
 import { AvailabilityGrid } from "@/features/teams/components/availability-grid";
 import { NewTeamEventTypeAction } from "@/features/teams/components/new-team-event-type";
 import { TeamTypeRows } from "@/features/teams/components/team-cards";
+import { SlotSaveFooter } from "@/components/shell/save-footer";
 import { TeamSettings } from "@/features/teams/components/team-settings";
-import { type TeamPanel, type TeamTabContext, teamTabHref } from "@/features/teams/components/team-tabs";
+import { TEAM_SETTINGS_FORM_ID, type TeamPanel, type TeamTabContext, teamTabHref } from "@/features/teams/components/team-tabs";
 import { hostsSummary } from "@/features/teams/overview";
 import { SCHEDULING_TYPES } from "@/features/teams/schemas";
 import { deleteTeamAction, saveTeamLimitsAction, toggleTeamEventTypeAction, updateTeamAction } from "@/features/teams/server/actions";
@@ -173,5 +174,7 @@ export async function settingsTab({ viewer, team, appUrl }: TeamTabContext): Pro
         appUrl={appUrl}
       />
     ),
+    // Cancel goes where the top bar's back arrow goes: the Teams list.
+    footer: <SlotSaveFooter formId={TEAM_SETTINGS_FORM_ID} cancelHref="/teams" />,
   };
 }

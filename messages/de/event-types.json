@@ -242,7 +242,7 @@
     "noReschedule": "Teilnehmer können online nicht verschieben",
     "cutoff": "Keine Änderungen in Eigenregie innerhalb von (Stunden vor Beginn)",
     "showTimeZone": "Zeiten immer anzeigen in",
-    "showTimeZoneHint": "Leer lassen, um die Zeitzone des Teilnehmers zu verwenden.",
+    "showTimeZoneHint": "Wählen Sie eine Zeitzone, damit alle Teilnehmer dieselben Zeiten sehen.",
     "inviteeTimeZone": "Zeitzone des Teilnehmers",
     "searchTimeZones": "Zeitzonen suchen…",
     "eventName": "Terminname in Kalendern",
@@ -472,7 +472,7 @@
   },
   "appearance": {
     "layouts": "Layouts",
-    "layoutsBody": "Buchende können zwischen Monat, Woche und einer Spalte von Tagen wechseln. Ein Link kann mit ?layout=week oder ?layout=column eine andere Ansicht öffnen.",
+    "layoutsBody": "Buchende können zwischen Monat, Woche und einer Spalte von Tagen wechseln. Ein Link kann mit <code>?layout=week</code> oder <code>?layout=column</code> eine andere Ansicht öffnen.",
     "defaultLayout": "Öffnet in",
     "layoutMonth": "Monat",
     "layoutWeek": "Woche",

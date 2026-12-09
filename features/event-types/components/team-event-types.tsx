@@ -13,6 +13,7 @@ import { toggleTeamEventTypeAction } from "@/features/teams/server/actions";
 import { cn } from "@/lib/cn";
 import { type EventTypeStatus, type ListText, locationLabel, teamAccess, teamLinkPath, weekSummary } from "../list-view";
 import type { MyTeamEventType } from "../server/list";
+import { WeekFigure } from "./week-figure";
 
 const KIND = {
   collective: "teamCollective",
@@ -99,16 +100,17 @@ export function TeamEventTypeRow({
         <span className="min-w-0 break-words">
           {t("teamOwner", { team: item.teamName, kind: t(KIND[item.schedulingType]) })}
         </span>
-        <span className="tabular-nums">{status === "active" ? summary.value : say(summary.label)}</span>
+        <WeekFigure active={status === "active"} value={summary.value} label={say(summary.label)} />
       </div>
-      <div className="@max-[60rem]:col-start-2 @max-[60rem]:row-start-1">
+      {/* On a phone the switch, or the read-only word, sits on the title's line as on the person's own rows. */}
+      <div className="@max-[60rem]:col-start-2 @max-[60rem]:row-start-1 @max-[60rem]:self-start">
         {manage ? (
           <TeamEventTypeSwitch key={String(item.enabled)} item={item} />
         ) : (
-          <span className="text-xs text-muted-foreground">{off ? t("teamOff") : t("teamOn")}</span>
+          <span data-row-state className="flex h-7 items-center text-sm text-muted-foreground">{off ? t("teamOff") : t("teamOn")}</span>
         )}
       </div>
-      <div className="@max-[60rem]:col-start-3 @max-[60rem]:row-start-1">
+      <div className="@max-[60rem]:col-start-3 @max-[60rem]:row-start-1 @max-[60rem]:self-start">
         {manage && (
           <RowMenu label={item.title}>
             <DropdownMenuItem asChild>

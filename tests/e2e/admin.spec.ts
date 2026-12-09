@@ -420,8 +420,11 @@ test("Access and Pages control sign-ups and the sign-in notice (ADM-009)", async
   await waitForHydration(admin);
   await expectAccessible(admin);
   await expect(admin.getByText(/Sign-ups this month: \d+\./)).toBeVisible();
+  // The hint says what the picked choice does.
+  await expect(admin.locator("#signupMode-hint")).toHaveText(/^(Anyone can sign up|Only people a team invited|No new accounts)/);
   await admin.getByLabel("Who can create an account").click();
   await admin.getByRole("option", { name: "Closed" }).click();
+  await expect(admin.locator("#signupMode-hint")).toHaveText("No new accounts, except through single sign-on.");
   await save(admin);
   await admin.goto("/settings/branding?tab=pages");
   await waitForHydration(admin);

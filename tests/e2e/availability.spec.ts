@@ -66,7 +66,10 @@ test("a schedule's page: path, ⋮, name and time zone, a row per day, Save in t
   await expect(main.getByRole("button", { name: "Add a range to Monday" })).toBeVisible();
   await expect(main.getByTestId("day-row").filter({ hasText: "Sunday" })).toContainText("Unavailable");
   await expect(main.getByText("Date overrides", { exact: true })).toBeVisible();
-  await expect(main.getByLabel("Add an override for")).toBeVisible();
+  // "+ Add an override" sits at the end of the section's heading line, like every section's add button.
+  await expect(
+    main.locator("[data-section-head]", { has: page.getByRole("heading", { name: "Date overrides" }) }).getByRole("button", { name: "Add an override" }),
+  ).toBeVisible();
   await expect(main.getByText("Week at a glance")).toHaveCount(0);
 
   await main.getByRole("button", { name: "Copy Monday’s hours to other days" }).click();

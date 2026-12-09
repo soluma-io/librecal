@@ -21,7 +21,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const body = settings.landingBody === DEFAULT_SETTINGS.landingBody ? t("landing.body") : settings.landingBody;
   return (
     // On a phone the card is the page, as on every signed-out page (docs/04-development/ui-shell.md).
-    <main className="flex flex-1 flex-col items-center gap-4 bg-muted text-center medium:justify-center medium:px-4 medium:py-12">
+    <main className="flex flex-1 flex-col items-center gap-4 bg-muted text-center medium:px-4 medium:py-12">
       {deleted && (
         <Alert className="w-auto max-medium:mx-4 max-medium:mt-4">
           <AlertDescription>{t("landing.deleted")}</AlertDescription>

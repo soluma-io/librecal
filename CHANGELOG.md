@@ -6,6 +6,33 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.27.3] - 2026-12-09
+
+Polish left by 0.27.2: empty cells, hints, the save footer on team settings and apps, and a few
+places that did not follow the app's own patterns. No migration.
+
+### Changed
+- **Team settings and an installed app save from the footer** like every item's page: Cancel and
+  Save at the foot, "Unsaved changes · Discard" while you edit, "Saved." after a save. They no
+  longer save each field as it changes.
+- **A sheet's footer has Cancel** beside its action (single sign-on, webhooks…), and a focused field
+  draws one ring, its border.
+- **Signed-out pages start at the top** (sign-in, sign-up, the landing page), like the booking pages
+  and the signed-in app, instead of sitting in the middle of the window.
+- **Home's "Your booking page"** is a row like the others: Copy link beside the link, under it on a
+  phone.
+- **"+ Add an override"** is the section's add button, at the end of the Date overrides heading.
+- **Event types on a phone**: a count says what it counts ("3 this week"), and a team row's "On"
+  sits on the title's line where the switch is.
+- **Routing form questions** have visible Question and Identifier labels.
+
+### Fixed
+- An empty table cell shows "—" (a user's username, a blocklist reason, an audit IP, attribute
+  options, a member's manager and attribute values) instead of nothing.
+- The Access "Invite only" hint describes invite-only sign-ups, and each sign-up mode has its own
+  hint; the event type's time zone select no longer talks about leaving it empty.
+- A URL parameter in a hint (`?layout=week`, `?company=ACME`) no longer breaks after its "?".
+
 ## [0.27.2] - 2026-12-09
 
 Every field in the app looks the same, one setting on or off is always a switch, the event type

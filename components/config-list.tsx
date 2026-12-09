@@ -117,10 +117,24 @@ export const NEVER_CUT = "tabular-nums max-medium:py-1 max-medium:leading-tight 
 /** A table's time in the muted colour of its other details (last used, last delivery, the audit log). */
 export const TIME_CELL = `${NEVER_CUT} text-muted-foreground`;
 
+/** The app's empty mark: a muted "—" where a table has no value, read out as "None". */
+export function EmptyMark() {
+  const t = useTranslations("ui.configList");
+  return (
+    <span data-empty-mark className="text-muted-foreground">
+      <span aria-hidden>—</span>
+      <span className="sr-only">{t("none")}</span>
+    </span>
+  );
+}
+
+/** A cell without a value (null, false or "") shows the empty mark, never a blank. */
+export const isBlank = (value: ReactNode) => value === null || value === undefined || value === false || value === "";
+
 export function ConfigCell({ title, className, children }: { title?: string; className?: string; children: ReactNode }) {
   return (
     <span role="cell" title={title} className={cn("min-w-0 truncate", className)}>
-      {children}
+      {isBlank(children) ? <EmptyMark /> : children}
     </span>
   );
 }

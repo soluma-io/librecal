@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { Fragment, type ReactNode, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { PageHeader } from "@/components/page-header";
 import { PageFrame } from "@/components/shell/page-frame";
+import { FooterFormSlot } from "@/components/shell/save-footer";
 import { type ConfigTab, ConfigTabs, useConfigTab } from "@/components/config-tabs";
 import { RowMenu, TopBarMenu } from "@/components/overflow-menu";
 import { EmptyState } from "@/components/shell/empty-state";
@@ -331,7 +332,8 @@ export function TeamPageView({ name, viewer, panels, menu, sheet, join }: {
     return node ? [<Fragment key={action}>{node}</Fragment>] : [];
   });
   return (
-    <>
+    // A tab's form (Settings) reports itself to the footer the page draws.
+    <FooterFormSlot>
       <PageFrame
         // The team's Settings tab is its configuration; every other tab is a list.
         kind={tab === "settings" ? "form" : "list"}
@@ -347,11 +349,12 @@ export function TeamPageView({ name, viewer, panels, menu, sheet, join }: {
           />
         }
         tabs={<ConfigTabs label={name} tabs={tabs} current={tab} />}
+        footer={panel?.footer}
         sheet={sheet ?? panel?.sheet}
       >
         {join}
         {panel ? panel.content : <p className="text-sm text-muted-foreground">{t("loading")}</p>}
       </PageFrame>
-    </>
+    </FooterFormSlot>
   );
 }

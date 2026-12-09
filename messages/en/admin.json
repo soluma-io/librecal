@@ -146,7 +146,11 @@
     "title": "Who can create an account",
     "description": "Sign-ups this month: {count}. The server''s default is {mode}; the first account always becomes an admin.",
     "label": "Who can create an account",
-    "hint": "Invite only: people a team invited can join with a sign-in link or OAuth.",
+    "hints": {
+      "open": "Anyone can sign up.",
+      "inviteOnly": "Only people a team invited can join, with a sign-in link or OAuth.",
+      "disabled": "No new accounts, except through single sign-on."
+    },
     "serverDefaultMode": "Server default ({mode})",
     "modes": {
       "open": "Open to everyone",

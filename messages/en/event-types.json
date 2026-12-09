@@ -242,7 +242,7 @@
     "noReschedule": "Invitees can't reschedule online",
     "cutoff": "No self-service changes within (hours of the start)",
     "showTimeZone": "Always show times in",
-    "showTimeZoneHint": "Leave empty to use the invitee's time zone.",
+    "showTimeZoneHint": "Pick a time zone to show every invitee the same times.",
     "inviteeTimeZone": "The invitee's time zone",
     "searchTimeZones": "Search time zones…",
     "eventName": "Event name in calendars",
@@ -472,7 +472,7 @@
   },
   "appearance": {
     "layouts": "Layouts",
-    "layoutsBody": "Bookers can switch between a month, a week and a column of days. A link can open another one with ?layout=week or ?layout=column.",
+    "layoutsBody": "Bookers can switch between a month, a week and a column of days. A link can open another one with <code>?layout=week</code> or <code>?layout=column</code>.",
     "defaultLayout": "Opens in",
     "layoutMonth": "Month",
     "layoutWeek": "Week",

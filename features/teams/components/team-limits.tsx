@@ -1,18 +1,15 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { CONFIG_FIELD_CLASS, ConfigField, ConfigForm } from "@/components/config-fields";
+import { CONFIG_FIELD_CLASS, ConfigField } from "@/components/config-fields";
 import { ConfigSection } from "@/components/config-page";
 import { Input } from "@/components/ui/input";
-import { type ActionState, idle } from "@/lib/actions";
-import { fromActionState, type SaveOutcome } from "@/lib/autosave";
-import { useServerText } from "@/lib/i18n/server-text-client";
-import { type Autosave, useAutosave } from "@/lib/use-autosave";
+import type { Autosave } from "@/lib/use-autosave";
 
 /**
  * Settings > Limits (TEAM-017): how many bookings and how many booked minutes each host may take
  * per day, week, month and year, across all of the team's event types. The same period rows as
- * an event type's limits; each field saves as it changes, and an empty field means no limit.
+ * an event type's limits; saved with the Settings tab's footer, and an empty field means no limit.
  */
 
 export const PERIODS = ["day", "week", "month", "year"] as const;
@@ -54,9 +51,8 @@ export function valuesToLimits(values: LimitValues): { ok: true; limits: TeamLim
   return { ok: true, limits };
 }
 
-type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
-
-function LimitInput({ form, field, label }: { form: Autosave<LimitValues>; field: LimitField; label: string }) {
+/** The fields of the team's Settings form that hold the limits. */
+function LimitInput<V extends LimitValues>({ form, field, label }: { form: Autosave<V>; field: LimitField; label: string }) {
   const error = form.errors[field];
   return (
     <ConfigField name={field} label={label} error={error}>
@@ -68,7 +64,7 @@ function LimitInput({ form, field, label }: { form: Autosave<LimitValues>; field
         min={1}
         step={1}
         value={form.values[field]}
-        onChange={(e) => form.set(field, e.target.value, { debounce: true })}
+        onChange={(e) => form.set(field, e.target.value as V[LimitField], { debounce: true })}
         onBlur={() => form.flush(field)}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${field}-error` : undefined}
@@ -78,19 +74,9 @@ function LimitInput({ form, field, label }: { form: Autosave<LimitValues>; field
   );
 }
 
-export function TeamLimits({ initial, save }: { initial: TeamLimitsValue; save: Action }) {
+/** The Limits section, bound to the team's Settings form (saved from the page's footer). */
+export function TeamLimitsSection<V extends LimitValues>({ form }: { form: Autosave<V> }) {
   const t = useTranslations("teams.limits");
-  const serverText = useServerText();
-  const form = useAutosave<LimitValues>(limitsToValues(initial), async (values): Promise<SaveOutcome> => {
-    const parsed = valuesToLimits(values);
-    if (!parsed.ok) return { ok: false, fieldErrors: { [parsed.field]: t("wholeNumber", { max: parsed.max }) } };
-    const data = new FormData();
-    data.set("payload", JSON.stringify(parsed.limits));
-    const outcome = fromActionState(await save(idle, data));
-    if (outcome.ok) return outcome;
-    const fieldErrors = outcome.fieldErrors && Object.fromEntries(Object.entries(outcome.fieldErrors).map(([key, text]) => [key, serverText(text)]));
-    return { ok: false, message: serverText(outcome.message), fieldErrors };
-  });
   const group = (kind: Kind, legend: string) => (
     <fieldset className="flex min-w-0 flex-col gap-2">
       <legend className="mb-2 text-xs font-medium">{legend}</legend>
@@ -102,11 +88,9 @@ export function TeamLimits({ initial, save }: { initial: TeamLimitsValue; save: 
     </fieldset>
   );
   return (
-    <ConfigForm form={form}>
-      <ConfigSection id="team-limits-heading" title={t("title")} description={t("description")}>
-        {group("bookingLimits", t("bookings"))}
-        {group("durationLimits", t("minutes"))}
-      </ConfigSection>
-    </ConfigForm>
+    <ConfigSection id="team-limits-heading" title={t("title")} description={t("description")}>
+      {group("bookingLimits", t("bookings"))}
+      {group("durationLimits", t("minutes"))}
+    </ConfigSection>
   );
 }

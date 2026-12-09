@@ -7,10 +7,11 @@ import { ConfigSection } from "@/components/config-page";
 import { RowMenu } from "@/components/overflow-menu";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { DatePicker } from "@/components/ui/date-picker";
+import { Calendar, useCalendarLocale } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/cn";
+import { toIsoDate } from "@/lib/date-input";
 import type { ScheduleForm } from "../schemas";
 import { nextRange, overrideDay, type Range } from "../week";
 import { RangeRow } from "./range-row";
@@ -89,7 +90,40 @@ function OverrideRow({
   );
 }
 
-/** The Date overrides section: one row per date (edited in place from its ⋮), then "+ Add an override". */
+/**
+ * The section's add button, "+ Add an override", like every section's (SectionAdd): at the end of the heading's
+ * line, it opens a calendar; the date picked gets the usual hours and opens for editing (a date that has an
+ * override already opens that one).
+ */
+function AddOverride({ weekStart, onPick }: { weekStart: number; onPick: (date: string) => void }) {
+  const t = useTranslations("availability.overrides");
+  const locale = useCalendarLocale();
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" className="h-8 shrink-0 font-normal max-medium:h-10" data-section-add>
+          <Plus aria-hidden />
+          {t("add")}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="end">
+        <Calendar
+          mode="single"
+          weekStartsOn={weekStart as 0 | 1 | 2 | 3 | 4 | 5 | 6}
+          locale={locale}
+          onSelect={(date) => {
+            setOpen(false);
+            if (date) onPick(toIsoDate(date));
+          }}
+          autoFocus
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** The Date overrides section: one row per date (edited in place from its ⋮); "+ Add an override" on the heading's line. */
 export function DateOverrides({
   overrides,
   weekStart,
@@ -100,57 +134,35 @@ export function DateOverrides({
   onOverrideChange: (date: string, ranges: Range[] | null) => void;
 }) {
   const t = useTranslations("availability.overrides");
-  const [newDate, setNewDate] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
-  const taken = overrides.some((o) => o.date === newDate);
+  const add = (date: string) => {
+    if (!overrides.some((o) => o.date === date)) onOverrideChange(date, [{ start: "09:00", end: "17:00" }]);
+    setEditing(date);
+  };
 
   return (
-    <ConfigSection id="date-overrides" title={t("title")} description={overrides.length === 0 ? t("empty") : undefined}>
-      <div>
-        {overrides.length > 0 && (
-          <ul aria-labelledby="date-overrides" className="flex flex-col border-t border-border">
-            {overrides.map((o) => (
-              <OverrideRow
-                key={o.date}
-                override={o}
-                editing={editing === o.date}
-                onEditingChange={(on) => setEditing(on ? o.date : null)}
-                onChange={(ranges) => {
-                  onOverrideChange(o.date, ranges);
-                  if (ranges === null) setEditing(null);
-                }}
-              />
-            ))}
-          </ul>
-        )}
-        <div className={cn("flex flex-wrap items-center gap-2", overrides.length > 0 && "pt-3")}>
-          <DatePicker
-            id="newOverride"
-            aria-label={t("addLabel")}
-            placeholder={t("addPlaceholder")}
-            value={newDate}
-            onValueChange={setNewDate}
-            weekStartsOn={weekStart}
-            className="w-auto [&>button]:h-8 [&>button]:px-2.5 max-medium:[&>button]:h-10 [&>button]:text-foreground [&>button]:data-[empty=true]:text-foreground [&>button>svg]:hidden"
-          />
-          {newDate && (
-            <Button
-              type="button"
-              variant="outline"
-              size="bar"
-              disabled={taken}
-              onClick={() => {
-                onOverrideChange(newDate, [{ start: "09:00", end: "17:00" }]);
-                setEditing(newDate);
-                setNewDate("");
+    <ConfigSection
+      id="date-overrides"
+      title={t("title")}
+      description={overrides.length === 0 ? t("empty") : undefined}
+      action={<AddOverride weekStart={weekStart} onPick={add} />}
+    >
+      {overrides.length > 0 && (
+        <ul aria-labelledby="date-overrides" className="flex flex-col border-t border-border">
+          {overrides.map((o) => (
+            <OverrideRow
+              key={o.date}
+              override={o}
+              editing={editing === o.date}
+              onEditingChange={(on) => setEditing(on ? o.date : null)}
+              onChange={(ranges) => {
+                onOverrideChange(o.date, ranges);
+                if (ranges === null) setEditing(null);
               }}
-            >
-              {t("addButton")}
-            </Button>
-          )}
-          {taken && <p className="text-[13px] text-muted-foreground">{t("taken")}</p>}
-        </div>
-      </div>
+            />
+          ))}
+        </ul>
+      )}
     </ConfigSection>
   );
 }

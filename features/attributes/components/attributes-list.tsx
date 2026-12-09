@@ -1,6 +1,6 @@
 import { Tags } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { ConfigTable, ConfigTableRow } from "@/components/config-list";
+import { ConfigTable, ConfigTableRow, EmptyMark } from "@/components/config-list";
 import { ConfigSection } from "@/components/config-page";
 import { EmptyState } from "@/components/shell/empty-state";
 import { Badge } from "@/components/ui/badge";
@@ -49,7 +49,7 @@ export function AttributesList({ attributes, hrefFor }: { attributes: readonly A
                   <Badge variant="chip">{t(`types.${a.type}`)}</Badge>
                 </span>
                 <span role="cell" className={`${WIDE} min-w-0 py-1.5 break-words`}>
-                  {options}
+                  {options || <EmptyMark />}
                 </span>
               </ConfigTableRow>
             );
