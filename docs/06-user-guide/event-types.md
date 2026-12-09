@@ -217,7 +217,7 @@ These settings are in the **Reschedule & cancel**, **Confirmation** and **Appear
    - **Invitees can't cancel online** — hides self-service cancelling. This also turns off online rescheduling.
    - **Invitees can't reschedule online** — hides self-service rescheduling.
    - **No self-service changes within (hours of the start)** — invitees can't cancel or reschedule online within this many hours of the start.
-   - **Cancellation reason** — optional for everyone, or required from the booker, the host, or both. Whoever must give one cannot cancel with the field left empty (this also applies to the REST API, which acts as the host).
+   - **Cancellation reason** — optional for everyone, or required from the booker, the host, or both. Whoever must give one cannot cancel with the field left empty (this also applies to the REST API, which acts as the host). A seat holder giving up their seat is asked like the booker, and you get their reason in the email.
 2. Click **Save**.
 
 ### Reply-to address

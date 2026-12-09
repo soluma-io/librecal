@@ -362,16 +362,18 @@ export async function cancelBookingAction(raw: unknown): Promise<PublicResult> {
       await cancelSeat(db, {
         uid: input.uid,
         token: input.token,
+        reason: input.reason,
         now: Date.now(),
         onCommit: async (tx, b, cancelledSeat, last) => {
-          // The last seat cancels the booking (full cleanup through the job). Otherwise only this
-          // seat and the host are told; the seat row is gone by then, so emails are built here.
+          // The last seat cancels the booking (full cleanup through the job; the booking keeps the
+          // reason). Otherwise only this seat and the host are told, with the seat's reason; the
+          // seat row is gone by then, so emails are built here.
           if (last || !details) {
             await enqueue("bookingProcess", { bookingId: b.id, event: "cancelled" }, { db: fromDrizzle(tx, sql) });
             return;
           }
           const cipher = cipherFromEnv(getEnv());
-          const emails = buildBookingEmails({ kind: "cancelled", details: { ...details, booking: b }, seat: cancelledSeat }, getEnv().APP_URL, Date.now());
+          const emails = buildBookingEmails({ kind: "cancelled", details: { ...details, booking: b }, seat: cancelledSeat, ...(input.reason && { reason: input.reason }) }, getEnv().APP_URL, Date.now());
           for (const email of emails) await enqueue("emailSend", sealEmail(cipher, email), { db: fromDrizzle(tx, sql) });
         },
       });
