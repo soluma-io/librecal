@@ -20,13 +20,17 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const headline = settings.landingHeadline === DEFAULT_SETTINGS.landingHeadline ? t("landing.headline") : settings.landingHeadline;
   const body = settings.landingBody === DEFAULT_SETTINGS.landingBody ? t("landing.body") : settings.landingBody;
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-4 bg-muted px-4 py-12 text-center">
+    // On a phone the card is the page, as on every signed-out page (docs/04-development/ui-shell.md).
+    <main className="flex flex-1 flex-col items-center gap-4 bg-muted text-center medium:justify-center medium:px-4 medium:py-12">
       {deleted && (
-        <Alert className="w-auto">
+        <Alert className="w-auto max-medium:mx-4 max-medium:mt-4">
           <AlertDescription>{t("landing.deleted")}</AlertDescription>
         </Alert>
       )}
-      <div className="flex w-full max-w-[560px] flex-col items-center gap-4 rounded-xl border border-border bg-card p-6">
+      <div
+        data-public-card
+        className="flex w-full max-w-[560px] flex-col items-center gap-4 rounded-xl border border-border bg-card p-6 max-medium:flex-1 max-medium:justify-center max-medium:rounded-none max-medium:border-x-0"
+      >
         <AppTile />
         <h1 data-type-exception className="text-xl font-semibold">{headline}</h1>
         <p className="whitespace-pre-line text-muted-foreground">{body}</p>

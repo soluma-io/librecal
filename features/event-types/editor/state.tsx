@@ -273,9 +273,9 @@ export function Section({ id, current, title, intro, children }: {
 /**
  * The editor's foot (Save is never in the top bar): pinned to the bottom of the settings column,
  * "Unsaved changes" on the left while there are any, then Save with its ⌘↵. Save is always there and
- * always pressable, on every section; a new event type also has Cancel.
+ * always pressable, on every section; Cancel, beside it, goes back to the list the event type is in.
  */
-export function EditorFooter({ cancelHref }: { cancelHref?: string }) {
+export function EditorFooter({ cancelHref }: { cancelHref: string }) {
   const { dirty, extraDirty, pending } = useEditorState();
   const t = useTranslations("eventTypes.editor");
   return (
@@ -284,7 +284,7 @@ export function EditorFooter({ cancelHref }: { cancelHref?: string }) {
       label={t("save")}
       saving={pending}
       note={dirty || extraDirty ? t("unsaved") : null}
-      cancel={cancelHref ? { href: cancelHref, label: t("cancel") } : undefined}
+      cancel={{ href: cancelHref, label: t("cancel") }}
     />
   );
 }

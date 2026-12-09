@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { ConfigCell, ConfigTable, ConfigTableRow } from "@/components/config-list";
+import { ConfigCell, ConfigTable, ConfigTableRow, TIME_CELL } from "@/components/config-list";
 import { ConfigSection, SectionAdd } from "@/components/config-page";
 import type { InstalledApp } from "../server/service";
 
@@ -43,7 +43,7 @@ export async function AppsTab({ apps, when }: { apps: readonly InstalledApp[]; w
               <ConfigCell title={scopes} className={`${WIDE} font-mono text-xs text-muted-foreground`}>
                 {scopes}
               </ConfigCell>
-              <ConfigCell className="tabular-nums text-muted-foreground">
+              <ConfigCell className={TIME_CELL}>
                 {app.lastUsedAt ? when(app.lastUsedAt) : t("never")}
               </ConfigCell>
             </ConfigTableRow>

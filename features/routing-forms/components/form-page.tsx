@@ -121,7 +121,7 @@ export async function RoutingFormView({
           />
         </ViewRow>
       }
-      footer={editing && <SaveFooter form={ROUTING_FORM_ID} label={t("save")} />}
+      footer={editing && <SaveFooter form={ROUTING_FORM_ID} label={t("save")} cancel={{ href: place.listHref, label: t("cancel") }} />}
     >
       {editing && (
         <RoutingFormBuilder

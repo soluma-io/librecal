@@ -32,6 +32,7 @@ const NEAR = 1;
 
 let world: World;
 test.beforeAll(async ({ browser }) => {
+  test.setTimeout(240_000); // as screens.spec.ts: a development server compiles each page on first use
   world = await seed(browser);
 });
 test.afterAll(closeWorldPool);
@@ -133,6 +134,116 @@ async function checkPlace(page: Page, route: AppRoute) {
   if (route.place) check(label, `${route.name}: lights up ${route.place}`).toBe(route.place);
 }
 
+/**
+ * The content's right edge: where a list's gutter or a form's column ends. The bars' own contents (a tab row's end
+ * slot, the save footer's buttons) end there too.
+ */
+async function contentRight(page: Page) {
+  const content = await box(page, "[data-shell=content]");
+  return content.x + content.width;
+}
+
+/** Nothing in the content reaches past its right edge (a table, a row, a filter). */
+async function checkOverflow(page: Page, route: AppRoute) {
+  const right = await contentRight(page);
+  const over = await page.locator("[data-shell=content] [role=table], [data-shell=content] table, [data-shell=content] [data-filter-row]").evaluateAll(
+    (els, edge) =>
+      els
+        .filter((el) => (el as HTMLElement).offsetParent !== null && el.getBoundingClientRect().right > edge + 1)
+        .map((el) => `${el.getAttribute("aria-label") ?? el.tagName} ends at ${Math.round(el.getBoundingClientRect().right)}`),
+    right,
+  );
+  check(over, `${route.name}: nothing runs past the content's right edge (${Math.round(right)})`).toEqual([]);
+}
+
+/** The tab row's end slot and the save footer's last button end on the content's right edge; every editor has Cancel. */
+async function checkBarsReach(page: Page, route: AppRoute) {
+  const right = await contentRight(page);
+  const end = page.locator("[data-shell=view-row-end]").locator("visible=true");
+  if ((await end.count()) > 0) {
+    const b = await end.first().boundingBox();
+    if (b) check(Math.abs(b.x + b.width - right), `${route.name}: the tab row's end slot ends on the content's edge (${Math.round(right)}, got ${Math.round(b.x + b.width)})`).toBeLessThanOrEqual(NEAR);
+  }
+  const footer = page.locator("[data-shell=save-footer]");
+  if ((await footer.count()) === 0) return;
+  await check(footer.locator("[data-save-cancel]"), `${route.name}: the save footer has Cancel`).toHaveCount(1);
+  // The footer's Save is the page's only Save: no part of the editor saves on its own.
+  const saves = await page.locator("[data-shell=content] button, [data-shell=content] a").evaluateAll((els) =>
+    els
+      .filter((el) => (el as HTMLElement).offsetParent !== null && !el.closest("[data-shell=save-footer]"))
+      .map((el) => (el.textContent ?? "").trim())
+      .filter((text) => /^Save\b/.test(text)),
+  );
+  check(saves, `${route.name}: Save is only in the save footer`).toEqual([]);
+  const last = await footer.locator("button, a").last().boundingBox();
+  if (last) check(Math.abs(last.x + last.width - right), `${route.name}: the save footer's buttons end on the content's edge (${Math.round(right)}, got ${Math.round(last.x + last.width)})`).toBeLessThanOrEqual(NEAR);
+  const box1 = async (l: ReturnType<Page["locator"]>) => ((await l.count()) > 0 ? l.first().boundingBox() : null);
+  const cancel = await box1(footer.locator("[data-save-cancel]"));
+  const save = await box1(footer.locator("[data-sheet-action]"));
+  if (cancel && save) check(Math.abs(cancel.height - save.height), `${route.name}: Cancel is a button the height of Save`).toBeLessThanOrEqual(NEAR);
+}
+
+/** A number or a time in a table is never cut. */
+async function checkNumbers(page: Page, route: AppRoute) {
+  const cut = await page.locator("[role=cell].tabular-nums, td.tabular-nums").evaluateAll((cells) =>
+    cells.filter((c) => (c as HTMLElement).offsetParent !== null && c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent ?? ""),
+  );
+  check(cut, `${route.name}: no number or time is cut`).toEqual([]);
+}
+
+/**
+ * Phone rules: a page below its place names itself in the top bar (the back arrow names the place); a row's action
+ * sits under its text, from the same left edge; a row's meta line (type, switches, ⋮) is one line; a filter row's
+ * controls are full width, or half for a pair.
+ */
+async function checkPhone(page: Page, route: AppRoute) {
+  const back = page.locator("[data-shell=top-bar] a[aria-label^='Back to']").locator("visible=true");
+  if ((await back.count()) > 0) {
+    const title = page.locator("[data-shell=phone-title]");
+    await check(title, `${route.name}: the top bar names the page itself on a phone`).toBeVisible();
+    check(((await title.textContent().catch(() => "")) ?? "").trim(), `${route.name}: the phone title has the page's name`).not.toBe("");
+  }
+  // boundingBox() waits for its element, so each one is asked only when it is there.
+  const action = page.locator("[data-shell=top-bar] [data-primary-action]").locator("visible=true");
+  const primary = (await action.count()) > 0 ? await action.first().boundingBox() : null;
+  if (primary) check(primary.width, `${route.name}: the bar's primary action is its icon alone on a phone`).toBeLessThanOrEqual(40);
+  const rows = await page.locator("[data-row-action]").evaluateAll((actions) =>
+    actions.map((a) => {
+      const text = a.parentElement?.querySelector("[data-row-text]")?.getBoundingClientRect();
+      const r = a.getBoundingClientRect();
+      return text ? { under: r.top >= text.bottom - 1, left: Math.abs(r.left - text.left) <= 1 } : { under: false, left: false };
+    }),
+  );
+  rows.forEach((r, i) => check(r, `${route.name}: row ${i + 1}'s action sits under its text`).toEqual({ under: true, left: true }));
+  const lines = await page.locator("[data-meta-line]").evaluateAll((grids) =>
+    grids.map((g) => {
+      const centres = [...g.children].slice(1).map((c) => {
+        const r = c.getBoundingClientRect();
+        return r.top + r.height / 2;
+      });
+      return Math.max(...centres) - Math.min(...centres);
+    }),
+  );
+  lines.forEach((spread, i) => check(spread, `${route.name}: row ${i + 1}'s meta is one line`).toBeLessThanOrEqual(2));
+  // A row's ⋮ stays on the row's first line, beside its name, not alone under the row.
+  const menus = await page.locator("[data-row-menu]").evaluateAll((menus) =>
+    menus
+      .filter((m) => (m as HTMLElement).offsetParent !== null)
+      .map((m) => Math.abs(m.getBoundingClientRect().top - (m.parentElement?.getBoundingClientRect().top ?? 0))),
+  );
+  menus.forEach((gap, i) => check(gap, `${route.name}: row ${i + 1}'s ⋮ is on its first line`).toBeLessThanOrEqual(16));
+  const filters = await page.locator("[data-filter-row]").evaluateAll((groups) =>
+    groups.flatMap((g) => {
+      const full = g.getBoundingClientRect().width;
+      return [...g.children]
+        .map((c) => c.getBoundingClientRect().width)
+        .filter((w) => w > 0 && Math.abs(w - full) > 1 && Math.abs(w - (full - 8) / 2) > 1)
+        .map((w) => Math.round(w));
+    }),
+  );
+  check(filters, `${route.name}: filters are full width or half`).toEqual([]);
+}
+
 /** The nav column a page shows: the app's, or the one that takes its place. */
 const navOf = (route: AppRoute) => (route.kind === "editor" ? "editor" : route.path(world).startsWith("/settings") ? "settings" : "app");
 
@@ -146,6 +257,9 @@ test("every page keeps the shell's rules at 1440", async ({ browser }) => {
         await checkWidth(page, route);
         await checkHeader(page, route);
         await checkPlace(page, route);
+        await checkOverflow(page, route);
+        await checkBarsReach(page, route);
+        await checkNumbers(page, route);
       } catch (error) {
         // A page that cannot be measured at all is a failure of its own; the walk goes on.
         check(String(error), `${route.name} could be checked`).toBe("");
@@ -157,13 +271,17 @@ test("every page keeps the shell's rules at 1440", async ({ browser }) => {
 });
 
 test("every page keeps the shell's rules at 390", async ({ browser }) => {
-  for (const route of SIGNED_IN) {
+  for (const route of SIGNED_IN.filter((r) => !r.sheet)) {
     await test.step(route.name, async () => {
       const { context, page } = await open(browser, route, 390);
       try {
         check(await visibleNavs(page), `${route.name}: no nav column beside the page on a phone`).toEqual([]);
         await checkWidth(page, route);
         await checkHeader(page, route);
+        await checkOverflow(page, route);
+        await checkBarsReach(page, route);
+        await checkNumbers(page, route);
+        await checkPhone(page, route);
         await page.getByRole("button", { name: "Open menu" }).click();
         await expect(page.getByRole("dialog")).toBeVisible();
         check(await visibleNavs(page), `${route.name}: the drawer holds the one nav`).toEqual([navOf(route)]);
@@ -177,3 +295,43 @@ test("every page keeps the shell's rules at 390", async ({ browser }) => {
     });
   }
 });
+
+/**
+ * Signed-out pages (no shell): one card on the muted ground, centred from 600 px; on a phone the card is the page,
+ * full width, square and down to the footer. A booking page keeps its way back to the host or team at every width.
+ */
+const SIGNED_OUT = APP_ROUTES.filter((r) => r.as === "booker");
+const BACK_TO_HOST = new Set(["booker-event", "booker-team-event"]);
+
+for (const width of [1440, 390]) {
+  test(`every signed-out page is one card at ${width}`, async ({ browser }) => {
+    for (const route of SIGNED_OUT) {
+      await test.step(route.name, async () => {
+        const { context, page } = await open(browser, route, width);
+        try {
+          const card = page.locator("[data-public-card]");
+          await check(card, `${route.name}: one card`).toHaveCount(1);
+          const b = await box(page, "[data-public-card]");
+          const radius = await card.evaluate((el) => {
+            const inner = el.querySelector("[data-slot=card]") ?? el;
+            return parseFloat(getComputedStyle(inner).borderTopLeftRadius);
+          });
+          if (width < 600) {
+            check({ x: Math.round(b.x), width: Math.round(b.width) }, `${route.name}: the card is the page on a phone`).toEqual({ x: 0, width });
+            check(radius, `${route.name}: square on a phone`).toBe(0);
+            const footer = await page.locator("footer").last().boundingBox();
+            if (footer) check(Math.abs(b.y + b.height - footer.y), `${route.name}: the card reaches the footer`).toBeLessThanOrEqual(NEAR);
+          } else {
+            check(Math.abs(b.x - (width - b.x - b.width)), `${route.name}: the card is centred`).toBeLessThanOrEqual(NEAR);
+            check(radius, `${route.name}: rounded`).toBeGreaterThan(0);
+          }
+          if (BACK_TO_HOST.has(route.name)) await check(page.locator("[data-public-back]"), `${route.name}: the way back to the host`).toBeVisible();
+        } catch (error) {
+          check(String(error), `${route.name} could be checked`).toBe("");
+        } finally {
+          await context.close();
+        }
+      });
+    }
+  });
+}

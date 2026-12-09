@@ -25,6 +25,8 @@ export type AppRoute = {
   place?: string;
   /** Screenshot with the sidebar drawer open below 1024 px. */
   menu?: boolean;
+  /** A booking's sheet is open over the page: on a phone it covers the page, so the 390 walk skips it. */
+  sheet?: boolean;
 };
 
 /** The editor's section rows, by address. */
@@ -82,7 +84,7 @@ export const APP_ROUTES: AppRoute[] = [
   { name: "member-settings-menu", as: "member", path: () => "/settings", kind: "form", menu: true },
   { name: "member-settings-preferences", as: "member", path: () => "/settings/preferences", kind: "form" },
   { name: "member-settings-security", as: "member", path: () => "/settings/security", kind: "form" },
-  { name: "member-settings-integrations", as: "member", path: () => "/settings/integrations", kind: "list" },
+  { name: "member-settings-integrations", as: "member", path: () => "/settings/integrations", kind: "form" },
   { name: "member-settings-help", as: "member", path: () => "/settings/help", kind: "form" },
   // Manager: a member who runs a team.
   { name: "manager-home", as: "manager", path: () => "/home", kind: "list" },
@@ -93,6 +95,7 @@ export const APP_ROUTES: AppRoute[] = [
   ...editor("manager-managed-copy", "manager", (w) => `/event-types/${w.managedCopy}`, ["basics", "limits"]),
   { name: "manager-routing-forms", as: "manager", path: () => "/routing-forms", kind: "list" },
   { name: "manager-routing-form", as: "manager", path: (w) => `/routing-forms/${w.personalForm}`, kind: "form", place: "Routing forms" },
+  { name: "manager-routing-form-rules", as: "manager", path: (w) => `/routing-forms/${w.personalForm}?tab=rules`, kind: "form", place: "Routing forms" },
   { name: "manager-routing-form-responses", as: "manager", path: (w) => `/routing-forms/${w.personalForm}?tab=responses`, kind: "list", place: "Routing forms" },
   { name: "manager-teams", as: "manager", path: () => "/teams", kind: "list" },
   { name: "manager-team", as: "manager", path: (w) => `/teams/${w.team}`, kind: "list", place: "Teams" },
@@ -124,11 +127,11 @@ export const APP_ROUTES: AppRoute[] = [
   { name: "admin-branding", as: "admin", path: () => "/settings/branding", kind: "form" },
   { name: "admin-payments", as: "admin", path: () => "/settings/payments", kind: "form" },
   // Its "Open booking": a booking someone else hosts, read-only in the sheet beside the admin's own list.
-  { name: "admin-payment-booking", as: "admin", path: (w) => `/bookings?booking=${w.paymentToReview}`, kind: "list" },
+  { name: "admin-payment-booking", as: "admin", path: (w) => `/bookings?booking=${w.paymentToReview}`, kind: "list", sheet: true },
   { name: "admin-audit-log", as: "admin", path: () => "/settings/audit-log", kind: "list" },
   { name: "admin-integrations", as: "admin", path: () => "/settings/integrations", kind: "list" },
-  { name: "admin-integrations-apps", as: "admin", path: () => "/settings/integrations?tab=apps", kind: "list", place: "Integrations" },
-  { name: "admin-integrations-calendars", as: "admin", path: () => "/settings/integrations?tab=calendars", kind: "list", place: "Integrations" },
+  { name: "admin-integrations-apps", as: "admin", path: () => "/settings/integrations?tab=apps", kind: "form", place: "Integrations" },
+  { name: "admin-integrations-calendars", as: "admin", path: () => "/settings/integrations?tab=calendars", kind: "form", place: "Integrations" },
   { name: "admin-webhook", as: "admin", path: (w) => `/settings/integrations/webhooks/${w.webhook}`, kind: "form", place: "Integrations" },
   { name: "admin-webhook-new", as: "admin", path: () => "/settings/integrations/webhooks/new", kind: "form", place: "Integrations" },
   { name: "admin-app", as: "admin", path: (w) => `/settings/integrations/apps/${w.app}`, kind: "form", place: "Integrations" },

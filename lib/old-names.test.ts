@@ -53,9 +53,6 @@ const ALLOWED: { path: string; line: RegExp; why: string }[] = [
   { path: "lib/jobs/queues.ts", line: /X-OpenCalendar-Booking/, why: "older email header still sent" },
   { path: "lib/security/signed-links.ts", line: /opencalendar:signed-link:v1/, why: "links signed before the rename still verify" },
   { path: "lib/security/captcha.ts", line: /opencalendar:captcha:v1/, why: "challenges issued before the rename still verify" },
-  { path: "lib/integrations/oauth-state.ts", line: /opencalendar:oauth-state|oc_oauth/, why: "connections started before the upgrade can finish" },
-  { path: "lib/auth/admin.ts", line: /"?opencalendar:/, why: "older processes take the old lock during a rolling upgrade" },
-  { path: "lib/metrics.ts", line: /opencalendar_/, why: "older metric names kept as aliases for one release" },
   { path: "lib/embed/protocol.ts", line: /opencalendar/, why: "protocol v1 source for frames without embedSource=meetpad" },
   { path: "public/embed.js", line: /OpenCalendar|opencalendar/, why: "embeds written before the rename" },
 

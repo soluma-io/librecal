@@ -18,6 +18,7 @@
     "cancel": "Cancel"
   },
   "form": {
+    "cancel": "Cancel",
     "metaTitle": "Routing form",
     "notAccepting": "Not accepting",
     "accepting": "Accepting responses",

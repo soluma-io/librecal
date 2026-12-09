@@ -20,7 +20,9 @@ export type Crumb = { label: string; href?: string };
  * the sidebar; then the levels below the place ("/ Intro call"), and a quiet status word. On its right
  * the page's actions: the one primary action ("+ <object>") first, then ⋮ for the rest. Below 1024 px a
  * menu button comes first; below 600 px the levels fold to a back arrow to the last one that is a page,
- * and bar buttons show only their icons.
+ * the title shows the page's own level (the item: "Working hours", not "Availability"; the place's
+ * name stays the heading's text for assistive technology and the back arrow names it), and bar
+ * buttons show only their icons.
  */
 export function PageHeader({ crumbs = [], placeHref, status, actions, className }: {
   crumbs?: Crumb[];
@@ -44,7 +46,7 @@ export function PageHeader({ crumbs = [], placeHref, status, actions, className 
         <MenuButton />
         {back?.href && <BackLink href={back.href} name={back.label} />}
         {Icon && <Icon data-icon={place!.icon} className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />}
-        <h1 data-shell="title" className="min-w-0 shrink truncate text-[15px] font-semibold">
+        <h1 data-shell="title" className={cn("min-w-0 shrink truncate text-[15px] font-semibold", up.length > 0 && "max-medium:sr-only")}>
           {up.length > 0 ? <Link href={up[0].href} className="underline-offset-4 hover:underline">{name}</Link> : name}
         </h1>
         {crumbs.map((c, i) => (
@@ -53,6 +55,11 @@ export function PageHeader({ crumbs = [], placeHref, status, actions, className 
             {c.href && i < crumbs.length - 1 ? <Link href={c.href} className="hover:underline underline-offset-4">{c.label}</Link> : c.label}
           </span>
         ))}
+        {up.length > 0 && (
+          <span data-shell="phone-title" className="min-w-0 shrink truncate text-[15px] font-semibold medium:hidden">
+            {crumbs.at(-1)!.label}
+          </span>
+        )}
         {status && <span className="ml-1 hidden truncate text-xs text-muted-foreground medium:inline">{status}</span>}
         {actions && <div data-shell="top-bar-actions" className="ml-auto flex shrink-0 items-center gap-2">{actions}</div>}
       </div>

@@ -78,6 +78,16 @@ describe("PageHeader", () => {
     expect(html).toMatch(/data-shell="crumb" class="hidden[^"]*medium:inline"><span[^>]*>\/ <\/span><a [^>]*href="\/teams\/t1\?tab=schedules">Support<\/a>/);
   });
 
+  it("names the page itself on a phone: its own level as the title, the place's name kept for assistive technology", () => {
+    const html = render("/availability/s1", <PageHeader crumbs={[{ label: "Working hours" }]} />);
+    expect(html).toMatch(/<h1 data-shell="title" class="[^"]*max-medium:sr-only[^"]*">/);
+    expect(html).toMatch(/<span data-shell="phone-title" class="[^"]*medium:hidden[^"]*">Working hours<\/span>/);
+    // A place's own page has no levels: its name is the title at every width.
+    const top = render("/availability", <PageHeader />);
+    expect(top).not.toContain("phone-title");
+    expect(top).not.toContain("sr-only");
+  });
+
   it("reads in German", () => {
     const html = render("/teams/t1/event-types/e1", <PageHeader crumbs={[{ label: "Support", href: "/teams/t1" }, { label: "30 Min" }]} />, "de");
     expect(back(html)).toContain('href="/teams/t1"');
@@ -92,7 +102,8 @@ describe("PageHeader", () => {
   it("draws levels that share a name, each once", () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const html = render("/teams/t1", <PageHeader crumbs={[{ label: "Support", href: "/teams/t1?tab=schedules" }, { label: "Support" }]} />);
-    expect(html.match(/>Support</g)).toHaveLength(2);
+    // Each level once, and the phone's title (the page's own level) once more.
+    expect(html.replace(/<span data-shell="phone-title".*?<\/span>/, "").match(/>Support</g)).toHaveLength(2);
     expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key/);
     errors.mockRestore();
   });

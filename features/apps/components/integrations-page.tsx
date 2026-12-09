@@ -21,7 +21,9 @@ export function IntegrationsPage({ webhooks, apps, calendars }: { webhooks: Reac
   ];
   const tab = useConfigTab(tabs);
   return (
-    <SettingsFrame kind="list" tabs={<ConfigTabs label={t("title")} tabs={tabs} current={tab} />}>
+    // Webhooks is a list you search and filter; Apps and Calendars are a few records each beside
+    // their description, so they sit in the form column (docs/04-development/ui-shell.md, kinds).
+    <SettingsFrame kind={tab === "webhooks" ? "list" : "form"} tabs={<ConfigTabs label={t("title")} tabs={tabs} current={tab} />}>
       {tab === "apps" ? apps : tab === "calendars" ? calendars : webhooks}
     </SettingsFrame>
   );

@@ -200,6 +200,7 @@ describe("the schedule editor", () => {
   const team = {
     crumbs: [{ label: "Support", href: "/teams/t1?tab=schedules" }],
     deleteBody: "Team event types that use this schedule go back to each host's own hours.",
+    listHref: "/teams/t1?tab=schedules",
   };
 
   it("on a team schedule: Teams / the team / the schedule, no default to set, Save in the footer", () => {
@@ -213,6 +214,8 @@ describe("the schedule editor", () => {
     expect(html).not.toContain("Make default");
     expect(html).not.toContain("Troubleshooter");
     expect(html).toMatch(/data-shell="save-footer"[^]*form="schedule-form"[^]*Save/);
+    // Cancel goes back to the team's schedules, like the back arrow.
+    expect(html).toMatch(/data-save-cancel[^>]*href="\/teams\/t1\?tab=schedules"|href="\/teams\/t1\?tab=schedules"[^>]*data-save-cancel/);
     expect(html).toContain("go back to each host&#x27;s own hours");
     expect(html).toContain("Used by 2 event types");
   });

@@ -150,7 +150,7 @@ describe("the Attributes tab", () => {
     const { actions } = await panelHtml();
     expect(actions).toContain('href="/teams/t1?tab=attributes&amp;attributes=new"');
     expect(actions).toContain("data-primary-action");
-    expect(actions).toContain("Attribute</a>");
+    expect(actions).toContain("Attribute</span></a>");
     expect(actions).not.toContain('aria-label="Import and export"');
     expect(actions).not.toContain("<button");
     const panel = await attributesTab(ctx());
@@ -197,7 +197,7 @@ describe("the Attributes tab", () => {
     expect(content).toContain("Attribute");
     expect(content).toContain("Schlüssel");
     expect(content).toContain("Mehrfachauswahl");
-    expect(actions).toContain("Attribut</a>");
+    expect(actions).toContain("Attribut</span></a>");
     expect(sheet).toContain("Erstellen");
   });
 });

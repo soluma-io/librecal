@@ -7,12 +7,16 @@ import { getInstanceSettings } from "@/features/instance/server/service";
 import { AUTH_NAMESPACES } from "@/lib/i18n/config";
 import { I18nProvider } from "@/lib/i18n/provider";
 
-/** Public frame for sign-in and sign-up: muted ground, one centred 400 px card, no shell. */
+/**
+ * Public frame for sign-in and sign-up: muted ground, one centred 400 px card, no shell. On a phone
+ * the card is the page, as on every signed-out page: full width, square, down to the footer, with
+ * the logo and the notice on the ground above it (docs/04-development/ui-shell.md).
+ */
 export default async function AuthLayout({ children }: { children: ReactNode }) {
   const { loginMessage, appName, assets } = await getInstanceSettings(getDb());
   return (
     <div className="flex min-h-svh flex-1 flex-col bg-muted">
-      <main className="flex flex-1 flex-col items-center justify-center gap-4 py-6 medium:px-4 medium:py-12">
+      <main className="flex flex-1 flex-col items-center gap-4 pt-6 medium:justify-center medium:px-4 medium:py-12">
         {/* An uploaded logo replaces the built-in mark and name. */}
         {assets.logo ? (
           <BrandLogo href="/" />
@@ -28,7 +32,10 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
             {loginMessage}
           </p>
         )}
-        <div className="w-full max-w-[400px] max-medium:max-w-none [&_[data-slot=card]]:rounded-xl max-medium:[&_[data-slot=card]]:rounded-none max-medium:[&_[data-slot=card]]:border-x-0">
+        <div
+          data-public-card
+          className="w-full max-w-[400px] max-medium:flex max-medium:max-w-none max-medium:flex-1 max-medium:flex-col [&_[data-slot=card]]:rounded-xl max-medium:[&>*]:flex-1 max-medium:[&_[data-slot=card]]:flex-1 max-medium:[&_[data-slot=card]]:rounded-none max-medium:[&_[data-slot=card]]:border-x-0 max-medium:[&_[data-slot=card]]:border-b-0"
+        >
           <I18nProvider namespaces={AUTH_NAMESPACES}>{children}</I18nProvider>
         </div>
       </main>

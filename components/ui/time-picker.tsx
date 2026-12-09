@@ -26,7 +26,8 @@ export function TimePicker({ id, name, value, onValueChange, stepMinutes = 15, h
   return (
     <Select name={name} value={value} onValueChange={onValueChange} disabled={disabled}>
       <SelectTrigger id={id} className={cn("w-28 tabular-nums", className)} {...aria}>
-        <SelectValue placeholder={t("placeholder")} />
+        {/* The time itself, so the field shows it before the page is interactive, not an empty box. */}
+        <SelectValue placeholder={t("placeholder")}>{value ? formatClock(value, hour12) : undefined}</SelectValue>
       </SelectTrigger>
       <SelectContent className="max-h-72">
         {options.map((slot) => (

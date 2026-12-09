@@ -6,7 +6,7 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
-## [0.26.1] - 2026-12-09
+## [0.27.1] - 2026-12-09
 
 A deletion's cancellation emails can't be lost any more, a booker who cancels just before their
 host's deletion gets their own cancellation email, and an administrator's **Open booking** in
@@ -32,13 +32,44 @@ Settings > Payments opens the booking. No migration.
 - When Stripe keeps refusing a deletion's refund or checkout close, the message now says what to
   do: an administrator refunds the payment or expires the checkout in Stripe's Dashboard, then
   deletes again; a person deleting their own account asks an administrator.
-- The image tag in README.md, docker-compose.yml and the self-hosting guide follows the current minor
-  again (`:0.26`; 0.25.0 and 0.26.0 left it at `:0.24`).
 
 ### Upgrade notes
 - Update the worker as well as the web service: it runs the new `payment.tell` queue. No
-  migration and no new setting. Rolling back to 0.26.0 needs nothing else (0.26.0 leaves queued
+  migration and no new setting. Rolling back to 0.27.0 needs nothing else (0.27.0 leaves queued
   `payment.tell` jobs alone).
+
+## [0.27.0] - 2026-12-09
+
+Every page follows the same layout rules at desktop and phone widths, and the names kept from before
+0.21 for upgrades are gone. No migration.
+
+### Changed
+- **Save sits under the form it saves.** On a settings page, a schedule, a routing form or the event
+  type editor, the save bar's buttons end on the form column's right edge instead of the screen's,
+  and a tab row's end slot (a routing form's owner) ends on the content's edge.
+- **Every editor has Cancel** beside Save, a button of the same size, back to the list the item
+  belongs to: schedules, routing forms and every section of the event type editor.
+- **Short tables stay in the column.** Integrations > Apps and Calendars and a member's Integrations
+  are settings pages: their tables (calendar delegation, connected apps) keep to the 760 px column.
+- **A nested page names itself on a phone**: the top bar says "Working hours" or "Project intake",
+  with the back arrow to Availability or Routing forms, instead of only the place's name.
+- **Rows on a phone are drawn one way**: Home's "Needs you" puts each action under its text; a
+  routing form question's type, Required and ⋮ share one line; a rule's ⋮ stays beside its name.
+- **The audit log on a phone**: the time wraps instead of being cut, and the filters fill the
+  width (From and To half each).
+- **Signed-out pages are one card**: sign-in, sign-up, password reset, the booking pages and the
+  public routing form are a centred, rounded card from 600 px and the whole width on a phone, like
+  the landing page.
+- **Booking pages keep the way back** to the host's or team's page on a phone.
+- **A routing form's fields use the form column**: Name takes the whole line when there is no Owner
+  field beside it.
+- **Time fields show their time as soon as the page loads**, not an empty box until it is ready.
+
+### Removed
+- **The compatibility names from before 0.21**: the `opencalendar_*` metric aliases (only the
+  `meetpad_*` names are published), the old first-admin lock key, and the `oc_oauth` cookie read
+  during calendar and app connections. An OAuth connection started on 0.20 or earlier and finished
+  after this upgrade has to be started again.
 
 ## [0.26.0] - 2026-12-08
 

@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { FormField } from "@/components/form-field";
 import { RowMenu } from "@/components/overflow-menu";
+import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -213,7 +214,11 @@ function ConditionRow({
 }
 
 /** "Rule n" (or "Fallback"), the condition, the target, a ⋮. */
-const ROW = "grid items-start gap-x-3 gap-y-2 border-b border-border py-2 medium:grid-cols-[60px_minmax(0,1fr)_minmax(0,1fr)_28px]";
+// A rule's row: name, conditions, route, ⋮. On a phone the name and ⋮ share the first line and the
+// rest stack under them at full width (docs/04-development/ui-shell.md, rows on a phone).
+const ROW =
+  "grid grid-cols-[minmax(0,1fr)_28px] items-start gap-x-3 gap-y-2 border-b border-border py-2 medium:grid-cols-[60px_minmax(0,1fr)_minmax(0,1fr)_28px]";
+const FULL = "min-w-0 max-medium:col-span-2";
 
 /** Ordered routing rules with AND/OR conditions (RTE-002). The first matching rule wins; the fallback is last. */
 export function RulesEditor({ rules, fallback, fields, eventTypes, onChange, onFallbackChange, errors }: Props) {
@@ -248,7 +253,7 @@ export function RulesEditor({ rules, fallback, fields, eventTypes, onChange, onF
         {rules.map((rule, i) => (
           <li key={rule.id} className={ROW}>
             <h3 className="flex h-8 items-center text-sm font-medium">{t("rule", { n: i + 1 })}</h3>
-            <div className="flex min-w-0 flex-col gap-2">
+            <div className={cn(FULL, "flex flex-col gap-2")}>
               {errors[`rules.${i}.conditions`] && (
                 <p className="text-sm text-destructive">{serverText(errors[`rules.${i}.conditions`])}</p>
               )}
@@ -291,48 +296,54 @@ export function RulesEditor({ rules, fallback, fields, eventTypes, onChange, onF
                 </Button>
               )}
             </div>
-            <ActionPicker
-              idPrefix={`rule-${i}-action`}
-              label={t("thenRoute")}
-              action={rule.action}
-              eventTypes={eventTypes}
-              errors={errors}
-              errorPath={`rules.${i}.action`}
-              onChange={(action) => update(i, { action })}
-            />
-            <RowMenu label={t("rowLabel", { n: i + 1 })}>
-              <DropdownMenuItem disabled={i === 0} onSelect={() => move(i, -1)}>
-                <ArrowUp aria-hidden />
-                {t("moveUp")}
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={i === rules.length - 1} onSelect={() => move(i, 1)}>
-                <ArrowDown aria-hidden />
-                {t("moveDown")}
-              </DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onSelect={() => onChange(rules.filter((_, j) => j !== i))}>
-                <Trash2 aria-hidden />
-                {t("remove")}
-              </DropdownMenuItem>
-            </RowMenu>
+            <div className={FULL}>
+              <ActionPicker
+                idPrefix={`rule-${i}-action`}
+                label={t("thenRoute")}
+                action={rule.action}
+                eventTypes={eventTypes}
+                errors={errors}
+                errorPath={`rules.${i}.action`}
+                onChange={(action) => update(i, { action })}
+              />
+            </div>
+            <div data-row-menu className="max-medium:col-start-2 max-medium:row-start-1">
+              <RowMenu label={t("rowLabel", { n: i + 1 })}>
+                <DropdownMenuItem disabled={i === 0} onSelect={() => move(i, -1)}>
+                  <ArrowUp aria-hidden />
+                  {t("moveUp")}
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={i === rules.length - 1} onSelect={() => move(i, 1)}>
+                  <ArrowDown aria-hidden />
+                  {t("moveDown")}
+                </DropdownMenuItem>
+                <DropdownMenuItem variant="destructive" onSelect={() => onChange(rules.filter((_, j) => j !== i))}>
+                  <Trash2 aria-hidden />
+                  {t("remove")}
+                </DropdownMenuItem>
+              </RowMenu>
+            </div>
           </li>
         ))}
         <li aria-labelledby="fallback-heading" className={ROW}>
           <h3 id="fallback-heading" className="flex h-8 items-center text-sm font-medium">
             {t("fallback")}
           </h3>
-          <p className="flex min-h-8 items-center text-sm text-muted-foreground">
+          <p className={cn(FULL, "flex min-h-8 items-center text-sm text-muted-foreground")}>
             {rules.length > 0 ? t("noMatch") : t("everyone")}
           </p>
-          <ActionPicker
-            idPrefix="fallback"
-            label={t("routeTo")}
-            action={fallback}
-            eventTypes={eventTypes}
-            errors={errors}
-            errorPath="fallback"
-            onChange={onFallbackChange}
-          />
-          <span aria-hidden />
+          <div className={FULL}>
+            <ActionPicker
+              idPrefix="fallback"
+              label={t("routeTo")}
+              action={fallback}
+              eventTypes={eventTypes}
+              errors={errors}
+              errorPath="fallback"
+              onChange={onFallbackChange}
+            />
+          </div>
+          <span aria-hidden className="max-medium:hidden" />
         </li>
       </ol>
       <div className="flex flex-wrap items-center gap-3 py-2">

@@ -21,7 +21,7 @@ describe("metrics", () => {
     );
   });
 
-  it("publishes every metric under its meetpad_ name and, for one release, its older opencalendar_ name", () => {
+  it("publishes every metric under its meetpad_ name only (the older aliases were dropped after 0.24)", () => {
     const latency = new Histogram("meetpad_slot_request_duration_seconds", "Slot API request duration");
     latency.observe(0.04);
     const text = renderMetrics({
@@ -31,16 +31,13 @@ describe("metrics", () => {
       invalidCredentials: 4,
       slotLatency: latency,
     });
-    for (const prefix of ["meetpad_", "opencalendar_"]) {
-      expect(text).toContain(`${prefix}bookings{status="accepted"} 3`);
-      expect(text).toContain(`${prefix}job_queue_jobs{queue="email.send",state="failed"} 1`);
-      expect(text).toContain(`${prefix}calendar_sync_errors 2`);
-      expect(text).toContain(`${prefix}invalid_credentials 4`);
-      expect(text).toContain(`${prefix}slot_request_duration_seconds_count 1`);
-    }
-    expect(text).toContain("# HELP opencalendar_bookings Bookings by status (deprecated alias of meetpad_*, removed in 0.22)");
+    expect(text).toContain(`meetpad_bookings{status="accepted"} 3`);
+    expect(text).toContain(`meetpad_job_queue_jobs{queue="email.send",state="failed"} 1`);
+    expect(text).toContain(`meetpad_calendar_sync_errors 2`);
+    expect(text).toContain(`meetpad_invalid_credentials 4`);
+    expect(text).toContain(`meetpad_slot_request_duration_seconds_count 1`);
     expect(text).toContain("# HELP meetpad_bookings Bookings by status\n");
-    expect(text.indexOf("meetpad_bookings")).toBeLessThan(text.indexOf("opencalendar_bookings"));
+    expect(text).not.toContain("opencalendar_");
     expect(text.endsWith("\n")).toBe(true);
   });
 });
