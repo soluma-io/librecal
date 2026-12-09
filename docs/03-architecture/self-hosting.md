@@ -26,10 +26,10 @@ referenced here: [security.md](./security.md).
   `cli.js` (`migrate`, `rotate-keys`, `create-admin`, `reset-two-factor`).
 - Default command: `node server.js`; migrations run on boot from `instrumentation.ts` (`MIGRATE_ON_START=true`), and `node cli.js migrate` is available for operators who disable that. `PORT` (default 3000) and
   `HOSTNAME=0.0.0.0` are honored by the standalone server.
-- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.27.1`), `:<major>.<minor>`
+- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.28.0`), `:<major>.<minor>`
   (`0.24`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
   tag `0.24`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
-  version (`0.27.1`) if you want to choose every upgrade yourself; you need one for a rollback.
+  version (`0.28.0`) if you want to choose every upgrade yourself; you need one for a rollback.
 - Releases up to 0.11 were published as LibreCal under `ghcr.io/soluma-io/librecal`. That image
   stays available but gets no new versions (see [Upgrading from LibreCal](#upgrading-from-librecal)).
 
@@ -42,7 +42,7 @@ git clone https://github.com/soluma-io/meetpad.git && cd meetpad
 cp .env.example .env
 # edit .env: APP_URL=https://cal.example.com, AUTH_SECRET and ENCRYPTION_KEY (openssl rand -base64 32),
 #   POSTGRES_PASSWORD (openssl rand -hex 24 — it goes into a URL), and your SMTP settings
-MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.27 docker compose up -d --no-build
+MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.28 docker compose up -d --no-build
 ```
 
 Without `MEETPAD_IMAGE` (the older name `OPENCALENDAR_IMAGE` still works) the stack builds the
@@ -72,7 +72,7 @@ services:
       retries: 10
 
   app:
-    image: ghcr.io/soluma-io/meetpad:0.27
+    image: ghcr.io/soluma-io/meetpad:0.28
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -88,7 +88,7 @@ services:
       retries: 5
 
   worker:
-    image: ghcr.io/soluma-io/meetpad:0.27
+    image: ghcr.io/soluma-io/meetpad:0.28
     restart: unless-stopped
     command: ["node", "worker.js"]
     depends_on:
@@ -489,6 +489,25 @@ It turns two-factor off for that account, removes its secret, backup codes and r
    stay on the new version.
 4. `docker compose pull && docker compose up -d`. The app migrates, then the worker starts.
 
+### Upgrading to 0.28: organizations in the database
+
+0.28 prepares the database for several organizations in one server
+([ADR-0023](../adr/0023-many-organizations-in-one-server.md)). A self-hosted server stays one
+organization and needs no change: same compose file, Coolify template and environment variables.
+
+- The migration adds an `organization` table with one row, `default`, and puts every existing row
+  of every table in it. It also adds a column, a key and a row-level security policy to each
+  table, and widens the foreign keys to include the organization. On a large database the new keys
+  take a while to check; the app starts once the migration is done.
+- **PostgreSQL 15 or later** is needed (the bundled database is 16). On an older server the
+  migration stops with a message before changing anything.
+- The app keeps connecting as the database user that owns the tables (`POSTGRES_USER` in the
+  compose file). Row-level security does not apply to that user, so everything behaves as before.
+- If you run the app as a **different, non-owner database user** (not a documented setup), that
+  user sees no rows after this upgrade. Point `DATABASE_URL` at the owner until a release that
+  supports separate roles (see [database roles](#database-roles)).
+- Rolling back works as usual: restore the dump taken before the upgrade.
+
 ### Upgrading from LibreCal
 
 LibreCal is now Meetpad. Releases from 0.12 on are published as `ghcr.io/soluma-io/meetpad`; the
@@ -603,6 +622,37 @@ After you upgrade:
    listed there with the scope of that person's bookings.
 
 The old pages `/settings/webhooks`, `/settings/apps` and `/settings/connect/...` now answer 404.
+
+## Database roles
+
+Meetpad knows two kinds of database user ([ADR-0023](../adr/0023-many-organizations-in-one-server.md)):
+
+- **The owner** owns the tables. It runs migrations and server-wide work (the maintenance job,
+  creating organizations). PostgreSQL's row-level security does not apply to a table's owner or to
+  a superuser. The compose file and the Coolify template connect as `POSTGRES_USER`, a superuser,
+  which is right for a server with one organization.
+- **The app role** serves requests on a server with several organizations. It must not own the
+  tables and must not be a superuser, so row-level security shows it only the current
+  organization's rows:
+
+  ```sql
+  CREATE ROLE meetpad_app LOGIN PASSWORD '...' NOSUPERUSER NOBYPASSRLS;
+  GRANT USAGE ON SCHEMA public TO meetpad_app;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO meetpad_app;
+  GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO meetpad_app;
+  -- Deleting an organization cascades into every table: only the owner may do it.
+  REVOKE INSERT, UPDATE, DELETE ON organization FROM meetpad_app;
+  -- Tables and sequences that later migrations add (run as the owner, here `meetpad`):
+  ALTER DEFAULT PRIVILEGES FOR ROLE meetpad IN SCHEMA public
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO meetpad_app;
+  ALTER DEFAULT PRIVILEGES FOR ROLE meetpad IN SCHEMA public
+    GRANT USAGE ON SEQUENCES TO meetpad_app;
+  ```
+
+In 0.28 the app still connects as the owner on every server; a later release adds a separate URL
+for the owner's work and lets `DATABASE_URL` use the app role. That release also says which rights the role needs
+on the job queue's `pgboss` schema. A server with one organization can
+keep one owner URL.
 
 ## Rollback
 

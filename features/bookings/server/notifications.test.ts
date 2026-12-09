@@ -7,6 +7,7 @@ const details = (patch: Partial<BookingDetails["booking"]> = {}): BookingDetails
   payment: null,
   booking: {
     id: "b1",
+    organizationId: "default",
     uid: "UID123",
     manageTokenHash: "x",
     icalUid: "ICAL1",
@@ -47,8 +48,8 @@ const details = (patch: Partial<BookingDetails["booking"]> = {}): BookingDetails
     ...patch,
   },
   attendees: [
-    { id: "a1", bookingId: "b1", name: "Grace", email: "grace@x.test", timeZone: "America/New_York", locale: "en-US", firstName: null, lastName: null, phone: null, isGuest: false, seatTokenHash: null, responses: null, notes: null, noShow: false, createdAt: new Date() },
-    { id: "a2", bookingId: "b1", name: "guest@x.test", email: "guest@x.test", timeZone: "America/New_York", locale: "en-US", firstName: null, lastName: null, phone: null, isGuest: true, seatTokenHash: null, responses: null, notes: null, noShow: false, createdAt: new Date() },
+    { id: "a1", organizationId: "default", bookingId: "b1", name: "Grace", email: "grace@x.test", timeZone: "America/New_York", locale: "en-US", firstName: null, lastName: null, phone: null, isGuest: false, seatTokenHash: null, responses: null, notes: null, noShow: false, createdAt: new Date() },
+    { id: "a2", organizationId: "default", bookingId: "b1", name: "guest@x.test", email: "guest@x.test", timeZone: "America/New_York", locale: "en-US", firstName: null, lastName: null, phone: null, isGuest: true, seatTokenHash: null, responses: null, notes: null, noShow: false, createdAt: new Date() },
   ],
   eventType: {
     id: "et1",

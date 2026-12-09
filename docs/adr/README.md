@@ -2,7 +2,7 @@
 
 Index of accepted and proposed architecture decisions for OpenCalendar.
 
-Last updated: 2026-12-07
+Last updated: 2026-12-09
 
 We use a lightweight [MADR](https://adr.github.io/madr/) format. Copy
 [0000-template.md](./0000-template.md) for new decisions, number sequentially, and open a PR.
@@ -23,14 +23,16 @@ Decisions are never deleted; they are superseded by a newer ADR.
 | [0016](./0016-payments-adapter.md) | Payments through one instance account, a small adapter and Stripe Checkout over plain fetch | Accepted | 2026-12-07 |
 | [0017](./0017-audit-log.md) | An append-only audit log of sign-ins and administrative changes | Accepted | 2026-12-07 |
 | [0018](./0018-ui-translations-next-intl.md) | UI translations with next-intl, without URL prefixes (English and German) | Accepted | 2026-12-05 |
-| [0019](./0019-organization-model.md) | One server is one organization, with admins, members and team managers | Accepted | 2026-12-07 |
+| [0019](./0019-organization-model.md) | One server is one organization, with admins, members and team managers | Accepted (in part superseded by 0023) | 2026-12-07 |
 | [0020](./0020-saml-single-sign-on.md) | SAML single sign-on through `@better-auth/sso`, providers managed by admins | Accepted | 2026-12-07 |
 | [0021](./0021-delegation-credentials.md) | Delegation credentials for Google Workspace and Microsoft 365 | Accepted | 2026-12-07 |
 | [0022](./0022-impersonation.md) | Admins sign in as a member only with consent, read-only by default, audited | Accepted | 2026-12-07 |
+| [0023](./0023-many-organizations-in-one-server.md) | Many organizations in one server | Accepted | 2026-12-09 |
 
 ## Candidate future ADRs
 
 - Video: default conferencing provider (Jitsi link vs. none) for fresh installs.
 - SMS provider abstraction (M6).
-- Multi-tenant hosted mode (several organizations per server, subdomains); ADR-0019 keeps one organization per server.
+- Identity with many organizations: an account per organization or one global account (ADR-0023, Stage 2).
+- Addresses with many organizations: a subdomain or a custom domain per organization (ADR-0023, Stage 2).
 - Choosing `cacheComponents` (Next.js Cache Components) for public booking pages.

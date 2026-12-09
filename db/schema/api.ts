@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { check, index, integer, jsonb, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { user } from "./auth";
+import { tenantTable } from "./organization";
 
 /**
  * Apps an admin installed and what they did (API-006, API-007), the meeting rooms made through
@@ -11,7 +12,7 @@ import { user } from "./auth";
  * An app an admin installed: it acts for people through the API with its scopes, never with
  * admin rights. Only the SHA-256 of its secret is stored; the secret is shown once.
  */
-export const app = pgTable("app", {
+export const app = tenantTable("app", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   /** SHA-256 of the secret in `mp_app_<id>_<secret>` (`lc_app_` before 0.21). */
@@ -24,7 +25,7 @@ export const app = pgTable("app", {
 });
 
 /** When an app last acted for a person; written at most once a minute. */
-export const appUsage = pgTable(
+export const appUsage = tenantTable(
   "app_usage",
   {
     appId: text("app_id")
@@ -39,7 +40,7 @@ export const appUsage = pgTable(
 );
 
 /** One row per write an app made for a person; pruned after 90 days. */
-export const appRequest = pgTable(
+export const appRequest = tenantTable(
   "app_request",
   {
     id: text("id").primaryKey(),
@@ -61,7 +62,7 @@ export const appRequest = pgTable(
  * A room on the own meeting server (INT-016) that a person made through the API, not for a
  * booking (INT-018): an instant meeting, or one for an event in their own calendar.
  */
-export const apiMeeting = pgTable(
+export const apiMeeting = tenantTable(
   "api_meeting",
   {
     id: text("id").primaryKey(),
@@ -85,7 +86,7 @@ export const apiMeeting = pgTable(
  * stored answer, a different body under the same key is refused. `status` is null while the first
  * request still runs (a short lease in `expires_at`).
  */
-export const apiIdempotency = pgTable(
+export const apiIdempotency = tenantTable(
   "api_idempotency",
   {
     id: text("id").primaryKey(),

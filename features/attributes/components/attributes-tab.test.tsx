@@ -75,6 +75,7 @@ const html = (node: ReactNode) =>
 const at = new Date("2026-12-01T00:00:00Z");
 const view = (over: Partial<AttributeView>): AttributeView => ({
   id: "a1",
+  organizationId: "default",
   teamId: "t1",
   name: "Region",
   slug: "region",

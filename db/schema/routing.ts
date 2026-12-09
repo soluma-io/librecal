@@ -1,8 +1,9 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, index, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, check, index, jsonb, text, timestamp } from "drizzle-orm/pg-core";
 import type { AttributeFilter } from "./attributes";
 import { user } from "./auth";
 import { team } from "./teams";
+import { tenantTable } from "./organization";
 
 /**
  * Routing forms (RTE-001…006). Fields, rules and the fallback are stored as validated JSON
@@ -30,7 +31,7 @@ export type RoutingRule = {
 export type RoutingTraceStep = { ruleId: string; matched: boolean };
 export type RoutingAnswers = Record<string, string | string[] | number>;
 
-export const routingForm = pgTable(
+export const routingForm = tenantTable(
   "routing_form",
   {
     id: text("id").primaryKey(),
@@ -56,7 +57,7 @@ export const routingForm = pgTable(
 );
 
 /** RTE-005: one row per submission, with the answers, the evaluation trace and the target. */
-export const routingFormResponse = pgTable(
+export const routingFormResponse = tenantTable(
   "routing_form_response",
   {
     id: text("id").primaryKey(),

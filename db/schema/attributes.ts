@@ -5,13 +5,13 @@ import {
   index,
   integer,
   pgEnum,
-  pgTable,
   text,
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { membership, team } from "./teams";
+import { tenantTable } from "./organization";
 
 /** Member attributes (ADR-0015): team-owned attributes, their options and per-member values. */
 
@@ -26,7 +26,7 @@ export type AttributeValueSource =
 export type AttributeCondition = { attributeId: string; operator: AttributeOperator; value: AttributeValueSource };
 export type AttributeFilter = { match: "all" | "any"; conditions: AttributeCondition[] };
 
-export const attribute = pgTable(
+export const attribute = tenantTable(
   "attribute",
   {
     id: text("id").primaryKey(),
@@ -45,7 +45,7 @@ export const attribute = pgTable(
   ],
 );
 
-export const attributeOption = pgTable(
+export const attributeOption = tenantTable(
   "attribute_option",
   {
     id: text("id").primaryKey(),
@@ -61,7 +61,7 @@ export const attributeOption = pgTable(
   ],
 );
 
-export const memberAttribute = pgTable(
+export const memberAttribute = tenantTable(
   "member_attribute",
   {
     id: text("id").primaryKey(),
@@ -77,8 +77,8 @@ export const memberAttribute = pgTable(
   },
   (t) => [
     foreignKey({
-      columns: [t.teamId, t.userId],
-      foreignColumns: [membership.teamId, membership.userId],
+      columns: [t.organizationId, t.teamId, t.userId],
+      foreignColumns: [membership.organizationId, membership.teamId, membership.userId],
       name: "member_attribute_membership_fk",
     }).onDelete("cascade"),
     check("member_attribute_one_value", sql`num_nonnulls(${t.optionId}, ${t.value}) = 1`),

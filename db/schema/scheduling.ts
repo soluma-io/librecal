@@ -8,7 +8,6 @@ import {
   integer,
   jsonb,
   pgEnum,
-  pgTable,
   primaryKey,
   smallint,
   text,
@@ -21,6 +20,7 @@ import { user } from "./auth";
 import { connectedCalendar } from "./integrations";
 import { routingFormResponse, type RoutingOperator } from "./routing";
 import { team } from "./teams";
+import { tenantTable } from "./organization";
 
 /** Scheduling tables introduced in M1 (docs/03-architecture/data-model.md). */
 
@@ -41,7 +41,7 @@ export type RefundPolicy = { kind: "full" } | { kind: "none" } | { kind: "notice
 
 // ---------------------------------------------------------------------------- availability
 
-export const schedule = pgTable(
+export const schedule = tenantTable(
   "schedule",
   {
     id: text("id").primaryKey(),
@@ -61,7 +61,7 @@ export const schedule = pgTable(
   ],
 );
 
-export const scheduleRule = pgTable(
+export const scheduleRule = tenantTable(
   "schedule_rule",
   {
     id: text("id").primaryKey(),
@@ -79,7 +79,7 @@ export const scheduleRule = pgTable(
   ],
 );
 
-export const dateOverride = pgTable(
+export const dateOverride = tenantTable(
   "date_override",
   {
     id: text("id").primaryKey(),
@@ -126,7 +126,7 @@ export const locationKind = pgEnum("location_kind", [
   "meeting_server",
 ]);
 
-export const eventType = pgTable(
+export const eventType = tenantTable(
   "event_type",
   {
     id: text("id").primaryKey(),
@@ -287,7 +287,7 @@ export const questionType = pgEnum("question_type", [
 export type QuestionCondition = { questionKey: string; operator: RoutingOperator; value: string[] };
 
 /** Custom booking questions (EVT-009). Name and email are built in and never stored here. */
-export const eventTypeQuestion = pgTable(
+export const eventTypeQuestion = tenantTable(
   "event_type_question",
   {
     id: text("id").primaryKey(),
@@ -309,7 +309,7 @@ export const eventTypeQuestion = pgTable(
 );
 
 /** Single-use private links (EVT-015). Only the token hash is used for lookup. */
-export const privateLink = pgTable(
+export const privateLink = tenantTable(
   "private_link",
   {
     id: text("id").primaryKey(),
@@ -328,7 +328,7 @@ export const privateLink = pgTable(
 );
 
 /** Email codes for event types that verify the booker's address. Pruned by the maintenance job. */
-export const bookerEmailCode = pgTable(
+export const bookerEmailCode = tenantTable(
   "booker_email_code",
   {
     id: text("id").primaryKey(),
@@ -347,7 +347,7 @@ export const bookerEmailCode = pgTable(
 );
 
 /** Locations a booker can choose from, in display order (EVT-008). */
-export const eventTypeLocation = pgTable(
+export const eventTypeLocation = tenantTable(
   "event_type_location",
   {
     id: text("id").primaryKey(),
@@ -363,7 +363,7 @@ export const eventTypeLocation = pgTable(
 );
 
 /** Extra selectable durations besides the default `duration_minutes` (EVT-002). */
-export const eventTypeDurationOption = pgTable(
+export const eventTypeDurationOption = tenantTable(
   "event_type_duration_option",
   {
     eventTypeId: text("event_type_id")
@@ -378,7 +378,7 @@ export const eventTypeDurationOption = pgTable(
 );
 
 /** Round-robin host groups (TEAM-014): one host per group attends each booking. */
-export const eventTypeHostGroup = pgTable(
+export const eventTypeHostGroup = tenantTable(
   "event_type_host_group",
   {
     id: text("id").primaryKey(),
@@ -395,7 +395,7 @@ export const eventTypeHostGroup = pgTable(
  * Hosts of a team event type (TEAM-004…007). Collective: everyone. Round robin: fixed hosts
  * always attend, one of the others is picked per booking by weight and priority.
  */
-export const eventTypeHost = pgTable(
+export const eventTypeHost = tenantTable(
   "event_type_host",
   {
     eventTypeId: text("event_type_id")
@@ -428,7 +428,7 @@ export const bookingStatus = pgEnum("booking_status", ["accepted", "pending", "a
 export const cancelledBy = pgEnum("cancelled_by", ["attendee", "host", "system"]);
 export const bookingSource = pgEnum("booking_source", ["web", "embed", "api", "reschedule"]);
 
-export const booking = pgTable(
+export const booking = tenantTable(
   "booking",
   {
     id: text("id").primaryKey(),
@@ -502,7 +502,7 @@ export const booking = pgTable(
   ],
 );
 
-export const attendee = pgTable(
+export const attendee = tenantTable(
   "attendee",
   {
     id: text("id").primaryKey(),
@@ -539,7 +539,7 @@ export const attendee = pgTable(
  * constraint `booking_host_no_overlap` (custom migration) makes double booking impossible at the
  * database level (BKG-005, NFR-004).
  */
-export const bookingHost = pgTable(
+export const bookingHost = tenantTable(
   "booking_host",
   {
     bookingId: text("booking_id")
@@ -560,7 +560,7 @@ export const bookingHost = pgTable(
 );
 
 /** Temporary hold on a slot while a booker fills in the form (BKG-006). */
-export const slotReservation = pgTable(
+export const slotReservation = tenantTable(
   "slot_reservation",
   {
     id: text("id").primaryKey(),

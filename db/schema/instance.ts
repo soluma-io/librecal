@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, customType, integer, jsonb, pgEnum, pgTable, smallint, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, check, customType, integer, jsonb, pgEnum, smallint, text, timestamp } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { themePreference } from "./profile";
+import { tenantTable } from "./organization";
 
 export const signupModeEnum = pgEnum("signup_mode", ["open", "invite_only", "disabled"]);
 
@@ -22,7 +23,7 @@ export type InstanceTheme = { light?: ThemePalette; dark?: ThemePalette; neutral
  * column is nullable and null means "use the built-in default" (features/instance/defaults.ts),
  * so an empty table behaves exactly like an instance that was never customized.
  */
-export const instanceSettings = pgTable(
+export const instanceSettings = tenantTable(
   "instance_settings",
   {
     id: smallint("id").primaryKey().default(1),
@@ -59,7 +60,7 @@ export const instanceSettings = pgTable(
 export const instanceAssetKind = pgEnum("instance_asset_kind", ["logo", "logo_dark", "favicon", "apple_icon"]);
 
 /** Uploaded branding images, stored in PostgreSQL so every replica serves the same bytes (ADR-0007). */
-export const instanceAsset = pgTable("instance_asset", {
+export const instanceAsset = tenantTable("instance_asset", {
   kind: instanceAssetKind("kind").primaryKey(),
   bytes: bytea("bytes").notNull(),
   mimeType: text("mime_type").notNull(),

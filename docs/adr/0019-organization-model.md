@@ -4,9 +4,10 @@ A Meetpad server is one organization with two roles, admin and member. Teams hav
 owner, admin and member roles, and integrations (webhooks and apps) belong to admins. Personal API keys
 and the connect flow are replaced by apps that admins install and that act for a person below admin.
 
-Last updated: 2026-12-07
+Last updated: 2026-12-09
 
-- **Status:** Accepted
+- **Status:** Accepted. Superseded in part by [ADR-0023](./0023-many-organizations-in-one-server.md)
+  (several organizations per server); the rest stands.
 - **Date:** 2026-12-07
 - **Related:** [Teams](../06-user-guide/teams.md), [Administration](../06-user-guide/administration.md),
   [API and webhooks](../03-architecture/api-and-webhooks.md), [self-hosting: upgrading to
@@ -99,4 +100,4 @@ paths.
 | Keep personal API keys alongside apps | Individuals can script their own account | Two credential kinds to secure and audit; keys with admin rights | Apps cover the integrations in use, capped below admin |
 | OAuth consent per person | Standard for third-party apps | Every person approves every app; more moving parts | Admins install integrations for the whole organization |
 | Redirect the old settings addresses | Old links keep landing somewhere | A shim that only carries old links; an old connect link can't work anyway | Old addresses give 404 |
-| Several organizations per server, sub-teams, custom roles | Closer to Cal.com's organizations | Much more model for one-organization self-hosting | Out of scope: one server is one organization |
+| Several organizations per server, sub-teams, custom roles | Closer to Cal.com's organizations | Much more model for one-organization self-hosting | Out of scope: one server is one organization. *Several organizations per server is superseded by [ADR-0023](./0023-many-organizations-in-one-server.md); sub-teams and custom roles stay out of scope.* |

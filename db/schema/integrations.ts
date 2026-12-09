@@ -5,7 +5,6 @@ import {
   integer,
   jsonb,
   pgEnum,
-  pgTable,
   primaryKey,
   text,
   timestamp,
@@ -14,6 +13,7 @@ import {
 import { delegationCredential } from "./admin";
 import { user } from "./auth";
 import { booking, eventType } from "./scheduling";
+import { tenantTable } from "./organization";
 
 /** Integration tables introduced in M2 (docs/03-architecture/integrations.md). */
 
@@ -29,7 +29,7 @@ const timestamps = {
  * A connected account. `encrypted_payload` holds provider tokens or a CalDAV password,
  * AES-256-GCM encrypted with the row id as associated data (INT-001, NFR-007).
  */
-export const credential = pgTable(
+export const credential = tenantTable(
   "credential",
   {
     id: text("id").primaryKey(),
@@ -50,7 +50,7 @@ export const credential = pgTable(
   (t) => [index("credential_user_idx").on(t.userId), uniqueIndex("credential_user_provider_label_uq").on(t.userId, t.provider, t.label)],
 );
 
-export const connectedCalendar = pgTable(
+export const connectedCalendar = tenantTable(
   "connected_calendar",
   {
     id: text("id").primaryKey(),
@@ -76,7 +76,7 @@ export const connectedCalendar = pgTable(
 );
 
 /** Default calendar new bookings are written to (INT-007). */
-export const destinationCalendar = pgTable("destination_calendar", {
+export const destinationCalendar = tenantTable("destination_calendar", {
   userId: text("user_id")
     .primaryKey()
     .references(() => user.id, { onDelete: "cascade" }),
@@ -86,7 +86,7 @@ export const destinationCalendar = pgTable("destination_calendar", {
 });
 
 /** Per-event-type conflict calendar override; no rows = use the user's defaults (INT-006). */
-export const eventTypeConflictCalendar = pgTable(
+export const eventTypeConflictCalendar = tenantTable(
   "event_type_conflict_calendar",
   {
     eventTypeId: text("event_type_id")
@@ -100,7 +100,7 @@ export const eventTypeConflictCalendar = pgTable(
 );
 
 /** Busy intervals fetched from a calendar for a window (AVL-007). Busy only, never titles. */
-export const calendarBusyCache = pgTable(
+export const calendarBusyCache = tenantTable(
   "calendar_busy_cache",
   {
     connectedCalendarId: text("connected_calendar_id")
@@ -121,7 +121,7 @@ export const calendarBusyCache = pgTable(
 export const syncStatus = pgEnum("sync_status", ["pending", "synced", "failed"]);
 
 /** External artifacts created for a booking: calendar events and meetings (INT-007/008/009). */
-export const bookingReference = pgTable(
+export const bookingReference = tenantTable(
   "booking_reference",
   {
     id: text("id").primaryKey(),

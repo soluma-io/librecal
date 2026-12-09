@@ -1,11 +1,12 @@
-import { boolean, index, jsonb, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, index, jsonb, pgEnum, text, timestamp } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import type { PeriodLimits } from "./scheduling";
+import { tenantTable } from "./organization";
 
 export const themePreference = pgEnum("theme_preference", ["system", "light", "dark"]);
 
 /** 1:1 profile/booking-page settings for a user (see docs/03-architecture/data-model.md). */
-export const profileSettings = pgTable("profile_settings", {
+export const profileSettings = tenantTable("profile_settings", {
   userId: text("user_id")
     .primaryKey()
     .references(() => user.id, { onDelete: "cascade" }),
@@ -34,7 +35,7 @@ export const profileSettings = pgTable("profile_settings", {
  * Failed sign-in attempts per account email, used for temporary lockout (AUTH-004).
  * Rows older than the lockout window are pruned by a maintenance job.
  */
-export const loginAttempt = pgTable(
+export const loginAttempt = tenantTable(
   "login_attempt",
   {
     id: text("id").primaryKey(),

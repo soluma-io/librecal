@@ -501,6 +501,8 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn, onUserChanged }: 
       sso({
         providersLimit: 0,
         saml: { requireTimestamps: true, algorithms: { onDeprecated: "reject" }, allowIdpInitiated: true },
+        // `organization_id` is the tenant column (ADR-0023); the plugin's own field lives beside it.
+        schema: { ssoProvider: { fields: { organizationId: "ssoOrganizationId" } } },
       }),
       // ADM-010: after the two-factor and SSO plugins, so a sign-in still owing a code is not recorded.
       auditPlugin(db, env.TRUSTED_PROXIES),

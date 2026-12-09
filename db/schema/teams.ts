@@ -1,11 +1,12 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, jsonb, primaryKey, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import type { PeriodLimits } from "./scheduling";
+import { tenantTable } from "./organization";
 
 /** M4 teams (TEAM-001…003): teams, accepted memberships and pending email invitations. */
 
-export const team = pgTable("team", {
+export const team = tenantTable("team", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   /** Public page at /team/{slug}. */
@@ -25,7 +26,7 @@ export const team = pgTable("team", {
 });
 
 /** Accepted members only; invitations live in `team_invitation` until accepted. */
-export const membership = pgTable(
+export const membership = tenantTable(
   "membership",
   {
     teamId: text("team_id")
@@ -38,14 +39,19 @@ export const membership = pgTable(
     isManager: boolean("is_manager").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.teamId, t.userId] }), index("membership_user_idx").on(t.userId)],
+  (t) => [
+    primaryKey({ columns: [t.teamId, t.userId] }),
+    index("membership_user_idx").on(t.userId),
+    // Target of member_attribute's composite key.
+    unique("membership_organization_id_key").on(t.organizationId, t.teamId, t.userId),
+  ],
 );
 
 /**
  * TEAM-002: an invitation is addressed to an email. Only a signed-in user whose *verified* email
  * matches can accept it, so no bearer token is needed (the email only links to the dashboard).
  */
-export const teamInvitation = pgTable(
+export const teamInvitation = tenantTable(
   "team_invitation",
   {
     id: text("id").primaryKey(),
@@ -62,7 +68,7 @@ export const teamInvitation = pgTable(
 );
 
 /** Shareable invite link: whoever opens it while signed in joins as a team member, until it expires or runs out. */
-export const teamInviteLink = pgTable(
+export const teamInviteLink = tenantTable(
   "team_invite_link",
   {
     id: text("id").primaryKey(),
