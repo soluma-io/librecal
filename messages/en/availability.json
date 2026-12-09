@@ -107,7 +107,8 @@
       "buffer": "Buffer around another booking",
       "slotHeld": "Held by someone filling in the form",
       "limitReached": "Booking limit reached",
-      "seatsFull": "All seats taken"
+      "seatsFull": "All seats taken",
+      "notFirstSlot": "Not the first free time of the day"
     }
   },
   "server": {

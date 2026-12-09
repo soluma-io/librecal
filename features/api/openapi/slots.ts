@@ -10,7 +10,7 @@ const slotsResponse = z.object({
     .array(
       z.object({
         start: z.iso.datetime(),
-        reason: z.enum(["min_notice", "beyond_horizon", "outside_working_hours", "date_override", "ooo", "booking_conflict", "external_calendar_busy", "buffer", "slot_held", "limit_reached", "seats_full"]),
+        reason: z.enum(["min_notice", "beyond_horizon", "outside_working_hours", "date_override", "ooo", "booking_conflict", "external_calendar_busy", "buffer", "slot_held", "limit_reached", "seats_full", "not_first_slot"]),
       }),
     )
     .optional(),

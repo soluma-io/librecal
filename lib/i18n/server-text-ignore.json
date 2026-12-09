@@ -31,6 +31,11 @@
   },
   {
     "file": "features/api/server/booking-actions.ts",
+    "text": "This event type requires a reason to cancel. Send one in reason.",
+    "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
+  },
+  {
+    "file": "features/api/server/booking-actions.ts",
     "text": "Only the organizer or a team admin can reassign this booking.",
     "why": "REST API body or error text: the API speaks English by contract (docs/04-development/i18n.md, Do not translate)"
   },
@@ -512,6 +517,11 @@
   {
     "file": "features/bookings/server/explain.ts",
     "text": "All seats taken",
+    "why": "unused English duplicate: the troubleshooter page translates reasons from availability.troubleshoot.reasons"
+  },
+  {
+    "file": "features/bookings/server/explain.ts",
+    "text": "Not the first free time of the day",
     "why": "unused English duplicate: the troubleshooter page translates reasons from availability.troubleshoot.reasons"
   },
   {

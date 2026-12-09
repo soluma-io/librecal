@@ -52,6 +52,7 @@
     "onlyThis": "Only this occurrence",
     "allRemaining": "This and all remaining occurrences",
     "reason": "Reason for cancelling (optional)",
+    "reasonRequired": "Reason for cancelling (required)",
     "cancelling": "Cancelling…",
     "confirm": "Confirm cancellation",
     "keep": "Keep booking",
@@ -83,6 +84,7 @@
     "validEmail": "Enter a valid email",
     "validPhone": "Enter a valid phone number",
     "number": "Enter a number",
-    "pickOption": "Pick one of the options"
+    "pickOption": "Pick one of the options",
+    "reasonRequired": "Please give a reason for cancelling."
   }
 }

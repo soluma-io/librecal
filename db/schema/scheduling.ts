@@ -208,6 +208,18 @@ export const eventType = pgTable(
     /** Managed templates: which team members get a child event type (ADR-0015). */
     assigneeFilter: jsonb("assignee_filter").$type<AttributeFilter | null>(),
     splitName: boolean("split_name").notNull().default(false),
+    /** Who must give a reason to cancel: nobody, the booker, the host, or both. */
+    cancellationReasonRequired: text("cancellation_reason_required").$type<"none" | "attendee" | "host" | "both">().notNull().default("none"),
+    /** The booking page offers only the earliest free time of each day. */
+    onlyFirstSlot: boolean("only_first_slot").notNull().default(false),
+    /** The booking page opens in this layout (month, week or column); null = month. */
+    defaultLayout: text("default_layout").$type<"month" | "week" | "column">(),
+    /** First day of the week on the booking page (0 = Sunday … 6 = Saturday); null = the host's. */
+    weekStart: smallint("week_start"),
+    /** Replies to the booker's emails go here instead of to the host. */
+    replyToEmail: text("reply_to_email"),
+    /** Calendar events carry no booker notes or answers (they stay in the emails and Meetpad). */
+    hideCalendarNotes: boolean("hide_calendar_notes").notNull().default(false),
     /** Managed template: take over a member's clashing slug. */
     managedSlugTakeover: boolean("managed_slug_takeover").notNull().default(false),
     lockTimeZone: text("lock_time_zone"),

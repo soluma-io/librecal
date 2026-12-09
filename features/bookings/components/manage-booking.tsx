@@ -92,6 +92,7 @@ export function CancelBookingForm({
   label,
   series = false,
   refundNote,
+  reasonRequired = false,
 }: {
   uid: string;
   token: string;
@@ -99,6 +100,8 @@ export function CancelBookingForm({
   series?: boolean;
   /** Paid bookings (PAY-004): what the booker gets back for cancelling now. */
   refundNote?: string;
+  /** The event type asks the booker for a reason to cancel; the server refuses an empty one. */
+  reasonRequired?: boolean;
 }) {
   const t = useTranslations("manage.cancelForm");
   const say = useServerText();
@@ -107,6 +110,7 @@ export function CancelBookingForm({
   const [scope, setScope] = useState<"booking" | "series">("booking");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reasonError, setReasonError] = useState<string | null>(null);
 
   if (!open) {
     return (
@@ -123,7 +127,10 @@ export function CancelBookingForm({
     const result = await cancelBookingAction({ uid, token, reason, scope });
     setPending(false);
     if (!result.ok) {
-      setError(say(result.message));
+      // A missing reason shows under its field; anything else above the buttons.
+      const fieldError = result.fieldErrors?.reason;
+      setReasonError(fieldError ? say(fieldError) : null);
+      setError(fieldError ? null : say(result.message));
       return;
     }
     router.refresh();
@@ -153,8 +160,15 @@ export function CancelBookingForm({
         </FieldSet>
       )}
       {refundNote && <p className="text-sm text-muted-foreground">{refundNote}</p>}
-      <FormField label={t("reason")} htmlFor="reason">
-        <Input id="reason" name="reason" maxLength={500} />
+      <FormField label={reasonRequired ? t("reasonRequired") : t("reason")} htmlFor="reason" error={reasonError ?? undefined}>
+        <Input
+          id="reason"
+          name="reason"
+          maxLength={500}
+          required={reasonRequired}
+          aria-invalid={reasonError ? true : undefined}
+          aria-describedby={reasonError ? "reason-error" : undefined}
+        />
       </FormField>
       {error && (
         <Alert variant="destructive">

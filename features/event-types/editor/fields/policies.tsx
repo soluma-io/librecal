@@ -139,6 +139,9 @@ export function LimitsSectionFields() {
           invalid={Boolean(errors.maxActiveBookingsPerBooker)}
         />
       </FieldRow>
+      <FieldRow label={t("limits.firstSlot")}>
+        <Check id="onlyFirstSlot" label={t("limits.firstSlotOnly")} hint={t("limits.firstSlotHint")} checked={Boolean(form.onlyFirstSlot)} onChange={(v) => set({ onlyFirstSlot: v })} />
+      </FieldRow>
     </>
   );
 }
@@ -146,7 +149,14 @@ export function LimitsSectionFields() {
 const hours = (minutes: number | null | undefined) => (minutes ? minutes / 60 : null);
 const minutesOf = (value: number | null) => (value === null ? null : Math.round(value * 60));
 
-/** Reschedule & cancel: whether bookers may change a booking themselves, and until when (EVT-016). */
+const REASON_MODES = [
+  ["none", "reasonNone"],
+  ["attendee", "reasonAttendee"],
+  ["host", "reasonHost"],
+  ["both", "reasonBoth"],
+] as const;
+
+/** Reschedule & cancel: whether bookers may change a booking themselves, until when (EVT-016), and who must say why they cancel. */
 export function RescheduleFields() {
   const { form, set, errors } = useEditorState();
   const t = useTranslations("eventTypes.policies");
@@ -169,6 +179,23 @@ export function RescheduleFields() {
           onChange={(v) => set({ rescheduleCutoffMinutes: minutesOf(v) })}
           invalid={Boolean(errors.rescheduleCutoffMinutes)}
         />
+      </FieldRow>
+      <FieldRow label={t("reasonLabel")} htmlFor="cancellationReasonRequired" error={errors.cancellationReasonRequired}>
+        <Select
+          value={form.cancellationReasonRequired ?? "none"}
+          onValueChange={(value) => set({ cancellationReasonRequired: value as (typeof REASON_MODES)[number][0] })}
+        >
+          <SelectTrigger id="cancellationReasonRequired" className="w-full max-w-80">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {REASON_MODES.map(([value, key]) => (
+              <SelectItem key={value} value={value}>
+                {t(key)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </FieldRow>
     </>
   );
@@ -256,6 +283,15 @@ export function PrivacyFields() {
         )}
       </FieldRow>
       <EmailDomains />
+      <FieldRow label={t("privacy.bookerEmail")}>
+        <Check
+          id="requiresBookerEmailVerification"
+          label={t("privacy.verifyEmail")}
+          hint={t("privacy.verifyEmailHint")}
+          checked={Boolean(form.requiresBookerEmailVerification)}
+          onChange={(v) => set({ requiresBookerEmailVerification: v })}
+        />
+      </FieldRow>
       <FieldRow label={t("privacy.organizer")}>
         <Check
           id="hideOrganizerEmail"
@@ -263,6 +299,15 @@ export function PrivacyFields() {
           hint={t("privacy.hideOrganizerEmailHint")}
           checked={Boolean(form.hideOrganizerEmail)}
           onChange={(v) => set({ hideOrganizerEmail: v })}
+        />
+      </FieldRow>
+      <FieldRow label={t("privacy.calendarEvent")}>
+        <Check
+          id="hideCalendarNotes"
+          label={t("privacy.hideCalendarNotes")}
+          hint={t("privacy.hideCalendarNotesHint")}
+          checked={Boolean(form.hideCalendarNotes)}
+          onChange={(v) => set({ hideCalendarNotes: v })}
         />
       </FieldRow>
       {!config.team && (

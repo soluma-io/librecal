@@ -347,3 +347,58 @@ describe("performance", () => {
     expect(performance.now() - started).toBeLessThan(100);
   });
 });
+
+describe("computeSlots — only the first slot of the day", () => {
+  const first = event({ onlyFirstSlot: true });
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const window = { start: t("2026-10-05T00:00:00Z"), end: t("2026-10-07T00:00:00Z") }; // Mon and Tue
+
+  it("offers the earliest free time of each day", () => {
+    const { slots } = computeSlots(first, host(schedule("UTC")), { now: NOW, window });
+    expect(slots.map((s) => iso(s.start))).toEqual(["2026-10-05T09:00:00.000Z", "2026-10-06T09:00:00.000Z"]);
+  });
+
+  it("skips past times that are taken or too soon", () => {
+    const booked = host(schedule("UTC"), { bookings: [{ uid: "b1", start: t("2026-10-05T09:00:00Z"), end: t("2026-10-05T10:00:00Z"), bufferBeforeMin: 0, bufferAfterMin: 0 }] });
+    const { slots } = computeSlots(first, booked, { now: NOW, window });
+    expect(slots.map((s) => iso(s.start))).toEqual(["2026-10-05T10:00:00.000Z", "2026-10-06T09:00:00.000Z"]);
+    const later = computeSlots(first, host(schedule("UTC")), { now: t("2026-10-05T11:05:00Z"), window });
+    expect(later.slots.map((s) => iso(s.start))).toEqual(["2026-10-05T11:30:00.000Z", "2026-10-06T09:00:00.000Z"]);
+  });
+
+  it("looks at the whole day even when the window starts after its first time", () => {
+    const { slots } = computeSlots(first, host(schedule("UTC")), { now: NOW, window: { start: t("2026-10-05T12:00:00Z"), end: window.end } });
+    expect(slots.map((s) => iso(s.start))).toEqual(["2026-10-06T09:00:00.000Z"]);
+  });
+
+  it("counts days in the schedule's time zone", () => {
+    // 09:00–17:00 New York (EDT, UTC-4) is 13:00–21:00 UTC.
+    const { slots } = computeSlots(first, host(schedule("America/New_York")), { now: NOW, window });
+    expect(slots.map((s) => iso(s.start))).toEqual(["2026-10-05T13:00:00.000Z", "2026-10-06T13:00:00.000Z"]);
+  });
+
+  it("keeps one slot on the 25-hour day when the clocks go back", () => {
+    // Berlin leaves summer time on Sunday 2026-10-25: that local day runs 22:00Z (Sat) to 23:00Z (Sun).
+    const allDay = schedule("Europe/Berlin", [], weekdays("00:00", "00:00", [0, 1, 2, 3, 4, 5, 6]));
+    const { slots } = computeSlots(event({ durationMin: 60, onlyFirstSlot: true }), host(allDay), {
+      now: NOW,
+      window: { start: t("2026-10-24T22:00:00Z"), end: t("2026-10-26T23:00:00Z") },
+    });
+    expect(slots.map((s) => iso(s.start))).toEqual(["2026-10-24T22:00:00.000Z", "2026-10-25T23:00:00.000Z"]);
+  });
+
+  it("explains the later times of a day as not_first_slot", () => {
+    const { excluded } = computeSlots(first, host(schedule("UTC")), { now: NOW, window: { start: t("2026-10-05T00:00:00Z"), end: t("2026-10-06T00:00:00Z") }, explain: true });
+    const later = excluded!.filter((e) => e.reason === "not_first_slot");
+    expect(later).toHaveLength(15);
+    expect(iso(later[0].start)).toBe("2026-10-05T09:30:00.000Z");
+  });
+
+  it("refuses a later time of the day at booking time", () => {
+    const h = host(schedule("UTC"));
+    expect(isSlotAvailable(first, h, { start: t("2026-10-05T09:00:00Z"), end: t("2026-10-05T09:30:00Z") }, { now: NOW })).toEqual({ ok: true });
+    expect(isSlotAvailable(first, h, { start: t("2026-10-05T10:00:00Z"), end: t("2026-10-05T10:30:00Z") }, { now: NOW })).toEqual({ ok: false, reason: "not_first_slot" });
+    // Without the option the same time is fine.
+    expect(isSlotAvailable(event(), h, { start: t("2026-10-05T10:00:00Z"), end: t("2026-10-05T10:30:00Z") }, { now: NOW })).toEqual({ ok: true });
+  });
+});

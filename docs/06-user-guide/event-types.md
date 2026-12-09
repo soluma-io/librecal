@@ -25,14 +25,14 @@ own address (e.g. `/event-types/<id>/limits`). On a phone they are in the menu.
 | --- | --- | --- |
 | Setup | **Basics** | Title, description, URL, durations, locations, the calendar new bookings go to |
 | | **Availability** | The availability schedule and the calendars checked for conflicts |
-| Booking experience | **Booking form** | Questions after name and email; how many guests a booker may add |
-| | **Confirmation** | The event's name in calendars; a page to send bookers to after booking |
-| | **Appearance** | The layouts a booker can switch between; a fixed time zone for times |
+| Booking experience | **Booking form** | One name field or first and last name; questions after name and email; how many guests a booker may add |
+| | **Confirmation** | The event's name in calendars; a page to send bookers to after booking; a reply-to address for the booker's emails |
+| | **Appearance** | The layout the booking page opens in; the first day of its week; a fixed time zone for times |
 | | **Payments & seats** | A price to pay when booking; several bookers per time |
 | | **Recurring** | Weekly or monthly repeats a booker can book at once |
-| Policies | **Limits & buffers** | Buffers, minimum notice, start times, how far ahead, booking and time limits |
-| | **Reschedule & cancel** | Whether invitees can cancel or reschedule online, and until when |
-| | **Privacy & security** | Requires confirmation, who can book (email domains), hiding your email, single-use links |
+| Policies | **Limits & buffers** | Buffers, minimum notice, start times, how far ahead, booking and time limits, only the first free time of each day |
+| | **Reschedule & cancel** | Whether invitees can cancel or reschedule online, until when, and who must give a reason to cancel |
+| | **Privacy & security** | Requires confirmation, who can book (email domains), confirming the booker's email with a code, hiding your email, leaving notes out of calendar events, single-use links |
 | Automation | **Apps** | The calendar and meeting accounts it uses |
 | | **Workflows** | Reminder and follow-up emails |
 | | **Webhooks** | The webhooks told about its bookings (an admin adds them under Settings > Integrations) |
@@ -152,6 +152,8 @@ Ask custom questions on the booking form to gather information (e.g., "What's yo
 5. Tick **Required** if needed, or **Hidden (prefill only)** for a question that is only filled from the URL (hidden questions can't be required).
 6. Click **Save**.
 
+To ask for the booker's first and last name in two fields instead of one name, tick **Ask for first and last name** at the top of **Booking form**. Prefill links can then use `firstName` and `lastName` (a `name` is split at its first space).
+
 Use the arrows next to a question to reorder it, and its remove button to delete it. You can add up to 30 questions. Answers are shown with the booking in **Bookings** and in the host's emails. You can prefill answers with URL parameters named after the identifier (e.g., `?company=acme`), and the booker's details with `name`, `email` and `notes`.
 
 ### Reserved identifiers
@@ -215,7 +217,16 @@ These settings are in the **Reschedule & cancel**, **Confirmation** and **Appear
    - **Invitees can't cancel online** — hides self-service cancelling. This also turns off online rescheduling.
    - **Invitees can't reschedule online** — hides self-service rescheduling.
    - **No self-service changes within (hours of the start)** — invitees can't cancel or reschedule online within this many hours of the start.
+   - **Cancellation reason** — optional for everyone, or required from the booker, the host, or both. Whoever must give one cannot cancel with the field left empty (this also applies to the REST API, which acts as the host).
 2. Click **Save**.
+
+### Reply-to address
+
+Under **Confirmation**, set **Reply-to address** to have the booker's replies (to confirmations, reminders, cancellations and reschedule requests) go to that address instead of to the host. It is used even when **Hide my email address from bookers** is on. Emails to the host still reply to the booker.
+
+### Booking page layout and week
+
+Under **Appearance**, **Opens in** picks the layout the booking page shows first (month, week or column); bookers can still switch, and a link with `?layout=` still wins. **Week starts on** sets the first day of the week on the booking page; by default it follows the host's own setting.
 
 ### Redirect after booking
 
@@ -224,6 +235,18 @@ Send bookers to your own page after they book (e.g., a thank-you page).
 1. Under **Confirmation**, set **After booking, redirect to** to an https:// address.
 2. Optionally tick **Add booking details to the redirect URL** to add uid, title, start, end, status, type, name and email as query parameters.
 3. Click **Save**.
+
+### Only the first free time of each day
+
+Under **Limits & buffers**, tick **Only the first free time of each day** to offer one time per day: the earliest that is free, counted in the host's schedule time zone (for a team, the first fixed host's, or the first host's). A later time on the same day cannot be booked, even with a direct link.
+
+### Confirm the booker's email
+
+Under **Privacy & security**, tick **Confirm the email with a code**. The first press on **Confirm** emails the booker a code; the booking is made once they enter it. Rescheduling through the booking's own link does not ask again.
+
+### Leave notes out of calendar events
+
+Under **Privacy & security**, tick **Leave the booker's notes and answers out** to keep the booker's notes out of the calendar event written to your calendars and the invitation attached to emails. The notes stay in Meetpad and in the email text.
 
 ### Lock time zone
 

@@ -38,6 +38,7 @@ const selection = {
   teamName: team.name,
   disableRescheduling: eventType.disableRescheduling,
   seatsPerSlot: eventType.seatsPerSlot,
+  cancellationReasonRequired: eventType.cancellationReasonRequired,
   schedulingType: eventType.schedulingType,
   organizerName: user.name,
 };
