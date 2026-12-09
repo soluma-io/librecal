@@ -1,5 +1,5 @@
 import { and, eq, gt, gte, inArray, lt, sql } from "drizzle-orm";
-import { organizationCacheKey } from "@/db/tenant";
+import { forgetOrganizationEntries, organizationCacheKey } from "@/db/tenant";
 import { TtlCache } from "@/lib/ttl-cache";
 import type { DbOrTx } from "@/db/client";
 import { booking, bookingHost, slotReservation } from "@/db/schema";
@@ -211,7 +211,7 @@ const displayCache = (globalCaches.__meetpadHostDisplayCache ??= new TtlCache<Ho
  * page a visitor loads next shows it at once; other replicas catch up within DISPLAY_TTL_MS.
  */
 export function invalidateHostDisplayCache(): void {
-  displayCache.clear();
+  forgetOrganizationEntries(displayCache);
 }
 
 /** Resolves `write` and then refreshes the display cache (use for every booking mutation). */

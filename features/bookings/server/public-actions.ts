@@ -7,7 +7,7 @@ import { fromDrizzle } from "pg-boss";
 import { getDb, type Tx } from "@/db/client";
 import { attendee, booking } from "@/db/schema";
 import { fieldErrors } from "@/lib/actions";
-import { clientIp, overLimit } from "@/lib/security/public-limits";
+import { clientIp, overAddressLimit, overLimit } from "@/lib/security/public-limits";
 import { externalBusyFor } from "@/features/calendars/server/runtime";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
@@ -88,7 +88,7 @@ async function resolve(key: TargetKey) {
 }
 
 export async function holdSlotAction(raw: unknown): Promise<PublicResult> {
-  if (await overLimit("hold", clientIp(await headers()))) return TOO_MANY;
+  if (await overAddressLimit("hold", clientIp(await headers()))) return TOO_MANY;
   const parsed = holdSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: "Invalid request." };
   const target = await resolve(parsed.data);
@@ -139,7 +139,7 @@ async function requestLocale(): Promise<Locale> {
 }
 
 export async function sendBookerCodeAction(raw: unknown): Promise<PublicResult> {
-  if (await overLimit("bookerCodeIp", clientIp(await headers()))) return TOO_MANY;
+  if (await overAddressLimit("bookerCodeIp", clientIp(await headers()))) return TOO_MANY;
   const parsed = sendBookerCodeSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: "Enter a valid email.", fieldErrors: fieldErrors(parsed.error) };
   const { email } = parsed.data;
@@ -195,7 +195,7 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
   const parsed = createBookingSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: "Please check the form.", fieldErrors: fieldErrors(parsed.error) };
   const input = parsed.data;
-  if ((await overLimit("book", clientIp(await headers()))) || (await overLimit("bookPerEmail", input.booker.email))) {
+  if ((await overAddressLimit("book", clientIp(await headers()))) || (await overLimit("bookPerEmail", input.booker.email))) {
     return TOO_MANY;
   }
 
@@ -354,7 +354,7 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
 }
 
 export async function cancelBookingAction(raw: unknown): Promise<PublicResult> {
-  if (await overLimit("cancel", clientIp(await headers()))) return TOO_MANY;
+  if (await overAddressLimit("cancel", clientIp(await headers()))) return TOO_MANY;
   const parsed = cancelBookingSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: "Invalid request." };
   const { scope, ...input } = parsed.data;

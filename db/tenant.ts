@@ -88,6 +88,23 @@ export async function organizationCacheKey(key: string): Promise<string> {
   return `${(await currentOrganization()) ?? ""}\u0000${key}`;
 }
 
+/**
+ * The prefix `organizationCacheKey` gives the current organization's entries, for dropping them
+ * all at once (a save in one organization leaves the others' cached entries alone). Undefined when
+ * no organization is known: then the caller drops every entry.
+ */
+export function organizationCachePrefixNow(): string | undefined {
+  const organizationId = currentOrganizationNow();
+  return organizationId === undefined ? undefined : `${organizationId}\u0000`;
+}
+
+/** Drops the current organization's entries of `cache`, or every entry when none is known. */
+export function forgetOrganizationEntries(cache: { forget(prefix: string): void; clear(): void }): void {
+  const prefix = organizationCachePrefixNow();
+  if (prefix === undefined) cache.clear();
+  else cache.forget(prefix);
+}
+
 /** Like `currentOrganization`, for work that must not run without one. */
 export async function requireOrganization(): Promise<string> {
   const organizationId = await currentOrganization();

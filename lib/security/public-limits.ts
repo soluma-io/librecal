@@ -1,5 +1,7 @@
 import { getDb } from "@/db/client";
-import { hitAccountLimit } from "@/lib/auth/lockout";
+import { currentOrganizationNow } from "@/db/tenant";
+import { hitAccountLimit, hitAddressLimit } from "@/lib/auth/lockout";
+import { sha256 } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
 import { resolveClientIp } from "./client-ip";
 
@@ -29,6 +31,14 @@ export const PUBLIC_LIMITS = {
 export type PublicLimit = keyof typeof PUBLIC_LIMITS;
 
 /**
+ * A client address's allowance across every organization of the server, as a multiple of one
+ * organization's (ADR-0023). Each organization counts its own hits; this server-wide count stops a
+ * client from multiplying its allowance over many organizations' hosts. With one organization the
+ * per-organization limit is always reached first, so nothing changes there.
+ */
+export const SERVER_WIDE_FACTOR = 4;
+
+/**
  * Client IP: the right-most X-Forwarded-For hop that is not one of our trusted proxies, the same
  * resolution Better Auth uses, so a client can't choose its own apparent address.
  */
@@ -47,9 +57,7 @@ const LOCAL_BUCKET_LIMIT = 50_000;
  * hottest path (NFR-001). With several replicas the effective limit is per replica, which is
  * fine for reads; everything that writes uses the shared database limiter below.
  */
-export function overLocalLimit(kind: PublicLimit, subject: string, now = Date.now()): boolean {
-  const { windowMs, max } = PUBLIC_LIMITS[kind];
-  const key = `${kind}:${subject.toLowerCase()}`;
+function hitLocal(key: string, windowMs: number, max: number, now: number): boolean {
   const bucket = localBuckets.get(key);
   if (!bucket || now - bucket.windowStart >= windowMs) {
     if (localBuckets.size >= LOCAL_BUCKET_LIMIT) localBuckets.clear();
@@ -60,7 +68,34 @@ export function overLocalLimit(kind: PublicLimit, subject: string, now = Date.no
   return bucket.count > max;
 }
 
-/** Counts one hit and returns true when `subject` is over the limit for `kind`. */
+/**
+ * In-process limit for `subject` (a client address) on `kind`: per organization, and across the
+ * server's organizations at SERVER_WIDE_FACTOR times that.
+ */
+export function overLocalLimit(kind: PublicLimit, subject: string, now = Date.now()): boolean {
+  const { windowMs, max } = PUBLIC_LIMITS[kind];
+  const key = `${kind}:${subject.toLowerCase()}`;
+  const own = hitLocal(`${currentOrganizationNow() ?? ""}\u0000${key}`, windowMs, max, now);
+  const serverWide = hitLocal(`*\u0000${key}`, windowMs, max * SERVER_WIDE_FACTOR, now);
+  return own || serverWide;
+}
+
+/**
+ * Counts one hit and returns true when `subject` is over the limit for `kind`. The counter belongs
+ * to the current organization (`rate_limit` is under row-level security).
+ */
 export async function overLimit(kind: PublicLimit, subject: string): Promise<boolean> {
   return hitAccountLimit(getDb(), { key: `pub:${kind}:${subject.toLowerCase()}`, ...PUBLIC_LIMITS[kind] });
+}
+
+/**
+ * `overLimit` for a client address: counted in the current organization and, as abuse protection,
+ * across every organization on the server (SERVER_WIDE_FACTOR times the allowance). The server-wide
+ * counter keeps only a hash of the address.
+ */
+export async function overAddressLimit(kind: PublicLimit, address: string): Promise<boolean> {
+  const { windowMs, max } = PUBLIC_LIMITS[kind];
+  const own = await overLimit(kind, address);
+  const serverWide = await hitAddressLimit(getDb(), { key: `pub:${kind}:${sha256(address.toLowerCase())}`, windowMs, max: max * SERVER_WIDE_FACTOR });
+  return own || serverWide;
 }
