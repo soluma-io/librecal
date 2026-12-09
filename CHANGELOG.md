@@ -6,6 +6,17 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.28.1] - 2026-12-09
+
+A sheet's footer no longer offers "Cancel" where nothing can be cancelled. No migration.
+
+### Fixed
+- **Bookings: the booking sheet's footer says Close.** Its first button only goes back to the list,
+  but it said "Cancel", which read as cancelling the booking. It now says **Close**; cancelling
+  stays where it was, under ⋮ > **Cancel booking**, with its dialog, reason and emails to the
+  attendees. The **Embed** sheet, which saves nothing either, says Close too. Sheets with a form
+  keep Cancel, which drops what you typed.
+
 ## [0.28.0] - 2026-12-09
 
 The database is ready for several organizations in one server
