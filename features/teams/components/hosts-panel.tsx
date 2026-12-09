@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { FormField } from "@/components/form-field";
+import { FieldRow } from "@/components/section-layout";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -157,17 +157,18 @@ export function HostsPanel({
             </ul>
             {errors.hosts && <p className="text-xs text-destructive">{errors.hosts}</p>}
             {roundRobin && (
-              <FormField label={t("window")} htmlFor="rr-window" error={errors.roundRobinWindowDays}>
+              // A setting of the section, so a row like the editor's others (label left, the number beside it).
+              <FieldRow label={t("window")} htmlFor="rr-window" error={errors.roundRobinWindowDays}>
                 <Input
                   id="rr-window"
                   type="number"
                   min={1}
                   max={365}
-                  className="w-32"
+                  className="w-40"
                   value={rrWindow}
                   onChange={(e) => setRrWindow(Number(e.target.value) || 1)}
                 />
-              </FormField>
+              </FieldRow>
             )}
           </>
         )}
