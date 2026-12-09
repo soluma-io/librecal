@@ -1,0 +1,274 @@
+# ADR-0023: Many organizations in one server
+
+One Meetpad server can hold many organizations. Every tenant table carries an `organization_id`, and
+PostgreSQL row-level security (RLS) shows a connection only the rows of its own organization. Foreign
+keys between tenant tables include the organization, so a row can't point into another organization.
+A self-hosted server keeps exactly one organization, from the same code. The first stage adds the
+foundation only: the schema, the tenant context and the tests. The app does not change behaviour.
+
+Last updated: 2026-12-09
+
+- **Status:** Accepted
+- **Date:** 2026-12-09
+- **Deciders:** Meetpad maintainers
+- **Supersedes:** the row "Several organizations per server, sub-teams, custom roles" of
+  [ADR-0019](./0019-organization-model.md), for several organizations per server only. Sub-teams and
+  custom roles stay out of scope, and the rest of ADR-0019 stands.
+- **Related:** [ADR-0002](./0002-postgres-drizzle.md), [ADR-0003](./0003-self-host-first-single-app.md),
+  [ADR-0005](./0005-jobs-pg-boss-no-redis.md), [ADR-0007](./0007-instance-settings-in-db.md),
+  [ADR-0016](./0016-payments-adapter.md), [ADR-0019](./0019-organization-model.md),
+  [ADR-0020](./0020-saml-single-sign-on.md), [ADR-0021](./0021-delegation-credentials.md),
+  [data model](../03-architecture/data-model.md), [self-hosting](../03-architecture/self-hosting.md)
+
+## Context
+
+Today one Meetpad server is one organization (ADR-0003, ADR-0019). Settings, branding and payment
+keys are singletons (ADR-0007, ADR-0016). Usernames, emails and team slugs are unique across the
+server. No table has an organization column.
+
+A hosted service wants to run one shared server for many businesses. Each business is an
+organization. Running one server per business multiplies upgrades, job workers, connection pools
+and backups by the number of businesses.
+
+Self-hosters must keep what they have: one server, one organization, no new setup steps. The same
+code has to serve both.
+
+The forces:
+
+- **Isolation must not depend on every query.** The code has about 600 `.from(` calls, about 190
+  writes and a dozen files of raw SQL. A filter forgotten in any one of them would show one
+  business's data to another.
+- **Foreign key checks do not apply RLS.** Without more, a row in one organization could reference a
+  row of another by id.
+- **Superusers and table owners bypass RLS.** The documented deployments (docker-compose, Coolify)
+  connect as `POSTGRES_USER`, which is a superuser.
+- **Some work is about the whole server on purpose**: the maintenance cron, migrations, health and
+  metrics, creating an organization.
+
+## Decision
+
+We isolate organizations with **an `organization_id` column on every tenant table, row-level security,
+and composite foreign keys**. The work comes in stages. Stage 1 lays the foundation and changes no
+behaviour.
+
+### What Stage 1 adds
+
+1. **`organization`**, a server-wide table: `id`, `name`, `slug` (unique), `created_at`. The migration
+   inserts the row `default`.
+2. **The column.** Every other table in `public` is a tenant table. It gets
+   `organization_id text not null` with the default
+   `COALESCE(NULLIF(current_setting('app.organization_id', true), ''), 'default')`, a foreign key to
+   `organization` with `ON DELETE CASCADE`, and a unique key `(organization_id, id)` when it has an
+   `id` column. Inserts need no code change: the default fills the column.
+3. **The policy.** Every tenant table has RLS enabled and one policy, `tenant_isolation`, with
+   `USING` and `WITH CHECK` both `organization_id = current_setting('app.organization_id', true)`.
+   An unset setting matches no row and allows no insert.
+4. **`organization` has its own policy**, `organization_isolation` (`id` equals the current setting).
+   Every tenant table cascades from it, and a cascade runs past RLS, so a role under RLS must not be
+   able to delete or even see another organization.
+5. **Composite foreign keys.** Every foreign key between tenant tables becomes
+   `(organization_id, x) → parent(organization_id, id)`. This includes self-references such as
+   `event_type.parent_id`. A reference with `ON DELETE SET NULL` uses PostgreSQL 15's
+   `SET NULL (column)` form, so only the reference is cleared and `organization_id` is never nulled.
+   The migration stops with a clear message on PostgreSQL older than 15. Meetpad documents
+   PostgreSQL 16 (ADR-0002).
+6. **Server-wide tables** have no organization and no RLS. They are on an allow-list:
+   - `organization`;
+   - `worker_heartbeat` (one row per worker process);
+   - `captcha_solution` (a replay guard for solved challenges);
+   - `sms_opt_out`: a STOP sent to the shared sender number covers every message from that number,
+     whichever organization sent it.
+
+   pg-boss keeps its own schema, outside `public`.
+7. **`sso_provider.organization_id` is renamed** to `sso_organization_id`. The `@better-auth/sso`
+   plugin created that column and Meetpad never used it. The plugin's field is mapped to the new name,
+   so `organization_id` means the tenant on every table.
+8. **Singletons get the column and RLS now.** `instance_settings` and `payment_settings` (`id = 1`)
+   and `instance_asset` (keyed by kind) stay singletons in Stage 1. They become per organization in
+   Stage 3.
+9. **Uniqueness stays as it is.** Email, username, team slug, the blocklist, SSO domains, delegation
+   domains and instance invitations stay unique across the server in Stage 1. Per-organization keys
+   come in Stage 2, together with the identity decision below.
+10. **`db/tenant.ts`.** `runAsTenant(orgId, fn)` sets the organization in an `AsyncLocalStorage` and
+    awaits `fn` inside it. Drizzle query builders are lazy thenables: returned unawaited, they would
+    run after the context ended, with no organization. `TenantPool` is a `pg.Pool` subclass that runs
+    `set_config('app.organization_id', <org or ''>, false)` on every checkout, so a reused connection
+    never keeps an earlier caller's organization. The app does not use either yet.
+11. **Tests.**
+    - A catalog test reads the system catalog. It fails when a table in `public` is neither on the
+      allow-list nor a full tenant table (column, foreign key to `organization`, RLS enabled,
+      `tenant_isolation` policy). It also fails when a foreign key between tenant tables does not
+      include `organization_id`. A new table can't skip isolation.
+    - A cross-read test is generated from the catalog. It seeds rows of organization B in every tenant
+      table. Then, as a `NOSUPERUSER NOBYPASSRLS` role through `TenantPool` in organization A, it
+      proves A can't read, update, delete or insert B's rows.
+    - An isolation test of the public lookups (username, team slug, booking uid), unset context,
+      pooled connections and a cross-organization reference.
+
+### Two database roles
+
+- **Owner role.** Owns the tables, runs migrations and system jobs. RLS does not apply to it: a table
+  owner and a superuser bypass RLS.
+- **App role.** `LOGIN NOSUPERUSER NOBYPASSRLS`, not the owner of any table. It has SELECT, INSERT,
+  UPDATE and DELETE on the tables, and only SELECT on `organization`.
+
+In Stage 1 the app keeps connecting as the owner role (today's compose and Coolify setups use
+`POSTGRES_USER`). Every row is in `default`, and the owner bypasses RLS, so a single-organization
+server behaves exactly as before.
+
+Stage 2 adds `DATABASE_OWNER_URL` for migrations and system work, and points `DATABASE_URL` at the app
+role. It also adds a startup check: a server set up for many organizations refuses to serve when the
+app role bypasses RLS or owns tables. A self-hosted server may keep one owner URL and stays one
+organization.
+
+When a server takes a second organization, the `'default'` fallback is dropped from the column
+default. A write with no organization then fails on `NOT NULL` instead of landing in `default`.
+
+### What Stage 1 does not change
+
+- No request, page, API route or job sets an organization. Nothing reads the host.
+- The app, the worker and the CLI connect as before. Every query and every enqueue is unchanged.
+- Settings, branding, payment keys, SSO, delegation and the SMTP sender stay one per server.
+- Unique keys stay server-wide.
+- No new environment variable is required.
+
+One upgrade note: a deployment that already runs migrations as one role and the app as a different,
+non-owner role sees no rows after this release, until it sets an organization. The documented
+deployments use one owner role and are not affected.
+
+### Paths that are cross-tenant on purpose
+
+These paths run with no organization today, or look rows up across the whole database. Under the
+owner role they keep working. Under the app role with no organization they see nothing. Each one gets
+its organization in Stage 2 (or later) as follows.
+
+**pg-boss jobs.** Every enqueue goes through `enqueueWith` (`lib/jobs/enqueue.ts`). Stage 2 adds
+`organizationId` there, from the current tenant, and the worker wraps each handler in
+`runAsTenant(payload.organizationId, …)` in `jobs/register.ts`. A job a handler enqueues inherits the
+organization from that context. Per queue:
+
+| Queue | Payload today | Stage 2 note |
+|---|---|---|
+| `email.send` | recipient, reply-to, sender name, sealed props | The recipient's language is looked up by email across all accounts; inside the tenant it is one organization's. Branding and the default language read the settings singleton, which becomes per organization in Stage 3. |
+| `booking.process` | `bookingId` and event details | By id; works inside the tenant. |
+| `webhook.deliver` | `deliveryId` | By id. |
+| `workflow.run` | `workflowId`, `bookingId` or `responseId` | By id. |
+| `sms.send` | number, sealed body | The opt-out check stays server-wide on purpose. The daily caps use `rate_limit` keys (`sms:to:…`, `sms:instance`); the key must include the organization, with a global cap kept as well. |
+| `booking.started`, `booking.ended` | `bookingId`, expected time | By id. |
+| `form.no-booking` | `responseId` | By id. |
+| `delegation.provision` | `delegationId` or `userId` | Matches people to delegations by email domain across the whole database. Inside the tenant it is one organization's people and delegations. Delegation domains become unique per organization with Stage 2's keys. |
+| `payment.expire`, `payment.refund`, `payment.tell` and their dead letters | `paymentId` | By id. The payment keys are the settings singleton until Stage 3. |
+| `maintenance.prune-auth` | none (cron) | See below. |
+
+Job ids built by `stableJobId` come from random row ids, so they don't collide across organizations.
+pg-boss installs and migrates its own schema when it starts, and both the web process and the worker
+create their queues at start (`lib/jobs/boss.ts`). So pg-boss starts with the owner role. The app
+role needs rights on pg-boss's tables to enqueue inside its own transaction.
+
+**The maintenance cron** (`jobs/maintenance.ts`, every 15 minutes) prunes expired rows by time:
+login attempts, slot holds, the busy cache, captcha solutions, booker email codes, idempotency keys,
+app requests and rate-limit rows. It also clears sealed manage tokens of old bookings and refund
+notices of old payments. It reads no tenant data out. It runs on the owner pool across all
+organizations on purpose.
+
+**Provisioning.** A platform API creates an organization on the owner pool, then works as that
+organization (`runAsTenant`) to seed its settings and invite its first admin. A CLI command does the
+same for operators.
+
+**The first-admin rule.** `promoteIfNoAdmin` (`lib/auth/admin.ts`) and `decideSignup` make the first
+account the admin. Inside a tenant they count one organization's accounts. On a shared server the
+rule is off: the first admin comes from the provisioning invitation. The advisory lock key
+`meetpad:first-admin` (and `meetpad:sso-domains`) gains the organization.
+
+**The CLI** (`cli.ts`). `migrate` runs on the owner URL. `create-admin`, `reset-two-factor` and
+`rotate-keys` find rows by email or walk every sealed column. The first two take an organization.
+`rotate-keys` runs on the owner pool across all organizations, since the key is server-wide.
+
+**Startup.** `lib/bootstrap.ts` runs migrations when `MIGRATE_ON_START` is set, on the app's pool. In
+Stage 2 that uses the owner URL. The inline worker (`WORKER_MODE=inline`) starts as in the worker
+process.
+
+**The identity provider's accounts hook** (`app/api/soluma/v1/users/[action]/route.ts`) turns
+accounts off or on by OIDC subject across the whole database. It moves under the platform API: the
+caller names the organization, and the lookup runs as that organization.
+
+**Health and metrics.** `/api/health/*` reads only server-wide state. `/api/metrics` counts bookings,
+failed calendar syncs and invalid credentials across the server. It runs on the owner pool.
+
+**Inbound webhooks with no host.** The Stripe webhook (`/api/payments/stripe/webhook`) finds the
+payment by the provider's id. It moves to a path per organization in Stage 3, so the right secret
+checks the signature before any lookup. An inbound SMS STOP writes the server-wide opt-out and needs
+no organization.
+
+**Work after the response.** `after()` callbacks in `lib/auth/server.ts` (calendar connection after
+an OIDC sign-in, the delegation check after an account change) run after the response is sent. They
+must keep the request's organization.
+
+### What later stages decide
+
+- **Stage 2, request to organization.** The host names the organization (`organization_domain`). Jobs
+  carry their organization. Caches and the auth instance are keyed by organization. API apps resolve
+  to their organization. **Identity is an open point that Stage 2 decides**: an account per
+  organization (the same email in two organizations is two accounts) or one global account with a
+  profile in each organization. Per-organization unique keys (email, username, team slug, blocklist,
+  SSO domains, delegation domains, instance invitations, rate-limit keys) come with that decision.
+- **Stage 3, settings per organization.** `instance_settings`, `payment_settings` and
+  `instance_asset` become per organization, with the Stripe webhook path, links built from the
+  organization's host, and the sign-up mode, captcha and embed allow-list as settings.
+- **Stage 4, SSO and email per organization.** OIDC providers as rows, SAML and delegation per
+  organization, the email sender name per organization, and SMS caps per organization.
+- **Later.** Creating and suspending organizations through a platform API, and custom domains.
+
+## Consequences
+
+### Positive
+
+- The database enforces isolation. Code that forgets the organization reads nothing and can't write
+  into another organization.
+- Services, queries and the about 190 write sites need no change to be scoped.
+- The catalog and cross-read tests cover every table, including ones added later.
+- A self-hosted server runs the same code with one organization and no new setup.
+- One migration path, one job queue and one connection pool serve every organization.
+
+### Negative
+
+- Every tenant table gains a column, a foreign key, a unique key and a policy. Foreign keys get wider.
+- `TenantPool` costs one extra round trip per connection checkout.
+- A superuser or owner connection silently bypasses isolation. The app must never use one on a shared
+  server, which the Stage 2 startup check enforces.
+- PostgreSQL 15 or later is required.
+- A unique-key error on a server-wide key (a primary key id, `booking.uid`) shows that the value exists
+  in some organization. Ids stay random, never sequential.
+- `INSERT … ON CONFLICT DO UPDATE` raises an error when the conflicting row belongs to another
+  organization. Upserts on keys that are still server-wide (`rate_limit.key`, the settings singletons
+  with `id = 1`, `instance_asset.kind`) must move to per-organization keys before a second
+  organization writes them.
+- `audit_event` is append-only through a statement trigger that raises on `DELETE`
+  (`db/migrations/0033_admin_security.sql`). Its cascade from `organization` fires that trigger, so
+  deleting an organization needs a deliberate path for its audit rows.
+- `SECURITY DEFINER` functions and triggers run as their owner, past RLS. Today the only function is
+  the audit trigger above; it reads nothing and is not `SECURITY DEFINER`.
+
+### Follow-ups
+
+- Stage 2 as above, starting with a test that runs a real page under `next start` for two hosts, and
+  Better Auth's integration tests as the app role inside an organization.
+- Release notes for the upgrade note above.
+- `EXPLAIN` the insights queries and list views, and add `(organization_id, …)` indexes where plans
+  need them.
+- Review raw SQL in new code for paths that run without an organization.
+
+## Alternatives considered
+
+| Option | Pros | Cons | Why not chosen |
+|---|---|---|---|
+| A `where organization_id = …` in every query (Cal.com's approach) | No database features needed; plain to read | Isolation is as good as the least careful query; every existing and future query must carry the filter | One forgotten filter leaks data, and nothing catches it |
+| **Column + RLS + composite foreign keys** | The database refuses other organizations' rows; services stay unchanged; one schema, one pool, one queue | Schema work on every table; two roles; owner connections bypass it | **Chosen** |
+| A schema per organization | Strong isolation | Migrations per schema, `search_path` per request, pg-boss shared or per schema; grows badly with many organizations | Breaks "one shared server" for migrations and jobs |
+| A database per organization | Strongest isolation | A pool, migrations and jobs per database; this is one install per business by another name | It is the exit for a large customer, not the shared server |
+
+## References
+
+- PostgreSQL: [Row security policies](https://www.postgresql.org/docs/16/ddl-rowsecurity.html)
+- PostgreSQL: [`CREATE TABLE`, referential actions with a column list](https://www.postgresql.org/docs/16/sql-createtable.html)
+- PostgreSQL: [`INSERT … ON CONFLICT` and row security](https://www.postgresql.org/docs/16/sql-insert.html)

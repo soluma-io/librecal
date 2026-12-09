@@ -1,4 +1,5 @@
-import { bigint, boolean, index, integer, pgEnum, pgTable, smallint, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, integer, pgEnum, smallint, text, timestamp } from "drizzle-orm/pg-core";
+import { tenantTable } from "./organization";
 
 /**
  * Better Auth tables (ADR-0004). Property names follow Better Auth's field names; columns are
@@ -18,7 +19,7 @@ export const userRole = pgEnum("user_role", ["user", "admin"]);
 /** Whether a member lets admins sign in as them: never, to look only, or to make changes too. */
 export const impersonationConsent = pgEnum("impersonation_consent", ["none", "read", "write"]);
 
-export const user = pgTable("user", {
+export const user = tenantTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
@@ -39,7 +40,7 @@ export const user = pgTable("user", {
 });
 
 /** Better Auth two-factor plugin: TOTP secret and backup codes, sealed by the plugin. */
-export const twoFactor = pgTable(
+export const twoFactor = tenantTable(
   "two_factor",
   {
     id: text("id").primaryKey(),
@@ -55,7 +56,7 @@ export const twoFactor = pgTable(
   (t) => [index("two_factor_user_id_idx").on(t.userId), index("two_factor_secret_idx").on(t.secret)],
 );
 
-export const session = pgTable(
+export const session = tenantTable(
   "session",
   {
     id: text("id").primaryKey(),
@@ -75,7 +76,7 @@ export const session = pgTable(
   (t) => [index("session_user_id_idx").on(t.userId)],
 );
 
-export const account = pgTable(
+export const account = tenantTable(
   "account",
   {
     id: text("id").primaryKey(),
@@ -96,7 +97,7 @@ export const account = pgTable(
   (t) => [index("account_user_id_idx").on(t.userId)],
 );
 
-export const verification = pgTable(
+export const verification = tenantTable(
   "verification",
   {
     id: text("id").primaryKey(),
@@ -109,7 +110,7 @@ export const verification = pgTable(
 );
 
 /** Better Auth database-backed rate limiter storage (AUTH-004). */
-export const rateLimit = pgTable("rate_limit", {
+export const rateLimit = tenantTable("rate_limit", {
   id: text("id").primaryKey(),
   key: text("key").notNull().unique(),
   count: integer("count").notNull(),

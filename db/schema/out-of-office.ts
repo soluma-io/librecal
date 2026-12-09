@@ -1,11 +1,12 @@
 import { sql } from "drizzle-orm";
-import { check, index, jsonb, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { check, index, jsonb, pgEnum, text, timestamp } from "drizzle-orm/pg-core";
 import { user } from "./auth";
+import { tenantTable } from "./organization";
 
 /** AVL-009/010: out-of-office entries and public-holiday opt-in (ADR-0010). */
 export const oooReason = pgEnum("ooo_reason", ["unspecified", "vacation", "travel", "sick", "public_holiday"]);
 
-export const outOfOffice = pgTable(
+export const outOfOffice = tenantTable(
   "out_of_office",
   {
     id: text("id").primaryKey(),
@@ -30,7 +31,7 @@ export const outOfOffice = pgTable(
 );
 
 /** One country per user; `disabledDates` are holidays the user still works (YYYY-MM-DD). */
-export const holidaySetting = pgTable("holiday_setting", {
+export const holidaySetting = tenantTable("holiday_setting", {
   userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
   countryCode: text("country_code").notNull(),
   disabledDates: jsonb("disabled_dates").$type<string[]>().notNull().default([]),

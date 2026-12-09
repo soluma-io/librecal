@@ -4,6 +4,7 @@ import { user } from "./auth";
 import { routingForm, type RoutingCondition } from "./routing";
 import { eventType } from "./scheduling";
 import { team } from "./teams";
+import { tenantTable } from "./organization";
 
 /** M3 automation: email workflows (NTF-005/006) and webhooks (API-001…005). */
 
@@ -35,7 +36,7 @@ export const workflowRecipient = pgEnum("workflow_recipient", ["host", "attendee
  * (before start / after end). Reminders are scheduled as delayed jobs that re-check the booking
  * when they fire, so reschedules and cancellations need no bookkeeping here.
  */
-export const workflow = pgTable(
+export const workflow = tenantTable(
   "workflow",
   {
     id: text("id").primaryKey(),
@@ -88,7 +89,7 @@ export type WorkflowStepConfig =
   | { match: "all" | "any"; conditions: RoutingCondition[] };
 
 /** One step of a workflow, run in `position` order, each as its own job. */
-export const workflowStep = pgTable(
+export const workflowStep = tenantTable(
   "workflow_step",
   {
     id: text("id").primaryKey(),
@@ -120,7 +121,7 @@ export const webhookDeliveryStatus = pgEnum("webhook_delivery_status", ["pending
  * by its admins; `ownerUserId` is then the creator), one event type (`eventTypeId`), or else every
  * personal event type of the owner.
  */
-export const webhook = pgTable(
+export const webhook = tenantTable(
   "webhook",
   {
     id: text("id").primaryKey(),
@@ -154,7 +155,7 @@ export const webhook = pgTable(
 );
 
 /** Delivery log (API-003): one row per event and subscription, updated on every attempt. */
-export const webhookDelivery = pgTable(
+export const webhookDelivery = tenantTable(
   "webhook_delivery",
   {
     id: text("id").primaryKey(),

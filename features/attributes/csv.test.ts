@@ -4,6 +4,7 @@ import type { AttributeView } from "./server/service";
 
 const attr = (id: string, slug: string, type: AttributeView["type"], options: string[] = []): AttributeView => ({
   id,
+  organizationId: "default",
   teamId: "t",
   name: slug,
   slug,

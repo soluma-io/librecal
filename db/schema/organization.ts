@@ -1,0 +1,147 @@
+import { type BuildExtraConfigColumns, getTableName, sql } from "drizzle-orm";
+import {
+  type AnyPgColumn,
+  foreignKey,
+  type PgColumnBuilderBase,
+  pgPolicy,
+  pgTable,
+  type PgTable,
+  type PgTableExtraConfigValue,
+  text,
+  timestamp,
+  unique,
+} from "drizzle-orm/pg-core";
+
+/**
+ * Many organizations in one server (ADR-0023). Every tenant table carries `organization_id`, and
+ * row-level security limits each query to the organization in the connection setting
+ * `app.organization_id` (set per checkout by db/tenant.ts). Roles that own the tables (migrations,
+ * system jobs, and a single-organization server, which connects as the owner) are not subject to it.
+ */
+
+/** The organization of the current connection; '' or null when none is set. */
+const current = sql`current_setting('app.organization_id', true)`;
+
+/** Server-wide: one row per organization. */
+export const organization = pgTable(
+  "organization",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    slug: text("slug").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  // Every tenant table cascades from here, and a cascade runs past row-level security, so a role
+  // under it may see and touch only its own organization's row.
+  () => [
+    pgPolicy("organization_isolation", {
+      as: "permissive",
+      for: "all",
+      to: "public",
+      using: sql`"id" = ${current}`,
+      withCheck: sql`"id" = ${current}`,
+    }),
+  ],
+);
+
+/** The one organization of a server that has not been split; the migration creates it. */
+export const DEFAULT_ORGANIZATION_ID = "default";
+
+/**
+ * Default for `organization_id`: the current organization, or `default` when none is set. A
+ * single-organization server, which connects as the owner, so writes every row to `default`. For a
+ * role under row-level security the policy's check refuses a row written with no organization set.
+ */
+export const organizationIdDefault = sql`COALESCE(NULLIF(${current}, ''), 'default')`;
+
+/** Rows of the current organization only, for reads and writes alike. */
+export function tenantPolicy() {
+  return pgPolicy("tenant_isolation", {
+    as: "permissive",
+    for: "all",
+    to: "public",
+    using: sql`"organization_id" = ${current}`,
+    withCheck: sql`"organization_id" = ${current}`,
+  });
+}
+
+function organizationIdColumn() {
+  return text("organization_id")
+    .notNull()
+    .default(organizationIdDefault)
+    .references(() => organization.id, { onDelete: "cascade" });
+}
+
+type OrganizationIdColumn = ReturnType<typeof organizationIdColumn>;
+
+type ReferenceConfig = {
+  ref: () => AnyPgColumn;
+  actions: { onUpdate?: ForeignKeyAction; onDelete?: ForeignKeyAction };
+};
+type ForeignKeyAction = "cascade" | "restrict" | "no action" | "set null" | "set default";
+
+/** Drizzle keeps a column's `.references()` here until the table is built. */
+function takeReferences(builder: PgColumnBuilderBase): ReferenceConfig[] {
+  const holder = builder as unknown as { foreignKeyConfigs: ReferenceConfig[] };
+  const taken = holder.foreignKeyConfigs;
+  holder.foreignKeyConfigs = [];
+  return taken;
+}
+
+const tenantTables = new WeakSet<PgTable>();
+
+/** Whether `table` was made with `tenantTable`. */
+export function isTenantTable(table: PgTable): boolean {
+  return tenantTables.has(table);
+}
+
+/**
+ * `pgTable` for a table that belongs to an organization. It adds:
+ *
+ * - `organization_id` (see `organizationIdDefault`), referencing `organization`;
+ * - a unique key on `(organization_id, id)` when the table has an `id`, which composite keys point at;
+ * - the `tenant_isolation` row-level security policy;
+ * - and it turns each `.references()` to another tenant table into a composite foreign key on
+ *   `(organization_id, column)`. Foreign key checks don't apply row-level security, so a plain key
+ *   would let one organization's row point at another's by a known id. The key keeps the name and
+ *   actions Drizzle gives the plain one. `ON DELETE SET NULL` clears only the column: the migration
+ *   writes it as `SET NULL (column)`, which Drizzle can't express.
+ *
+ * tests/integration/tenant-catalog.int.test.ts checks the database for all of this.
+ */
+export function tenantTable<TName extends string, TColumns extends Record<string, PgColumnBuilderBase>>(
+  name: TName,
+  columns: TColumns,
+  extraConfig?: (
+    self: BuildExtraConfigColumns<TName, TColumns & { organizationId: OrganizationIdColumn }, "pg">,
+  ) => PgTableExtraConfigValue[],
+) {
+  const references = Object.entries(columns).flatMap(([key, builder]) =>
+    takeReferences(builder).map((reference) => ({ key, ...reference })),
+  );
+  const all = { ...columns, organizationId: organizationIdColumn() };
+  const table = pgTable(name, all, (t) => {
+    const columnsOf = t as unknown as Record<string, AnyPgColumn>;
+    const keys = references.map(({ key, ref, actions }) => {
+      const target = ref();
+      const targetTable = target.table as PgTable & Record<string, AnyPgColumn>;
+      const own = columnsOf[key];
+      // The name Drizzle gives the plain key, so the constraint keeps its name.
+      const keyName = `${name}_${own.name}_${getTableName(targetTable)}_${target.name}_fk`;
+      const built = isTenantTable(targetTable)
+        ? foreignKey({
+            name: keyName,
+            columns: [columnsOf.organizationId, own],
+            foreignColumns: [targetTable.organizationId, target],
+          })
+        : foreignKey({ name: keyName, columns: [own], foreignColumns: [target] });
+      if (actions.onDelete) built.onDelete(actions.onDelete);
+      if (actions.onUpdate) built.onUpdate(actions.onUpdate);
+      return built;
+    });
+    const idKey = "id" in columns ? [unique(`${name}_organization_id_key`).on(columnsOf.organizationId, columnsOf.id)] : [];
+    return [...(extraConfig?.(t) ?? []), ...idKey, ...keys, tenantPolicy()];
+  });
+  tenantTables.add(table);
+  return table;
+}

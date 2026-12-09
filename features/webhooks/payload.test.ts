@@ -88,6 +88,7 @@ function details(patch: Partial<BookingDetails["booking"]> = {}): BookingDetails
     attendees: [
       {
         id: "a1",
+        organizationId: "default",
         bookingId: "b1",
         name: "Grace",
         email: "grace@example.com",

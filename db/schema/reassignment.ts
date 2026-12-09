@@ -1,11 +1,12 @@
-import { index, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { index, pgEnum, text, timestamp } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { booking } from "./scheduling";
+import { tenantTable } from "./organization";
 
 /** TEAM-011: every change of a booking's organizer, for the booking page, insights and audit. */
 export const reassignmentKind = pgEnum("reassignment_kind", ["manual", "automatic", "member_removed"]);
 
-export const bookingReassignment = pgTable(
+export const bookingReassignment = tenantTable(
   "booking_reassignment",
   {
     id: text("id").primaryKey(),

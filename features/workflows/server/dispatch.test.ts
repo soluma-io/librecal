@@ -5,6 +5,7 @@ import type { WorkflowRow } from "./service";
 
 const wf = (trigger: WorkflowRow["trigger"], offsetMinutes = 0, extra: Partial<WorkflowRow> = {}): WorkflowRow => ({
   id: `w-${trigger}`,
+  organizationId: "default",
   ownerUserId: "h",
   eventTypeId: "et",
   teamId: null,

@@ -1,5 +1,6 @@
-import { index, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { index, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { user, userRole } from "./auth";
+import { tenantTable } from "./organization";
 
 /**
  * Invitations to the instance (Settings > Users > Invite): an administrator invites an address to
@@ -8,7 +9,7 @@ import { user, userRole } from "./auth";
  * invite-only, and it is used up (its role applied) only once the account proves it owns the
  * address. One invitation per address; inviting it again renews it.
  */
-export const instanceInvitation = pgTable(
+export const instanceInvitation = tenantTable(
   "instance_invitation",
   {
     id: text("id").primaryKey(),

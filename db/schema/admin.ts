@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, jsonb, pgEnum, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, index, jsonb, pgEnum, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { user } from "./auth";
+import { tenantTable } from "./organization";
 
 /**
  * Administration and security (ADM-010 audit log, blocklist, SAML single sign-on, delegation
@@ -12,7 +13,7 @@ import { user } from "./auth";
  * UPDATE and DELETE, so the actor is a snapshot (id and label, no foreign key) that survives the
  * person's deletion. `impersonator_id` is set when an admin acted while impersonating the actor.
  */
-export const auditEvent = pgTable(
+export const auditEvent = tenantTable(
   "audit_event",
   {
     id: text("id").primaryKey(),
@@ -48,7 +49,7 @@ export type AuditEventRow = typeof auditEvent.$inferSelect;
 export const blocklistKind = pgEnum("blocklist_kind", ["email", "domain"]);
 
 /** An email address or a domain that may not book anyone on this server, stored lower case. */
-export const blocklistEntry = pgTable(
+export const blocklistEntry = tenantTable(
   "blocklist_entry",
   {
     id: text("id").primaryKey(),
@@ -68,7 +69,7 @@ export type BlocklistEntryRow = typeof blocklistEntry.$inferSelect;
  * `@better-auth/sso` providers (SAML 2.0 and OIDC by email domain). Property names follow the
  * plugin's fields; the configs are the plugin's JSON strings.
  */
-export const ssoProvider = pgTable(
+export const ssoProvider = tenantTable(
   "sso_provider",
   {
     id: text("id").primaryKey(),
@@ -77,7 +78,11 @@ export const ssoProvider = pgTable(
     samlConfig: text("saml_config"),
     userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
     providerId: text("provider_id").notNull().unique(),
-    organizationId: text("organization_id"),
+    /**
+     * The plugin's own `organizationId` (its organization plugin, not used here), mapped in
+     * lib/auth/auth.ts so `organization_id` is the tenant column like everywhere else.
+     */
+    ssoOrganizationId: text("sso_organization_id"),
     /** Email domain(s) this provider signs in, comma-separated as the plugin stores them. */
     domain: text("domain").notNull(),
     /** Meetpad: shown on the sign-in page. */
@@ -95,7 +100,7 @@ export const delegationProvider = pgEnum("delegation_provider", ["google", "micr
  * without each person connecting. `encrypted_payload` holds the key (AES-256-GCM, row id as
  * associated data, like `credential`).
  */
-export const delegationCredential = pgTable(
+export const delegationCredential = tenantTable(
   "delegation_credential",
   {
     id: text("id").primaryKey(),

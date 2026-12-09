@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, pgEnum, pgTable, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { check, index, integer, pgEnum, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { booking } from "./scheduling";
+import { tenantTable } from "./organization";
 
 /** Payments (PAY-001…005, ADR-0016). One payment provider account per instance. */
 
@@ -14,7 +15,7 @@ export const paymentProvider = pgEnum("payment_provider", ["stripe"]);
  */
 export const paymentStatus = pgEnum("payment_status", ["pending", "paid", "partially_refunded", "refunded", "expired", "failed"]);
 
-export const payment = pgTable(
+export const payment = tenantTable(
   "payment",
   {
     id: text("id").primaryKey(),
@@ -86,7 +87,7 @@ export const payment = pgTable(
  * The provider account an administrator connected in Administration (ADM-011). The secrets are
  * sealed with the instance's encryption key; environment variables take precedence over this row.
  */
-export const paymentSettings = pgTable(
+export const paymentSettings = tenantTable(
   "payment_settings",
   {
     id: smallint("id").primaryKey().default(1),

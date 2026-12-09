@@ -22,6 +22,7 @@ describe("me and meetings OpenAPI fragments", () => {
       endAt: new Date("2026-10-01T10:30:00Z"),
       cancelledAt: null,
       createdAt: new Date("2026-10-01T09:00:00Z"),
+      organizationId: "default",
     };
     expect(meetingResponse.parse(serializeMeeting(row))).toMatchObject({ id: "room1", title: "Standup" });
   });
