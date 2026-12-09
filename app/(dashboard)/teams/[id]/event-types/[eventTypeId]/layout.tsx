@@ -44,6 +44,7 @@ export default async function TeamEventTypeEditorLayout({ params, children }: La
       action={saveTeamEventTypeAction.bind(null, id, eventTypeId)}
       config={{
         team: true,
+        managed,
         isNew: false,
         profileUrl: editor.profileUrl,
         hostName: team.name,

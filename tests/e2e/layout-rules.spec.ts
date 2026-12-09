@@ -359,14 +359,14 @@ async function checkFocus(page: Page, route: AppRoute) {
   await input.blur();
 }
 
-/** A sheet's footer: Cancel (back to the page under it) beside its action, the same height. */
+/** A sheet's footer: its way back to the page under it (Cancel, or Close on a sheet that edits nothing) beside its action, the same height. */
 async function checkSheet(page: Page, route: AppRoute) {
   const foot = page.locator("[data-shell=sheet-foot]").locator("visible=true");
   if ((await foot.count()) === 0 || (await foot.locator("[data-sheet-action]").count()) === 0) return;
-  await check(foot.locator("[data-sheet-cancel]"), `${route.name}: the sheet has Cancel`).toHaveCount(1);
+  await check(foot.locator("[data-sheet-cancel]"), `${route.name}: the sheet has Cancel or Close`).toHaveCount(1);
   const cancel = await foot.locator("[data-sheet-cancel]").first().boundingBox().catch(() => null);
   const action = await foot.locator("[data-sheet-action]").first().boundingBox().catch(() => null);
-  if (cancel && action) check(Math.abs(cancel.height - action.height), `${route.name}: the sheet's Cancel is the height of its action`).toBeLessThanOrEqual(NEAR);
+  if (cancel && action) check(Math.abs(cancel.height - action.height), `${route.name}: the sheet's Cancel or Close is the height of its action`).toBeLessThanOrEqual(NEAR);
 }
 
 /**

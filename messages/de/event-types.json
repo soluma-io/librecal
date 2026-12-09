@@ -129,7 +129,7 @@
     "managedSectionFields": "Diese Einstellungen folgen dem Team: {fields}. Änderungen daran werden hier ignoriert.",
     "managedOwn": "Die Einstellungen in diesem Abschnitt gehören Ihnen.",
     "hidden": "Verborgen",
-    "newIntro": "Gib ihr einen Namen und eine Dauer. Die übrigen Einstellungen öffnen sich nach dem Speichern."
+    "newIntro": "Geben Sie ihr einen Namen und eine Dauer. Die übrigen Einstellungen öffnen sich nach dem Speichern."
   },
   "basics": {
     "title": "Titel",
@@ -365,7 +365,7 @@
     "recurring": "Buchende können eine Serie derselben Zeit buchen.",
     "limits": "Die freie Zeit rund um eine Buchung, wie kurzfristig und wie weit im Voraus gebucht werden kann und wie oft.",
     "reschedule": "Ob Buchende eine Buchung selbst ändern können und bis wann.",
-    "privacy": "Wer buchen darf, was Buchende über dich erfahren und ob du jede Buchung zuerst bestätigst.",
+    "privacy": "Wer buchen darf, was Buchende über Sie erfahren und ob Sie jede Buchung zuerst bestätigen.",
     "apps": "Die Konten, die Buchungen dieser Terminart für Kalender und Videotermine nutzen.",
     "workflows": "E-Mails und Erinnerungen zu den Buchungen dieser Terminart.",
     "webhooks": "Adressen, die über Buchungen dieser Terminart sofort informiert werden."
@@ -414,7 +414,7 @@
       "confirmation": "Bestätigungsseite"
     },
     "timesFromSave": "Zeiten vom letzten Speichern",
-    "noPage": "Die Buchungsseite erscheint, sobald du einen Benutzernamen hast (Einstellungen > Profil).",
+    "noPage": "Die Buchungsseite erscheint, sobald Sie einen Benutzernamen haben (Einstellungen > Profil).",
     "noPageManaged": "Eine verwaltete Terminart hat keine eigene Buchungsseite: Jede Kopie eines zugewiesenen Mitglieds hat eine.",
     "linkOnly": "Nur mit einem Einmal-Link buchbar, daher zeigt die öffentliche Seite keine Zeiten.",
     "sampleName": "Alex Beispiel",
@@ -459,10 +459,10 @@
     "domainsBlock": "Alle außer diesen E-Mail-Domains",
     "domainsList": "Domains",
     "domainsHint": "Eine pro Zeile, z. B. example.com.",
-    "organizer": "Deine Angaben",
+    "organizer": "Ihre Angaben",
     "hideOrganizerEmail": "Meine E-Mail-Adresse vor Buchenden verbergen",
     "hideOrganizerEmailHint": "Bestätigungs-E-Mails und Kalendereinladungen zeigen sie nicht.",
-    "linkOnlyHint": "Lege die Links unten an. Jeder Link bucht einmal.",
+    "linkOnlyHint": "Legen Sie die Links unten an. Jeder Link bucht einmal.",
     "bookerEmail": "E-Mail der Buchenden",
     "verifyEmail": "E-Mail-Adresse mit einem Code bestätigen",
     "verifyEmailHint": "Buchende geben einen Code ein, der an ihre Adresse geschickt wird, bevor die Buchung entsteht.",
@@ -481,7 +481,8 @@
     "weekStartHost": "Wie in den Einstellungen der gastgebenden Person"
   },
   "availability": {
-    "team": "Die Zeiten kommen aus dem eigenen Zeitplan jedes Gastgebers. Wähle die Gastgeber unter <link>Gastgeber</link>.",
+    "team": "Die Zeiten kommen aus dem eigenen Zeitplan jedes Gastgebers. Wählen Sie die Gastgeber unter <link>Gastgeber</link>.",
+    "managed": "Die Zeiten kommen aus dem eigenen Zeitplan jedes zugewiesenen Mitglieds. Wählen Sie die Mitglieder unter <link>Zuweisung</link>.",
     "brokenTitle": "Ein Kalender muss neu verbunden werden",
     "brokenBody": "Konflikte können nicht geprüft werden in: {accounts}.",
     "reconnect": "Neu verbinden",

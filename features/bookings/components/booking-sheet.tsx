@@ -24,7 +24,7 @@ export type SheetAdminView = { hosts: { id: string; name: string }[] };
 
 /**
  * One booking beside the list (`/bookings?booking=<uid>`): its details in the body, and in the
- * footer the one action that fits (Accept a request, or Join the call) with a ⋮ for the rest.
+ * footer Close, the one action that fits (Accept a request, or Join the call) and a ⋮ for the rest.
  * `team`: the booking as seen in a team's view of every host, by `viewerId`; only what the server
  * allows that viewer is offered. `admin`: an administrator's look at someone else's booking, with
  * none of the hosts' actions (they may still mark its payment checked).
@@ -100,7 +100,9 @@ export function BookingSheet({
       title={b.title}
       closeHref={closeHref}
       defaultOpen={defaultOpen}
-      footer={action || menu ? { action, menu } : undefined}
+      // A booking sheet edits nothing: its way back is Close, so it can't be read as cancelling the booking (that is
+      // the ⋮'s Cancel booking, with its dialog).
+      footer={action || menu ? { action, menu, dismiss: "close" } : undefined}
     >
       {sent && (
         <Alert variant="success" className="mb-4">

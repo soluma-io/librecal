@@ -34,13 +34,17 @@ export function SheetClose({ closeHref }: { closeHref: string }) {
 
 /**
  * The sheet footer's Cancel: an outline button the height of its action, back to the page under the sheet
- * (where the head's close leads), like the save footer's Cancel.
+ * (where the head's close leads), like the save footer's Cancel. A sheet that edits nothing (a booking, the
+ * embed code) says Close instead: there is nothing to cancel, and on a booking "Cancel" reads as cancelling it.
  */
-export function SheetCancel({ closeHref }: { closeHref: string }) {
+export function SheetCancel({ closeHref, label = "cancel" }: { closeHref: string; label?: SheetDismiss }) {
   const t = useTranslations("common");
   return (
     <Button asChild variant="outline" size="primary" className="max-medium:h-12 max-medium:flex-1 max-medium:text-[15px]" data-sheet-cancel>
-      <Link href={closeHref} scroll={false}>{t("cancel")}</Link>
+      <Link href={closeHref} scroll={false}>{t(label)}</Link>
     </Button>
   );
 }
+
+/** What the sheet footer's way back says: Cancel on a form (it drops the changes), Close on a sheet that edits nothing. */
+export type SheetDismiss = "cancel" | "close";
