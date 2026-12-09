@@ -7,7 +7,7 @@ import { Pool } from "pg";
 import { createDatabase, type Database, ownerDatabaseUrl } from "@/db/client";
 import { runMigrations } from "@/db/migrate";
 import { organization, organizationDomain, user } from "@/db/schema";
-import { DEFAULT_ORGANIZATION_ID } from "@/db/schema/organization";
+import { DEFAULT_ORGANIZATION_ID, ORGANIZATION_ID_PATTERN } from "@/db/schema/organization";
 import { createTenantDatabase, runAsTenant } from "@/db/tenant";
 import { resetTwoFactorByEmail } from "@/features/account/server/two-factor";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
@@ -132,7 +132,7 @@ const COMMANDS: Record<string, { help: string; run: () => Promise<void> }> = {
         const [id, ...words] = positional();
         const name = words.join(" ").trim();
         if (!id || !name) throw new Error("Usage: cli create-organization <id> <name>");
-        if (!/^[a-z0-9][a-z0-9-]{1,62}$/.test(id)) throw new Error("The id is 2 to 63 lower-case letters, digits and dashes.");
+        if (!ORGANIZATION_ID_PATTERN.test(id)) throw new Error("The id is 2 to 63 lower-case letters, digits and dashes.");
         await db.insert(organization).values({ id, slug: id, name });
         process.stdout.write(`Organization ${id} created. Give it a host with add-domain.\n`);
       }),

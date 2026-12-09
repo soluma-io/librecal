@@ -27,8 +27,10 @@ import { isMultiTenant, ORGANIZATION_HEADER } from "@/lib/tenant/mode";
 /**
  * Server-wide endpoints that answer on any host and belong to no organization: the platform's
  * probes and metrics, and inbound SMS (a STOP covers the server's sender number, `sms_opt_out`).
+ * The Stripe webhook per organization answers on any host too: its path names the organization,
+ * and the handler runs as that one (the old path without it is `default`'s and keeps its host).
  */
-const SERVER_WIDE_PATHS = /^\/api\/(health(\/|$)|metrics$|sms\/inbound\/)/;
+const SERVER_WIDE_PATHS = /^\/api\/(health(\/|$)|metrics$|sms\/inbound\/|payments\/stripe\/webhook\/[^/]+$)/;
 
 /** The organization for this request, null for an unknown host, "" when none applies. */
 async function organizationFor(request: NextRequest): Promise<string | null> {

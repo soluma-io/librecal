@@ -79,6 +79,9 @@ export const organizationDomain = pgTable(
 /** The one organization of a server that has not been split; the migration creates it. */
 export const DEFAULT_ORGANIZATION_ID = "default";
 
+/** An organization's id (`cli create-organization`): 2 to 63 lower-case letters, digits and dashes. */
+export const ORGANIZATION_ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,62}$/;
+
 /**
  * Default for `organization_id`: the current organization, or `default` when none is set. A
  * single-organization server, which connects as the owner, so writes every row to `default`. For a
