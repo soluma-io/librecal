@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type MouseEvent, useRef } from "react";
 import { InvalidMark } from "@/components/section-layout";
+import { SCROLL_MORE_ROW_CLASS, ScrollMore, useScrollEdges } from "@/components/shell/scroll-more";
 import { splitTabs, useCurrentTabInView, useTabFit } from "@/components/shell/use-tab-fit";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
@@ -41,6 +42,7 @@ export function ConfigTabs<T extends string>({ label, tabs, current }: { label: 
     key: tabs.map((t) => `${t.label}\u0000${t.invalid ? 1 : 0}`).join("\u0001"),
   });
   useCurrentTabInView(rowRef, current);
+  const more = useScrollEdges(rowRef);
 
   if (tabs.length < 2) return null;
 
@@ -74,8 +76,9 @@ export function ConfigTabs<T extends string>({ label, tabs, current }: { label: 
     <div
       ref={rowRef}
       data-shell="view-row"
-      className="sticky top-[calc(var(--shell-bar)+1px)] z-10 flex h-[var(--shell-row)] shrink-0 overflow-x-auto border-b border-border bg-background px-2"
+      className={`sticky top-[calc(var(--shell-bar)+1px)] z-10 flex h-[var(--shell-row)] shrink-0 overflow-x-auto border-b border-border bg-background px-2 [scrollbar-width:none] ${SCROLL_MORE_ROW_CLASS}`}
     >
+      {more.start && <ScrollMore edge="start" scroller={rowRef} />}
       <nav aria-label={label} className="flex h-full items-stretch gap-1">
         {shown.map((t) => tab(t))}
         {folded.length > 0 && (
@@ -97,6 +100,7 @@ export function ConfigTabs<T extends string>({ label, tabs, current }: { label: 
           </DropdownMenu>
         )}
       </nav>
+      {more.end && <ScrollMore edge="end" scroller={rowRef} />}
       {/* Every tab at its own width, out of sight, for the fold above. */}
       <div ref={measureRef} aria-hidden className="pointer-events-none invisible absolute top-0 left-0 flex h-0 w-0 overflow-hidden">
         {tabs.map((t) => tab(t, { tabIndex: -1, "aria-current": undefined }))}

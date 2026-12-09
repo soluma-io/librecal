@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { TopBarMenu } from "@/components/overflow-menu";
 import { ShellSheet } from "@/components/shell/shell-sheet";
+import { ScrollRow } from "@/components/shell/scroll-more";
 import { SheetAction } from "@/components/shell/sheet-shortcut";
 import { ViewTabs } from "@/components/shell/view-row";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -104,12 +105,12 @@ export function EmbedSheetView({
     >
       <div className="flex flex-col gap-4">
         <p className="text-xs text-muted-foreground">{target.label}</p>
-        <div className="-mx-4 flex h-[var(--shell-row)] shrink-0 items-center overflow-x-auto border-y border-border bg-background px-4">
+        <ScrollRow className="-mx-4 flex h-[var(--shell-row)] shrink-0 items-center border-y border-border bg-background px-4">
           <ViewTabs
             label={t("sheet.embedType")}
             tabs={tabs.map((id) => ({ label: t(`tabs.${id}`), href: hrefFor(id), current: id === tab }))}
           />
-        </div>
+        </ScrollRow>
         {tab === "email" ? (
           <EmailEmbedPanel target={target} appUrl={appUrl} />
         ) : (

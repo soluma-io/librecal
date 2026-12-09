@@ -3,6 +3,7 @@
 import { RotateCcw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
+import { FIELD_LABEL_CLASS } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { FieldDescription, FieldError } from "@/components/ui/field";
@@ -34,7 +35,7 @@ export function ConfigField({ name, label, hint, error, children }: {
 }) {
   return (
     <div data-invalid={error ? true : undefined} className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={name} className="text-xs text-muted-foreground">{label}</label>
+      <label htmlFor={name} className={FIELD_LABEL_CLASS}>{label}</label>
       {children}
       {hint && !error && <FieldDescription id={`${name}-hint`} className="text-xs">{hint}</FieldDescription>}
       {error && <FieldError id={`${name}-error`} className="text-xs">{error}</FieldError>}

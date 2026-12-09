@@ -88,7 +88,28 @@ async function quietPerson(name: string, local: string, tag: string, image: stri
   return userId;
 }
 
+/** The world's people by the local part of their address, and its teams by slug: a later run may have added "-<tag>". */
+const WORLD_PEOPLE = ["dana", "luis", "ana", "sam", "ines", "tom"];
+const WORLD_TEAMS = ["customer-success", "sales"];
+const tagged = (names: readonly string[], suffix = "") => `^(${names.join("|")})(-[0-9a-z]+)?${suffix}$`;
+
+/**
+ * Takes away a world an earlier run left on this database, so a run leaves one world, not a second beside the first
+ * (the contact sheets showed two "Helpdesk sync" and two of each person). Its people take their event types, bookings,
+ * schedules, forms and webhooks with them; payments outlive a booking and apps outlive their maker, so those go first.
+ * Nobody else's rows match: other specs sign people up as <prefix>-<time>-<random>@example.com.
+ */
+async function removeEarlierWorld() {
+  const people = (await sql<{ id: string }>(`SELECT id FROM "user" WHERE email ~ $1`, [tagged(WORLD_PEOPLE, "@example\\.com")])).map((r) => r.id);
+  await sql(`DELETE FROM team WHERE slug ~ $1`, [tagged(WORLD_TEAMS)]);
+  if (people.length === 0) return;
+  await sql(`DELETE FROM payment WHERE booking_id IN (SELECT id FROM booking WHERE organizer_id = ANY($1))`, [people]);
+  await sql(`DELETE FROM app WHERE created_by = ANY($1)`, [people]);
+  await sql(`DELETE FROM "user" WHERE id = ANY($1)`, [people]);
+}
+
 export async function seed(browser: Browser): Promise<World> {
+  await removeEarlierWorld();
   const tag = Date.now().toString(36);
   const admin = await person(browser, "Dana Ortiz", "dana", "admin", tag);
   const manager = await person(browser, "Luis Vega", "luis", "user", tag);

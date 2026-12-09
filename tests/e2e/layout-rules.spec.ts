@@ -16,7 +16,9 @@ import { closeWorldPool, seed, TZ, type World } from "./world";
  *    and the ⋮ last;
  *  - content: no blank table cell (the empty mark), hints that fit their fields, code that stays
  *    whole, pictures that load, counts that say what they count, add buttons on their heading's
- *    line, one focus ring on a field, Cancel in a sheet's footer.
+ *    line, one focus ring on a field, Cancel in a sheet's footer, one look for a field's label, addresses and
+ *    usernames never broken inside;
+ *  - on a phone: a row of tabs that scrolls shows that it hides more, a top bar switch shows its name.
  * Each width is one test that walks every page with soft checks, so one run names every page that
  * breaks a rule, not just the first.
  */
@@ -404,6 +406,97 @@ async function checkEditorColumn(page: Page, route: AppRoute) {
   if (top !== null) check(top, `${route.name}: the section's heading sits where every section's does`).toBe(EDITOR_HEADING_TOP);
 }
 
+/**
+ * A row of tabs that scrolls sideways (a phone) shows that it hides more: each edge that hides tabs carries the sign of
+ * more (a fade under a chevron), never a label cut off at the edge with nothing to say there is more.
+ */
+async function checkTabRows(page: Page, route: AppRoute) {
+  const unmarked = await page.locator("[data-shell=view-row], [data-scroll-row]").evaluateAll((rows) =>
+    rows.flatMap((row) =>
+      [row, ...row.querySelectorAll<HTMLElement>("*")]
+        .filter((el) => {
+          const x = getComputedStyle(el).overflowX;
+          return (x === "auto" || x === "scroll") && (el as HTMLElement).offsetParent !== null && el.scrollWidth > el.clientWidth + 1;
+        })
+        .flatMap((el) => {
+          const hidden = { start: el.scrollLeft > 1, end: el.scrollWidth - el.clientWidth - el.scrollLeft > 1 };
+          const label = el.querySelector("nav")?.getAttribute("aria-label") ?? el.getAttribute("data-shell") ?? "row";
+          return (["start", "end"] as const)
+            .filter((edge) => hidden[edge] && !el.querySelector(`:scope > [data-scroll-more=${edge}]`))
+            .map((edge) => `${label}: ${edge}`);
+        }),
+    ),
+  );
+  check(unmarked, `${route.name}: a tab row that hides tabs shows it at that edge`).toEqual([]);
+}
+
+/**
+ * An address or a username (an email, a /path) is one word: it wraps whole onto its own line, or is cut with "…" and
+ * its full text in a title, never broken inside, letters on two lines.
+ */
+async function checkIdentifiers(page: Page, route: AppRoute) {
+  const broken = await page.locator("[data-shell=main]").evaluate((main) => {
+    const out: string[] = [];
+    const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (!parent || parent.offsetParent === null || parent.closest("code, pre, textarea, input, [contenteditable]")) continue;
+      for (const m of (node.textContent ?? "").matchAll(/[^\s@]+@[^\s@]+\.[a-z]{2,}|(?<![\w.:/])\/[a-z0-9][\w.-]*(?:\/[\w.-]+)*/gi)) {
+        const range = document.createRange();
+        range.setStart(node, m.index);
+        range.setEnd(node, m.index + m[0].length);
+        const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+        if (lines.size > 1) out.push(m[0]);
+      }
+    }
+    return out;
+  });
+  check(broken, `${route.name}: no address or username breaks inside`).toEqual([]);
+}
+
+/**
+ * One label look for a field (text, number, textarea, select, date) on every signed-in page: the settings form's small
+ * grey label (ui-shell.md §7), never a bold dark one. The event type editor's row titles (`data-row-label`: the
+ * setting's name on its own row, beside its control) are headings of a kind, not field labels.
+ */
+const FIELD_CONTROL =
+  "input:not([type=checkbox]):not([type=radio]):not([type=hidden]), textarea, [data-slot=select-trigger], [data-slot=combobox-trigger], [data-slot=date-picker-trigger]";
+async function checkLabels(page: Page, route: AppRoute) {
+  const result = await page.locator("[data-shell=content]").first().evaluate((content, controls) => {
+    const look = (el: Element) => {
+      const cs = getComputedStyle(el);
+      return `${cs.fontSize} ${cs.fontWeight} ${cs.color}`;
+    };
+    const probe = document.createElement("label");
+    probe.className = "text-xs text-muted-foreground";
+    content.append(probe);
+    const expected = look(probe);
+    probe.remove();
+    const odd = [...content.querySelectorAll("label[for]")]
+      .filter((l) => (l as HTMLElement).offsetParent !== null && !l.hasAttribute("data-row-label"))
+      .filter((l) => document.getElementById(l.getAttribute("for") ?? "")?.matches(controls))
+      .filter((l) => look(l) !== expected)
+      .map((l) => `${(l.textContent ?? "").trim().slice(0, 30)} (${look(l)})`);
+    return { expected, odd };
+  }, FIELD_CONTROL);
+  check(result.odd, `${route.name}: field labels look like every form's (${result.expected})`).toEqual([]);
+}
+
+/** A switch in the top bar (an event type's Hidden) shows its name beside it at every width, not only to a screen reader. */
+async function checkBarSwitches(page: Page, route: AppRoute) {
+  const unnamed = await page.locator("[data-shell=top-bar] [role=switch]").evaluateAll((switches) =>
+    switches
+      .filter((s) => (s as HTMLElement).offsetParent !== null)
+      .filter((s) => {
+        const label = s.id ? document.querySelector(`label[for="${s.id}"]`) : s.closest("label");
+        const r = label?.getBoundingClientRect();
+        return !r || r.width <= 2 || r.height <= 2;
+      })
+      .map((s) => s.getAttribute("aria-label") ?? s.id),
+  );
+  check(unnamed, `${route.name}: a switch in the top bar shows its name`).toEqual([]);
+}
+
 /** The nav column a page shows: the app's, or the one that takes its place. */
 const navOf = (route: AppRoute) => (route.kind === "editor" ? "editor" : route.path(world).startsWith("/settings") ? "settings" : "app");
 
@@ -424,6 +517,8 @@ test("every page keeps the shell's rules at 1440", async ({ browser }) => {
         await checkContent(page, route);
         await checkSheet(page, route);
         await checkFocus(page, route);
+        await checkIdentifiers(page, route);
+        await checkLabels(page, route);
         if (route.kind === "editor") await checkEditorColumn(page, route);
       } catch (error) {
         // A page that cannot be measured at all is a failure of its own; the walk goes on.
@@ -449,6 +544,10 @@ test("every page keeps the shell's rules at 390", async ({ browser }) => {
         await checkFields(page, route);
         await checkContent(page, route);
         await checkPhone(page, route);
+        await checkTabRows(page, route);
+        await checkIdentifiers(page, route);
+        await checkLabels(page, route);
+        await checkBarSwitches(page, route);
         await page.getByRole("button", { name: "Open menu" }).click();
         await expect(page.getByRole("dialog")).toBeVisible();
         check(await visibleNavs(page), `${route.name}: the drawer holds the one nav`).toEqual([navOf(route)]);

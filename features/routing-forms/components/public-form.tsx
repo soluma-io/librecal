@@ -146,7 +146,7 @@ export function PublicRoutingForm({ formId, name, description, fields, prefill, 
         }
         const text = typeof value === "string" ? value : "";
         return (
-          <FormField key={f.key} label={f.required ? `${f.label} ${t("requiredMark")}` : f.label} htmlFor={id} error={error}>
+          <FormField tone="public" key={f.key} label={f.required ? `${f.label} ${t("requiredMark")}` : f.label} htmlFor={id} error={error}>
             {f.type === "select" ? (
               <Select value={text} required={f.required} onValueChange={(v) => set(f.key, v === NONE ? "" : v)}>
                 <SelectTrigger id={id} className="w-full" aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}>

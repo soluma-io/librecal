@@ -133,7 +133,7 @@ function SamlSignIn({ next, onBack }: { next: string; onBack: () => void }) {
   };
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-3" data-testid="sso-form">
-      <FormField label={t("login.sso.email")} htmlFor="sso-email">
+      <FormField tone="public" label={t("login.sso.email")} htmlFor="sso-email">
         <Input id="sso-email" name="email" type="email" autoComplete="email" required autoFocus aria-describedby="sso-email-hint" />
       </FormField>
       <p id="sso-email-hint" className="-mt-1 text-xs text-muted-foreground">{t("login.sso.hint")}</p>
@@ -234,11 +234,11 @@ export function LoginForm({ providers, sso, saml, emailSignIn = true, next = "/h
         {emailSignIn && (
           <>
             <form onSubmit={onSubmit} className="flex flex-col gap-4">
-              <FormField label={t("fields.email")} htmlFor="email">
+              <FormField tone="public" label={t("fields.email")} htmlFor="email">
                 <Input id="email" name="email" type="email" autoComplete="email" required />
               </FormField>
               {mode === "password" && (
-                <FormField label={t("fields.password")} htmlFor="password">
+                <FormField tone="public" label={t("fields.password")} htmlFor="password">
                   <Input id="password" name="password" type="password" autoComplete="current-password" required />
                 </FormField>
               )}
@@ -299,13 +299,13 @@ export function SignupForm({ providers, sso, emailSignIn = true }: SignInOptions
         <SocialButtons providers={providers} sso={sso} emailSignIn={emailSignIn} />
         {emailSignIn && (
           <form onSubmit={onSubmit} className="flex flex-col gap-4">
-            <FormField label={t("fields.name")} htmlFor="name">
+            <FormField tone="public" label={t("fields.name")} htmlFor="name">
               <Input id="name" name="name" autoComplete="name" required maxLength={100} />
             </FormField>
-            <FormField label={t("fields.email")} htmlFor="email">
+            <FormField tone="public" label={t("fields.email")} htmlFor="email">
               <Input id="email" name="email" type="email" autoComplete="email" required />
             </FormField>
-            <FormField label={t("fields.password")} htmlFor="password" hint={t("fields.passwordHint")}>
+            <FormField tone="public" label={t("fields.password")} htmlFor="password" hint={t("fields.passwordHint")}>
               <Input id="password" name="password" type="password" autoComplete="new-password" minLength={10} required />
             </FormField>
             {status && <StatusAlert status={status} />}
@@ -346,7 +346,7 @@ export function ForgotPasswordForm() {
       <AuthCardHeader title={t("forgot.title")} description={t("forgot.description")} />
       <CardContent className="flex flex-col gap-5">
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          <FormField label={t("fields.email")} htmlFor="email">
+          <FormField tone="public" label={t("fields.email")} htmlFor="email">
             <Input id="email" name="email" type="email" autoComplete="email" required />
           </FormField>
           {status && <StatusAlert status={status} />}
@@ -385,7 +385,7 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
       <AuthCardHeader title={t("reset.title")} />
       <CardContent>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          <FormField label={t("fields.newPassword")} htmlFor="password" hint={t("fields.passwordHint")}>
+          <FormField tone="public" label={t("fields.newPassword")} htmlFor="password" hint={t("fields.passwordHint")}>
             <Input id="password" name="password" type="password" autoComplete="new-password" minLength={10} required />
           </FormField>
           {status && <StatusAlert status={status} />}

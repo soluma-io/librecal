@@ -70,7 +70,7 @@ export function ProfileForm({ profile, image, appUrl, deleteAccount }: {
         <ProfilePicture name={form.values.name || profile.name} image={image} className="size-12 text-base" />
         <div className="flex min-w-0 flex-col">
           <span className="truncate text-[15px] font-semibold">{form.values.name || profile.name}</span>
-          <span className="text-sm break-all text-muted-foreground">{profile.email}</span>
+          <span title={profile.email} className="truncate text-sm text-muted-foreground">{profile.email}</span>
         </div>
       </div>
       <ConfigForm form={form}>

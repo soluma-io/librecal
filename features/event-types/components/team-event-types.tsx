@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil } from "lucide-react";
+import { Copy, ExternalLink, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -49,16 +49,33 @@ function TeamEventTypeSwitch({ item }: { item: MyTeamEventType }) {
   );
 }
 
+export type TeamRowAction = { kind: "copy"; url: string } | { kind: "preview"; href: string } | { kind: "edit"; href: string };
+
+/**
+ * What a team event type's ⋮ offers: everyone who sees the row copies its booking page's link and opens the page (a
+ * managed template has no page of its own: each member's copy has one); those who run the team also edit it.
+ */
+export function teamRowActions(item: MyTeamEventType, origin: string): TeamRowAction[] {
+  const actions: TeamRowAction[] = [];
+  if (item.schedulingType !== "managed") {
+    const path = teamLinkPath(item);
+    actions.push({ kind: "copy", url: `${origin}${path}` }, { kind: "preview", href: path });
+  }
+  if (teamAccess(item) === "manage") actions.push({ kind: "edit", href: `/teams/${item.teamId}/event-types/${item.id}` });
+  return actions;
+}
+
 /**
  * A team's event type as a row of the one table: the owner column names the team and how it schedules.
  * The link, Where and This week read as on the person's own rows. Admins and the team's managers get
- * the switch and ⋮ Edit, and the title opens the team's editor. A team member who only hosts it sees
- * the row read only: plain title, its state as a word, no ⋮.
+ * the switch and Edit in the ⋮, and the title opens the team's editor. A team member who only hosts it sees
+ * the row read only: plain title, its state as a word, and a ⋮ that copies or opens its booking page.
  */
 export function TeamEventTypeRow({
   item,
   status,
   week,
+  origin,
   className,
   cellsClassName,
 }: {
@@ -66,11 +83,14 @@ export function TeamEventTypeRow({
   status: EventTypeStatus;
   /** This week's bookings: all of them for those who run the team, a host's own otherwise. */
   week: number;
+  /** The app's address, for the link the ⋮ copies. */
+  origin: string;
   className: string;
   /** The list's class for the cells after the title. */
   cellsClassName: string;
 }) {
   const t = useTranslations("eventTypes.list");
+  const ta = useTranslations("eventTypes.rowActions");
   const locale = useLocale();
   const say = (text: ListText) => ("text" in text ? text.text : t(text.key, text.values));
   const manage = teamAccess(item) === "manage";
@@ -111,16 +131,39 @@ export function TeamEventTypeRow({
         )}
       </div>
       <div className="@max-[60rem]:col-start-3 @max-[60rem]:row-start-1 @max-[60rem]:self-start">
-        {manage && (
-          <RowMenu label={item.title}>
-            <DropdownMenuItem asChild>
-              <Link href={href}>
-                <Pencil aria-hidden />
-                {t("teamEdit")}
-              </Link>
-            </DropdownMenuItem>
-          </RowMenu>
-        )}
+        <RowMenu label={item.title}>
+          {teamRowActions(item, origin).map((action) =>
+            action.kind === "copy" ? (
+              <DropdownMenuItem
+                key="copy"
+                onSelect={async () => {
+                  try {
+                    await navigator.clipboard.writeText(action.url);
+                  } catch {
+                    // Clipboard access denied (insecure context or permissions): nothing to confirm.
+                  }
+                }}
+              >
+                <Copy aria-hidden />
+                {ta("copyLink")}
+              </DropdownMenuItem>
+            ) : action.kind === "preview" ? (
+              <DropdownMenuItem key="preview" asChild>
+                <a href={action.href} target="_blank" rel="noopener">
+                  <ExternalLink aria-hidden />
+                  {t("previewPage")}
+                </a>
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem key="edit" asChild>
+                <Link href={action.href}>
+                  <Pencil aria-hidden />
+                  {t("teamEdit")}
+                </Link>
+              </DropdownMenuItem>
+            ),
+          )}
+        </RowMenu>
       </div>
     </li>
   );
