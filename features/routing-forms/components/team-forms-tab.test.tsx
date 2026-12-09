@@ -96,7 +96,7 @@ describe("the team page's Routing forms tab", () => {
     const html = renderToStaticMarkup(panel.actions!["new-form"] as ReactElement);
     expect(html).toContain('href="/teams/t1/routing-forms/new"');
     expect(html).toContain("data-primary-action");
-    expect(html).toContain(`${enForms.team.new}</a>`);
+    expect(html).toContain(`${enForms.team.new}</span></a>`);
     expect(Object.keys(panel.actions!)).toEqual(["new-form"]);
   });
 

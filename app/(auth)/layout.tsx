@@ -34,7 +34,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
         )}
         <div
           data-public-card
-          className="w-full max-w-[400px] max-medium:flex max-medium:max-w-none max-medium:flex-1 max-medium:flex-col [&_[data-slot=card]]:rounded-xl max-medium:[&>[data-slot=card]]:flex-1 max-medium:[&_[data-slot=card]]:rounded-none max-medium:[&_[data-slot=card]]:border-x-0 max-medium:[&_[data-slot=card]]:border-b-0"
+          className="w-full max-w-[400px] max-medium:flex max-medium:max-w-none max-medium:flex-1 max-medium:flex-col [&_[data-slot=card]]:rounded-xl max-medium:[&>*]:flex-1 max-medium:[&_[data-slot=card]]:flex-1 max-medium:[&_[data-slot=card]]:rounded-none max-medium:[&_[data-slot=card]]:border-x-0 max-medium:[&_[data-slot=card]]:border-b-0"
         >
           <I18nProvider namespaces={AUTH_NAMESPACES}>{children}</I18nProvider>
         </div>

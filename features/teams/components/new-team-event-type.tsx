@@ -3,6 +3,7 @@
 import { ChevronDown, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { PHONE_ICON_ONLY, PhoneLabel } from "@/components/shell/primary-action";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
@@ -16,10 +17,10 @@ export function NewTeamEventTypeAction({ label, kinds }: { label: string; kinds:
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button size="primary" data-primary-action="" aria-keyshortcuts="N" onClick={() => setOpen(true)}>
+        <Button size="primary" data-primary-action="" aria-keyshortcuts="N" onClick={() => setOpen(true)} className={PHONE_ICON_ONLY}>
           <Plus aria-hidden strokeWidth={2.25} />
-          {label}
-          <ChevronDown aria-hidden className="-mr-0.5" />
+          <PhoneLabel>{label}</PhoneLabel>
+          <ChevronDown aria-hidden className="-mr-0.5 max-medium:hidden" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48">

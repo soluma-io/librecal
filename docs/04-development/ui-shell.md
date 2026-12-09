@@ -77,7 +77,9 @@ containing block of the shell's fixed sheets.
 
 Tab rows (`ViewRow`, `ConfigTabs`, `SectionNav`) are full-width 40 px rows under the top bar with
 8 px padding; the first tab's word lines up with the content's edge at 16 px. A form's save footer
-(`SaveFooter`) is pinned to the bottom of the main view, full width.
+(`SaveFooter`) is pinned to the bottom of the main view, full width, on a solid ground (nothing shows
+through it). On a phone a tab row that does not fit scrolls sideways, and its last 24 px fade out, so a
+tab running past the edge reads as more to scroll rather than as cut.
 
 **The bars reach as far as the content.** A tab row's border and the save footer's border span the
 main view, but what they hold ends on the content's right edge: the 16 px gutter on a list page, the
@@ -86,7 +88,8 @@ footer's Save sit right above or below the column they belong to, never across t
 `PageFrame` sets `--content-max` and `--row-max` per kind; `SaveFooter` and `ViewRow` read them.
 
 **The save footer is the same on every editor:** a note on the left (unsaved changes, an error),
-then **Cancel** and **Save**, both buttons of the same size (Cancel outline, Save primary), then the
+then **Cancel** and **Save**, both buttons of the same height (Cancel outline, Save primary with its
+⌘↵ / Ctrl↵ hint), then the
 page's ⋮ when it has one. Cancel is always there and goes where the top bar's back arrow goes: the
 list the item belongs to. An editor saves only from its footer: a part of it with its own form
 (a team event type's hosts) is saved by the footer's Save, never by a second button of its own.
@@ -167,8 +170,9 @@ to `form`).
   beside it or behind its tab), a 48 px top bar flush with the main view, the icon and
   title of the lit sidebar row, and the actions at the right end with the primary action first.
   It also asserts that nothing runs past the content's right edge, that a tab row's end slot and the
-  save footer's buttons end on it, that every save footer has Cancel the size of Save and is the
-  page's only Save, and that no number or time in a table is cut; on a phone, that a nested page names itself in the top bar, that
+  save footer's buttons end on it, that every save footer has Cancel the height of Save and is the
+  page's only Save, and that no number or time in a table is cut; on a phone, that a nested page names itself in the top bar, that the bar's
+  primary action is its icon alone, that
   row actions sit under their text, that meta lines are one line, that a row's ⋮ stays on its first line and that filters are full or half
   width. Every signed-out page is checked for its one card (centred and rounded from 600 px, the
   whole width and square on a phone) and booking pages for the way back to the host.

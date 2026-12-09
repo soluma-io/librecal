@@ -21,7 +21,11 @@ export function ViewRow({ children, end }: { children?: ReactNode; end?: ReactNo
     // The row spans the main view; its contents reach the content's right edge (PageFrame's --row-max).
     <div data-shell="view-row" className={`sticky top-[calc(var(--shell-bar)+1px)] z-10 pr-4 pl-2 ${LINE_CLASS}`}>
       <div className="flex h-full w-full max-w-(--row-max) min-w-0 items-center gap-2">
-        <div data-shell="view-row-start" className="flex h-full min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none]">
+        {/* On a phone the start scrolls; its last 24 px fade, so a tab running past the edge reads as "more", not as cut. */}
+        <div
+          data-shell="view-row-start"
+          className="flex h-full min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none] max-medium:[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]"
+        >
           {children}
         </div>
         {end && (

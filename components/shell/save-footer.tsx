@@ -28,7 +28,7 @@ export function SaveFooter({ form, label, disabled, saving, cancel, menu, note }
   return (
     <div
       data-shell="save-footer"
-      className="sticky bottom-0 z-10 -mx-4 mt-auto flex min-h-12 items-center border-t border-border bg-background/95 px-4 py-2 backdrop-blur"
+      className="sticky bottom-0 z-10 -mx-4 mt-auto flex min-h-12 items-center border-t border-border bg-background px-4 py-2"
     >
       <div className="flex w-full max-w-(--content-max) min-w-0 items-center gap-2">
         <div className="min-w-0 flex-1 truncate text-xs text-muted-foreground" aria-live="polite">{note}</div>

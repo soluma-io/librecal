@@ -179,7 +179,7 @@ async function checkBarsReach(page: Page, route: AppRoute) {
   if (last) check(Math.abs(last.x + last.width - right), `${route.name}: the save footer's buttons end on the content's edge (${Math.round(right)}, got ${Math.round(last.x + last.width)})`).toBeLessThanOrEqual(NEAR);
   const cancel = await footer.locator("[data-save-cancel]").boundingBox();
   const save = await footer.locator("[data-sheet-action]").boundingBox();
-  if (cancel && save) check(Math.abs(cancel.height - save.height), `${route.name}: Cancel is a button the size of Save`).toBeLessThanOrEqual(NEAR);
+  if (cancel && save) check(Math.abs(cancel.height - save.height), `${route.name}: Cancel is a button the height of Save`).toBeLessThanOrEqual(NEAR);
 }
 
 /** A number or a time in a table is never cut. */
@@ -202,6 +202,8 @@ async function checkPhone(page: Page, route: AppRoute) {
     await check(title, `${route.name}: the top bar names the page itself on a phone`).toBeVisible();
     check(((await title.textContent().catch(() => "")) ?? "").trim(), `${route.name}: the phone title has the page's name`).not.toBe("");
   }
+  const primary = await page.locator("[data-shell=top-bar] [data-primary-action]").boundingBox();
+  if (primary) check(primary.width, `${route.name}: the bar's primary action is its icon alone on a phone`).toBeLessThanOrEqual(40);
   const rows = await page.locator("[data-row-action]").evaluateAll((actions) =>
     actions.map((a) => {
       const text = a.parentElement?.querySelector("[data-row-text]")?.getBoundingClientRect();
