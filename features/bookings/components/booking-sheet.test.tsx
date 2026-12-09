@@ -46,7 +46,11 @@ const render = (locale: "en" | "de" = "en") =>
       <BookingSheet b={b} tab="upcoming" prefs={{ locale, timeZone: "UTC", hour12: false }} now={START - 60_000} closeHref="/bookings?booking=none" defaultOpen={false} viewerId="h1" />
     </NextIntlClientProvider>,
   );
-const footer = (html: string) => html.slice(html.indexOf('data-shell="sheet-foot"'));
+const footer = (html: string) => {
+  const at = html.indexOf('data-shell="sheet-foot"');
+  expect(at, "the sheet has a footer").toBeGreaterThanOrEqual(0);
+  return html.slice(at);
+};
 const dismiss = (html: string) => footer(html).match(/<a[^>]*data-sheet-cancel[^>]*>([^<]*)<\/a>/);
 
 describe("BookingSheet footer", () => {
