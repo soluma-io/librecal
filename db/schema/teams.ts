@@ -1,28 +1,53 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+import { organization, organizationIdDefault, tenantPolicy } from "./organization";
 import { user } from "./auth";
 import type { PeriodLimits } from "./scheduling";
 
 /** M4 teams (TEAM-001…003): teams, accepted memberships and pending email invitations. */
 
-export const team = pgTable("team", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  /** Public page at /team/{slug}. */
-  slug: text("slug").notNull().unique(),
-  logoUrl: text("logo_url"),
-  /** Private teams are hidden from the public team page. */
-  isPrivate: boolean("is_private").notNull().default(false),
-  brandColor: text("brand_color"),
-  /** TEAM-017: limits on each host across all of the team's event types. */
-  bookingLimits: jsonb("booking_limits").$type<PeriodLimits>().notNull().default({}),
-  durationLimits: jsonb("duration_limits").$type<PeriodLimits>().notNull().default({}),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .notNull()
-    .defaultNow()
-    .$onUpdate(() => new Date()),
-});
+export const team = pgTable(
+  "team",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .default(organizationIdDefault)
+      .references(() => organization.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Public page at /team/{slug}; unique per organization. */
+    slug: text("slug").notNull(),
+    logoUrl: text("logo_url"),
+    /** Private teams are hidden from the public team page. */
+    isPrivate: boolean("is_private").notNull().default(false),
+    brandColor: text("brand_color"),
+    /** TEAM-017: limits on each host across all of the team's event types. */
+    bookingLimits: jsonb("booking_limits").$type<PeriodLimits>().notNull().default({}),
+    durationLimits: jsonb("duration_limits").$type<PeriodLimits>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    unique("team_organization_slug_key").on(t.organizationId, t.slug),
+    unique("team_organization_id_key").on(t.organizationId, t.id),
+    tenantPolicy(),
+  ],
+);
 
 /** Accepted members only; invitations live in `team_invitation` until accepted. */
 export const membership = pgTable(
@@ -58,7 +83,10 @@ export const teamInvitation = pgTable(
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("team_invitation_team_email_idx").on(t.teamId, t.email), index("team_invitation_email_idx").on(t.email)],
+  (t) => [
+    uniqueIndex("team_invitation_team_email_idx").on(t.teamId, t.email),
+    index("team_invitation_email_idx").on(t.email),
+  ],
 );
 
 /** Shareable invite link: whoever opens it while signed in joins as a team member, until it expires or runs out. */

@@ -7,6 +7,7 @@ const details = (patch: Partial<BookingDetails["booking"]> = {}): BookingDetails
   payment: null,
   booking: {
     id: "b1",
+    organizationId: "default",
     uid: "UID123",
     manageTokenHash: "x",
     icalUid: "ICAL1",

@@ -1,4 +1,16 @@
-import { bigint, boolean, index, integer, pgEnum, pgTable, smallint, text, timestamp } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  unique,
+} from "drizzle-orm/pg-core";
+import { organization, organizationIdDefault, tenantPolicy } from "./organization";
 
 /**
  * Better Auth tables (ADR-0004). Property names follow Better Auth's field names; columns are
@@ -18,25 +30,41 @@ export const userRole = pgEnum("user_role", ["user", "admin"]);
 /** Whether a member lets admins sign in as them: never, to look only, or to make changes too. */
 export const impersonationConsent = pgEnum("impersonation_consent", ["none", "read", "write"]);
 
-export const user = pgTable("user", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  emailVerified: boolean("email_verified").notNull().default(false),
-  image: text("image"),
-  username: text("username").unique(),
-  timeZone: text("time_zone").notNull().default("UTC"),
-  locale: text("locale").notNull().default("en"),
-  weekStart: smallint("week_start").notNull().default(1),
-  timeFormat: smallint("time_format").notNull().default(24),
-  role: userRole("role").notNull().default("user"),
-  disabledAt: timestamp("disabled_at", { withTimezone: true }),
-  /** Better Auth two-factor plugin. */
-  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
-  /** The member's opt-in to impersonation by an admin. */
-  impersonationConsent: impersonationConsent("impersonation_consent").notNull().default("none"),
-  ...timestamps,
-});
+export const user = pgTable(
+  "user",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .default(organizationIdDefault)
+      .references(() => organization.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Unique per organization. */
+    email: text("email").notNull(),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    image: text("image"),
+    /** Unique per organization. */
+    username: text("username"),
+    timeZone: text("time_zone").notNull().default("UTC"),
+    locale: text("locale").notNull().default("en"),
+    weekStart: smallint("week_start").notNull().default(1),
+    timeFormat: smallint("time_format").notNull().default(24),
+    role: userRole("role").notNull().default("user"),
+    disabledAt: timestamp("disabled_at", { withTimezone: true }),
+    /** Better Auth two-factor plugin. */
+    twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
+    /** The member's opt-in to impersonation by an admin. */
+    impersonationConsent: impersonationConsent("impersonation_consent").notNull().default("none"),
+    ...timestamps,
+  },
+  (t) => [
+    unique("user_organization_email_key").on(t.organizationId, t.email),
+    unique("user_organization_username_key").on(t.organizationId, t.username),
+    // Target of the composite keys that keep a row's references inside its organization.
+    unique("user_organization_id_key").on(t.organizationId, t.id),
+    tenantPolicy(),
+  ],
+);
 
 /** Better Auth two-factor plugin: TOTP secret and backup codes, sealed by the plugin. */
 export const twoFactor = pgTable(

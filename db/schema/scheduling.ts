@@ -4,12 +4,14 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
   pgEnum,
   pgTable,
   primaryKey,
+  unique,
   smallint,
   text,
   time,
@@ -20,6 +22,7 @@ import type { AttributeFilter } from "./attributes";
 import { user } from "./auth";
 import { connectedCalendar } from "./integrations";
 import { routingFormResponse, type RoutingOperator } from "./routing";
+import { organization, organizationIdDefault, tenantPolicy } from "./organization";
 import { team } from "./teams";
 
 /** Scheduling tables introduced in M1 (docs/03-architecture/data-model.md). */
@@ -130,6 +133,10 @@ export const eventType = pgTable(
   "event_type",
   {
     id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .default(organizationIdDefault)
+      .references(() => organization.id, { onDelete: "cascade" }),
     /** Personal event types: the host. Team event types: the creator (the team owns it). */
     ownerUserId: text("owner_user_id")
       .notNull()
@@ -234,6 +241,11 @@ export const eventType = pgTable(
     ...timestamps,
   },
   (t) => [
+    unique("event_type_organization_id_key").on(t.organizationId, t.id),
+    foreignKey({ name: "event_type_owner_organization_fk", columns: [t.organizationId, t.ownerUserId], foreignColumns: [user.organizationId, user.id] }).onDelete("cascade"),
+    foreignKey({ name: "event_type_parent_organization_fk", columns: [t.organizationId, t.parentId], foreignColumns: [t.organizationId, t.id] }).onDelete("cascade"),
+    foreignKey({ name: "event_type_team_organization_fk", columns: [t.organizationId, t.teamId], foreignColumns: [team.organizationId, team.id] }).onDelete("cascade"),
+    tenantPolicy(),
     uniqueIndex("event_type_owner_slug_idx").on(t.ownerUserId, t.slug).where(sql`${t.teamId} IS NULL`),
     uniqueIndex("event_type_team_slug_idx").on(t.teamId, t.slug).where(sql`${t.teamId} IS NOT NULL`),
     index("event_type_parent_idx").on(t.parentId).where(sql`${t.parentId} IS NOT NULL`),
@@ -432,6 +444,10 @@ export const booking = pgTable(
   "booking",
   {
     id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .default(organizationIdDefault)
+      .references(() => organization.id, { onDelete: "cascade" }),
     /** Public, unguessable identifier (BKG-011). */
     uid: text("uid").notNull().unique(),
     /** SHA-256 of the manage-link token; the token itself is only ever emailed. */
@@ -494,6 +510,9 @@ export const booking = pgTable(
     ...timestamps,
   },
   (t) => [
+    foreignKey({ name: "booking_event_type_organization_fk", columns: [t.organizationId, t.eventTypeId], foreignColumns: [eventType.organizationId, eventType.id] }).onDelete("cascade"),
+    foreignKey({ name: "booking_organizer_organization_fk", columns: [t.organizationId, t.organizerId], foreignColumns: [user.organizationId, user.id] }).onDelete("cascade"),
+    tenantPolicy(),
     index("booking_organizer_start_idx").on(t.organizerId, t.startAt),
     index("booking_event_type_start_idx").on(t.eventTypeId, t.startAt),
     index("booking_recurring_series_idx").on(t.recurringSeriesId).where(sql`${t.recurringSeriesId} IS NOT NULL`),
