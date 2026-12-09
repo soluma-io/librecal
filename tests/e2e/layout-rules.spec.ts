@@ -422,7 +422,7 @@ async function checkTabRows(page: Page, route: AppRoute) {
           const hidden = { start: el.scrollLeft > 1, end: el.scrollWidth - el.clientWidth - el.scrollLeft > 1 };
           const label = el.querySelector("nav")?.getAttribute("aria-label") ?? el.getAttribute("data-shell") ?? "row";
           return (["start", "end"] as const)
-            .filter((edge) => hidden[edge] && !el.querySelector(`:scope > [data-scroll-more=${edge}]`))
+            .filter((edge) => hidden[edge] && !el.parentElement?.querySelector(`:scope > [data-scroll-more=${edge}]`))
             .map((edge) => `${label}: ${edge}`);
         }),
     ),

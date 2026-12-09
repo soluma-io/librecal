@@ -105,7 +105,10 @@ export function EmbedSheetView({
     >
       <div className="flex flex-col gap-4">
         <p className="text-xs text-muted-foreground">{target.label}</p>
-        <ScrollRow className="-mx-4 flex h-[var(--shell-row)] shrink-0 items-center border-y border-border bg-background px-4">
+        <ScrollRow
+          className="-mx-4 shrink-0 border-y border-border bg-background"
+          rowClassName="flex h-[var(--shell-row)] items-center px-4"
+        >
           <ViewTabs
             label={t("sheet.embedType")}
             tabs={tabs.map((id) => ({ label: t(`tabs.${id}`), href: hrefFor(id), current: id === tab }))}
