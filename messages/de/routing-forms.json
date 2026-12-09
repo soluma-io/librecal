@@ -18,6 +18,7 @@
     "cancel": "Abbrechen"
   },
   "form": {
+    "cancel": "Abbrechen",
     "metaTitle": "Routing-Formular",
     "notAccepting": "Nimmt keine Antworten an",
     "accepting": "Nimmt Antworten an",

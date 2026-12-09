@@ -112,6 +112,11 @@ export function ConfigTableRow({ href, label, grid, children, ...rest }: {
 }
 
 /** A cell whose text is cut to its width, with the full text as a tooltip. */
+/** A time or a number in a table: never cut; on a phone it wraps under its date instead of ending in "…". */
+export const NEVER_CUT = "tabular-nums max-medium:py-1 max-medium:leading-tight max-medium:whitespace-normal";
+/** A table's time in the muted colour of its other details (last used, last delivery, the audit log). */
+export const TIME_CELL = `${NEVER_CUT} text-muted-foreground`;
+
 export function ConfigCell({ title, className, children }: { title?: string; className?: string; children: ReactNode }) {
   return (
     <span role="cell" title={title} className={cn("min-w-0 truncate", className)}>

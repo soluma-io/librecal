@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { ConfigChips } from "@/components/config-list";
+import { ConfigChips, NEVER_CUT } from "@/components/config-list";
 import { RowMenu } from "@/components/overflow-menu";
 import { cn } from "@/lib/cn";
 import type { FormatPrefs } from "@/lib/format";
@@ -98,7 +98,7 @@ export async function WebhookDeliveries({
                 role="row"
                 className={cn("min-h-8 border-b border-border py-1 pointer-coarse:min-h-11", GRID)}
               >
-                <time role="cell" dateTime={d.whenIso} className="truncate tabular-nums">
+                <time role="cell" dateTime={d.whenIso} className={cn("truncate", NEVER_CUT)}>
                   {d.when}
                 </time>
                 <span role="cell" className="truncate" title={labelOf(d.trigger)}>

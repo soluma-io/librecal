@@ -27,18 +27,18 @@ describe("OAuth state cookie", () => {
     expect(checkOAuthState(cipher, sealOAuthState(other, state), expected)).toMatchObject({ reason: "tampered" });
   });
 
-  it("seals under the Meetpad label and still opens a cookie sealed before the rename", () => {
+  it("seals and opens under the Meetpad label only", () => {
     const sealed = sealOAuthState(cipher, state);
     expect(() => cipher.decrypt(sealed, "meetpad:oauth-state")).not.toThrow();
     const before = cipher.encrypt(JSON.stringify(state), "opencalendar:oauth-state");
-    expect(checkOAuthState(cipher, before, expected)).toEqual({ ok: true, state });
+    expect(checkOAuthState(cipher, before, expected)).toMatchObject({ reason: "tampered" });
     const otherLabel = cipher.encrypt(JSON.stringify(state), "something-else");
     expect(checkOAuthState(cipher, otherLabel, expected)).toMatchObject({ reason: "tampered" });
   });
 
-  it("reads the meetpad_oauth cookie, and the oc_oauth cookie set before the rename", () => {
+  it("reads the meetpad_oauth cookie only (the older oc_oauth name was dropped after 0.24)", () => {
     expect(oauthCookieFrom("a=1; meetpad_oauth=new%3D; b=2")).toBe("new%3D");
-    expect(oauthCookieFrom("a=1; oc_oauth=old")).toBe("old");
+    expect(oauthCookieFrom("a=1; oc_oauth=old")).toBeUndefined();
     expect(oauthCookieFrom("oc_oauth=old; meetpad_oauth=new")).toBe("new");
     expect(oauthCookieFrom("xmeetpad_oauth=no")).toBeUndefined();
     expect(oauthCookieFrom(null)).toBeUndefined();

@@ -15,7 +15,7 @@ async function free(key: string): Promise<boolean> {
 }
 
 describe("the admin role lock", () => {
-  it("takes the Meetpad key and the key processes before 0.21 take, so a rolling upgrade stays serialized", async () => {
+  it("takes the Meetpad key only (the key before 0.21 was dropped after 0.24)", async () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     let taken!: () => void;
@@ -27,10 +27,9 @@ describe("the admin role lock", () => {
     });
     await lockTaken;
     expect(await free("meetpad:first-admin")).toBe(false);
-    expect(await free("opencalendar:first-admin")).toBe(false);
+    expect(await free("opencalendar:first-admin")).toBe(true);
     release();
     await holder;
     expect(await free("meetpad:first-admin")).toBe(true);
-    expect(await free("opencalendar:first-admin")).toBe(true);
   });
 });

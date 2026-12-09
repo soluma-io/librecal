@@ -100,10 +100,14 @@ describe("ViewRow", () => {
     expect(html(<ViewRow end="Times in UTC" />)).toMatch(/<span class="[^"]*text-xs[^"]*text-muted-foreground[^"]*">Times in UTC</);
   });
 
-  it("is padded 0 8, so the first tab's word starts 16 px in, on the content's edge", () => {
-    const row = html(<ViewRow />).match(/data-shell="view-row" class="([^"]*)"/)?.[1].split(" ") ?? [];
-    expect(row).toContain("px-2");
-    expect(row.some((c) => c.startsWith("medium:px-"))).toBe(false);
+  it("is padded 8 at the start, so the first tab's word starts 16 px in, and its end reaches the content's edge", () => {
+    const out = html(<ViewRow end="Note" />);
+    const row = out.match(/data-shell="view-row" class="([^"]*)"/)?.[1].split(" ") ?? [];
+    expect(row).toContain("pl-2");
+    expect(row).toContain("pr-4");
+    expect(row.some((c) => c.startsWith("medium:p"))).toBe(false);
+    // The contents stop where the page's content does (PageFrame sets --row-max: a form's column).
+    expect(out).toMatch(/data-shell="view-row" class="[^"]*"><div class="[^"]*max-w-\(--row-max\)/);
   });
 });
 

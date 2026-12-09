@@ -74,7 +74,7 @@ export default async function EventTypeEditorLayout({ params, children }: Layout
             <EditorSections base={base} sections={editorSectionKeys({ kind: "personal" })} />
           </>
         }
-        footer={<EditorFooter />}
+        footer={<EditorFooter cancelHref="/event-types" />}
       >
         {children}
       </EditorFrame>

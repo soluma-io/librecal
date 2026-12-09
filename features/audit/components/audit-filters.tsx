@@ -40,9 +40,10 @@ export function AuditFilters({ filter, people, path, keep = {}, weekStart }: Pro
   const filtered = Boolean(filter.action || filter.category || filter.actor || filter.from || filter.to || filter.q || filter.targetType);
 
   return (
-    <div role="group" aria-label={t("filters.label")} className="flex flex-wrap items-center gap-2">
+    // On a phone the filters fill the row: each one full width, the two dates half each.
+    <div role="group" aria-label={t("filters.label")} data-filter-row className="grid grid-cols-2 gap-2 medium:flex medium:flex-wrap medium:items-center">
       <Select value={actionValue} onValueChange={pickAction}>
-        <SelectTrigger aria-label={t("filters.action")} className="h-8 w-56 max-medium:h-10">
+        <SelectTrigger aria-label={t("filters.action")} className="col-span-2 h-8 w-full max-medium:h-10 medium:w-56">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -66,7 +67,7 @@ export function AuditFilters({ filter, people, path, keep = {}, weekStart }: Pro
         onValueChange={(value) => go({ actor: value === ALL ? undefined : value })}
         searchPlaceholder={t("filters.searchPerson")}
         emptyText={t("filters.noPerson")}
-        className="h-8 w-56 max-medium:h-10"
+        className="col-span-2 h-8 w-full max-medium:h-10 medium:w-56"
       />
       <DatePicker
         aria-label={t("filters.from")}
@@ -76,7 +77,7 @@ export function AuditFilters({ filter, people, path, keep = {}, weekStart }: Pro
         clearable
         weekStartsOn={weekStart}
         onValueChange={(value) => go({ from: value || undefined })}
-        className="h-8 w-40 max-medium:h-10"
+        className="h-8 w-full max-medium:h-10 medium:w-40"
       />
       <DatePicker
         aria-label={t("filters.to")}
@@ -86,9 +87,9 @@ export function AuditFilters({ filter, people, path, keep = {}, weekStart }: Pro
         clearable
         weekStartsOn={weekStart}
         onValueChange={(value) => go({ to: value || undefined })}
-        className="h-8 w-40 max-medium:h-10"
+        className="h-8 w-full max-medium:h-10 medium:w-40"
       />
-      <div className="min-w-48 flex-1">
+      <div className="col-span-2 min-w-48 medium:flex-1">
         <ConfigSearch
           label={t("filters.search")}
           placeholder={t("filters.searchPlaceholder")}
@@ -97,7 +98,7 @@ export function AuditFilters({ filter, people, path, keep = {}, weekStart }: Pro
         />
       </div>
       {filtered && (
-        <Link href={auditFilterHref(path, {}, keep)} scroll={false} className="flex h-8 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">
+        <Link href={auditFilterHref(path, {}, keep)} scroll={false} className="col-span-2 flex h-8 items-center gap-1 rounded-md px-2 text-sm max-medium:h-10 text-muted-foreground hover:bg-muted hover:text-foreground">
           <X className="size-3.5" aria-hidden />
           {t("filters.clear")}
         </Link>

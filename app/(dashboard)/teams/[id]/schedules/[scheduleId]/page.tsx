@@ -48,7 +48,7 @@ export default async function TeamSchedulePage({ params }: PageProps<"/teams/[id
       eventTypeCount={eventTypes.filter((et) => et.scheduleId === schedule.id).length}
       action={saveTeamScheduleAction.bind(null, id, schedule.id)}
       remove={deleteTeamScheduleAction.bind(null, id, schedule.id)}
-      team={{ crumbs: place.crumbs, deleteBody: t("editor.deleteBody") }}
+      team={{ crumbs: place.crumbs, deleteBody: t("editor.deleteBody"), listHref: place.listHref }}
     />
   );
 }

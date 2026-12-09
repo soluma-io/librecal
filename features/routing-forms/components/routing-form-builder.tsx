@@ -68,7 +68,8 @@ export function RoutingFormBuilder({ initial, owners, ownerKey: initialOwner, ev
       id={ROUTING_FORM_ID}
       action={formAction}
       onSubmit={(e) => (pending ? e.preventDefault() : submit(e))}
-      className="flex max-w-[46rem] flex-col gap-4"
+      // The page's form column is its width; the builder sets none of its own.
+      className="flex flex-col gap-4"
     >
       <input type="hidden" name="payload" value={JSON.stringify(payload)} />
       {state.status === "error" && state.message && (
@@ -84,7 +85,8 @@ export function RoutingFormBuilder({ initial, owners, ownerKey: initialOwner, ev
 
       {view !== "rules" && (
         <section className="grid gap-3 medium:grid-cols-2" aria-label={t("form")}>
-          <FormField label={t("name")} htmlFor="rf-name" error={errors.name}>
+          {/* Name shares its line with Owner on a new form; alone, it takes the line like Description. */}
+          <FormField label={t("name")} htmlFor="rf-name" error={errors.name} className={owners ? undefined : "medium:col-span-2"}>
             <Input id="rf-name" value={form.name} required maxLength={100} onChange={(e) => set({ name: e.target.value })} />
           </FormField>
           {owners && (

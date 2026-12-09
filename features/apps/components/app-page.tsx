@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { ConfigActions, ConfigForm, DANGER_BUTTON_CLASS, ReadOnlySetting, TextSetting } from "@/components/config-fields";
-import { ConfigCell, ConfigTable } from "@/components/config-list";
+import { ConfigCell, ConfigTable, TIME_CELL } from "@/components/config-list";
 import { ConfigSection } from "@/components/config-page";
 import { SettingsFrame } from "@/features/settings/components/settings-frame";
 import {
@@ -253,7 +253,7 @@ export function AppPage({ app, people, writes, shown, scopes }: AppPageData) {
               <ConfigCell title={p.email} className={cn(WIDE, "text-muted-foreground")}>
                 {p.email}
               </ConfigCell>
-              <ConfigCell className="tabular-nums text-muted-foreground">{p.lastUsed}</ConfigCell>
+              <ConfigCell className={TIME_CELL}>{p.lastUsed}</ConfigCell>
             </div>
           ))}
         </ConfigTable>
@@ -285,7 +285,7 @@ export function AppPage({ app, people, writes, shown, scopes }: AppPageData) {
                   WRITES_GRID,
                 )}
               >
-                <ConfigCell className="tabular-nums text-muted-foreground">
+                <ConfigCell className={TIME_CELL}>
                   <time dateTime={w.atIso}>{w.at}</time>
                 </ConfigCell>
                 <ConfigCell title={w.name} className={WIDE}>

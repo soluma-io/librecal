@@ -35,14 +35,15 @@ function FormRow({ form, titles, trend, appUrl, t, say }: { form: FormListItem; 
   const path = `/forms/${form.id}`;
   const meta = t("table.questions", { count: form.fields.length });
   return (
-    <li className={cn("flex min-h-14 flex-col gap-2 border-b border-border px-2 py-2", COLS)}>
+    // On a phone the name and ⋮ share the first line; the rest stacks under them.
+    <li className={cn("grid min-h-14 grid-cols-[minmax(0,1fr)_28px] gap-x-3 gap-y-2 border-b border-border px-2 py-2", COLS)}>
       <div className="flex min-w-0 flex-col">
         <Link href={formHref(form)} className="w-fit max-w-full text-sm font-medium break-words text-foreground underline-offset-4 hover:underline">
           {form.name}
         </Link>
         <span className="text-xs text-muted-foreground">{meta}</span>
       </div>
-      <div className="flex min-w-0 flex-wrap gap-1.5">
+      <div className="flex min-w-0 flex-wrap gap-1.5 max-medium:col-span-2">
         <span className="sr-only">{t("table.routesTo")}</span>
         {routeLabels(form, titles, say).map((label) => (
           <span key={label} className="inline-flex min-h-[22px] max-w-full items-center rounded-[11px] bg-muted px-2 py-0.5 text-xs font-medium break-words text-foreground">
@@ -50,17 +51,17 @@ function FormRow({ form, titles, trend, appUrl, t, say }: { form: FormListItem; 
           </span>
         ))}
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 max-medium:col-span-2">
         <span aria-hidden className="w-8 text-sm font-medium tabular-nums">
           {total}
         </span>
         <Sparkline values={trend} label={t("table.trend", { count: total, steps: trend.join(", ") })} />
       </div>
-      <div className="flex items-center justify-between gap-3 medium:block">
+      <div className="flex items-center justify-between gap-3 max-medium:col-span-2 medium:block">
         <span className="text-sm text-muted-foreground medium:hidden">{t("table.acceptingMobile")}</span>
         <AcceptingSwitch formId={form.id} name={form.name} accepting={!form.disabled} />
       </div>
-      <div className="flex justify-end">
+      <div data-row-menu className="flex justify-end max-medium:col-start-2 max-medium:row-start-1">
         <FormRowMenu formId={form.id} name={form.name} url={`${appUrl}${path}`} responsesHref={formHref(form, "responses")} />
       </div>
     </li>

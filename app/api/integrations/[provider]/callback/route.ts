@@ -8,7 +8,7 @@ import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
 import { IntegrationError } from "@/lib/integrations/errors";
 import { exchangeCode } from "@/lib/integrations/oauth";
-import { checkOAuthState, LEGACY_OAUTH_COOKIE, OAUTH_COOKIE, oauthCookieFrom } from "@/lib/integrations/oauth-state";
+import { checkOAuthState, OAUTH_COOKIE, oauthCookieFrom } from "@/lib/integrations/oauth-state";
 import { getProvider, isProviderId, resolveOAuthUrls } from "@/lib/integrations/registry";
 import { createProviderFetch } from "@/lib/integrations/safe-fetch";
 import { errorSummary, logger } from "@/lib/logger";
@@ -31,7 +31,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/integrations
   const params = new URL(request.url).searchParams;
   const done = (query: string) => {
     const response = NextResponse.redirect(`${env.APP_URL}/calendars?${query}`);
-    for (const name of [OAUTH_COOKIE, LEGACY_OAUTH_COOKIE]) response.cookies.set(name, "", { path: "/api/integrations", maxAge: 0 });
+    response.cookies.set(OAUTH_COOKIE, "", { path: "/api/integrations", maxAge: 0 });
     return response;
   };
   if (!isProviderId(id)) return done("error=unknown_provider");

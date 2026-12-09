@@ -74,7 +74,7 @@ export default async function TeamEventTypeEditorLayout({ params, children }: La
           />
         }
         form={<EditorSections base={base} sections={editorSectionKeys(kind)} />}
-        footer={<EditorFooter />}
+        footer={<EditorFooter cancelHref={teamTabHref(team.id, "event-types")} />}
       >
         {managed ? (
           <SectionOnly section="assignment">

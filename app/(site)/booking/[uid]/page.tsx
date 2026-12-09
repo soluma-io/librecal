@@ -79,7 +79,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
 
   return (
     <main className="flex flex-1 flex-col items-center bg-muted medium:px-4 medium:py-12">
-      <div className="flex w-full max-w-[560px] flex-col gap-4 rounded-xl border border-border bg-card p-6 max-medium:flex-1 max-medium:rounded-none max-medium:border-x-0">
+      <div data-public-card className="flex w-full max-w-[560px] flex-col gap-4 rounded-xl border border-border bg-card p-6 max-medium:flex-1 max-medium:rounded-none max-medium:border-x-0">
         <Badge variant={cancelled ? "attention" : pending || awaiting ? "warning" : "chip"} className="self-start">
           {cancelled
             ? t("badge.cancelled")
