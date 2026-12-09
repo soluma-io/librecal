@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import type { Pool } from "pg";
+import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTenantDatabase, runAsTenant } from "@/db/tenant";
 import { resetDatabase, testDatabase } from "./helpers";
@@ -52,6 +52,8 @@ type ColumnInfo = {
 };
 
 let owner: ReturnType<typeof testDatabase>;
+/** The owner's own connections, for plain SQL (row-level security does not apply to it). */
+let ownerPool: Pool;
 let app: ReturnType<typeof createTenantDatabase>;
 const tables = new Map<string, ColumnInfo[]>();
 
@@ -121,6 +123,7 @@ async function countByOrganization(pool: Pool, table: string): Promise<Record<st
 
 beforeAll(async () => {
   owner = testDatabase();
+  ownerPool = new Pool({ connectionString: owner.url, max: 2 });
   await createAppRole(owner.db);
   app = createTenantDatabase(appRoleUrl(owner.url), 2);
 
@@ -143,7 +146,7 @@ beforeAll(async () => {
   await resetDatabase(owner.db);
   await removeOtherOrganizations(owner.db);
   await owner.db.execute(sql`INSERT INTO "organization" (id, name, slug) VALUES (${ORG_A}, 'A', ${ORG_A}), (${ORG_B}, 'B', ${ORG_B})`);
-  const client = await owner.db.$client.connect();
+  const client = await ownerPool.connect();
   try {
     await client.query("BEGIN");
     // Foreign keys and triggers off: each table is filled on its own, with no parents.
@@ -169,6 +172,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await removeOtherOrganizations(owner.db);
   await app.close();
+  await ownerPool.end();
   await owner.close();
 });
 
@@ -217,7 +221,7 @@ describe("every tenant table, generated from the catalog (ADR-0023)", () => {
     expect(wrong).toEqual([]);
     // The owner still finds every row of B where it was.
     for (const table of tables.keys()) {
-      expect({ table, counts: await countByOrganization(owner.db.$client, table) }).toMatchObject({
+      expect({ table, counts: await countByOrganization(ownerPool, table) }).toMatchObject({
         table,
         counts: { [ORG_B]: 1 },
       });
