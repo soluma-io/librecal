@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
+import { appRoleGrants } from "@/lib/tenant/app-role";
 
 /**
  * Helpers for the tests of many organizations in one database (ADR-0023).
@@ -12,7 +13,7 @@ import type { Database } from "@/db/client";
 export const APP_ROLE = "meetpad_app_test";
 const APP_PASSWORD = "meetpad_app_test";
 
-/** Creates the app role (once) with the rights the documented app role has. */
+/** Creates the app role (once) with the rights `cli grant-app-role` gives. */
 export async function createAppRole(db: Database): Promise<void> {
   await db.execute(
     sql.raw(`DO $$ BEGIN
@@ -21,11 +22,8 @@ export async function createAppRole(db: Database): Promise<void> {
     END IF;
   END $$`),
   );
-  await db.execute(sql.raw(`GRANT USAGE ON SCHEMA public TO ${APP_ROLE}`));
-  await db.execute(sql.raw(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${APP_ROLE}`));
-  await db.execute(sql.raw(`GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO ${APP_ROLE}`));
-  // Deleting an organization cascades into every tenant table past row-level security.
-  await db.execute(sql.raw(`REVOKE INSERT, UPDATE, DELETE ON "organization" FROM ${APP_ROLE}`));
+  const owner = ((await db.execute(sql`SELECT current_user AS name`)).rows[0] as { name: string }).name;
+  for (const statement of appRoleGrants(APP_ROLE, owner)) await db.execute(sql.raw(statement));
 }
 
 /** The owner's connection string with the app role's credentials. */

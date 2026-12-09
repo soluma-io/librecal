@@ -88,7 +88,7 @@ export async function savePaymentSettings(
     updatedAt: new Date(),
     updatedBy: adminId,
   };
-  await db.insert(paymentSettings).values(values).onConflictDoUpdate({ target: paymentSettings.id, set: values });
+  await db.insert(paymentSettings).values(values).onConflictDoUpdate({ target: [paymentSettings.organizationId, paymentSettings.id], set: values });
 }
 
 export async function clearPaymentSettings(db: Database, adminId: string): Promise<void> {

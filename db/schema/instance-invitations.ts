@@ -21,5 +21,5 @@ export const instanceInvitation = tenantTable(
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
   },
-  (t) => [uniqueIndex("instance_invitation_email_idx").on(t.email), index("instance_invitation_expires_idx").on(t.expiresAt)],
+  (t) => [uniqueIndex("instance_invitation_email_idx").on(t.organizationId, t.email), index("instance_invitation_expires_idx").on(t.expiresAt)],
 );

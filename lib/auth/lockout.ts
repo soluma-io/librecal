@@ -86,7 +86,7 @@ export async function hitAccountLimit(
     .insert(rateLimit)
     .values({ id: randomUUID(), key: input.key, count: 1, lastRequest: now })
     .onConflictDoUpdate({
-      target: rateLimit.key,
+      target: [rateLimit.organizationId, rateLimit.key],
       set: {
         count: sql`CASE WHEN ${rateLimit.lastRequest} < ${windowStart} THEN 1 ELSE ${rateLimit.count} + 1 END`,
         lastRequest: sql`CASE WHEN ${rateLimit.lastRequest} < ${windowStart} THEN ${now} ELSE ${rateLimit.lastRequest} END`,

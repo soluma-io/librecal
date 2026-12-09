@@ -59,7 +59,7 @@ export async function startTwoFactorSetupAction(_prev: TwoFactorSetupState, form
   const password = await passwordFrom(me.id, formData);
   if (!password.ok) return password.state;
   try {
-    const setup = await startTwoFactorSetup(getAuth(), await headers(), password.password);
+    const setup = await startTwoFactorSetup(await getAuth(), await headers(), password.password);
     return { status: "success", ...setup };
   } catch (error) {
     return failure(error);
@@ -71,7 +71,7 @@ export async function confirmTwoFactorAction(_prev: ActionState, formData: FormD
   const parsed = codeSchema.safeParse({ code: formData.get("code") ?? "" });
   if (!parsed.success) return { status: "error", fieldErrors: fieldErrors(parsed.error) };
   try {
-    await confirmTwoFactor(getAuth(), await headers(), parsed.data.code);
+    await confirmTwoFactor(await getAuth(), await headers(), parsed.data.code);
   } catch (error) {
     return failure(error);
   }
@@ -84,7 +84,7 @@ export async function disableTwoFactorAction(_prev: ActionState, formData: FormD
   const password = await passwordFrom(me.id, formData);
   if (!password.ok) return password.state;
   try {
-    await disableTwoFactor(getAuth(), await headers(), password.password);
+    await disableTwoFactor(await getAuth(), await headers(), password.password);
   } catch (error) {
     return failure(error);
   }
@@ -98,7 +98,7 @@ export async function regenerateBackupCodesAction(_prev: BackupCodesState, formD
   const password = await passwordFrom(me.id, formData);
   if (!password.ok) return password.state;
   try {
-    const backupCodes = await regenerateBackupCodes(getAuth(), await headers(), password.password);
+    const backupCodes = await regenerateBackupCodes(await getAuth(), await headers(), password.password);
     logger.info("account.backup_codes_regenerated", { userId: me.id });
     return { status: "success", message: "New backup codes made.", backupCodes };
   } catch (error) {

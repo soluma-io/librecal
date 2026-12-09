@@ -101,7 +101,7 @@ test.describe("when the instance requires two-factor", () => {
   test("a member is sent to setup, sees their backup codes, then goes on to the page they opened", async ({ page }) => {
     test.setTimeout(120_000);
     await signUpVerified(page, "Rita Required", "required");
-    await execSql("INSERT INTO instance_settings (id, require_two_factor) VALUES (1, true) ON CONFLICT (id) DO UPDATE SET require_two_factor = true");
+    await execSql("INSERT INTO instance_settings (id, require_two_factor) VALUES (1, true) ON CONFLICT (organization_id, id) DO UPDATE SET require_two_factor = true");
     await expect(async () => {
       await page.goto("/bookings");
       await expect(page).toHaveURL(/\/two-factor\/setup\?next=%2Fbookings$/, { timeout: 1000 });

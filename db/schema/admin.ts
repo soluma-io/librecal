@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, jsonb, pgEnum, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, index, jsonb, pgEnum, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { tenantTable } from "./organization";
 
@@ -60,7 +60,7 @@ export const blocklistEntry = tenantTable(
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("blocklist_entry_kind_value_uq").on(t.kind, t.value)],
+  (t) => [uniqueIndex("blocklist_entry_kind_value_uq").on(t.organizationId, t.kind, t.value)],
 );
 
 export type BlocklistEntryRow = typeof blocklistEntry.$inferSelect;
@@ -77,7 +77,7 @@ export const ssoProvider = tenantTable(
     oidcConfig: text("oidc_config"),
     samlConfig: text("saml_config"),
     userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
-    providerId: text("provider_id").notNull().unique(),
+    providerId: text("provider_id").notNull(),
     /**
      * The plugin's own `organizationId` (its organization plugin, not used here), mapped in
      * lib/auth/auth.ts so `organization_id` is the tenant column like everywhere else.
@@ -89,7 +89,7 @@ export const ssoProvider = tenantTable(
     name: text("name"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("sso_provider_domain_idx").on(t.domain)],
+  (t) => [unique("sso_provider_organization_id_provider_id_key").on(t.organizationId, t.providerId), index("sso_provider_domain_idx").on(t.domain)],
 );
 
 export const delegationProvider = pgEnum("delegation_provider", ["google", "microsoft"]);
@@ -120,7 +120,7 @@ export const delegationCredential = tenantTable(
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (t) => [uniqueIndex("delegation_credential_provider_domain_uq").on(t.provider, t.domain), index("delegation_credential_domain_idx").on(t.domain).where(sql`${t.enabled}`)],
+  (t) => [uniqueIndex("delegation_credential_provider_domain_uq").on(t.organizationId, t.provider, t.domain), index("delegation_credential_domain_idx").on(t.domain).where(sql`${t.enabled}`)],
 );
 
 export type DelegationCredentialRow = typeof delegationCredential.$inferSelect;

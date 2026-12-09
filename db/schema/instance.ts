@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, customType, integer, jsonb, pgEnum, smallint, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, check, customType, integer, jsonb, pgEnum, primaryKey, smallint, text, timestamp } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { themePreference } from "./profile";
 import { tenantTable } from "./organization";
@@ -26,7 +26,7 @@ export type InstanceTheme = { light?: ThemePalette; dark?: ThemePalette; neutral
 export const instanceSettings = tenantTable(
   "instance_settings",
   {
-    id: smallint("id").primaryKey().default(1),
+    id: smallint("id").notNull().default(1),
     // Branding
     appName: text("app_name"),
     description: text("description"),
@@ -54,17 +54,20 @@ export const instanceSettings = tenantTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
   },
-  (t) => [check("instance_settings_singleton", sql`${t.id} = 1`)],
+  // One row per organization (ADR-0023).
+  (t) => [primaryKey({ name: "instance_settings_pkey", columns: [t.organizationId, t.id] }), check("instance_settings_singleton", sql`${t.id} = 1`)],
 );
 
 export const instanceAssetKind = pgEnum("instance_asset_kind", ["logo", "logo_dark", "favicon", "apple_icon"]);
 
 /** Uploaded branding images, stored in PostgreSQL so every replica serves the same bytes (ADR-0007). */
 export const instanceAsset = tenantTable("instance_asset", {
-  kind: instanceAssetKind("kind").primaryKey(),
+  kind: instanceAssetKind("kind").notNull(),
   bytes: bytea("bytes").notNull(),
   mimeType: text("mime_type").notNull(),
   sha256: text("sha256").notNull(),
   sizeBytes: integer("size_bytes").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+},
+  (t) => [primaryKey({ name: "instance_asset_pkey", columns: [t.organizationId, t.kind] })],
+);

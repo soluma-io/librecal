@@ -23,6 +23,7 @@ async function startWorker(): Promise<PgBoss> {
   const worker = await startBoss(url, "worker");
   await registerWorkers(worker, {
     db,
+    ownerDb: db,
     cipher,
     env: parseEnv({
       DATABASE_URL: url,

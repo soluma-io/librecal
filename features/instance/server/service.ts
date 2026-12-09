@@ -6,6 +6,7 @@ import { recordAudit } from "@/features/audit/server/record";
 import { type AuditSource, sourceFields } from "@/features/audit/server/source";
 import type { SignupMode } from "@/lib/auth/policy";
 import { matchLocale } from "@/lib/i18n/resolve";
+import { organizationCacheKey } from "@/db/tenant";
 import { TtlCache } from "@/lib/ttl-cache";
 import type { ImageMime } from "../assets";
 import { changedSettingKeys } from "../changes";
@@ -54,10 +55,11 @@ export async function loadInstanceSettings(db: Database): Promise<ResolvedSettin
 export const INSTANCE_SETTINGS_TTL_MS = 15_000;
 
 const globalCaches = globalThis as typeof globalThis & { __meetpadInstanceSettingsCache?: TtlCache<ResolvedSettings> };
-const cache = (globalCaches.__meetpadInstanceSettingsCache ??= new TtlCache<ResolvedSettings>(INSTANCE_SETTINGS_TTL_MS, 1));
+const cache = (globalCaches.__meetpadInstanceSettingsCache ??= new TtlCache<ResolvedSettings>(INSTANCE_SETTINGS_TTL_MS, 1000));
 
-export function getInstanceSettings(db: Database): Promise<ResolvedSettings> {
-  return cache.get("settings", () => loadInstanceSettings(db));
+/** The current organization's settings (ADR-0023: one cache entry per organization). */
+export async function getInstanceSettings(db: Database): Promise<ResolvedSettings> {
+  return cache.get(await organizationCacheKey("settings"), () => loadInstanceSettings(db));
 }
 
 export function invalidateInstanceSettings(): void {
@@ -80,7 +82,7 @@ export async function updateInstanceSettings(db: Database, patch: SettingsPatch,
     await tx
       .insert(instanceSettings)
       .values({ id: 1, ...values })
-      .onConflictDoUpdate({ target: instanceSettings.id, set: values });
+      .onConflictDoUpdate({ target: [instanceSettings.organizationId, instanceSettings.id], set: values });
     const keys = changedSettingKeys(stored, patch);
     if (keys.length) {
       await recordAudit(tx, {
@@ -107,7 +109,7 @@ export async function putAsset(db: Database, kind: AssetKind, bytes: Uint8Array,
   const sha256 = createHash("sha256").update(buffer).digest("hex");
   const values = { bytes: buffer, mimeType, sha256, sizeBytes: buffer.byteLength, updatedAt: new Date() };
   await db.transaction(async (tx) => {
-    await tx.insert(instanceAsset).values({ kind, ...values }).onConflictDoUpdate({ target: instanceAsset.kind, set: values });
+    await tx.insert(instanceAsset).values({ kind, ...values }).onConflictDoUpdate({ target: [instanceAsset.organizationId, instanceAsset.kind], set: values });
     await recordAssetChange(tx, kind, source);
   });
   invalidateInstanceSettings();

@@ -6,6 +6,8 @@ import { isProtectedPath } from "@/lib/auth/protected-paths";
 import { LANG_HEADER, LANG_PARAM } from "@/lib/i18n/config";
 import { matchLocale } from "@/lib/i18n/resolve";
 import { buildCsp, createNonce, frameAncestorsFor } from "@/lib/security/csp";
+import { domainDirectory, normalizeHost } from "@/lib/tenant/domains";
+import { isMultiTenant, ORGANIZATION_HEADER } from "@/lib/tenant/mode";
 
 /**
  * Next.js 16 Proxy (formerly middleware). Runs on the Node.js runtime.
@@ -15,10 +17,44 @@ import { buildCsp, createNonce, frameAncestorsFor } from "@/lib/security/csp";
  * 2. Server Action POSTs without Origin/Sec-Fetch-Site are refused (CSRF backstop).
  * 3. Optimistic auth redirect for dashboard routes: only checks that a session cookie exists;
  *    every page and action still validates the session server-side (requireUser).
+ * 0. Before all of that, the organization (ADR-0023): on a server with several organizations
+ *    (MULTI_TENANT) the request's host names it, and an unknown host gets a 404. The organization
+ *    travels to the app in ORGANIZATION_HEADER, which db/tenant.ts reads for every query; a copy
+ *    sent by the client is always dropped. It runs for every path but static build files, so no
+ *    request reaches a page, action or route handler without it.
  */
 
-export function proxy(request: NextRequest) {
+/**
+ * Server-wide endpoints that answer on any host and belong to no organization: the platform's
+ * probes and metrics, and inbound SMS (a STOP covers the server's sender number, `sms_opt_out`).
+ */
+const SERVER_WIDE_PATHS = /^\/api\/(health(\/|$)|metrics$|sms\/inbound\/)/;
+
+/** The organization for this request, null for an unknown host, "" when none applies. */
+async function organizationFor(request: NextRequest): Promise<string | null> {
+  if (!isMultiTenant() || SERVER_WIDE_PATHS.test(request.nextUrl.pathname)) return "";
+  const host = normalizeHost(request.headers.get("host"));
+  return host ? domainDirectory().organizationFor(host) : null;
+}
+
+function isPrefetch(request: NextRequest): boolean {
+  return request.headers.has("next-router-prefetch") || request.headers.get("purpose") === "prefetch";
+}
+
+export async function proxy(request: NextRequest) {
   const { pathname, search, searchParams } = request.nextUrl;
+
+  const organizationId = await organizationFor(request);
+  if (organizationId === null) {
+    return new NextResponse("There is nothing at this address.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+  }
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.delete(ORGANIZATION_HEADER);
+  if (organizationId) requestHeaders.set(ORGANIZATION_HEADER, organizationId);
+  // API routes and prefetches only need the organization (they never got the page headers below).
+  if (pathname.startsWith("/api/") || pathname === "/api" || isPrefetch(request)) {
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
 
   if (isProtectedPath(pathname) && !getSessionCookie(request)) {
     const login = new URL("/login", request.url);
@@ -38,7 +74,6 @@ export function proxy(request: NextRequest) {
     dev: process.env.NODE_ENV === "development",
     frameAncestors: frameAncestorsFor(pathname, searchParams, process.env.EMBED_ALLOWED_ORIGINS),
   });
-  const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   // ?lang forces the language (I18N-003). A client-sent copy of the header is never trusted.
   requestHeaders.delete(LANG_HEADER);
@@ -65,13 +100,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    {
-      source: "/((?!api|_next/static|_next/image|favicon.ico).*)",
-      missing: [
-        { type: "header", key: "next-router-prefetch" },
-        { type: "header", key: "purpose", value: "prefetch" },
-      ],
-    },
-  ],
+  // Everything but the build's static files: each request needs its organization (above).
+  matcher: ["/((?!_next/static|_next/image).*)"],
 };

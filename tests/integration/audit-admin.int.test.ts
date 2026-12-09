@@ -5,7 +5,7 @@ import { resetTwoFactorByEmail } from "@/features/account/server/two-factor";
 import { setDisabledBySubject } from "@/features/admin-users/server/by-subject";
 import { invalidateInstanceSettings } from "@/features/instance/server/service";
 import { OIDC_PROVIDER_ID } from "@/lib/auth/oidc";
-import { clearAuditLog, resetDatabase, testDatabase } from "./helpers";
+import { clearAuditLog, resetDatabase, TEST_ORGANIZATION, testDatabase } from "./helpers";
 
 /**
  * ADM-010: what admins do to accounts, apps and the instance settings is in the audit log, with
@@ -113,7 +113,7 @@ describe("account changes by an admin (ADM-010)", () => {
 
   it("records an admin's two-factor reset, and the operator's from the command line as the system", async () => {
     expect(await twoFactor.resetTwoFactorAction(idle, form({ userId: "grace" }))).toMatchObject({ status: "success" });
-    expect(await resetTwoFactorByEmail(db, "GRACE@example.com")).toBe(true);
+    expect(await resetTwoFactorByEmail(db, "GRACE@example.com", TEST_ORGANIZATION)).toBe(true);
     expect(await events()).toEqual([
       expect.objectContaining({ action: "auth.two_factor_reset", ...ADA, targetId: "grace", targetLabel: "grace@example.com", data: {} }),
       expect.objectContaining({ action: "auth.two_factor_reset", actorId: null, ip: null, targetId: "grace", data: { via: "cli" } }),

@@ -10,7 +10,7 @@ export const team = tenantTable("team", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   /** Public page at /team/{slug}. */
-  slug: text("slug").notNull().unique(),
+  slug: text("slug").notNull(),
   logoUrl: text("logo_url"),
   /** Private teams are hidden from the public team page. */
   isPrivate: boolean("is_private").notNull().default(false),
@@ -23,7 +23,9 @@ export const team = tenantTable("team", {
     .notNull()
     .defaultNow()
     .$onUpdate(() => new Date()),
-});
+},
+  (t) => [unique("team_organization_id_slug_key").on(t.organizationId, t.slug)],
+);
 
 /** Accepted members only; invitations live in `team_invitation` until accepted. */
 export const membership = tenantTable(

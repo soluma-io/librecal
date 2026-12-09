@@ -26,10 +26,10 @@ referenced here: [security.md](./security.md).
   `cli.js` (`migrate`, `rotate-keys`, `create-admin`, `reset-two-factor`).
 - Default command: `node server.js`; migrations run on boot from `instrumentation.ts` (`MIGRATE_ON_START=true`), and `node cli.js migrate` is available for operators who disable that. `PORT` (default 3000) and
   `HOSTNAME=0.0.0.0` are honored by the standalone server.
-- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.28.2`), `:<major>.<minor>`
+- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.29.0`), `:<major>.<minor>`
   (`0.24`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
   tag `0.24`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
-  version (`0.28.2`) if you want to choose every upgrade yourself; you need one for a rollback.
+  version (`0.29.0`) if you want to choose every upgrade yourself; you need one for a rollback.
 - Releases up to 0.11 were published as LibreCal under `ghcr.io/soluma-io/librecal`. That image
   stays available but gets no new versions (see [Upgrading from LibreCal](#upgrading-from-librecal)).
 
@@ -42,7 +42,7 @@ git clone https://github.com/soluma-io/meetpad.git && cd meetpad
 cp .env.example .env
 # edit .env: APP_URL=https://cal.example.com, AUTH_SECRET and ENCRYPTION_KEY (openssl rand -base64 32),
 #   POSTGRES_PASSWORD (openssl rand -hex 24 — it goes into a URL), and your SMTP settings
-MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.28 docker compose up -d --no-build
+MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.29 docker compose up -d --no-build
 ```
 
 Without `MEETPAD_IMAGE` (the older name `OPENCALENDAR_IMAGE` still works) the stack builds the
@@ -72,7 +72,7 @@ services:
       retries: 10
 
   app:
-    image: ghcr.io/soluma-io/meetpad:0.28
+    image: ghcr.io/soluma-io/meetpad:0.29
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -88,7 +88,7 @@ services:
       retries: 5
 
   worker:
-    image: ghcr.io/soluma-io/meetpad:0.28
+    image: ghcr.io/soluma-io/meetpad:0.29
     restart: unless-stopped
     command: ["node", "worker.js"]
     depends_on:
@@ -125,6 +125,8 @@ with a readable error listing missing/invalid values.
 | Variable | Required | Example / default | Purpose |
 |---|---|---|---|
 | `DATABASE_URL` | yes | `postgres://user:pass@host:5432/meetpad` | Postgres connection |
+| `DATABASE_OWNER_URL` | with `MULTI_TENANT` | unset | The tables' owner, for migrations, the job queue, the maintenance job and metrics, when `DATABASE_URL` is the app role ([database roles](#database-roles)) |
+| `MULTI_TENANT` | no | `false` | `true`: several organizations, each on its own hosts, under row-level security ([database roles](#database-roles)). Off, every request belongs to the one organization, whatever its host |
 | `POSTGRES_USER`, `POSTGRES_DB` | `docker-compose.yml` only | `meetpad` (in `.env.example`) | Name of the bundled Postgres's user and database. Left out, they are `opencalendar`: an install made before 0.21 keeps its names ([database names](#database-and-volume-names)) |
 | `APP_URL` | yes | `https://cal.example.com` | Public base URL (links, OAuth callbacks, ICS, CSP); runtime, no rebuild |
 | `AUTH_SECRET` | yes | 32+ random bytes | Better Auth signing secret; also encrypts stored sign-in OAuth tokens (changing it signs everyone out and those users sign in with Google/Microsoft again) |
@@ -465,6 +467,8 @@ An administrator resets a member's two-factor sign-in from **Administration > Us
 docker compose exec app node cli.js reset-two-factor admin@example.com
 ```
 
+On a server with several organizations, name the account's organization: `reset-two-factor admin@example.com --organization acme` (the default is `default`).
+
 It turns two-factor off for that account, removes its secret, backup codes and remembered devices, and signs it out everywhere. The account then signs in with its password; where **Require two-factor** is on, it goes straight to setup again. The command needs the database (it reads `DATABASE_URL` like the app), so only someone with shell access to the server can run it; there is no web or email path around the second factor. It prints what it did to the terminal and leaves no record in the app, so note it in your own operations log.
 
 ## Migrations on start
@@ -504,9 +508,20 @@ organization and needs no change: same compose file, Coolify template and enviro
 - The app keeps connecting as the database user that owns the tables (`POSTGRES_USER` in the
   compose file). Row-level security does not apply to that user, so everything behaves as before.
 - If you run the app as a **different, non-owner database user** (not a documented setup), that
-  user sees no rows after this upgrade. Point `DATABASE_URL` at the owner until a release that
-  supports separate roles (see [database roles](#database-roles)).
+  user sees no rows after this upgrade. Point `DATABASE_URL` at the owner, or upgrade to 0.29 and
+  set up [database roles](#database-roles).
 - Rolling back works as usual: restore the dump taken before the upgrade.
+
+### Upgrading to 0.29: organizations on their own hosts
+
+Nothing changes for a server with one organization: `MULTI_TENANT` is off unless you set it, and
+every request keeps belonging to the `default` organization whatever its host.
+
+- The migration makes emails, usernames, team slugs and a few other keys unique per organization
+  instead of across the server, and adds the `organization_domain` table (empty).
+- Jobs now carry their organization. Jobs queued by 0.28 (reminders, for example) carry none and
+  run as `default`, which is where every row of a 0.28 database is.
+- To serve several organizations, follow [database roles](#database-roles).
 
 ### Upgrading from LibreCal
 
@@ -633,26 +648,64 @@ Meetpad knows two kinds of database user ([ADR-0023](../adr/0023-many-organizati
   which is right for a server with one organization.
 - **The app role** serves requests on a server with several organizations. It must not own the
   tables and must not be a superuser, so row-level security shows it only the current
-  organization's rows:
+  organization's rows.
 
-  ```sql
-  CREATE ROLE meetpad_app LOGIN PASSWORD '...' NOSUPERUSER NOBYPASSRLS;
-  GRANT USAGE ON SCHEMA public TO meetpad_app;
-  GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO meetpad_app;
-  GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO meetpad_app;
-  -- Deleting an organization cascades into every table: only the owner may do it.
-  REVOKE INSERT, UPDATE, DELETE ON organization FROM meetpad_app;
-  -- Tables and sequences that later migrations add (run as the owner, here `meetpad`):
-  ALTER DEFAULT PRIVILEGES FOR ROLE meetpad IN SCHEMA public
-    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO meetpad_app;
-  ALTER DEFAULT PRIVILEGES FOR ROLE meetpad IN SCHEMA public
-    GRANT USAGE ON SEQUENCES TO meetpad_app;
-  ```
+A server with one organization (the compose file, the Coolify template) keeps one owner URL in
+`DATABASE_URL` and changes nothing. A server with several organizations:
 
-In 0.28 the app still connects as the owner on every server; a later release adds a separate URL
-for the owner's work and lets `DATABASE_URL` use the app role. That release also says which rights the role needs
-on the job queue's `pgboss` schema. A server with one organization can
-keep one owner URL.
+1. Migrate as the owner, then create the app role and give it its rights. `grant-app-role` runs
+   the statements below as the owner (`DATABASE_OWNER_URL`, else `DATABASE_URL`):
+
+   ```sh
+   node cli.js migrate
+   psql "$OWNER_URL" -c "CREATE ROLE meetpad_app LOGIN PASSWORD '...' NOSUPERUSER NOBYPASSRLS"
+   node cli.js grant-app-role meetpad_app
+   ```
+
+   ```sql
+   GRANT USAGE ON SCHEMA public TO meetpad_app;
+   GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO meetpad_app;
+   GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO meetpad_app;
+   -- Deleting an organization cascades into every table, and the hosts decide which organization
+   -- a request belongs to: only the owner changes either.
+   REVOKE INSERT, UPDATE, DELETE ON organization, organization_domain FROM meetpad_app;
+   -- Tables and sequences that later migrations add (run as the owner, here `meetpad`):
+   ALTER DEFAULT PRIVILEGES FOR ROLE meetpad IN SCHEMA public
+     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO meetpad_app;
+   ALTER DEFAULT PRIVILEGES FOR ROLE meetpad IN SCHEMA public GRANT USAGE ON SEQUENCES TO meetpad_app;
+   -- The job queue: a job queued inside one of the app's transactions is written as the app role.
+   CREATE SCHEMA IF NOT EXISTS pgboss AUTHORIZATION meetpad;
+   GRANT USAGE ON SCHEMA pgboss TO meetpad_app;
+   GRANT SELECT, INSERT ON ALL TABLES IN SCHEMA pgboss TO meetpad_app;
+   ALTER DEFAULT PRIVILEGES FOR ROLE meetpad IN SCHEMA pgboss GRANT SELECT, INSERT ON TABLES TO meetpad_app;
+   ```
+
+2. Set, on the app and the worker:
+
+   | Variable | Value |
+   | --- | --- |
+   | `DATABASE_URL` | the app role (`postgres://meetpad_app:...@host/meetpad`) |
+   | `DATABASE_OWNER_URL` | the owner: migrations, the job queue, the maintenance job, metrics |
+   | `MULTI_TENANT` | `true` |
+
+   With `MULTI_TENANT=true` the server refuses to start if `DATABASE_URL` is a superuser, has
+   `BYPASSRLS` or owns the tables, since row-level security would not apply to it.
+
+3. Add the organizations and the hosts they answer on. Each organization's primary host is the
+   origin of its emailed links and sign-in callbacks; requests to a host no organization has get
+   a 404 (health checks at `/api/health/*` answer on any host). `default` is the organization a
+   server with one organization has always had.
+
+   ```sh
+   node cli.js add-domain meet.example.com default --primary
+   node cli.js create-organization acme "Acme Inc."
+   node cli.js add-domain acme.meet.example.com acme --primary
+   node cli.js create-admin maya@acme.example --organization acme   # after Maya signs up there
+   ```
+
+Each organization has its own accounts: the same email can sign up on two organizations' hosts and
+gets two accounts, with separate passwords and sessions. Sign-in cookies are host-only, so a
+session never travels to another organization's host.
 
 ## Rollback
 

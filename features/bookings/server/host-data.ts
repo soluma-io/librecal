@@ -1,4 +1,5 @@
 import { and, eq, gt, gte, inArray, lt, sql } from "drizzle-orm";
+import { organizationCacheKey } from "@/db/tenant";
 import { TtlCache } from "@/lib/ttl-cache";
 import type { DbOrTx } from "@/db/client";
 import { booking, bookingHost, slotReservation } from "@/db/schema";
@@ -223,5 +224,5 @@ export async function refreshDisplay<T>(write: Promise<T>): Promise<T> {
 export async function loadHostInputForDisplay(db: DbOrTx, input: HostDataInput): Promise<HostInput> {
   const key = [input.hostId, input.window.start, input.window.end, input.eventType?.id ?? "", JSON.stringify(input.eventType?.limits ?? {}), input.eventType?.seats ?? "", JSON.stringify(input.scopes ?? {})].join("|");
   const { ownHoldHash, ...rest } = input;
-  return withHolds(await displayCache.get(key, () => loadHostData(db, rest)), ownHoldHash);
+  return withHolds(await displayCache.get(await organizationCacheKey(key), () => loadHostData(db, rest)), ownHoldHash);
 }

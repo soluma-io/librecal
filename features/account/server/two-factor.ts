@@ -83,8 +83,12 @@ export async function resetTwoFactor(db: Database, userId: string, source?: Audi
  * their authenticator and codes when no other administrator can reset it for them. Same effect
  * as resetTwoFactor. False when no account has that email.
  */
-export async function resetTwoFactorByEmail(db: Database, email: string): Promise<boolean> {
-  const [row] = await db.select({ id: user.id }).from(user).where(eq(sql`lower(${user.email})`, email.trim().toLowerCase()));
+/** `organizationId`: the account's organization, for a connection row-level security does not limit (the CLI's). */
+export async function resetTwoFactorByEmail(db: Database, email: string, organizationId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(and(eq(user.organizationId, organizationId), eq(sql`lower(${user.email})`, email.trim().toLowerCase())));
   if (!row) return false;
   await resetTwoFactor(db, row.id, { actor: null }, { via: "cli" });
   return true;

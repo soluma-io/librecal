@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, pgEnum, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { check, index, integer, pgEnum, primaryKey, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { booking } from "./scheduling";
 import { tenantTable } from "./organization";
@@ -90,14 +90,14 @@ export const payment = tenantTable(
 export const paymentSettings = tenantTable(
   "payment_settings",
   {
-    id: smallint("id").primaryKey().default(1),
+    id: smallint("id").notNull().default(1),
     provider: paymentProvider("provider").notNull().default("stripe"),
     secretKeySealed: text("secret_key_sealed"),
     webhookSecretSealed: text("webhook_secret_sealed"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
   },
-  (t) => [check("payment_settings_singleton", sql`${t.id} = 1`)],
+  (t) => [primaryKey({ name: "payment_settings_pkey", columns: [t.organizationId, t.id] }), check("payment_settings_singleton", sql`${t.id} = 1`)],
 );
 
 export type PaymentRow = typeof payment.$inferSelect;

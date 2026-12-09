@@ -1,7 +1,9 @@
-import { getPool } from "@/db/client";
+import { Pool } from "pg";
+import { getPool, ownerDatabaseUrl } from "@/db/client";
 import { runMigrations } from "@/db/migrate";
 import { EnvValidationError, getEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { appRoleProblem } from "@/lib/tenant/role-check";
 
 /**
  * Web process startup, called once from instrumentation.ts `register()` before requests are
@@ -20,8 +22,25 @@ export async function bootstrap(): Promise<void> {
   }
 
   if (env.MIGRATE_ON_START) {
-    await runMigrations(getPool());
+    // Migrations run as the owner of the tables (DATABASE_OWNER_URL, else DATABASE_URL).
+    const owner = env.DATABASE_OWNER_URL ? new Pool({ connectionString: ownerDatabaseUrl(env), max: 1 }) : getPool();
+    try {
+      await runMigrations(owner);
+    } finally {
+      if (owner !== getPool()) await owner.end();
+    }
     logger.info("db.migrated");
+  }
+
+  // ADR-0023: several organizations are kept apart by row-level security, which a superuser, a
+  // BYPASSRLS role or the tables' owner skips. Such an app role would serve every organization's
+  // rows to every host, so the server refuses to start instead.
+  if (env.MULTI_TENANT) {
+    const problem = await appRoleProblem(getPool());
+    if (problem) {
+      process.stderr.write(`MULTI_TENANT=true needs DATABASE_URL to be an app role under row-level security, but ${problem}. See docs/03-architecture/self-hosting.md.\n`);
+      process.exit(1);
+    }
   }
 
   if (env.WORKER_MODE === "inline") {

@@ -6,7 +6,7 @@ keys between tenant tables include the organization, so a row can't point into a
 A self-hosted server keeps exactly one organization, from the same code. The first stage adds the
 foundation only: the schema, the tenant context and the tests. The app does not change behaviour.
 
-Last updated: 2026-12-09
+Last updated: 2026-12-09 (Stage 2)
 
 - **Status:** Accepted
 - **Date:** 2026-12-09
@@ -219,6 +219,55 @@ must keep the request's organization.
   organization, the email sender name per organization, and SMS caps per organization.
 - **Later.** Creating and suspending organizations through a platform API, and custom domains.
 
+### Stage 2: request to organization (0.29)
+
+Decided and built:
+
+- **An account per organization.** The same email in two organizations is two accounts, with their
+  own passwords, sessions and settings. Email, username, team slug, blocklist entries, SSO provider
+  ids, delegation domains, instance invitations and rate-limit keys are unique per organization.
+- **A host per organization.** The server-wide `organization_domain` table maps a host (lower case,
+  no port) to its organization; one host per organization is its primary one. Custom domains count
+  once `verified_at` is set. The app role reads it and cannot write it.
+- **`MULTI_TENANT`**, off by default. Off, every request and every connection is `default` and the
+  table is ignored: a self-hosted server changes nothing. On, `proxy.ts` resolves the request's
+  host, answers 404 to an unknown one, and passes the organization to the app in a request header
+  it always sets itself (a client's copy is dropped). The proxy runs on every path but static
+  files. `/api/health/*` and `/api/metrics` answer on any host and belong to no organization.
+- **The pool reads the header.** `TenantPool` stamps each checkout with `runAsTenant`'s
+  organization, else the request header (`headers()`), else none, so a request's queries see only
+  its organization without each call site passing it.
+- **One Better Auth instance per organization**, with the organization's primary origin as its base
+  URL (emailed links and callbacks point at its own host) and its other hosts as trusted origins.
+  Cookies stay host-only. `after()` work keeps the request's organization.
+- **Jobs** carry `organizationId`, added after the payload is validated. Queueing without an
+  organization fails on a multi-tenant server. The worker runs each job inside `runAsTenant` of its
+  organization; a job without one (queued by 0.28) runs as `default`. pg-boss, the heartbeat and the
+  maintenance job connect as the owner (`DATABASE_OWNER_URL`); jobs run on the app role.
+- **Caches** (settings, public booking pages, busy times) and the API's rate buckets are keyed by
+  organization.
+- **The singletons** `instance_settings`, `payment_settings` and `instance_asset` have keys of
+  `(organization_id, …)`, so each organization can write its own row. Reading them per
+  organization in the admin screens and the rest of Stage 3 is unchanged.
+- **API apps** are looked up under row-level security on the request's host: a secret of one
+  organization is unknown (401) on another's host. Resolving an app with no host (a shared API
+  host) is the platform API's.
+- **Roles.** `DATABASE_URL` is the app role, `DATABASE_OWNER_URL` the owner. With `MULTI_TENANT` on,
+  the server refuses to start when `DATABASE_URL` is a superuser, has `BYPASSRLS` or owns tables.
+  `cli grant-app-role`, `create-organization` and `add-domain` set a server up.
+
+Left for later stages:
+
+- **Stage 3:** links built outside a request (jobs' emails, ICS, webhooks) still use `APP_URL`;
+  they move to the organization's primary host. The Stripe webhook path per organization. Settings
+  screens per organization. Invalidating a cache entry clears every organization's entries, which
+  is correct but wider than needed.
+- **Stage 4:** OIDC providers as rows, SAML and delegation domains per organization, the sender name
+  and SMS caps per organization. `sms_opt_out` stays server-wide.
+- **Stage 5:** the platform API: creating and suspending organizations, apps called with no host.
+- **Stage 6 (Soluma's server):** switching to the app role and adding domain rows. Jobs queued
+  before the switch carry no organization and run as `default`.
+
 ## Consequences
 
 ### Positive
@@ -251,8 +300,6 @@ must keep the request's organization.
 
 ### Follow-ups
 
-- Stage 2 as above, starting with a test that runs a real page under `next start` for two hosts, and
-  Better Auth's integration tests as the app role inside an organization.
 - Release notes for the upgrade note above.
 - `EXPLAIN` the insights queries and list views, and add `(organization_id, …)` indexes where plans
   need them.

@@ -43,7 +43,7 @@ async function saveCalendars(userId: string, eventTypeId: string, formData: Form
   if (!parsed.ok) return parsed.state;
   try {
     await setEventTypeCalendars(getDb(), userId, eventTypeId, parsed.data);
-    forgetCachedBusy(userId);
+    await forgetCachedBusy(userId);
     return null;
   } catch (error) {
     if (error instanceof ConnectionError) {

@@ -274,6 +274,13 @@
       "when": 1796813068778,
       "tag": "0038_organizations",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796841906109,
+      "tag": "0039_tenant_requests",
+      "breakpoints": true
     }
   ]
 }

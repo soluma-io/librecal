@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import type { PgBoss } from "pg-boss";
+import type { Job, PgBoss } from "pg-boss";
 import type { Database } from "@/db/client";
 import { user } from "@/db/schema";
 import { createIntegrationDeps } from "@/features/calendars/server/deps";
@@ -12,7 +12,7 @@ import type { Mailer } from "@/lib/email/transport";
 import type { Env } from "@/lib/env";
 import { createSafeFetch } from "@/lib/integrations/safe-fetch";
 import { smsSenderFromEnv } from "@/lib/integrations/sms";
-import { enqueueWith } from "@/lib/jobs/enqueue";
+import { asJobOrganization, enqueueWith } from "@/lib/jobs/enqueue";
 import { type EmailRequest, QUEUES, SCHEDULES, sealEmail } from "@/lib/jobs/queues";
 import type { EnqueueJob } from "./booking-effects";
 import { createBookingEndedHandler } from "./booking-ended";
@@ -31,10 +31,20 @@ import { sql } from "drizzle-orm";
 import { fromDrizzle } from "pg-boss";
 import { createWorkflowRunHandler } from "./workflow-run";
 
-export type WorkerDeps = { db: Database; mailer: Mailer; from: string; cipher: Cipher; env: Env };
+/**
+ * `db` is the app's pool, which stamps each job's organization on its connections (ADR-0023);
+ * `ownerDb` connects as the owner for the maintenance cron, which prunes across organizations.
+ * A server with one URL passes the same database twice.
+ */
+export type WorkerDeps = { db: Database; ownerDb: Database; mailer: Mailer; from: string; cipher: Cipher; env: Env };
 
 /** Registers every queue consumer and cron schedule on a started pg-boss worker instance. */
 export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<void> {
+  // Every consumer runs as its job's organization (ADR-0023); the jobs it queues carry it on.
+  const work = ((name: string, ...rest: unknown[]) => {
+    const handler = rest.pop() as (jobs: Job<unknown>[]) => Promise<unknown>;
+    return (boss.work as (...args: unknown[]) => Promise<string>)(name, ...rest, asJobOrganization(handler));
+  }) as PgBoss["work"];
   const enqueueEmail = async (email: EmailRequest, id?: string) => {
     await enqueueWith(boss, "emailSend", sealEmail(deps.cipher, email), id ? { id } : {});
   };
@@ -56,7 +66,7 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
   // Throughput comes from concurrent consumers instead (plus LISTEN/NOTIFY wake-ups).
   // Retries and delayed jobs (reminders) send no NOTIFY, so the backstop poll stays short.
   const polling = { pollingIntervalSeconds: 1, notifyPollingIntervalSeconds: 2 };
-  await boss.work(
+  await work(
     QUEUES.emailSend.name,
     { batchSize: 1, localConcurrency: 4, ...polling },
     createEmailSendHandler({
@@ -72,13 +82,13 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
       defaultLocale: async () => defaultLocale((await getInstanceSettings(deps.db)).defaultLocale, deps.env.DEFAULT_LOCALE),
     }),
   );
-  await boss.work(
+  await work(
     QUEUES.bookingProcess.name,
     { batchSize: 1, includeMetadata: true, localConcurrency: 2, ...polling },
     createBookingProcessHandler({ db: deps.db, cipher: deps.cipher, appUrl: deps.env.APP_URL, authSecret: deps.env.AUTH_SECRET, integrations, enqueueEmail, enqueueJob, payments }),
   );
   const sms = smsSenderFromEnv(deps.env);
-  await boss.work(
+  await work(
     QUEUES.workflowRun.name,
     { batchSize: 1, localConcurrency: 2, ...polling },
     createWorkflowRunHandler({
@@ -93,25 +103,25 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
       allowPrivate: deps.env.WEBHOOK_ALLOW_PRIVATE,
     }),
   );
-  await boss.work(
+  await work(
     QUEUES.smsSend.name,
     { batchSize: 1, localConcurrency: 2, ...polling },
     createSmsSendHandler({ db: deps.db, cipher: deps.cipher, sms, now: Date.now, perNumberDaily: deps.env.SMS_PER_NUMBER_DAILY, dailyLimit: deps.env.SMS_DAILY_LIMIT }),
   );
-  await boss.work(
+  await work(
     QUEUES.bookingEnded.name,
     { batchSize: 1 },
     createBookingEndedHandler({ db: deps.db, enqueueDelivery: (deliveryId) => enqueueJob("webhookDeliver", { deliveryId }, { id: deliveryId }) }),
   );
   const enqueueDelivery = (deliveryId: string) => enqueueJob("webhookDeliver", { deliveryId }, { id: deliveryId });
-  await boss.work(QUEUES.bookingStarted.name, { batchSize: 1 }, createBookingStartedHandler({ db: deps.db, enqueueDelivery }));
-  await boss.work(QUEUES.formNoBooking.name, { batchSize: 1 }, createFormNoBookingHandler({ db: deps.db, enqueueDelivery, enqueueJob, now: Date.now }));
-  await boss.work(
+  await work(QUEUES.bookingStarted.name, { batchSize: 1 }, createBookingStartedHandler({ db: deps.db, enqueueDelivery }));
+  await work(QUEUES.formNoBooking.name, { batchSize: 1 }, createFormNoBookingHandler({ db: deps.db, enqueueDelivery, enqueueJob, now: Date.now }));
+  await work(
     QUEUES.webhookDeliver.name,
     { batchSize: 1, includeMetadata: true, localConcurrency: 4, ...polling },
     createWebhookDeliverHandler({ db: deps.db, cipher: deps.cipher, allowPrivate: deps.env.WEBHOOK_ALLOW_PRIVATE }),
   );
-  await boss.work(
+  await work(
     QUEUES.delegationProvision.name,
     { batchSize: 1, localConcurrency: 2, ...polling },
     createDelegationProvisionHandler({
@@ -121,12 +131,13 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
       },
     }),
   );
-  await boss.work(QUEUES.paymentExpire.name, { batchSize: 1, ...polling }, createPaymentExpireHandler(paymentJobs));
-  await boss.work(QUEUES.paymentRefund.name, { batchSize: 1, ...polling }, createPaymentRefundHandler(paymentJobs));
-  await boss.work(QUEUES.paymentTell.name, { batchSize: 1, ...polling }, createPaymentTellHandler(paymentJobs));
+  await work(QUEUES.paymentExpire.name, { batchSize: 1, ...polling }, createPaymentExpireHandler(paymentJobs));
+  await work(QUEUES.paymentRefund.name, { batchSize: 1, ...polling }, createPaymentRefundHandler(paymentJobs));
+  await work(QUEUES.paymentTell.name, { batchSize: 1, ...polling }, createPaymentTellHandler(paymentJobs));
   // A close or refund that spent its retries goes to the audit log, where an administrator sees it.
-  await boss.work(QUEUES.paymentExpire.deadLetter, { batchSize: 1, ...polling }, createPaymentDeadHandler(paymentJobs, "paymentExpire"));
-  await boss.work(QUEUES.paymentRefund.deadLetter, { batchSize: 1, ...polling }, createPaymentDeadHandler(paymentJobs, "paymentRefund"));
-  await boss.work(QUEUES.maintenance.name, createMaintenanceHandler({ db: deps.db }));
+  await work(QUEUES.paymentExpire.deadLetter, { batchSize: 1, ...polling }, createPaymentDeadHandler(paymentJobs, "paymentExpire"));
+  await work(QUEUES.paymentRefund.deadLetter, { batchSize: 1, ...polling }, createPaymentDeadHandler(paymentJobs, "paymentRefund"));
+  // System work across organizations, on the owner's connection (no organization, no wrapper).
+  await boss.work(QUEUES.maintenance.name, createMaintenanceHandler({ db: deps.ownerDb }));
   for (const { queue, cron } of SCHEDULES) await boss.schedule(queue, cron);
 }

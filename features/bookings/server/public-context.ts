@@ -1,5 +1,6 @@
 import { getDb } from "@/db/client";
 import { scheduleForEventType } from "@/features/schedules/server/service";
+import { organizationCacheKey } from "@/db/tenant";
 import { TtlCache } from "@/lib/ttl-cache";
 import { resolveBookingTarget, type TargetKey } from "./targets";
 
@@ -25,9 +26,10 @@ async function load(key: TargetKey) {
 const globalCaches = globalThis as typeof globalThis & { __meetpadPublicContextCache?: TtlCache<Awaited<ReturnType<typeof load>>> };
 const cache = (globalCaches.__meetpadPublicContextCache ??= new TtlCache<Awaited<ReturnType<typeof load>>>(PUBLIC_CONTEXT_TTL_MS, 2000));
 
-export function publicBookingContext(key: TargetKey) {
+export async function publicBookingContext(key: TargetKey) {
   const id = [key.team ?? "", key.username ?? "", key.slug].map((v) => v.toLowerCase()).join("/");
-  return cache.get(id, () => load(key));
+  // Usernames and team slugs repeat across organizations (ADR-0023): the key includes it.
+  return cache.get(await organizationCacheKey(id), () => load(key));
 }
 
 export function invalidatePublicContext(): void {

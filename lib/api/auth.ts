@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { account, app, appUsage, user } from "@/db/schema";
 import { getDb } from "@/db/client";
+import { organizationCacheKey } from "@/db/tenant";
 import { OIDC_PROVIDER_ID } from "@/lib/auth/oidc";
 import { tokenMatches } from "@/lib/ids";
 import { actAsHeader } from "./act-as";
@@ -168,7 +169,7 @@ export async function authenticate(request: Request, scope: ApiScope | null, db:
   const caller = await findCaller(db, token, actAsHeader(request.headers), now);
   if (caller === "unauthorized") return fail(request, "unauthorized", "This app secret is not valid, or the app was revoked or its secret rotated.", { headers: challenge });
   if (typeof caller === "string") return refuse(request, caller);
-  const rate = takeApiRate(`${caller.appId}:${caller.user.id}`, now);
+  const rate = takeApiRate(await organizationCacheKey(`${caller.appId}:${caller.user.id}`), now);
   if (!rate.ok) return fail(request, "rate_limited", "Too many requests for this app and person. Try again shortly.", { headers: { ...rateHeaders(rate), "Retry-After": String(rate.resetSeconds) } });
   if (scope && !caller.scopes.includes(scope)) return fail(request, "forbidden", `This app lacks the ${scope} scope.`, { headers: rateHeaders(rate) });
   return { ...caller, rate };
