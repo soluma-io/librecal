@@ -86,6 +86,14 @@ async function checkWidth(page: Page, route: AppRoute & { kind: string }) {
   if (split) {
     const preview = await box(page, "#editor-preview");
     check(Math.round(preview.x + preview.width), `${route.name}: the preview ends 16 px before the main view's right`).toBeGreaterThanOrEqual(Math.round(main.x + main.width - GUTTER - NEAR));
+    // The page is drawn smaller, never laid out smaller: CSS zoom rounds each glyph and times read "9:4 5 AM".
+    const scaled = await page.locator("#editor-preview [data-preview-scale]").evaluateAll((els) =>
+      els.map((el) => ({ zoom: getComputedStyle(el.firstElementChild!).zoom, height: Math.round(el.getBoundingClientRect().height), drawn: Math.round(el.firstElementChild!.getBoundingClientRect().height) })),
+    );
+    for (const s of scaled) {
+      check(s.zoom, `${route.name}: the preview is scaled with a transform, not zoom`).toBe("1");
+      check(Math.abs(s.height - s.drawn), `${route.name}: the preview's box is as tall as the page it draws`).toBeLessThanOrEqual(1);
+    }
   }
 }
 
@@ -251,13 +259,15 @@ async function checkPhone(page: Page, route: AppRoute) {
  * chips (`data-chip`) and read-only values are their own kinds.
  */
 const FIELDS =
-  "[data-shell=content] :is([data-slot=input], [data-slot=textarea], [data-slot=select-trigger], [data-slot=combobox-trigger], [data-slot=date-picker-trigger])";
+  "[data-shell=content] :is([data-slot=input], [data-slot=textarea], [data-slot=select-trigger], [data-slot=combobox-trigger], [data-slot=date-picker-trigger], [data-field-group])";
 
 async function checkFields(page: Page, route: AppRoute) {
   const looks = await page.locator(FIELDS).evaluateAll((els) =>
     els
-      .filter((el) => (el as HTMLElement).offsetParent !== null && !el.closest("[data-chip]") && !(el as HTMLInputElement).readOnly && !(el as HTMLInputElement).disabled)
-      .filter((el) => el.getAttribute("aria-invalid") !== "true" && el !== document.activeElement)
+      // A field group (a prefix and its input) is one field: its own box is measured, not the input inside it.
+      .filter((el) => (el as HTMLElement).offsetParent !== null && !el.closest("[data-chip]") && !el.parentElement?.closest("[data-field-group]"))
+      .filter((el) => !(el as HTMLInputElement).readOnly && !(el as HTMLInputElement).disabled)
+      .filter((el) => el.getAttribute("aria-invalid") !== "true" && !el.contains(document.activeElement))
       .map((el) => {
         const cs = getComputedStyle(el);
         return `${cs.borderTopStyle} ${cs.borderTopColor} ${cs.borderTopLeftRadius} ${cs.backgroundColor}`;
@@ -278,7 +288,7 @@ async function checkFields(page: Page, route: AppRoute) {
  * row's select up to its Add button); a hint sits under its label, never under a field; the section's heading sits
  * where every section's does, with or without an add button beside it.
  */
-const EDITOR_HEADING_TOP = 24;
+const EDITOR_HEADING_TOP = 0;
 async function checkEditorColumn(page: Page, route: AppRoute) {
   const short = await page.locator("[data-field-control]").evaluateAll((cols) =>
     cols.flatMap((col) => {
@@ -300,10 +310,12 @@ async function checkEditorColumn(page: Page, route: AppRoute) {
     hints.filter((h) => (h as HTMLElement).offsetParent !== null && !h.closest("[data-slot=field-content], li")).map((h) => (h.textContent ?? "").slice(0, 40)),
   );
   check(loose, `${route.name}: hints sit under their labels`).toEqual([]);
-  const content = await box(page, "[data-shell=content]");
-  const heading = page.locator("[data-shell=content] section:not([hidden]) h2").locator("visible=true").first();
-  const h = (await heading.count()) > 0 ? await heading.boundingBox() : null;
-  if (h) check(Math.round(h.y - content.y), `${route.name}: the section's heading sits where every section's does`).toBe(EDITOR_HEADING_TOP);
+  // Measured from the section's own top, so a managed copy's notice above it moves both alike.
+  const top = await page.locator("[data-shell=content] section:not([hidden])").evaluateAll((sections) => {
+    const s = sections.find((el) => (el as HTMLElement).offsetParent !== null && el.querySelector("h2"));
+    return s ? Math.round(s.querySelector("h2")!.getBoundingClientRect().top - s.getBoundingClientRect().top) : null;
+  });
+  if (top !== null) check(top, `${route.name}: the section's heading sits where every section's does`).toBe(EDITOR_HEADING_TOP);
 }
 
 /** The nav column a page shows: the app's, or the one that takes its place. */

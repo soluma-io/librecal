@@ -64,9 +64,10 @@ export function TextSetting<V extends Values>({ form, name, label, hint, multili
       {multiline ? (
         <Textarea rows={3} {...common} />
       ) : prefix ? (
-        <div className="flex h-8 min-w-0 items-stretch rounded-lg border border-input focus-within:border-foreground has-aria-invalid:border-destructive max-medium:h-10">
+        // The group is the field (one border, corners and fill); the input inside it has none of its own.
+        <div data-field-group className="flex h-8 min-w-0 items-stretch overflow-hidden rounded-lg border border-input bg-background focus-within:border-foreground has-aria-invalid:border-destructive max-medium:h-10">
           <span className="flex max-w-[55%] shrink-0 items-center truncate border-r border-input px-3 text-sm text-muted-foreground">{prefix}</span>
-          <Input {...common} className="h-full rounded-l-none border-0 focus-visible:border-0 aria-invalid:ring-0" />
+          <Input {...common} className="h-full rounded-none border-0 focus-visible:border-0 aria-invalid:ring-0" />
         </div>
       ) : (
         <Input {...common} className={CONFIG_FIELD_CLASS} />

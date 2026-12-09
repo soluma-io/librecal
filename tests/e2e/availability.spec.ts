@@ -152,7 +152,7 @@ test("an old address for the new-schedule sheet beside a schedule opens it on th
   await expect(page.locator("[data-shell=sheet]").getByRole("heading", { name: "New schedule" })).toBeVisible();
 });
 
-test("the troubleshooter: under Availability, inputs in the view row, a table of Time, Status and Because of", async ({
+test("the troubleshooter: under Availability, inputs in a filter row, a table of Time, Status and Because of", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -164,7 +164,8 @@ test("the troubleshooter: under Availability, inputs in the view row, a table of
   await expectTopBar(page, "Availability", ["Troubleshooter"]);
   await expect(bar.locator("h1").getByRole("link", { name: "Availability" })).toHaveAttribute("href", "/availability");
   await expect(bar.getByRole("link", { name: /New schedule/ })).toHaveCount(0);
-  const row = page.locator("[data-shell=view-row]");
+  const row = page.getByRole("group", { name: "Event type, host and date" });
+  await expect(row).toHaveAttribute("data-filter-row", "");
   await expect(row).toContainText("Event type");
   await expect(row).toContainText("Host");
   await expect(row).toContainText("Date");
@@ -172,4 +173,10 @@ test("the troubleshooter: under Availability, inputs in the view row, a table of
   await expect(page.getByRole("columnheader", { name: "Status" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Because of" })).toBeVisible();
   await expectAccessible(page);
+  // On a phone the reason folds under the status, and the filters take the whole width.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("columnheader", { name: "Because of" })).toBeHidden();
+  await expect(page.locator("[data-troubleshoot-slot] td span.block").first()).toBeVisible();
+  const widths = await row.locator("[data-chip]").evaluateAll((chips) => chips.map((c) => Math.round(c.getBoundingClientRect().width)));
+  expect(new Set(widths).size, `chips: ${widths}`).toBe(1);
 });

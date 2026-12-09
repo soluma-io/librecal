@@ -111,7 +111,7 @@ test("a German host sees the list, a schedule, the new schedule sheet and the tr
   await page.goto(`/availability/troubleshoot?date=${wednesday.toISOString().slice(0, 10)}`);
   await expectTopBar(page, de("availability", "page.title"), [de("availability", "troubleshoot.title")]);
   await expect(bar.locator("h1").getByRole("link", { name: de("availability", "page.title") })).toBeVisible();
-  const controls = page.locator('[data-shell="view-row"]');
+  const controls = page.getByRole("group", { name: de("availability", "troubleshoot.filtersLabel") });
   await expect(controls).toContainText(de("availability", "troubleshoot.eventType"));
   await expect(controls).toContainText(de("availability", "troubleshoot.host"));
   await expect(controls).toContainText(de("availability", "troubleshoot.date"));

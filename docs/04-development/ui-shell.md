@@ -155,8 +155,9 @@ ground above it with the 16 px gutter. A booking page keeps its way back to the 
   (muted fill, muted text) is the one other kind. A field that opens a list ends with the one
   chevron, ⌄ (`FieldChevron`), never ⇕. Build fields from `Input`, `Textarea`, `SelectTrigger`,
   `Combobox` and `DatePicker` (the last two take `FIELD_TRIGGER_CLASS` from `select.tsx`); a page
-  sets a field's height and width, never its border, corners or fill. Filter chips (dashed, in a
-  filter row, `data-chip`) are not fields.
+  sets a field's height and width, never its border, corners or fill. A field with a prefix (an
+  address before the slug) is one group (`data-field-group`) that carries the look; the input inside
+  it has none. Filter chips (dashed, in a filter row, `data-chip`) are not fields.
 - **Switch or checkbox.** A **switch** turns one setting on or off — of the event type ("Requires
   confirmation"), of an item in a list (a question's Required, a host's Fixed) or of a date ("Unavailable
   all day"). A **checkbox** picks items from a list or a set (more durations, the hosts, the members
@@ -212,7 +213,7 @@ to `form`).
   whole width and square on a phone) and booking pages for the way back to the host.
   A new page goes into `routes.ts` with its kind. Mark new parts with the hooks the checks read:
   `data-row-text`/`data-row-action`, `data-meta-line`, `data-row-menu`, `data-filter-row`, `data-public-card`,
-  `data-public-back`, `data-pick-list`, `data-chip`.
+  `data-public-back`, `data-pick-list`, `data-chip`, `data-field-group`.
 - **Before every release**, take the contact sheets and look at every screen side by side:
 
   ```sh
