@@ -6,7 +6,7 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
-## [0.25.1] - 2026-12-09
+## [0.26.1] - 2026-12-09
 
 A deletion's cancellation emails can't be lost any more, a booker who cancels just before their
 host's deletion gets their own cancellation email, and an administrator's **Open booking** in
@@ -32,11 +32,42 @@ Settings > Payments opens the booking. No migration.
 - When Stripe keeps refusing a deletion's refund or checkout close, the message now says what to
   do: an administrator refunds the payment or expires the checkout in Stripe's Dashboard, then
   deletes again; a person deleting their own account asks an administrator.
+- The image tag in README.md, docker-compose.yml and the self-hosting guide follows the current minor
+  again (`:0.26`; 0.25.0 and 0.26.0 left it at `:0.24`).
 
 ### Upgrade notes
 - Update the worker as well as the web service: it runs the new `payment.tell` queue. No
-  migration and no new setting. Rolling back to 0.25.0 needs nothing else (0.25.0 leaves queued
+  migration and no new setting. Rolling back to 0.26.0 needs nothing else (0.26.0 leaves queued
   `payment.tell` jobs alone).
+## [0.26.0] - 2026-12-08
+
+Six settings the event type editor lacked, each in its section. Migration 0037 adds their columns;
+existing event types keep today's behaviour.
+
+### Added
+- **Booking form: first and last name.** Ask for them in two fields instead of one name; prefill
+  links can use `firstName` and `lastName`. Event types that had this turned on through the API
+  can now be booked from the booking page.
+- **Privacy & security: confirm the booker's email with a code.** The first press on Confirm
+  emails a code; the booking is made once it is entered. A reschedule through the booking's own
+  link is not asked again.
+- **Privacy & security: leave the booker's notes out of calendar events** written to connected
+  calendars and attached to emails. The emails and Meetpad still show them.
+- **Reschedule & cancel: require a cancellation reason** from the booker, the host, or both. The
+  server refuses an empty reason on every path (booking link, dashboard, team admins, bulk cancel,
+  REST API); cancellations Meetpad makes itself are never asked.
+- **Limits & buffers: only the first free time of each day.** Counted in the host's schedule time
+  zone; a later time cannot be booked with a crafted link either, and the troubleshooter explains
+  the hidden times.
+- **Confirmation: reply-to address** for the booker's emails (confirmations, reminders,
+  cancellations, reschedule requests), used even when the host's email is hidden.
+- **Appearance: the layout the booking page opens in, and the first day of its week.** A
+  `?layout=` link still wins; the week follows the host's setting unless one is chosen.
+
+### Changed
+- A reschedule request email follows "Hide my email address from bookers" like the other booker
+  emails.
+
 ## [0.25.0] - 2026-12-08
 
 The event type editor takes over the sidebar, like Settings: its sections in four groups, each at

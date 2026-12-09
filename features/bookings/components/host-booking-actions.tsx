@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { FormField } from "@/components/form-field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
@@ -99,6 +100,7 @@ function CancelDialog({
   teamId,
   invitee,
   unpaid,
+  reasonRequired,
   open,
   onOpenChange,
 }: {
@@ -107,6 +109,8 @@ function CancelDialog({
   invitee: Invitee;
   /** Still awaiting payment (PAY-003): confirmed to no one, so nobody is emailed and the checkout closes. */
   unpaid: boolean;
+  /** The event type asks the host for a reason to cancel; the server refuses an empty one. */
+  reasonRequired: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -114,6 +118,10 @@ function CancelDialog({
   const st = useServerText();
   const [state, action, pending] = useActionState<ActionState, FormData>(teamId ? teamAdminCancelAction : hostCancelAction, idle);
   const inputId = `reason-${bookingId}`;
+  const reasonError = state.status === "error" ? state.fieldErrors?.reason : undefined;
+  const label = unpaid
+    ? t(reasonRequired ? "reasonLabelUnpaidRequired" : "reasonLabelUnpaid")
+    : t(reasonRequired ? "reasonLabelRequired" : "reasonLabel", { name: invitee.name });
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
@@ -124,11 +132,17 @@ function CancelDialog({
         <form action={action} className="flex flex-col gap-4">
           <input type="hidden" name="bookingId" value={bookingId} />
           {teamId && <input type="hidden" name="teamId" value={teamId} />}
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={inputId}>{unpaid ? t("reasonLabelUnpaid") : t("reasonLabel", { name: invitee.name })}</Label>
-            <Input id={inputId} name="reason" maxLength={500} />
-          </div>
-          {state.status === "error" && (
+          <FormField label={label} htmlFor={inputId} error={st(reasonError)}>
+            <Input
+              id={inputId}
+              name="reason"
+              maxLength={500}
+              required={reasonRequired}
+              aria-invalid={reasonError ? true : undefined}
+              aria-describedby={reasonError ? `${inputId}-error` : undefined}
+            />
+          </FormField>
+          {state.status === "error" && !reasonError && (
             <Alert variant="destructive">
               <AlertDescription>{st(state.message)}</AlertDescription>
             </Alert>
@@ -160,6 +174,7 @@ export function BookingMenu({
   reassign = false,
   cancel,
   unpaid = false,
+  reasonRequired = false,
   noShow,
   onSent,
 }: {
@@ -172,6 +187,8 @@ export function BookingMenu({
   cancel: boolean;
   /** The booking still awaits payment: the cancel dialog says nobody is emailed. */
   unpaid?: boolean;
+  /** The event type asks the host for a reason to cancel. */
+  reasonRequired?: boolean;
   noShow?: { host: { noShow: boolean; name?: string }; attendees: NoShowPerson[] };
   onSent: (message: string) => void;
 }) {
@@ -194,7 +211,7 @@ export function BookingMenu({
       {decline && <DeclineDialog bookingId={bookingId} name={invitee.name} open={dialog === "decline"} onOpenChange={close} />}
       {reschedule && <RescheduleDialog bookingId={bookingId} invitee={invitee} open={dialog === "reschedule"} onOpenChange={close} onSent={onSent} />}
       {reassign && <ReassignDialog bookingId={bookingId} open={dialog === "reassign"} onOpenChange={close} onSent={onSent} />}
-      {cancel && <CancelDialog bookingId={bookingId} teamId={teamId} invitee={invitee} unpaid={unpaid} open={dialog === "cancel"} onOpenChange={close} />}
+      {cancel && <CancelDialog bookingId={bookingId} teamId={teamId} invitee={invitee} unpaid={unpaid} reasonRequired={reasonRequired} open={dialog === "cancel"} onOpenChange={close} />}
     </>
   );
 }

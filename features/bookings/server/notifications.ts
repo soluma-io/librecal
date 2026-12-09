@@ -74,6 +74,15 @@ function privateNotes(details: BookingDetails, row: BookingRow, viewer?: Attende
   return row.notes;
 }
 
+/**
+ * The event type's mail and calendar settings: where the booker's replies go, whether the
+ * organizer's address is hidden (EVT-023), and whether calendar events leave out the booker's
+ * notes and answers. All optional, so details loaded without them keep the defaults.
+ */
+export type EventTypeMailSettings = { hideOrganizerEmail?: boolean; replyToEmail?: string | null; hideCalendarNotes?: boolean };
+
+export const mailSettings = (details: Pick<BookingDetails, "eventType">): EventTypeMailSettings => details.eventType;
+
 /** Attendees a given viewer may see: seated events hide other seats unless allowed (EVT-012). */
 function visibleAttendees(details: BookingDetails, viewer?: AttendeeRow): AttendeeRow[] {
   const seated = details.eventType.seatsPerSlot !== null;
@@ -90,7 +99,8 @@ function icsEvent(details: BookingDetails, row: BookingRow, appUrl: string, now:
     end: row.endAt.getTime(),
     stamp: now,
     summary: row.title,
-    description: privateNotes(details, row, options.viewer) ?? undefined,
+    // The booker's notes stay in the emails and the booking page, not in calendars, when the event type says so.
+    description: (mailSettings(details).hideCalendarNotes ? null : privateNotes(details, row, options.viewer)) ?? undefined,
     location: bookingLocation(row),
     url: manageUrl(appUrl, row.uid),
     organizer: { name: details.host.name, email: options.anonymous ? `no-reply@${hostname}` : details.host.email },
@@ -136,17 +146,21 @@ type Recipient = { to: string; guest: boolean; audience: "attendee" | "host"; or
  * Reply-To for a booking email (Soluma): mail goes out from a no-reply sender, so a reply goes to
  * the other party: the host for the invitee and their guests, the booker for every host. Not set
  * when it would point back at the recipient.
+ *
+ * An event type's own reply-to address replaces the host's on attendee mail. It is the owner's
+ * chosen address, so it applies even when the organizer's address is hidden (EVT-023): hiding is
+ * about the host's own address. Mail to the hosts still replies to the booker.
  */
 export function replyToFor(
   audience: "attendee" | "host",
   to: string,
   host: { email: string },
   booker?: { email: string },
-  hideOrganizerEmail = false,
+  settings: EventTypeMailSettings = {},
 ): { replyTo?: string } {
   // EVT-023: attendees never learn the organizer's address from a reply path.
-  if (audience === "attendee" && hideOrganizerEmail) return {};
-  const other = audience === "attendee" ? host.email : booker?.email;
+  const forAttendee = settings.replyToEmail || (settings.hideOrganizerEmail ? undefined : host.email);
+  const other = audience === "attendee" ? forAttendee : booker?.email;
   return other && other.toLowerCase() !== to.toLowerCase() ? { replyTo: other } : {};
 }
 
@@ -212,7 +226,7 @@ export function buildBookingEmails(event: BookingEmailEvent, appUrl: string, now
   return recipients(event, appUrl).map((r): EmailRequest => {
     const view = { ...common, audience: r.audience, timeZone: r.timeZone, locale: r.locale, hour12: r.hour12 };
     const hide = Boolean(event.details.eventType.hideOrganizerEmail);
-    const reply = replyToFor(r.audience, r.to, event.details.host, booker, hide);
+    const reply = replyToFor(r.audience, r.to, event.details.host, booker, mailSettings(event.details));
     const viewer = r.audience === "attendee" ? r.viewer : undefined;
     // EVT-023: the attendee's invitation names this instance's no-reply organizer.
     const anonymous = hide && r.audience === "attendee";

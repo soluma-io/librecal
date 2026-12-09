@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import type { EmailRequest } from "@/lib/jobs/queues";
+import type { WorkflowRow, WorkflowStepRow } from "../server/service";
+import { runEmailStep } from "./email";
+import type { StepDeps, StepSubject } from "./types";
+
+const START = Date.parse("2026-10-05T10:00:00Z");
+
+const person = (id: string, name: string, isGuest = false) => ({ id, name, email: `${name}@example.com`, isGuest, firstName: null, lastName: null, responses: null, notes: null, locale: "en", timeZone: "UTC" });
+const host = { id: "h1", name: "Ada", email: "ada@example.com", locale: "en", timeZone: "UTC", timeFormat: 24 };
+
+const subject = (eventType: Record<string, unknown> = {}) =>
+  ({
+    kind: "booking",
+    details: {
+      booking: {
+        id: "b1",
+        uid: "u1",
+        icalUid: "ical1",
+        sequence: 0,
+        title: "Intro",
+        status: "accepted",
+        startAt: new Date(START),
+        endAt: new Date(START + 1_800_000),
+        locationValue: null,
+        notes: "Please call my mobile",
+        responses: {},
+        manageTokenSealed: null,
+      },
+      attendees: [person("a1", "grace"), person("a2", "guest", true)],
+      eventType: { slug: "intro", questions: [], seatsPerSlot: null, seatsShowAttendees: false, hideOrganizerEmail: false, ...eventType },
+      host,
+      hosts: [host],
+    },
+  }) as unknown as StepSubject;
+
+const step = (config: unknown) => ({ id: "s1", workflowId: "w1", position: 0, kind: "email", config }) as WorkflowStepRow;
+const run = { jobId: "job-1", workflow: { id: "w1" } as WorkflowRow };
+
+async function send(recipient: "attendees" | "host", eventType: Record<string, unknown> = {}, attachIcs = false): Promise<EmailRequest[]> {
+  const sent: EmailRequest[] = [];
+  const deps = { db: {}, appUrl: "https://cal.example.com", now: () => START, enqueueEmail: async (email: EmailRequest) => void sent.push(email) } as unknown as StepDeps;
+  await runEmailStep(step({ recipient, address: null, subject: "Reminder", body: "See you", attachIcs }), subject(eventType), run, deps);
+  return sent;
+}
+
+const replyTos = (emails: EmailRequest[]) => Object.fromEntries(emails.map((e) => [e.to, e.replyTo ?? null]));
+
+describe("email step Reply-To", () => {
+  it("attendee mail replies to the host by default", async () => {
+    expect(replyTos(await send("attendees"))).toEqual({ "grace@example.com": "ada@example.com", "guest@example.com": "ada@example.com" });
+  });
+
+  it("attendee mail replies to the event type's reply-to address when set", async () => {
+    expect(replyTos(await send("attendees", { replyToEmail: "team@example.com" }))).toEqual({ "grace@example.com": "team@example.com", "guest@example.com": "team@example.com" });
+  });
+
+  it("the reply-to address applies even when the organizer's address is hidden", async () => {
+    expect(replyTos(await send("attendees", { hideOrganizerEmail: true }))).toEqual({ "grace@example.com": null, "guest@example.com": null });
+    expect(replyTos(await send("attendees", { hideOrganizerEmail: true, replyToEmail: "team@example.com" }))).toEqual({ "grace@example.com": "team@example.com", "guest@example.com": "team@example.com" });
+  });
+
+  it("host mail still replies to the booker", async () => {
+    expect(replyTos(await send("host", { replyToEmail: "team@example.com" }))).toEqual({ "ada@example.com": "grace@example.com" });
+  });
+});
+
+describe("email step invitation", () => {
+  const ics = (emails: EmailRequest[]) => ((emails[0].props as { ics?: { content: string } }).ics?.content ?? "").replace(/\r\n[ \t]/g, "");
+
+  it("carries the booker's notes, unless the event type hides them from calendars", async () => {
+    expect(ics(await send("attendees", {}, true))).toContain("DESCRIPTION:Please call my mobile");
+    const hidden = ics(await send("attendees", { hideCalendarNotes: true }, true));
+    expect(hidden).toContain("BEGIN:VEVENT");
+    expect(hidden).not.toContain("DESCRIPTION");
+    expect(hidden).not.toContain("mobile");
+  });
+});

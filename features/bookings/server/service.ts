@@ -27,9 +27,10 @@ import {
 import { type TeamActor, requireTeamFor } from "@/features/teams/server/actor";
 import { tabForBooking } from "../booking-link";
 import { canRequestReschedule } from "../reschedulable";
+import { cancelReasonRequired, type CancellationReasonRequired } from "../cancel-reason";
 import { hostsWithinMaxLead, limitScopesFor } from "./assign";
 import { roundRobinStats } from "./rr-counts";
-import { attendeeMayCancel, findSeat, lockSeries, policyFor } from "./decisions";
+import { assertCancelReason, attendeeMayCancel, findSeat, lockSeries, policyFor } from "./decisions";
 import { teamBookingWhere } from "./team-list";
 import { invalidateHostDisplayCache, loadHostInput, loadHostInputForDisplay, refreshDisplay } from "./host-data";
 
@@ -238,8 +239,12 @@ export type BookingEventTypeInfo = {
   disableCancelling: boolean;
   disableRescheduling: boolean;
   cancelCutoffMinutes: number | null;
+  /** Who must give a reason to cancel (the booker's cancel form asks for one when it is them). */
+  cancellationReasonRequired?: CancellationReasonRequired;
   /** EVT-023: attendee emails and invitations do not carry the organizer's address. */
   hideOrganizerEmail?: boolean;
+  replyToEmail?: string | null;
+  hideCalendarNotes?: boolean;
   /** Question labels by key, to show answers (EVT-009). */
   questions: { key: string; label: string }[];
 };
@@ -281,7 +286,10 @@ export async function bookingDetails(db: DbOrTx, row: BookingRow): Promise<Booki
         disableCancelling: eventType.disableCancelling,
         disableRescheduling: eventType.disableRescheduling,
         cancelCutoffMinutes: eventType.cancelCutoffMinutes,
+        cancellationReasonRequired: eventType.cancellationReasonRequired,
         hideOrganizerEmail: eventType.hideOrganizerEmail,
+        replyToEmail: eventType.replyToEmail,
+        hideCalendarNotes: eventType.hideCalendarNotes,
       })
       .from(eventType)
       .where(eq(eventType.id, row.eventTypeId)),
@@ -340,9 +348,10 @@ async function cancel(
     if (!row) throw new BookingFailure("NOT_FOUND");
     if (!(ACTIVE as readonly string[]).includes(row.status)) throw new BookingFailure("ALREADY_CANCELLED");
     if (!input.allowPast && row.endAt.getTime() <= input.now) throw new BookingFailure("IN_PAST");
-    if (input.by === "attendee") {
+    if (input.by !== "system") {
       const policy = await policyFor(tx, row.eventTypeId);
-      if (policy && !attendeeMayCancel(policy, row.startAt.getTime(), input.now)) throw new BookingFailure("NOT_ALLOWED");
+      if (input.by === "attendee" && policy && !attendeeMayCancel(policy, row.startAt.getTime(), input.now)) throw new BookingFailure("NOT_ALLOWED");
+      assertCancelReason(policy?.cancellationReasonRequired, input.by, input.reason);
     }
     await deactivate(tx, row.id);
     const [next] = await tx
@@ -352,7 +361,7 @@ async function cancel(
         // A dead booking keeps no decryptable manage token (NTF-005 sealed copy).
         manageTokenSealed: null,
         cancelledBy: input.by,
-        cancellationReason: input.reason || null,
+        cancellationReason: input.reason?.trim() || null,
         cancelledAt: new Date(input.now),
         sequence: row.sequence + 1,
       })
@@ -392,12 +401,13 @@ export async function cancelSeriesByAttendee(
     if (!rows.length) throw new BookingFailure("ALREADY_CANCELLED");
     const policy = await policyFor(tx, row.eventTypeId);
     if (policy && !attendeeMayCancel(policy, rows[0].startAt.getTime(), input.now)) throw new BookingFailure("NOT_ALLOWED");
+    assertCancelReason(policy?.cancellationReasonRequired, "attendee", input.reason);
     const cancelled: BookingRow[] = [];
     for (const occurrence of rows) {
       await deactivate(tx, occurrence.id);
       const [next] = await tx
         .update(booking)
-        .set({ status: "cancelled", manageTokenSealed: null, cancelledBy: "attendee", cancellationReason: input.reason || null, cancelledAt: new Date(input.now), sequence: occurrence.sequence + 1 })
+        .set({ status: "cancelled", manageTokenSealed: null, cancelledBy: "attendee", cancellationReason: input.reason?.trim() || null, cancelledAt: new Date(input.now), sequence: occurrence.sequence + 1 })
         .where(eq(booking.id, occurrence.id))
         .returning();
       await input.onCommit?.(tx, next);
@@ -477,6 +487,8 @@ export type HostBooking = BookingRow & {
   teamName: string | null;
   /** The invitee could move it with an emailed link (BKG-010 "Request reschedule"). */
   canRequestReschedule: boolean;
+  /** The event type asks the host for a reason to cancel: the cancel dialog marks it required. */
+  hostReasonRequired: boolean;
   attendees: AttendeeRow[];
   /** An external calendar/meeting couldn't be updated for this booking (INT-012). */
   syncFailed: boolean;
@@ -498,7 +510,14 @@ function filterWhere(hostId: string, filter: Omit<HostBookingFilter, "tab">) {
 
 export async function listHostBookings(db: Database, hostId: string, filter: HostBookingFilter): Promise<HostBooking[]> {
   const rows = await db
-    .select({ booking, eventTitle: eventType.title, teamName: team.name, disableRescheduling: eventType.disableRescheduling, seatsPerSlot: eventType.seatsPerSlot })
+    .select({
+      booking,
+      eventTitle: eventType.title,
+      teamName: team.name,
+      disableRescheduling: eventType.disableRescheduling,
+      seatsPerSlot: eventType.seatsPerSlot,
+      cancellationReasonRequired: eventType.cancellationReasonRequired,
+    })
     .from(booking)
     .innerJoin(eventType, eq(eventType.id, booking.eventTypeId))
     .leftJoin(team, bookingTeamOn())
@@ -522,7 +541,14 @@ export async function findHostBookingTab(db: Database, hostId: string, uid: stri
   return row ? tabForBooking(row.status, row.endAt, now) : null;
 }
 
-type BookingRowInput = { booking: BookingRow; eventTitle: string; teamName: string | null; disableRescheduling: boolean; seatsPerSlot: number | null };
+type BookingRowInput = {
+  booking: BookingRow;
+  eventTitle: string;
+  teamName: string | null;
+  disableRescheduling: boolean;
+  seatsPerSlot: number | null;
+  cancellationReasonRequired: CancellationReasonRequired;
+};
 
 /** Adds attendees, question labels and sync state to bookings the caller already selected. */
 export async function enrichBookingRows(db: Database, rows: BookingRowInput[]): Promise<HostBooking[]> {
@@ -547,6 +573,7 @@ export async function enrichBookingRows(db: Database, rows: BookingRowInput[]): 
     teamName: r.teamName,
     /** The invitee could move it with an emailed link (BKG-010 "Request reschedule"). */
     canRequestReschedule: canRequestReschedule(r.booking, r),
+    hostReasonRequired: cancelReasonRequired(r.cancellationReasonRequired, "host"),
     attendees: attendees.filter((a) => a.bookingId === r.booking.id),
     /** An external calendar/meeting couldn't be updated for this booking (INT-012). */
     syncFailed: failedIds.has(r.booking.id),

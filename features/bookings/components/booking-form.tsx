@@ -19,8 +19,9 @@ import { type FormatPrefs, formatDateLong, formatTime } from "@/lib/format";
 import { withLangParam } from "@/lib/i18n/links";
 import { formatMoney } from "@/lib/payments/money";
 import { useServerText } from "@/lib/i18n/server-text-client";
+import { joinName, nameParts } from "../booker-name";
 import type { Answer, Answers } from "../responses";
-import { createBookingAction } from "../server/public-actions";
+import { createBookingAction, sendBookerCodeAction } from "../server/public-actions";
 import { solveCaptcha } from "./captcha";
 import { QuestionField } from "./question-field";
 
@@ -37,10 +38,14 @@ export type BookingFormConfig = {
   questions: Question[];
   recurring: { frequency: "weekly" | "monthly"; maxCount: number } | null;
   requiresConfirmation: boolean;
+  /** Ask for first and last name instead of one name field (EVT-009). */
+  splitName: boolean;
+  /** The booker confirms their email with an emailed code before booking (EVT-022); a reschedule skips it. */
+  emailVerification: boolean;
   /** Paid event types (PAY-002), minor units; the slot is held this long while the booker pays. Absent on a reschedule. */
   price?: { amount: number; currency: string; holdMinutes: number };
-  reschedule?: { uid: string; token: string; name: string; email: string; previousStart: number };
-  prefill: { name?: string; email?: string; notes?: string; answers: Answers };
+  reschedule?: { uid: string; token: string; name: string; firstName?: string; lastName?: string; email: string; previousStart: number };
+  prefill: { name?: string; firstName?: string; lastName?: string; email?: string; notes?: string; answers: Answers };
   utm: Record<string, string> | null;
   link?: string;
   embed: boolean;
@@ -66,6 +71,9 @@ type Props = {
 /** Booking fields are 36 px tall with 8 px corners. */
 const FIELD = "h-9 rounded-lg";
 
+/** The address as the server keys a booker code (trimmed, lower case). */
+const normalEmail = (email: string) => email.trim().toLowerCase();
+
 /** The booker's details form: identity, guests, location, questions, series length (BKG-004). */
 export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onTaken, preview }: Props) {
   const router = useRouter();
@@ -80,8 +88,43 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
   // Optional fields stay folded (a shorter form, less scrolling) unless they already hold something.
   const [showGuests, setShowGuests] = useState(false);
   const [showNotes, setShowNotes] = useState(Boolean(config.prefill.notes));
+  // EVT-022: the address a code was sent to; the code field shows while the email field still holds it.
+  // A reschedule carries the booking's manage token, which the server accepts in place of a code
+  // for the booking's own address only: a changed email needs its code like a new booking.
+  const [typedEmail, setTypedEmail] = useState(config.reschedule?.email ?? config.prefill.email ?? "");
+  const verify =
+    config.emailVerification && (!config.reschedule || normalEmail(typedEmail) !== normalEmail(config.reschedule.email));
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
+  const [resent, setResent] = useState(false);
+  const initialName = nameParts(config.reschedule ?? config.prefill);
   const chosenKind = config.locations[locationIndex]?.kind;
   const visible = config.questions.filter((q) => !q.hidden);
+
+  /** Emails the booker a code; a refusal shows like a booking error. */
+  const sendCode = async (email: string): Promise<boolean> => {
+    const result = await sendBookerCodeAction({
+      username: config.username,
+      ...(config.team && { team: config.team }),
+      slug: config.slug,
+      email,
+    });
+    if (!result.ok) {
+      const emailError = result.fieldErrors?.email;
+      setError({ message: result.message, ...(emailError && { fields: { "booker.email": emailError } }) });
+      return false;
+    }
+    setCodeSentTo(normalEmail(email));
+    return true;
+  };
+
+  const resendCode = async () => {
+    if (preview || !codeSentTo) return;
+    setResending(true);
+    setError(null);
+    setResent(await sendCode(codeSentTo));
+    setResending(false);
+  };
   const setAnswer = (key: string, value: Answer | undefined) =>
     setAnswers((a) => {
       const { [key]: _removed, ...rest } = a;
@@ -95,8 +138,19 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
     const guests = String(data.get("guests") ?? "")
       .split(/[,\s]+/)
       .filter(Boolean);
+    const email = String(data.get("email") ?? "");
     setSubmitting(true);
     setError(null);
+    // First press: send the code and show its field; the next press books with it.
+    if (verify && codeSentTo !== normalEmail(email)) {
+      setResent(false);
+      await sendCode(email);
+      setSubmitting(false);
+      return;
+    }
+    const parts = config.splitName
+      ? { firstName: String(data.get("firstName") ?? "").trim(), lastName: String(data.get("lastName") ?? "").trim() }
+      : null;
     const captcha = config.captcha ? await solveCaptcha().catch(() => undefined) : undefined;
     const result = await createBookingAction({
       username: config.username,
@@ -106,8 +160,8 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
       start: slot.start,
       duration,
       booker: {
-        name: String(data.get("name") ?? ""),
-        email: String(data.get("email") ?? ""),
+        ...(parts ? { name: joinName(parts), ...parts } : { name: String(data.get("name") ?? "") }),
+        email,
         timeZone: prefs.timeZone,
         locale: prefs.locale,
       },
@@ -124,6 +178,7 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
       link: config.link,
       recurringCount: config.recurring && count > 1 ? count : undefined,
       captcha,
+      emailCode: verify ? String(data.get("emailCode") ?? "").replace(/\s/g, "") : undefined,
     });
     if (result.ok) {
       emitEmbed("bookingSuccessful", {
@@ -177,18 +232,55 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
         <p className="text-sm text-muted-foreground">{prefs.timeZone.replaceAll("_", " ")}</p>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <FormField className={halves} label={t("form.name")} htmlFor="name" error={serverText(error?.fields?.["booker.name"])}>
-          <Input
-            className={FIELD}
-            id="name"
-            name="name"
-            autoComplete="name"
-            required
-            maxLength={100}
-            defaultValue={config.reschedule?.name ?? config.prefill.name}
-          />
-        </FormField>
-        <FormField className={halves} label={t("form.email")} htmlFor="email" error={serverText(error?.fields?.["booker.email"])}>
+        {config.splitName ? (
+          <>
+            <FormField className={halves} label={t("form.firstName")} htmlFor="firstName" error={serverText(error?.fields?.["booker.firstName"])}>
+              <Input
+                className={FIELD}
+                id="firstName"
+                name="firstName"
+                autoComplete="given-name"
+                required
+                maxLength={60}
+                defaultValue={initialName.firstName}
+              />
+            </FormField>
+            <FormField
+              className={halves}
+              label={t("form.lastName")}
+              htmlFor="lastName"
+              error={serverText(error?.fields?.["booker.lastName"] ?? error?.fields?.["booker.name"])}
+            >
+              <Input
+                className={FIELD}
+                id="lastName"
+                name="lastName"
+                autoComplete="family-name"
+                required
+                maxLength={60}
+                defaultValue={initialName.lastName}
+              />
+            </FormField>
+          </>
+        ) : (
+          <FormField className={halves} label={t("form.name")} htmlFor="name" error={serverText(error?.fields?.["booker.name"])}>
+            <Input
+              className={FIELD}
+              id="name"
+              name="name"
+              autoComplete="name"
+              required
+              maxLength={100}
+              defaultValue={config.reschedule?.name ?? config.prefill.name}
+            />
+          </FormField>
+        )}
+        <FormField
+          className={config.splitName ? "col-span-2" : halves}
+          label={t("form.email")}
+          htmlFor="email"
+          error={serverText(error?.fields?.["booker.email"])}
+        >
           <Input
             className={FIELD}
             id="email"
@@ -197,8 +289,42 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
             autoComplete="email"
             required
             defaultValue={config.reschedule?.email ?? config.prefill.email}
+            onChange={(e) => {
+              setTypedEmail(e.target.value);
+              // A different address needs its own code: back to the first step.
+              if (codeSentTo && normalEmail(e.target.value) !== codeSentTo) setCodeSentTo(null);
+            }}
           />
         </FormField>
+        {verify && codeSentTo && (
+          <FormField
+            className="col-span-2"
+            label={t("form.code")}
+            htmlFor="emailCode"
+            hint={resent ? t("form.codeResent") : t("form.codeSent", { email: codeSentTo })}
+            error={serverText(error?.fields?.emailCode)}
+          >
+            <div className="flex flex-wrap gap-2">
+              <Input
+                className={`${FIELD} w-36 tracking-widest`}
+                id="emailCode"
+                name="emailCode"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                required
+                autoFocus
+                aria-invalid={error?.fields?.emailCode ? true : undefined}
+                aria-describedby={error?.fields?.emailCode ? "emailCode-error" : undefined}
+              />
+              <Button type="button" variant="outline" className="h-9 rounded-lg" disabled={resending || submitting} onClick={resendCode}>
+                {resending && <Spinner />}
+                {t("form.resendCode")}
+              </Button>
+            </div>
+          </FormField>
+        )}
         {config.maxGuests > 0 && !config.reschedule && (showGuests || error?.fields?.guests) && (
           <FormField
             className="col-span-2"
@@ -303,6 +429,7 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
       {config.requiresConfirmation && !config.reschedule && (
         <p className="text-sm text-muted-foreground">{t("form.confirmsNote")}</p>
       )}
+      {verify && !codeSentTo && <p className="text-sm text-muted-foreground">{t("form.verifyNote")}</p>}
       {config.price && !config.reschedule && (
         <p className="text-sm text-muted-foreground">
           {t("form.paymentNote", { amount: formatMoney(config.price.amount, config.price.currency, prefs.locale), minutes: config.price.holdMinutes })}

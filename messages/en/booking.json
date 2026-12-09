@@ -55,6 +55,8 @@
   "form": {
     "when": "{date}, {start} – {end}",
     "name": "Your name",
+    "firstName": "First name",
+    "lastName": "Last name",
     "email": "Email",
     "guests": "Guests (optional)",
     "guestsHint": "Up to {count} emails, separated by commas.",
@@ -76,7 +78,12 @@
     "request": "Request booking",
     "confirmNew": "Confirm new time",
     "continueToPayment": "Continue to payment",
-    "paymentNote": "You pay {amount} on the next step. The time is held for {minutes, plural, one {# minute} other {# minutes}}."
+    "paymentNote": "You pay {amount} on the next step. The time is held for {minutes, plural, one {# minute} other {# minutes}}.",
+    "verifyNote": "We email you a code to check your address before the booking is made.",
+    "code": "Code from the email",
+    "codeSent": "We sent a six-digit code to {email}. It is valid for 10 minutes.",
+    "resendCode": "Send a new code",
+    "codeResent": "A new code is on its way."
   },
   "question": { "optional": "{label} (optional)", "choose": "Choose…" },
   "server": {
@@ -112,6 +119,7 @@
     "bookerLimit": "You already have the maximum number of upcoming bookings for this event. Reschedule your existing booking instead.",
     "emailDomain": "Bookings from this email address are not accepted for this event.",
     "invalidRecurrence": "That number of occurrences isn't available for this event.",
+    "reasonRequired": "Please give a reason for cancelling.",
     "paymentUnavailable": "Payment couldn't be started. Please try again in a moment.",
     "invalidRequest": "Invalid request.",
     "unavailable": "Unavailable.",

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Meetpad API",
-    "version": "0.25.1"
+    "version": "0.26.1"
   },
   "servers": [
     {
@@ -15125,7 +15125,8 @@
                                   "buffer",
                                   "slot_held",
                                   "limit_reached",
-                                  "seats_full"
+                                  "seats_full",
+                                  "not_first_slot"
                                 ]
                               }
                             },
@@ -17424,6 +17425,67 @@
                     "default": false,
                     "type": "boolean"
                   },
+                  "cancellationReasonRequired": {
+                    "default": "none",
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "attendee",
+                      "host",
+                      "both"
+                    ]
+                  },
+                  "onlyFirstSlot": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "defaultLayout": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "month",
+                          "week",
+                          "column"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "weekStart": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 6
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "replyToEmail": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 254,
+                        "format": "email",
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "hideCalendarNotes": {
+                    "default": false,
+                    "type": "boolean"
+                  },
                   "refundPolicy": {
                     "default": {
                       "kind": "full"
@@ -17963,6 +18025,67 @@
                           "default": false,
                           "type": "boolean"
                         },
+                        "cancellationReasonRequired": {
+                          "default": "none",
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "attendee",
+                            "host",
+                            "both"
+                          ]
+                        },
+                        "onlyFirstSlot": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "defaultLayout": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "month",
+                                "week",
+                                "column"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "weekStart": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "replyToEmail": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 254,
+                              "format": "email",
+                              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "hideCalendarNotes": {
+                          "default": false,
+                          "type": "boolean"
+                        },
                         "refundPolicy": {
                           "default": {
                             "kind": "full"
@@ -18116,6 +18239,12 @@
                         "splitName",
                         "emailDomainRule",
                         "requiresBookerEmailVerification",
+                        "cancellationReasonRequired",
+                        "onlyFirstSlot",
+                        "defaultLayout",
+                        "weekStart",
+                        "replyToEmail",
+                        "hideCalendarNotes",
                         "refundPolicy",
                         "price"
                       ],
@@ -19008,6 +19137,67 @@
                           "default": false,
                           "type": "boolean"
                         },
+                        "cancellationReasonRequired": {
+                          "default": "none",
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "attendee",
+                            "host",
+                            "both"
+                          ]
+                        },
+                        "onlyFirstSlot": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "defaultLayout": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "month",
+                                "week",
+                                "column"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "weekStart": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "replyToEmail": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 254,
+                              "format": "email",
+                              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "hideCalendarNotes": {
+                          "default": false,
+                          "type": "boolean"
+                        },
                         "refundPolicy": {
                           "default": {
                             "kind": "full"
@@ -19161,6 +19351,12 @@
                         "splitName",
                         "emailDomainRule",
                         "requiresBookerEmailVerification",
+                        "cancellationReasonRequired",
+                        "onlyFirstSlot",
+                        "defaultLayout",
+                        "weekStart",
+                        "replyToEmail",
+                        "hideCalendarNotes",
                         "refundPolicy",
                         "price"
                       ],
@@ -20089,6 +20285,67 @@
                     "default": false,
                     "type": "boolean"
                   },
+                  "cancellationReasonRequired": {
+                    "default": "none",
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "attendee",
+                      "host",
+                      "both"
+                    ]
+                  },
+                  "onlyFirstSlot": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "defaultLayout": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "month",
+                          "week",
+                          "column"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "weekStart": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 6
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "replyToEmail": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 254,
+                        "format": "email",
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "hideCalendarNotes": {
+                    "default": false,
+                    "type": "boolean"
+                  },
                   "refundPolicy": {
                     "default": {
                       "kind": "full"
@@ -20625,6 +20882,67 @@
                           "default": false,
                           "type": "boolean"
                         },
+                        "cancellationReasonRequired": {
+                          "default": "none",
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "attendee",
+                            "host",
+                            "both"
+                          ]
+                        },
+                        "onlyFirstSlot": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "defaultLayout": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "month",
+                                "week",
+                                "column"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "weekStart": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "replyToEmail": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 254,
+                              "format": "email",
+                              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "hideCalendarNotes": {
+                          "default": false,
+                          "type": "boolean"
+                        },
                         "refundPolicy": {
                           "default": {
                             "kind": "full"
@@ -20778,6 +21096,12 @@
                         "splitName",
                         "emailDomainRule",
                         "requiresBookerEmailVerification",
+                        "cancellationReasonRequired",
+                        "onlyFirstSlot",
+                        "defaultLayout",
+                        "weekStart",
+                        "replyToEmail",
+                        "hideCalendarNotes",
                         "refundPolicy",
                         "price"
                       ],
@@ -22600,6 +22924,67 @@
                             "default": false,
                             "type": "boolean"
                           },
+                          "cancellationReasonRequired": {
+                            "default": "none",
+                            "type": "string",
+                            "enum": [
+                              "none",
+                              "attendee",
+                              "host",
+                              "both"
+                            ]
+                          },
+                          "onlyFirstSlot": {
+                            "default": false,
+                            "type": "boolean"
+                          },
+                          "defaultLayout": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "month",
+                                  "week",
+                                  "column"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "weekStart": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "replyToEmail": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 254,
+                                "format": "email",
+                                "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "hideCalendarNotes": {
+                            "default": false,
+                            "type": "boolean"
+                          },
                           "refundPolicy": {
                             "default": {
                               "kind": "full"
@@ -22877,6 +23262,12 @@
                           "splitName",
                           "emailDomainRule",
                           "requiresBookerEmailVerification",
+                          "cancellationReasonRequired",
+                          "onlyFirstSlot",
+                          "defaultLayout",
+                          "weekStart",
+                          "replyToEmail",
+                          "hideCalendarNotes",
                           "refundPolicy",
                           "price",
                           "teamId",
@@ -23820,6 +24211,67 @@
                     "default": false,
                     "type": "boolean"
                   },
+                  "cancellationReasonRequired": {
+                    "default": "none",
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "attendee",
+                      "host",
+                      "both"
+                    ]
+                  },
+                  "onlyFirstSlot": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "defaultLayout": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "month",
+                          "week",
+                          "column"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "weekStart": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 6
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "replyToEmail": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 254,
+                        "format": "email",
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "hideCalendarNotes": {
+                    "default": false,
+                    "type": "boolean"
+                  },
                   "refundPolicy": {
                     "default": {
                       "kind": "full"
@@ -24368,6 +24820,67 @@
                           "default": false,
                           "type": "boolean"
                         },
+                        "cancellationReasonRequired": {
+                          "default": "none",
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "attendee",
+                            "host",
+                            "both"
+                          ]
+                        },
+                        "onlyFirstSlot": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "defaultLayout": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "month",
+                                "week",
+                                "column"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "weekStart": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "replyToEmail": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 254,
+                              "format": "email",
+                              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "hideCalendarNotes": {
+                          "default": false,
+                          "type": "boolean"
+                        },
                         "refundPolicy": {
                           "default": {
                             "kind": "full"
@@ -24645,6 +25158,12 @@
                         "splitName",
                         "emailDomainRule",
                         "requiresBookerEmailVerification",
+                        "cancellationReasonRequired",
+                        "onlyFirstSlot",
+                        "defaultLayout",
+                        "weekStart",
+                        "replyToEmail",
+                        "hideCalendarNotes",
                         "refundPolicy",
                         "price",
                         "teamId",
@@ -25560,6 +26079,67 @@
                           "default": false,
                           "type": "boolean"
                         },
+                        "cancellationReasonRequired": {
+                          "default": "none",
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "attendee",
+                            "host",
+                            "both"
+                          ]
+                        },
+                        "onlyFirstSlot": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "defaultLayout": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "month",
+                                "week",
+                                "column"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "weekStart": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "replyToEmail": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 254,
+                              "format": "email",
+                              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "hideCalendarNotes": {
+                          "default": false,
+                          "type": "boolean"
+                        },
                         "refundPolicy": {
                           "default": {
                             "kind": "full"
@@ -25837,6 +26417,12 @@
                         "splitName",
                         "emailDomainRule",
                         "requiresBookerEmailVerification",
+                        "cancellationReasonRequired",
+                        "onlyFirstSlot",
+                        "defaultLayout",
+                        "weekStart",
+                        "replyToEmail",
+                        "hideCalendarNotes",
                         "refundPolicy",
                         "price",
                         "teamId",
@@ -26788,6 +27374,67 @@
                     "default": false,
                     "type": "boolean"
                   },
+                  "cancellationReasonRequired": {
+                    "default": "none",
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "attendee",
+                      "host",
+                      "both"
+                    ]
+                  },
+                  "onlyFirstSlot": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "defaultLayout": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "month",
+                          "week",
+                          "column"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "weekStart": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 6
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "replyToEmail": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 254,
+                        "format": "email",
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "hideCalendarNotes": {
+                    "default": false,
+                    "type": "boolean"
+                  },
                   "refundPolicy": {
                     "default": {
                       "kind": "full"
@@ -27324,6 +27971,67 @@
                           "default": false,
                           "type": "boolean"
                         },
+                        "cancellationReasonRequired": {
+                          "default": "none",
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "attendee",
+                            "host",
+                            "both"
+                          ]
+                        },
+                        "onlyFirstSlot": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "defaultLayout": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "month",
+                                "week",
+                                "column"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "weekStart": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "replyToEmail": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 254,
+                              "format": "email",
+                              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "hideCalendarNotes": {
+                          "default": false,
+                          "type": "boolean"
+                        },
                         "refundPolicy": {
                           "default": {
                             "kind": "full"
@@ -27601,6 +28309,12 @@
                         "splitName",
                         "emailDomainRule",
                         "requiresBookerEmailVerification",
+                        "cancellationReasonRequired",
+                        "onlyFirstSlot",
+                        "defaultLayout",
+                        "weekStart",
+                        "replyToEmail",
+                        "hideCalendarNotes",
                         "refundPolicy",
                         "price",
                         "teamId",
@@ -29152,6 +29866,67 @@
                           "default": false,
                           "type": "boolean"
                         },
+                        "cancellationReasonRequired": {
+                          "default": "none",
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "attendee",
+                            "host",
+                            "both"
+                          ]
+                        },
+                        "onlyFirstSlot": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "defaultLayout": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "month",
+                                "week",
+                                "column"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "weekStart": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "replyToEmail": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 254,
+                              "format": "email",
+                              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "hideCalendarNotes": {
+                          "default": false,
+                          "type": "boolean"
+                        },
                         "refundPolicy": {
                           "default": {
                             "kind": "full"
@@ -29429,6 +30204,12 @@
                         "splitName",
                         "emailDomainRule",
                         "requiresBookerEmailVerification",
+                        "cancellationReasonRequired",
+                        "onlyFirstSlot",
+                        "defaultLayout",
+                        "weekStart",
+                        "replyToEmail",
+                        "hideCalendarNotes",
                         "refundPolicy",
                         "price",
                         "teamId",

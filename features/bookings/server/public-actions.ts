@@ -1,11 +1,11 @@
 "use server";
 
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getLocale } from "next-intl/server";
 import { headers } from "next/headers";
 import { fromDrizzle } from "pg-boss";
 import { getDb, type Tx } from "@/db/client";
-import { booking } from "@/db/schema";
+import { attendee, booking } from "@/db/schema";
 import { fieldErrors } from "@/lib/actions";
 import { clientIp, overLimit } from "@/lib/security/public-limits";
 import { externalBusyFor } from "@/features/calendars/server/runtime";
@@ -66,6 +66,7 @@ const FAILURE_MESSAGES: Record<string, string> = {
   BLOCKED: "This email address can't be used to book here.",
   BLOCKED_GUEST: "A guest's email address can't be used to book here.",
   INVALID_RECURRENCE: "That number of occurrences isn't available for this event.",
+  REASON_REQUIRED: "Please give a reason for cancelling.",
 };
 
 const failureMessage = (error: BookingFailure, fallback: string) =>
@@ -169,10 +170,24 @@ export async function sendBookerCodeAction(raw: unknown): Promise<PublicResult> 
 }
 
 /** A reschedule is trusted when it carries the booking's valid manage token. */
-async function hasValidManageToken(db: ReturnType<typeof getDb>, ref: { uid: string; token: string } | undefined): Promise<boolean> {
+/**
+ * EVT-022: a reschedule through the booking's own link skips the email code, but only for the
+ * address that booking was verified with; another email needs its own code.
+ */
+async function rescheduleKeepsVerifiedEmail(
+  db: ReturnType<typeof getDb>,
+  ref: { uid: string; token: string } | undefined,
+  email: string,
+): Promise<boolean> {
   if (!ref) return false;
-  const [row] = await db.select({ hash: booking.manageTokenHash }).from(booking).where(eq(booking.uid, ref.uid));
-  return Boolean(row) && tokenMatches(ref.token, row!.hash);
+  const [row] = await db.select({ id: booking.id, hash: booking.manageTokenHash }).from(booking).where(eq(booking.uid, ref.uid));
+  if (!row || !tokenMatches(ref.token, row.hash)) return false;
+  const [match] = await db
+    .select({ id: attendee.id })
+    .from(attendee)
+    .where(and(eq(attendee.bookingId, row.id), eq(attendee.isGuest, false), sql`lower(${attendee.email}) = ${email.toLowerCase()}`))
+    .limit(1);
+  return Boolean(match);
 }
 
 export async function createBookingAction(raw: CreateBookingPayload): Promise<CreateResult> {
@@ -238,7 +253,7 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
     target.eventType.id,
   );
   if (blocked) return { ok: false, message: blocked };
-  if (target.eventType.requiresBookerEmailVerification && !(await hasValidManageToken(target.db, input.reschedule))) {
+  if (target.eventType.requiresBookerEmailVerification && !(await rescheduleKeepsVerifiedEmail(target.db, input.reschedule, input.booker.email))) {
     const verified =
       input.emailCode !== undefined &&
       (await checkBookerCode(target.db, { eventTypeId: target.eventType.id, email: input.booker.email, code: input.emailCode, now: Date.now() }));
@@ -366,7 +381,11 @@ export async function cancelBookingAction(raw: unknown): Promise<PublicResult> {
     else await cancelByAttendee(db, { ...input, now: Date.now(), onCommit });
     return { ok: true };
   } catch (error) {
-    if (error instanceof BookingFailure) return { ok: false, message: failureMessage(error, "Cancellation failed.") };
+    if (error instanceof BookingFailure) {
+      const message = failureMessage(error, "Cancellation failed.");
+      // The form shows a missing reason under its field.
+      return error.code === "REASON_REQUIRED" ? { ok: false, message, fieldErrors: { reason: message } } : { ok: false, message };
+    }
     throw error;
   }
 }

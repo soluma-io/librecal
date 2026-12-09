@@ -176,7 +176,10 @@
     "buffers": "Buffers",
     "buffersHint": "Time kept free before and after each booking.",
     "perBooker": "Upcoming bookings per booker",
-    "perBookerHint": "Leave empty for no limit."
+    "perBookerHint": "Leave empty for no limit.",
+    "firstSlot": "Times offered",
+    "firstSlotOnly": "Only the first free time of each day",
+    "firstSlotHint": "Bookers see one time per day: the earliest that is free."
   },
   "locations": {
     "intro": "Add one or more. With several, the invitee chooses when booking.",
@@ -248,7 +251,14 @@
     "redirectForwardHint": "uid, title, start, end, status, type, name and email as query parameters.",
     "cutoffHint": "Leave empty to allow changes until the start.",
     "rescheduleCutoff": "No rescheduling within (hours of the start)",
-    "rescheduleCutoffHint": "Leave empty to use the limit above."
+    "rescheduleCutoffHint": "Leave empty to use the limit above.",
+    "reasonLabel": "Cancellation reason",
+    "reasonNone": "Optional for everyone",
+    "reasonAttendee": "Required from the booker",
+    "reasonHost": "Required from the host",
+    "reasonBoth": "Required from both",
+    "replyTo": "Reply-to address",
+    "replyToHint": "Replies to the booker’s emails go here instead of to the host."
   },
   "payments": {
     "paidBookings": "Paid bookings",
@@ -309,6 +319,7 @@
     "isoDate": "Use YYYY-MM-DD",
     "slugChars": "Letters, numbers and hyphens only",
     "domain": "Enter a domain such as acme.com or *.acme.com",
+    "emailAddress": "Enter an email address",
     "titleRequired": "Title is required",
     "daysRequired": "Number of days is required",
     "startRequired": "Start date is required",
@@ -449,11 +460,23 @@
     "organizer": "Your details",
     "hideOrganizerEmail": "Hide my email address from bookers",
     "hideOrganizerEmailHint": "Confirmation emails and calendar invites don't show it.",
-    "linkOnlyHint": "Create the links below. Each link books once."
+    "linkOnlyHint": "Create the links below. Each link books once.",
+    "bookerEmail": "Booker’s email",
+    "verifyEmail": "Confirm the email with a code",
+    "verifyEmailHint": "Bookers enter a code sent to their address before the booking is made.",
+    "calendarEvent": "Calendar event",
+    "hideCalendarNotes": "Leave the booker’s notes and answers out",
+    "hideCalendarNotesHint": "Calendar events and their invitations show only the time and place; the notes stay in Meetpad and in the emails."
   },
   "appearance": {
     "layouts": "Layouts",
-    "layoutsBody": "Bookers see a month and can switch to a week or a column of days. A link can open another one with ?layout=week or ?layout=column."
+    "layoutsBody": "Bookers can switch between a month, a week and a column of days. A link can open another one with ?layout=week or ?layout=column.",
+    "defaultLayout": "Opens in",
+    "layoutMonth": "Month",
+    "layoutWeek": "Week",
+    "layoutColumn": "Column",
+    "weekStart": "Week starts on",
+    "weekStartHost": "As in the host’s settings"
   },
   "availability": {
     "team": "Times come from the schedule of each host. Choose the hosts in <link>Hosts</link>.",
@@ -464,6 +487,9 @@
     "editSchedule": "Edit schedule"
   },
   "bookingForm": {
-    "guestsHint": "How many more people a booker may add."
+    "guestsHint": "How many more people a booker may add.",
+    "splitName": "Name",
+    "splitNameLabel": "Ask for first and last name",
+    "splitNameHint": "Two fields instead of one. The calendar event and emails use the full name."
   }
 }

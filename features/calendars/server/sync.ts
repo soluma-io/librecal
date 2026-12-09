@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { booking, bookingReference, connectedCalendar, credential, destinationCalendar, eventType } from "@/db/schema";
-import { coHosts } from "@/features/bookings/server/notifications";
+import { coHosts, mailSettings } from "@/features/bookings/server/notifications";
 import { type BookingDetails, findBookingById } from "@/features/bookings/server/service";
 import { IntegrationError } from "@/lib/integrations/errors";
 import { createMeetingRoom, deleteMeetingRoom, MEETING_SERVER_PROVIDER, updateMeetingRoom } from "@/lib/integrations/meeting-server";
@@ -58,13 +58,15 @@ async function zoomCredential(deps: IntegrationDeps, userId: string): Promise<st
   return row && !row.invalidAt ? row.id : null;
 }
 
-function eventInput(details: BookingDetails, appHost: string, meetingUrl?: string): CalendarEventInput {
+/** The external calendar event; the booker's notes are left out when the event type hides them from calendars. */
+export function eventInput(details: BookingDetails, appHost: string, meetingUrl?: string): CalendarEventInput {
   const { booking: b, host, attendees } = details;
   const kind = b.locationKind;
+  const notes = mailSettings(details).hideCalendarNotes ? null : b.notes;
   return {
     uid: `${b.icalUid}@${appHost}`,
     title: b.title,
-    description: [b.notes, meetingUrl && `Join: ${meetingUrl}`].filter(Boolean).join("\n\n"),
+    description: [notes, meetingUrl && `Join: ${meetingUrl}`].filter(Boolean).join("\n\n"),
     start: b.startAt.getTime(),
     end: b.endAt.getTime(),
     timeZone: host.timeZone,
