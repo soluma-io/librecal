@@ -32,6 +32,29 @@ Migration `0039_tenant_requests`.
   server with one organization this is the same.
 - Jobs carry their organization and run as it. Jobs queued by 0.28 run as the one organization.
 - Caches and the API's rate limits are kept per organization.
+## [0.28.2] - 2026-12-09
+
+Six small fixes found in the 0.28.1 release screenshots. No migration.
+
+### Fixed
+- **Tabs on a phone show that there are more.** A row of tabs wider than the screen (a team's
+  Event types, Members, Availability, Schedules…; Bookings' Upcoming, Unconfirmed, Past, Cancelled)
+  cut its last tab at the edge with nothing to say more followed. The edge that hides tabs now
+  fades under a chevron; tap it, or swipe, to see the rest. Keyboard and screen reader users reach
+  every tab as before.
+- **Long usernames and addresses stay whole.** An email or a username too long for its line was
+  broken in the middle ("/luis-mxgeyyw" then "s"). It now ends in "…" with the full text shown on
+  hover, and an account's email and username wrap between them, not inside.
+- **Event types: a team's event type has its ⋮ for everyone.** A host who doesn't run the team saw
+  an empty space where other rows have ⋮. It now offers **Copy link** and **Preview page**; those
+  who run the team also get **Edit**.
+- **One look for field labels.** Routing form editors (and a few sheets and dialogs) labelled their
+  fields in bold dark text while settings forms use small grey labels. Every signed-in form now
+  uses the small grey label. Booking and sign-in pages keep theirs.
+- **The event type editor's Hidden switch says "Hidden" on a phone.** Below 600 px it showed only
+  the switch.
+- **Development:** the test seed behind the release screenshots and the layout check leaves one set
+  of example data per run, not a second copy beside the first.
 
 ## [0.28.1] - 2026-12-09
 

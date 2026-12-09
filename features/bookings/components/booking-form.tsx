@@ -234,7 +234,7 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
       <div className="grid grid-cols-2 gap-3">
         {config.splitName ? (
           <>
-            <FormField className={halves} label={t("form.firstName")} htmlFor="firstName" error={serverText(error?.fields?.["booker.firstName"])}>
+            <FormField tone="public" className={halves} label={t("form.firstName")} htmlFor="firstName" error={serverText(error?.fields?.["booker.firstName"])}>
               <Input
                 className={FIELD}
                 id="firstName"
@@ -245,7 +245,7 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
                 defaultValue={initialName.firstName}
               />
             </FormField>
-            <FormField
+            <FormField tone="public"
               className={halves}
               label={t("form.lastName")}
               htmlFor="lastName"
@@ -263,7 +263,7 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
             </FormField>
           </>
         ) : (
-          <FormField className={halves} label={t("form.name")} htmlFor="name" error={serverText(error?.fields?.["booker.name"])}>
+          <FormField tone="public" className={halves} label={t("form.name")} htmlFor="name" error={serverText(error?.fields?.["booker.name"])}>
             <Input
               className={FIELD}
               id="name"
@@ -275,7 +275,7 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
             />
           </FormField>
         )}
-        <FormField
+        <FormField tone="public"
           className={config.splitName ? "col-span-2" : halves}
           label={t("form.email")}
           htmlFor="email"
@@ -297,7 +297,7 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
           />
         </FormField>
         {verify && codeSentTo && (
-          <FormField
+          <FormField tone="public"
             className="col-span-2"
             label={t("form.code")}
             htmlFor="emailCode"
@@ -326,7 +326,7 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
           </FormField>
         )}
         {config.maxGuests > 0 && !config.reschedule && (showGuests || error?.fields?.guests) && (
-          <FormField
+          <FormField tone="public"
             className="col-span-2"
             label={t("form.guests")}
             htmlFor="guests"
@@ -358,7 +358,7 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
           </FieldSet>
         )}
         {chosenKind === "phone_attendee" && (
-          <FormField
+          <FormField tone="public"
             className="col-span-2"
             label={t("form.phone")}
             htmlFor="phone"
@@ -379,7 +379,7 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
           </div>
         ))}
         {config.recurring && !config.reschedule && (
-          <FormField
+          <FormField tone="public"
             className="col-span-2"
             label={t("form.occurrences")}
             htmlFor="occurrences"
@@ -400,7 +400,7 @@ export function BookingForm({ config, slot, duration, prefs, tokens, onBack, onT
           </FormField>
         )}
         {showNotes && (
-          <FormField className="col-span-2" label={t("form.notes")} htmlFor="notes">
+          <FormField tone="public" className="col-span-2" label={t("form.notes")} htmlFor="notes">
             <Textarea
               id="notes"
               name="notes"

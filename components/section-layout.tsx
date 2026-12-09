@@ -35,7 +35,7 @@ export function FieldRow({ label, htmlFor, labelId, hint, error, children }: {
     <div data-invalid={error ? true : undefined} className="grid gap-x-8 gap-y-1.5 border-b border-border py-3 medium:grid-cols-[200px_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-0.5 medium:pt-1.5">
         {htmlFor ? (
-          <Label htmlFor={htmlFor} className="text-sm font-medium">{label}</Label>
+          <Label data-row-label htmlFor={htmlFor} className="text-sm font-medium">{label}</Label>
         ) : (
           <span id={labelId} className="text-sm font-medium">{label}</span>
         )}

@@ -109,7 +109,7 @@ export default async function UsersAdminPage({ searchParams }: PageProps<"/setti
                     {row.name}
                     {self && <span className="text-muted-foreground"> {t("you")}</span>}
                   </span>
-                  <span className="text-xs break-all text-muted-foreground">{row.email}</span>
+                  <span title={row.email} className="truncate text-xs text-muted-foreground">{row.email}</span>
                 </span>
               </span>
               <ConfigCell title={row.username ? `/${row.username}` : undefined} className={`${WIDE} text-muted-foreground`}>

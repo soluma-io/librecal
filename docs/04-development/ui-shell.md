@@ -149,6 +149,17 @@ Below 600 px every row of a kind is drawn the same way, whatever the length of i
 - **A number or a time in a table is never cut**: it wraps under its date instead of ending in "…".
 - **A column of words is never squeezed** to a word a line: on a phone it folds under the row's
   main cell (the troubleshooter's "Because of" goes under the status).
+- **A row of tabs that scrolls shows that it hides more.** Each edge that hides tabs fades into the
+  background under a chevron (`ScrollMore`, built into `ViewRow` and `ConfigTabs`; `ScrollRow` for a
+  row of tabs elsewhere, such as a sheet's). The chevron is for the eye and the hand: the keyboard
+  reaches every tab in order and a screen reader reads every tab.
+- **An address or a username stays whole.** An email, a username or a path never breaks inside: it
+  is cut with "…" (`truncate`) and its full text is its `title`; two of them on one line (an email
+  and a username) wrap between them.
+- **A switch in the top bar shows its name** at every width (the editor's Hidden).
+- **Every row of a list has the same ⋮ cell.** A row whose person may do less (a host of a team
+  event type who doesn't run the team) gets a ⋮ with what they may do (Copy link, Preview page),
+  never an empty cell.
 
 ## 6. Signed-out pages
 
@@ -172,6 +183,11 @@ ground above it with the 16 px gutter. A booking page keeps its way back to the 
   sets a field's height and width, never its border, corners or fill. A field with a prefix (an
   address before the slug) is an `InputGroup` with the prefix as its addon; the group carries the
   look. Filter chips (dashed, in a filter row, `data-chip`) are not fields.
+- **One field label.** A field's label on a signed-in page is small and grey above its field
+  (`FIELD_LABEL_CLASS` in `components/form-field.tsx`: `ConfigField`, `FormField` and a hand-made
+  label use it), in a settings form, a sheet, a dialog and an editor's list item alike. The event
+  type editor's row title (the setting's name beside its control, `data-row-label`) is a heading of
+  its row, not a field label. Signed-out pages keep the booker's card look (`FormField tone="public"`).
 - **Switch or checkbox.** A **switch** turns one setting on or off — of the event type ("Requires
   confirmation"), of an item in a list (a question's Required, a host's Fixed) or of a date ("Unavailable
   all day"). A **checkbox** picks items from a list or a set (more durations, the hosts, the members

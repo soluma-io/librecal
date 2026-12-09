@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { type ReactNode, useRef } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { SCROLL_MORE_ROW_CLASS, ScrollArrows, useScrollEdges } from "./scroll-more";
 import { splitTabs, useCurrentTabInView, useTabFit } from "./use-tab-fit";
 
 /** A 40 px line across the main view, under the top bar (PageFrame's `tabs`). */
@@ -17,16 +18,22 @@ const LINE_CLASS = "flex h-[var(--shell-row)] shrink-0 items-center border-b bor
  * drawn as a quiet note.
  */
 export function ViewRow({ children, end }: { children?: ReactNode; end?: ReactNode }) {
+  const startRef = useRef<HTMLDivElement>(null);
+  const more = useScrollEdges(startRef);
   return (
     // The row spans the main view; its contents reach the content's right edge (PageFrame's --row-max).
     <div data-shell="view-row" className={`sticky top-[calc(var(--shell-bar)+1px)] z-10 pr-4 pl-2 ${LINE_CLASS}`}>
       <div className="flex h-full w-full max-w-(--row-max) min-w-0 items-center gap-2">
-        {/* On a phone the start scrolls; its last 24 px fade, so a tab running past the edge reads as "more", not as cut. */}
-        <div
-          data-shell="view-row-start"
-          className="flex h-full min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none] max-medium:[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]"
-        >
-          {children}
+        {/* On a phone the start scrolls; an edge that hides tabs fades under a chevron, so a tab past it reads as "more", not as cut. */}
+        <div className="relative flex h-full min-w-0 flex-1">
+          <div
+            ref={startRef}
+            data-shell="view-row-start"
+            className={`flex h-full w-full min-w-0 items-center gap-2 overflow-x-auto [scrollbar-width:none] ${SCROLL_MORE_ROW_CLASS}`}
+          >
+            {children}
+          </div>
+          <ScrollArrows edges={more} scroller={startRef} />
         </div>
         {end && (
           <div data-shell="view-row-end" className="flex h-full shrink-0 items-center gap-1 whitespace-nowrap">

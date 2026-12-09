@@ -72,7 +72,7 @@ export function TwoFactorChallengeForm({ next }: { next: string }) {
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         <form key={mode} onSubmit={onSubmit} className="flex flex-col gap-4">
-          <FormField label={mode === "app" ? t("code") : t("backupCode")} htmlFor="code">
+          <FormField tone="public" label={mode === "app" ? t("code") : t("backupCode")} htmlFor="code">
             {mode === "app" ? (
               <Input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus />
             ) : (

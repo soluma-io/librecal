@@ -160,7 +160,7 @@ export function CancelBookingForm({
         </FieldSet>
       )}
       {refundNote && <p className="text-sm text-muted-foreground">{refundNote}</p>}
-      <FormField label={reasonRequired ? t("reasonRequired") : t("reason")} htmlFor="reason" error={reasonError ?? undefined}>
+      <FormField tone="public" label={reasonRequired ? t("reasonRequired") : t("reason")} htmlFor="reason" error={reasonError ?? undefined}>
         <Input
           id="reason"
           name="reason"
