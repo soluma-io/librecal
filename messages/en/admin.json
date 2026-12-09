@@ -341,7 +341,7 @@
     "doesntMatch": "Doesn't match",
     "deleteFailed": "The account was disabled, but deleting it failed. Try deleting it again.",
     "deletePaymentsOff": "This account’s bookings have payments to refund or close ({count}), but payments are switched off. Turn them on in Settings > Payments, then delete the account again.",
-    "deleteProviderFailed": "The account was not deleted: Stripe did not accept {count} refunds or checkout closes. It stays disabled, without administrator rights, and its upcoming bookings are cancelled, with their attendees told. Try deleting it again in a few minutes.",
+    "deleteProviderFailed": "The account was not deleted: Stripe did not accept {count} refunds or checkout closes. It stays disabled, without administrator rights, and its upcoming bookings are cancelled, with their attendees told. Try deleting it again in a few minutes. If it keeps failing, refund the payment or expire the checkout in Stripe’s dashboard, then delete it again.",
     "accountDeleted": "Account deleted.",
     "onlyAdminsInvite": "Only admins can invite people.",
     "tooManyInvitations": "Too many invitations sent. Try again in an hour.",

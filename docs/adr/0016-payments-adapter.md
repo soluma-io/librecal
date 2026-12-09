@@ -185,6 +185,20 @@ due stops it with `AccountDeletionStopped` (`provider_failed`): nothing is delet
 emailed, and a second attempt carries on. With payments switched off and money to settle it is
 refused before anything changes (`payments_off`). Payment rows stay, unlinked, as before.
 
+**A deletion's emails can't be lost, and a booker's own job tells them (0.27.1).** Account
+deletion queued its attendees' cancellation emails after its transactions, so a process stopping
+in between (longer since the provider step) lost them. Each cancelling transaction now queues them
+(`queueCancelledEmails` in `features/account/server/service.ts`), with the refund and its told
+marker; the booker's carries `refundDecidedJobId`. The settle before the provider step
+(`settleBeforeDelete` with `deferTelling`) no longer tells the bookers of bookings someone else
+cancelled or declined: it decides the refund (so the provider step sends it) and keeps the notice
+on the payment as owed, the way `decideRefundForJob` does. If the deletion stops, the booking's own
+job tells them with its full cancellation email (calendar cancellation included); if it goes
+through, its final transaction tells them (the job then finds the booking gone). A `payment.tell`
+job queued 30 minutes ahead (`queueTellFallback`, also queued by `decideRefundForJob`) tells any
+refund still untold, for a booking whose job ran before the refund was decided or died. A request
+the settle itself declines has no job, so it is told at once.
+
 **A charge other than the price is kept and reviewed (0.24.0).** When the provider reports a paid
 amount or currency other than the payment row's, `confirmPaid` still confirms the booking (the
 money arrived) and, in the same transaction, sets `amount`/`currency` to what was charged and keeps

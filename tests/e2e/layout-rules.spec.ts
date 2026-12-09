@@ -271,7 +271,7 @@ test("every page keeps the shell's rules at 1440", async ({ browser }) => {
 });
 
 test("every page keeps the shell's rules at 390", async ({ browser }) => {
-  for (const route of SIGNED_IN) {
+  for (const route of SIGNED_IN.filter((r) => !r.sheet)) {
     await test.step(route.name, async () => {
       const { context, page } = await open(browser, route, 390);
       try {

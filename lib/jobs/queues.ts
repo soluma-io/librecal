@@ -277,6 +277,9 @@ export const paymentExpirePayload = z.object({ paymentId: z.string().min(1).max(
 /** PAY-004: issue the refund already decided and recorded on the payment row. */
 export const paymentRefundPayload = z.object({ paymentId: z.string().min(1).max(64) });
 
+/** PAY-004: tells the booker of a decided refund if nobody has by now (the fallback). */
+export const paymentTellPayload = z.object({ paymentId: z.string().min(1).max(64) });
+
 export const QUEUES = {
   emailSend: {
     name: "email.send",
@@ -348,6 +351,13 @@ export const QUEUES = {
     schema: paymentRefundPayload,
     // A refund must not be lost: about 13 hours of retries while the provider is unreachable.
     options: { retryLimit: 12, retryDelay: 30, retryBackoff: true, retryDelayMax: 3 * 3600, deleteAfterSeconds: 30 * 24 * 3600 },
+  },
+  paymentTell: {
+    name: "payment.tell",
+    deadLetter: "payment.tell.dead",
+    schema: paymentTellPayload,
+    // Queued to start well after the booking job's retries (about 3 minutes) have run out.
+    options: { retryLimit: 8, retryDelay: 30, retryBackoff: true, retryDelayMax: 1800, deleteAfterSeconds: 7 * 24 * 3600 },
   },
   maintenance: {
     name: "maintenance.prune-auth",

@@ -6,6 +6,38 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.27.1] - 2026-12-09
+
+A deletion's cancellation emails can't be lost any more, a booker who cancels just before their
+host's deletion gets their own cancellation email, and an administrator's **Open booking** in
+Settings > Payments opens the booking. No migration.
+
+### Fixed
+- **A deletion's cancellation emails survive a crash** (ADM-006). Deleting an account emailed the
+  invitees of the bookings it cancelled only after its transactions, so a server stopping in
+  between (a longer window since 0.24.0 waits for Stripe) lost those emails. Each cancellation now
+  queues its invitees' emails in the same transaction, with the refund and the record that the
+  booker was told of it.
+- **A booker who cancels just before their host's account is deleted gets their own cancellation
+  email** (PAY-004). If that deletion then stopped (Stripe refused or couldn't be reached), the
+  booker got the deletion's refund notice instead, without the calendar cancellation. The deletion
+  now leaves the telling to the booking's own job and tells the booker itself only when it goes
+  through; a fallback 30 minutes later tells anyone still not told (also when a booking's job died
+  before its emails).
+- **An administrator's Open booking in Settings > Payments opens the booking**, also when someone
+  else hosts it: its details and payment beside the administrator's bookings, with **Mark as
+  checked** and none of the host's actions. Before, it opened the administrator's own bookings.
+
+### Changed
+- When Stripe keeps refusing a deletion's refund or checkout close, the message now says what to
+  do: an administrator refunds the payment or expires the checkout in Stripe's Dashboard, then
+  deletes again; a person deleting their own account asks an administrator.
+
+### Upgrade notes
+- Update the worker as well as the web service: it runs the new `payment.tell` queue. No
+  migration and no new setting. Rolling back to 0.27.0 needs nothing else (0.27.0 leaves queued
+  `payment.tell` jobs alone).
+
 ## [0.27.0] - 2026-12-09
 
 Every page follows the same layout rules at desktop and phone widths, and the names kept from before

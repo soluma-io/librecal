@@ -1,8 +1,9 @@
 import { sql } from "drizzle-orm";
 import { fromDrizzle } from "pg-boss";
 import type { Database } from "@/db/client";
+import type { DeletionEmails } from "@/features/account/server/service";
 import type { DeletionPayments } from "./deletion";
-import { cipherFromEnv } from "@/lib/crypto/encryption";
+import { cipherFromEnv, type Cipher } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
 import { enqueue } from "@/lib/jobs/enqueue";
 import { errorSummary, logger } from "@/lib/logger";
@@ -13,6 +14,23 @@ import { expirePayment, sendRefund, type TxEnqueue } from "./service";
 export const enqueueInTx: TxEnqueue = async (tx, key, payload, options) => {
   await enqueue(key, payload, { ...options, db: fromDrizzle(tx, sql) });
 };
+
+/**
+ * What an account's deletion needs to queue its attendees' cancellation emails in its transactions.
+ * The key is read when the first email is sealed: an account without bookings to email deletes
+ * without one, and an email that can't be sealed is logged without holding up its cancellation.
+ */
+export function deletionEmails(): DeletionEmails {
+  const env = getEnv();
+  let cipher: Cipher | undefined;
+  return {
+    appUrl: env.APP_URL,
+    get cipher() {
+      return (cipher ??= cipherFromEnv(env));
+    },
+    enqueue: enqueueInTx,
+  };
+}
 
 /** What a deletion (an account, an event type, a team) needs to settle its money from the web process (ADM-006, PAY-004). */
 export async function deletionPayments(db: Database): Promise<DeletionPayments> {

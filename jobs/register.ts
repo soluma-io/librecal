@@ -23,7 +23,7 @@ import { createDelegationProvisionHandler } from "./delegation-provision";
 import { createEmailSendHandler } from "./email-send";
 import { createMaintenanceHandler } from "./maintenance";
 import { createSmsSendHandler } from "./sms-send";
-import { createPaymentDeadHandler, createPaymentExpireHandler, createPaymentRefundHandler } from "./payments";
+import { createPaymentDeadHandler, createPaymentExpireHandler, createPaymentRefundHandler, createPaymentTellHandler } from "./payments";
 import { paymentFetch } from "@/features/payments/server/config";
 import { closeUnpaidCheckout, type TxEnqueue } from "@/features/payments/server/service";
 import { decideRefundForJob, tellRefund } from "@/features/payments/server/deletion";
@@ -123,6 +123,7 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
   );
   await boss.work(QUEUES.paymentExpire.name, { batchSize: 1, ...polling }, createPaymentExpireHandler(paymentJobs));
   await boss.work(QUEUES.paymentRefund.name, { batchSize: 1, ...polling }, createPaymentRefundHandler(paymentJobs));
+  await boss.work(QUEUES.paymentTell.name, { batchSize: 1, ...polling }, createPaymentTellHandler(paymentJobs));
   // A close or refund that spent its retries goes to the audit log, where an administrator sees it.
   await boss.work(QUEUES.paymentExpire.deadLetter, { batchSize: 1, ...polling }, createPaymentDeadHandler(paymentJobs, "paymentExpire"));
   await boss.work(QUEUES.paymentRefund.deadLetter, { batchSize: 1, ...polling }, createPaymentDeadHandler(paymentJobs, "paymentRefund"));

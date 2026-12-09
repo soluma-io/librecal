@@ -3,12 +3,13 @@ import type { Database } from "@/db/client";
 import { auditEvent, booking, payment } from "@/db/schema";
 import { recordAudit } from "@/features/audit/server/record";
 import { loadPaymentConfig } from "@/features/payments/server/config";
+import { tellIfUntold } from "@/features/payments/server/deletion";
 import { expirePayment, sendRefund, type TxEnqueue } from "@/features/payments/server/service";
 import type { Cipher } from "@/lib/crypto/encryption";
 import type { Env } from "@/lib/env";
 import type { FetchLike } from "@/lib/integrations/types";
 import { logger } from "@/lib/logger";
-import { paymentExpirePayload, paymentRefundPayload } from "@/lib/jobs/queues";
+import { paymentExpirePayload, paymentRefundPayload, paymentTellPayload } from "@/lib/jobs/queues";
 
 export type PaymentJobDeps = { db: Database; cipher: Cipher; env: Env; fetch: FetchLike; enqueue: TxEnqueue; now?: () => number };
 
@@ -37,6 +38,19 @@ export function createPaymentRefundHandler(deps: PaymentJobDeps) {
     for (const job of jobs) {
       const { paymentId } = paymentRefundPayload.parse(job.data);
       await sendRefund({ ...deps, config: await config(deps) }, paymentId);
+    }
+  };
+}
+
+/**
+ * `payment.tell` (PAY-004): the fallback that tells a booker of a decided refund nobody told them
+ * of (`queueTellFallback`). Needs no provider: it only queues the email.
+ */
+export function createPaymentTellHandler(deps: Pick<PaymentJobDeps, "db" | "cipher" | "enqueue" | "now">) {
+  return async (jobs: { id: string; data: unknown }[]): Promise<void> => {
+    for (const job of jobs) {
+      const { paymentId } = paymentTellPayload.parse(job.data);
+      await tellIfUntold(deps.db, { enqueue: deps.enqueue, cipher: deps.cipher }, paymentId, (deps.now ?? Date.now)());
     }
   };
 }

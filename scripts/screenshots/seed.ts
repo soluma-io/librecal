@@ -3,6 +3,7 @@
  * capture.spec.ts after the account has signed up through the UI; only touches that account and
  * the two demo teammates it creates. Local development databases only.
  */
+import { randomBytes } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { attendee, membership, team, user } from "@/db/schema";
@@ -12,6 +13,7 @@ import { DEFAULT_EVENT_TYPE, eventTypeFormSchema } from "@/features/event-types/
 import { createEventType, findPublicEventType, findPublicHost } from "@/features/event-types/server/service";
 import { createSchedule, ensureDefaultSchedule, updateSchedule } from "@/features/schedules/server/service";
 import { createTeam } from "@/features/teams/server/service";
+import { createCipher } from "@/lib/crypto/encryption";
 import { addDays, formatDate, localDateOf, localParts, wallToUtc } from "@/lib/availability/tz";
 
 const HOUR = 3_600_000;
@@ -31,7 +33,9 @@ async function reset(email: string, username: string): Promise<void> {
   await db.delete(user).where(inArray(user.id, TEAMMATES.map((t) => t.id)));
   const [previous] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
   // Demo data takes no real payments: nothing to refund or close.
-  if (previous) await deleteAccount(db, previous.id, Date.now(), { payments: { enqueue: async () => {}, closeCheckout: null } });
+  // A demo account's bookings: nobody to tell, so the emails go nowhere.
+  const nowhere = { appUrl: "http://localhost", cipher: createCipher({ current: randomBytes(32).toString("base64") }), enqueue: async () => {} };
+  if (previous) await deleteAccount(db, previous.id, Date.now(), { payments: { enqueue: async () => {}, closeCheckout: null }, emails: nowhere });
 }
 
 async function main(): Promise<void> {

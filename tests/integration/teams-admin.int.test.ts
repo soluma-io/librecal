@@ -37,6 +37,7 @@ import {
 } from "@/features/teams/server/service";
 import { createTeamWorkflow, createWorkflow, deleteWorkflow, listTeamWorkflows, setWorkflowEnabled, updateWorkflow } from "@/features/workflows/server/service";
 import { DEFAULT_REMINDER } from "@/features/workflows/schemas";
+import { createCipher } from "@/lib/crypto/encryption";
 import { testDatabase } from "./helpers";
 import { adminActor, booker, code, form, manager, MON, NOW, world } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
@@ -57,7 +58,10 @@ async function setup() {
 }
 
 const noHooks = { onCancelled: async () => {}, onReassigned: async () => {} };
-const noPayments = { payments: { enqueue: async () => {}, closeCheckout: null } };
+const noPayments = {
+  payments: { enqueue: async () => {}, closeCheckout: null },
+  emails: { appUrl: "https://meet.example", cipher: createCipher({ current: Buffer.alloc(32, 3).toString("base64") }), enqueue: async () => {} },
+};
 const rrHosts = (ids: string[]) => ({ hosts: ids.map((userId) => ({ userId, isFixed: false, weight: 100, priority: 2 })), roundRobinWindowDays: 30 });
 
 async function bookTeam(slug: string, start: number, n = 1) {
