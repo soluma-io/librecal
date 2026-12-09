@@ -22,8 +22,11 @@ describe("ScrollMore", () => {
     const end = renderToStaticMarkup(<ScrollMore edge="end" scroller={ref} />);
     expect(end).toContain('data-scroll-more="end"');
     expect(end).toMatch(/class="[^"]*sticky right-0[^"]*bg-linear-to-r from-transparent to-background/);
+    // Sticky stops at the row's padding: the arrow's solid end covers it, so no tab shows past the chevron.
+    expect(end).toMatch(/after:left-full[^"]*after:bg-background/);
     const start = renderToStaticMarkup(<ScrollMore edge="start" scroller={ref} />);
     expect(start).toMatch(/class="[^"]*sticky left-0[^"]*bg-linear-to-l/);
+    expect(start).toMatch(/before:right-full[^"]*before:bg-background/);
   });
 
   it("is out of the keyboard's way and silent to a screen reader: the tabs themselves are all there", () => {

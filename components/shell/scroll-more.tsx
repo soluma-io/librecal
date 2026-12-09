@@ -44,7 +44,8 @@ export const SCROLL_MORE_ROW_CLASS = "scroll-px-10";
 
 /**
  * The sign on a row of tabs that scrolls sideways (a phone) that more tabs lie past its edge: the row's last 40 px
- * fade into the background under a chevron, pinned to that edge while the row scrolls. Put it inside the scroller, as
+ * fade into the background under a chevron, pinned to that edge while the row scrolls (sticky stops at the row's
+ * padding, so the arrow's solid end reaches on over it: no tab shows past the chevron). Put it inside the scroller, as
  * its first child for the start edge and its last for the end. A tap scrolls the row on by most of its width. It is a
  * pointer for the eye and the hand only: the keyboard reaches every tab in order (each scrolls into view as it takes focus) and a
  * screen reader reads every tab, so it is hidden from both.
@@ -63,8 +64,8 @@ export function ScrollMore({ edge, scroller }: { edge: "start" | "end"; scroller
       }}
       className={
         edge === "end"
-          ? "sticky right-0 z-[1] -ml-10 flex h-full w-10 shrink-0 cursor-pointer items-center justify-end bg-linear-to-r from-transparent to-background to-60% text-muted-foreground"
-          : "sticky left-0 z-[1] -mr-10 flex h-full w-10 shrink-0 cursor-pointer items-center justify-start bg-linear-to-l from-transparent to-background to-60% text-muted-foreground"
+          ? "sticky right-0 z-[1] -ml-10 flex h-full w-10 shrink-0 cursor-pointer items-center justify-end bg-linear-to-r from-transparent to-background to-60% text-muted-foreground after:absolute after:inset-y-0 after:left-full after:w-6 after:bg-background"
+          : "sticky left-0 z-[1] -mr-10 flex h-full w-10 shrink-0 cursor-pointer items-center justify-start bg-linear-to-l from-transparent to-background to-60% text-muted-foreground before:absolute before:inset-y-0 before:right-full before:w-6 before:bg-background"
       }
     >
       <Icon className="size-4" strokeWidth={1.75} />
