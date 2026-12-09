@@ -94,8 +94,9 @@ Click a booking to open it in a sheet beside the list. It shows:
 - Their **Answers** to your booking questions and their **Notes**.
 - Who cancelled it and why, or that it was rescheduled or declined.
 
-The sheet's footer holds the main action, **Accept** for a request or **Join the call** for an
-upcoming meeting with a video link, and a ⋮ menu with the others.
+The sheet's footer holds **Close** (back to the list; the booking stays as it is), the main action,
+**Accept** for a request or **Join the call** for an upcoming meeting with a video link, and a ⋮ menu
+with the others. To cancel the booking, use **Cancel booking** in that menu.
 
 ## Manage upcoming bookings
 

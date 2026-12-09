@@ -79,6 +79,8 @@ export function EmbedSheetView({
       title={t("sheet.title")}
       closeHref={closeHref}
       footer={{
+        // Nothing here is saved: the footer's way back is Close, not Cancel.
+        dismiss: "close",
         menu: (
           <TopBarMenu label={t("sheet.moreActions")}>
             <DropdownMenuItem asChild>

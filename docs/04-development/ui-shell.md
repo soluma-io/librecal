@@ -99,7 +99,9 @@ changes · Discard", a refused save, or "Saved.". The sections of Settings (Prof
 each field as it changes instead (`useAutosave`) and have no footer.
 
 **A sheet's footer** (`ShellSheet`) is the save footer's twin: Cancel (back to the page under the
-sheet, the height of the action), the sheet's action, then its ⋮.
+sheet, the height of the action), the sheet's action, then its ⋮. A sheet that edits nothing (a
+booking, the embed code) passes `footer.dismiss: "close"` and that button says **Close**: there is
+nothing to cancel, and on a booking a bare "Cancel" reads as cancelling the booking.
 
 ## 4. One header pattern
 

@@ -64,8 +64,12 @@ test("Bookings is one menu item; its views are tabs, Filter sets chips, a row op
   expect((await sheet.boundingBox())!.width).toBe(400);
   await expect(sheet.getByText("Notes", { exact: true })).toBeVisible();
   await expect(sheet.getByText("“Looking forward to it”")).toBeVisible();
-  // The rest is in the footer's ⋮; Escape belongs to an open dialog first.
-  await sheet.locator("[data-shell=sheet-foot]").getByRole("button", { name: "More actions" }).click();
+  // The footer's way back says Close: a bare "Cancel" there read as cancelling the booking.
+  const foot = sheet.locator("[data-shell=sheet-foot]");
+  await expect(foot.locator("[data-sheet-cancel]")).toHaveText("Close");
+  await expect(foot.getByRole("link", { name: "Cancel", exact: true })).toHaveCount(0);
+  // Cancelling is in the footer's ⋮; Escape belongs to an open dialog first.
+  await foot.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: "Cancel booking" }).click();
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -82,8 +86,12 @@ test("Bookings is one menu item; its views are tabs, Filter sets chips, a row op
   await expect(sheet).toHaveCount(0);
   await page.getByRole("link", { name: /Bob Booker/ }).first().click();
   await expect(sheet).toBeVisible();
-  await sheet.getByRole("link", { name: "Close" }).click(); // the X
+  await sheet.locator("[data-shell=sheet-head]").getByRole("link", { name: "Close" }).click(); // the X
   await expect(sheet).toHaveCount(0);
+  await page.getByRole("link", { name: /Bob Booker/ }).first().click();
+  await foot.getByRole("link", { name: "Close" }).click(); // the footer's Close: back to the list, the booking untouched
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Bob Booker/ }).first()).toBeVisible();
   // Filter: a value picked shows as a chip; its X clears it; the tab survives.
   await page.goto("/bookings?tab=past");
   await row.getByRole("button", { name: "Filter" }).click();
