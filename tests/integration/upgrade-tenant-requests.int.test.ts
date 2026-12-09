@@ -39,10 +39,11 @@ afterAll(async () => {
 async function rowCounts(db: Pool): Promise<Record<string, number>> {
   const { rows } = await db.query<{ name: string }>(
     `SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-     WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname NOT IN ('organization', 'organization_domain') ORDER BY 1`,
+     WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname NOT IN ('organization', 'organization_domain', 'ip_rate_limit') ORDER BY 1`,
   );
+  // Tables later releases add or rename (0.30: ip_rate_limit; instance_settings -> organization_settings).
   const counts: Record<string, number> = {};
-  for (const { name } of rows) counts[name] = (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM "${name}"`)).rows[0].n;
+  for (const { name } of rows) counts[name === "instance_settings" ? "organization_settings" : name] = (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM "${name}"`)).rows[0].n;
   return counts;
 }
 
@@ -85,9 +86,8 @@ describe("upgrade from 0.28 to organizations on their own hosts (NFR-013)", () =
 
     expect(await rowCounts(pool)).toEqual(before);
     expect((await pool.query(`SELECT count(*)::int AS n FROM organization_domain`)).rows[0].n).toBe(0);
-    expect((await pool.query(`SELECT organization_id, id, app_name FROM instance_settings`)).rows).toEqual([
-      { organization_id: "default", id: 1, app_name: "Acme Meetings" },
-    ]);
+    // Since 0.30 (migration 0040) the settings row is keyed by its organization alone.
+    expect((await pool.query(`SELECT organization_id, app_name FROM organization_settings`)).rows).toEqual([{ organization_id: "default", app_name: "Acme Meetings" }]);
 
     // Inside the one organization, duplicates are refused as before (case-insensitively for email).
     const UNIQUE = "23505";
@@ -95,7 +95,7 @@ describe("upgrade from 0.28 to organizations on their own hosts (NFR-013)", () =
     expect(await refusal(pool, `INSERT INTO "user" (id, name, email, email_verified, username) VALUES ('u3', 'A', 'x@example.com', true, 'ADA')`)).toBe(UNIQUE);
     expect(await refusal(pool, `INSERT INTO team (id, name, slug) VALUES ('t2', 'S', 'sales')`)).toBe(UNIQUE);
     expect(await refusal(pool, `INSERT INTO rate_limit (id, key, count, last_request) VALUES ('r2', 'sign-in:ada@example.com', 1, 1)`)).toBe(UNIQUE);
-    expect(await refusal(pool, `INSERT INTO instance_settings (id) VALUES (1)`)).toBe(UNIQUE);
+    expect(await refusal(pool, `INSERT INTO organization_settings (app_name) VALUES ('x')`)).toBe(UNIQUE);
     expect(await refusal(pool, `INSERT INTO instance_asset (kind, bytes, mime_type, sha256, size_bytes) VALUES ('logo', '\\x00', 'image/png', 'h2', 1)`)).toBe(UNIQUE);
     expect(await refusal(pool, `INSERT INTO sso_provider (id, issuer, provider_id, domain) VALUES ('sp2', 'https://idp2.example.com', 'saml-1', 'b.com')`)).toBe(UNIQUE);
 
@@ -104,6 +104,6 @@ describe("upgrade from 0.28 to organizations on their own hosts (NFR-013)", () =
     expect(
       await refusal(pool, `INSERT INTO "user" (id, organization_id, name, email, email_verified, username) VALUES ('u4', 'acme', 'Ada', 'ada@example.com', true, 'ada')`),
     ).toBe("accepted");
-    expect(await refusal(pool, `INSERT INTO instance_settings (organization_id, id) VALUES ('acme', 1)`)).toBe("accepted");
+    expect(await refusal(pool, `INSERT INTO organization_settings (organization_id) VALUES ('acme')`)).toBe("accepted");
   });
 });

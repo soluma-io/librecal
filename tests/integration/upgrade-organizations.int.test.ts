@@ -40,11 +40,12 @@ afterAll(async () => {
 async function rowCounts(db: Pool): Promise<Record<string, number>> {
   const { rows } = await db.query<{ name: string }>(
     `SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-     WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname NOT IN ('organization', 'organization_domain') ORDER BY 1`,
+     WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname NOT IN ('organization', 'organization_domain', 'ip_rate_limit') ORDER BY 1`,
   );
+  // Tables later releases add or rename (0.30: ip_rate_limit; instance_settings -> organization_settings).
   const counts: Record<string, number> = {};
   for (const { name } of rows) {
-    counts[name] = (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM "${name}"`)).rows[0].n;
+    counts[name === "instance_settings" ? "organization_settings" : name] = (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM "${name}"`)).rows[0].n;
   }
   return counts;
 }
