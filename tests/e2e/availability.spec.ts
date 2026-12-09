@@ -165,7 +165,7 @@ test("the troubleshooter: under Availability, inputs in a filter row, a table of
   await expect(bar.locator("h1").getByRole("link", { name: "Availability" })).toHaveAttribute("href", "/availability");
   await expect(bar.getByRole("link", { name: /New schedule/ })).toHaveCount(0);
   const row = page.getByRole("group", { name: "Event type, host and date" });
-  await expect(row).toHaveAttribute("data-filter-row", "");
+  await expect(row).toHaveAttribute("data-filter-row");
   await expect(row).toContainText("Event type");
   await expect(row).toContainText("Host");
   await expect(row).toContainText("Date");

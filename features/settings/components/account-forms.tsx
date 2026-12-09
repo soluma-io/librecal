@@ -159,12 +159,13 @@ export function PreferencesForm({ profile, timeZones }: { profile: Profile; time
           options={timeZoneOptions(timeZones, form.values.timeZone)}
           searchPlaceholder={t("zoneSearch")}
           emptyText={t("zoneEmpty")}
-          className="pr-36 [&>svg]:hidden"
+          className="pr-2 [&>span:first-child]:pr-28"
         >
           <ZoneClock
             timeZone={form.values.timeZone}
             hour12={form.values.timeFormat === "12"}
-            className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground"
+            // Before the field's chevron, which every list field ends with.
+            className="pointer-events-none absolute top-1/2 right-9 -translate-y-1/2 text-xs text-muted-foreground"
           />
         </ComboboxSetting>
       </ConfigSection>

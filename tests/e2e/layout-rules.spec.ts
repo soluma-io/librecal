@@ -259,13 +259,13 @@ async function checkPhone(page: Page, route: AppRoute) {
  * chips (`data-chip`) and read-only values are their own kinds.
  */
 const FIELDS =
-  "[data-shell=content] :is([data-slot=input], [data-slot=textarea], [data-slot=select-trigger], [data-slot=combobox-trigger], [data-slot=date-picker-trigger], [data-field-group])";
+  "[data-shell=content] :is([data-slot=input], [data-slot=textarea], [data-slot=select-trigger], [data-slot=combobox-trigger], [data-slot=date-picker-trigger], [data-slot=input-group])";
 
 async function checkFields(page: Page, route: AppRoute) {
   const looks = await page.locator(FIELDS).evaluateAll((els) =>
     els
       // A field group (a prefix and its input) is one field: its own box is measured, not the input inside it.
-      .filter((el) => (el as HTMLElement).offsetParent !== null && !el.closest("[data-chip]") && !el.parentElement?.closest("[data-field-group]"))
+      .filter((el) => (el as HTMLElement).offsetParent !== null && !el.closest("[data-chip]") && !el.parentElement?.closest("[data-slot=input-group]"))
       .filter((el) => !(el as HTMLInputElement).readOnly && !(el as HTMLInputElement).disabled)
       .filter((el) => el.getAttribute("aria-invalid") !== "true" && !el.contains(document.activeElement))
       .map((el) => {

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { FieldDescription, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -64,11 +65,13 @@ export function TextSetting<V extends Values>({ form, name, label, hint, multili
       {multiline ? (
         <Textarea rows={3} {...common} />
       ) : prefix ? (
-        // The group is the field (one border, corners and fill); the input inside it has none of its own.
-        <div data-field-group className="flex h-8 min-w-0 items-stretch overflow-hidden rounded-lg border border-input bg-background focus-within:border-foreground has-aria-invalid:border-destructive max-medium:h-10">
-          <span className="flex max-w-[55%] shrink-0 items-center truncate border-r border-input px-3 text-sm text-muted-foreground">{prefix}</span>
-          <Input {...common} className="h-full rounded-none border-0 focus-visible:border-0 aria-invalid:ring-0" />
-        </div>
+        // One prefixed-field look across the app: the input group, its prefix an addon.
+        <InputGroup className="max-medium:h-10">
+          <InputGroupAddon className="max-w-[55%] font-normal">
+            <span className="truncate" dir="ltr">{prefix}</span>
+          </InputGroupAddon>
+          <InputGroupInput {...common} />
+        </InputGroup>
       ) : (
         <Input {...common} className={CONFIG_FIELD_CLASS} />
       )}

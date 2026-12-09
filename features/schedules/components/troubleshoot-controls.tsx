@@ -6,7 +6,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 /** A chip: 28 px from 600 px; on a phone each one fills the row, 40 high (ui-shell.md §5, a filter row). */
-const CONTROL = "h-7 w-auto gap-1.5 rounded-md border-dashed bg-background px-2 text-sm font-normal max-medium:h-10 max-medium:w-full";
+const CONTROL = "h-7 w-auto gap-1.5 rounded-md border-dashed border-border bg-background px-2 text-sm font-normal max-medium:h-10 max-medium:w-full";
 const STATIC = "flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-dashed border-border bg-background px-2 text-sm max-medium:h-10";
 
 type Option = { id: string; label: string };
@@ -90,7 +90,7 @@ export function TroubleshootControls({
           value={date}
           weekStartsOn={weekStart}
           onValueChange={(next) => next && go({ date: next })}
-          className="w-auto min-w-0 flex-1 medium:flex-none [&>button]:h-6 [&>button]:gap-1 [&>button]:border-0 [&>button]:bg-transparent [&>button]:px-1.5 [&>button]:text-foreground [&>button>svg]:hidden"
+          className="w-auto min-w-0 flex-1 medium:flex-none [&>button]:h-6 [&>button]:gap-1 [&>button]:border-0 [&>button]:bg-transparent [&>button]:pr-2 [&>button]:pl-0 [&>button]:text-foreground [&>button>svg]:hidden"
         />
       </span>
     </div>

@@ -38,8 +38,11 @@ export function ManagedPanel({
   };
   return (
     <section className="flex flex-col gap-3">
-      <h2 className={inEditor ? "text-base font-semibold" : "font-medium"}>{t("managed.title")}</h2>
-      <p className="text-sm text-muted-foreground">{t("managed.intro")}</p>
+      {/* The heading and its intro as every editor section has them (Section in the editor's state). */}
+      <div className="flex flex-col gap-1">
+        <h2 className={inEditor ? "text-base font-semibold" : "font-medium"}>{t("managed.title")}</h2>
+        <p className="text-sm text-muted-foreground">{t("managed.intro")}</p>
+      </div>
       <PayloadForm
         action={action}
         payload={{ assignees: [...assigned], lockedFields: [...locked] }}
