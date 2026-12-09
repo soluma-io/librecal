@@ -13,6 +13,7 @@
  */
 export function appRoleGrants(role: string, owner: string): string[] {
   for (const name of [role, owner]) if (!/^[a-z_][a-z0-9_]*$/.test(name)) throw new Error(`Not a plain role name: ${name}`);
+  if (role === "public" || role.startsWith("pg_") || role === owner) throw new Error(`${role} can't be the app role`);
   return [
     `GRANT USAGE ON SCHEMA public TO ${role}`,
     `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${role}`,

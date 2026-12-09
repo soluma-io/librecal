@@ -16,7 +16,10 @@ export { isMultiTenant, ORGANIZATION_HEADER };
  * which row-level security reads. With no organization the setting is '', and a role under
  * row-level security sees no tenant rows at all.
  */
-const tenant = new AsyncLocalStorage<string>();
+// On globalThis like the pool: Next loads this module once per bundle (instrumentation, pages,
+// route handlers), and the pool made in one must see `runAsTenant` called from another.
+const globalForTenant = globalThis as unknown as { __meetpadTenant?: AsyncLocalStorage<string> };
+const tenant = (globalForTenant.__meetpadTenant ??= new AsyncLocalStorage<string>());
 
 /**
  * Runs `fn` for `organizationId`. The result is awaited inside the context: Drizzle query builders

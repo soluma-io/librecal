@@ -18,16 +18,18 @@ import type { OidcProvider } from "@/lib/env";
 export const APP_ROLE_MODE = process.env.TEST_DB_ROLE === "app";
 export const TEST_ORGANIZATION = APP_ROLE_MODE ? "tenant_b" : "default";
 const ownerOf = new WeakMap<Database, Database>();
+/** The app role and the organization, made once per test file before anything else runs. */
+let appRoleReady: Promise<void> | undefined;
 
 export function testDatabase(): { db: Database; close: () => Promise<void>; url: string } {
   const url = inject("databaseUrl");
   const owner = createDatabase(url, 5);
   if (!APP_ROLE_MODE) return { db: owner.db, url, close: () => owner.pool.end() };
   // The role and the organization exist before the first checkout (the pool awaits this).
-  const ready = (async () => {
+  const ready = (appRoleReady ??= (async () => {
     await createAppRole(owner.db);
     await owner.db.execute(sql`INSERT INTO "organization" ("id", "name", "slug") VALUES (${TEST_ORGANIZATION}, 'Tenant B', ${TEST_ORGANIZATION}) ON CONFLICT DO NOTHING`);
-  })();
+  })());
   const app = createTenantDatabase(appRoleUrl(url), 5, { resolveOrganization: () => ready.then(() => TEST_ORGANIZATION) });
   ownerOf.set(app.db, owner.db);
   return {
@@ -45,8 +47,14 @@ export function ownerDb(db: Database): Database {
   return ownerOf.get(db) ?? db;
 }
 
+/** Waits for the app role's setup (TEST_DB_ROLE=app), so owner work never races its GRANTs. */
+async function settled(): Promise<void> {
+  await appRoleReady;
+}
+
 /** Removes all application rows between tests (pg-boss schema is left alone). */
 export async function resetDatabase(db: Database): Promise<void> {
+  await settled();
   await ownerDb(db).execute(
     sql`TRUNCATE "user", "session", "account", "verification", "rate_limit", "profile_settings", "login_attempt", "team", "instance_settings", "instance_asset" CASCADE`,
   );
@@ -57,6 +65,7 @@ export async function resetDatabase(db: Database): Promise<void> {
  * may switch the guard off for the truncate. Production code never does this.
  */
 export async function clearAuditLog(db: Database): Promise<void> {
+  await settled();
   await ownerDb(db).transaction(async (tx) => {
     await tx.execute(sql`ALTER TABLE "audit_event" DISABLE TRIGGER USER`);
     await tx.execute(sql`TRUNCATE "audit_event"`);

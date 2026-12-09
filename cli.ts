@@ -49,10 +49,13 @@ function option(name: string): string | undefined {
   return at > 2 ? process.argv[at + 1]?.trim() || undefined : undefined;
 }
 
+/** Options followed by a value; any other `--flag` stands alone. */
+const VALUED_OPTIONS = new Set(["--organization"]);
+
 /** The command's positional arguments (after its name, without `--options` and their values). */
 function positional(): string[] {
   const args = process.argv.slice(3);
-  return args.filter((arg, i) => !arg.startsWith("--") && !args[i - 1]?.startsWith("--"));
+  return args.filter((arg, i) => !arg.startsWith("--") && !VALUED_OPTIONS.has(args[i - 1] ?? ""));
 }
 
 const COMMANDS: Record<string, { help: string; run: () => Promise<void> }> = {

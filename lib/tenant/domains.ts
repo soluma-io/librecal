@@ -33,7 +33,7 @@ export type DomainQuery = (text: string, values: unknown[]) => Promise<{ rows: R
 export type OrganizationHosts = { primary: string | null; hosts: string[] };
 
 export class DomainDirectory {
-  private readonly hosts = new Map<string, { organizationId: Promise<string | null>; expiresAt: number }>();
+  private readonly hosts = new Map<string, { organizationId: Promise<string | null>; expiresAt: number; known: boolean }>();
   private readonly hostsOf = new TtlCache<OrganizationHosts>(KNOWN_HOST_TTL_MS, 10_000);
 
   constructor(
@@ -45,16 +45,18 @@ export class DomainDirectory {
   organizationFor(host: string): Promise<string | null> {
     const hit = this.hosts.get(host);
     if (hit && hit.expiresAt > this.now()) return hit.organizationId;
-    if (this.hosts.size >= 10_000) this.hosts.clear();
+    // Full (a flood of made-up hosts): drop expired and unknown hosts, never the known ones.
+    if (this.hosts.size >= 10_000) for (const [name, e] of this.hosts) if (!e.known || e.expiresAt <= this.now()) this.hosts.delete(name);
     const organizationId = this.query(
       `SELECT "organization_id" FROM "organization_domain" WHERE "host" = $1 AND ("kind" = 'subdomain' OR "verified_at" IS NOT NULL)`,
       [host],
     ).then(({ rows }) => (rows[0]?.organization_id as string | undefined) ?? null);
-    const entry = { organizationId, expiresAt: this.now() + KNOWN_HOST_TTL_MS };
+    const entry = { organizationId, expiresAt: this.now() + KNOWN_HOST_TTL_MS, known: false };
     this.hosts.set(host, entry);
     organizationId.then(
       (found) => {
         if (found === null) entry.expiresAt = this.now() + UNKNOWN_HOST_TTL_MS;
+        else entry.known = true;
       },
       () => this.hosts.delete(host), // never cache failures
     );

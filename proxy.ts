@@ -24,8 +24,11 @@ import { isMultiTenant, ORGANIZATION_HEADER } from "@/lib/tenant/mode";
  *    request reaches a page, action or route handler without it.
  */
 
-/** Server-wide endpoints that answer on any host: probes from the platform, never tenant data. */
-const SERVER_WIDE_PATHS = /^\/api\/(health\/|metrics$)/;
+/**
+ * Server-wide endpoints that answer on any host and belong to no organization: the platform's
+ * probes and metrics, and inbound SMS (a STOP covers the server's sender number, `sms_opt_out`).
+ */
+const SERVER_WIDE_PATHS = /^\/api\/(health(\/|$)|metrics$|sms\/inbound\/)/;
 
 /** The organization for this request, null for an unknown host, "" when none applies. */
 async function organizationFor(request: NextRequest): Promise<string | null> {

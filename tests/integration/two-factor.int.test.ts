@@ -14,7 +14,7 @@ import {
   startTwoFactorSetup,
 } from "@/features/account/server/two-factor";
 import { invalidateInstanceSettings } from "@/features/instance/server/service";
-import { authRequest, resetDatabase, testAuth, testDatabase, tokenFromUrl } from "./helpers";
+import { authRequest, resetDatabase, TEST_ORGANIZATION, testAuth, testDatabase, tokenFromUrl } from "./helpers";
 
 const { db, close } = testDatabase();
 afterAll(close);
@@ -25,7 +25,7 @@ beforeEach(async () => {
 
 /** Administration > Users > Security, "Require two-factor" (the settings cache is cleared like a save does). */
 async function requireTwoFactorOn() {
-  await db.insert(instanceSettings).values({ id: 1, requireTwoFactor: true }).onConflictDoUpdate({ target: instanceSettings.id, set: { requireTwoFactor: true } });
+  await db.insert(instanceSettings).values({ id: 1, requireTwoFactor: true }).onConflictDoUpdate({ target: [instanceSettings.organizationId, instanceSettings.id], set: { requireTwoFactor: true } });
   invalidateInstanceSettings();
 }
 
@@ -223,7 +223,7 @@ describe("email check link with two-factor on", () => {
 describe("the operator's reset (cli reset-two-factor)", () => {
   it("resets two-factor for the account with that email, whatever its case, and signs it out", async () => {
     const a = await enrolled("ada@example.com", "203.0.113.70");
-    expect(await resetTwoFactorByEmail(db, "  ADA@example.com ", "default")).toBe(true);
+    expect(await resetTwoFactorByEmail(db, "  ADA@example.com ", TEST_ORGANIZATION)).toBe(true);
     const [row] = await db.select().from(user).where(eq(user.id, a.userId));
     expect(row.twoFactorEnabled).toBe(false);
     expect(await db.select().from(twoFactor).where(eq(twoFactor.userId, a.userId))).toHaveLength(0);
@@ -232,7 +232,7 @@ describe("the operator's reset (cli reset-two-factor)", () => {
   });
 
   it("reports an email with no account", async () => {
-    expect(await resetTwoFactorByEmail(db, "nobody@example.com", "default")).toBe(false);
+    expect(await resetTwoFactorByEmail(db, "nobody@example.com", TEST_ORGANIZATION)).toBe(false);
   });
 });
 
