@@ -242,7 +242,7 @@ Under **Limits & buffers**, tick **Only the first free time of each day** to off
 
 ### Confirm the booker's email
 
-Under **Privacy & security**, tick **Confirm the email with a code**. The first press on **Confirm** emails the booker a code; the booking is made once they enter it. Rescheduling through the booking's own link does not ask again.
+Under **Privacy & security**, tick **Confirm the email with a code**. The first press on **Confirm** emails the booker a code; the booking is made once they enter it. A code is used up only by a booking that is made: if the booking is refused (the time was just taken, say), the booker can try again with the same code. Rescheduling through the booking's own link does not ask again.
 
 ### Leave notes out of calendar events
 

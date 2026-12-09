@@ -1,6 +1,6 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, gt, isNull, lt } from "drizzle-orm";
-import type { Database } from "@/db/client";
+import type { Database, Tx } from "@/db/client";
 import { bookerEmailCode } from "@/db/schema";
 import { getEnv } from "@/lib/env";
 import { newId } from "@/lib/ids";
@@ -29,11 +29,21 @@ export async function sendBookerCode(db: Database, input: { eventTypeId: string;
   return { code };
 }
 
+/** The code passed its check, but another booking used it up first. */
+export class BookerCodeUsed extends Error {
+  constructor() {
+    super("BOOKER_CODE_USED");
+    this.name = "BookerCodeUsed";
+  }
+}
+
 /**
  * Checks `code` against the newest unexpired, unconsumed code. Every check counts as an attempt
- * (the sixth and later fail even when right); success consumes the code.
+ * (the sixth and later fail even when right). A right code is not used up here: the caller passes
+ * the returned id to `consumeBookerCode` inside the booking transaction, so a booking that is then
+ * refused leaves the code for the next try. Returns null for a wrong, locked or missing code.
  */
-export async function checkBookerCode(db: Database, input: { eventTypeId: string; email: string; code: string; now: number }): Promise<boolean> {
+export async function checkBookerCode(db: Database, input: { eventTypeId: string; email: string; code: string; now: number }): Promise<string | null> {
   const email = input.email.toLowerCase();
   return db.transaction(async (tx) => {
     const [row] = await tx
@@ -50,17 +60,27 @@ export async function checkBookerCode(db: Database, input: { eventTypeId: string
       .orderBy(desc(bookerEmailCode.createdAt))
       .limit(1)
       .for("update");
-    if (!row) return false;
+    if (!row) return null;
     const attempts = row.attempts + 1;
     const expected = Buffer.from(row.codeHash, "hex");
     const given = hashCode(input.eventTypeId, email, input.code);
     const ok = attempts <= BOOKER_CODE_MAX_ATTEMPTS && expected.length === given.length && timingSafeEqual(expected, given);
-    await tx
-      .update(bookerEmailCode)
-      .set({ attempts, ...(ok && { consumedAt: new Date(input.now) }) })
-      .where(eq(bookerEmailCode.id, row.id));
-    return ok;
+    await tx.update(bookerEmailCode).set({ attempts }).where(eq(bookerEmailCode.id, row.id));
+    return ok ? row.id : null;
   });
+}
+
+/**
+ * Uses up a checked code inside the transaction that makes the booking. When a concurrent booking
+ * used it first, throws `BookerCodeUsed` so this booking rolls back.
+ */
+export async function consumeBookerCode(tx: Tx, id: string, now: number): Promise<void> {
+  const used = await tx
+    .update(bookerEmailCode)
+    .set({ consumedAt: new Date(now) })
+    .where(and(eq(bookerEmailCode.id, id), isNull(bookerEmailCode.consumedAt)))
+    .returning({ id: bookerEmailCode.id });
+  if (!used.length) throw new BookerCodeUsed();
 }
 
 /** Maintenance: codes that expired more than a day ago. */
