@@ -195,6 +195,8 @@ async function shoot(browser: Browser, screen: Screen) {
         // The development overlay and the text caret are not part of the design.
         await page.addStyleTag({ content: "nextjs-portal{display:none!important} *{caret-color:transparent!important}" });
         await page.evaluate(() => document.fonts.ready);
+        // The editor's preview fills in after its shell: shoot it drawn, not empty.
+        if (await page.locator("#editor-preview").isVisible()) await page.locator("#editor-preview [data-preview-scale]").waitFor();
         await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity));
         await page.screenshot({ path: path.join(OUT, `${screen.name}-${size.width}-${colorScheme}.png`), animations: "disabled" });
       } finally {
