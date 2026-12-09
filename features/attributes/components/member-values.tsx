@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { CONFIG_FIELD_CLASS, ConfigField } from "@/components/config-fields";
+import { EmptyMark } from "@/components/config-list";
 import { ShellSheet } from "@/components/shell/shell-sheet";
 import { SheetAction } from "@/components/shell/sheet-shortcut";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -33,12 +34,12 @@ const NONE = "__none";
 
 /**
  * A member's attribute values, for the Members table's cell: "EMEA, APAC · Senior", each
- * attribute's values in its order, the attribute names in the tooltip. Nothing when there are none.
+ * attribute's values in its order, the attribute names in the tooltip. The empty mark when there are none.
  */
 export function MemberAttributeValues({ attributes, values, className }: { attributes: readonly AttributeDef[]; values: MemberValues; className?: string }) {
   const t = useTranslations("attributes.member");
   const summary = memberSummary(attributes, values);
-  if (summary.length === 0) return null;
+  if (summary.length === 0) return <EmptyMark />;
   const items = summary.map((s) => [s.name, s.text].join(": "));
   return (
     <span aria-label={t("summaryLabel", { values: items.join("; ") })} title={items.join("\n")} className={cn("min-w-0 truncate", className)}>

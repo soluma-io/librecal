@@ -13,7 +13,10 @@ import { closeWorldPool, seed, TZ, type World } from "./world";
  *    16 px in from the main view;
  *  - one header: the 48 px top bar flush with the main view, the icon and name of the sidebar row
  *    the page lights up, then its levels; the actions at the right end, the primary action first
- *    and the ⋮ last.
+ *    and the ⋮ last;
+ *  - content: no blank table cell (the empty mark), hints that fit their fields, code that stays
+ *    whole, pictures that load, counts that say what they count, add buttons on their heading's
+ *    line, one focus ring on a field, Cancel in a sheet's footer.
  * Each width is one test that walks every page with soft checks, so one run names every page that
  * breaks a rule, not just the first.
  */
@@ -284,6 +287,89 @@ async function checkFields(page: Page, route: AppRoute) {
 }
 
 /**
+ * What a page says (ui-shell.md §7, §3): a table cell under a named column is never blank (an empty value shows the
+ * empty mark "—"); a select's hint describes the select (never "Leave empty", which is a text field's); a short
+ * piece of code in running text (`?company=ACME`) never breaks over two lines, so nothing like a lone "?" ends a line.
+ */
+async function checkContent(page: Page, route: AppRoute) {
+  const blank = await page.locator("[data-shell=main] [role=table]").evaluateAll((tables) =>
+    tables.flatMap((table) => {
+      const rows = [...table.querySelectorAll(":scope [role=row]")];
+      const heads = [...(rows[0]?.querySelectorAll("[role=columnheader]") ?? [])].map((h) => (h.textContent ?? "").trim());
+      // A column of actions (Open, Retry…) is left empty on a row with none; only columns of values need the mark.
+      const body = rows.slice(1).map((row) => [...row.querySelectorAll(":scope > [role=cell]")] as HTMLElement[]);
+      const actions = new Set(heads.map((_, i) => i).filter((i) => body.some((cells) => cells[i]?.querySelector("button, a, [role=switch]"))));
+      return body.flatMap((cells) =>
+        cells
+          .map((cell, i) => ({ cell, head: actions.has(i) ? "" : heads[i] }))
+          .filter(({ cell, head }) => head && cell.offsetParent !== null && cell.getBoundingClientRect().width > 0)
+          .filter(({ cell }) => !(cell.innerText ?? "").trim() && !cell.querySelector("img, svg, [role=switch], button, input"))
+          .map(({ head }) => `${table.getAttribute("aria-label")}: ${head}`),
+      );
+    }),
+  );
+  check([...new Set(blank)], `${route.name}: no blank table cell (the empty mark instead)`).toEqual([]);
+  const selectHints = await page.locator("[data-shell=main] :is([data-slot=select-trigger], [data-slot=combobox-trigger])[id]").evaluateAll((fields) =>
+    fields
+      .map((f) => document.getElementById(`${f.id}-hint`)?.textContent ?? "")
+      .filter((hint) => /leave (it )?empty|leer lassen/i.test(hint)),
+  );
+  check(selectHints, `${route.name}: a select's hint describes the select`).toEqual([]);
+  const broken = await page.locator("[data-shell=main] code, [data-shell=sheet] code").evaluateAll((codes) =>
+    codes
+      .filter((c) => (c as HTMLElement).offsetParent !== null && (c.textContent ?? "").length <= 32 && c.getClientRects().length > 1)
+      .map((c) => c.textContent),
+  );
+  check(broken, `${route.name}: short code stays on one line`).toEqual([]);
+  // Without its column's heading (a narrow list), a count says what it counts: "3 this week", never "3".
+  const bare = await page.locator("[data-week]").evaluateAll((figures) =>
+    figures.filter((f) => {
+      const head = f.closest("section")?.querySelector<HTMLElement>("[data-list-head]");
+      return (f as HTMLElement).offsetParent !== null && !head?.offsetParent && /^\s*\d+\s*$/.test((f as HTMLElement).innerText);
+    }).length,
+  );
+  check(bare, `${route.name}: a count without its column's heading says what it counts`).toBe(0);
+  // A picture shows: a seeded profile picture (Sam Lee) is drawn, not left blank.
+  const unloaded = await page.locator("[data-shell=main] img").evaluateAll((imgs) =>
+    (imgs as HTMLImageElement[]).filter((i) => i.offsetParent !== null && i.complete && i.naturalWidth === 0).map((i) => i.alt || i.src.slice(0, 40)),
+  );
+  check(unloaded, `${route.name}: every picture loads`).toEqual([]);
+  // A section's add button sits at the end of its heading's line.
+  const loose = await page.locator("[data-shell=main] [data-section-add]").evaluateAll((adds) => adds.filter((a) => !a.closest("[data-section-head]")).length);
+  check(loose, `${route.name}: a section's add button is on its heading's line`).toBe(0);
+}
+
+/**
+ * Focus (ui-shell.md §7): a focused field shows one ring, its foreground border; the page's outline ring is for
+ * buttons and links, not drawn around a field as well.
+ */
+async function checkFocus(page: Page, route: AppRoute) {
+  const field = page.locator(`${FIELDS.replaceAll("[data-shell=content]", "[data-shell=main]")}, [data-shell=sheet] :is([data-slot=input], [data-slot=textarea])`).locator("visible=true");
+  const usable = field.and(page.locator(":not([readonly]):not([disabled]):not([aria-invalid=true])"));
+  if ((await usable.count()) === 0) return;
+  const target = usable.first();
+  // A field group is focused through its input; the group carries the look.
+  const input = (await target.getAttribute("data-slot")) === "input-group" ? target.locator("input").first() : target;
+  await input.focus();
+  const look = await target.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { outline: cs.outlineStyle === "none" || parseFloat(cs.outlineWidth) === 0 ? "none" : `${cs.outlineStyle} ${cs.outlineWidth}`, ring: cs.boxShadow };
+  });
+  check(look.outline, `${route.name}: a focused field draws no outline beside its border`).toBe("none");
+  await input.blur();
+}
+
+/** A sheet's footer: Cancel (back to the page under it) beside its action, the same height. */
+async function checkSheet(page: Page, route: AppRoute) {
+  const foot = page.locator("[data-shell=sheet-foot]").locator("visible=true");
+  if ((await foot.count()) === 0 || (await foot.locator("[data-sheet-action]").count()) === 0) return;
+  await check(foot.locator("[data-sheet-cancel]"), `${route.name}: the sheet has Cancel`).toHaveCount(1);
+  const cancel = await foot.locator("[data-sheet-cancel]").first().boundingBox().catch(() => null);
+  const action = await foot.locator("[data-sheet-action]").first().boundingBox().catch(() => null);
+  if (cancel && action) check(Math.abs(cancel.height - action.height), `${route.name}: the sheet's Cancel is the height of its action`).toBeLessThanOrEqual(NEAR);
+}
+
+/**
  * The event type editor's column (1440): a select or list field fills its line to the 600 px column's edge (an add
  * row's select up to its Add button); a hint sits under its label, never under a field; the section's heading sits
  * where every section's does, with or without an add button beside it.
@@ -335,6 +421,9 @@ test("every page keeps the shell's rules at 1440", async ({ browser }) => {
         await checkBarsReach(page, route);
         await checkNumbers(page, route);
         await checkFields(page, route);
+        await checkContent(page, route);
+        await checkSheet(page, route);
+        await checkFocus(page, route);
         if (route.kind === "editor") await checkEditorColumn(page, route);
       } catch (error) {
         // A page that cannot be measured at all is a failure of its own; the walk goes on.
@@ -358,6 +447,7 @@ test("every page keeps the shell's rules at 390", async ({ browser }) => {
         await checkBarsReach(page, route);
         await checkNumbers(page, route);
         await checkFields(page, route);
+        await checkContent(page, route);
         await checkPhone(page, route);
         await page.getByRole("button", { name: "Open menu" }).click();
         await expect(page.getByRole("dialog")).toBeVisible();
@@ -374,7 +464,8 @@ test("every page keeps the shell's rules at 390", async ({ browser }) => {
 });
 
 /**
- * Signed-out pages (no shell): one card on the muted ground, centred from 600 px; on a phone the card is the page,
+ * Signed-out pages (no shell): one card on the muted ground, centred across from 600 px and starting at the top
+ * like the signed-in page's content (never centred down the page); on a phone the card is the page,
  * full width, square and down to the footer. A booking page keeps its way back to the host or team at every width.
  */
 const SIGNED_OUT = APP_ROUTES.filter((r) => r.as === "booker");
@@ -401,6 +492,11 @@ for (const width of [1440, 390]) {
           } else {
             check(Math.abs(b.x - (width - b.x - b.width)), `${route.name}: the card is centred`).toBeLessThanOrEqual(NEAR);
             check(radius, `${route.name}: rounded`).toBeGreaterThan(0);
+            const lead = await page.locator("main").first().evaluate((main) => {
+              const first = [...main.children].find((c) => c.getBoundingClientRect().height > 0);
+              return first ? first.getBoundingClientRect().top - main.getBoundingClientRect().top : 0;
+            });
+            check(lead, `${route.name}: the page starts at the top, like the signed-in page`).toBeLessThanOrEqual(48 + NEAR);
           }
           if (BACK_TO_HOST.has(route.name)) await check(page.locator("[data-public-back]"), `${route.name}: the way back to the host`).toBeVisible();
         } catch (error) {

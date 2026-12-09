@@ -5,11 +5,20 @@
   "combobox": { "select": "Select…", "search": "Search…", "noResults": "No results." },
   "timePicker": { "placeholder": "--:--" },
   "configPage": { "backTo": "Back to {name}", "path": "Path" },
-  "configList": { "open": "Open" },
+  "configList": { "open": "Open", "none": "None" },
   "configTabs": { "more": "+{count} More" },
   "viewRow": { "more": "+{count} More", "clear": "Clear {name}", "reset": "Reset" },
   "configFields": { "colorPicker": "{label} picker", "reset": "Reset", "dangerZone": "Danger zone" },
   "sectionLayout": { "hasErrors": "(has errors)" },
   "sourceFooter": { "poweredBy": "Powered by Meetpad", "sourceCode": "Source code (AGPL-3.0)", "about": "About" },
-  "copyButton": { "copiedToClipboard": "Copied to clipboard" }
+  "copyButton": { "copiedToClipboard": "Copied to clipboard" },
+  "saveFooter": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "unsaved": "Unsaved changes",
+    "discard": "Discard",
+    "saved": "Saved.",
+    "notSaved": "Not saved: fix the highlighted fields.",
+    "offline": "Couldn't save. Check your connection and try again."
+  }
 }

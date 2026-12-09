@@ -94,13 +94,16 @@ describe("AppPage", () => {
     expect(out).toContain("No writes yet.");
   });
 
-  it("edits the name and the scopes, every scope offered and the app's own ticked, saving on change", () => {
+  it("edits the name and the scopes, every scope offered and the app's own ticked, saved from the footer", () => {
     const out = html(<AppPage {...data} />);
     const name = out.match(/<input[^>]*id="name"[^>]*>/)?.[0] ?? "";
     expect(name).toContain('value="Mail Relay"');
     expect(name).toContain('maxLength="60"');
     expect(name).not.toContain("readOnly");
-    expect(out).not.toMatch(/<button[^>]*type="submit"/);
+    // Cancel back to the apps, and a Save for the app's form that waits for a change.
+    expect(out).toMatch(/<button[^>]*type="submit"[^>]*form="app-form"|<button[^>]*form="app-form"[^>]*type="submit"/);
+    expect(out).toContain('id="app-form"');
+    expect(out).toContain('href="/settings/integrations?tab=apps"');
     for (const scope of API_SCOPES) expect(out).toContain(`>${scope}<`);
     const ticked = [...out.matchAll(/<button[^>]*role="checkbox"[^>]*>/g)].map((m) => m[0]);
     expect(ticked).toHaveLength(API_SCOPES.length);

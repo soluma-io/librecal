@@ -158,6 +158,13 @@ export async function expectSaved(page: Page) {
   await expect(status.filter({ hasText: "Not saved." })).toHaveCount(0);
 }
 
+/** An item's page saved from its footer (a team's Settings, an app): Save, then the footer's "Saved.". */
+export async function saveFromFooter(page: Page) {
+  const footer = page.locator("[data-shell=save-footer]");
+  await footer.getByRole("button", { name: /^Save/ }).click();
+  await expect(footer.getByRole("status")).toHaveText("Saved.");
+}
+
 /** Sets username and time zone for a host. */
 export async function configureProfile(page: Page, username: string, timeZone: string) {
   await page.goto("/settings");

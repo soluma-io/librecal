@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { NOT_SAVED_FIELDS, SAVE_OFFLINE } from "@/lib/save-form";
 import { SheetAction } from "./sheet-shortcut";
 
 /**
@@ -43,4 +45,78 @@ export function SaveFooter({ form, label, disabled, saving, cancel, menu, note }
       </div>
     </div>
   );
+}
+
+/** What a footer needs to know of a save form (lib/use-save-form.ts). */
+export type FooterForm = { dirty: boolean; saving: boolean; saved: boolean; message?: string; reset: () => void };
+
+/** The footer's note for a save form: a refused save or unsaved changes, each with Discard; else "Saved." after a save. */
+export function SaveFormNote({ form }: { form: FooterForm }) {
+  const t = useTranslations("ui.saveFooter");
+  if (form.saving) return null;
+  const discard = form.dirty && (
+    <>
+      {" · "}
+      <button type="button" onClick={form.reset} className="underline underline-offset-2 hover:text-foreground">
+        {t("discard")}
+      </button>
+    </>
+  );
+  const refused = form.message === NOT_SAVED_FIELDS ? t("notSaved") : form.message === SAVE_OFFLINE ? t("offline") : form.message;
+  if (refused)
+    return (
+      <>
+        <span className="text-destructive">{refused}</span>
+        {discard}
+      </>
+    );
+  if (form.dirty)
+    return (
+      <>
+        {t("unsaved")}
+        {discard}
+      </>
+    );
+  return form.saved ? <span role="status">{t("saved")}</span> : null;
+}
+
+/** The save footer of a page whose form is a save form: Save while there are changes, the note beside Cancel. */
+export function FormSaveFooter({ form, formId, cancelHref }: { form: FooterForm; formId: string; cancelHref: string }) {
+  const t = useTranslations("ui.saveFooter");
+  return (
+    <SaveFooter
+      form={formId}
+      label={t("save")}
+      disabled={!form.dirty}
+      saving={form.saving}
+      note={<SaveFormNote form={form} />}
+      cancel={{ href: cancelHref, label: t("cancel") }}
+    />
+  );
+}
+
+/**
+ * A footer for a form drawn further down the page than its frame (a team's Settings tab: the page draws the frame,
+ * the tab the form). The form reports itself with useFooterForm; SlotSaveFooter, the frame's footer, shows it.
+ */
+const FooterSlot = createContext<{ form: FooterForm | null; set: (form: FooterForm | null) => void } | null>(null);
+
+export function FooterFormSlot({ children }: { children: ReactNode }) {
+  const [form, set] = useState<FooterForm | null>(null);
+  return <FooterSlot.Provider value={{ form, set }}>{children}</FooterSlot.Provider>;
+}
+
+export function useFooterForm(form: FooterForm) {
+  const slot = useContext(FooterSlot);
+  const set = slot?.set;
+  const { dirty, saving, saved, message, reset } = form;
+  useEffect(() => {
+    set?.({ dirty, saving, saved, message, reset });
+  }, [set, dirty, saving, saved, message, reset]);
+  useEffect(() => () => set?.(null), [set]);
+}
+
+export function SlotSaveFooter({ formId, cancelHref }: { formId: string; cancelHref: string }) {
+  const form = useContext(FooterSlot)?.form;
+  return <FormSaveFooter form={form ?? { dirty: false, saving: false, saved: false, reset: () => {} }} formId={formId} cancelHref={cancelHref} />;
 }

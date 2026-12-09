@@ -71,7 +71,7 @@ test("a German host sees the list, a schedule, the new schedule sheet and the tr
   await main.getByRole("button", { name: "Zeitraum für Montag hinzufügen" }).click();
   await expect(footer).toContainText(de("availability", "editor.unsaved"));
   await footer.getByRole("button", { name: de("availability", "editor.discard") }).click();
-  await expect(main.getByLabel(de("availability", "overrides.addLabel"))).toBeVisible();
+  await expect(main.locator("[data-section-head]").getByRole("button", { name: de("availability", "overrides.add") })).toBeVisible();
 
   // The ⋮ and the delete dialog: the default schedule can't be deleted, so on a new one below.
   await bar.getByRole("button", { name: "Weitere Aktionen" }).click();

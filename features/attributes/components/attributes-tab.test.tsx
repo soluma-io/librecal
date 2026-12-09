@@ -338,7 +338,11 @@ describe("a member's values", () => {
     const cell = html(<MemberAttributeValues attributes={DEFS} values={VALUES} />);
     expect(cell).toContain("EMEA, APAC · 3 · No");
     expect(cell).toContain('title="Region: EMEA, APAC\nLevel: 3\nTeam lead: No"');
-    expect(html(<MemberAttributeValues attributes={DEFS} values={[]} />)).toBe("");
+    // No values: the app's empty mark, read out as "None".
+    const none = html(<MemberAttributeValues attributes={DEFS} values={[]} />);
+    expect(none).toContain("data-empty-mark");
+    expect(none).toContain("—");
+    expect(none).toContain("None");
   });
 
   it("draws a sheet with a field per attribute and the member's values", () => {

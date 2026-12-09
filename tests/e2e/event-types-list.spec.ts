@@ -65,9 +65,9 @@ test("event types: one table with tabs and search in the view row, row menu, and
   await page.keyboard.press("Escape");
   const alpha = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Alpha chat", exact: true }) });
   const cells = alpha.locator(":scope > *");
-  // The link under the title is the booking page's path; This week is a bare count, or why there is none.
+  // The link under the title is the booking page's path; This week is a bare count under its heading, or why there is none.
   await expect(alpha.getByText(`/${username}/alpha-chat`, { exact: true })).toBeVisible();
-  await expect(alpha.getByText("0", { exact: true })).toBeVisible();
+  await expect(alpha.locator("[data-week]")).toHaveText("0", { useInnerText: true });
   const beta = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Beta talk", exact: true }) });
   await expect(beta.getByText("by link", { exact: true })).toBeVisible();
   await expect(cells.nth(-2).getByRole("switch", { name: "Alpha chat can be booked" })).toBeVisible();

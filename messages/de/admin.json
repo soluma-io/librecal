@@ -146,7 +146,11 @@
     "title": "Wer ein Konto erstellen darf",
     "description": "Registrierungen in diesem Monat: {count}. Der Standard des Servers ist {mode}; das erste Konto wird immer Admin.",
     "label": "Wer ein Konto erstellen darf",
-    "hint": "Nur mit Einladung: Von einem Team eingeladene Personen können über einen Anmeldelink oder OAuth beitreten.",
+    "hints": {
+      "open": "Jede Person kann sich registrieren.",
+      "inviteOnly": "Nur von einem Team eingeladene Personen können beitreten, über einen Anmeldelink oder OAuth.",
+      "disabled": "Keine neuen Konten, außer über Single Sign-on."
+    },
     "serverDefaultMode": "Standard des Servers ({mode})",
     "modes": {
       "open": "Offen für alle",

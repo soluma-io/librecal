@@ -125,4 +125,14 @@ export type TeamTabContext = {
  * `tabActions` grants are drawn) and a sheet of its own, shown while the tab is open.
  * `menuItems`: items the tab puts at the top of the team's ⋮ while it is open.
  */
-export type TeamPanel = { content: ReactNode; actions?: Partial<Record<TeamAction, ReactNode>>; menuItems?: ReactNode; sheet?: ReactNode };
+/** The Settings tab's form, for the page's save footer (a plain module, so the server page can name it too). */
+export const TEAM_SETTINGS_FORM_ID = "team-settings-form";
+
+export type TeamPanel = {
+  content: ReactNode;
+  actions?: Partial<Record<TeamAction, ReactNode>>;
+  menuItems?: ReactNode;
+  sheet?: ReactNode;
+  /** A tab that is a form (Settings): its save footer, pinned to the page's foot. */
+  footer?: ReactNode;
+};

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { addMemberAsAdmin, configureProfile, createTeamAsAdmin, expectAccessible, expectTopBar, firstSlotButton, guardBrowserErrors, pickFirstAvailableDay, pickOption, signUpAs, waitForHydration } from "./helpers";
+import { addMemberAsAdmin, configureProfile, createTeamAsAdmin, expectAccessible, expectTopBar, firstSlotButton, guardBrowserErrors, pickFirstAvailableDay, pickOption, saveFromFooter, signUpAs, waitForHydration } from "./helpers";
 import { uniqueEmail, waitForEmail } from "./mailpit";
 
 /**
@@ -195,25 +195,27 @@ test("team page: tabs, Availability from another tab, invitations, Settings save
   await admin.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await expect(row).toHaveCount(0);
 
-  // Settings (rule 13): one column, no Save button; each field saves by itself.
+  // Settings (rule 13): one column, saved from the footer like every item's page; Cancel goes back to Teams.
   await admin.goto(`${teamPath}?tab=settings`);
   await waitForHydration(admin);
-  await expect(admin.getByRole("button", { name: /^Save/ })).toHaveCount(0);
+  const footer = admin.locator("[data-shell=save-footer]");
+  await expect(footer.getByRole("button", { name: /^Save/ })).toBeDisabled();
+  await expect(footer.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/teams");
   await expect(admin.getByRole("link", { name: "Webhooks for this team" })).toHaveAttribute(
     "href",
     `/settings/integrations?tab=webhooks&scope=team:${teamId}`,
   );
   await expectAccessible(admin);
-  // A refused value stays in its field with the reason under it, and holds back nothing else.
+  // A refused value stays in its field with the reason under it; nothing is saved until it is fixed.
   const color = admin.getByLabel("Brand color", { exact: true });
   await color.fill("blue");
+  await admin.getByLabel("Team name").fill(`Tabs ${stamp} renamed`);
+  await footer.getByRole("button", { name: /^Save/ }).click();
   await expect(admin.getByText("Use a hex color like #2563eb")).toBeVisible();
   await expect(color).toHaveAttribute("aria-invalid", "true");
-  await admin.getByLabel("Team name").fill(`Tabs ${stamp} renamed`);
-  await expect(admin.locator("main form > [role=status]").first()).toHaveText("Not saved.");
+  await expect(footer).toContainText("Not saved: fix the highlighted fields.");
   await color.fill("#2563eb");
-  await expect(admin.locator("main form[data-saving]")).toHaveCount(0);
-  await expect(admin.locator("main form > [role=status]").first()).toHaveText("Saved.");
+  await saveFromFooter(admin);
   await admin.reload();
   await expectTopBar(admin, "Teams", [`Tabs ${stamp} renamed`]);
   await expect(admin.getByLabel("Brand color", { exact: true })).toHaveValue("#2563eb");

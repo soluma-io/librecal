@@ -26,7 +26,7 @@ test("a German host sees the event type list, the new page and every editor sect
   const tabs = page.locator('[data-shell="view-row"]').getByRole("navigation", { name: de("eventTypes", "list.statusLabel") });
   await expect(tabs.getByRole("link", { name: new RegExp(`^${de("eventTypes", "list.filterAll")}`) })).toBeVisible();
   await expect(page.getByRole("searchbox", { name: de("eventTypes", "list.search") })).toBeVisible();
-  await expect(page.getByText(de("eventTypes", "list.weekThisWeek"))).toBeVisible();
+  await expect(page.locator("[data-list-head]").getByText(de("eventTypes", "list.colWeek"), { exact: true })).toBeVisible();
   await expectNoEnglish(page, ["eventTypes", "shell", "ui", "common"], fixtures);
 
   // The row menu and the delete dialog.

@@ -46,7 +46,7 @@ export function QuestionsEditor({ questions, onChange, errors }: Props) {
 
   return (
     <div className="flex flex-col gap-3 py-3">
-      <p className="text-sm text-muted-foreground">{t.rich("intro", { code: (chunks) => <code>{chunks}</code> })}</p>
+      <p className="text-sm text-muted-foreground">{t.rich("intro", { code: (chunks) => <code className="whitespace-nowrap">{chunks}</code> })}</p>
       {errors.questions && (
         <Alert variant="destructive" data-invalid>
           <AlertDescription>{st(errors.questions)}</AlertDescription>

@@ -6,8 +6,14 @@ import deUi from "@/messages/de/ui.json";
 import enTeams from "@/messages/en/teams.json";
 import enUi from "@/messages/en/ui.json";
 import { periodLimitsSchema } from "@/features/settings/schemas";
-import { idle } from "@/lib/actions";
-import { LIMIT_MAX, limitsToValues, PERIODS, TeamLimits, type TeamLimitsValue, valuesToLimits } from "./team-limits";
+import { useSaveForm } from "@/lib/use-save-form";
+import { LIMIT_MAX, limitsToValues, PERIODS, TeamLimitsSection, type TeamLimitsValue, valuesToLimits } from "./team-limits";
+
+/** The section bound to a save form, as the team's Settings tab binds it. */
+function TeamLimits({ initial }: { initial: TeamLimitsValue }) {
+  const form = useSaveForm(limitsToValues(initial), async () => ({ ok: true as const }));
+  return <TeamLimitsSection form={form} />;
+}
 
 const none: TeamLimitsValue = { bookingLimits: {}, durationLimits: {} };
 
@@ -52,7 +58,7 @@ describe("TeamLimits", () => {
   const render = (locale: "en" | "de", initial: TeamLimitsValue) =>
     renderToStaticMarkup(
       <NextIntlClientProvider locale={locale} messages={{ teams: locale === "en" ? enTeams : deTeams, ui: locale === "en" ? enUi : deUi }}>
-        <TeamLimits initial={initial} save={async () => idle} />
+        <TeamLimits initial={initial} />
       </NextIntlClientProvider>,
     );
 

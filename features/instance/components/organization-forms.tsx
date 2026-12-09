@@ -91,11 +91,14 @@ export function AccessForm({ settings, envSignupMode, providers, signupsThisMont
   const security = useAdminSettings({ requireTwoFactor: settings.requireTwoFactor }, saveSecurityAction);
   const modeLabels: Record<SignupMode, string> = { open: s("modes.open"), invite_only: s("modes.inviteOnly"), disabled: s("modes.disabled") };
   const modeInline: Record<SignupMode, string> = { open: s("modesInline.open"), invite_only: s("modesInline.inviteOnly"), disabled: s("modesInline.disabled") };
+  // The hint says what the picked choice does (the server default's when that is picked).
+  const modeHints: Record<SignupMode, string> = { open: s("hints.open"), invite_only: s("hints.inviteOnly"), disabled: s("hints.disabled") };
+  const picked = form.values.signupMode === "env" ? envSignupMode : (form.values.signupMode as SignupMode);
   return (
     <>
       <ConfigForm key={locale} form={form}>
         <ConfigSection id="signup-heading" title={s("title")} description={s("description", { count: signupsThisMonth, mode: modeInline[envSignupMode] })}>
-          <SelectSetting form={form} name="signupMode" label={s("label")} options={{ env: s("serverDefaultMode", { mode: modeLabels[envSignupMode] }), ...modeLabels }} hint={s("hint")} />
+          <SelectSetting form={form} name="signupMode" label={s("label")} options={{ env: s("serverDefaultMode", { mode: modeLabels[envSignupMode] }), ...modeLabels }} hint={modeHints[picked]} />
         </ConfigSection>
         {providers.length > 0 && (
           <ConfigSection id="oauth-heading" title={s("oauthTitle")} description={s("oauthDescription")}>

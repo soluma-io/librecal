@@ -76,9 +76,9 @@ async function person(browser: Browser, name: string, local: string, role: "admi
   return { id: row.id, email, username, state };
 }
 
-/** A profile picture, as an address the content policy allows: a figure on a warm tile. */
+/** A profile picture, as an address the content policy allows: a small portrait, so it reads as a photo, not as the empty avatar. */
 const PICTURE =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%23e07a5f'/%3E%3Ccircle cx='12' cy='9' r='4' fill='%23fff'/%3E%3Cpath d='M4 22c1-5 5-7 8-7s7 2 8 7z' fill='%23fff'/%3E%3C/svg%3E";
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%239fb8c8'/%3E%3Cpath d='M10 64c1-12 10-18 22-18s21 6 22 18z' fill='%232f4858'/%3E%3Cpath d='M27 40h10v9a5 5 0 0 1-10 0z' fill='%23c98f6d'/%3E%3Cellipse cx='32' cy='29' rx='11' ry='13' fill='%23dba37f'/%3E%3Cpath d='M20 28c-1-11 6-17 13-17s13 5 12 16c-2-5-6-8-12-8-5 0-9 2-13 9z' fill='%232b2118'/%3E%3Ccircle cx='27.5' cy='30' r='1.3' fill='%232b2118'/%3E%3Ccircle cx='36.5' cy='30' r='1.3' fill='%232b2118'/%3E%3Cpath d='M28.5 36.5q3.5 2.5 7 0' stroke='%238a4b37' stroke-width='1.3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E";
 
 /** People who never sign in: team members to fill the tables. */
 async function quietPerson(name: string, local: string, tag: string, image: string | null = null) {

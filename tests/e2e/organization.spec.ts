@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { addMemberAsAdmin, createTeamAsAdmin, expectAccessible, expectSaved, expectTopBar, firstSlotButton, guardBrowserErrors, pickFirstAvailableDay, queryValue, signUpAs, topLevelMenu, waitForHydration } from "./helpers";
+import { addMemberAsAdmin, createTeamAsAdmin, expectAccessible, expectTopBar, firstSlotButton, guardBrowserErrors, pickFirstAvailableDay, queryValue, saveFromFooter, signUpAs, topLevelMenu, waitForHydration } from "./helpers";
 import { uniqueEmail } from "./mailpit";
 
 /**
@@ -159,7 +159,7 @@ test("a manager sees Teams with only their team, and runs how it works but not w
   await expect(manager).toHaveURL(new RegExp(`/teams/${runId}/schedules/[^/?]+`));
   expect(await queryValue<string>(`SELECT count(*)::text FROM schedule WHERE team_id = $1 AND name = 'Support hours'`, [runId])).toBe("1");
 
-  // Settings: Limits only, saved as they change; no identity fields and no Danger zone.
+  // Settings: Limits only, saved from the footer; no identity fields and no Danger zone.
   await manager.goto(`/teams/${runId}?tab=settings`);
   await waitForHydration(manager);
   await expect(manager.getByLabel("Team name")).toHaveCount(0);
@@ -167,7 +167,7 @@ test("a manager sees Teams with only their team, and runs how it works but not w
   await expect(manager.getByRole("heading", { name: "Danger zone" })).toHaveCount(0);
   await expect(manager.getByRole("button", { name: "Delete team" })).toHaveCount(0);
   await manager.getByRole("group", { name: "Bookings per host" }).getByLabel("Per day").fill("3");
-  await expectSaved(manager);
+  await saveFromFooter(manager);
   expect(await queryValue<string>(`SELECT booking_limits::text FROM team WHERE id = $1`, [runId])).toContain('"day": 3');
 
   // Members: the table, without "+ Member", Invite or a member's role menu.

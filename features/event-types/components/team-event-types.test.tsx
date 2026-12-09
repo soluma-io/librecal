@@ -46,15 +46,17 @@ const render = (row: MyTeamEventType, week: number, locale: "en" | "de" = "en") 
     </NextIntlClientProvider>,
   );
 
-/** The text of each cell after the title, in order: length, where, owner, this week. */
+/** The text of each cell after the title, in order: length, where, owner, this week (a count says what it counts). */
 const cells = (html: string) =>
-  [...(html.match(/<div class="cells">(.*?)<\/div>/)?.[1] ?? "").matchAll(/<span[^>]*>(.*?)<\/span>/g)].map((m) => m[1]);
+  [...(html.match(/<div class="cells">(.*?)<\/div>/)?.[1] ?? "").matchAll(/<span[^>]*>((?:[^<]|<span[^>]*>[^<]*<\/span>)*)<\/span>/g)].map((m) =>
+    m[1]!.replace(/<[^>]+>/g, ""),
+  );
 
 describe("a team's event type in the event types list", () => {
   it("shows its booking page under the title, where it takes place and this week's bookings", () => {
     const html = render(item(), 3);
     expect(html).toContain("/team/acme/stack-audit");
-    expect(cells(html)).toEqual(["30 min", "Main Street 1 +1", "Acme, round robin", "3"]);
+    expect(cells(html)).toEqual(["30 min", "Main Street 1 +1", "Acme, round robin", "3 this week"]);
   });
 
   it("says why there is no count when it is hidden or off, as the person's own rows do", () => {
@@ -71,7 +73,7 @@ describe("a team's event type in the event types list", () => {
     const html = render(item({ canEdit: false, isHost: true }), 1);
     expect(html).toContain("/team/acme/stack-audit");
     expect(html).toContain("You host this");
-    expect(cells(html)).toEqual(["30 min", "Main Street 1 +1", "Acme, round robin", "1"]);
+    expect(cells(html)).toEqual(["30 min", "Main Street 1 +1", "Acme, round robin", "1 this week"]);
     expect(html).not.toContain('role="switch"');
   });
 
