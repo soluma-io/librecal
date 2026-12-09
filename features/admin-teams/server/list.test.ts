@@ -140,11 +140,11 @@ describe("TeamsList", () => {
     expect(unmatched).toContain("No teams match your search.");
   });
 
-  it("shows the team's whole public address on its own line under the name, uncut", () => {
+  it("shows the team's public address on its own line under the name, never broken inside: too long for the line, it ends in … with the whole address in its title", () => {
     const out = html(createElement(TeamsList, { rows: [row({ name: "Customer success", slug: "customer-success-emea" })] }));
     expect(out).toContain(">Customer success<");
-    expect(out).toContain(">/team/customer-success-emea<");
-    expect(out).not.toMatch(/class="[^"]*truncate[^"]*"[^>]*>\/team\//);
+    expect(out).toMatch(/<span title="\/team\/customer-success-emea" class="[^"]*truncate[^"]*">\/team\/customer-success-emea<\/span>/);
+    expect(out).not.toContain("break-all");
   });
 
   it("for a manager, names the teams as theirs and has no search", () => {
