@@ -101,7 +101,6 @@ export function FieldsEditor({ fields, onChange, errors: rawErrors }: Props) {
                   </FieldLabel>
                   <Input
                     id={`f-key-${i}`}
-                    aria-label={t("identifier", { n: i + 1 })}
                     aria-invalid={errors[`fields.${i}.key`] ? true : undefined}
                     placeholder={t("identifierPlaceholder")}
                     className="font-mono text-muted-foreground"

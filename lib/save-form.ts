@@ -18,6 +18,8 @@ export type SaveFormState<V extends Values> = AutosaveState<V> & {
   saved: boolean;
 };
 
+export type SaveFormOutcome = SaveOutcome & { stored?: string[] };
+
 export const NOT_SAVED_FIELDS = "Not saved: fix the highlighted fields.";
 export const SAVE_OFFLINE = "Couldn't save. Check your connection and try again.";
 
@@ -26,8 +28,11 @@ export function createSaveForm<V extends Values>({
   save: initialSave,
 }: {
   saved: V;
-  /** Gets every value and the names of the fields that changed since the last save. */
-  save: (values: V, changed: (keyof V & string)[]) => Promise<SaveOutcome>;
+  /**
+   * Gets every value and the names of the fields that changed since the last save. A save made of
+   * several requests that fails part way names the fields it did store (`stored`), so they count as saved.
+   */
+  save: (values: V, changed: (keyof V & string)[]) => Promise<SaveFormOutcome>;
 }) {
   let save = initialSave;
   const listeners = new Set<() => void>();
@@ -57,7 +62,12 @@ export function createSaveForm<V extends Values>({
     /** Change one field; nothing is sent until Save. The options are autosave's, and ignored. */
     set<K extends keyof V & string>(field: K, value: V[K], _opts?: { debounce?: boolean }) {
       values = { ...values, [field]: value };
-      delete errors[field];
+      if (field in errors) {
+        const { [field]: _fixed, ...rest } = errors;
+        errors = rest;
+        // Every highlighted field fixed: the footer stops saying the save was refused.
+        if (message === NOT_SAVED_FIELDS && Object.keys(errors).length === 0) message = undefined;
+      }
       justSaved = false;
       emit();
     },
@@ -71,7 +81,7 @@ export function createSaveForm<V extends Values>({
       saving = true;
       message = undefined;
       emit();
-      let outcome: SaveOutcome;
+      let outcome: SaveFormOutcome;
       try {
         outcome = await save(sent, fields);
       } catch {
@@ -83,6 +93,7 @@ export function createSaveForm<V extends Values>({
         errors = {};
         justSaved = Object.is(values, sent);
       } else {
+        if (outcome.stored?.length) saved = { ...saved, ...Object.fromEntries(outcome.stored.map((k) => [k, sent[k]])) };
         const named = Object.entries(outcome.fieldErrors ?? {}).filter((e): e is [string, string] => typeof e[1] === "string");
         errors = Object.fromEntries(named);
         message = named.length ? NOT_SAVED_FIELDS : (outcome.message ?? SAVE_OFFLINE);

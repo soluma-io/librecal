@@ -11,6 +11,7 @@ import { type ActionState, idle } from "@/lib/actions";
 import { fromActionState, type SaveOutcome } from "@/lib/autosave";
 import { useServerText } from "@/lib/i18n/server-text-client";
 import type { Autosave } from "@/lib/use-autosave";
+import type { SaveFormOutcome } from "@/lib/save-form";
 import { useSaveForm } from "@/lib/use-save-form";
 import { PayloadForm } from "./payload-form";
 import { type LimitValues, limitsToValues, TeamLimitsSection, type TeamLimitsValue, valuesToLimits } from "./team-limits";
@@ -92,7 +93,7 @@ export function TeamSettings({ viewer, teamId, identity, limits, update, saveLim
     return { ok: false, message: serverText(outcome.message), fieldErrors };
   };
   // Save sends what changed: the identity (the update takes all of it) and the limits, each to its own action.
-  const form = useSaveForm<SettingsValues>({ ...identity, ...limitsToValues(limits) }, async (values, changed): Promise<SaveOutcome> => {
+  const form = useSaveForm<SettingsValues>({ ...identity, ...limitsToValues(limits) }, async (values, changed): Promise<SaveFormOutcome> => {
     const limitsChanged = changed.some((key) => key.includes("."));
     const identityChanged = changed.some((key) => (IDENTITY_KEYS as readonly string[]).includes(key));
     const parsed = valuesToLimits(values);
@@ -101,7 +102,12 @@ export function TeamSettings({ viewer, teamId, identity, limits, update, saveLim
       const outcome = await send(update, Object.fromEntries(IDENTITY_KEYS.map((key) => [key, values[key]])));
       if (!outcome.ok) return outcome;
     }
-    if (limitsChanged && parsed.ok) return send(saveLimits, parsed.limits);
+    if (limitsChanged && parsed.ok) {
+      const outcome = await send(saveLimits, parsed.limits);
+      // The identity went through: it is saved even when the limits are refused.
+      if (!outcome.ok && identityChanged && update) return { ...outcome, stored: [...IDENTITY_KEYS] };
+      return outcome;
+    }
     return { ok: true };
   });
   useFooterForm(form);

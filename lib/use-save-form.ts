@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import type { SaveOutcome } from "./autosave";
-import { createSaveForm } from "./save-form";
+import { createSaveForm, type SaveFormOutcome } from "./save-form";
 
 /**
  * Save-from-the-footer for an item's own page (see createSaveForm). `saved` is read once. While a
  * value is unsaved, leaving the page asks first.
  */
-export function useSaveForm<V extends Record<string, unknown>>(saved: V, save: (values: V, changed: (keyof V & string)[]) => Promise<SaveOutcome>) {
+export function useSaveForm<V extends Record<string, unknown>>(saved: V, save: (values: V, changed: (keyof V & string)[]) => Promise<SaveFormOutcome>) {
   const [engine] = useState(() => createSaveForm<V>({ saved, save }));
   useEffect(() => engine.setSave(save), [engine, save]);
   const state = useSyncExternalStore(engine.subscribe, engine.getState, engine.getState);

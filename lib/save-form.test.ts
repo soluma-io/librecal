@@ -53,4 +53,24 @@ describe("createSaveForm", () => {
     form.reset();
     expect(form.getState()).toMatchObject({ values: { name: "Ada", day: "4" }, dirty: false });
   });
+
+  it("stops saying the save was refused once every highlighted field is fixed", async () => {
+    const { form } = make(vi.fn(async (): Promise<SaveOutcome> => ({ ok: false, fieldErrors: { day: "Enter a whole number." } })));
+    form.set("day", "x");
+    await form.submit();
+    form.set("day", "6");
+    expect(form.getState().message).toBeUndefined();
+  });
+
+  it("counts as saved what a save stored before it was refused", async () => {
+    const form = createSaveForm({
+      saved: { name: "Ada", day: "4" },
+      save: async () => ({ ok: false, message: "Limits refused.", stored: ["name"] }),
+    });
+    form.set("name", "Ada L");
+    form.set("day", "5");
+    await form.submit();
+    form.reset();
+    expect(form.getState().values).toEqual({ name: "Ada L", day: "4" });
+  });
 });

@@ -68,7 +68,6 @@
     "heading": "Fragen",
     "question": "Frage {n}",
     "placeholder": "Frage",
-    "identifier": "Kennung von Frage {n}",
     "identifierLabel": "Kennung",
     "identifierPlaceholder": "kennung",
     "requiredLabel": "Frage {n} ist erforderlich",
