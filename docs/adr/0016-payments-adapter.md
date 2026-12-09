@@ -185,7 +185,7 @@ due stops it with `AccountDeletionStopped` (`provider_failed`): nothing is delet
 emailed, and a second attempt carries on. With payments switched off and money to settle it is
 refused before anything changes (`payments_off`). Payment rows stay, unlinked, as before.
 
-**A deletion's emails can't be lost, and a booker's own job tells them (0.24.1).** Account
+**A deletion's emails can't be lost, and a booker's own job tells them (0.25.1).** Account
 deletion queued its attendees' cancellation emails after its transactions, so a process stopping
 in between (longer since the provider step) lost them. Each cancelling transaction now queues them
 (`queueCancelledEmails` in `features/account/server/service.ts`), with the refund and its told

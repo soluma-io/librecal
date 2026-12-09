@@ -18,6 +18,11 @@ export class TtlCache<V> {
     return value;
   }
 
+  /** Drops every entry whose key starts with `prefix`, so the next read loads afresh. */
+  forget(prefix: string): void {
+    for (const key of this.entries.keys()) if (key.startsWith(prefix)) this.entries.delete(key);
+  }
+
   clear(): void {
     this.entries.clear();
   }

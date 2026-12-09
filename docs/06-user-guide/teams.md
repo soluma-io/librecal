@@ -149,7 +149,7 @@ All hosts attend each booking. A time is offered only when all of them are free.
 
 **How it works:**
 1. On the team page, choose **New team event type** → **Collective** and set up the event type.
-2. After creating it, open its **Hosts** section, tick the members who attend, or turn on **Assign all team members**, and click **Save hosts**.
+2. Saving it opens its editor on **Hosts**: tick the members who attend, or turn on **Assign all team members**, and click **Save**.
 3. A time is available only when every host is free.
 
 A new team event type has no hosts, so its booking page shows no times until you add some. The event type page and the team page warn about this (**No hosts · no times offered**).
@@ -167,7 +167,7 @@ Each booking goes to one free host from the pool. Bookers see a time if any pool
 2. In its **Hosts** section, tick the members in the pool (or turn on **Assign all team members** to include everyone, now and later). For each, set a **Weight** (their share of bookings) and a **Priority** (lowest, low, medium, high, highest).
 3. Set **Balance over the last (days)** (default 30): bookings in this period count when balancing.
 4. Optionally tick **Fixed** for hosts who attend every booking in addition to the rotating host.
-5. Click **Save hosts**.
+5. Click **Save** at the foot of the settings.
 
 **Example:** Three hosts with weights 1, 2 and 3. Over 60 bookings, host 1 gets about 10, host 2 about 20, and host 3 about 30.
 
@@ -181,9 +181,9 @@ A template that is copied to each assigned member. The team's managers and admin
 
 **How it works:**
 1. On the team page, choose **New team event type** → **Managed** and set up the template.
-2. After creating it, open its **Assignment** section and, under **Assignment and locked fields**, tick the **Assigned members**.
+2. Saving it opens its editor on **Assignment**: under **Assignment and locked fields**, tick the **Assigned members**.
 3. Under **Locked fields**, tick what always follows the template: Title, description and event name; Durations; Locations; Booking questions; Buffers, notice and booking window; Limits and guests; Requires confirmation; Cancellation and redirect policies.
-4. Click **Save assignments**.
+4. Click **Save** at the foot of the settings.
 5. Each assigned member gets their own copy among their personal event types, at their own URL with the template's slug. Members can change the unlocked settings; changes to locked settings are ignored.
 
 When you update the template, the locked fields are pushed to all copies.

@@ -13,7 +13,7 @@ test("event types: one table with tabs and search in the view row, row menu, and
   // Hide one from the booking page.
   await page.getByRole("link", { name: "Beta talk", exact: true }).click();
   await waitForHydration(page);
-  await page.getByLabel("Hide from my booking page (still bookable by direct link)").check();
+  await page.locator("[data-shell=top-bar]").getByRole("switch", { name: "Hidden" }).click();
   await page.locator("[data-shell=save-footer]").getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Event type saved." })).toBeVisible();
   await page.goto("/event-types");

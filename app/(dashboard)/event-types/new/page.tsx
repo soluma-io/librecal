@@ -3,20 +3,12 @@ import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/page-header";
 import { PageFrame } from "@/components/shell/page-frame";
 import { getDb } from "@/db/client";
-import { editorSections } from "@/features/event-types/components/editor-sections";
-import {
-  EditorFooter,
-  EditorProvider,
-  EventTypeFormView,
-  SectionNav,
-} from "@/features/event-types/components/event-type-form";
+import { listConnections } from "@/features/calendars/server/connections";
+import { EditorSections } from "@/features/event-types/editor/editor-sections";
+import { EditorFooter, EditorStateProvider } from "@/features/event-types/editor/state";
 import { DEFAULT_EVENT_TYPE } from "@/features/event-types/schemas";
 import { createEventTypeAction } from "@/features/event-types/server/actions";
-import { calendarName } from "@/features/calendars/components/display";
-import { requestFeedName } from "@/features/calendars/server/feed-name";
-import { listConnections } from "@/features/calendars/server/connections";
-import { ensureDefaultSchedule, listSchedules } from "@/features/schedules/server/service";
-import { paymentsAvailable } from "@/features/payments/server/config";
+import { ensureDefaultSchedule } from "@/features/schedules/server/service";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 
@@ -25,49 +17,41 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("newTitle") };
 }
 
-async function calendarProps(userId: string) {
-  const [connections, feedName] = await Promise.all([listConnections(getDb(), userId), requestFeedName()]);
-  return {
-    calendars: connections.flatMap((c) =>
-      c.calendars.map((cal) => ({ id: cal.id, name: calendarName(feedName, cal.name), account: c.label, readOnly: cal.readOnly })),
-    ),
-    connectedProviders: connections.filter((c) => !c.invalid).map((c) => c.provider),
-  };
-}
-
+/**
+ * A new event type: its Basics, then Save opens it in the editor, where the rest of its settings
+ * are. Everything else starts from the defaults.
+ */
 export default async function NewEventTypePage() {
   const user = await requireUser();
   const t = await getTranslations("eventTypes");
   const db = getDb();
+  const env = getEnv();
   await ensureDefaultSchedule(db, user.id, user.timeZone ?? "UTC");
-  const [schedules, calendars, payments] = await Promise.all([listSchedules(db, user.id), calendarProps(user.id), paymentsAvailable(db, getEnv())]);
-  const sections = editorSections({ team: false, isNew: true }, (key) => t(`sections.${key}`));
+  const connections = await listConnections(db, user.id, env);
   return (
-    <EditorProvider>
-      <PageFrame
-        kind="form"
-        tabs={<SectionNav sections={sections} current={null} basePath="/event-types/new" counts={{}} />}
-        footer={<EditorFooter cancelHref="/event-types" />}
-        header={
-          <PageHeader
-            crumbs={[{ label: t("editor.newTitle") }]}
-          />
-        }
-      >
-        {/* A new event type shows every section in one scroll; the list jumps to them. */}
-        <EventTypeFormView
-          meetingServerName={getEnv().meetingServer?.name ?? null}
-          initial={getEnv().meetingServer ? { ...DEFAULT_EVENT_TYPE, locations: [{ kind: "meeting_server", value: null }] } : DEFAULT_EVENT_TYPE}
-          schedules={schedules}
-          profileUrl={`${getEnv().APP_URL}/${user.username ?? "username"}`}
-          isNew
-          {...calendars}
-          calendarSettings={{ conflictCalendarIds: [], destinationCalendarId: null }}
-          action={createEventTypeAction}
-          paymentsAvailable={payments}
-          section={null}
-        />
+    <EditorStateProvider
+      initial={env.meetingServer ? { ...DEFAULT_EVENT_TYPE, locations: [{ kind: "meeting_server", value: null }] } : DEFAULT_EVENT_TYPE}
+      calendarSettings={{ conflictCalendarIds: [], destinationCalendarId: null }}
+      action={createEventTypeAction}
+      config={{
+        team: false,
+        isNew: true,
+        profileUrl: `${env.APP_URL}/${user.username ?? "username"}`,
+        hostName: user.name,
+        schedules: [],
+        calendars: [],
+        connections: connections.map((c) => ({ id: c.id, provider: c.provider, providerName: c.providerName, label: c.label, invalid: c.invalid })),
+        meetingServerName: env.meetingServer?.name ?? null,
+        paymentsAvailable: false,
+        weekStart: 1,
+        bookingTarget: null,
+        captcha: false,
+      }}
+    >
+      <PageFrame kind="form" header={<PageHeader crumbs={[{ label: t("editor.newTitle") }]} />} footer={<EditorFooter cancelHref="/event-types" />}>
+        <p className="text-sm text-muted-foreground">{t("editor.newIntro")}</p>
+        <EditorSections base={null} sections={["basics"]} />
       </PageFrame>
-    </EditorProvider>
+    </EditorStateProvider>
   );
 }

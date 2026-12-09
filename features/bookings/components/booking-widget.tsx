@@ -61,6 +61,11 @@ export type BookingWidgetProps = {
   /** Embed mode hides event details when asked (EMB-004). */
   hideDetails?: boolean;
   form: BookingFormConfig;
+  /**
+   * Drawn inside the event type editor: real times, but nothing is held or booked, the address
+   * and an embedding page are never told anything, and the title is not the page's h1.
+   */
+  preview?: boolean;
 };
 
 type WeekInfoLocale = Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
@@ -156,9 +161,10 @@ export function BookingWidget(props: BookingWidgetProps) {
     }
     setReady(true);
     /* eslint-enable react-hooks/set-state-in-effect */
+    if (props.preview) return;
     emitEmbed("ready", {});
     return watchDimensions();
-  }, [props.lockTimeZone, props.initialDate, props.initialMonth, props.initialSlot, hostWeekStart, pageLocale]);
+  }, [props.lockTimeZone, props.initialDate, props.initialMonth, props.initialSlot, hostWeekStart, pageLocale, props.preview]);
 
   const prefs = useMemo(() => ({ locale, timeZone, hour12 }), [locale, timeZone, hour12]);
   const timeZones = useMemo(() => (ready ? Intl.supportedValuesOf("timeZone") : []), [ready]);
@@ -222,6 +228,7 @@ export function BookingWidget(props: BookingWidgetProps) {
       setSelectedSlot(slot);
       setSelectedDate(formatDate(localDateOf(slot.start, timeZone)));
       setSlotNotice(null);
+      if (props.preview) return;
       emitEmbed("slotSelected", { start: slot.start, end: slot.end });
       try {
         const held = await holdSlotAction({
@@ -242,7 +249,7 @@ export function BookingWidget(props: BookingWidgetProps) {
         // Holding is best-effort; booking re-validates the slot anyway.
       }
     },
-    [timeZone, duration, form.username, form.team, form.slug, form.link, load, serverText],
+    [timeZone, duration, form.username, form.team, form.slug, form.link, load, serverText, props.preview],
   );
 
   // `slot=` preselection: once the slot's range has loaded, open the form or explain it's gone.
@@ -286,6 +293,7 @@ export function BookingWidget(props: BookingWidgetProps) {
       duration={duration}
       seated={props.seated}
       hideDetails={props.hideDetails}
+      preview={props.preview}
       stacked={stacked}
       form={form}
       prefs={prefs}
@@ -325,6 +333,7 @@ export function BookingWidget(props: BookingWidgetProps) {
     else if (layout === "week") setMonth(monthOf(selected ?? maxDate(week, now)));
     setLayout(next);
     setSlotNotice(null);
+    if (props.preview) return;
     try {
       window.history.replaceState(null, "", withLayoutParam(window.location.href, next));
     } catch {
@@ -364,6 +373,7 @@ export function BookingWidget(props: BookingWidgetProps) {
                 slot={selectedSlot}
                 duration={duration}
                 prefs={prefs}
+                preview={props.preview}
                 tokens={() => ({ hold: holdToken.current, idempotencyKey: idempotencyKey.current })}
                 onBack={() => setSelectedSlot(null)}
                 onTaken={() => {

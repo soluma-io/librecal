@@ -8,6 +8,7 @@ import { DrawerLink } from "@/components/shell/drawer-link";
 import { NAV_ICONS } from "@/components/shell/nav-icons";
 import { useShell } from "@/components/shell/shell-provider";
 import { cn } from "@/lib/cn";
+import { isEditorPath } from "@/features/event-types/editor/sections";
 import { sectionAt } from "@/features/settings/sections";
 import { inSettings, isCurrent, type NavNode } from "../nav";
 
@@ -17,7 +18,7 @@ import { inSettings, isCurrent, type NavNode } from "../nav";
  * has a white fill and the warm bar on its left edge. In the 64 px rail only the icon shows; the label
  * stays as the link's name and its tooltip.
  */
-function Row({ node, current }: { node: NavNode; current: boolean }) {
+export function NavRow({ node, current }: { node: NavNode; current: boolean }) {
   const { setNavOpen } = useShell();
   const Icon = NAV_ICONS[node.icon];
   return (
@@ -37,6 +38,11 @@ function Row({ node, current }: { node: NavNode; current: boolean }) {
       {current && <span aria-hidden className="absolute inset-y-1 left-0 w-[3px] rounded-full bg-gradient-to-b from-[var(--nav-mark-from)] to-[var(--nav-mark-to)]" />}
       <Icon data-icon={node.icon} className="size-3.5 shrink-0 text-muted-foreground pointer-coarse:size-4" strokeWidth={1.75} aria-hidden />
       <span className="flex-1 truncate group-data-[rail]/panel:wide:max-full:sr-only">{node.label}</span>
+      {node.alert && (
+        <span data-shell="nav-alert" className="size-1.5 shrink-0 rounded-full bg-destructive group-data-[rail]/panel:wide:max-full:absolute group-data-[rail]/panel:wide:max-full:top-1 group-data-[rail]/panel:wide:max-full:right-1">
+          <span className="sr-only"> {node.alert}</span>
+        </span>
+      )}
       {node.count !== undefined && (
         <span className="text-xs font-bold tabular-nums group-data-[rail]/panel:wide:max-full:absolute group-data-[rail]/panel:wide:max-full:top-0 group-data-[rail]/panel:wide:max-full:right-1 group-data-[rail]/panel:wide:max-full:text-[10px] pointer-coarse:text-[13px]">
           {node.count}
@@ -53,17 +59,22 @@ export type SettingsNavGroup = { id: string; label: string; nodes: NavNode[] };
 /**
  * The sidebar's body. In the app: A1, the places (A2) and Settings pinned at the foot (A3). Inside
  * Settings the sidebar becomes the Settings nav: a "Back to <app>" row takes A1's place, the sections
- * follow in their groups, and nothing is pinned at the foot. Never a second nav column beside the page.
+ * follow in their groups, and nothing is pinned at the foot. An event type's editor takes it over the
+ * same way with its own nav (`editorNav`, the layout's `@nav` slot). Never a second nav column beside
+ * the page.
  */
-export function PanelBody({ head, nodes, settingsNode, settingsNav, mainLabel, backLabel }: {
+export function PanelBody({ head, nodes, settingsNode, settingsNav, editorNav, mainLabel, backLabel }: {
   head: ReactNode;
   nodes: NavNode[];
   settingsNode: NavNode;
   settingsNav: { label: string; groups: SettingsNavGroup[] };
+  /** The editor's nav; shown only on an editor's address (a slot keeps its last page after a soft navigation away). */
+  editorNav?: ReactNode;
   mainLabel: string;
   backLabel: string;
 }) {
   const pathname = usePathname();
+  if (editorNav && isEditorPath(pathname)) return editorNav;
   if (inSettings(pathname)) {
     const current = sectionAt(pathname);
     return (
@@ -92,7 +103,7 @@ export function PanelBody({ head, nodes, settingsNode, settingsNav, mainLabel, b
                 {group.label}
               </h2>
               {group.nodes.map((node) => (
-                <Row key={node.href} node={node} current={sectionAt(node.href) === current} />
+                <NavRow key={node.href} node={node} current={sectionAt(node.href) === current} />
               ))}
             </div>
           ))}
@@ -119,7 +130,7 @@ export function AppNav({ nodes }: { nodes: NavNode[] }) {
   return (
     <div className="flex flex-col gap-px">
       {nodes.map((node) => (
-        <Row key={node.href} node={node} current={isCurrent(node, { pathname })} />
+        <NavRow key={node.href} node={node} current={isCurrent(node, { pathname })} />
       ))}
     </div>
   );
@@ -128,5 +139,5 @@ export function AppNav({ nodes }: { nodes: NavNode[] }) {
 /** A3: Settings, sized like the places. */
 export function SettingsRow({ node }: { node: NavNode }) {
   const pathname = usePathname();
-  return <Row node={node} current={isCurrent(node, { pathname })} />;
+  return <NavRow node={node} current={isCurrent(node, { pathname })} />;
 }
