@@ -78,6 +78,7 @@
     "taken": "Für diesen Tag gibt es bereits eine Ausnahme."
   },
   "troubleshoot": {
+    "filtersLabel": "Ereignistyp, Gastgeber und Datum",
     "title": "Fehlersuche",
     "createFirst": "<link>Erstellen Sie zuerst eine Terminart</link>.",
     "timesLabel": "Zeiten des Tages",

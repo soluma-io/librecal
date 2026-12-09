@@ -48,7 +48,7 @@ export function ManagedPanel({
       >
         {() => (
           <div className="grid gap-4 sm:grid-cols-2">
-            <FieldSet className="gap-2">
+            <FieldSet data-pick-list className="gap-2">
               <FieldLegend variant="label">{t("managed.assigned")}</FieldLegend>
               {members.map((m) => (
                 <Field key={m.userId} orientation="horizontal">
@@ -63,7 +63,7 @@ export function ManagedPanel({
                 </Field>
               ))}
             </FieldSet>
-            <FieldSet className="gap-2">
+            <FieldSet data-pick-list className="gap-2">
               <FieldLegend variant="label">{t("managed.locked")}</FieldLegend>
               {LOCK_ORDER.map((f) => (
                 <Field key={f} orientation="horizontal">

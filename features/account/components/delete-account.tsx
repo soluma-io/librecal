@@ -38,7 +38,7 @@ function DeleteAccountForm({ email }: { email: string }) {
   return (
     <form action={action} className="flex flex-col gap-4">
       <FormField label={t("confirmLabel", { email })} htmlFor="confirm" error={serverText(state.fieldErrors?.confirm)}>
-        <Input id="confirm" name="confirm" autoComplete="off" className="h-8 rounded-md" />
+        <Input id="confirm" name="confirm" autoComplete="off" className="h-8" />
       </FormField>
       {state.status === "error" && !state.fieldErrors && (
         <Alert variant="destructive">
@@ -46,7 +46,7 @@ function DeleteAccountForm({ email }: { email: string }) {
         </Alert>
       )}
       <AlertDialogFooter>
-        <AlertDialogCancel className="h-8 rounded-md">{t("cancel")}</AlertDialogCancel>
+        <AlertDialogCancel className="h-8">{t("cancel")}</AlertDialogCancel>
         <Button type="submit" disabled={pending} className={dangerButtonClass}>
           {pending && <Spinner />}
           {pending ? t("deleting") : t("confirm")}

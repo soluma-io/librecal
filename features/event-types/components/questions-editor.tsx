@@ -6,7 +6,7 @@ import { useState } from "react";
 import { FormField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -98,16 +98,16 @@ export function QuestionsEditor({ questions, onChange, errors }: Props) {
               </div>
               <div className="flex flex-wrap gap-4">
                 <Field orientation="horizontal" className="w-auto" data-disabled={q.hidden || undefined}>
-                  <Checkbox id={`q-required-${i}`} checked={q.required} disabled={q.hidden} onCheckedChange={(v) => update(i, { required: v === true })} />
+                  <Switch id={`q-required-${i}`} checked={q.required} disabled={q.hidden} onCheckedChange={(required) => update(i, { required })} />
                   <FieldLabel htmlFor={`q-required-${i}`} className="font-normal">
                     {t("required")}
                   </FieldLabel>
                 </Field>
                 <Field orientation="horizontal" className="w-auto">
-                  <Checkbox
+                  <Switch
                     id={`q-hidden-${i}`}
                     checked={q.hidden}
-                    onCheckedChange={(v) => update(i, { hidden: v === true, required: v === true ? false : q.required })}
+                    onCheckedChange={(hidden) => update(i, { hidden, required: hidden ? false : q.required })}
                   />
                   <FieldLabel htmlFor={`q-hidden-${i}`} className="font-normal">
                     {t("hidden")}

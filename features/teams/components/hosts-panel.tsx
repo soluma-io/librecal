@@ -88,7 +88,7 @@ export function HostsPanel({
                 </span>
               </div>
             </div>
-            <ul className="flex flex-col gap-2">
+            <ul data-pick-list className="flex flex-col gap-2">
               {members.map((m) => {
                 const host = byId.get(m.userId);
                 return (
@@ -110,10 +110,10 @@ export function HostsPanel({
                     {host && roundRobin && (
                       <>
                         <Field orientation="horizontal" className="w-auto">
-                          <Checkbox
+                          <Switch
                             id={`host-fixed-${m.userId}`}
                             checked={host.isFixed}
-                            onCheckedChange={(v) => patch(m.userId, { isFixed: v === true })}
+                            onCheckedChange={(isFixed) => patch(m.userId, { isFixed })}
                           />
                           <FieldLabel htmlFor={`host-fixed-${m.userId}`} className="font-normal">
                             {t("fixed")}

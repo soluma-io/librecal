@@ -6,7 +6,7 @@ import { useState } from "react";
 import { ConfigSection } from "@/components/config-page";
 import { RowMenu } from "@/components/overflow-menu";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { DatePicker } from "@/components/ui/date-picker";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
@@ -53,10 +53,10 @@ function OverrideRow({
       {editing && (
         <div className="flex flex-col gap-2 pb-3 pl-0">
           <div className="flex items-center gap-2">
-            <Checkbox
+            <Switch
               id={offId}
               checked={ranges.length === 0}
-              onCheckedChange={(v) => onChange(v === true ? [] : [{ start: "09:00", end: "17:00" }])}
+              onCheckedChange={(off) => onChange(off ? [] : [{ start: "09:00", end: "17:00" }])}
             />
             <Label htmlFor={offId} className="font-normal text-muted-foreground">
               {t("unavailableAllDay")}
@@ -131,7 +131,7 @@ export function DateOverrides({
             value={newDate}
             onValueChange={setNewDate}
             weekStartsOn={weekStart}
-            className="w-auto [&>button]:h-8 [&>button]:rounded-md [&>button]:bg-muted [&>button]:px-2.5 max-medium:[&>button]:h-10 [&>button]:text-foreground [&>button]:data-[empty=true]:text-foreground [&>button>svg]:hidden"
+            className="w-auto [&>button]:h-8 [&>button]:px-2.5 max-medium:[&>button]:h-10 [&>button]:text-foreground [&>button]:data-[empty=true]:text-foreground [&>button>svg]:hidden"
           />
           {newDate && (
             <Button

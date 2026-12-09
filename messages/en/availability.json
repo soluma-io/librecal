@@ -78,6 +78,7 @@
     "taken": "That date already has an override."
   },
   "troubleshoot": {
+    "filtersLabel": "Event type, host and date",
     "title": "Troubleshooter",
     "createFirst": "<link>Create an event type</link> first.",
     "timesLabel": "Times of the day",

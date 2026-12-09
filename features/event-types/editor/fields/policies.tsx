@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import type { EventTypeFormInput } from "../../schemas";
 import { type NoticeUnit, useEditorState } from "../state";
-import { Check, NumberInput, OptionalNumberInput } from "./controls";
+import { SettingSwitch, NumberInput, OptionalNumberInput } from "./controls";
 
 type Limits = NonNullable<EventTypeFormInput["bookingLimits"]>;
 const PERIODS = [
@@ -89,7 +89,7 @@ export function LimitsSectionFields() {
           value={form.horizonType}
           onValueChange={(value) => set({ horizonType: value as EventTypeFormInput["horizonType"], horizonDays: form.horizonDays ?? 60 })}
         >
-          <SelectTrigger id="horizonType" className="w-full max-w-80">
+          <SelectTrigger id="horizonType" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -140,7 +140,7 @@ export function LimitsSectionFields() {
         />
       </FieldRow>
       <FieldRow label={t("limits.firstSlot")}>
-        <Check id="onlyFirstSlot" label={t("limits.firstSlotOnly")} hint={t("limits.firstSlotHint")} checked={Boolean(form.onlyFirstSlot)} onChange={(v) => set({ onlyFirstSlot: v })} />
+        <SettingSwitch id="onlyFirstSlot" label={t("limits.firstSlotOnly")} hint={t("limits.firstSlotHint")} checked={Boolean(form.onlyFirstSlot)} onChange={(v) => set({ onlyFirstSlot: v })} />
       </FieldRow>
     </>
   );
@@ -163,8 +163,8 @@ export function RescheduleFields() {
   return (
     <>
       <FieldRow label={t("cancelling")}>
-        <Check id="disableCancelling" label={t("noCancel")} checked={Boolean(form.disableCancelling)} onChange={(v) => set({ disableCancelling: v })} />
-        <Check id="disableRescheduling" label={t("noReschedule")} checked={Boolean(form.disableRescheduling)} onChange={(v) => set({ disableRescheduling: v })} />
+        <SettingSwitch id="disableCancelling" label={t("noCancel")} checked={Boolean(form.disableCancelling)} onChange={(v) => set({ disableCancelling: v })} />
+        <SettingSwitch id="disableRescheduling" label={t("noReschedule")} checked={Boolean(form.disableRescheduling)} onChange={(v) => set({ disableRescheduling: v })} />
       </FieldRow>
       <FieldRow label={t("cutoff")} htmlFor="cancelCutoff" hint={t("cutoffHint")} error={errors.cancelCutoffMinutes}>
         <OptionalNumberInput id="cancelCutoff" min={1} value={hours(form.cancelCutoffMinutes)} onChange={(v) => set({ cancelCutoffMinutes: minutesOf(v) })} invalid={Boolean(errors.cancelCutoffMinutes)} />
@@ -185,7 +185,7 @@ export function RescheduleFields() {
           value={form.cancellationReasonRequired ?? "none"}
           onValueChange={(value) => set({ cancellationReasonRequired: value as (typeof REASON_MODES)[number][0] })}
         >
-          <SelectTrigger id="cancellationReasonRequired" className="w-full max-w-80">
+          <SelectTrigger id="cancellationReasonRequired" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -226,7 +226,7 @@ function EmailDomains() {
           apply(next, text);
         }}
       >
-        <SelectTrigger id="emailDomainMode" className="w-full max-w-80">
+        <SelectTrigger id="emailDomainMode" className="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -263,7 +263,7 @@ export function PrivacyFields() {
   return (
     <>
       <FieldRow label={t("advanced.confirmation")}>
-        <Check
+        <SettingSwitch
           id="requiresConfirmation"
           label={t("advanced.requires")}
           hint={t("advanced.requiresHint")}
@@ -284,7 +284,7 @@ export function PrivacyFields() {
       </FieldRow>
       <EmailDomains />
       <FieldRow label={t("privacy.bookerEmail")}>
-        <Check
+        <SettingSwitch
           id="requiresBookerEmailVerification"
           label={t("privacy.verifyEmail")}
           hint={t("privacy.verifyEmailHint")}
@@ -293,7 +293,7 @@ export function PrivacyFields() {
         />
       </FieldRow>
       <FieldRow label={t("privacy.organizer")}>
-        <Check
+        <SettingSwitch
           id="hideOrganizerEmail"
           label={t("privacy.hideOrganizerEmail")}
           hint={t("privacy.hideOrganizerEmailHint")}
@@ -302,7 +302,7 @@ export function PrivacyFields() {
         />
       </FieldRow>
       <FieldRow label={t("privacy.calendarEvent")}>
-        <Check
+        <SettingSwitch
           id="hideCalendarNotes"
           label={t("privacy.hideCalendarNotes")}
           hint={t("privacy.hideCalendarNotesHint")}
@@ -312,7 +312,7 @@ export function PrivacyFields() {
       </FieldRow>
       {!config.team && (
         <FieldRow label={t("advanced.bookingLinks")}>
-          <Check
+          <SettingSwitch
             id="linkOnly"
             label={t("advanced.linkOnly")}
             hint={t("privacy.linkOnlyHint")}

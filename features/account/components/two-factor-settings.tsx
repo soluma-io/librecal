@@ -78,7 +78,7 @@ function PasswordField({ id, error }: { id: string; error?: string }) {
   const st = useServerText();
   return (
     <FormField label={t("password")} htmlFor={id} hint={t("passwordHint")} error={st(error)}>
-      <Input id={id} name="password" type="password" autoComplete="current-password" className="h-8 rounded-md" />
+      <Input id={id} name="password" type="password" autoComplete="current-password" className="h-8" />
     </FormField>
   );
 }
@@ -164,7 +164,7 @@ function PasswordDialog<S extends ActionState>({ trigger, title, body, confirm, 
           {hasPassword && <PasswordField id={`${danger ? "off" : "codes"}-password`} error={refused.fieldErrors?.password} />}
           <Refusal state={refused} />
           <AlertDialogFooter>
-            <AlertDialogCancel className="h-8 rounded-md">{t("cancel")}</AlertDialogCancel>
+            <AlertDialogCancel className="h-8">{t("cancel")}</AlertDialogCancel>
             <Button type="submit" disabled={pending} className={danger ? "h-8 rounded-md bg-destructive-soft px-3 text-destructive hover:bg-destructive-soft/80" : "h-8 rounded-md"}>
               {pending && <Spinner />}
               {pending ? t("pending") : confirm}
@@ -264,7 +264,7 @@ export function TwoFactorSettings({ enabled, hasPassword, email, required, onEna
         </div>
         <form onSubmit={confirm} className="flex flex-col gap-4">
           <FormField label={t("code")} htmlFor="totp-code" error={st(refused.fieldErrors?.code)}>
-            <Input id="totp-code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} className="h-8 max-w-40 rounded-md" />
+            <Input id="totp-code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} className="h-8 max-w-40" />
           </FormField>
           <Refusal state={refused} />
           <div className="flex gap-2">

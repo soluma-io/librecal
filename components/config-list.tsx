@@ -23,7 +23,7 @@ export function ConfigSearch({ name = "q", label, placeholder, defaultValue, hid
 }) {
   return (
     <form role="search" className="flex min-w-0 items-center gap-2">
-      <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md border border-input bg-background px-2.5 focus-within:ring-2 focus-within:ring-ring/50 max-medium:h-10">
+      <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-input bg-background px-2.5 focus-within:border-foreground max-medium:h-10">
         <Search className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
         <input
           name={name}

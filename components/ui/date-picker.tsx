@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Calendar, useCalendarLocale } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { FIELD_TRIGGER_CLASS } from "@/components/ui/select";
 import { cn } from "@/lib/cn";
 import { parseIsoDate, toIsoDate } from "@/lib/date-input";
 
@@ -71,18 +72,18 @@ export function DatePicker({
     <div className={cn("relative flex w-full items-center", className)}>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button
+          <button
             id={id}
             type="button"
-            variant="outline"
             disabled={disabled}
             data-empty={!selected}
-            className={cn("w-full justify-start text-left font-normal data-[empty=true]:text-muted-foreground", clearable && selected && "pr-8")}
+            data-slot="date-picker-trigger"
+            className={cn(FIELD_TRIGGER_CLASS, "h-8 w-full justify-start text-left data-[empty=true]:text-muted-foreground", clearable && selected && "pr-8")}
             {...aria}
           >
-            <CalendarIcon aria-hidden />
-            {selected ? format(selected, "PPP", { locale }) : placeholder}
-          </Button>
+            <CalendarIcon aria-hidden className="text-muted-foreground" />
+            <span className="truncate">{selected ? format(selected, "PPP", { locale }) : placeholder}</span>
+          </button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">
           <Calendar

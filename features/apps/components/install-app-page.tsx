@@ -34,7 +34,7 @@ export function ScopeList({
   const t = useTranslations("settings");
   const label = (scope: string) => scopeLabel((key) => t(`scopes.${key}`), scope);
   return (
-    <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+    <ul data-pick-list className="flex flex-col divide-y divide-border rounded-lg border border-border">
       {scopes.map((scope) => {
         const id = `scope-${scope.replace(/[^a-z0-9]+/gi, "-")}`;
         return (
