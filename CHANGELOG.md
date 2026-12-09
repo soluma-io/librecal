@@ -6,6 +6,44 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.27.2] - 2026-12-09
+
+Every field in the app looks the same, one setting on or off is always a switch, the event type
+editor's column lines up, the troubleshooter reads on a phone, a seat holder is asked why they
+leave, and a refused booking keeps the booker's email code. No migration.
+
+### Changed
+- **One field look** (UI-SHELL). Text fields, selects, the searchable lists (time zone, people) and
+  date pickers share one border, corner and background, and a list field ends with one chevron (⌄),
+  the Preferences time zone too. The schedule's filled time fields and the lighter searchable lists
+  are gone, and a field with a prefix (your username's address) looks like the event type's URL.
+- **A switch turns one setting on or off; a checkbox picks from a list.** The event type editor's
+  settings, a question's Required and Hidden (also a routing form question's Required), a host's
+  Fixed and a date's "Unavailable all day" are switches now.
+- **Event type editor:** selects fill the column and the Locations Add button ends on its edge; the
+  Workflows heading sits where every section's does, and Hosts and Assignment put their intro where
+  the others do; the round robin's balance window is a row like the other settings; a setting that applies only when another is on
+  (confirm close to the start, the allowed email domains) is a row of its own with its hint under its
+  name; the time slots in the preview read "9:45 AM" again.
+- **A managed copy's notice speaks of the section shown**: what follows the team there, or that its
+  settings are your own, instead of always the booking page's address.
+- **The troubleshooter on a phone**: the event type, host and date fill the width one under the
+  other, and the reason a time is not offered sits under its status instead of a squeezed column.
+- **Routing forms:** the add-question list fills its line up to Add, and Questions and Rules read like
+  the form's other labels.
+
+### Fixed
+- **A seat holder giving up their seat is asked for the cancellation reason** (EVT-012). When the
+  event type asks bookers for a reason to cancel, a seat holder could still give up their seat
+  without one, and a reason they gave never reached the host. The seat's cancel form now asks like
+  the normal one, the server refuses an empty required reason, and the host's email says why. When
+  the last seat goes, the cancelled booking keeps the reason.
+- **A refused booking no longer uses up the booker's email code** (EVT-022). The code was used up as
+  soon as it was checked, so a booking refused afterwards (the booker's limit reached, the time just
+  taken, a repeated submit) left the booker needing to press Resend. The code is now used up only
+  when the booking is made; the same code works for the next try, and wrong codes still count
+  against its five attempts.
+
 ## [0.27.1] - 2026-12-09
 
 A deletion's cancellation emails can't be lost any more, a booker who cancels just before their
