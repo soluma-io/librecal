@@ -296,9 +296,12 @@ async function checkContent(page: Page, route: AppRoute) {
     tables.flatMap((table) => {
       const rows = [...table.querySelectorAll(":scope [role=row]")];
       const heads = [...(rows[0]?.querySelectorAll("[role=columnheader]") ?? [])].map((h) => (h.textContent ?? "").trim());
-      return rows.slice(1).flatMap((row) =>
-        [...row.querySelectorAll(":scope > [role=cell]")]
-          .map((cell, i) => ({ cell: cell as HTMLElement, head: heads[i] }))
+      // A column of actions (Open, Retry…) is left empty on a row with none; only columns of values need the mark.
+      const body = rows.slice(1).map((row) => [...row.querySelectorAll(":scope > [role=cell]")] as HTMLElement[]);
+      const actions = new Set(heads.map((_, i) => i).filter((i) => body.some((cells) => cells[i]?.querySelector("button, a, [role=switch]"))));
+      return body.flatMap((cells) =>
+        cells
+          .map((cell, i) => ({ cell, head: actions.has(i) ? "" : heads[i] }))
           .filter(({ cell, head }) => head && cell.offsetParent !== null && cell.getBoundingClientRect().width > 0)
           .filter(({ cell }) => !(cell.innerText ?? "").trim() && !cell.querySelector("img, svg, [role=switch], button, input"))
           .map(({ head }) => `${table.getAttribute("aria-label")}: ${head}`),
