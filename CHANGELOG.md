@@ -32,6 +32,7 @@ Migration `0039_tenant_requests`.
   server with one organization this is the same.
 - Jobs carry their organization and run as it. Jobs queued by 0.28 run as the one organization.
 - Caches and the API's rate limits are kept per organization.
+
 ## [0.28.2] - 2026-12-09
 
 Six small fixes found in the 0.28.1 release screenshots. No migration.
