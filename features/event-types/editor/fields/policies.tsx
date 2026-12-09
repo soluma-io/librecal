@@ -217,26 +217,28 @@ function EmailDomains() {
   };
   const domainError = Object.entries(errors).find(([key]) => key.startsWith("emailDomainRule"))?.[1];
   return (
-    <FieldRow label={t("domains")} htmlFor="emailDomainMode" error={domainError}>
-      <Select
-        value={mode ?? ANY}
-        onValueChange={(value) => {
-          const next = value === ANY ? null : (value as DomainRule["mode"]);
-          setMode(next);
-          apply(next, text);
-        }}
-      >
-        <SelectTrigger id="emailDomainMode" className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ANY}>{t("domainsAny")}</SelectItem>
-          <SelectItem value="allow">{t("domainsAllow")}</SelectItem>
-          <SelectItem value="block">{t("domainsBlock")}</SelectItem>
-        </SelectContent>
-      </Select>
+    <>
+      <FieldRow label={t("domains")} htmlFor="emailDomainMode" error={domainError}>
+        <Select
+          value={mode ?? ANY}
+          onValueChange={(value) => {
+            const next = value === ANY ? null : (value as DomainRule["mode"]);
+            setMode(next);
+            apply(next, text);
+          }}
+        >
+          <SelectTrigger id="emailDomainMode" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ANY}>{t("domainsAny")}</SelectItem>
+            <SelectItem value="allow">{t("domainsAllow")}</SelectItem>
+            <SelectItem value="block">{t("domainsBlock")}</SelectItem>
+          </SelectContent>
+        </Select>
+      </FieldRow>
       {mode && (
-        <FormField label={t("domainsList")} htmlFor="emailDomains" hint={t("domainsHint")}>
+        <FieldRow label={t("domainsList")} htmlFor="emailDomains" hint={t("domainsHint")}>
           <Textarea
             id="emailDomains"
             className="min-h-20"
@@ -246,9 +248,9 @@ function EmailDomains() {
               apply(mode, e.target.value);
             }}
           />
-        </FormField>
+        </FieldRow>
       )}
-    </FieldRow>
+    </>
   );
 }
 
@@ -270,18 +272,19 @@ export function PrivacyFields() {
           checked={Boolean(form.requiresConfirmation)}
           onChange={(v) => set({ requiresConfirmation: v })}
         />
-        {form.requiresConfirmation && (
-          <FormField label={t("advanced.threshold")} htmlFor="confirmationThreshold" hint={t("advanced.thresholdHint")} error={errors.confirmationThresholdMinutes}>
-            <OptionalNumberInput
-              id="confirmationThreshold"
-              min={1}
-              value={hours(form.confirmationThresholdMinutes)}
-              onChange={(v) => set({ confirmationThresholdMinutes: minutesOf(v) })}
-              invalid={Boolean(errors.confirmationThresholdMinutes)}
-            />
-          </FormField>
-        )}
       </FieldRow>
+      {/* Only when confirming is on: a row of its own, its hint under its label like every row's. */}
+      {form.requiresConfirmation && (
+        <FieldRow label={t("advanced.threshold")} htmlFor="confirmationThreshold" hint={t("advanced.thresholdHint")} error={errors.confirmationThresholdMinutes}>
+          <OptionalNumberInput
+            id="confirmationThreshold"
+            min={1}
+            value={hours(form.confirmationThresholdMinutes)}
+            onChange={(v) => set({ confirmationThresholdMinutes: minutesOf(v) })}
+            invalid={Boolean(errors.confirmationThresholdMinutes)}
+          />
+        </FieldRow>
+      )}
       <EmailDomains />
       <FieldRow label={t("privacy.bookerEmail")}>
         <SettingSwitch

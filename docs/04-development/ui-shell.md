@@ -135,6 +135,8 @@ Below 600 px every row of a kind is drawn the same way, whatever the length of i
   row's end; what the row holds (conditions, the route) stacks under them at full width.
 - **A filter row** fills the width: each filter full width, a pair (From and To) half each.
 - **A number or a time in a table is never cut**: it wraps under its date instead of ending in "…".
+- **A column of words is never squeezed** to a word a line: on a phone it folds under the row's
+  main cell (the troubleshooter's "Because of" goes under the status).
 
 ## 6. Signed-out pages
 
@@ -144,6 +146,36 @@ centred from 600 px. **On a phone the card is the page**: full width, square, wi
 reaching down to the footer; what is outside the card (the logo, a notice, the way back) stays on the
 ground above it with the 16 px gutter. A booking page keeps its way back to the host's or team's page
 ("‹ Alex Kim") at every width.
+
+## 7. Fields and controls
+
+- **One field look.** Every field — text, number, textarea, a select, a searchable list (a time zone,
+  a person), a date — has the text field's 1 px `border-input` border, `rounded-lg` corners and the
+  page's background, and a foreground border while focused. No field is filled; a read-only value
+  (muted fill, muted text) is the one other kind. A field that opens a list ends with the one
+  chevron, ⌄ (`FieldChevron`), never ⇕. Build fields from `Input`, `Textarea`, `SelectTrigger`,
+  `Combobox` and `DatePicker` (the last two take `FIELD_TRIGGER_CLASS` from `select.tsx`); a page
+  sets a field's height and width, never its border, corners or fill. Filter chips (dashed, in a
+  filter row, `data-chip`) are not fields.
+- **Switch or checkbox.** A **switch** turns one setting on or off — of the event type ("Requires
+  confirmation"), of an item in a list (a question's Required, a host's Fixed) or of a date ("Unavailable
+  all day"). A **checkbox** picks items from a list or a set (more durations, the hosts, the members
+  assigned, the settings locked, the days to copy to, an app's scopes): its list carries
+  `data-pick-list`. A booker answering a yes/no question gets a checkbox too. In the event type
+  editor a setting is `SettingSwitch` (the switch, its label, the hint under the label).
+- **A field fills its column.** In the event type editor and in a settings form a select or a list
+  field is as wide as the column; on an add line (Locations) the select takes the line up to its Add
+  button, which ends on the column's edge. Only a number keeps a short field (`w-40`), and a unit
+  select beside it (minutes / hours / days) its own short width.
+- **A hint sits under its label.** In the editor a row's hint is under the row's name, and a
+  switch's under the switch's label; a setting that only applies when another is on (confirming
+  only close to the start, the list of email domains) is a row of its own, never a field with its
+  hint under the input. An item of a list in a row (a question, a location) stacks its own fields
+  like a settings form: label, field, hint.
+- **A section's heading sits at the same height on every section**, with or without an add button
+  at the end of its line: the button overhangs the heading's line rather than making it taller.
+- **A managed copy's notice** names what follows the team on the section shown (the URL on Basics,
+  the locked settings the section holds), or says the section's settings are the member's own.
 
 ## Writing a page
 
@@ -174,11 +206,13 @@ to `form`).
   page's only Save, and that no number or time in a table is cut; on a phone, that a nested page names itself in the top bar, that the bar's
   primary action is its icon alone, that
   row actions sit under their text, that meta lines are one line, that a row's ⋮ stays on its first line and that filters are full or half
-  width. Every signed-out page is checked for its one card (centred and rounded from 600 px, the
+  width. On every page it checks one field look, no ⇕ chevron and no checkbox outside a
+  `data-pick-list`; in the event type editor that select fields reach the column's edge and the
+  section's heading sits where every section's does and no hint sits under a field. Every signed-out page is checked for its one card (centred and rounded from 600 px, the
   whole width and square on a phone) and booking pages for the way back to the host.
   A new page goes into `routes.ts` with its kind. Mark new parts with the hooks the checks read:
   `data-row-text`/`data-row-action`, `data-meta-line`, `data-row-menu`, `data-filter-row`, `data-public-card`,
-  `data-public-back`.
+  `data-public-back`, `data-pick-list`, `data-chip`.
 - **Before every release**, take the contact sheets and look at every screen side by side:
 
   ```sh

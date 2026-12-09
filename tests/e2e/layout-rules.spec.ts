@@ -275,8 +275,8 @@ async function checkFields(page: Page, route: AppRoute) {
 
 /**
  * The event type editor's column (1440): a select or list field fills its line to the 600 px column's edge (an add
- * row's select up to its Add button); the section's heading sits where every section's does, with or without an add
- * button beside it.
+ * row's select up to its Add button); a hint sits under its label, never under a field; the section's heading sits
+ * where every section's does, with or without an add button beside it.
  */
 const EDITOR_HEADING_TOP = 24;
 async function checkEditorColumn(page: Page, route: AppRoute) {
@@ -294,6 +294,12 @@ async function checkEditorColumn(page: Page, route: AppRoute) {
     }),
   );
   check(short, `${route.name}: select fields reach the column's edge`).toEqual([]);
+  // A row's hint is under the row's name or its switch's label, never under a field (an item of a list, a question
+  // or a location, stacks its own fields like a settings form).
+  const loose = await page.locator("[data-field-control] [data-slot=field-description]").evaluateAll((hints) =>
+    hints.filter((h) => (h as HTMLElement).offsetParent !== null && !h.closest("[data-slot=field-content], li")).map((h) => (h.textContent ?? "").slice(0, 40)),
+  );
+  check(loose, `${route.name}: hints sit under their labels`).toEqual([]);
   const content = await box(page, "[data-shell=content]");
   const heading = page.locator("[data-shell=content] section:not([hidden]) h2").locator("visible=true").first();
   const h = (await heading.count()) > 0 ? await heading.boundingBox() : null;
