@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { getDb } from "@/db/client";
+import { getOwnerDb } from "@/db/client";
 import { getEnv } from "@/lib/env";
 import { renderMetrics, slotLatency } from "@/lib/metrics";
 
@@ -20,7 +20,8 @@ export async function GET(request: Request) {
   if (!token) return new Response("Not found", { status: 404 });
   if (!authorized(request, token)) return new Response("Unauthorized", { status: 401 });
 
-  const db = getDb();
+  // Counts across every organization: the owner's connection, which row-level security does not limit.
+  const db = getOwnerDb();
   const [bookings, queues, syncErrors, invalid] = await Promise.all([
     db.execute(sql`SELECT status::text AS status, count(*)::int AS n FROM booking GROUP BY status`),
     db.execute(sql`SELECT name, state::text AS state, count(*)::int AS n FROM pgboss.job WHERE state IN ('created','retry','active','failed') GROUP BY name, state`),

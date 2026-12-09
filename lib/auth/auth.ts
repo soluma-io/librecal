@@ -47,6 +47,11 @@ export type AuthDeps = {
    * is never allowed to fail the request.
    */
   onUserChanged?: (userId: string) => void;
+  /**
+   * Other origins of the same organization (its other hosts, ADR-0023). `env.APP_URL` is the
+   * organization's primary origin; requests from these are accepted as well.
+   */
+  trustedOrigins?: string[];
 };
 
 const SIGN_IN_EMAIL = "/sign-in/email";
@@ -183,7 +188,7 @@ async function newUserDefaults(
   };
 }
 
-export function createAuth({ db, env, sendEmail, onOidcSignIn, onUserChanged }: AuthDeps) {
+export function createAuth({ db, env, sendEmail, onOidcSignIn, onUserChanged, trustedOrigins }: AuthDeps) {
   const userChanged = (userId: string) => {
     try {
       onUserChanged?.(userId);
@@ -237,6 +242,7 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn, onUserChanged }: 
   return betterAuth({
     appName: "Meetpad",
     baseURL: env.APP_URL,
+    ...(trustedOrigins?.length && { trustedOrigins }),
     secret: env.AUTH_SECRET,
     telemetry: { enabled: false },
     // Failures that can't name their own error page (a replayed or stale OAuth callback whose

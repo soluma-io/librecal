@@ -1,21 +1,53 @@
 import { sql } from "drizzle-orm";
 import { inject } from "vitest";
 import { createDatabase, type Database } from "@/db/client";
+import { createTenantDatabase } from "@/db/tenant";
+import { appRoleUrl, createAppRole } from "./tenant-helpers";
 import { createAuth } from "@/lib/auth/auth";
 import type { EmailRequest } from "@/lib/jobs/queues";
 import type { SignupMode } from "@/lib/auth/policy";
 import type { OidcSignIn } from "@/lib/auth/oidc-tokens";
 import type { OidcProvider } from "@/lib/env";
 
+/**
+ * TEST_DB_ROLE=app (CI reruns the auth tests this way): `db` connects as the app role under
+ * row-level security, as a server with several organizations does, inside the organization
+ * `tenant_b` rather than `default`. Each checkout is stamped with it, like a request on its host.
+ * Truncates and trigger switches go through the owner, kept beside each app database here.
+ */
+export const APP_ROLE_MODE = process.env.TEST_DB_ROLE === "app";
+export const TEST_ORGANIZATION = APP_ROLE_MODE ? "tenant_b" : "default";
+const ownerOf = new WeakMap<Database, Database>();
+
 export function testDatabase(): { db: Database; close: () => Promise<void>; url: string } {
   const url = inject("databaseUrl");
-  const { db, pool } = createDatabase(url, 5);
-  return { db, url, close: () => pool.end() };
+  const owner = createDatabase(url, 5);
+  if (!APP_ROLE_MODE) return { db: owner.db, url, close: () => owner.pool.end() };
+  // The role and the organization exist before the first checkout (the pool awaits this).
+  const ready = (async () => {
+    await createAppRole(owner.db);
+    await owner.db.execute(sql`INSERT INTO "organization" ("id", "name", "slug") VALUES (${TEST_ORGANIZATION}, 'Tenant B', ${TEST_ORGANIZATION}) ON CONFLICT DO NOTHING`);
+  })();
+  const app = createTenantDatabase(appRoleUrl(url), 5, { resolveOrganization: () => ready.then(() => TEST_ORGANIZATION) });
+  ownerOf.set(app.db, owner.db);
+  return {
+    db: app.db,
+    url,
+    close: async () => {
+      await app.close();
+      await owner.pool.end();
+    },
+  };
+}
+
+/** The owner's connection behind `db` (itself, unless TEST_DB_ROLE=app). */
+export function ownerDb(db: Database): Database {
+  return ownerOf.get(db) ?? db;
 }
 
 /** Removes all application rows between tests (pg-boss schema is left alone). */
 export async function resetDatabase(db: Database): Promise<void> {
-  await db.execute(
+  await ownerDb(db).execute(
     sql`TRUNCATE "user", "session", "account", "verification", "rate_limit", "profile_settings", "login_attempt", "team", "instance_settings", "instance_asset" CASCADE`,
   );
 }
@@ -25,7 +57,7 @@ export async function resetDatabase(db: Database): Promise<void> {
  * may switch the guard off for the truncate. Production code never does this.
  */
 export async function clearAuditLog(db: Database): Promise<void> {
-  await db.transaction(async (tx) => {
+  await ownerDb(db).transaction(async (tx) => {
     await tx.execute(sql`ALTER TABLE "audit_event" DISABLE TRIGGER USER`);
     await tx.execute(sql`TRUNCATE "audit_event"`);
     await tx.execute(sql`ALTER TABLE "audit_event" ENABLE TRIGGER USER`);

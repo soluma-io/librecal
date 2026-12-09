@@ -99,7 +99,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await resetDatabase(owner.db);
   await removeOtherOrganizations(owner.db);
-  // Usernames and team slugs stay unique across the server until accounts per organization are decided.
+  // Distinct usernames and team slugs here; tenant-requests.int.test.ts uses the same ones in both.
   await seedOrganization(owner.db, ORG_A, "maya", "sales");
   await seedOrganization(owner.db, ORG_B, "mira", "sales-b");
 });

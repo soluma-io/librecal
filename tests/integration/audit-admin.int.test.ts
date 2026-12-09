@@ -113,7 +113,7 @@ describe("account changes by an admin (ADM-010)", () => {
 
   it("records an admin's two-factor reset, and the operator's from the command line as the system", async () => {
     expect(await twoFactor.resetTwoFactorAction(idle, form({ userId: "grace" }))).toMatchObject({ status: "success" });
-    expect(await resetTwoFactorByEmail(db, "GRACE@example.com")).toBe(true);
+    expect(await resetTwoFactorByEmail(db, "GRACE@example.com", "default")).toBe(true);
     expect(await events()).toEqual([
       expect.objectContaining({ action: "auth.two_factor_reset", ...ADA, targetId: "grace", targetLabel: "grace@example.com", data: {} }),
       expect.objectContaining({ action: "auth.two_factor_reset", actorId: null, ip: null, targetId: "grace", data: { via: "cli" } }),

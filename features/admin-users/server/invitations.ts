@@ -51,7 +51,7 @@ export async function inviteToInstance(
       .insert(instanceInvitation)
       .values(emails.map((email) => ({ id: newId(), email, role: input.role, invitedBy: actorId, createdAt, expiresAt })))
       .onConflictDoUpdate({
-        target: instanceInvitation.email,
+        target: [instanceInvitation.organizationId, instanceInvitation.email],
         set: { role: input.role, invitedBy: actorId, createdAt, expiresAt, acceptedAt: null },
       })
       .returning({ id: instanceInvitation.id, email: instanceInvitation.email });

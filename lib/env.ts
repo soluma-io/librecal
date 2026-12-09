@@ -36,6 +36,16 @@ export const UPSTREAM_SOURCE_URL = "https://github.com/soluma-io/meetpad";
 const baseSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, "must be a postgres:// connection URL"),
+  /**
+   * The role that owns the tables (ADR-0023): migrations, the job queue and server-wide work use
+   * it. Unset: `DATABASE_URL` does all of it, which is right for a server with one organization.
+   */
+  DATABASE_OWNER_URL: z.preprocess(emptyToUndefined, z.string().regex(/^postgres(ql)?:\/\//, "must be a postgres:// connection URL").optional()),
+  /**
+   * Several organizations on one server, each on its own host (organization_domain). Needs
+   * `DATABASE_URL` to be an app role under row-level security and `DATABASE_OWNER_URL` the owner.
+   */
+  MULTI_TENANT: booleanish(false),
   /** Connections per app process; keep (replicas × this + workers) below Postgres max_connections. */
   DATABASE_POOL_MAX: z.coerce.number().int().min(2).max(200).default(20),
   APP_URL: z
@@ -245,6 +255,11 @@ const schema = baseSchema.superRefine((env, ctx) => {
     if (!env.SMS_INBOUND_SECRET || env.SMS_INBOUND_SECRET.length < 32) {
       ctx.addIssue({ code: "custom", path: ["SMS_INBOUND_SECRET"], message: "must be at least 32 characters when SMS_PROVIDER=http" });
     }
+  }
+  // Several organizations need the owner for migrations and the job queue, and an app role under
+  // row-level security for requests (checked against the database at startup).
+  if (env.MULTI_TENANT && !env.DATABASE_OWNER_URL) {
+    ctx.addIssue({ code: "custom", path: ["DATABASE_OWNER_URL"], message: "is required when MULTI_TENANT=true" });
   }
   if (Boolean(env.STRIPE_SECRET_KEY) !== Boolean(env.STRIPE_WEBHOOK_SECRET)) {
     const missing = env.STRIPE_SECRET_KEY ? "STRIPE_WEBHOOK_SECRET" : "STRIPE_SECRET_KEY";

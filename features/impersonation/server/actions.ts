@@ -40,7 +40,7 @@ export async function saveImpersonationConsentAction(consent: unknown): Promise<
   const result = await changeImpersonationConsent(getDb(), {
     actor,
     to: parsed.data,
-    meta: { ip: getIP(requestHeaders, getAuth().options), userAgent: requestHeaders.get("user-agent") },
+    meta: { ip: getIP(requestHeaders, (await getAuth()).options), userAgent: requestHeaders.get("user-agent") },
   });
   if (result.ended > 0) logger.info("impersonation.ended_by_consent", { userId: me.id, sessions: result.ended });
   revalidatePath("/settings");
@@ -58,7 +58,7 @@ export async function startImpersonationAction(_prev: ActionState, formData: For
   if (!parsed.success) return { status: "error", message: "Please fix the highlighted fields.", fieldErrors: fieldErrors(parsed.error) };
   const { userId, mode, reason } = parsed.data;
   try {
-    await getAuth().api.startImpersonation({ headers: await headers(), body: { userId, write: mode === "write", reason } });
+    await (await getAuth()).api.startImpersonation({ headers: await headers(), body: { userId, write: mode === "write", reason } });
   } catch (error) {
     if (!isAPIError(error)) throw error;
     const code = (error.body as { code?: string } | undefined)?.code;
@@ -72,7 +72,7 @@ export async function startImpersonationAction(_prev: ActionState, formData: For
 export async function stopImpersonationAction(): Promise<void> {
   let destination = "/login";
   try {
-    const result = await getAuth().api.stopImpersonation({ headers: await headers() });
+    const result = await (await getAuth()).api.stopImpersonation({ headers: await headers() });
     if (result.restored) destination = result.userId ? memberPageHref(result.userId) : "/home";
   } catch (error) {
     if (!isAPIError(error)) throw error;

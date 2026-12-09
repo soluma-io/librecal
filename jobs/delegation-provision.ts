@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { delegationCredential } from "@/db/schema";
 import type { IntegrationDeps } from "@/features/calendars/server/credentials";
 import { peopleInDomain, provisionPerson } from "@/features/delegation/server/provision";
+import { withoutOrganization } from "@/lib/jobs/enqueue";
 import { delegationProvisionPayload } from "@/lib/jobs/queues";
 import { logger } from "@/lib/logger";
 
@@ -19,7 +20,7 @@ export type DelegationProvisionDeps = {
 export function createDelegationProvisionHandler(deps: DelegationProvisionDeps) {
   return async (jobs: { id: string; data: unknown }[]): Promise<void> => {
     for (const job of jobs) {
-      const payload = delegationProvisionPayload.parse(job.data);
+      const payload = delegationProvisionPayload.parse(withoutOrganization(job.data));
       if ("userId" in payload) {
         const result = await provisionPerson(deps.integrations, payload.userId);
         logger.info("delegation.provisioned", { jobId: job.id, connected: result.connected.length, failed: result.failed.length, keptOwn: result.keptOwn.length, removed: result.removed });

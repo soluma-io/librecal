@@ -1,4 +1,4 @@
-import { bigint, boolean, index, integer, pgEnum, smallint, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, integer, pgEnum, smallint, text, timestamp, unique } from "drizzle-orm/pg-core";
 import { tenantTable } from "./organization";
 
 /**
@@ -22,10 +22,10 @@ export const impersonationConsent = pgEnum("impersonation_consent", ["none", "re
 export const user = tenantTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
-  email: text("email").notNull().unique(),
+  email: text("email").notNull(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
-  username: text("username").unique(),
+  username: text("username"),
   timeZone: text("time_zone").notNull().default("UTC"),
   locale: text("locale").notNull().default("en"),
   weekStart: smallint("week_start").notNull().default(1),
@@ -37,7 +37,11 @@ export const user = tenantTable("user", {
   /** The member's opt-in to impersonation by an admin. */
   impersonationConsent: impersonationConsent("impersonation_consent").notNull().default("none"),
   ...timestamps,
-});
+},
+  // An account per organization (ADR-0023): the same address or username may exist once in each.
+  // Migration 0039 also keeps the case-insensitive indexes per organization.
+  (t) => [unique("user_organization_id_email_key").on(t.organizationId, t.email), unique("user_organization_id_username_key").on(t.organizationId, t.username)],
+);
 
 /** Better Auth two-factor plugin: TOTP secret and backup codes, sealed by the plugin. */
 export const twoFactor = tenantTable(
@@ -112,7 +116,9 @@ export const verification = tenantTable(
 /** Better Auth database-backed rate limiter storage (AUTH-004). */
 export const rateLimit = tenantTable("rate_limit", {
   id: text("id").primaryKey(),
-  key: text("key").notNull().unique(),
+  key: text("key").notNull(),
   count: integer("count").notNull(),
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
-});
+},
+  (t) => [unique("rate_limit_organization_id_key_key").on(t.organizationId, t.key)],
+);

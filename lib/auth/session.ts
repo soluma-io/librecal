@@ -13,7 +13,7 @@ import { getEnv } from "@/lib/env";
 import { type ActionAccess, actionVerdict, auditActorFromSession, impersonationStatus, isServerActionRequest, type Refusal, refusalHref } from "./impersonation-policy";
 import { getAuth } from "./server";
 
-export type SessionData = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>["api"]["getSession"]>>>;
+export type SessionData = NonNullable<Awaited<ReturnType<Awaited<ReturnType<typeof getAuth>>["api"]["getSession"]>>>;
 export type SessionUser = SessionData["user"];
 
 /**
@@ -28,7 +28,7 @@ export const getSession = cache(async (): Promise<SessionData | null> => {
   const cookieHeader = (await cookies()).toString();
   if (cookieHeader) requestHeaders.set("cookie", cookieHeader);
   else requestHeaders.delete("cookie");
-  const session = await getAuth().api.getSession({ headers: requestHeaders });
+  const session = await (await getAuth()).api.getSession({ headers: requestHeaders });
   if (session && impersonationStatus(session, requestTime()).kind === "ended") {
     await endImpersonatedSession(getDb(), session.session.token, "ended");
     return null;
@@ -56,7 +56,7 @@ const recordImpersonatedChange = cache(async (sessionId: string, actionId: strin
     actor,
     target: { type: "user", id: session.user.id, label: actor.label },
     data: { action: actionId, path },
-    ip: getIP(requestHeaders, getAuth().options),
+    ip: getIP(requestHeaders, (await getAuth()).options),
     userAgent: requestHeaders.get("user-agent"),
   });
 });

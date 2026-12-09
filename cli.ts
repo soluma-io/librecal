@@ -2,18 +2,28 @@
  * Operator CLI (`node cli.js <command>` in the image, `npm run db:migrate` locally).
  */
 import path from "node:path";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { Pool } from "pg";
-import { createDatabase, type Database } from "@/db/client";
+import { createDatabase, type Database, ownerDatabaseUrl } from "@/db/client";
 import { runMigrations } from "@/db/migrate";
-import { user } from "@/db/schema";
+import { organization, organizationDomain, user } from "@/db/schema";
+import { DEFAULT_ORGANIZATION_ID } from "@/db/schema/organization";
+import { createTenantDatabase, runAsTenant } from "@/db/tenant";
 import { resetTwoFactorByEmail } from "@/features/account/server/two-factor";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { rotateKeys } from "@/lib/crypto/rotate";
 import { EnvValidationError, getEnv } from "@/lib/env";
+import { appRoleGrants } from "@/lib/tenant/app-role";
+import { normalizeHost } from "@/lib/tenant/domains";
 
+/**
+ * Every command connects as the owner (DATABASE_OWNER_URL, else DATABASE_URL): they do work across
+ * organizations or set up the database. Row-level security does not limit the owner, so commands
+ * about one account name its organization (`--organization`, default `default`) and filter by it;
+ * the connection is stamped with it as well, so rows they write (the audit log) belong to it.
+ */
 async function withDb(fn: (db: Database) => Promise<void>) {
-  const { db, pool } = createDatabase(getEnv().DATABASE_URL, 2);
+  const { db, pool } = createDatabase(ownerDatabaseUrl(getEnv()), 2);
   try {
     await fn(db);
   } finally {
@@ -21,11 +31,35 @@ async function withDb(fn: (db: Database) => Promise<void>) {
   }
 }
 
+async function inOrganization(fn: (db: Database, organizationId: string) => Promise<void>) {
+  const organizationId = option("--organization") ?? DEFAULT_ORGANIZATION_ID;
+  const { db, pool } = createTenantDatabase(ownerDatabaseUrl(getEnv()), 2);
+  try {
+    const [found] = await db.select({ id: organization.id }).from(organization).where(eq(organization.id, organizationId));
+    if (!found) throw new Error(`No organization ${organizationId}.`);
+    await runAsTenant(organizationId, () => fn(db, organizationId));
+  } finally {
+    await pool.end();
+  }
+}
+
+/** `--name value` from the command line. */
+function option(name: string): string | undefined {
+  const at = process.argv.indexOf(name);
+  return at > 2 ? process.argv[at + 1]?.trim() || undefined : undefined;
+}
+
+/** The command's positional arguments (after its name, without `--options` and their values). */
+function positional(): string[] {
+  const args = process.argv.slice(3);
+  return args.filter((arg, i) => !arg.startsWith("--") && !args[i - 1]?.startsWith("--"));
+}
+
 const COMMANDS: Record<string, { help: string; run: () => Promise<void> }> = {
   migrate: {
     help: "Apply pending database migrations (safe to run concurrently).",
     run: async () => {
-      const pool = new Pool({ connectionString: getEnv().DATABASE_URL, max: 1 });
+      const pool = new Pool({ connectionString: ownerDatabaseUrl(getEnv()), max: 1 });
       try {
         await runMigrations(pool, process.env.MIGRATIONS_DIR ?? path.join(process.cwd(), "db", "migrations"));
         process.stdout.write("Migrations applied.\n");
@@ -53,24 +87,66 @@ const COMMANDS: Record<string, { help: string; run: () => Promise<void> }> = {
       }),
   },
   "create-admin": {
-    help: "create-admin <email>: make an existing account an instance administrator.",
+    help: "create-admin <email> [--organization <id>]: make an existing account an administrator of its organization.",
     run: () =>
-      withDb(async (db) => {
-        const email = process.argv[3]?.trim().toLowerCase();
-        if (!email) throw new Error("Usage: cli create-admin <email>");
-        const updated = await db.update(user).set({ role: "admin" }).where(eq(sql`lower(${user.email})`, email)).returning({ id: user.id });
+      inOrganization(async (db, organizationId) => {
+        const email = positional()[0]?.toLowerCase();
+        if (!email) throw new Error("Usage: cli create-admin <email> [--organization <id>]");
+        const updated = await db
+          .update(user)
+          .set({ role: "admin" })
+          .where(and(eq(user.organizationId, organizationId), eq(sql`lower(${user.email})`, email)))
+          .returning({ id: user.id });
         if (!updated.length) throw new Error(`No account with the email ${email}. Sign up first, then run this again.`);
         process.stdout.write(`${email} is now an administrator.\n`);
       }),
   },
   "reset-two-factor": {
-    help: "reset-two-factor <email>: turn two-factor sign-in off for an account that lost its app and backup codes (signs it out everywhere).",
+    help: "reset-two-factor <email> [--organization <id>]: turn two-factor sign-in off for an account that lost its app and backup codes (signs it out everywhere).",
+    run: () =>
+      inOrganization(async (db, organizationId) => {
+        const email = positional()[0]?.toLowerCase();
+        if (!email) throw new Error("Usage: cli reset-two-factor <email> [--organization <id>]");
+        if (!(await resetTwoFactorByEmail(db, email, organizationId))) throw new Error(`No account with the email ${email}.`);
+        process.stdout.write(`Two-factor sign-in is off for ${email}, and it is signed out everywhere. They can sign in with their password and set it up again.\n`);
+      }),
+  },
+  "grant-app-role": {
+    help: "grant-app-role <role>: give an existing database role the rights of the app role (MULTI_TENANT=true). Run after migrate.",
     run: () =>
       withDb(async (db) => {
-        const email = process.argv[3]?.trim().toLowerCase();
-        if (!email) throw new Error("Usage: cli reset-two-factor <email>");
-        if (!(await resetTwoFactorByEmail(db, email))) throw new Error(`No account with the email ${email}.`);
-        process.stdout.write(`Two-factor sign-in is off for ${email}, and it is signed out everywhere. They can sign in with their password and set it up again.\n`);
+        const role = positional()[0];
+        if (!role) throw new Error("Usage: cli grant-app-role <role>");
+        const owner = ((await db.execute(sql`SELECT current_user AS name`)).rows[0] as { name: string }).name;
+        for (const statement of appRoleGrants(role, owner)) await db.execute(sql.raw(statement));
+        process.stdout.write(`${role} has the app role's rights. Use it in DATABASE_URL, and ${owner} in DATABASE_OWNER_URL.\n`);
+      }),
+  },
+  "create-organization": {
+    help: "create-organization <id> <name>: add an organization to the server (MULTI_TENANT=true). Then add-domain.",
+    run: () =>
+      withDb(async (db) => {
+        const [id, ...words] = positional();
+        const name = words.join(" ").trim();
+        if (!id || !name) throw new Error("Usage: cli create-organization <id> <name>");
+        if (!/^[a-z0-9][a-z0-9-]{1,62}$/.test(id)) throw new Error("The id is 2 to 63 lower-case letters, digits and dashes.");
+        await db.insert(organization).values({ id, slug: id, name });
+        process.stdout.write(`Organization ${id} created. Give it a host with add-domain.\n`);
+      }),
+  },
+  "add-domain": {
+    help: "add-domain <host> <organization> [--primary]: serve an organization on a host (MULTI_TENANT=true).",
+    run: () =>
+      withDb(async (db) => {
+        const [raw, organizationId] = positional();
+        const host = raw ? normalizeHost(raw) : null;
+        if (!host || !organizationId) throw new Error("Usage: cli add-domain <host> <organization> [--primary]");
+        const primary = process.argv.includes("--primary");
+        await db.transaction(async (tx) => {
+          if (primary) await tx.update(organizationDomain).set({ isPrimary: false }).where(eq(organizationDomain.organizationId, organizationId));
+          await tx.insert(organizationDomain).values({ host, organizationId, isPrimary: primary });
+        });
+        process.stdout.write(`${host} now serves ${organizationId}${primary ? " (its primary host)" : ""}. Servers pick it up within a minute.\n`);
       }),
   },
 };

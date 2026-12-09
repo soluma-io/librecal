@@ -61,6 +61,16 @@ jobs:
       - run: npm ci
       # Testcontainers starts postgres:16-alpine through the runner's Docker daemon.
       - run: npm run test:coverage
+      # The auth tests again, connected as the app role under row-level security inside another
+      # organization than `default`, as a server with MULTI_TENANT=true runs (ADR-0023).
+      - name: Auth tests as the app role
+        env: { TEST_DB_ROLE: app }
+        run: >-
+          npx vitest run --project integration
+          tests/integration/auth.int.test.ts tests/integration/audit-auth.int.test.ts
+          tests/integration/two-factor.int.test.ts tests/integration/two-factor-gate.int.test.ts
+          tests/integration/oidc.int.test.ts tests/integration/saml.int.test.ts tests/integration/sso-admin.int.test.ts
+          tests/integration/impersonation.int.test.ts tests/integration/impersonation-actions.int.test.ts
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with: { name: coverage, path: coverage, if-no-files-found: ignore }
@@ -78,7 +88,14 @@ jobs:
         image: axllent/mailpit:latest
         ports: ["1025:1025", "8025:8025"]
     env:
-      DATABASE_URL: postgres://meetpad:meetpad@localhost:5432/meetpad
+      # Several organizations on one server (ADR-0023): requests as the app role under row-level
+      # security, migrations and the job queue as the owner. The tests read and seed as the owner;
+      # tests/e2e/tenants.spec.ts adds two organizations on acme.localhost and beta.localhost.
+      DATABASE_URL: postgres://meetpad_app:meetpad_app@localhost:5432/meetpad
+      DATABASE_OWNER_URL: postgres://meetpad:meetpad@localhost:5432/meetpad
+      E2E_DATABASE_URL: postgres://meetpad:meetpad@localhost:5432/meetpad
+      MULTI_TENANT: "true"
+      E2E_MULTI_TENANT: "true"
       APP_URL: http://localhost:3000
       SMTP_HOST: localhost
       SMTP_PORT: "1025"
@@ -113,6 +130,12 @@ jobs:
             tomsquest/docker-radicale:latest
           for _ in $(seq 1 30); do curl -fs -o /dev/null http://localhost:5232/.web/ && break; sleep 1; done
       - run: npm run build
+      - name: Migrate and create the app role
+        env: { DATABASE_URL: postgres://meetpad:meetpad@localhost:5432/meetpad }
+        run: |
+          node dist/cli.js migrate
+          psql "$DATABASE_URL" -c "CREATE ROLE meetpad_app LOGIN PASSWORD 'meetpad_app' NOSUPERUSER NOBYPASSRLS"
+          node dist/cli.js grant-app-role meetpad_app
       # Before the app: it answers the app's Stripe calls and sends the webhooks to APP_URL.
       - name: Start fake Stripe
         run: |

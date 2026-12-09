@@ -4,6 +4,7 @@ import { getEnv } from "@/lib/env";
 import { enqueue } from "@/lib/jobs/enqueue";
 import { sealEmail } from "@/lib/jobs/queues";
 import type { ExternalBusyFn } from "@/features/bookings/server/service";
+import { organizationCacheKey } from "@/db/tenant";
 import { TtlCache } from "@/lib/ttl-cache";
 import type { IntegrationDeps } from "./credentials";
 import { BOOKING_MAX_AGE_MS, getExternalBusy } from "./busy";
@@ -51,11 +52,11 @@ const displayCache = (globalBusy.__meetpadBusyDisplayCache ??= new TtlCache<Awai
  * A host's calendars changed (connected, removed, conflict checking turned on or off, an event
  * type's own list): the public slots show the change at once, not after the memo above runs out.
  */
-export function forgetCachedBusy(userId: string): void {
-  displayCache.forget(`${userId}|`);
+export async function forgetCachedBusy(userId: string): Promise<void> {
+  displayCache.forget(await organizationCacheKey(`${userId}|`));
 }
 
 export function cachedExternalBusyFor(host: { id: string; timeZone: string }, eventTypeId: string): ExternalBusyFn {
   const fresh = externalBusyFor(host, eventTypeId, Number.POSITIVE_INFINITY);
-  return (window) => displayCache.get(`${host.id}|${eventTypeId}|${window.start}|${window.end}`, () => fresh(window));
+  return async (window) => displayCache.get(await organizationCacheKey(`${host.id}|${eventTypeId}|${window.start}|${window.end}`), () => fresh(window));
 }

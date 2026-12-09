@@ -1,28 +1,39 @@
 import { after } from "next/server";
 import { getDb } from "@/db/client";
+import { DEFAULT_ORGANIZATION_ID } from "@/db/schema/organization";
+import { isMultiTenant, requireOrganization, runAsTenant } from "@/db/tenant";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
 import { enqueue } from "@/lib/jobs/enqueue";
 import { sealEmail } from "@/lib/jobs/queues";
+import { domainDirectory, originForHost } from "@/lib/tenant/domains";
 import { type Auth, createAuth } from "./auth";
 import type { OidcSignIn } from "./oidc-tokens";
 
-// One Better Auth instance per process, created lazily so env is only read at runtime.
-const globalForAuth = globalThis as unknown as { __meetpadAuth?: Auth };
+/**
+ * One Better Auth instance per organization (ADR-0023), created lazily so env is only read at
+ * runtime. Each one has its organization's primary origin as its base URL, so emailed links and
+ * callbacks point at the organization's own host. Its cookies are host-only (no cookie domain is
+ * set), so a session never travels to another organization's host. Keyed by the origin as well:
+ * a changed primary host gets a fresh instance.
+ */
+const globalForAuth = globalThis as unknown as { __meetpadAuth?: Map<string, Auth> };
 
 /**
  * INT-017: connects the sign-in provider's calendars once the sign-in response is sent (Next's
  * `after`, drained on graceful shutdown), so a slow or failing CalDAV server never holds up or
  * breaks a sign-in. Imported lazily: the calendar layer isn't needed for any other auth request.
  */
-function connectCalendarsAfterResponse(signIn: OidcSignIn): void {
-  after(async () => {
-    const [{ connectCalendarFromSignIn }, { getIntegrationDeps }] = await Promise.all([
-      import("@/features/calendars/server/sign-in"),
-      import("@/features/calendars/server/runtime"),
-    ]);
-    await connectCalendarFromSignIn(getIntegrationDeps(), signIn);
-  });
+function connectCalendarsAfterResponse(organizationId: string, signIn: OidcSignIn): void {
+  after(() =>
+    runAsTenant(organizationId, async () => {
+      const [{ connectCalendarFromSignIn }, { getIntegrationDeps }] = await Promise.all([
+        import("@/features/calendars/server/sign-in"),
+        import("@/features/calendars/server/runtime"),
+      ]);
+      await connectCalendarFromSignIn(getIntegrationDeps(), signIn);
+    }),
+  );
 }
 
 /**
@@ -30,27 +41,45 @@ function connectCalendarsAfterResponse(signIn: OidcSignIn): void {
  * from the organization's delegations, when their address calls for it: a cheap check after the
  * response, then the provisioning job does the provider calls.
  */
-function provisionDelegatedAfterResponse(userId: string): void {
-  after(async () => {
-    const { needsProvisioning } = await import("@/features/delegation/server/provision");
-    if (await needsProvisioning(getDb(), userId)) await enqueue("delegationProvision", { userId });
-  });
+function provisionDelegatedAfterResponse(organizationId: string, userId: string): void {
+  after(() =>
+    runAsTenant(organizationId, async () => {
+      const { needsProvisioning } = await import("@/features/delegation/server/provision");
+      if (await needsProvisioning(getDb(), userId)) await enqueue("delegationProvision", { userId });
+    }),
+  );
 }
 
-export function getAuth(): Auth {
-  if (!globalForAuth.__meetpadAuth) {
-    const env = getEnv();
+/** The organization's primary origin and its other origins, from its hosts (APP_URL without any). */
+async function originsOf(organizationId: string, appUrl: string): Promise<{ primary: string; others: string[] }> {
+  if (!isMultiTenant()) return { primary: appUrl, others: [] };
+  const { primary, hosts } = await domainDirectory().hostsFor(organizationId);
+  const origins = hosts.map((host) => originForHost(host, appUrl));
+  const main = primary ? originForHost(primary, appUrl) : (origins[0] ?? appUrl);
+  return { primary: main, others: origins.filter((origin) => origin !== main) };
+}
+
+/** The auth instance of the current organization (the request's host, or `runAsTenant`'s). */
+export async function getAuth(): Promise<Auth> {
+  const organizationId = isMultiTenant() ? await requireOrganization() : DEFAULT_ORGANIZATION_ID;
+  const env = getEnv();
+  const { primary, others } = await originsOf(organizationId, env.APP_URL);
+  const instances = (globalForAuth.__meetpadAuth ??= new Map());
+  const key = `${organizationId}|${primary}|${others.join(",")}`;
+  let auth = instances.get(key);
+  if (!auth) {
+    for (const stale of instances.keys()) if (stale.startsWith(`${organizationId}|`)) instances.delete(stale);
     const cipher = cipherFromEnv(env);
-    globalForAuth.__meetpadAuth = createAuth({
+    auth = createAuth({
       db: getDb(),
-      env,
+      env: { ...env, APP_URL: primary },
+      trustedOrigins: others,
       // Links carry one-time tokens: they are sealed before they reach the job table.
-      sendEmail: async (request) => {
-        await enqueue("emailSend", sealEmail(cipher, request));
-      },
-      onOidcSignIn: connectCalendarsAfterResponse,
-      onUserChanged: provisionDelegatedAfterResponse,
+      sendEmail: (request) => runAsTenant(organizationId, () => enqueue("emailSend", sealEmail(cipher, request)).then(() => undefined)),
+      onOidcSignIn: (signIn) => connectCalendarsAfterResponse(organizationId, signIn),
+      onUserChanged: (userId) => provisionDelegatedAfterResponse(organizationId, userId),
     });
+    instances.set(key, auth);
   }
-  return globalForAuth.__meetpadAuth;
+  return auth;
 }

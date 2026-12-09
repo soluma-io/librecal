@@ -1,7 +1,10 @@
 import { type BuildExtraConfigColumns, getTableName, sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  boolean,
+  check,
   foreignKey,
+  index,
   type PgColumnBuilderBase,
   pgPolicy,
   pgTable,
@@ -10,6 +13,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 /**
@@ -41,6 +45,34 @@ export const organization = pgTable(
       using: sql`"id" = ${current}`,
       withCheck: sql`"id" = ${current}`,
     }),
+  ],
+);
+
+/**
+ * Server-wide: which organization a host name serves (ADR-0023, Stage 2). `proxy.ts` looks the
+ * request's host up here when the server runs several organizations (MULTI_TENANT). Host names
+ * are stored lower case, without a port. One host per organization is its primary: its links and
+ * its sign-in pages use it. A server with one organization needs no rows.
+ */
+export const organizationDomain = pgTable(
+  "organization_domain",
+  {
+    host: text("host").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    /** `subdomain` of the server's own domain, or a `custom` domain the organization brings. */
+    kind: text("kind").notNull().default("subdomain"),
+    isPrimary: boolean("is_primary").notNull().default(false),
+    /** A custom domain serves only once verified; subdomains are set when created. */
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("organization_domain_kind", sql`${t.kind} IN ('subdomain', 'custom')`),
+    check("organization_domain_host", sql`${t.host} = lower(${t.host}) AND ${t.host} !~ '[:/]'`),
+    uniqueIndex("organization_domain_one_primary_idx").on(t.organizationId).where(sql`${t.isPrimary}`),
+    index("organization_domain_organization_idx").on(t.organizationId),
   ],
 );
 

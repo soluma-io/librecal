@@ -1,5 +1,6 @@
 import type { PgBoss } from "pg-boss";
-import { createDatabase } from "@/db/client";
+import { createDatabase, ownerDatabaseUrl } from "@/db/client";
+import { createTenantDatabase, currentOrganization } from "@/db/tenant";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { createSmtpMailer } from "@/lib/email/transport";
 import type { Env } from "@/lib/env";
@@ -13,16 +14,20 @@ export type RunningWorker = { boss: PgBoss; stop: () => Promise<void> };
 
 /** Starts the pg-boss worker role with all consumers. Used by worker.ts and WORKER_MODE=inline. */
 export async function startWorker(env: Env): Promise<RunningWorker> {
-  const { db, pool } = createDatabase(env.DATABASE_URL, 3);
-  const boss = await startBoss(env.DATABASE_URL, "worker");
+  // Jobs run on the app's connection as their own organization (runAsTenant in each consumer);
+  // pg-boss's own tables, the heartbeat and the maintenance cron use the owner's.
+  const { db, pool } = createTenantDatabase(env.DATABASE_URL, 3, { resolveOrganization: currentOrganization });
+  const owner = env.DATABASE_OWNER_URL ? createDatabase(env.DATABASE_OWNER_URL, 2) : { db, pool };
+  const boss = await startBoss(ownerDatabaseUrl(env), "worker");
   await registerWorkers(boss, {
     db,
+    ownerDb: owner.db,
     mailer: createSmtpMailer(env),
     from: env.SMTP_FROM,
     cipher: cipherFromEnv(env),
     env,
   });
-  const heartbeat = startHeartbeat(db, { workerId: workerId(), version: pkg.version });
+  const heartbeat = startHeartbeat(owner.db, { workerId: workerId(), version: pkg.version });
   logger.info("worker.started");
   return {
     boss,
@@ -30,6 +35,7 @@ export async function startWorker(env: Env): Promise<RunningWorker> {
       await heartbeat.stop();
       await boss.stop({ graceful: true, timeout: 20_000 });
       await pool.end();
+      if (owner.pool !== pool) await owner.pool.end();
     },
   };
 }

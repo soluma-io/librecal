@@ -6,6 +6,33 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.29.0] - 2026-12-09
+
+One server can serve several organizations, each on its own hosts and with its own accounts
+([ADR-0023](docs/adr/0023-many-organizations-in-one-server.md), Stage 2). It is off unless you set
+`MULTI_TENANT=true`: a server with one organization keeps its setup and behaves as before.
+Migration `0039_tenant_requests`.
+
+### Added
+- **Organizations on their own hosts.** With `MULTI_TENANT=true`, the request's host names its
+  organization (`organization_domain`), and a host no organization has answers 404. Booking paths
+  stay the same on every host. See [database roles](docs/03-architecture/self-hosting.md#database-roles).
+- **An account per organization.** The same email signs up separately on two organizations' hosts,
+  with its own password and session; sign-in cookies never leave their host. Emailed links point at
+  the organization's own host.
+- **Two database roles.** `DATABASE_URL` can be an app role under row-level security, with the
+  owner in `DATABASE_OWNER_URL` for migrations, the job queue and metrics. With `MULTI_TENANT=true`
+  the server refuses to start on a role that would skip row-level security.
+- **CLI:** `grant-app-role`, `create-organization` and `add-domain`; `create-admin` and
+  `reset-two-factor` take `--organization`.
+
+### Changed
+- Emails, usernames, team slugs, blocklist entries, SSO provider ids, delegation domains, instance
+  invitations and sign-in rate limits are unique per organization instead of per server. On a
+  server with one organization this is the same.
+- Jobs carry their organization and run as it. Jobs queued by 0.28 run as the one organization.
+- Caches and the API's rate limits are kept per organization.
+
 ## [0.28.1] - 2026-12-09
 
 A sheet's footer no longer offers "Cancel" where nothing can be cancelled, and two fixes found in

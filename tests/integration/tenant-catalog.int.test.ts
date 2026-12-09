@@ -14,6 +14,7 @@ const SERVER_WIDE: Record<string, string> = {
   worker_heartbeat: "liveness of the server's worker processes",
   captcha_solution: "spent proof-of-work solutions, keyed by their signature",
   sms_opt_out: "a STOP to the server's sender number covers every message sent from that number",
+  organization_domain: "which host serves which organization, read before an organization is known",
 };
 
 const CURRENT = "current_setting('app.organization_id'::text, true)";
