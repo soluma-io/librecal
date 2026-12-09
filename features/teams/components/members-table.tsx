@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import { ConfigTable, Initials } from "@/components/config-list";
+import { ConfigTable, EmptyMark, Initials } from "@/components/config-list";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
 
@@ -82,7 +82,7 @@ export function MembersTable({
           <span role="cell" className={cn("min-w-0 truncate text-muted-foreground", WIDE)} title={m.email}>
             {m.email}
           </span>
-          <span role="cell">{m.isManager && <Badge variant="chip">{t("managerMark")}</Badge>}</span>
+          <span role="cell">{m.isManager ? <Badge variant="chip">{t("managerMark")}</Badge> : <EmptyMark />}</span>
           {showAttributes && (
             <span role="cell" className={cn("flex min-w-0", WIDE)}>
               {m.attributes}

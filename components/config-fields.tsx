@@ -287,17 +287,30 @@ export const DANGER_BUTTON_CLASS = "h-8 border-destructive/60 bg-transparent tex
  * What a screen reader hears as the page saves (the page itself shows only errors, as Twenty).
  * Also wraps the column in a form, so Enter in a field saves it rather than reloading the page.
  */
-export function ConfigForm<V extends Values>({ form, children, className }: { form: Autosave<V>; children: ReactNode; className?: string }) {
-  // Nothing to say until the first change.
+export function ConfigForm<V extends Values>({ form, id, children, className }: {
+  /** A page's autosave, or (an item's own page, saved from its footer) its save form. */
+  form: Autosave<V> | (Autosave<V> & { submit: () => Promise<void> });
+  /** The form's id, for the save footer's Save. */
+  id?: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  // Nothing to say until the first change; a save form's footer says it on the page.
   const [touched, setTouched] = useState(false);
-  if (form.saving && !touched) setTouched(true);
+  const footer = "submit" in form;
+  if (form.saving && !touched && !footer) setTouched(true);
   const status = !touched ? "" : form.saving ? "Saving…" : Object.keys(form.errors).length ? "Not saved." : form.dirty ? "" : "Saved.";
   return (
     <form
+      id={id}
       noValidate
       data-saving={form.saving || undefined}
       onSubmit={(e) => {
         e.preventDefault();
+        if ("submit" in form) {
+          void form.submit();
+          return;
+        }
         const field = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("name") ?? (document.activeElement as HTMLInputElement | null)?.name;
         if (field && field in form.values) form.flush(field as keyof V & string);
       }}

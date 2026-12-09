@@ -93,6 +93,13 @@ then **Cancel** and **Save**, both buttons of the same height (Cancel outline, S
 page's ⋮ when it has one. Cancel is always there and goes where the top bar's back arrow goes: the
 list the item belongs to. An editor saves only from its footer: a part of it with its own form
 (a team event type's hosts) is saved by the footer's Save, never by a second button of its own.
+An item's own page that is a form (a team's Settings tab, an installed app) saves the same way, with
+`useSaveForm` and `FormSaveFooter`: Save is live while there are changes, the note says "Unsaved
+changes · Discard", a refused save, or "Saved.". The sections of Settings (Profile, General…) save
+each field as it changes instead (`useAutosave`) and have no footer.
+
+**A sheet's footer** (`ShellSheet`) is the save footer's twin: Cancel (back to the page under the
+sheet, the height of the action), the sheet's action, then its ⋮.
 
 ## 4. One header pattern
 
@@ -131,6 +138,9 @@ Below 600 px every row of a kind is drawn the same way, whatever the length of i
   whether both happen to fit.
 - **A row's meta line** (a routing form question's type, Required and ⋮) is one line under the row's
   fields, each part centred on it, the ⋮ at the end.
+- **A list's columns fold into one muted line** under the row's name below 60rem, so a figure that had
+  its column's heading says what it counts there ("3 this week", never a bare "3"); the row's switch
+  (or its state as a word, "On") sits on the name's line, before the ⋮.
 - **A row with a name and a ⋮** (a routing form's rule) keeps the ⋮ on the name's line, at the
   row's end; what the row holds (conditions, the route) stacks under them at full width.
 - **A filter row** fills the width: each filter full width, a pair (From and To) half each.
@@ -142,7 +152,8 @@ Below 600 px every row of a kind is drawn the same way, whatever the length of i
 
 The pages a booker or a visitor sees (the landing page, sign-in, sign-up, forgot password, a profile,
 a booking page, a routing form, a booking's own page) have no shell: one card on the muted ground,
-centred from 600 px. **On a phone the card is the page**: full width, square, without side borders,
+centred across from 600 px and starting at the top, 48 px under the window's edge (40 px on a booking
+page, with its way back), like the signed-in page's content: never centred down the page. **On a phone the card is the page**: full width, square, without side borders,
 reaching down to the footer; what is outside the card (the logo, a notice, the way back) stays on the
 ground above it with the 16 px gutter. A booking page keeps its way back to the host's or team's page
 ("‹ Alex Kim") at every width.
@@ -151,7 +162,8 @@ ground above it with the 16 px gutter. A booking page keeps its way back to the 
 
 - **One field look.** Every field — text, number, textarea, a select, a searchable list (a time zone,
   a person), a date — has the text field's 1 px `border-input` border, `rounded-lg` corners and the
-  page's background, and a foreground border while focused. No field is filled; a read-only value
+  page's background, and a foreground border while focused (the one ring: no outline around it as
+  well). No field is filled; a read-only value
   (muted fill, muted text) is the one other kind. A field that opens a list ends with the one
   chevron, ⌄ (`FieldChevron`), never ⇕. Build fields from `Input`, `Textarea`, `SelectTrigger`,
   `Combobox` and `DatePicker` (the last two take `FIELD_TRIGGER_CLASS` from `select.tsx`); a page
@@ -173,6 +185,12 @@ ground above it with the 16 px gutter. A booking page keeps its way back to the 
   only close to the start, the list of email domains) is a row of its own, never a field with its
   hint under the input. An item of a list in a row (a question, a location) stacks its own fields
   like a settings form: label, field, hint.
+- **An empty value is the empty mark.** A table cell, or a value in a row, with nothing in it shows
+  "—" (`EmptyMark`, read as "None"); `ConfigCell` draws it for an empty cell. A cell is never blank.
+- **Code in a hint stays whole.** A URL parameter in a hint (`?layout=week`) is `<code>` that does not
+  wrap, so no line starts or ends with a lone "?".
+- **A section's add button** ("+ Add an override", `SectionAdd` or the same outline button when it
+  opens a picker, `data-section-add`) sits at the end of the section heading's line.
 - **A section's heading sits at the same height on every section**, with or without an add button
   at the end of its line: the button overhangs the heading's line rather than making it taller.
 - **A managed copy's notice** names what follows the team on the section shown (the URL on Basics,
@@ -209,8 +227,14 @@ to `form`).
   row actions sit under their text, that meta lines are one line, that a row's ⋮ stays on its first line and that filters are full or half
   width. On every page it checks one field look, no ⇕ chevron and no checkbox outside a
   `data-pick-list`; in the event type editor that select fields reach the column's edge and the
-  section's heading sits where every section's does and no hint sits under a field. Every signed-out page is checked for its one card (centred and rounded from 600 px, the
-  whole width and square on a phone) and booking pages for the way back to the host.
+  section's heading sits where every section's does and no hint sits under a field. On every page it
+  also checks that no table cell under a named column is blank, that a select's hint does not talk
+  about leaving it empty, that short code stays on one line, that every picture loads, that a count
+  without its column's heading says what it counts, that a section's add button is on its heading's
+  line, that a focused field draws no outline beside its border and that a sheet's footer has Cancel
+  the height of its action. Every signed-out page is checked for its one card (centred across, at
+  the top and rounded from 600 px, the whole width and square on a phone) and booking pages for the
+  way back to the host.
   A new page goes into `routes.ts` with its kind. Mark new parts with the hooks the checks read:
   `data-row-text`/`data-row-action`, `data-meta-line`, `data-row-menu`, `data-filter-row`, `data-public-card`,
   `data-public-back`, `data-pick-list`, `data-chip`.

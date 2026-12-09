@@ -5,36 +5,31 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ColorSetting, ConfigForm, DANGER_BUTTON_CLASS, DangerZone, SwitchList, SwitchSetting, TextSetting } from "@/components/config-fields";
 import { ConfigSection } from "@/components/config-page";
+import { useFooterForm } from "@/components/shell/save-footer";
 import { Button } from "@/components/ui/button";
 import { type ActionState, idle } from "@/lib/actions";
 import { fromActionState, type SaveOutcome } from "@/lib/autosave";
 import { useServerText } from "@/lib/i18n/server-text-client";
-import { useAutosave } from "@/lib/use-autosave";
+import type { Autosave } from "@/lib/use-autosave";
+import { useSaveForm } from "@/lib/use-save-form";
 import { PayloadForm } from "./payload-form";
-import { TeamLimits, type TeamLimitsValue } from "./team-limits";
-import { settingsSections, type TeamViewer, teamWebhooksHref } from "./team-tabs";
+import { type LimitValues, limitsToValues, TeamLimitsSection, type TeamLimitsValue, valuesToLimits } from "./team-limits";
+import { settingsSections, TEAM_SETTINGS_FORM_ID, type TeamViewer, teamWebhooksHref } from "./team-tabs";
 
 export type TeamIdentity = { name: string; slug: string; logoUrl: string; brandColor: string; isPrivate: boolean };
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
+type SettingsValues = TeamIdentity & LimitValues;
+
 
 const HTTPS = /^https:\/\/\S+$/i;
+const IDENTITY_KEYS = ["name", "slug", "logoUrl", "brandColor", "isPrivate"] as const;
 
-/** What the team is: name and URL, logo and colour, private. An admin's; each field saves as it changes. */
-function TeamIdentityForm({ initial, update, appUrl }: { initial: TeamIdentity; update: Action; appUrl: string }) {
+/** What the team is: name and URL, logo and colour, private. An admin's. */
+function TeamIdentitySections({ form, appUrl }: { form: Autosave<SettingsValues>; appUrl: string }) {
   const t = useTranslations("teams.settings");
-  const serverText = useServerText();
-  // The update takes the whole identity, so each save sends the saved values with the changed field on top.
-  const form = useAutosave<TeamIdentity>(initial, async (values): Promise<SaveOutcome> => {
-    const data = new FormData();
-    data.set("payload", JSON.stringify(values));
-    const outcome = fromActionState(await update(idle, data));
-    if (outcome.ok) return outcome;
-    const fieldErrors = outcome.fieldErrors && Object.fromEntries(Object.entries(outcome.fieldErrors).map(([key, text]) => [key, serverText(text)]));
-    return { ok: false, message: serverText(outcome.message), fieldErrors };
-  });
   const logo = form.values.logoUrl.trim();
   return (
-    <ConfigForm form={form}>
+    <>
       <ConfigSection id="team-name-heading" title={t("nameUrlTitle")} description={t("nameUrlDescription")}>
         <TextSetting form={form} name="name" label={t("teamName")} maxLength={100} required />
         <TextSetting form={form} name="slug" label={t("teamUrl")} prefix={`${appUrl.replace(/^https?:\/\//, "")}/team/`} maxLength={64} required spellCheck={false} />
@@ -61,14 +56,15 @@ function TeamIdentityForm({ initial, update, appUrl }: { initial: TeamIdentity; 
           <SwitchSetting form={form} name="isPrivate" title={t("privateSwitch")} description={t("privateDescription")} />
         </SwitchList>
       </ConfigSection>
-    </ConfigForm>
+    </>
   );
 }
 
 /**
- * The team's Settings tab (rule 13), one centred column. An admin sees what the team is (name and
- * URL, logo and colour, private), its limits, a link to the team's webhooks under Administration >
- * Integrations, then the Danger zone with Delete. A manager sees the limits only.
+ * The team's Settings tab (rule 13), one column, saved like every item's page: Cancel and Save in the
+ * page's footer. An admin sees what the team is (name and URL, logo and colour, private), its limits, a
+ * link to the team's webhooks under Administration > Integrations, then the Danger zone with Delete. A
+ * manager sees the limits only.
  */
 export function TeamSettings({ viewer, teamId, identity, limits, update, saveLimits, remove, appUrl }: {
   viewer: TeamViewer;
@@ -83,12 +79,38 @@ export function TeamSettings({ viewer, teamId, identity, limits, update, saveLim
   appUrl: string;
 }) {
   const t = useTranslations("teams.settings");
+  const tl = useTranslations("teams.limits");
+  const serverText = useServerText();
   const sections = settingsSections(viewer);
   const has = (section: (typeof sections)[number]) => sections.includes(section);
+  const send = async (action: Action, payload: unknown): Promise<SaveOutcome> => {
+    const data = new FormData();
+    data.set("payload", JSON.stringify(payload));
+    const outcome = fromActionState(await action(idle, data));
+    if (outcome.ok) return outcome;
+    const fieldErrors = outcome.fieldErrors && Object.fromEntries(Object.entries(outcome.fieldErrors).map(([key, text]) => [key, serverText(text)]));
+    return { ok: false, message: serverText(outcome.message), fieldErrors };
+  };
+  // Save sends what changed: the identity (the update takes all of it) and the limits, each to its own action.
+  const form = useSaveForm<SettingsValues>({ ...identity, ...limitsToValues(limits) }, async (values, changed): Promise<SaveOutcome> => {
+    const limitsChanged = changed.some((key) => key.includes("."));
+    const identityChanged = changed.some((key) => (IDENTITY_KEYS as readonly string[]).includes(key));
+    const parsed = valuesToLimits(values);
+    if (limitsChanged && !parsed.ok) return { ok: false, fieldErrors: { [parsed.field]: tl("wholeNumber", { max: parsed.max }) } };
+    if (identityChanged && update) {
+      const outcome = await send(update, Object.fromEntries(IDENTITY_KEYS.map((key) => [key, values[key]])));
+      if (!outcome.ok) return outcome;
+    }
+    if (limitsChanged && parsed.ok) return send(saveLimits, parsed.limits);
+    return { ok: true };
+  });
+  useFooterForm(form);
   return (
     <>
-      {has("name-url") && update && <TeamIdentityForm initial={identity} update={update} appUrl={appUrl} />}
-      {has("limits") && <TeamLimits initial={limits} save={saveLimits} />}
+      <ConfigForm form={form} id={TEAM_SETTINGS_FORM_ID}>
+        {has("name-url") && update && <TeamIdentitySections form={form} appUrl={appUrl} />}
+        {has("limits") && <TeamLimitsSection form={form} />}
+      </ConfigForm>
       {has("webhooks") && (
         <ConfigSection id="team-webhooks-heading" title={t("webhooksTitle")} description={t("webhooksDescription")}>
           <Button asChild variant="outline" className="h-8 self-start">

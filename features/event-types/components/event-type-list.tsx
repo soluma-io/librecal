@@ -6,6 +6,7 @@ import type { EventTypeListRow, EventTypeStatus, ShownBadge } from "../list-view
 import type { MyTeamEventType } from "../server/list";
 import { EventTypeRowMenu, EventTypeSwitch } from "./event-type-row-actions";
 import { TeamEventTypeRow } from "./team-event-types";
+import { WeekFigure } from "./week-figure";
 
 /** The one table: name and link, length, where, owner, this week, on, ⋮.
  * The columns need about 60rem of list width (the main view narrows when a sheet is open), so below that each
@@ -17,11 +18,6 @@ export const ROW_GRID =
 /** Every setting chip after the title is the quiet pill; the off state is the row's switch, so it gets no chip. */
 function titleChips(badges: readonly ShownBadge[], off: boolean) {
   return off ? badges.filter((b) => b.id !== "off") : badges;
-}
-
-/** This week's figure: the count while the type is listed, otherwise why there is none. */
-function weekText(row: EventTypeListRow): string {
-  return row.status === "active" ? row.week.value : row.week.label;
 }
 
 /** The link under the title: the booking page's path, or the slug alone without a username. */
@@ -73,12 +69,12 @@ function MineRow({
         <span className="tabular-nums">{row.durations}</span>
         <span className="min-w-0 break-words">{row.location}</span>
         <span className="min-w-0 break-words">{t("you")}</span>
-        <span className="tabular-nums">{weekText(row)}</span>
+        <WeekFigure active={row.status === "active"} value={row.week.value} label={row.week.label} />
       </div>
-      <div className="@max-[60rem]:col-start-2 @max-[60rem]:row-start-1">
+      <div className="@max-[60rem]:col-start-2 @max-[60rem]:row-start-1 @max-[60rem]:self-start">
         <EventTypeSwitch id={row.id} title={row.title} enabled={!off} />
       </div>
-      <div className="@max-[60rem]:col-start-3 @max-[60rem]:row-start-1">
+      <div className="@max-[60rem]:col-start-3 @max-[60rem]:row-start-1 @max-[60rem]:self-start">
         <EventTypeRowMenu id={row.id} title={row.title} url={row.url} canEmbed={canEmbed} first={first} last={last} />
       </div>
     </li>
@@ -92,6 +88,7 @@ export function EventTypeList({ rows, canEmbed }: { rows: ListRow[]; canEmbed: b
     <section aria-label={t("sectionLabel")} className="@container">
       <div
         aria-hidden
+        data-list-head
         className={cn(
           ROW_GRID,
           "hidden h-8 border-b border-border text-xs font-medium text-muted-foreground @min-[60rem]:grid",

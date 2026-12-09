@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 import { ConfigActions, ConfigForm, DANGER_BUTTON_CLASS, ReadOnlySetting, TextSetting } from "@/components/config-fields";
 import { ConfigCell, ConfigTable, TIME_CELL } from "@/components/config-list";
 import { ConfigSection } from "@/components/config-page";
+import { FooterFormSlot, SlotSaveFooter, useFooterForm } from "@/components/shell/save-footer";
 import { SettingsFrame } from "@/features/settings/components/settings-frame";
 import {
   AlertDialog,
@@ -25,7 +26,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { fromActionState, type SaveOutcome } from "@/lib/autosave";
 import { cn } from "@/lib/cn";
 import { useServerText } from "@/lib/i18n/server-text-client";
-import { useAutosave } from "@/lib/use-autosave";
+import { useSaveForm } from "@/lib/use-save-form";
 import { revokeAppAction, rotateAppSecretAction, updateAppAction } from "../server/actions";
 import type { AppActionState } from "../server/service";
 import { APPS_HREF, NAME_MAX, ScopeList } from "./install-app-page";
@@ -76,32 +77,34 @@ export function nextScopes(all: readonly string[], current: readonly string[], s
 type Editable = { name: string; scopes: string };
 const scopeList = (value: string) => value.split(" ").filter(Boolean);
 
+const APP_FORM_ID = "app-form";
+
 /**
- * The name and the scopes of an app that works, saved on change (rule 13): the name half a
- * second after typing stops or when the field is left, the scopes at each tick. One scope stays
- * ticked: unticking the last is refused with a word under the list.
+ * The name and the scopes of an app that works, saved from the page's footer like every item's
+ * page. One scope stays ticked: unticking the last is refused with a word under the list.
  */
 function AppSettings({ app, scopes }: { app: AppPageData["app"]; scopes: readonly string[] }) {
   const a = useTranslations("integrations.app");
   const serverText = useServerText();
   const [lastScope, setLastScope] = useState(false);
-  const form = useAutosave<Editable>(
+  const form = useSaveForm<Editable>(
     { name: app.name, scopes: scopes.filter((s) => app.scopes.includes(s)).join(" ") },
-    async (values, field): Promise<SaveOutcome> => {
+    async (values, changed): Promise<SaveOutcome> => {
       const data = new FormData();
       data.set("appId", app.id);
-      if (field === "name") data.set("name", values.name);
-      else for (const scope of scopeList(values.scopes)) data.append("scopes", scope);
+      if (changed.includes("name")) data.set("name", values.name);
+      if (changed.includes("scopes")) for (const scope of scopeList(values.scopes)) data.append("scopes", scope);
       const outcome = fromActionState(await updateAppAction({ status: "idle" }, data));
       if (outcome.ok) return outcome;
       const fieldErrors = outcome.fieldErrors && Object.fromEntries(Object.entries(outcome.fieldErrors).map(([key, text]) => [key, serverText(text)]));
       return { ok: false, message: serverText(outcome.message), fieldErrors };
     },
   );
+  useFooterForm(form);
   const picked = scopeList(form.values.scopes);
   const scopeError = lastScope ? a("lastScope") : form.errors.scopes;
   return (
-    <ConfigForm form={form}>
+    <ConfigForm form={form} id={APP_FORM_ID}>
       <ConfigSection id="name-heading" title={a("nameTitle")} description={a("installedOn", { date: app.installedOn })}>
         <TextSetting form={form} name="name" label={a("nameLabel")} maxLength={NAME_MAX} autoComplete="off" />
       </ConfigSection>
@@ -205,113 +208,116 @@ function AccessActions({ app }: { app: AppPageData["app"] }) {
 }
 
 /**
- * One installed app (Administration / Integrations / <name>): its name and its scopes (both
- * saved on change), whom it acted for and when it last did, its latest writes, then Rotate secret
+ * One installed app (Administration / Integrations / <name>): its name and its scopes (saved
+ * with the footer's Save; Cancel goes back to the apps), whom it acted for and when it last did, its latest writes, then Rotate secret
  * and, last in red, Revoke. A revoked app shows when it was revoked, its name and scopes read-only,
  * and no actions.
  */
 export function AppPage({ app, people, writes, shown, scopes }: AppPageData) {
   const a = useTranslations("integrations.app");
   return (
-    <SettingsFrame
-      crumbs={[{ label: app.name }]}
-      sectionHref="/settings/integrations?tab=apps"
-    >
-      {app.revokedOn ? (
-        <>
-          <ConfigSection id="name-heading" title={a("nameTitle")} description={a("revokedOn", { date: app.revokedOn })}>
-            <ReadOnlySetting id="app-name" label={a("nameLabel")} value={app.name} hideLabel />
-          </ConfigSection>
-          <ConfigSection id="scopes-heading" title={a("scopesTitle")} description={a("scopesShown")}>
-            <ScopeList scopes={app.scopes} />
-          </ConfigSection>
-        </>
-      ) : (
-        <AppSettings app={app} scopes={scopes} />
-      )}
-      <ConfigSection id="people-heading" title={a("peopleTitle")} description={a("peopleDescription")}>
-        <ConfigTable
-          label={a("peopleLabel")}
-          grid={PEOPLE_GRID}
-          columns={[
-            { label: a("peopleColumns.name") },
-            { label: a("peopleColumns.email"), className: WIDE },
-            { label: a("peopleColumns.lastUsed") },
-          ]}
-          empty={people.length ? undefined : a("peopleEmpty")}
-        >
-          {people.map((p) => (
-            <div
-              key={p.userId}
-              role="row"
-              className={cn(
-                "grid min-h-8 items-center gap-3 border-b border-border px-2 pointer-coarse:min-h-11",
-                PEOPLE_GRID,
-              )}
-            >
-              <ConfigCell title={p.name}>{p.name}</ConfigCell>
-              <ConfigCell title={p.email} className={cn(WIDE, "text-muted-foreground")}>
-                {p.email}
-              </ConfigCell>
-              <ConfigCell className={TIME_CELL}>{p.lastUsed}</ConfigCell>
-            </div>
-          ))}
-        </ConfigTable>
-      </ConfigSection>
-      <ConfigSection
-        id="writes-heading"
-        title={a("writesTitle")}
-        description={a("writesDescription", { count: shown })}
+    <FooterFormSlot>
+      <SettingsFrame
+        crumbs={[{ label: app.name }]}
+        sectionHref={APPS_HREF}
+        footer={app.revokedOn ? undefined : <SlotSaveFooter formId={APP_FORM_ID} cancelHref={APPS_HREF} />}
       >
-        <ConfigTable
-          label={a("writesLabel")}
-          grid={WRITES_GRID}
-          columns={[
-            { label: a("writesColumns.time") },
-            { label: a("writesColumns.person"), className: WIDE },
-            { label: a("writesColumns.request") },
-            { label: a("writesColumns.status") },
-          ]}
-          empty={writes.length ? undefined : a("writesEmpty")}
-        >
-          {writes.map((w) => {
-            const request = [w.method, w.path].join(" ");
-            return (
+        {app.revokedOn ? (
+          <>
+            <ConfigSection id="name-heading" title={a("nameTitle")} description={a("revokedOn", { date: app.revokedOn })}>
+              <ReadOnlySetting id="app-name" label={a("nameLabel")} value={app.name} hideLabel />
+            </ConfigSection>
+            <ConfigSection id="scopes-heading" title={a("scopesTitle")} description={a("scopesShown")}>
+              <ScopeList scopes={app.scopes} />
+            </ConfigSection>
+          </>
+        ) : (
+          <AppSettings app={app} scopes={scopes} />
+        )}
+        <ConfigSection id="people-heading" title={a("peopleTitle")} description={a("peopleDescription")}>
+          <ConfigTable
+            label={a("peopleLabel")}
+            grid={PEOPLE_GRID}
+            columns={[
+              { label: a("peopleColumns.name") },
+              { label: a("peopleColumns.email"), className: WIDE },
+              { label: a("peopleColumns.lastUsed") },
+            ]}
+            empty={people.length ? undefined : a("peopleEmpty")}
+          >
+            {people.map((p) => (
               <div
-                key={w.id}
+                key={p.userId}
                 role="row"
                 className={cn(
                   "grid min-h-8 items-center gap-3 border-b border-border px-2 pointer-coarse:min-h-11",
-                  WRITES_GRID,
+                  PEOPLE_GRID,
                 )}
               >
-                <ConfigCell className={TIME_CELL}>
-                  <time dateTime={w.atIso}>{w.at}</time>
+                <ConfigCell title={p.name}>{p.name}</ConfigCell>
+                <ConfigCell title={p.email} className={cn(WIDE, "text-muted-foreground")}>
+                  {p.email}
                 </ConfigCell>
-                <ConfigCell title={w.name} className={WIDE}>
-                  {w.name}
-                </ConfigCell>
-                <ConfigCell title={request} className="font-mono text-xs">
-                  {request}
-                </ConfigCell>
-                <ConfigCell
+                <ConfigCell className={TIME_CELL}>{p.lastUsed}</ConfigCell>
+              </div>
+            ))}
+          </ConfigTable>
+        </ConfigSection>
+        <ConfigSection
+          id="writes-heading"
+          title={a("writesTitle")}
+          description={a("writesDescription", { count: shown })}
+        >
+          <ConfigTable
+            label={a("writesLabel")}
+            grid={WRITES_GRID}
+            columns={[
+              { label: a("writesColumns.time") },
+              { label: a("writesColumns.person"), className: WIDE },
+              { label: a("writesColumns.request") },
+              { label: a("writesColumns.status") },
+            ]}
+            empty={writes.length ? undefined : a("writesEmpty")}
+          >
+            {writes.map((w) => {
+              const request = [w.method, w.path].join(" ");
+              return (
+                <div
+                  key={w.id}
+                  role="row"
                   className={cn(
-                    "tabular-nums",
-                    w.status >= 400 ? "font-semibold text-attention" : "text-muted-foreground",
+                    "grid min-h-8 items-center gap-3 border-b border-border px-2 pointer-coarse:min-h-11",
+                    WRITES_GRID,
                   )}
                 >
-                  {w.status}
-                </ConfigCell>
-              </div>
-            );
-          })}
-        </ConfigTable>
-      </ConfigSection>
-      {!app.revokedOn && (
-        <ConfigSection id="access-heading" title={a("accessTitle")} description={a("accessDescription")}>
-          <AccessActions app={app} />
+                  <ConfigCell className={TIME_CELL}>
+                    <time dateTime={w.atIso}>{w.at}</time>
+                  </ConfigCell>
+                  <ConfigCell title={w.name} className={WIDE}>
+                    {w.name}
+                  </ConfigCell>
+                  <ConfigCell title={request} className="font-mono text-xs">
+                    {request}
+                  </ConfigCell>
+                  <ConfigCell
+                    className={cn(
+                      "tabular-nums",
+                      w.status >= 400 ? "font-semibold text-attention" : "text-muted-foreground",
+                    )}
+                  >
+                    {w.status}
+                  </ConfigCell>
+                </div>
+              );
+            })}
+          </ConfigTable>
         </ConfigSection>
-      )}
-    </SettingsFrame>
+        {!app.revokedOn && (
+          <ConfigSection id="access-heading" title={a("accessTitle")} description={a("accessDescription")}>
+            <AccessActions app={app} />
+          </ConfigSection>
+        )}
+      </SettingsFrame>
+    </FooterFormSlot>
   );
 }

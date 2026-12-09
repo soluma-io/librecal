@@ -72,10 +72,7 @@
     "delete": "Delete",
     "rangeName": "{date} range {number}",
     "addHours": "Add hours",
-    "addLabel": "Add an override for",
-    "addPlaceholder": "+ Add an override",
-    "addButton": "Add override",
-    "taken": "That date already has an override."
+    "add": "Add an override"
   },
   "troubleshoot": {
     "filtersLabel": "Event type, host and date",

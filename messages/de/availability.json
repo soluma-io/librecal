@@ -72,10 +72,7 @@
     "delete": "Löschen",
     "rangeName": "{date}, Zeitraum {number}",
     "addHours": "Zeiten hinzufügen",
-    "addLabel": "Ausnahme hinzufügen für",
-    "addPlaceholder": "+ Ausnahme hinzufügen",
-    "addButton": "Ausnahme hinzufügen",
-    "taken": "Für diesen Tag gibt es bereits eine Ausnahme."
+    "add": "Ausnahme hinzufügen"
   },
   "troubleshoot": {
     "filtersLabel": "Ereignistyp, Gastgeber und Datum",

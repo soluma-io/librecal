@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectAccessible, expectSaved, expectTopBar, guardBrowserErrors, pickOption, signUpAs, waitForHydration } from "./helpers";
+import { expectAccessible, expectTopBar, guardBrowserErrors, pickOption, saveFromFooter, signUpAs, waitForHydration } from "./helpers";
 
 /**
  * Settings > Audit log (ADM-010): an admin finds their own sign-in and filters the log by action,
@@ -59,15 +59,18 @@ test("an admin renames an app and changes its scopes on its page, and the log sh
   await expect(page).toHaveURL(/\/settings\/integrations\/apps\/[^/]+$/);
   await waitForHydration(page);
 
-  // Saved on change: the name after typing stops, each scope as it is ticked.
+  // Saved from the footer like every item's page: nothing goes until Save; Cancel goes back to the apps.
+  const footer = page.locator("[data-shell=save-footer]");
+  await expect(footer.getByRole("button", { name: /^Save/ })).toBeDisabled();
+  await expect(footer.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/settings/integrations?tab=apps");
   await page.getByLabel("App name").fill(after);
-  await page.getByLabel("App name").blur();
-  await expectSaved(page);
+  await expect(footer).toContainText("Unsaved changes");
+  await saveFromFooter(page);
   await expectTopBar(page, "Integrations", [after]);
   await page.getByRole("checkbox", { name: /bookings:read/ }).check();
-  await expectSaved(page);
+  await saveFromFooter(page);
   await page.getByRole("checkbox", { name: /profile:read/ }).uncheck();
-  await expectSaved(page);
+  await saveFromFooter(page);
   // The last scope stays.
   await page.getByRole("checkbox", { name: /bookings:read/ }).click();
   await expect(page.getByText("Keep at least one scope ticked.")).toBeVisible();

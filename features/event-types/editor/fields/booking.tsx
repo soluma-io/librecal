@@ -104,7 +104,7 @@ export function AppearanceFields() {
   const timeZones = useTimeZones();
   return (
     <>
-      <FieldRow label={t("appearance.defaultLayout")} htmlFor="defaultLayout" hint={t("appearance.layoutsBody")} error={errors.defaultLayout}>
+      <FieldRow label={t("appearance.defaultLayout")} htmlFor="defaultLayout" hint={t.rich("appearance.layoutsBody", { code: (chunks) => <code className="whitespace-nowrap">{chunks}</code> })} error={errors.defaultLayout}>
         <Select value={form.defaultLayout ?? "month"} onValueChange={(value) => set({ defaultLayout: value === "month" ? null : (value as "week" | "column") })}>
           <SelectTrigger id="defaultLayout" className="w-full">
             <SelectValue />

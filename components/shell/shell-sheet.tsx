@@ -1,12 +1,13 @@
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { SheetClose } from "@/components/shell/sheet-close";
+import { SheetCancel, SheetClose } from "@/components/shell/sheet-close";
 import { cn } from "@/lib/cn";
 
 /**
  * The sheet: 400 px beside the page at wide, over it with a scrim at medium, full screen on phones.
- * Head: an icon tile, the title, a close. Its action lives in the footer bar, never in the body.
+ * Head: an icon tile, the title, a close. Its action lives in the footer bar, never in the body: Cancel (back to
+ * the page, like the close), the action, then the sheet's ⋮ last, as in the save footer.
  */
 export function ShellSheet({ icon: Icon, title, closeHref, defaultOpen, footer, children }: {
   icon: LucideIcon; title: string; closeHref: string; defaultOpen?: boolean;
@@ -35,8 +36,9 @@ export function ShellSheet({ icon: Icon, title, closeHref, defaultOpen, footer, 
         <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
         {footer && (
           <div data-shell="sheet-foot" className="flex h-[var(--shell-bar)] shrink-0 items-center justify-end gap-2 border-t border-border bg-background px-3">
-            {footer.menu}
+            <SheetCancel closeHref={closeHref} />
             {footer.action}
+            {footer.menu}
           </div>
         )}
       </aside>

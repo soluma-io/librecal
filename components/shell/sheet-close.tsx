@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { Button } from "@/components/ui/button";
 
 /** Open Radix layers (dialogs, alert dialogs, menus, popovers, selects) close on Escape themselves. */
 const LAYER = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]';
@@ -28,5 +29,18 @@ export function SheetClose({ closeHref }: { closeHref: string }) {
       <X className="hidden size-4 medium:block" aria-hidden />
       <ArrowLeft className="size-4 medium:hidden" aria-hidden />
     </Link>
+  );
+}
+
+/**
+ * The sheet footer's Cancel: an outline button the height of its action, back to the page under the sheet
+ * (where the head's close leads), like the save footer's Cancel.
+ */
+export function SheetCancel({ closeHref }: { closeHref: string }) {
+  const t = useTranslations("common");
+  return (
+    <Button asChild variant="outline" size="primary" className="max-medium:h-12 max-medium:flex-1 max-medium:text-[15px]" data-sheet-cancel>
+      <Link href={closeHref} scroll={false}>{t("cancel")}</Link>
+    </Button>
   );
 }
