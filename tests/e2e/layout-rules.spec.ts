@@ -1,6 +1,6 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { APP_ROUTES, type AppRoute } from "./routes";
-import { closeWorldPool, seed, TZ, type World } from "./world";
+import { closeWorldPool, seed, sql, TZ, type World } from "./world";
 
 /**
  * The shell's rules (docs/04-development/ui-shell.md), held on every signed-in page of routes.ts,
@@ -559,6 +559,40 @@ test("every page keeps the shell's rules at 390", async ({ browser }) => {
         await context.close();
       }
     });
+  }
+});
+
+/**
+ * A long address or username stays whole on a phone (ui-shell.md §5): the seeded world's are short, so this gives two
+ * people and a team names too long for a 390 px line, then walks the pages that show them, and puts the names back.
+ */
+test("a long address or username stays whole at 390", async ({ browser }) => {
+  const LONG = "maximiliana-fernandez-castellanos";
+  const [manager] = await sql<{ email: string; username: string }>(`SELECT email, username FROM "user" WHERE id = $1`, [world.ids.manager]);
+  const [member] = await sql<{ email: string; username: string }>(`SELECT email, username FROM "user" WHERE id = $1`, [world.ids.member]);
+  const [team] = await sql<{ slug: string }>(`SELECT slug FROM team WHERE id = $1`, [world.team]);
+  const rename = (id: string, local: string) =>
+    sql(`UPDATE "user" SET email = $2, username = $3 WHERE id = $1`, [id, `${local}@example.com`, local]);
+  await rename(world.ids.manager, `${LONG}-${Date.now().toString(36)}`);
+  await rename(world.ids.member, `${LONG}-ruiz-${Date.now().toString(36)}`);
+  await sql(`UPDATE team SET slug = $2 WHERE id = $1`, [world.team, `${LONG}-success-team-${Date.now().toString(36)}`]);
+  try {
+    for (const name of ["admin-users", "admin-user", "admin-teams", "member-settings"]) {
+      const route = SIGNED_IN.find((r) => r.name === name)!;
+      await test.step(name, async () => {
+        const { context, page } = await open(browser, route, 390);
+        try {
+          await expect(page.getByText(new RegExp(LONG)).first()).toBeVisible();
+          await checkIdentifiers(page, route);
+        } finally {
+          await context.close();
+        }
+      });
+    }
+  } finally {
+    await sql(`UPDATE "user" SET email = $2, username = $3 WHERE id = $1`, [world.ids.manager, manager.email, manager.username]);
+    await sql(`UPDATE "user" SET email = $2, username = $3 WHERE id = $1`, [world.ids.member, member.email, member.username]);
+    await sql(`UPDATE team SET slug = $2 WHERE id = $1`, [world.team, team.slug]);
   }
 });
 
