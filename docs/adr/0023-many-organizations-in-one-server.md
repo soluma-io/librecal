@@ -6,7 +6,7 @@ keys between tenant tables include the organization, so a row can't point into a
 A self-hosted server keeps exactly one organization, from the same code. The first stage adds the
 foundation only: the schema, the tenant context and the tests. The app does not change behaviour.
 
-Last updated: 2026-12-09 (Stage 2)
+Last updated: 2026-12-09 (Stage 3)
 
 - **Status:** Accepted
 - **Date:** 2026-12-09
@@ -258,15 +258,49 @@ Decided and built:
 
 Left for later stages:
 
-- **Stage 3:** links built outside a request (jobs' emails, ICS, webhooks) still use `APP_URL`;
-  they move to the organization's primary host. The Stripe webhook path per organization. Settings
-  screens per organization. Invalidating a cache entry clears every organization's entries, which
-  is correct but wider than needed.
+- **Stage 3:** done in 0.30, below.
 - **Stage 4:** OIDC providers as rows, SAML and delegation domains per organization, the sender name
   and SMS caps per organization. `sms_opt_out` stays server-wide.
 - **Stage 5:** the platform API: creating and suspending organizations, apps called with no host.
 - **Stage 6 (Soluma's server):** switching to the app role and adding domain rows. Jobs queued
   before the switch carry no organization and run as `default`.
+
+### Stage 3: settings, links and payments per organization (0.30)
+
+Decided and built:
+
+- **Settings per organization.** `instance_settings` is renamed `organization_settings`, keyed by
+  `organization_id` alone (migration 0040). `payment_settings` is keyed the same way, and
+  `instance_asset` by `(organization_id, kind)`. Readers and the settings screens use the current
+  organization's row; the upgrade keeps the one row as `default`'s.
+- **Environment variables become defaults.** `SIGNUP_MODE`, `CAPTCHA`, `EMBED_ALLOWED_ORIGINS` and
+  `OIDC_ONLY` are columns of `organization_settings`; null means the variable decides, so a server
+  that set them behaves as before and a new organization starts from them.
+- **Links outside a request** (jobs' emails, reminders, cancel and reschedule links, ICS, outgoing
+  webhook payloads) are built from the organization's primary host, and `APP_URL` with
+  `MULTI_TENANT` off. `APP_URL` stays for the OAuth calendar callbacks and SAML until Stage 4.
+- **Payments.** Each organization saves its own Stripe keys. `STRIPE_SECRET_KEY` and
+  `STRIPE_WEBHOOK_SECRET` belong to `default`. Stripe calls
+  `/api/payments/stripe/webhook/{organization}`: the route runs as that organization and checks the
+  signature with its secret before any lookup; an unknown organization and one without payments
+  answer the same 404. The old path serves `default` for one release.
+- **Sealed values carry their organization** in the associated data, so a value copied into another
+  organization's row doesn't open. Values sealed before 0.30 still open (a second try with the old
+  associated data) and count as stale: `cli rotate-keys` seals them again, bound.
+- **Rate limits** on public endpoints count per organization, and a server-wide table
+  (`ip_rate_limit`, a hash of the address) counts one address across organizations at four times
+  one organization's allowance.
+- **Caches** drop only the saving organization's entries.
+
+Left for later stages:
+
+- **Stage 4:** OIDC providers as rows, SAML and delegation domains per organization, the shared
+  OAuth callback for calendar connections (it still uses `APP_URL`), the sender name and SMS caps per
+  organization. `sms_opt_out` stays server-wide.
+- **0.31:** the old Stripe webhook path and the second try for values sealed without their
+  organization go (after `rotate-keys`, which the release notes ask for).
+- **Stage 5:** the platform API: creating and suspending organizations, apps called with no host.
+- **Stage 6 (Soluma's server):** switching to the app role and adding domain rows.
 
 ## Consequences
 
