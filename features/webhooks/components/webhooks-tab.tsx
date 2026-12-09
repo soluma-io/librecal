@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { ConfigCell, ConfigChips, ConfigSearch, ConfigTable, ConfigTableRow } from "@/components/config-list";
+import { ConfigCell, ConfigChips, ConfigSearch, ConfigTable, ConfigTableRow, TIME_CELL } from "@/components/config-list";
 import { ConfigSection, SectionAdd } from "@/components/config-page";
 import { cn } from "@/lib/cn";
 import { type DeliveryFacts, timeAgo, webhookHealth } from "../overview";
@@ -155,7 +155,7 @@ export async function WebhooksTab({
               <ConfigCell className={cn(WIDE, health === "failing" ? "text-attention" : "text-muted-foreground")}>
                 {t(`status.${health}`)}
               </ConfigCell>
-              <ConfigCell className={cn(WIDE, "tabular-nums text-muted-foreground")}>
+              <ConfigCell className={cn(WIDE, TIME_CELL)}>
                 {tried ? timeAgo(tried.createdAt.getTime(), now, say) : t("never")}
               </ConfigCell>
             </ConfigTableRow>

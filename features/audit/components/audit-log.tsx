@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { ConfigCell, ConfigTable, ConfigTableRow } from "@/components/config-list";
+import { ConfigCell, ConfigTable, ConfigTableRow, TIME_CELL } from "@/components/config-list";
 import { ConfigSection } from "@/components/config-page";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -52,7 +52,7 @@ export async function AuditLog({ data, path, keep = {} }: { data: AuditLogViewDa
           return (
             <ConfigTableRow key={row.id} grid={GRID} data-testid={`audit-row-${row.id}`}>
               {/* A time is never cut: on a phone it wraps under its date instead. */}
-              <ConfigCell title={row.at.toISOString()} className="tabular-nums text-muted-foreground max-medium:py-1 max-medium:leading-tight max-medium:whitespace-normal">{row.when}</ConfigCell>
+              <ConfigCell title={row.at.toISOString()} className={TIME_CELL}>{row.when}</ConfigCell>
               <ConfigCell title={row.action}>{label(row.action)}</ConfigCell>
               <ConfigCell title={actor}>
                 {actor}
