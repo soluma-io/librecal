@@ -80,10 +80,17 @@ type ReferenceConfig = {
 };
 type ForeignKeyAction = "cascade" | "restrict" | "no action" | "set null" | "set default";
 
-/** Drizzle keeps a column's `.references()` here until the table is built. */
+const takenFrom = new WeakSet<object>();
+
+/**
+ * Drizzle keeps a column's `.references()` here until the table is built. Taking them empties the
+ * builder, so a builder shared by two tables would lose its reference in the second: refuse that.
+ */
 function takeReferences(builder: PgColumnBuilderBase): ReferenceConfig[] {
   const holder = builder as unknown as { foreignKeyConfigs: ReferenceConfig[] };
   const taken = holder.foreignKeyConfigs;
+  if (takenFrom.has(builder)) throw new Error("tenantTable: a column with .references() is shared between tables");
+  if (taken.length > 0) takenFrom.add(builder);
   holder.foreignKeyConfigs = [];
   return taken;
 }

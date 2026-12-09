@@ -642,10 +642,16 @@ Meetpad knows two kinds of database user ([ADR-0023](../adr/0023-many-organizati
   GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO meetpad_app;
   -- Deleting an organization cascades into every table: only the owner may do it.
   REVOKE INSERT, UPDATE, DELETE ON organization FROM meetpad_app;
+  -- Tables and sequences that later migrations add (run as the owner, here `meetpad`):
+  ALTER DEFAULT PRIVILEGES FOR ROLE meetpad IN SCHEMA public
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO meetpad_app;
+  ALTER DEFAULT PRIVILEGES FOR ROLE meetpad IN SCHEMA public
+    GRANT USAGE ON SEQUENCES TO meetpad_app;
   ```
 
 In 0.28 the app still connects as the owner on every server; a later release adds a separate URL
-for the owner's work and lets `DATABASE_URL` use the app role. A server with one organization can
+for the owner's work and lets `DATABASE_URL` use the app role. That release also says which rights the role needs
+on the job queue's `pgboss` schema. A server with one organization can
 keep one owner URL.
 
 ## Rollback
