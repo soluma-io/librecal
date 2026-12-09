@@ -46,7 +46,7 @@ const ACTION_BUTTON = "h-8 font-normal max-medium:h-11 max-medium:w-full";
 const FORM_ID = "payment-keys-form";
 
 /**
- * Settings > Payments (PAY-001): the instance's Stripe account. Its state (connected or not, test
+ * Settings > Payments (PAY-001): the organization's Stripe account. Its state (connected or not, test
  * or live, keys from the environment or saved here), the webhook endpoint to add in Stripe with the
  * events it needs, and the keys' sheet. The keys themselves never reach this page, only their ends.
  * Above them, only while there are any, the payments Stripe charged at another amount than the price.
@@ -54,11 +54,14 @@ const FORM_ID = "payment-keys-form";
 export function PaymentsPage({
   view,
   webhookUrl,
+  formerEndpoint = false,
   review = [],
   prefs,
 }: {
   view: PaymentSettingsView;
   webhookUrl: string;
+  /** The organization had an endpoint before each had its own (`default`): say until when the old URL works. */
+  formerEndpoint?: boolean;
   review?: PaymentToReview[];
   prefs?: FormatPrefs;
 }) {
@@ -85,7 +88,7 @@ export function PaymentsPage({
       </ConfigSection>
 
       <ConfigSection id="webhook-heading" title={t("webhook.title")} description={t("webhook.description")}>
-        <ConfigField name="stripe-webhook-url" label={t("webhook.endpoint")}>
+        <ConfigField name="stripe-webhook-url" label={t("webhook.endpoint")} hint={formerEndpoint ? t("webhook.formerEndpoint") : undefined}>
           <div className="flex min-w-0 gap-2">
             <Input
               id="stripe-webhook-url"

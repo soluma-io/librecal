@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { stripe } from "@/lib/payments/stripe";
 import type { CheckoutInput, PaymentContext, PaymentEvent } from "@/lib/payments/types";
-import { type FakeStripeServer, startFakeStripeServer, WEBHOOK_PATH } from "../e2e/fake-stripe-server";
+import { type FakeStripeServer, startFakeStripeServer } from "../e2e/fake-stripe-server";
 
 /**
  * The E2E suite's fake Stripe (tests/e2e/fake-stripe-server.ts), driven over HTTP by the real
@@ -96,7 +96,7 @@ describe("the fake Stripe server", () => {
     expect(pay.status).toBe(303);
     expect(pay.headers.get("location")).toBe(input("p3").successUrl);
     expect(received).toEqual([
-      { url: `${APP}${WEBHOOK_PATH}`, event: { type: "paid", externalId, externalPaymentId: `pi_${externalId}`, amount: 5000, currency: "EUR" } },
+      { url: `${APP}/api/payments/stripe/webhook/default`, event: { type: "paid", externalId, externalPaymentId: `pi_${externalId}`, amount: 5000, currency: "EUR" } },
     ]);
     expect(await stripe.getCheckout(ctx, externalId)).toEqual({ status: "paid", externalPaymentId: `pi_${externalId}`, amount: 5000, currency: "EUR" });
 

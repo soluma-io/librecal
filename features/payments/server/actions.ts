@@ -8,11 +8,11 @@ import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { paymentKeysSchema } from "../schemas";
-import { clearPaymentSettings, savePaymentSettings } from "./config";
+import { clearPaymentSettings, envKeysApply, savePaymentSettings } from "./config";
 import { markPaymentReviewed } from "./review";
 
 /**
- * Settings > Payments (PAY-001): an administrator saves or removes the instance's Stripe keys.
+ * Settings > Payments (PAY-001): an administrator saves or removes the organization's Stripe keys.
  * Admins only, checked here. The keys are sealed before they are stored and never come back to
  * the browser; the page shows only their last characters.
  */
@@ -20,10 +20,8 @@ import { markPaymentReviewed } from "./review";
 const FORBIDDEN: ActionState = { status: "error", message: "Only instance administrators can change these settings." };
 const FROM_ENV: ActionState = { status: "error", message: "The Stripe keys are set in the server environment. Change them there." };
 
-const fromEnv = () => {
-  const env = getEnv();
-  return Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET);
-};
+/** The `default` organization's keys may come from the environment; no other organization's do. */
+const fromEnv = () => envKeysApply(getEnv());
 
 const PAYMENTS_PATH = "/settings/payments";
 
@@ -36,7 +34,7 @@ const refresh = () => {
 export async function savePaymentKeysAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const admin = await requireAdminAction();
   if (!admin) return FORBIDDEN;
-  if (fromEnv()) return FROM_ENV;
+  if (await fromEnv()) return FROM_ENV;
   const parsed = parsePayload(formData, paymentKeysSchema);
   if (!parsed.ok) return parsed.state;
   await savePaymentSettings(getDb(), cipherFromEnv(getEnv()), parsed.data, admin.id);
@@ -48,7 +46,7 @@ export async function savePaymentKeysAction(_prev: ActionState, formData: FormDa
 export async function disconnectPaymentsAction(): Promise<ActionState> {
   const admin = await requireAdminAction();
   if (!admin) return FORBIDDEN;
-  if (fromEnv()) return FROM_ENV;
+  if (await fromEnv()) return FROM_ENV;
   await clearPaymentSettings(getDb(), admin.id);
   logger.info("payments.settings_cleared", { actorId: admin.id });
   refresh();

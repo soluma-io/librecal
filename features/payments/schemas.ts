@@ -20,8 +20,12 @@ export const paymentKeysSchema = z.object({
 
 export type PaymentKeys = z.infer<typeof paymentKeysSchema>;
 
-/** Where Stripe sends its events; an administrator adds this endpoint in the Stripe Dashboard. */
-export const webhookEndpoint = (appUrl: string) => `${appUrl.replace(/\/+$/, "")}/api/payments/stripe/webhook`;
+/**
+ * Where Stripe sends an organization's events: its primary origin and its own path (ADR-0023). An
+ * administrator adds this endpoint in the Stripe Dashboard.
+ */
+export const webhookEndpoint = (origin: string, organizationId: string) =>
+  `${origin.replace(/\/+$/, "")}/api/payments/stripe/webhook/${encodeURIComponent(organizationId)}`;
 
 /** The events the endpoint must subscribe to (lib/payments/stripe.ts reads them). */
 export const STRIPE_WEBHOOK_EVENTS = [

@@ -15,14 +15,14 @@ vi.mock("../server/actions", () => ({
 
 const { PaymentKeysSheet, PaymentsPage } = await import("./payments-page");
 
-const URL = "https://cal.test/api/payments/stripe/webhook";
+const URL = "https://cal.test/api/payments/stripe/webhook/default";
 const none: PaymentSettingsView = { source: null, mode: null, secretKeyHint: null, webhookSecretHint: null };
 const prefs = { locale: "en", timeZone: "UTC", hour12: false };
-const html = (view: PaymentSettingsView, locale: "en" | "de" = "en", review: PaymentToReview[] = []) =>
+const html = (view: PaymentSettingsView, locale: "en" | "de" = "en", review: PaymentToReview[] = [], formerEndpoint = false) =>
   renderToStaticMarkup(
     <NextIntlClientProvider locale={locale} timeZone="UTC" messages={MESSAGES[locale]}>
       <ShellProvider>
-        <PaymentsPage view={view} webhookUrl={URL} review={review} prefs={{ ...prefs, locale }} />
+        <PaymentsPage view={view} webhookUrl={URL} formerEndpoint={formerEndpoint} review={review} prefs={{ ...prefs, locale }} />
       </ShellProvider>
     </NextIntlClientProvider>,
   );
@@ -38,6 +38,12 @@ describe("Settings > Payments (PAY-001)", () => {
     expect(out).toContain(`value="${URL}"`);
     expect(out).toContain("checkout.session.async_payment_failed");
     expect(out).toContain("Use test keys (sk_test_…) to try it");
+  });
+
+  it("says until when the former endpoint works, only for the organization that had one", () => {
+    expect(html(none)).not.toContain("Changed in Meetpad 0.30");
+    expect(html(none, "en", [], true)).toContain("keeps working until 0.31");
+    expect(html(none, "de", [], true)).toContain("funktioniert noch bis 0.31");
   });
 
   it("shows saved test keys by their ends only, with Change keys and Disconnect", () => {

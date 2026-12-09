@@ -172,7 +172,7 @@ with a readable error listing missing/invalid values.
 | `SMS_INBOUND_SECRET` | with `http` | 32+ random characters | Bearer secret the gateway sends when it POSTs replies (STOP) to `/api/sms/inbound/http` |
 | `SMS_PER_NUMBER_DAILY` / `SMS_DAILY_LIMIT` | no | `5` / `500` | Most SMS per number per day, and in total per day |
 | `STRIPE_SECRET_KEY` | no | `sk_test_…` / `sk_live_…` | Stripe secret (or restricted `rk_…`) key for paid event types (PAY-001). Set together with `STRIPE_WEBHOOK_SECRET`; both win over keys saved under Settings > Payments ([below](#taking-payments)) |
-| `STRIPE_WEBHOOK_SECRET` | no | `whsec_…` | Signing secret of the Stripe webhook endpoint `{APP_URL}/api/payments/stripe/webhook` |
+| `STRIPE_WEBHOOK_SECRET` | no | `whsec_…` | Signing secret of the Stripe webhook endpoint `{APP_URL}/api/payments/stripe/webhook/default`. Both keys belong to the `default` organization only |
 | `PAYMENT_HOLD_MINUTES` | no | `15` | How long an unpaid booking holds its slot before it is released (5–1380) |
 | `STRIPE_API_BASE` | no | | Tests and local mocks only (stripe-mock, the E2E fake): Stripe's API origin. Never set it in production |
 | `DATABASE_POOL_MAX` | no | `20` | Postgres connections per app process; keep replicas × this + worker below `max_connections` |
@@ -339,8 +339,10 @@ server; connecting a Stripe account per person or team (Stripe Connect) is not a
 
 1. **Create the webhook endpoint in Stripe.** In the Stripe Dashboard, open **Developers →
    Webhooks** (Workbench → Webhooks) and add an endpoint:
-   - URL: `{APP_URL}/api/payments/stripe/webhook`, e.g. `https://cal.example.com/api/payments/stripe/webhook`.
-     Stripe must reach it from the internet over HTTPS.
+   - URL: the one **Settings > Payments** shows, `{APP_URL}/api/payments/stripe/webhook/default` on a
+     server with one organization, e.g. `https://cal.example.com/api/payments/stripe/webhook/default`.
+     Stripe must reach it from the internet over HTTPS. (Until 0.31 the endpoint without `/default`
+     still works for the `default` organization; 0.31 removes it.)
    - Events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
      `checkout.session.async_payment_failed`, `checkout.session.expired` and `charge.refunded`.
    - Any API version works; Meetpad reads only fields that are stable across versions.
@@ -363,7 +365,7 @@ endpoints have different signing secrets. Bookings paid in test mode stay test p
 them in test mode.
 
 For local development, the Stripe CLI forwards events to a machine without a public URL:
-`stripe listen --forward-to localhost:3000/api/payments/stripe/webhook` prints a `whsec_…` to use as
+`stripe listen --forward-to localhost:3000/api/payments/stripe/webhook/default` prints a `whsec_…` to use as
 `STRIPE_WEBHOOK_SECRET`.
 
 How it behaves:

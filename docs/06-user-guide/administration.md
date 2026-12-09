@@ -512,7 +512,7 @@ Administrators set it up under **Settings > Payments** (`/settings/payments`); o
 see this tab.
 
 1. In the Stripe Dashboard, add a webhook endpoint. **Settings > Payments** shows its **Endpoint
-   URL** (`{your Meetpad address}/api/payments/stripe/webhook`, with **Copy**) and the **Events to
+   URL** (`{your Meetpad address}/api/payments/stripe/webhook/{organization}`, with **Copy**) and the **Events to
    select**: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
    `checkout.session.async_payment_failed`, `checkout.session.expired` and `charge.refunded`.
    Stripe then shows the endpoint's signing secret (`whsec_…`).
