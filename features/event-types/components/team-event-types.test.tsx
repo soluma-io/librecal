@@ -11,7 +11,7 @@ import type { MyTeamEventType } from "../server/list";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("@/features/teams/server/actions", () => ({ toggleTeamEventTypeAction: async () => ({ status: "ok" }) }));
 
-const { TeamEventTypeRow } = await import("./team-event-types");
+const { TeamEventTypeRow, teamRowActions } = await import("./team-event-types");
 const { teamStatus } = await import("../list-view");
 
 const item = (over: Partial<MyTeamEventType> = {}): MyTeamEventType => ({
@@ -42,7 +42,7 @@ const render = (row: MyTeamEventType, week: number, locale: "en" | "de" = "en") 
       timeZone="UTC"
       messages={{ common: locale === "en" ? commonEn : commonDe, eventTypes: locale === "en" ? eventTypesEn : eventTypesDe }}
     >
-      <TeamEventTypeRow item={row} status={teamStatus(row)} week={week} className="row" cellsClassName="cells" />
+      <TeamEventTypeRow item={row} status={teamStatus(row)} week={week} origin="https://cal.example.com" className="row" cellsClassName="cells" />
     </NextIntlClientProvider>,
   );
 
@@ -82,5 +82,31 @@ describe("a team's event type in the event types list", () => {
     const [, where, , week] = cells(html);
     expect(where).toBe(eventTypesDe.list.locationPhone);
     expect(week).toBe(eventTypesDe.list.weekByLink);
+  });
+
+  it("gives every row its ⋮, as the person's own rows have: a host who doesn't run the team gets one too", () => {
+    for (const row of [item(), item({ canEdit: false, isHost: true })]) {
+      expect(render(row, 0)).toContain('aria-label="More actions for Stack Audit"');
+    }
+  });
+});
+
+describe("the actions on a team event type's ⋮", () => {
+  const origin = "https://cal.example.com";
+
+  it("lets a host copy the booking page's link and open it, but not edit it", () => {
+    expect(teamRowActions(item({ canEdit: false, isHost: true }), origin)).toEqual([
+      { kind: "copy", url: "https://cal.example.com/team/acme/stack-audit" },
+      { kind: "preview", href: "/team/acme/stack-audit" },
+    ]);
+  });
+
+  it("adds Edit for those who run the team", () => {
+    expect(teamRowActions(item(), origin).map((a) => a.kind)).toEqual(["copy", "preview", "edit"]);
+    expect(teamRowActions(item(), origin).at(-1)).toEqual({ kind: "edit", href: "/teams/t1/event-types/et1" });
+  });
+
+  it("offers no link for a managed template: it has no booking page of its own, each member's copy does", () => {
+    expect(teamRowActions(item({ schedulingType: "managed" }), origin)).toEqual([{ kind: "edit", href: "/teams/t1/event-types/et1" }]);
   });
 });

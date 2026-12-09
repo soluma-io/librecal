@@ -100,7 +100,7 @@ export function QuestionField({ question: q, value, error, onChange }: Props) {
   const describedBy = error ? `${id}-error` : undefined;
 
   return (
-    <FormField label={label} htmlFor={id} error={error}>
+    <FormField tone="public" label={label} htmlFor={id} error={error}>
       {q.type === "long_text" ? (
         <Textarea
           id={id}

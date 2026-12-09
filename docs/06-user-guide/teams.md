@@ -33,7 +33,8 @@ administrators change it.
 - **Managers**: **Teams** in the sidebar opens **Teams you manage** (`/teams`). Click a row to open
   the team's page. The top bar reads **Teams / <name>**, and **Teams** leads back to the list.
 - **Team members** who manage no team have no **Teams** item and no team page. The team event
-  types you host are listed under **Event types**, read only, with "You host this". A copy of a managed event type is your own and shows
+  types you host are listed under **Event types**, read only, with "You host this"; their ⋮ copies the
+  booking page's link (**Copy link**) or opens it (**Preview page**). A copy of a managed event type is your own and shows
   there with "Managed by team".
 
 Someone who is in a team but doesn't manage it gets "page not found" at the team page's address.

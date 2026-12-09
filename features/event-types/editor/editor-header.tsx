@@ -30,8 +30,9 @@ function HiddenSwitch() {
   const { form, set } = useEditorState();
   const t = useTranslations("eventTypes.editor");
   return (
-    <div className="flex items-center gap-2">
-      <Label htmlFor="editor-hidden" className="text-sm font-normal text-muted-foreground max-medium:sr-only">
+    // Its name shows at every width (a phone too): a bare switch in the top bar says nothing about what it turns on.
+    <div className="flex shrink-0 items-center gap-2">
+      <Label htmlFor="editor-hidden" className="text-sm font-normal text-muted-foreground max-medium:text-xs">
         {t("hidden")}
       </Label>
       <Switch id="editor-hidden" checked={form.hidden} onCheckedChange={(hidden) => set({ hidden })} />

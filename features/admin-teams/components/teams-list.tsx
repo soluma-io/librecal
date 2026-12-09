@@ -54,7 +54,7 @@ export function TeamsList({ rows, query, managed = false }: { rows: AdminTeamRow
                   <Initials name={row.name} image={row.logoUrl} />
                   <span className="flex min-w-0 flex-col">
                     <span className="break-words">{row.name}</span>
-                    <span className="text-xs break-all text-muted-foreground">{path}</span>
+                    <span title={path} className="truncate text-xs text-muted-foreground">{path}</span>
                   </span>
                 </span>
                 <ConfigCell className="tabular-nums">{row.members}</ConfigCell>

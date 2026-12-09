@@ -3,7 +3,7 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { FormField } from "@/components/form-field";
+import { FIELD_LABEL_CLASS, FormField } from "@/components/form-field";
 import { RowMenu } from "@/components/overflow-menu";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -47,8 +47,8 @@ const keyFrom = (label: string, taken: Set<string>): string => {
 const ROW =
   "grid grid-cols-[minmax(0,1fr)_auto_28px] items-center gap-x-3 gap-y-2 py-2 medium:grid-cols-[minmax(0,1fr)_160px_120px_28px] medium:items-start";
 
-/** A question's field labels: one 20 px line over each field. */
-const LABEL = "h-5 text-[13px] font-medium";
+/** A question's field labels: one 20 px line over each field, in the one field label look. */
+const LABEL = cn("h-5", FIELD_LABEL_CLASS);
 /** The row's meta sits on its first field's line from 600 px: below that field's label (20 px and the 4 px gap). */
 const BESIDE_FIELD = "medium:mt-6";
 

@@ -264,7 +264,7 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
           {t("empty")}
         </EmptyState>
       ) : (
-        <EventTypeList rows={rows} canEmbed={Boolean(pageUrl)} />
+        <EventTypeList rows={rows} canEmbed={Boolean(pageUrl)} origin={appUrl} />
       )}
     </PageFrame>
   );

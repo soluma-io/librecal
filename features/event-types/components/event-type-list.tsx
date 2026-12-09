@@ -82,7 +82,7 @@ function MineRow({
 }
 
 /** The host's event types and their teams' in one bare table (the view row filters it). */
-export function EventTypeList({ rows, canEmbed }: { rows: ListRow[]; canEmbed: boolean }) {
+export function EventTypeList({ rows, canEmbed, origin }: { rows: ListRow[]; canEmbed: boolean; origin: string }) {
   const t = useTranslations("eventTypes.list");
   return (
     <section aria-label={t("sectionLabel")} className="@container">
@@ -115,6 +115,7 @@ export function EventTypeList({ rows, canEmbed }: { rows: ListRow[]; canEmbed: b
                 item={r.item}
                 status={r.status}
                 week={r.week}
+                origin={origin}
                 cellsClassName={CELLS_CLASS}
                 className={cn(
                   ROW_GRID,

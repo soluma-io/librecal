@@ -179,6 +179,7 @@ export function UserPage({ user, teams, self }: { user: UserPageData; teams: rea
   const form = useAutosave({ role: user.role as string }, async (values) =>
     fromActionState(await setUserRoleAction(idle, fields({ userId: user.id, role: values.role }))),
   );
+  const handle = user.username ? `/${user.username}` : null;
   const status = user.disabled ? t("user.statusDisabled") : user.emailVerified ? t("user.statusActive") : t("user.statusUnverified");
   return (
     <SettingsFrame crumbs={[{ label: user.name }]} actions={self ? undefined : <UserMenu user={user} />}>
@@ -186,9 +187,15 @@ export function UserPage({ user, teams, self }: { user: UserPageData; teams: rea
         <Initials name={user.name} image={user.image} size="picture" />
         <div className="flex min-w-0 flex-col">
           <span className="text-[15px] font-semibold break-words">{user.name}</span>
-          <span className="text-sm break-all text-muted-foreground">
-            {user.email}
-            {user.username && ` · /${user.username}`}
+          {/* The address and the username each stay whole: on a narrow screen the username takes the next line. */}
+          <span className="flex min-w-0 flex-wrap gap-x-1 text-sm text-muted-foreground">
+            <span title={user.email} className="max-w-full truncate">{user.email}</span>
+            {handle && (
+              <span title={handle} className="max-w-full truncate">
+                <span aria-hidden>{"· "}</span>
+                {handle}
+              </span>
+            )}
           </span>
           <span className={cn("text-xs", user.disabled ? "text-destructive" : "text-muted-foreground")}>
             {status} · {t("user.sessionsDescription", { lastActive: user.lastActive ?? t("user.never"), joined: user.joined })}
