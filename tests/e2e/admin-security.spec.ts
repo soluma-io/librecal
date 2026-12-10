@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { expectAccessible, expectTopBar, guardBrowserErrors, pickOption, saveFromFooter, signUpAs, waitForHydration } from "./helpers";
 
 /**

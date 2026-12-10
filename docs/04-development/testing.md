@@ -78,6 +78,8 @@ Use **property-based tests** (`fast-check`) for interval algebra invariants: `su
 
 The app must run with `ALLOW_PRIVATE_NETWORK_INTEGRATIONS=true` for the CalDAV/ICS flows (Radicale is on a private address).
 
+Specs import `test` and `expect` from `tests/e2e/fixtures.ts`, not from `@playwright/test` (lint enforces it). The fixture gives every test its own client address: its requests carry an `X-Forwarded-For` from 198.18.0.0/15, a range no default `TRUSTED_PROXIES` covers. Without it Next fills in the socket's address, every request counts as one client (loopback), the tests of a shard share the public limits, and the slots limit (60 a minute) can run out part-way through a shard: a booking calendar then stays busy. Don't set `extraHTTPHeaders` with `test.use()` or in the Playwright config: that replaces the fixture and its address. Against a server behind a reverse proxy, the per-test address holds as long as the proxy's view of the runner is a trusted (private or loopback) address. Each CI E2E shard prints how often the public slots limit was hit (`public.rate_limited` in the server log); it should be 0.
+
 ## Single sign-on lab
 
 `tests/sso/lab.sh` runs Meetpad's single sign-on against a real identity provider. It starts

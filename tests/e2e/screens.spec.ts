@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "./fixtures";
 import { APP_ROUTES } from "./routes";
 import { closeWorldPool, type Persona, seed, sql, TZ, type World } from "./world";
 

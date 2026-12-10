@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "./fixtures";
 import { createTestIdp } from "../integration/fakes/saml-idp";
 import { execSql, expectAccessible, queryValue, sectionAdd, signUpAs, waitForHydration } from "./helpers";
 

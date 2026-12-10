@@ -1,8 +1,9 @@
 import { Pool } from "pg";
 
 /**
- * All E2E traffic comes from one IP, so clear rate-limit counters before a run; otherwise
- * repeated local runs trip the (intentional) per-IP sign-up limit. Never point this at production.
+ * Clears rate-limit counters before a run. Each test has its own client address (fixtures.ts), but
+ * every run hands out the same addresses, so a quick rerun would start on the last run's counts
+ * (the per-IP sign-up limit first). Never point this at production.
  */
 export default async function globalSetup() {
   const url = process.env.E2E_DATABASE_URL ?? process.env.DATABASE_URL;

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { guardBrowserErrors, signUpVerified } from "./helpers";
 import { de, expectNoEnglish, makeGerman } from "./i18n";
 

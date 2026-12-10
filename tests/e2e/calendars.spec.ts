@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "./fixtures";
 import { configureProfile, createEventType, guardBrowserErrors, pickOption, signUpVerified } from "./helpers";
 import { uniqueEmail, waitForEmail } from "./mailpit";
 

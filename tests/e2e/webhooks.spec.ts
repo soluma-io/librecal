@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { createTeamAsAdmin, execSql, expectTopBar, guardBrowserErrors, pickOption, queryValue, sectionAdd, signUpAs, waitForHydration } from "./helpers";
 
 guardBrowserErrors();

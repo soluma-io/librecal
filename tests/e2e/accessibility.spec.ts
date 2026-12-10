@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./fixtures";
 import { configureProfile, createEventType, expectAccessible, guardBrowserErrors, signUpVerified } from "./helpers";
 import { uniqueEmail } from "./mailpit";
 

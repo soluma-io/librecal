@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./fixtures";
 import { configureProfile, createEventType, execSql, signUpVerified } from "./helpers";
 
 const STRICT = process.env.RULES_STRICT === "1";

@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "./fixtures";
 import { configureProfile, createEventType, execSql, expectAccessible, expectSaved, expectTopBar, guardBrowserErrors, pickOption, signUpVerified, waitForHydration } from "./helpers";
 import { uniqueEmail, waitForEmail, waitForEmailLink } from "./mailpit";
 
