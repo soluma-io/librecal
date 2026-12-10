@@ -1,7 +1,7 @@
 import type { Database } from "@/db/client";
 import { isOptedOut, recordOptOut } from "@/features/workflows/server/sms-opt-out";
-import { hitAccountLimit } from "@/lib/auth/lockout";
-import type { Cipher } from "@/lib/crypto/encryption";
+import { hitAccountLimit, hitAddressLimit } from "@/lib/auth/lockout";
+import { type Cipher, sha256 } from "@/lib/crypto/encryption";
 import type { SmsSender } from "@/lib/integrations/sms";
 import { smsSendPayload } from "@/lib/jobs/queues";
 import { logger } from "@/lib/logger";
@@ -13,15 +13,27 @@ export type SmsSendDeps = {
   cipher: Cipher;
   sms: SmsSender | null;
   now?: () => number;
-  /** SMS_PER_NUMBER_DAILY and SMS_DAILY_LIMIT. */
+  /** SMS_PER_NUMBER_DAILY: per number and day, in each organization and across the server. */
   perNumberDaily?: number;
-  dailyLimit?: number;
+  /**
+   * The organization's daily cap (SMS_DAILY_LIMIT), read for each message so it can depend on the
+   * organization (the job runs as it).
+   */
+  dailyLimit?: number | (() => Promise<number> | number);
+  /** SMS_SERVER_DAILY_LIMIT: all organizations together, per day; unset for none. */
+  serverDailyLimit?: number;
 };
 
 /**
- * Sends one SMS (NTF-009). It checks the opt-out again, applies the per-number and the
- * instance-wide daily caps (they bound what a public routing form can spend), and throws on a
- * failure that is not permanent so pg-boss retries that one message.
+ * Sends one SMS (NTF-009). It checks the opt-out again, applies the per-number and the daily caps
+ * (they bound what a public routing form can spend), and throws on a failure that is not permanent
+ * so pg-boss retries that one message.
+ *
+ * The caps count per organization (`rate_limit`, under row-level security), and on top of that
+ * across the server (`ip_rate_limit`), so spreading messages over many organizations doesn't
+ * multiply what the shared SMS account sends to one number (ADR-0023). The server-wide counter
+ * keeps only a hash of the number. With one organization it counts the same messages as the
+ * organization's own counter, after it, so it never stops one sooner.
  */
 export function createSmsSendHandler(deps: SmsSendDeps) {
   return async (jobs: { id: string; data: unknown }[]): Promise<void> => {
@@ -36,9 +48,13 @@ export function createSmsSendHandler(deps: SmsSendDeps) {
         continue;
       }
       const now = new Date((deps.now ?? Date.now)());
+      const perNumber = deps.perNumberDaily ?? 5;
+      const daily = typeof deps.dailyLimit === "function" ? await deps.dailyLimit() : (deps.dailyLimit ?? 500);
       const capped =
-        (await hitAccountLimit(deps.db, { key: `sms:to:${to}`, windowMs: DAY_MS, max: deps.perNumberDaily ?? 5, now })) ||
-        (await hitAccountLimit(deps.db, { key: "sms:instance", windowMs: DAY_MS, max: deps.dailyLimit ?? 500, now }));
+        (await hitAccountLimit(deps.db, { key: `sms:to:${to}`, windowMs: DAY_MS, max: perNumber, now })) ||
+        (await hitAccountLimit(deps.db, { key: "sms:instance", windowMs: DAY_MS, max: daily, now })) ||
+        (await hitAddressLimit(deps.db, { key: `sms:to:${sha256(to)}`, windowMs: DAY_MS, max: perNumber, now })) ||
+        (deps.serverDailyLimit !== undefined && (await hitAddressLimit(deps.db, { key: "sms:server", windowMs: DAY_MS, max: deps.serverDailyLimit, now })));
       if (capped) {
         logger.warn("workflow.sms_capped", { jobId: job.id });
         continue;

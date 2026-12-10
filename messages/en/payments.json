@@ -38,7 +38,7 @@
     "copy": "Copy",
     "copied": "Endpoint URL copied",
     "events": "Events to select",
-    "formerEndpoint": "Changed in Meetpad 0.30. An endpoint added in Stripe before then keeps working until 0.31; change its URL to this one."
+    "formerEndpoint": "Changed in Meetpad 0.30. An endpoint added in Stripe before then keeps working for now; change its URL to this one."
   },
   "keys": {
     "title": "Connect Stripe",

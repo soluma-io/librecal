@@ -6,6 +6,38 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.31.0] - 2026-12-10
+
+Each organization on a server signs in through its own identity provider, connects calendars and
+sends email under its own name ([ADR-0023](docs/adr/0023-many-organizations-in-one-server.md),
+Stage 4). A server with one organization behaves as before and needs no change. Migration
+`0041_tenant_sso`.
+
+### Added
+- **An identity provider per organization**: `cli set-oidc-provider` and `remove-oidc-provider`.
+  `OIDC_*` stays the `default` organization's.
+- **The organization claim** (`--required-org`): with several organizations of one Zitadel instance,
+  a sign-in whose `urn:zitadel:iam:user:resourceowner:id` claim names another organization is
+  refused before any account is created, with "This account belongs to another organization".
+- **`--oidc-only`** locks an organization to its identity provider, whatever its administrator
+  chooses under Settings > Access.
+- **An SMTP server per organization**: `cli set-smtp` and `remove-smtp`.
+- `SMS_SERVER_DAILY_LIMIT` (optional): a daily SMS cap for all organizations together.
+
+### Changed
+- On a server with several organizations, email is from `"{organization} via {app}"` at the
+  `SMTP_FROM` address, and a workflow's sender name gets the same suffix.
+- The calendar OAuth callback (Google, Microsoft, Zoom) carries the organization in its state and
+  sends the browser on to the organization's host; the redirect URI stays `APP_URL`'s.
+- SAML's service provider URLs are on the organization's own host, and two organizations may claim
+  the same email domain for SAML and for delegation.
+- The SMS per-number cap also counts across all organizations.
+- `cli rotate-keys` covers identity provider secrets and SMTP settings.
+
+### Deprecated
+- `/api/payments/stripe/webhook` without an organization still serves `default`, past the 0.31
+  announced in 0.30: a later release removes it and says so in its upgrade notes.
+
 ## [0.30.0] - 2026-12-10
 
 Each organization on a server has its own settings, links and payment account

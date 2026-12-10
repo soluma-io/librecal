@@ -108,6 +108,17 @@ sequenceDiagram
 
 - Calendar OAuth is separate from login OAuth ([ADR-0004](../adr/0004-auth-better-auth.md)).
 - Callback URL is `${APP_URL}/api/integrations/{provider}/callback`, computed at runtime.
+- **Several organizations** ([ADR-0023](../adr/0023-many-organizations-in-one-server.md)): the
+  member connects on the organization's own host, where the session and the state cookie live, but
+  the providers return to the one URI registered on `APP_URL`. The `state` sent to the provider is
+  therefore `{organization}.{sealed}`: the sealed part (the nonce, the origin the member started on,
+  the provider and an expiry) is encrypted with the organization in the associated data, so it
+  opens only with the organization its prefix names. The callback answers on any host
+  (`proxy.ts`); on another host than that origin it redirects there with the query unchanged, but
+  only when the origin's host belongs to that organization (no open redirect). On the right host it
+  runs as the organization: it checks the session, the cookie (which holds the whole state) and the
+  user, exchanges the code with the `APP_URL` redirect URI and returns to the organization's
+  `/calendars`. With one organization the state names `default` and nothing is redirected.
 - **Refresh**: before each call, if `expires_at < now + 60 s`, refresh under a Postgres advisory
   lock keyed by credential id (prevents two workers refreshing and invalidating each other's
   rotating refresh tokens), then `saveCredential`. A refresh failure with `invalid_grant` marks

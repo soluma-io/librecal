@@ -27,6 +27,8 @@ const ERRORS = {
   INVITE_REQUIRED: "inviteRequired",
   account_not_linked: "accountNotLinked",
   email_not_found: "emailNotFound",
+  // ADR-0023: the identity provider's account belongs to another organization than this host's.
+  organization_mismatch: "organizationMismatch",
   // SAML sign-in (ADR-0020): the domain check, then the plugin's own failure codes.
   SSO_DOMAIN_MISMATCH: "ssoDomainMismatch",
   saml_error: "ssoFailed",
@@ -56,7 +58,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <div className="flex flex-col gap-4">
       {notice && (
-        <Alert variant={notice.tone === "error" ? "destructive" : "success"}>
+        <Alert variant={notice.tone === "error" ? "destructive" : "success"} className="max-medium:mx-4 max-medium:w-auto">
           <AlertDescription>{notice.text}</AlertDescription>
         </Alert>
       )}

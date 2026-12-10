@@ -6,7 +6,7 @@ keys between tenant tables include the organization, so a row can't point into a
 A self-hosted server keeps exactly one organization, from the same code. The first stage adds the
 foundation only: the schema, the tenant context and the tests. The app does not change behaviour.
 
-Last updated: 2026-12-09 (Stage 3)
+Last updated: 2026-12-10 (Stage 4)
 
 - **Status:** Accepted
 - **Date:** 2026-12-09
@@ -299,17 +299,96 @@ Decided and built:
 
 Left for later stages:
 
-- **Stage 4:** OIDC providers as rows, SAML and delegation domains per organization, the shared
+- **Stage 4:** done in 0.31, below. It was: OIDC providers as rows, SAML and delegation domains per organization, the shared
   OAuth callback for calendar connections (it still uses `APP_URL`, and must open the state with the
   organization that sealed it, not the callback host's), the sender name and SMS caps per
   organization. `sms_opt_out` stays server-wide.
-- **Open:** an operator can't yet lock a setting (captcha on, OIDC-only) against an
-  organization's administrator; the environment value is only a default.
-- **0.31:** the old Stripe webhook path goes. The second try for values sealed without their
+- **Open:** an operator can't yet lock a setting (captcha on) against an organization's
+  administrator; the environment value is only a default. Stage 4 adds the lock for OIDC-only.
+- **0.31 (moved to Stage 6, see Stage 4):** the old Stripe webhook path goes. The second try for values sealed without their
   organization stays until a release binds every value at start-up; `cli rotate-keys` binds them
   on demand (it needs no previous key for that).
 - **Stage 5:** the platform API: creating and suspending organizations, apps called with no host.
 - **Stage 6 (Soluma's server):** switching to the app role and adding domain rows.
+
+### Stage 4: sign-in, calendars and email per organization (0.31)
+
+Decided and built:
+
+- **An identity provider per organization.** `oidc_provider` (migration 0041) holds one row per
+  organization: issuer, client id, the client secret sealed with the organization's cipher, label,
+  scopes, `required_org_claim` and `oidc_only`. Each organization's Better Auth instance is built
+  from its own row (cached 30 s per organization; a changed row gets a new instance). The operator
+  sets it with `cli set-oidc-provider` (the secret comes from an environment variable, never the
+  command line) and removes it with `cli remove-oidc-provider`. There is no admin screen: the
+  identity provider is the operator's, as `OIDC_*` was.
+- **`OIDC_*` stays `default`'s.** The variables are not copied into a row: `default` without a row
+  signs in through them, as before, and a row replaces them. Any other organization has only its
+  row. So a self-hosted server and Soluma's server with one organization change nothing, no secret
+  is written at start-up, and nothing has to be kept in step with the environment.
+  `OIDC_CALDAV_URL` (calendars through the sign-in, INT-017) stays with the variables.
+- **The organization claim.** Several organizations of one Zitadel instance sign in through the same
+  issuer, so a token the issuer signed is not enough: it must be for the right organization. With
+  `required_org_claim` set, Meetpad asks for the scope `urn:zitadel:iam:user:resourceowner`, which
+  adds the claim `urn:zitadel:iam:user:resourceowner:id` (the ID of the person's own Zitadel
+  organization) to the ID token and to userinfo, and refuses a sign-in whose claim is missing or
+  different before any account is looked up or created
+  (`/login?error=organization_mismatch`). It also asks for `urn:zitadel:iam:org:id:{id}`, so
+  Zitadel's login itself turns away people of other organizations. The claim check is what
+  decides: a client can leave a scope out. Checked against Zitadel v4.20 (both token shapes, with
+  and without user info in the ID token) and Zitadel's docs:
+  [scopes](https://zitadel.com/docs/apis/openidoauth/scopes),
+  [claims](https://zitadel.com/docs/apis/openidoauth/claims).
+- **`oidc_only` on the row is the operator's lock.** True, the organization signs in through the
+  provider only, whatever its administrator chooses under Settings > Access; false, the
+  administrator's choice (or `OIDC_ONLY`) decides, as in Stage 3. This closes the open point of
+  Stage 3 for this setting.
+- **SAML per organization.** Providers, their domains and the accounts linked to them were already
+  per organization (Stage 2 keys, row-level security). The service provider's entity ID, ACS and
+  metadata URLs are now on the organization's primary host. The advisory lock that serializes
+  domain changes includes the organization, so two organizations' administrators never wait on each
+  other, and two organizations may claim the same domain (each for its own people).
+- **The SSO plugin's own organization column** (`sso_organization_id`) stays, always empty, with a
+  check constraint. Better Auth's SSO plugin would use it to hand sign-ins to its organization
+  plugin, which Meetpad doesn't use: a provider's organization is the organization of its row.
+  Dropping the column would break the plugin's schema; using it would give a second, weaker notion
+  of organization. The migration empties any value an older plugin left.
+- **Delegation per organization.** Delegations, their domains and the people they connect were
+  already per organization; two organizations may delegate the same domain, each for its own
+  people. Covered by tests with two organizations.
+- **Calendar connections (OAuth).** Google, Microsoft and Zoom keep one redirect URI per server,
+  `APP_URL/api/integrations/{provider}/callback`. The `state` sent to the provider is
+  `{organization}.{sealed}`, sealed with that organization's cipher and carrying the origin the
+  person started on. The callback answers on any host: it opens the state with the cipher of the
+  organization it names (so a changed prefix doesn't open), and when the request arrived on
+  another host it sends the browser on to the same path on the starting origin, which must be one
+  of that organization's hosts. There the existing checks run as that organization: its session,
+  the sealed cookie and PKCE verifier set at the start. The browser stays bound by its cookie and
+  session; nothing about the flow is stored in the database.
+- **Email.** On a server with several organizations, email goes out as
+  `"{organization name} via {app}" <SMTP_FROM's address>` ({app} is `SMTP_FROM`'s display name, else
+  Meetpad), and a workflow's own sender name becomes `"{name} via {app}"`, so no organization sends
+  as a bare name it chose. Branding comes from the organization's settings (Stage 3). An operator
+  can give an organization its own SMTP server (`smtp_override`, sealed, `cli set-smtp` /
+  `remove-smtp`); its transport is built once per organization and rebuilt when the row changes,
+  and a value that doesn't open fails the job rather than sending through the shared server. With
+  one organization, From and the transport are exactly as before.
+- **SMS caps.** `SMS_PER_NUMBER_DAILY` and `SMS_DAILY_LIMIT` count per organization (Stage 2 keys).
+  On top, a server-wide counter per number (a hash, never the number) at `SMS_PER_NUMBER_DAILY`, and
+  an optional `SMS_SERVER_DAILY_LIMIT` for all organizations together, keep many organizations from
+  multiplying what the shared SMS account sends. The organization's daily cap is a function, so a
+  plan's limit can replace the variable. With one organization the server-wide counter never stops
+  a message sooner.
+- **`cli rotate-keys`** also seals the identity provider secrets and SMTP settings again.
+
+Left for later stages:
+
+- **The old Stripe webhook path** (`/api/payments/stripe/webhook` without an organization) stays:
+  removing it is a change a running server must prepare for (its Stripe endpoint), so it waits for
+  the release that switches Soluma's server (Stage 6).
+- **Stage 5:** the platform API, and per-plan limits fed into the SMS seam.
+- **Stage 6 (Soluma's server):** switching to the app role, domain rows, and an `oidc_provider` row
+  with `required_org_claim` for each organization.
 
 ## Consequences
 

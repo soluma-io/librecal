@@ -9,7 +9,10 @@ import { runMigrations } from "@/db/migrate";
 import { organization, organizationDomain, user } from "@/db/schema";
 import { DEFAULT_ORGANIZATION_ID, ORGANIZATION_ID_PATTERN } from "@/db/schema/organization";
 import { createTenantDatabase, runAsTenant } from "@/db/tenant";
+import { z } from "zod";
 import { resetTwoFactorByEmail } from "@/features/account/server/two-factor";
+import { ORG_CLAIM, removeOidcProvider, saveOidcProvider } from "@/features/sso/server/oidc-provider";
+import { removeSmtpOverride, saveSmtpOverride } from "@/features/mail/server/smtp-override";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { rotateKeys } from "@/lib/crypto/rotate";
 import { EnvValidationError, getEnv } from "@/lib/env";
@@ -31,8 +34,7 @@ async function withDb(fn: (db: Database) => Promise<void>) {
   }
 }
 
-async function inOrganization(fn: (db: Database, organizationId: string) => Promise<void>) {
-  const organizationId = option("--organization") ?? DEFAULT_ORGANIZATION_ID;
+async function inOrganization(fn: (db: Database, organizationId: string) => Promise<void>, organizationId = option("--organization") ?? DEFAULT_ORGANIZATION_ID) {
   const { db, pool } = createTenantDatabase(ownerDatabaseUrl(getEnv()), 2);
   try {
     const [found] = await db.select({ id: organization.id }).from(organization).where(eq(organization.id, organizationId));
@@ -50,7 +52,12 @@ function option(name: string): string | undefined {
 }
 
 /** Options followed by a value; any other `--flag` stands alone. */
-const VALUED_OPTIONS = new Set(["--organization"]);
+const VALUED_OPTIONS = new Set(["--organization", "--issuer", "--client-id", "--secret-env", "--name", "--scopes", "--required-org", "--host", "--port", "--user", "--password-env", "--from"]);
+
+/** A failed validation as one line per problem. */
+function describeInvalid(error: unknown): unknown {
+  return error instanceof z.ZodError ? new Error(error.issues.map((issue) => `${issue.path.join(".") || "value"}: ${issue.message}`).join("\n")) : error;
+}
 
 /** The command's positional arguments (after its name, without `--options` and their values). */
 function positional(): string[] {
@@ -151,6 +158,71 @@ const COMMANDS: Record<string, { help: string; run: () => Promise<void> }> = {
         });
         process.stdout.write(`${host} now serves ${organizationId}${primary ? " (its primary host)" : ""}. Servers pick it up within a minute.\n`);
       }),
+  },
+  "set-oidc-provider": {
+    help: `set-oidc-provider --issuer <url> --client-id <id> --secret-env <VAR> [--name <label>] [--scopes "openid email profile"] [--required-org <id>] [--oidc-only] [--organization <id>]: the identity provider an organization signs in through. The secret is read from the named environment variable. --required-org admits only that organization of the provider (${ORG_CLAIM}).`,
+    run: () =>
+      inOrganization(async (db, organizationId) => {
+        const issuer = option("--issuer");
+        const clientId = option("--client-id");
+        const secretEnv = option("--secret-env");
+        if (!issuer || !clientId || !secretEnv) throw new Error("Usage: cli set-oidc-provider --issuer <url> --client-id <id> --secret-env <VAR> [--organization <id>]");
+        const clientSecret = process.env[secretEnv];
+        if (!clientSecret) throw new Error(`The environment variable ${secretEnv} is empty.`);
+        await saveOidcProvider(db, getEnv(), organizationId, {
+          issuer,
+          clientId,
+          clientSecret,
+          name: option("--name"),
+          scopes: option("--scopes")?.split(/\s+/).filter(Boolean),
+          requiredOrgClaim: option("--required-org") ?? null,
+          oidcOnly: process.argv.includes("--oidc-only"),
+        });
+        process.stdout.write(`${organizationId} signs in through ${issuer}. Register https://<each of its hosts>/api/auth/callback/oidc as a redirect URI at the provider. Servers pick it up within a minute.\n`);
+      }),
+  },
+  "remove-oidc-provider": {
+    help: "remove-oidc-provider [--organization <id>]: remove an organization's identity provider (default falls back to OIDC_*).",
+    run: () =>
+      inOrganization(async (db, organizationId) => {
+        const removed = await removeOidcProvider(db, organizationId);
+        process.stdout.write(removed ? `${organizationId}'s identity provider is removed. Servers drop it within a minute.\n` : `${organizationId} has no identity provider row.\n`);
+      }),
+  },
+  "set-smtp": {
+    help: "set-smtp <organization> --host <host> --port <port> [--secure] [--user <user> --password-env <VAR>] --from <address>: send an organization's email through its own SMTP server (MULTI_TENANT=true). The password is read from the environment variable VAR.",
+    run: async () => {
+      const usage = "Usage: cli set-smtp <organization> --host <host> --port <port> [--secure] [--user <user> --password-env <VAR>] --from <address>";
+      const organizationId = positional()[0];
+      if (!organizationId) throw new Error(usage);
+      if (!getEnv().MULTI_TENANT) throw new Error("set-smtp is for a server with several organizations (MULTI_TENANT=true). A server with one sends through SMTP_*.");
+      const user = option("--user");
+      const passwordVar = option("--password-env");
+      if (user && !passwordVar) throw new Error(`--user needs --password-env <VAR>, the environment variable that holds the password.\n${usage}`);
+      const password = passwordVar ? process.env[passwordVar] : undefined;
+      if (passwordVar && !password) throw new Error(`The environment variable ${passwordVar} is not set.`);
+      await inOrganization(async (db) => {
+        const input = { host: option("--host") ?? "", port: option("--port") ?? "", secure: process.argv.includes("--secure"), user, password, from: option("--from") ?? "" };
+        let saved;
+        try {
+          saved = await saveSmtpOverride(db, cipherFromEnv(getEnv()), organizationId, input);
+        } catch (error) {
+          throw describeInvalid(error);
+        }
+        process.stdout.write(`${organizationId} now sends email through ${saved.host}:${saved.port} from ${saved.from}. Workers pick it up within a minute.\n`);
+      }, organizationId);
+    },
+  },
+  "remove-smtp": {
+    help: "remove-smtp <organization>: send an organization's email through the server's SMTP_* again.",
+    run: async () => {
+      const organizationId = positional()[0];
+      if (!organizationId) throw new Error("Usage: cli remove-smtp <organization>");
+      await inOrganization(async (db) => {
+        const removed = await removeSmtpOverride(db, organizationId);
+        process.stdout.write(removed ? `${organizationId} sends email through the server's SMTP again. Workers pick it up within a minute.\n` : `${organizationId} had no SMTP server of its own.\n`);
+      }, organizationId);
+    },
   },
 };
 
