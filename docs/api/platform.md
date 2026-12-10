@@ -98,7 +98,10 @@ Creates an organization and invites its first administrator. In one transaction 
    `PLATFORM_BASE_DOMAIN`);
 3. sets its sign-ups to invitation only;
 4. creates an administrator invitation for `firstAdminEmail`, valid for 14 days, and queues the
-   invitation email, which links to the new host's sign-in page;
+   invitation email, which links to the new host's sign-in page and names the way in that page
+   offers: "Email me a sign-in link", or the organization's own sign-in provider when it signs
+   people in only through one. The server's `OIDC_*` provider belongs to the `default`
+   organization alone and is never named for a new one;
 5. queues an `organization.created` event, when `PLATFORM_EVENTS_URL` is set.
 
 The invited person signs in with "Email me a sign-in link" on the organization's host, and their
@@ -156,6 +159,10 @@ Answers `200` with the organization object.
 
 - Suspending or cancelling keeps all of the organization's data. Setting `status` back to
   `active` serves it again.
+- While an organization is not active, each of its pages shows "Not available" with status 403
+  (and `X-Robots-Tag: noindex`), and its API answers 403 `ORGANIZATION_SUSPENDED`. The health
+  endpoints (`/api/health`, `/api/health/live`, `/api/health/ready`) belong to the server and
+  still answer 200 on its host.
 - The server that handled the request applies a status change at once. Other servers and worker
   processes pick it up within a minute.
 - Going from `active` to `suspended` or `cancelled` sends an `organization.suspended` event.

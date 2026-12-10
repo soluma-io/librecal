@@ -36,6 +36,21 @@ one that keeps `PLATFORM_BASE_DOMAIN`, behaves as before and needs no change. Mi
 - The CNAME target shown for a custom domain is the organization's subdomain under its own offer's
   base domain, when it has one.
 
+## [0.33.2] - 2026-12-10
+
+No new configuration or migration.
+
+### Fixed
+- **A new organization's invitation names the sign-in it really has.** On a server with
+  `OIDC_ONLY` and an `OIDC_*` provider, the first admin's invitation from `create-organization`
+  or the platform API said "Sign in with {provider}", but that provider belongs to the `default`
+  organization only, and the new organization's sign-in page has no such button. The invitation
+  now names the organization's own provider when it signs people in only through one, and
+  otherwise "Email me a sign-in link".
+- **A suspended or cancelled organization's pages answer 403.** The "Not available" notice came
+  with status 200; it is now 403, as the organization's API answers, and still `noindex`. The
+  health endpoints keep answering 200 on its host.
+
 ## [0.33.1] - 2026-12-10
 
 No new configuration or migration of its own. From 0.32.x, 0.33.0's migration

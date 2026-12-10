@@ -424,8 +424,10 @@ Decided and built:
   base domain). Null means no limit. With `MULTI_TENANT` off the seam reads nothing and returns no
   limits, whatever the row says.
 - **Status: `active`, `suspended` or `cancelled`.** An organization that isn't active keeps all its
-  data. Its pages show "Not available" (an internal page the proxy rewrites to; its path can't be a
-  username), its API and sign-in answer 403 `ORGANIZATION_SUSPENDED`, and a session can't be
+  data. Its pages show "Not available" with status 403 (an internal page the proxy rewrites to; its
+  path can't be a username; the page throws `forbidden()`, as a rewrite can't set a status. 403,
+  not 503: the platform refuses the organization while the server is fine, and a suspension has no
+  end to put in Retry-After), its API and sign-in answer 403 `ORGANIZATION_SUSPENDED`, and a session can't be
   created (checked again in the auth hook, since the proxy caches the status for 15 s). Its jobs
   are dropped, except the ones that settle what happened before: email, booking processing,
   payments and refunds, and platform events. Making it active again restores everything.

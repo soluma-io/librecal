@@ -73,6 +73,12 @@ test("a control plane makes an organization, invites its first admin and suspend
     await stranger.goto(at(host, "/login"));
     await expect(stranger.getByRole("heading", { name: "Not available" })).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 30_000 });
+  // The notice is a refusal, like the API's: 403, kept out of search engines. The probes still answer.
+  const notice = await request.get(at(host, "/login"));
+  expect(notice.status()).toBe(403);
+  expect(notice.headers()["x-robots-tag"]).toBe("noindex");
+  expect(await notice.text()).toContain("Not available");
+  for (const probe of ["/api/health", "/api/health/live"]) expect((await request.get(at(host, probe))).status(), probe).toBe(200);
   const signIn = await request.post(at(host, "/api/auth/sign-in/email"), { data: { email, password: PASSWORD }, headers: { origin: at(host) } });
   expect(signIn.status()).toBe(403);
   expect(await signIn.json()).toMatchObject({ code: "ORGANIZATION_SUSPENDED" });
