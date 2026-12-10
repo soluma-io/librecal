@@ -176,8 +176,9 @@ When `PLATFORM_EVENTS_URL` is set, the server sends `POST` requests to it with a
 
 ```json
 {
+  "id": "6f1c2b9e-3a4d-4c55-9f0e-2d7b8a1c4e60",
   "type": "organization.suspended",
-  "occurredAt": 1898154000000,
+  "occurredAt": "2030-02-25T10:20:00.000Z",
   "organizationId": "acme",
   "data": { "status": "suspended", "previousStatus": "active" }
 }
@@ -187,10 +188,11 @@ When `PLATFORM_EVENTS_URL` is set, the server sends `POST` requests to it with a
 | --- | --- | --- |
 | `organization.created` | An organization was created (API or CLI). | `slug`, `name`, `plan`, `primaryHost` |
 | `organization.suspended` | Its status went from `active` to `suspended` or `cancelled`. | `status`, `previousStatus` |
-| `organization.seats_changed` | Its number of active seats changed. | The seats in use and the limit |
+| `organization.seats_changed` | Its number of active seats (accounts that aren't disabled) changed; checked every 15 minutes. | `seats`, `previousSeats` (`null` the first time), `seatLimit` |
 
-`occurredAt` is in milliseconds since the Unix epoch. Delivery is at least once: a receiver may
-get an event twice and should treat repeats as harmless. A non-2xx answer or a network error is
+`occurredAt` is an ISO 8601 time. `id` is the same on every retry of one event (also sent as
+`X-Meetpad-Delivery`, with the type in `X-Meetpad-Event`). Delivery is at least once: a receiver
+may get an event twice and should treat repeats with the same `id` as harmless. A non-2xx answer or a network error is
 retried with backoff, up to 10 times.
 
 ### Signatures
