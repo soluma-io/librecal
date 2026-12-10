@@ -541,6 +541,9 @@ Nothing changes for a server with one organization, and nothing needs doing.
 - Sealed values (calendar tokens, payment keys, webhook secrets) are now bound to their
   organization. Values sealed by 0.29 keep opening. To bind them now (optional), run
   `docker compose exec app node cli.js rotate-keys`; it needs no `ENCRYPTION_KEY_PREVIOUS` for this.
+- Upgrade the app and a separate worker together. 0.29 can't open values that 0.30 sealed: after a
+  rollback, restore the dump taken before the upgrade, or save payment keys, webhook secrets and
+  calendar connections again.
 
 ### Upgrading from LibreCal
 

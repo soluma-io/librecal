@@ -300,8 +300,11 @@ Decided and built:
 Left for later stages:
 
 - **Stage 4:** OIDC providers as rows, SAML and delegation domains per organization, the shared
-  OAuth callback for calendar connections (it still uses `APP_URL`), the sender name and SMS caps per
+  OAuth callback for calendar connections (it still uses `APP_URL`, and must open the state with the
+  organization that sealed it, not the callback host's), the sender name and SMS caps per
   organization. `sms_opt_out` stays server-wide.
+- **Open:** an operator can't yet lock a setting (captcha on, OIDC-only) against an
+  organization's administrator; the environment value is only a default.
 - **0.31:** the old Stripe webhook path goes. The second try for values sealed without their
   organization stays until a release binds every value at start-up; `cli rotate-keys` binds them
   on demand (it needs no previous key for that).
