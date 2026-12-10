@@ -137,5 +137,10 @@
     "cancellationFailed": "Cancellation failed.",
     "blocked": "This email address can't be used to book here.",
     "blockedGuest": "A guest's email address can't be used to book here."
+  },
+  "unavailable": {
+    "title": "Not available",
+    "heading": "Not available",
+    "body": "This organization’s booking pages and sign-in are turned off for now. Its data is kept."
   }
 }
