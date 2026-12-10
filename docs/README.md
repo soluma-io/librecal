@@ -43,6 +43,7 @@ In April 2026 Cal.com went closed source. Its public successor, Cal.diy, is labe
 - [Availability engine](./03-architecture/availability-engine.md)
 - [Integrations](./03-architecture/integrations.md)
 - [API & webhooks](./03-architecture/api-and-webhooks.md)
+- [Platform API](./api/platform.md): create, change, suspend and measure organizations on a shared server
 - [Embeds](./03-architecture/embeds.md): inline/popup embed snippets, postMessage events, framing policy
 - [Security](./03-architecture/security.md)
 - [Self-hosting](./03-architecture/self-hosting.md)
