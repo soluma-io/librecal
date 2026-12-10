@@ -40,10 +40,10 @@ describe("Settings > Payments (PAY-001)", () => {
     expect(out).toContain("Use test keys (sk_test_…) to try it");
   });
 
-  it("says until when the former endpoint works, only for the organization that had one", () => {
+  it("says the former endpoint still works, only for the organization that had one", () => {
     expect(html(none)).not.toContain("Changed in Meetpad 0.30");
-    expect(html(none, "en", [], true)).toContain("keeps working until 0.31");
-    expect(html(none, "de", [], true)).toContain("funktioniert noch bis 0.31");
+    expect(html(none, "en", [], true)).toContain("keeps working for now");
+    expect(html(none, "de", [], true)).toContain("funktioniert vorerst weiter");
   });
 
   it("shows saved test keys by their ends only, with Change keys and Disconnect", () => {

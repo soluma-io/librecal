@@ -58,7 +58,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <div className="flex flex-col gap-4">
       {notice && (
-        <Alert variant={notice.tone === "error" ? "destructive" : "success"}>
+        <Alert variant={notice.tone === "error" ? "destructive" : "success"} className="max-medium:mx-4 max-medium:w-auto">
           <AlertDescription>{notice.text}</AlertDescription>
         </Alert>
       )}
