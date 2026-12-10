@@ -6,12 +6,24 @@ const root = fileURLToPath(new URL(".", import.meta.url));
 export default defineConfig({
   resolve: { alias: { "@": root } },
   test: {
+    // A change to any of these runs every test, also under `--changed` (CI's pull request runs,
+    // .github/workflows/tests.yml): they reach every test without an import the graph can see.
+    // Migrations run in the integration suite's global setup. package.json and its lockfile are
+    // left to CI's scripts/ci/select-tests.mjs, which runs everything for a dependency change but
+    // not for the version a release bumps.
+    forceRerunTriggers: [
+      "**/{vitest,vite}.config.*",
+      "**/tsconfig.json",
+      "**/.nvmrc",
+      "**/db/migrations/**",
+      "**/tests/integration/global-setup.ts",
+    ],
     projects: [
       {
         extends: true,
         test: {
           name: "unit",
-          include: ["{lib,features,jobs,db,components}/**/*.test.{ts,tsx}"],
+          include: ["{lib,features,jobs,db,components}/**/*.test.{ts,tsx}", "scripts/**/*.test.mjs"],
           exclude: ["**/*.int.test.{ts,tsx}"],
           environment: "node",
           // Property-based and budget tests are CPU-heavy; shared CI runners with coverage

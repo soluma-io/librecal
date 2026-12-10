@@ -33,7 +33,11 @@ async function handle(request: Request, input: unknown) {
 }
 
 async function compute(request: Request, input: unknown) {
-  if (overLocalLimit("slots", clientIp(request.headers))) return json({ error: "Too many requests" }, 429);
+  if (overLocalLimit("slots", clientIp(request.headers))) {
+    // Logged so an operator (and a stuck E2E calendar) can tell a limit from a failure.
+    logger.warn("public.rate_limited", { kind: "slots" });
+    return json({ error: "Too many requests" }, 429);
+  }
   const parsed = slotsQuerySchema.safeParse(input);
   if (!parsed.success) return json({ error: "Invalid query" }, 400);
   const q = parsed.data;

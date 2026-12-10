@@ -1,15 +1,21 @@
 name: CI
 
+# What gates a change, and a release:
+# - a pull request: lint, typecheck, the dependency audit, the image build and scan, and the tests
+#   the change touches (tests.yml, picked by scripts/ci/select-tests.mjs and vitest --changed).
+# - a push to main: lint, typecheck and the audit, and the image pushed as :main and :sha-<sha>.
+#   release.yml publishes a tag once these jobs passed on its commit; it runs no tests itself.
+# Every test runs after each merge to main and nightly in full.yml, which never blocks a release.
 on:
   pull_request:
   push:
     branches: [main]
-  # The release workflow runs the full suite before publishing a tagged version.
-  workflow_call:
 
+# A pull request's newer push cancels the older run. On main every commit's run completes: a
+# release waits for its commit's jobs.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -23,6 +29,7 @@ jobs:
   static:
     name: Lint & typecheck
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
@@ -34,148 +41,13 @@ jobs:
       - name: Dependency audit (fails on high/critical, production deps)
         run: npm audit --omit=dev --audit-level=high
 
-  unit:
-    name: Unit (TZ=${{ matrix.tz }})
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        tz: [UTC, America/New_York]
-    env:
-      TZ: ${{ matrix.tz }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: npm run test:unit
-
-  integration:
-    name: Integration + coverage (PostgreSQL)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      # Testcontainers starts postgres:16-alpine through the runner's Docker daemon.
-      - run: npm run test:coverage
-      # The auth tests again, connected as the app role under row-level security inside another
-      # organization than `default`, as a server with MULTI_TENANT=true runs (ADR-0023).
-      - name: Auth tests as the app role
-        env: { TEST_DB_ROLE: app }
-        run: >-
-          npx vitest run --project integration
-          tests/integration/auth.int.test.ts tests/integration/audit-auth.int.test.ts
-          tests/integration/two-factor.int.test.ts tests/integration/two-factor-gate.int.test.ts
-          tests/integration/oidc.int.test.ts tests/integration/saml.int.test.ts tests/integration/sso-admin.int.test.ts
-          tests/integration/impersonation.int.test.ts tests/integration/impersonation-actions.int.test.ts
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always()
-        with: { name: coverage, path: coverage, if-no-files-found: ignore }
-
-  e2e:
-    name: E2E (production build)
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env: { POSTGRES_USER: meetpad, POSTGRES_PASSWORD: meetpad, POSTGRES_DB: meetpad }
-        ports: ["5432:5432"]
-        options: --health-cmd "pg_isready -U meetpad" --health-interval 5s --health-retries 20
-      mailpit:
-        image: axllent/mailpit:latest
-        ports: ["1025:1025", "8025:8025"]
-    env:
-      # Several organizations on one server (ADR-0023): requests as the app role under row-level
-      # security, migrations and the job queue as the owner. The tests read and seed as the owner;
-      # tests/e2e/tenants.spec.ts adds two organizations on acme.localhost and beta.localhost;
-      # tests/e2e/platform.spec.ts makes one through the platform API (PLATFORM_API_TOKEN, below).
-      DATABASE_URL: postgres://meetpad_app:meetpad_app@localhost:5432/meetpad
-      DATABASE_OWNER_URL: postgres://meetpad:meetpad@localhost:5432/meetpad
-      E2E_DATABASE_URL: postgres://meetpad:meetpad@localhost:5432/meetpad
-      MULTI_TENANT: "true"
-      E2E_MULTI_TENANT: "true"
-      APP_URL: http://localhost:3000
-      SMTP_HOST: localhost
-      SMTP_PORT: "1025"
-      SMTP_FROM: Meetpad <no-reply@localhost>
-      WORKER_MODE: inline
-      E2E_BASE_URL: http://localhost:3000
-      ALLOW_PRIVATE_NETWORK_INTEGRATIONS: "true"
-      # Paid bookings run against the fake Stripe started below (tests/e2e/fake-stripe-server.ts).
-      STRIPE_SECRET_KEY: sk_test_e2e_fake
-      STRIPE_WEBHOOK_SECRET: whsec_e2e_fake
-      STRIPE_API_BASE: http://localhost:12112
-      FAKE_STRIPE_PORT: "12112"
-    steps:
-      # Throwaway secrets, generated per run so no key-shaped literal lives in the repo.
-      - name: Generate CI-only secrets
-        run: |
-          for name in AUTH_SECRET ENCRYPTION_KEY METRICS_TOKEN PLATFORM_API_TOKEN; do
-            value="$(openssl rand -base64 32)"
-            echo "::add-mask::$value"
-            echo "$name=$value" >> "$GITHUB_ENV"
-          done
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox webkit
-      - name: Start Radicale (CalDAV test server)
-        run: |
-          docker run -d --name radicale -p 5232:5232 \
-            -v "$PWD/dev/radicale/config:/config/config:ro" -v "$PWD/dev/radicale/users:/config/users:ro" \
-            tomsquest/docker-radicale:latest
-          for _ in $(seq 1 30); do curl -fs -o /dev/null http://localhost:5232/.web/ && break; sleep 1; done
-      - run: npm run build
-      - name: Migrate and create the app role
-        env: { DATABASE_URL: postgres://meetpad:meetpad@localhost:5432/meetpad }
-        run: |
-          node dist/cli.js migrate
-          psql "$DATABASE_URL" -c "CREATE ROLE meetpad_app LOGIN PASSWORD 'meetpad_app' NOSUPERUSER NOBYPASSRLS"
-          node dist/cli.js grant-app-role meetpad_app
-      # Before the app: it answers the app's Stripe calls and sends the webhooks to APP_URL.
-      - name: Start fake Stripe
-        run: |
-          (npx tsx tests/e2e/fake-stripe-server.ts > fake-stripe.log 2>&1 &)
-          for _ in $(seq 1 30); do curl -fs http://localhost:12112/__health && exit 0; sleep 1; done
-          cat fake-stripe.log; exit 1
-      - name: Start production server
-        run: |
-          cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/
-          cp -r db .next/standalone/
-          (cd .next/standalone && node server.js > ../../server.log 2>&1 &)
-          for _ in $(seq 1 60); do curl -fs http://localhost:3000/api/health/ready && exit 0; sleep 1; done
-          cat server.log; exit 1
-      - run: npm run test:e2e
-      - if: failure()
-        run: cat server.log fake-stripe.log
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: failure()
-        with: { name: playwright-report, path: playwright-report }
-
-  # Single sign-on against a real identity provider: Keycloak (pinned in tests/sso/lab.sh) with the
-  # realm from dev/keycloak/meetpad-realm.json, PostgreSQL and the production server, all started
-  # by tests/sso/lab.sh with throwaway secrets. SAML (SP- and IdP-initiated) and OIDC.
-  sso:
-    name: SSO (Keycloak)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run build
-      - run: tests/sso/lab.sh
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: failure()
-        with: { name: playwright-report-sso, path: playwright-report-sso }
+  # The tests the change touches (tests.yml). After the merge, full.yml runs every test.
+  tests:
+    name: Tests
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/tests.yml
+    with:
+      full: false
 
   # One native runner per architecture (arm64 under QEMU crashed in `npm ci` and hung). On main,
   # each leg pushes an untagged image by digest and `docker-manifest` tags :main and :sha-<sha>.
@@ -183,7 +55,7 @@ jobs:
     name: Docker image (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
-    needs: [static, unit, integration, e2e, sso]
+    # Not behind the tests: the image builds (and on main is pushed) while they run.
     permissions:
       contents: read
       packages: write
@@ -275,5 +147,9 @@ jobs:
         working-directory: /tmp/digests
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}"
+          # Runs of consecutive commits overlap: :main moves only while this commit is main's head.
+          tags=(-t "$image:sha-$GITHUB_SHA")
+          head="$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)"
+          if [ "$head" = "$GITHUB_SHA" ]; then tags+=(-t "$image:main"); else echo "main is at $head now: :main stays"; fi
           # shellcheck disable=SC2046
-          docker buildx imagetools create -t "$image:main" -t "$image:sha-$GITHUB_SHA" $(printf "$image@sha256:%s " *)
+          docker buildx imagetools create "${tags[@]}" $(printf "$image@sha256:%s " *)

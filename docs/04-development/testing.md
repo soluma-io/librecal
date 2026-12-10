@@ -112,11 +112,21 @@ The Keycloak lab needs about 2.5 GB of memory, the authentik one about 3 GB.
 
 ## CI pipeline
 
-```
-lint → typecheck → unit (TZ=UTC) → unit (TZ=America/New_York) → integration (Postgres service) → build → e2e (critical flows) → sso (Keycloak lab)
-```
+A pull request waits only on the tests its change touches; every test runs after the merge.
 
-PRs must be green. Coverage is reported per package, and dropping below the thresholds fails CI.
+| When | Workflow | What runs | Blocks |
+| --- | --- | --- | --- |
+| Pull request | `ci.yml` + `tests.yml` | lint, typecheck, dependency audit, image build and scan; unit (UTC and New York) and integration tests that import a changed file (`vitest --changed`); the E2E specs of the changed areas (`scripts/ci/select-tests.mjs`), sharded; the SSO lab when sign-in code changed | the merge |
+| Push to main | `ci.yml` | lint, typecheck, audit, image pushed as `:main` and `:sha-<sha>` | the release |
+| Push to main, nightly 03:17 UTC | `full.yml` + `tests.yml` | every unit and integration test with coverage thresholds (4 shards, merged), the app-role auth tests, every E2E spec in Chromium, Firefox and WebKit (5 shards), the SSO lab | nothing: a failure opens an issue labelled `full-suite` |
+| Tag `vX.Y.Z` | `release.yml` | waits for `ci.yml`'s jobs on the tagged commit, builds and publishes the multi-arch image and the GitHub Release; no tests | — |
+
+What counts as touched:
+
+- **Unit and integration:** the test files that import a changed file, through the module graph. Migrations, `tests/integration/global-setup.ts`, `tsconfig.json`, `.nvmrc` and the Vitest config run every test (`forceRerunTriggers` in `vitest.config.mts`), and so does a dependency change in `package.json` or the lockfile (a release's version bump alone does not).
+- **E2E:** Playwright specs import none of the app's code, so `scripts/ci/select-tests.mjs` maps changed paths to areas and areas to specs: a feature directory, an app route, a message namespace, a changed spec and the specs that import a changed helper, and the specs that look for English text a change rewords. Shared code (`lib/` outside its area folders, `components/` outside `shell/`, `db/`, `proxy.ts`, the app layout, the `ui` and `common` messages) and any path the table does not know run every spec. A new spec needs an area there; its unit test fails until it has one.
+
+The job summary of `Tests / Scope` says what was picked and why. The full suite failing on main is fixed forward or reverted; it never holds a release.
 
 ## Test data
 

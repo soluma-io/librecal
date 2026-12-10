@@ -8,11 +8,12 @@ export const PASSWORD = "e2e correct horse battery";
  * Requests the browser cancels because the test navigates on (Next.js RSC prefetches, the dev
  * overlay, a Server Action still in flight when the test reloads): WebKit reports them as "access
  * control checks"/"Load failed" (a page error carries the bare message, a console message the
- * "TypeError: " prefix), Firefox as a NetworkError. Next falls back to a normal navigation; a
+ * "TypeError: " prefix), Firefox as a NetworkError or, for a response body cut off mid-read,
+ * "Error in input stream". Next falls back to a normal navigation; a
  * real failure still fails the test's own assertions.
  */
 const ABORTED_FETCH =
-  /_rsc=|Failed to fetch RSC payload|__nextjs_original-stack-frames|^(TypeError: )?Load failed$|NetworkError when attempting to fetch resource/;
+  /_rsc=|Failed to fetch RSC payload|__nextjs_original-stack-frames|^(TypeError: )?Load failed$|NetworkError when attempting to fetch resource|^(TypeError: )?Error in input stream$/;
 
 /**
  * Development-only React warning: after a Server Action redirect, `next dev` re-renders the whole
