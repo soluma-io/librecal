@@ -262,7 +262,7 @@ Left for later stages:
 - **Stage 4:** OIDC providers as rows, SAML and delegation domains per organization, the sender name
   and SMS caps per organization. `sms_opt_out` stays server-wide.
 - **Stage 5:** the platform API: creating and suspending organizations, apps called with no host
-  (built in 0.31, below).
+  (built in 0.32, below).
 - **Stage 6 (Soluma's server):** switching to the app role and adding domain rows. Jobs queued
   before the switch carry no organization and run as `default`.
 
@@ -312,7 +312,7 @@ Left for later stages:
 - **Stage 5:** the platform API: creating and suspending organizations, apps called with no host.
 - **Stage 6 (Soluma's server):** switching to the app role and adding domain rows.
 
-### Stage 5: the platform API and plan limits (0.31)
+### Stage 5: the platform API and plan limits (0.32)
 
 Decided and built:
 
