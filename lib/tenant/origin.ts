@@ -20,10 +20,10 @@ export async function organizationOrigins(organizationId: string, appUrl: string
  * The base of every link Meetpad builds for the current organization (`runAsTenant`'s, or the
  * request's): its primary origin, so an email a job sends, an ICS file or a webhook payload
  * points at the organization's own host. Use this instead of APP_URL for links; APP_URL is the
- * server's own address (and the one organization's, on a server with one).
+ * server's own address (and the one organization's, on a server with one). Jobs pass their own
+ * `appUrl` (their deps' env) rather than reading the process environment.
  */
-export async function organizationAppUrl(organizationId?: string): Promise<string> {
-  const appUrl = getEnv().APP_URL;
+export async function organizationAppUrl(organizationId?: string, appUrl: string = getEnv().APP_URL): Promise<string> {
   if (!isMultiTenant()) return appUrl;
   return (await organizationOrigins(organizationId ?? (await requireOrganization()), appUrl)).primary;
 }

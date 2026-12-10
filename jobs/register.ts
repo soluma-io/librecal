@@ -51,10 +51,11 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
    * handler is made for each job, inside the job's organization, with that organization's origin
    * (ADR-0023). Handlers are plain closures over their deps, so this costs nothing.
    */
+  const appUrlNow = () => organizationAppUrl(undefined, deps.env.APP_URL);
   const withAppUrl =
     <J>(build: (appUrl: string) => (jobs: J[]) => Promise<void>) =>
     async (jobs: J[]) =>
-      build(await organizationAppUrl())(jobs);
+      build(await appUrlNow())(jobs);
   const enqueueEmail = async (email: EmailRequest, id?: string) => {
     await enqueueWith(boss, "emailSend", sealEmail(deps.cipher, email), id ? { id } : {});
   };
@@ -81,7 +82,7 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
     { batchSize: 1, localConcurrency: 4, ...polling },
     createEmailSendHandler({
       ...deps,
-      branding: async () => emailBranding(await getInstanceSettings(deps.db), await organizationAppUrl()),
+      branding: async () => emailBranding(await getInstanceSettings(deps.db), await appUrlNow()),
       localeFor: (email) =>
         deps.db
           .select({ locale: user.locale })

@@ -25,6 +25,7 @@ vi.mock("@/lib/security/public-limits", async (orig) => ({
   ...(await orig<typeof import("@/lib/security/public-limits")>()),
   clientIp: () => "203.0.113.7",
   overLimit: async () => false,
+  overAddressLimit: async () => false,
   overLocalLimit: () => false,
 }));
 vi.mock("@/lib/env", () => ({

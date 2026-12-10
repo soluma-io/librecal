@@ -16,7 +16,7 @@ afterAll(close);
 vi.mock("@/db/client", async (orig) => ({ ...(await orig<typeof import("@/db/client")>()), getDb: () => db }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-forwarded-for": "203.0.113.7" }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/security/public-limits", () => ({ clientIp: () => "203.0.113.7", overLimit: async () => false }));
+vi.mock("@/lib/security/public-limits", () => ({ clientIp: () => "203.0.113.7", overLimit: async () => false, overAddressLimit: async () => false }));
 vi.mock("@/lib/env", () => ({ getEnv: () => ({ APP_URL: "https://cal.test", CAPTCHA: "none", JITSI_BASE_URL: "https://meet.jit.si", meetingServer: null }) }));
 vi.mock("@/lib/crypto/encryption", async (orig) => ({ ...(await orig<typeof import("@/lib/crypto/encryption")>()), cipherFromEnv: () => ({ encrypt: (s: string) => s, decrypt: (s: string) => s }) }));
 vi.mock("@/lib/jobs/enqueue", () => ({ enqueue: async () => "job" }));

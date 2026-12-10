@@ -21,7 +21,7 @@ export function createIntegrationDeps(input: {
   sendEmail: (email: EmailRequest) => Promise<void>;
   appUrl?: () => Promise<string>;
 }): IntegrationDeps {
-  const appUrl = input.appUrl ?? (() => organizationAppUrl());
+  const appUrl = input.appUrl ?? (() => organizationAppUrl(undefined, input.env.APP_URL));
   return {
     db: input.db,
     env: input.env,
