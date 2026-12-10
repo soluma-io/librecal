@@ -77,6 +77,7 @@ const VALUED_OPTIONS = new Set([
   "--custom-domains",
   "--host",
   "--name",
+  "--slug",
   "--status",
   "--from",
   "--to",
@@ -247,18 +248,20 @@ const COMMANDS: Record<string, { help: string; run: () => Promise<void> }> = {
   },
   "update-organization": {
     help:
-      "update-organization <id> [--name <name>] [--plan <plan>|none] [--seat-limit <n>|none] [--sms-daily-limit <n>|none] [--custom-domains yes|no|none] [--status active|suspended|cancelled]: change an organization's name, plan, limits or status. Running servers pick up a status change within a minute.",
+      "update-organization <id> [--name <name>] [--slug <slug>] [--plan <plan>|none] [--seat-limit <n>|none] [--sms-daily-limit <n>|none] [--custom-domains yes|no|none] [--status active|suspended|cancelled]: change an organization's name, slug (2 to 63 lower-case letters, digits and dashes; its id stays), plan, limits or status. Running servers pick up a status change within a minute.",
     run: async () => {
       const [id] = positional();
-      if (!id) throw new Error("Usage: cli update-organization <id> [--name ...] [--plan ...] [--seat-limit ...] [--status ...]");
+      if (!id) throw new Error("Usage: cli update-organization <id> [--name ...] [--slug ...] [--plan ...] [--seat-limit ...] [--status ...]");
       const status = option("--status");
       if (status !== undefined && !ORGANIZATION_STATUSES.includes(status as OrganizationStatus)) {
         throw new Error(`--status takes one of ${ORGANIZATION_STATUSES.join(", ")}.`);
       }
       const name = option("--name");
+      const slug = option("--slug");
       const patch: OrganizationPatch = {
         ...limitOptions(),
         ...(name !== undefined && { name }),
+        ...(slug !== undefined && { slug }),
         ...(status !== undefined && { status: status as OrganizationStatus }),
       };
       if (Object.keys(patch).length === 0) throw new Error("Nothing to change: give at least one option.");

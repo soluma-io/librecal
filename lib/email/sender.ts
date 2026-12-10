@@ -3,7 +3,10 @@
  * workflow step's sender name with SMTP_FROM's address. On a server with several (ADR-0023) every
  * organization shares that address, so a name always says whose mail it is and through which
  * app: `"Acme via Meetpad"`, and a step's own name becomes `"Acme Support via Meetpad"`, so an
- * organization can't send as a bare "PayPal" from the server's address.
+ * organization can't send as a bare "PayPal" from the server's address. The one exception is an
+ * organization whose name is the sender name's own brand (organization "Soluma", sender "Soluma
+ * Meet"): its mail keeps the plain sender. Organization names are set only by the platform (its API
+ * and the CLI), never by an organization's own admins.
  */
 
 /** The app's name in a From header when the sender address carries no display name. */
@@ -56,9 +59,25 @@ export type SenderInput = {
   organizationName?: string;
 };
 
+/**
+ * Whether `organizationName` is the brand of the configured sender name: the same name, or its
+ * first whole words ("Soluma" of "Soluma Meet"), ignoring case. The platform's own organization
+ * then sends as the plain sender, not as "Soluma via Soluma Meet".
+ */
+function isSenderBrand(organizationName: string, senderName: string): boolean {
+  const org = organizationName.toLowerCase();
+  const sender = senderName.toLowerCase();
+  return sender === org || sender.startsWith(`${org} `);
+}
+
 export function fromHeader({ from, fromName, multiTenant, organizationName }: SenderInput): string {
   if (!multiTenant) return fromName ? withDisplayName(from, fromName) : from;
-  const app = headerSafeName(displayNameOf(from) ?? "") || DEFAULT_SENDER_APP;
-  const name = headerSafeName(fromName ?? "") || headerSafeName(organizationName ?? "");
+  const configured = headerSafeName(displayNameOf(from) ?? "");
+  const app = configured || DEFAULT_SENDER_APP;
+  const step = headerSafeName(fromName ?? "");
+  const org = headerSafeName(organizationName ?? "");
+  // Only the organization's own name, never a workflow step's, may drop the "via".
+  if (!step && org && configured && isSenderBrand(org, configured)) return from;
+  const name = step || org;
   return name ? `"${name} via ${app}" <${addressOf(from)}>` : from;
 }

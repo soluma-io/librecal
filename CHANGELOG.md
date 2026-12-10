@@ -6,6 +6,22 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.33.1] - 2026-12-10
+
+No new configuration or migration of its own. From 0.32.x, 0.33.0's migration
+`0043_custom_domains` runs on start as usual.
+
+### Fixed
+- **The operator's own organization keeps the plain sender.** With `MULTI_TENANT=true`, an
+  organization whose name is `SMTP_FROM`'s own brand (the same name, or its first whole words, any
+  case: "Soluma" and `Soluma Meet <no-reply@soluma.io>`) sends as `SMTP_FROM` again, not as
+  "Soluma via Soluma Meet". Other organizations, and every workflow step's own sender name, keep
+  "{name} via {app}".
+
+### Added
+- `cli update-organization <id> --slug <slug>` changes an organization's slug, with the same rule
+  as at creation (2 to 63 lower-case letters, digits and dashes) and no other organization's. Its
+  id, data and hosts stay.
 ## [0.33.0] - 2026-12-10
 
 An organization on a server with several organizations can serve its booking pages on a domain of
