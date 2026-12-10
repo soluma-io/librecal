@@ -225,6 +225,23 @@ export function monthOf(now: number): Period {
   return { from: new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), 1)), to: new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 1)) };
 }
 
+const MAX_PERIOD_MS = 366 * 24 * 3_600_000;
+
+/**
+ * A usage period from `from` and `to` (ISO dates, both or neither; at most 366 days), else this
+ * calendar month. A string says what is wrong.
+ */
+export function periodFromQuery(from: string | null | undefined, to: string | null | undefined, now: number): Period | string {
+  if (!from && !to) return monthOf(now);
+  if (!from || !to) return "from and to go together";
+  const period = { from: new Date(from), to: new Date(to) };
+  if (Number.isNaN(period.from.getTime()) || Number.isNaN(period.to.getTime())) return "from and to are ISO dates";
+  const span = period.to.getTime() - period.from.getTime();
+  if (span <= 0) return "to is after from";
+  if (span > MAX_PERIOD_MS) return "the period is at most 366 days";
+  return period;
+}
+
 export type OrganizationUsage = {
   organizationId: string;
   seats: { used: number; limit: number | null };
