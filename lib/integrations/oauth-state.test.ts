@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createCipher } from "@/lib/crypto/encryption";
-import { checkOAuthState, oauthCookieFrom, sealOAuthState } from "./oauth-state";
+import { checkOAuthState, oauthCookieFrom, openReturnState, sealOAuthState, sealReturnState } from "./oauth-state";
 
 const cipher = createCipher({ current: Buffer.alloc(32, 3).toString("base64") });
 const state = { state: "s".repeat(22), verifier: "v".repeat(43), provider: "google", userId: "u1", expiresAt: 10_000 };
@@ -42,5 +42,41 @@ describe("OAuth state cookie", () => {
     expect(oauthCookieFrom("oc_oauth=old; meetpad_oauth=new")).toBe("new");
     expect(oauthCookieFrom("xmeetpad_oauth=no")).toBeUndefined();
     expect(oauthCookieFrom(null)).toBeUndefined();
+  });
+});
+
+describe("OAuth return state (the provider's `state` parameter)", () => {
+  const keys = { current: Buffer.alloc(32, 3).toString("base64") };
+  const cipher = createCipher(keys, () => undefined);
+  const ret = { nonce: "n".repeat(32), origin: "https://acme.meet.test", provider: "google", exp: 10_000 };
+  const body = (state: string) => state.slice(state.indexOf(".") + 1);
+
+  it("carries the organization that sealed it and opens with that organization's key", () => {
+    const state = sealReturnState(cipher, "acme", ret);
+    expect(state.startsWith("acme.")).toBe(true);
+    expect(openReturnState(cipher, state, 5_000)).toEqual({ organizationId: "acme", ...ret });
+  });
+
+  it("doesn't open under another organization's prefix, nor with another organization's key", () => {
+    const acme = sealReturnState(cipher, "acme", ret);
+    expect(openReturnState(cipher, `globex.${body(acme)}`, 5_000)).toBeNull();
+    const globex = sealReturnState(cipher, "globex", ret);
+    expect(openReturnState(cipher, `acme.${body(globex)}`, 5_000)).toBeNull();
+    expect(() => cipher.forOrganization("globex").decrypt(body(acme), "meetpad:oauth-return")).toThrow();
+  });
+
+  it("refuses an expired, tampered, malformed or missing state", () => {
+    const state = sealReturnState(cipher, "acme", ret);
+    expect(openReturnState(cipher, state, 20_000)).toBeNull();
+    expect(openReturnState(cipher, `${state.slice(0, -4)}AAAA`, 5_000)).toBeNull();
+    expect(openReturnState(cipher, body(state), 5_000)).toBeNull();
+    expect(openReturnState(cipher, `Acme.${body(state)}`, 5_000)).toBeNull();
+    expect(openReturnState(cipher, `../x.${body(state)}`, 5_000)).toBeNull();
+    expect(openReturnState(cipher, null, 5_000)).toBeNull();
+    expect(openReturnState(cipher, "", 5_000)).toBeNull();
+    // The cookie's label doesn't pass for a return state.
+    expect(openReturnState(cipher, `acme.${cipher.forOrganization("acme").encrypt(JSON.stringify(ret), "meetpad:oauth-state")}`, 5_000)).toBeNull();
+    const otherKey = createCipher({ current: Buffer.alloc(32, 4).toString("base64") }, () => undefined);
+    expect(openReturnState(otherKey, state, 5_000)).toBeNull();
   });
 });

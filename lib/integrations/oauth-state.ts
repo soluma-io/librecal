@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ORGANIZATION_ID_PATTERN } from "@/db/schema/organization";
 import type { Cipher } from "@/lib/crypto/encryption";
 
 /**
@@ -52,4 +53,42 @@ export function checkOAuthState(
     return { ok: false, reason: "mismatch" };
   }
   return { ok: true, state: parsed };
+}
+
+/**
+ * The `state` parameter sent to the provider (ADR-0023): `{organization}.{sealed}`. The providers
+ * know one redirect URI, on the server's own address, while each organization signs in on its own
+ * host. The callback reads the organization from the prefix and opens the sealed part with that
+ * organization's key (the organization is in the associated data, so a changed prefix doesn't
+ * open), then sends the browser back to `origin`, the host the member started on, where the
+ * session and the state cookie are.
+ */
+const RETURN_AAD = "meetpad:oauth-return";
+
+const returnSchema = z.object({
+  nonce: z.string().min(16),
+  origin: z.string(),
+  provider: z.string(),
+  exp: z.number(),
+});
+export type OAuthReturn = z.infer<typeof returnSchema>;
+export type OpenedReturn = OAuthReturn & { organizationId: string };
+
+export function sealReturnState(cipher: Cipher, organizationId: string, value: OAuthReturn): string {
+  return `${organizationId}.${cipher.forOrganization(organizationId).encrypt(JSON.stringify(value), RETURN_AAD)}`;
+}
+
+/** The return state sealed by the organization it names, or null (malformed, tampered, expired). */
+export function openReturnState(cipher: Cipher, state: string | null, now: number): OpenedReturn | null {
+  const dot = state?.indexOf(".") ?? -1;
+  if (!state || dot < 0) return null;
+  const organizationId = state.slice(0, dot);
+  if (!ORGANIZATION_ID_PATTERN.test(organizationId)) return null;
+  let parsed: OAuthReturn;
+  try {
+    parsed = returnSchema.parse(JSON.parse(cipher.forOrganization(organizationId).decrypt(state.slice(dot + 1), RETURN_AAD)));
+  } catch {
+    return null;
+  }
+  return parsed.exp < now ? null : { organizationId, ...parsed };
 }

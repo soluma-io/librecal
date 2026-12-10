@@ -24,8 +24,8 @@ const ALLOWED: { path: string; why: string }[] = [
   { path: "features/calendars/server/deps.ts", why: "hands its deps' APP_URL to organizationAppUrl(), which falls back to it" },
   { path: "lib/auth/server.ts", why: "sets each organization's Better Auth APP_URL to its primary origin" },
   { path: "lib/auth/auth.ts", why: "its env.APP_URL is the organization's origin, set by lib/auth/server.ts" },
-    { path: "app/api/integrations/[provider]/connect/route.ts", why: "OAuth redirect URIs are registered with Google, Microsoft and Zoom for APP_URL (shared callback in a later stage)" },
-  { path: "app/api/integrations/[provider]/callback/route.ts", why: "OAuth redirect URIs are registered with Google, Microsoft and Zoom for APP_URL (shared callback in a later stage)" },
+  { path: "app/api/integrations/[provider]/connect/route.ts", why: "the OAuth redirect URI is the one registered with Google, Microsoft and Zoom, on APP_URL (the state carries the organization's origin)" },
+  { path: "app/api/integrations/[provider]/callback/route.ts", why: "the OAuth redirect URI registered with the providers is APP_URL's; it is also the scheme and port of the organization's origin" },
   { path: "app/api/sms/inbound/[provider]/route.ts", why: "the SMS inbound webhook is server-wide" },
 ];
 

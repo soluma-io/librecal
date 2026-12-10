@@ -34,14 +34,23 @@ import { isMultiTenant, ORGANIZATION_HEADER } from "@/lib/tenant/mode";
  */
 const SERVER_WIDE_PATHS = /^\/api\/(health(\/|$)|metrics$|sms\/inbound\/|payments\/stripe\/webhook\/[^/]+$)/;
 
+/**
+ * The calendar providers' OAuth callback answers on any host too: the providers know one redirect
+ * URI, on APP_URL, whose host may be no organization's. The handler finds the organization in the
+ * OAuth state and sends the browser on to that organization's host, where it runs as it.
+ */
+const ANY_HOST_PATHS = /^\/api\/integrations\/[^/]+\/callback$/;
+
 /** The one organization of a server without MULTI_TENANT (db/schema/organization.ts). */
 const DEFAULT_ORGANIZATION = "default";
 
 /** The organization for this request, null for an unknown host, "" when none applies. */
 async function organizationFor(request: NextRequest): Promise<string | null> {
-  if (!isMultiTenant() || SERVER_WIDE_PATHS.test(request.nextUrl.pathname)) return "";
+  const { pathname } = request.nextUrl;
+  if (!isMultiTenant() || SERVER_WIDE_PATHS.test(pathname)) return "";
   const host = normalizeHost(request.headers.get("host"));
-  return host ? domainDirectory().organizationFor(host) : null;
+  const organizationId = host ? await domainDirectory().organizationFor(host) : null;
+  return organizationId === null && ANY_HOST_PATHS.test(pathname) ? "" : organizationId;
 }
 
 function isPrefetch(request: NextRequest): boolean {
