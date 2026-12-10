@@ -3,6 +3,7 @@ import { getOwnerDb } from "@/db/client";
 import { errorResponse, json, parseBody, refusePlatformRequest } from "@/features/platform/server/http";
 import { listOrganizations, provisionOrganization } from "@/features/platform/server/organizations";
 import { platformDeps } from "@/features/platform/server/runtime";
+import { getEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +16,7 @@ const createSchema = z
     name: z.string().min(1).max(200),
     firstAdminEmail: z.string().min(3).max(254),
     plan: z.string().max(100).nullable().optional(),
+    offer: z.string().min(1).max(32).nullable().optional(),
     seatLimit: limit,
     smsDailyLimit: limit,
     customDomains: z.boolean().nullable().optional(),
@@ -26,12 +28,13 @@ const createSchema = z
 export async function GET(request: Request) {
   const refused = refusePlatformRequest(request);
   if (refused) return refused;
-  return json({ organizations: await listOrganizations(getOwnerDb()) });
+  return json({ organizations: await listOrganizations(getOwnerDb(), getEnv().platform) });
 }
 
 /**
- * POST /api/platform/v1/organizations: creates an organization with its primary host, sign-ups by
- * invitation only, and an emailed invitation for its first administrator. 201 with the organization.
+ * POST /api/platform/v1/organizations: creates an organization under an offer (default
+ * PLATFORM_DEFAULT_OFFER) with its primary host (`{slug}.{the offer's base domain}` unless `host`
+ * is given), sign-ups by invitation only, and an emailed invitation for its first administrator. 201 with the organization.
  */
 export async function POST(request: Request) {
   const refused = refusePlatformRequest(request);

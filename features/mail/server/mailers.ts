@@ -24,11 +24,12 @@ export type TransportFactory = (settings: SmtpSettings) => ClosableMailer;
 export const ORGANIZATION_MAILER_TTL_MS = 30_000;
 
 type Own = { hash: string; mailer: ClosableMailer; from: string };
-type Entry = { readAt: number; organizationName?: string; own?: Own };
+type Entry = { readAt: number; organizationName?: string; from: string; own?: Own };
 
 /**
  * The sender of each organization on a server with several (ADR-0023, Stage 4): its own SMTP
- * server when the operator set one (`smtp_override`), else the shared one with its name. Each
+ * server when the operator set one (`smtp_override`), else the shared one with its name and its
+ * offer's sender (PLATFORM_SENDERS, 0.34; SMTP_FROM when its offer has none). Each
  * organization's transport is built once and kept while its sealed settings stay the same; a
  * changed or removed row closes the old transport. A stored value that doesn't open throws, so
  * the job fails and retries visibly instead of going out through the shared server under the
@@ -40,6 +41,8 @@ export function createOrganizationMailers(deps: {
   /** The shared transport and SMTP_FROM. */
   mailer: Mailer;
   from: string;
+  /** The sender on the shared transport of an organization with this offer; default `from`. */
+  senderFor?: (offer: string | null) => string;
   createTransport?: TransportFactory;
   ttlMs?: number;
   now?: () => number;
@@ -52,7 +55,7 @@ export function createOrganizationMailers(deps: {
 
   async function read(organizationId: string): Promise<Entry> {
     const [row] = await deps.db
-      .select({ name: organization.name, sealed: smtpOverride.settingsSealed })
+      .select({ name: organization.name, offer: organization.offer, sealed: smtpOverride.settingsSealed })
       .from(organization)
       .leftJoin(smtpOverride, eq(smtpOverride.organizationId, organization.id))
       .where(eq(organization.id, organizationId))
@@ -68,7 +71,8 @@ export function createOrganizationMailers(deps: {
       }
     }
     if (previous && previous !== own) previous.mailer.close();
-    const entry: Entry = { readAt: now(), organizationName: row?.name, own };
+    const from = deps.senderFor ? deps.senderFor(row?.offer ?? null) : deps.from;
+    const entry: Entry = { readAt: now(), organizationName: row?.name, from, own };
     entries.set(organizationId, entry);
     return entry;
   }
@@ -86,7 +90,7 @@ export function createOrganizationMailers(deps: {
         entry = await pending;
       }
       if (entry.own) return { mailer: entry.own.mailer, from: entry.own.from, multiTenant: true };
-      return { mailer: deps.mailer, from: deps.from, multiTenant: true, organizationName: entry.organizationName };
+      return { mailer: deps.mailer, from: entry.from, multiTenant: true, organizationName: entry.organizationName };
     },
     /** Closes every organization's own transport. */
     close(): void {

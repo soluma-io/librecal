@@ -20,6 +20,7 @@ import { challengeName, type TxtLookup } from "@/lib/tenant/dns";
 import { domainDirectory } from "@/lib/tenant/domains";
 import { organizationAppUrl, organizationOrigins, organizationSignInUrl } from "@/lib/tenant/origin";
 import { GET as allowedRoute } from "@/app/api/platform/v1/domains/allowed/route";
+import { NO_OFFERS } from "@/lib/tenant/offers";
 import { resetDatabase, testDatabase } from "./helpers";
 import { appRoleUrl, createAppRole, removeOtherOrganizations } from "./tenant-helpers";
 
@@ -49,7 +50,7 @@ const A = "acme";
 const B = "beta";
 const T0 = Date.parse("2026-12-01T08:00:00Z");
 const HOUR = 3_600_000;
-const server = { appUrl: "https://meet.test", baseDomain: "meet.test" };
+const server = { appUrl: "https://meet.test", baseDomains: ["meet.test"] };
 const admin = { actor: { id: "admin-1", label: "Ada <ada@acme.example>" }, ip: "203.0.113.9", userAgent: "test" };
 
 let owner: ReturnType<typeof testDatabase>;
@@ -317,7 +318,7 @@ describe("plans", () => {
   it("a plan that drops custom domains stops them serving at once, and verifying needs the plan again", async () => {
     const { net } = await addVerified("book.acme.example");
     await setPrimaryDomain(owner.db, { organizationId: A, host: "book.acme.example", ...admin });
-    await updateOrganization(owner.db, A, { customDomains: false }, { enqueue: async () => undefined, env: { PLATFORM_EVENTS_URL: undefined } as never });
+    await updateOrganization(owner.db, A, { customDomains: false }, { enqueue: async () => undefined, env: { PLATFORM_EVENTS_URL: undefined, platform: NO_OFFERS } as never });
     expect(await row("book.acme.example")).toMatchObject({ verifiedAt: null, isPrimary: false });
     expect((await row("acme.meet.test")).isPrimary).toBe(true);
     expect(await auditOf(A)).toContainEqual(expect.objectContaining({ action: "domain.unverified", data: { reason: "plan" } }));
@@ -347,6 +348,18 @@ describe("GET /api/platform/v1/domains/allowed (on-demand TLS ask)", () => {
     await owner.db.update(organization).set({ status: "suspended" }).where(eq(organization.id, A));
     domainDirectory().clear();
     expect((await ask("book.acme.example")).status).toBe(404);
+  });
+
+  it("answers for an organization's hosts under every offer's base domain (0.34)", async () => {
+    // Beta's hosted address next to its first one, and a hosted organization on the other base domain only.
+    await owner.db.insert(organization).values({ id: "gamma", name: "Gamma", slug: "gamma", offer: "hosted" });
+    await owner.db.insert(organizationDomain).values([
+      { host: "beta.meetpad.test", organizationId: B },
+      { host: "gamma.meetpad.test", organizationId: "gamma", isPrimary: true },
+    ]);
+    domainDirectory().clear();
+    for (const host of ["acme.meet.test", "beta.meet.test", "beta.meetpad.test", "gamma.meetpad.test"]) expect((await ask(host)).status, host).toBe(200);
+    expect((await ask("acme.meetpad.test")).status).toBe(404);
   });
 
   it("does not exist on a server with one organization", async () => {

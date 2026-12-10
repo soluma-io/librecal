@@ -128,7 +128,10 @@ with a readable error listing missing/invalid values.
 | `DATABASE_OWNER_URL` | with `MULTI_TENANT` | unset | The tables' owner, for migrations, the job queue, the maintenance job and metrics, when `DATABASE_URL` is the app role ([database roles](#database-roles)) |
 | `MULTI_TENANT` | no | `false` | `true`: several organizations, each on its own hosts, under row-level security ([database roles](#database-roles)). Off, every request belongs to the one organization, whatever its host |
 | `PLATFORM_API_TOKEN` | no | unset | With `MULTI_TENANT`: turns on the [platform API](../api/platform.md) for a control plane (32+ characters, sent as a bearer token). Unset, the API answers 404 |
-| `PLATFORM_BASE_DOMAIN` | no | unset | With the platform API: a new organization's primary host is `{slug}.` this domain unless the request names one. Hosts outside it count as custom domains |
+| `PLATFORM_BASE_DOMAIN` | no | unset | With the platform API: a new organization's primary host is `{slug}.` this domain unless the request names one. Hosts outside it count as custom domains. One base domain for every organization; for more, use `PLATFORM_BASE_DOMAINS` instead (not both) |
+| `PLATFORM_BASE_DOMAINS` | no | unset | [Offers](#offers-a-base-domain-and-sender-each): a base domain per offer, `hosted=meetpad.app,soluma=meet.soluma.io`. A new organization's primary host is `{slug}.{its offer's base domain}` unless the request names one; hosts at or under any of them can't be custom domains. Checked at startup (offer names are lower-case letters, digits and dashes; each domain once) |
+| `PLATFORM_DEFAULT_OFFER` | no | the first of `PLATFORM_BASE_DOMAINS` | The offer of an organization created without one, and of organizations that have none (those from before 0.34) |
+| `PLATFORM_SENDERS` | no | unset | An offer's sender for mail through the shared SMTP server, `hosted=Meetpad <hello@meetpad.app>`; a bare name (`hosted=Meetpad`) keeps `SMTP_FROM`'s address. Offers not listed send as `SMTP_FROM` ([email per organization](#email-per-organization)) |
 | `DOMAIN_DNS_SERVERS` | no | the system's resolver | With `MULTI_TENANT`: the DNS servers that look up custom domains' TXT records ([custom domains](#custom-domains-and-on-demand-tls)), comma-separated IP addresses with an optional port, e.g. `1.1.1.1,9.9.9.9:53` |
 | `PLATFORM_EVENTS_URL`, `PLATFORM_EVENTS_SECRET` | no | unset | With `MULTI_TENANT`: where Meetpad POSTs organization events (created, suspended, seats changed), signed with the secret (32+ characters) like webhooks |
 | `POSTGRES_USER`, `POSTGRES_DB` | `docker-compose.yml` only | `meetpad` (in `.env.example`) | Name of the bundled Postgres's user and database. Left out, they are `opencalendar`: an install made before 0.21 keeps its names ([database names](#database-and-volume-names)) |
@@ -562,6 +565,26 @@ every request keeps belonging to the `default` organization whatever its host.
   run as `default`, which is where every row of a 0.28 database is.
 - To serve several organizations, follow [database roles](#database-roles).
 
+### Upgrading to 0.34: offers, a base domain each
+
+Nothing changes for a server with one organization, or one that keeps `PLATFORM_BASE_DOMAIN`, and
+nothing needs doing.
+
+- The migration adds an empty `offer` column to `organization`. Every organization keeps its
+  hosts, and follows the default offer until one is set.
+- To sell under more than one name on one server, replace `PLATFORM_BASE_DOMAIN` with
+  `PLATFORM_BASE_DOMAINS` (setting both stops the server at startup), pick
+  `PLATFORM_DEFAULT_OFFER`, and give the existing organizations their offers:
+  `node cli.js update-organization <id> --offer <offer>`. See
+  [offers](#offers-a-base-domain-and-sender-each).
+  Keep the old `PLATFORM_BASE_DOMAIN` as one of the offers' base domains while organizations have
+  hosts under it: hosts under a base domain are the server's, and one that is no longer a base
+  domain could be claimed as a custom domain.
+- Add `PLATFORM_SENDERS` after the organizations have their offers, so no organization sends
+  under another offer's name in between.
+- Rolling back to 0.33 works with the same database: 0.33 ignores the column. Put
+  `PLATFORM_BASE_DOMAIN` back in place of the three new variables.
+
 ### Upgrading to 0.33: custom domains
 
 Nothing changes for a server with one organization, and nothing needs doing.
@@ -818,7 +841,8 @@ A server with one organization (the compose file, the Coolify template) keeps on
    ```
 
 4. Optional: let a control plane run the organizations through the [platform API](../api/platform.md)
-   instead of the CLI. Set `PLATFORM_API_TOKEN` (and `PLATFORM_BASE_DOMAIN`, and
+   instead of the CLI. Set `PLATFORM_API_TOKEN` (and `PLATFORM_BASE_DOMAIN`, or
+   `PLATFORM_BASE_DOMAINS` for [offers](#offers-a-base-domain-and-sender-each), and
    `PLATFORM_EVENTS_URL` with `PLATFORM_EVENTS_SECRET` for its events). A new organization starts
    invite-only and its first admin gets an email invitation; with `MULTI_TENANT` the first account
    of an organization no longer becomes its admin by itself. The plan's limits (seats, daily SMS,
@@ -829,6 +853,40 @@ A server with one organization (the compose file, the Coolify template) keeps on
 Each organization has its own accounts: the same email can sign up on two organizations' hosts and
 gets two accounts, with separate passwords and sessions. Sign-in cookies are host-only, so a
 session never travels to another organization's host.
+
+### Offers: a base domain and sender each
+
+One server can sell organizations under more than one name: say hosted Meetpad customers on
+`{slug}.meetpad.app` and the businesses of a partner's cloud on `{slug}.meet.soluma.io`. Each name
+is an **offer**, with its own base domain and, optionally, its own sender:
+
+```sh
+PLATFORM_BASE_DOMAINS=hosted=meetpad.app,soluma=meet.soluma.io
+PLATFORM_DEFAULT_OFFER=hosted
+PLATFORM_SENDERS=hosted=Meetpad          # "Acme via Meetpad" <SMTP_FROM's address>
+```
+
+- An organization's offer is set when it is created (`offer` in the
+  [platform API](../api/platform.md), `--offer` in `cli create-organization`), else it is
+  `PLATFORM_DEFAULT_OFFER`. Its primary host is `{slug}.{the offer's base domain}` unless a host
+  is given.
+- A slug is one organization's on the whole server, whatever its offer: `acme` can't be
+  `acme.meetpad.app` for one organization and `acme.meet.soluma.io` for another.
+- Changing an organization's offer (`PATCH` with `offer`, or `cli update-organization --offer`)
+  changes its sender and the base domain it is shown under, **not its hosts**. Its addresses keep
+  working, and links keep using its primary host. To move it to the new base domain, add the new
+  host as its primary, as a step of its own; the old host keeps serving until you remove it:
+
+  ```sh
+  node cli.js update-organization acme --offer hosted
+  node cli.js add-domain acme.meetpad.app acme --primary
+  ```
+
+- Your reverse proxy serves every base domain, with a certificate per host on demand: add each
+  base domain's wildcard DNS record and a site for `*.{base domain}` next to the existing one
+  ([custom domains](#custom-domains-and-on-demand-tls)); the ask endpoint answers for each
+  organization's hosts, whatever the base domain.
+- `node cli.js list-organizations [<id>]` shows organizations with their offer, base domain and hosts.
 
 ### Custom domains and on-demand TLS
 
@@ -919,6 +977,11 @@ bare name of its choosing from the server's address. One exception: an organizat
 the sender name's own brand (organization "Soluma" with `SMTP_FROM` `Soluma Meet <...>`: the same
 name or its first whole words, any case) sends as `SMTP_FROM` itself, with no "via". Each email carries its organization's
 branding (Settings > Branding) and links to its primary host.
+
+With [offers](#offers-a-base-domain-and-sender-each), an offer listed in `PLATFORM_SENDERS` sends
+from its own sender instead of `SMTP_FROM`, by the same rules: `PLATFORM_SENDERS=hosted=Meetpad
+<hello@meetpad.app>` makes `"Acme via Meetpad" <hello@meetpad.app>`. The address needs the mail
+records (SPF, DKIM) your SMTP server needs to send for it.
 
 An organization can send through an SMTP server of its own instead, from its own address. Its
 settings are sealed with `ENCRYPTION_KEY` and bound to the organization; the password is read from

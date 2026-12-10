@@ -14,7 +14,10 @@ A server with one organization has no platform API. Every path below answers `40
 | --- | --- |
 | `MULTI_TENANT` | `true`. Without it, the platform API does not exist. |
 | `PLATFORM_API_TOKEN` | The bearer token the control plane sends, at least 32 characters. Without it, the platform API does not exist. |
-| `PLATFORM_BASE_DOMAIN` | Optional. A new organization's host defaults to `{slug}.{PLATFORM_BASE_DOMAIN}`. Without it, each create request names a `host`. |
+| `PLATFORM_BASE_DOMAIN` | Optional. A new organization's host defaults to `{slug}.{PLATFORM_BASE_DOMAIN}`. Without it (or `PLATFORM_BASE_DOMAINS`), each create request names a `host`. |
+| `PLATFORM_BASE_DOMAINS` | Optional, instead of `PLATFORM_BASE_DOMAIN`: a base domain per [offer](#offers), `hosted=meetpad.app,soluma=meet.soluma.io`. A new organization's host defaults to `{slug}.{its offer's base domain}`. |
+| `PLATFORM_DEFAULT_OFFER` | Optional. The offer of an organization created without one. Default: the first of `PLATFORM_BASE_DOMAINS`. |
+| `PLATFORM_SENDERS` | Optional. An offer's sender for its organizations' mail, `hosted=Meetpad <hello@meetpad.app>`; see [self-hosting](../03-architecture/self-hosting.md#offers-a-base-domain-and-sender-each). |
 | `PLATFORM_EVENTS_URL` | Optional. An `http(s)` URL that receives [events](#events). Without it, no events are sent. |
 | `PLATFORM_EVENTS_SECRET` | The signing secret for events, at least 32 characters. Required when `PLATFORM_EVENTS_URL` is set. |
 
@@ -45,6 +48,8 @@ Answers are JSON with `Cache-Control: no-store`.
   "status": "active",
   "statusChangedAt": "2030-03-01T09:00:00.000Z",
   "plan": "team",
+  "offer": "hosted",
+  "baseDomain": "meet.example.com",
   "seatLimit": 10,
   "smsDailyLimit": 200,
   "customDomains": false,
@@ -61,10 +66,18 @@ Answers are JSON with `Cache-Control: no-store`.
 | `status` | `active` serves people. `suspended` and `cancelled` keep every row but serve nobody. Their hosts show an "unavailable" page. |
 | `statusChangedAt` | When the status last changed (creation counts). |
 | `plan` | A free label for the control plane's own use. Meetpad does not read it. |
+| `offer`, `baseDomain` | The [offer](#offers) it is sold under, and that offer's base domain. `offer` is `null` for an organization that has none (one from before 0.34): it follows `PLATFORM_DEFAULT_OFFER`. On a server without offers both are `null`, or `baseDomain` is `PLATFORM_BASE_DOMAIN`. |
 | `seatLimit` | The most accounts that may be active at once. `null` means no limit. Disabled accounts do not count. When the limit is reached, sign-ups and turning an account back on are refused. |
 | `smsDailyLimit` | The most text messages per day. `null` means only the server's own cap applies. |
 | `customDomains` | Whether the organization may be served on a domain of its own. `null` means no limit. Setting it to `false` stops the organization's verified custom domains serving at once (their rows stay, and verifying them again needs a plan that allows them). |
 | `primaryHost`, `hosts` | The hosts that serve the organization: its subdomains and its verified custom domains. Links in its emails use the primary host, which the organization's administrator may set to a verified custom domain. |
+
+## Offers
+
+A server can sell organizations under more than one offer, each with its own base domain
+(`PLATFORM_BASE_DOMAINS=hosted=meetpad.app,soluma=meet.soluma.io`). Send `"offer": "soluma"` to
+create a Soluma Cloud business on `{slug}.meet.soluma.io`; leave it out for the default offer. An
+unknown offer gets `400` (`"offer: one of hosted, soluma"`).
 
 ## Endpoints
 
@@ -81,7 +94,8 @@ Lists every organization on the server, including `default`.
 Creates an organization and invites its first administrator. In one transaction it:
 
 1. creates the organization (`status: active`) with the plan and limits given;
-2. serves it on its primary host: `host`, else `{slug}.{PLATFORM_BASE_DOMAIN}`;
+2. serves it on its primary host: `host`, else `{slug}.{the base domain of its offer}` (or of
+   `PLATFORM_BASE_DOMAIN`);
 3. sets its sign-ups to invitation only;
 4. creates an administrator invitation for `firstAdminEmail`, valid for 14 days, and queues the
    invitation email, which links to the new host's sign-in page;
@@ -102,6 +116,7 @@ Request:
   "slug": "acme",
   "name": "Acme",
   "firstAdminEmail": "owner@acme.example",
+  "offer": "hosted",
   "plan": "team",
   "seatLimit": 10,
   "smsDailyLimit": 200,
@@ -112,8 +127,10 @@ Request:
 
 `slug`, `name` and `firstAdminEmail` are required. `plan`, `seatLimit`, `smsDailyLimit` and
 `customDomains` may be left out or set to `null` (no limit). `seatLimit` and `smsDailyLimit` are
-whole numbers, 0 or more. `host` is a bare host name, with no scheme, port or path. It is
-required when `PLATFORM_BASE_DOMAIN` is not set.
+whole numbers, 0 or more. `offer` is one of `PLATFORM_BASE_DOMAINS`' offers; left out, it is
+`PLATFORM_DEFAULT_OFFER`. `host` is a bare host name, with no scheme, port or path. It is
+required when the server has no base domain (neither `PLATFORM_BASE_DOMAINS` nor
+`PLATFORM_BASE_DOMAIN`). The slug is one organization's on the whole server, whatever its offer.
 
 Answers `201` with the organization object.
 
@@ -123,9 +140,13 @@ Answers `200` with the organization object, or `404`.
 
 ### `PATCH /api/platform/v1/organizations/{id}`
 
-Changes any of `name`, `plan`, `seatLimit`, `smsDailyLimit`, `customDomains` and `status`
-(`active`, `suspended` or `cancelled`). Fields left out stay as they are. `null` removes a
-limit. Any other field gets `400`.
+Changes any of `name`, `offer`, `plan`, `seatLimit`, `smsDailyLimit`, `customDomains` and
+`status` (`active`, `suspended` or `cancelled`). Fields left out stay as they are. `null` removes a
+limit, or puts the organization back on the default offer. Any other field gets `400`.
+
+A new `offer` changes the organization's sender and `baseDomain`, never its hosts: its addresses
+keep serving and its links keep using its primary host. Serving it on the new base domain is a
+step of its own, with `node cli.js add-domain {slug}.{base domain} {id} --primary`.
 
 ```json
 { "status": "suspended" }
@@ -213,7 +234,7 @@ When `PLATFORM_EVENTS_URL` is set, the server sends `POST` requests to it with a
 
 | Type | When | `data` |
 | --- | --- | --- |
-| `organization.created` | An organization was created (API or CLI). | `slug`, `name`, `plan`, `primaryHost` |
+| `organization.created` | An organization was created (API or CLI). | `slug`, `name`, `plan`, `offer`, `primaryHost` |
 | `organization.suspended` | Its status went from `active` to `suspended` or `cancelled`. | `status`, `previousStatus` |
 | `organization.seats_changed` | Its number of active seats (accounts that aren't disabled) changed; checked every 15 minutes. | `seats`, `previousSeats` (`null` the first time), `seatLimit` |
 

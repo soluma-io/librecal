@@ -19,6 +19,7 @@ import { domainDirectory } from "@/lib/tenant/domains";
 import { organizationAppUrl } from "@/lib/tenant/origin";
 import { isMultiTenant, requireOrganization } from "@/db/tenant";
 import { createOrganizationMailers, type TransportFactory } from "@/features/mail/server/mailers";
+import { senderFor } from "@/lib/tenant/offers";
 import { type EmailRequest, QUEUES, SCHEDULES, sealEmail } from "@/lib/jobs/queues";
 import type { EnqueueJob } from "./booking-effects";
 import { createBookingEndedHandler } from "./booking-ended";
@@ -138,7 +139,15 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
   const polling = { pollingIntervalSeconds: 1, notifyPollingIntervalSeconds: 2 };
   // With several organizations, each sends under its own name or through its own SMTP server
   // (ADR-0023, Stage 4); with one, mail goes out exactly as SMTP_* say.
-  const mailers = createOrganizationMailers({ db: deps.db, cipher: deps.cipher, mailer: deps.mailer, from: deps.from, createTransport: deps.createTransport });
+  const mailers = createOrganizationMailers({
+    db: deps.db,
+    cipher: deps.cipher,
+    mailer: deps.mailer,
+    from: deps.from,
+    // Each offer's sender (PLATFORM_SENDERS), else SMTP_FROM.
+    senderFor: (offer) => senderFor(deps.env.platform, offer, deps.from),
+    createTransport: deps.createTransport,
+  });
   await work(
     QUEUES.emailSend.name,
     { batchSize: 1, localConcurrency: 4, ...polling },

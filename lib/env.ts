@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { SUPPORTED_LOCALES } from "@/lib/i18n/config";
 import { EmbedOriginsError, parseEmbedAllowedOrigins } from "@/lib/security/csp";
+import { DOMAIN_PATTERN, parseBaseDomains, parsePairs, type PlatformOffers, senderFrom } from "@/lib/tenant/offers";
 
 /**
  * Runtime configuration (ADM-002). Everything is read from process.env at runtime and
@@ -141,13 +142,34 @@ const baseSchema = z.object({
    */
   PLATFORM_BASE_DOMAIN: z.preprocess(
     emptyToUndefined,
+    z.string().trim().toLowerCase().regex(DOMAIN_PATTERN, "must be a domain name, e.g. meet.example.com").optional(),
+  ),
+  /**
+   * Offers (0.34): a base domain for each, `hosted=meetpad.app,soluma=meet.soluma.io`. An
+   * organization's offer picks the host it gets (`{slug}.{its base domain}`) and its sender.
+   * Instead of PLATFORM_BASE_DOMAIN, not beside it.
+   */
+  PLATFORM_BASE_DOMAINS: z.preprocess(
+    emptyToUndefined,
     z
       .string()
-      .trim()
-      .toLowerCase()
-      .regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/, "must be a domain name, e.g. meet.example.com")
+      .transform((value, ctx) => {
+        const parsed = parseBaseDomains(value);
+        if (typeof parsed === "string") {
+          ctx.addIssue({ code: "custom", message: parsed });
+          return z.NEVER;
+        }
+        return parsed;
+      })
       .optional(),
   ),
+  /** The offer of an organization created without one; default the first of PLATFORM_BASE_DOMAINS. */
+  PLATFORM_DEFAULT_OFFER: z.preprocess(emptyToUndefined, z.string().trim().toLowerCase().optional()),
+  /**
+   * Each offer's sender for mail through the shared SMTP server, `hosted=Meetpad <hello@meetpad.app>`
+   * (a bare name keeps SMTP_FROM's address). An offer not listed sends as SMTP_FROM.
+   */
+  PLATFORM_SENDERS: z.preprocess(emptyToUndefined, z.string().optional()),
   /**
    * Where the platform's events go (organization created, suspended, seats changed): a signed
    * POST, like a webhook, with PLATFORM_EVENTS_SECRET. Unset: no events are sent.
@@ -322,6 +344,26 @@ const schema = baseSchema.superRefine((env, ctx) => {
   if (env.MULTI_TENANT && !env.DATABASE_OWNER_URL) {
     ctx.addIssue({ code: "custom", path: ["DATABASE_OWNER_URL"], message: "is required when MULTI_TENANT=true" });
   }
+  if (env.PLATFORM_BASE_DOMAIN && env.PLATFORM_BASE_DOMAINS) {
+    ctx.addIssue({ code: "custom", path: ["PLATFORM_BASE_DOMAIN"], message: "is replaced by PLATFORM_BASE_DOMAINS: set one of them" });
+  }
+  const offerNames = Object.keys(env.PLATFORM_BASE_DOMAINS ?? {});
+  if (env.PLATFORM_DEFAULT_OFFER && !offerNames.includes(env.PLATFORM_DEFAULT_OFFER)) {
+    const message = offerNames.length ? `must be one of PLATFORM_BASE_DOMAINS' offers: ${offerNames.join(", ")}` : "needs PLATFORM_BASE_DOMAINS";
+    ctx.addIssue({ code: "custom", path: ["PLATFORM_DEFAULT_OFFER"], message });
+  }
+  if (env.PLATFORM_SENDERS) {
+    const pairs = parsePairs(env.PLATFORM_SENDERS);
+    const problems =
+      typeof pairs === "string"
+        ? [pairs]
+        : pairs.flatMap(([offer, value]) => {
+            if (!offerNames.includes(offer)) return [`${offer} is not an offer of PLATFORM_BASE_DOMAINS`];
+            const sender = senderFrom(value, env.SMTP_FROM);
+            return typeof sender === "string" ? [] : [`${offer}: ${sender.error}`];
+          });
+    for (const message of problems) ctx.addIssue({ code: "custom", path: ["PLATFORM_SENDERS"], message });
+  }
   if (env.PLATFORM_EVENTS_URL && !env.PLATFORM_EVENTS_SECRET) {
     ctx.addIssue({ code: "custom", path: ["PLATFORM_EVENTS_SECRET"], message: "is required when PLATFORM_EVENTS_URL is set" });
   }
@@ -373,6 +415,8 @@ export type Env = RawEnv & {
   /** The own meeting server, or null when MEETING_SERVER_URL or MEETING_SERVER_SECRET is unset. */
   meetingServer: MeetingServer | null;
   oidc: OidcProvider | null;
+  /** Offers, their base domains and senders (lib/tenant/offers.ts); empty on most servers. */
+  platform: PlatformOffers;
 };
 
 export class EnvValidationError extends Error {
@@ -410,6 +454,7 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
       env.MEETING_SERVER_URL && env.MEETING_SERVER_SECRET
         ? { url: env.MEETING_SERVER_URL, secret: env.MEETING_SERVER_SECRET, name: env.MEETING_SERVER_NAME }
         : null,
+    platform: platformOffers(env),
     oidc:
       oidc && env.OIDC_ISSUER
         ? {
@@ -420,6 +465,21 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
             ...(env.OIDC_CALDAV_URL && { caldavUrl: env.OIDC_CALDAV_URL }),
           }
         : null,
+  };
+}
+
+function platformOffers(env: RawEnv): PlatformOffers {
+  const domains = env.PLATFORM_BASE_DOMAINS ?? {};
+  const defaultOffer = env.PLATFORM_DEFAULT_OFFER ?? Object.keys(domains)[0] ?? null;
+  const pairs = env.PLATFORM_SENDERS ? parsePairs(env.PLATFORM_SENDERS) : [];
+  const senders: Record<string, string> = {};
+  // Validated by the schema: each pair is an offer's and holds a sender.
+  if (typeof pairs !== "string") for (const [offer, value] of pairs) senders[offer] = senderFrom(value, env.SMTP_FROM) as string;
+  return {
+    domains,
+    defaultOffer,
+    defaultBaseDomain: (defaultOffer && domains[defaultOffer]) || env.PLATFORM_BASE_DOMAIN || null,
+    senders,
   };
 }
 

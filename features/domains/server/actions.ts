@@ -13,6 +13,7 @@ import { clientIp } from "@/lib/security/public-limits";
 import { type CheckResult, resolverTxtLookup } from "@/lib/tenant/dns";
 import { domainDirectory } from "@/lib/tenant/domains";
 import { isMultiTenant } from "@/lib/tenant/mode";
+import { baseDomainsOf } from "@/lib/tenant/offers";
 import { addCustomDomain, type DomainActor, domainRefusal, removeCustomDomain, setPrimaryDomain, verifyCustomDomain } from "./service";
 
 /**
@@ -63,7 +64,7 @@ export async function addDomainAction(_prev: DomainActionState, formData: FormDa
     const domain = await addCustomDomain(getOwnerDb(), {
       organizationId: ctx.organizationId,
       host: parsed.data.host,
-      server: { appUrl: env.APP_URL, baseDomain: env.PLATFORM_BASE_DOMAIN },
+      server: { appUrl: env.APP_URL, baseDomains: baseDomainsOf(env.platform) },
       ...ctx.who,
     });
     logger.info("domains.added", { organizationId: ctx.organizationId, host: domain.host, actorId: ctx.admin.id });

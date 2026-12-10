@@ -6,6 +6,36 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.34.0] - 2026-12-10
+
+One server can sell organizations under more than one offer, each with its own base domain and,
+optionally, its own sender: hosted Meetpad customers on `{slug}.meetpad.app` and Soluma Cloud
+businesses on `{slug}.meet.soluma.io`, on the same server
+([self-hosting](docs/03-architecture/self-hosting.md#offers-a-base-domain-and-sender-each),
+[ADR-0023](docs/adr/0023-many-organizations-in-one-server.md)). A server with one organization, or
+one that keeps `PLATFORM_BASE_DOMAIN`, behaves as before and needs no change. Migration
+`0044_organization_offer`.
+
+### Added
+- **Offers.** `PLATFORM_BASE_DOMAINS=hosted=meetpad.app,soluma=meet.soluma.io` gives each offer a
+  base domain, in place of `PLATFORM_BASE_DOMAIN`; `PLATFORM_DEFAULT_OFFER` (default: the first)
+  is the offer of an organization created without one. Both are checked at startup, and setting
+  `PLATFORM_BASE_DOMAIN` beside `PLATFORM_BASE_DOMAINS` is refused.
+- **An organization's offer** (`offer` in the platform API's create, read and update; `--offer` in
+  `cli create-organization` and `cli update-organization`). A new organization's primary host is
+  `{slug}.{its offer's base domain}` unless a host is given. Changing the offer never moves the
+  organization's hosts: serve it on the new base domain with `cli add-domain ... --primary`.
+  The organization object also shows its `baseDomain`, and `organization.created` carries the offer.
+- **`PLATFORM_SENDERS`:** an offer's sender on the shared SMTP server,
+  `hosted=Meetpad <hello@meetpad.app>` (a bare name keeps `SMTP_FROM`'s address), so its
+  organizations send as `"Acme via Meetpad"`. Offers not listed send as `SMTP_FROM`, as before.
+- `cli list-organizations [<id>]`: organizations with their offer, base domain and hosts, as JSON.
+
+### Changed
+- Hosts at or under any offer's base domain can't be added as custom domains.
+- The CNAME target shown for a custom domain is the organization's subdomain under its own offer's
+  base domain, when it has one.
+
 ## [0.33.1] - 2026-12-10
 
 No new configuration or migration of its own. From 0.32.x, 0.33.0's migration
