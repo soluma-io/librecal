@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { LoginForm } from "@/features/auth/components/auth-forms";
 import { getDb } from "@/db/client";
 import { singleSignOn, visibleSocialProviders } from "@/features/auth/server/queries";
+import { organizationEnv } from "@/features/instance/server/service";
 import { hasSamlProvider } from "@/features/sso/server/lookup";
 import { getSession } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
@@ -42,7 +43,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const session = await getSession();
   // A disabled user's leftover session must not bounce between /login and requireUser().
   if (session && !session.user.disabledAt) redirect(next);
-  const env = getEnv();
+  // The organization's OIDC-only choice, else OIDC_ONLY.
+  const env = await organizationEnv(getDb(), getEnv());
   const t = await getTranslations("auth.login");
   const errorKey = typeof params.error === "string" ? (Object.hasOwn(ERRORS, params.error) ? ERRORS[params.error as keyof typeof ERRORS] : "other") : null;
   const error = errorKey ? t(`notices.${errorKey}`) : null;

@@ -71,6 +71,12 @@ password sign-ins for the lockout rule (AUTH-004), pruned every 15 min by `maint
 
 `rate_limit` (M0): Better Auth's database rate-limit store (key, count, last_request ms), also used for
 per-account limits (`acct:<path>:<email>` keys). Stale rows are pruned by the same maintenance job.
+Rows are per organization (row-level security, unique `(organization_id, key)`).
+
+`ip_rate_limit` (0.30, server-wide): one client address's hits on public endpoints across every
+organization (key = limit name and a SHA-256 of the address, count, last_request ms), at four times
+one organization's allowance, so a client can't multiply its allowance over many organizations'
+hosts (ADR-0023). Pruned with `rate_limit`.
 
 ## Availability
 
@@ -261,7 +267,7 @@ bookkeeping. Team-scoped workflows arrived in M4 (`workflow.team_id`). Workflow 
 | `api_idempotency` (app column) | app_id FK null, part of the unique key with user, route and key | M5 |
 | `rate_limit_bucket` | key text PK (`ip:...`, `key:...`), tokens real, refilled_at timestamptz; `UNLOGGED` table, custom migration | M3 |
 | `audit_log` | id bigserial, actor_user_id FK null, actor_app_id FK null, team_id null, action text (`booking.cancel`, `member.role_change` ...), target_type, target_id, ip inet, user_agent text, metadata jsonb, created_at; append-only (no UPDATE/DELETE grants) | M6 |
-| `instance_settings` (as built) | id smallint PK = 1 (CHECK, single row), app_name, description, hide_powered_by, hide_source_link, theme jsonb (`{light,dark}` × `{primary,highlight,background,surface,sidebar}` hex, plus `neutral`: `slate`, `gray`, `zinc`, `neutral` or `stone`), radius, default_theme, email_footer_text, email_button_color, signup_mode enum null (null = `SIGNUP_MODE`), landing_headline, landing_body, login_message, oauth_google_hidden, oauth_microsoft_hidden, default_time_zone, default_week_start, default_time_format, updated_at, updated_by FK null; null columns mean "built-in default" ([ADR-0007](../adr/0007-instance-settings-in-db.md)) | M6 |
+| `organization_settings` (as built; `instance_settings` until 0.30) | organization_id PK (one row per organization, ADR-0023), app_name, description, hide_powered_by, hide_source_link, theme jsonb (`{light,dark}` × `{primary,highlight,background,surface,sidebar}` hex, plus `neutral`: `slate`, `gray`, `zinc`, `neutral` or `stone`), radius, default_theme, email_footer_text, email_button_color, signup_mode enum null (null = `SIGNUP_MODE`), captcha enum null (null = `CAPTCHA`), embed_allowed_origins text null (null = `EMBED_ALLOWED_ORIGINS`), oidc_only boolean null (null = `OIDC_ONLY`), landing_headline, landing_body, login_message, oauth_google_hidden, oauth_microsoft_hidden, default_time_zone, default_week_start, default_time_format, updated_at, updated_by FK null; null columns mean "built-in default" ([ADR-0007](../adr/0007-instance-settings-in-db.md)) | M6 |
 | `instance_asset` (as built) | kind enum(`logo`,`logo_dark`,`favicon`,`apple_icon`) PK, bytes bytea, mime_type, sha256, size_bytes, updated_at; served by `/api/branding/[kind]` | M6 |
 
 ## Payments (M5, as built)
@@ -272,7 +278,7 @@ One provider account per instance; amounts are integers in minor units, currenci
 | Table | Columns |
 |---|---|
 | `payment` | id text PK (also the provider's idempotency key and reference), booking_id FK cascade (not unique: the latest row wins; a reschedule moves the paid row to the new booking), provider enum(`stripe`), external_id text null (Stripe Checkout Session id; null until the checkout opened, since the row and the hold are written with the booking), external_payment_id text null (Stripe PaymentIntent; refunds go against it), amount int (> 0), currency text, status enum(`pending`,`paid`,`partially_refunded`,`refunded`,`expired`,`failed`) default `pending`, refunded_amount int default 0 (what goes back in total: written when the refund is decided, before it is sent, or raised by a refund made at the provider), provider_refunded_amount int default 0 (what the provider has refunded so far; the refund job sends the difference). Both 0 ≤ … ≤ amount. checkout_url text null (only while `pending`), hold_until timestamptz, paid_at, refunded_at, created_at, updated_at. Unique (provider, external_id); index (booking_id) |
-| `payment_settings` | id smallint PK = 1 (CHECK, single row), provider enum default `stripe`, secret_key_sealed text null, webhook_secret_sealed text null (AES-256-GCM with `ENCRYPTION_KEY`, fixed AAD per field), updated_at, updated_by FK user null. Keys an administrator saved under Settings > Payments; `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` override them |
+| `payment_settings` | organization_id PK (one row per organization, ADR-0023), provider enum default `stripe`, secret_key_sealed text null, webhook_secret_sealed text null (AES-256-GCM with `ENCRYPTION_KEY`, AAD = the organization and the field), updated_at, updated_by FK user null. Keys an organization's administrator saved under Settings > Payments; `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` belong to the `default` organization and override its row |
 
 Status flow: `pending` → `paid` (signed webhook, or the expiry job finding the session paid) →
 `partially_refunded` / `refunded`; or `pending` → `expired` (hold over, or the booking was cancelled

@@ -1,4 +1,4 @@
-import { bigint, boolean, index, integer, pgEnum, smallint, text, timestamp, unique } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, integer, pgEnum, pgTable, smallint, text, timestamp, unique } from "drizzle-orm/pg-core";
 import { tenantTable } from "./organization";
 
 /**
@@ -122,3 +122,15 @@ export const rateLimit = tenantTable("rate_limit", {
 },
   (t) => [unique("rate_limit_organization_id_key_key").on(t.organizationId, t.key)],
 );
+
+/**
+ * Server-wide counters for the public endpoints' per-address limits (ADR-0023). `rate_limit` counts
+ * per organization; this table counts one client address across every organization on the server,
+ * so a client can't multiply its allowance by spreading over many organizations' hosts. It holds
+ * no tenant data: keys are a limit name and an address.
+ */
+export const ipRateLimit = pgTable("ip_rate_limit", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+});

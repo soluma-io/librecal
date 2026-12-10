@@ -26,10 +26,10 @@ referenced here: [security.md](./security.md).
   `cli.js` (`migrate`, `rotate-keys`, `create-admin`, `reset-two-factor`).
 - Default command: `node server.js`; migrations run on boot from `instrumentation.ts` (`MIGRATE_ON_START=true`), and `node cli.js migrate` is available for operators who disable that. `PORT` (default 3000) and
   `HOSTNAME=0.0.0.0` are honored by the standalone server.
-- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.29.0`), `:<major>.<minor>`
+- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.30.0`), `:<major>.<minor>`
   (`0.24`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
   tag `0.24`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
-  version (`0.29.0`) if you want to choose every upgrade yourself; you need one for a rollback.
+  version (`0.30.0`) if you want to choose every upgrade yourself; you need one for a rollback.
 - Releases up to 0.11 were published as LibreCal under `ghcr.io/soluma-io/librecal`. That image
   stays available but gets no new versions (see [Upgrading from LibreCal](#upgrading-from-librecal)).
 
@@ -42,7 +42,7 @@ git clone https://github.com/soluma-io/meetpad.git && cd meetpad
 cp .env.example .env
 # edit .env: APP_URL=https://cal.example.com, AUTH_SECRET and ENCRYPTION_KEY (openssl rand -base64 32),
 #   POSTGRES_PASSWORD (openssl rand -hex 24 — it goes into a URL), and your SMTP settings
-MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.29 docker compose up -d --no-build
+MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.30 docker compose up -d --no-build
 ```
 
 Without `MEETPAD_IMAGE` (the older name `OPENCALENDAR_IMAGE` still works) the stack builds the
@@ -72,7 +72,7 @@ services:
       retries: 10
 
   app:
-    image: ghcr.io/soluma-io/meetpad:0.29
+    image: ghcr.io/soluma-io/meetpad:0.30
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -88,7 +88,7 @@ services:
       retries: 5
 
   worker:
-    image: ghcr.io/soluma-io/meetpad:0.29
+    image: ghcr.io/soluma-io/meetpad:0.30
     restart: unless-stopped
     command: ["node", "worker.js"]
     depends_on:
@@ -128,7 +128,8 @@ with a readable error listing missing/invalid values.
 | `DATABASE_OWNER_URL` | with `MULTI_TENANT` | unset | The tables' owner, for migrations, the job queue, the maintenance job and metrics, when `DATABASE_URL` is the app role ([database roles](#database-roles)) |
 | `MULTI_TENANT` | no | `false` | `true`: several organizations, each on its own hosts, under row-level security ([database roles](#database-roles)). Off, every request belongs to the one organization, whatever its host |
 | `POSTGRES_USER`, `POSTGRES_DB` | `docker-compose.yml` only | `meetpad` (in `.env.example`) | Name of the bundled Postgres's user and database. Left out, they are `opencalendar`: an install made before 0.21 keeps its names ([database names](#database-and-volume-names)) |
-| `APP_URL` | yes | `https://cal.example.com` | Public base URL (links, OAuth callbacks, ICS, CSP); runtime, no rebuild |
+| `APP_URL` | yes | `https://cal.example.com` | Public base URL (links, OAuth callbacks, ICS, CSP); runtime, no rebuild. With `MULTI_TENANT`, links in pages, emails, calendar files and API answers use each organization's primary host instead; OAuth callbacks, SAML and the SMS inbound webhook stay on `APP_URL` |
+| `ICAL_UID_DOMAIN` | no | host of `APP_URL` | Domain part of the calendar event UIDs Meetpad writes (`…@cal.example.com`) and recognises its own events by. One per server, whatever the organizations' hosts; set it before you change `APP_URL`'s host, to the old host, so existing events keep matching |
 | `AUTH_SECRET` | yes | 32+ random bytes | Better Auth signing secret; also encrypts stored sign-in OAuth tokens (changing it signs everyone out and those users sign in with Google/Microsoft again) |
 | `ENCRYPTION_KEY` | yes | `openssl rand -base64 32` | AES-256-GCM key for credentials |
 | `ENCRYPTION_KEY_PREVIOUS` | no | | Old key during rotation |
@@ -146,7 +147,7 @@ with a readable error listing missing/invalid values.
 | `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | no | | The client registered at the provider |
 | `OIDC_NAME` | no | `Single sign-on` | Button label: "Sign in with {OIDC_NAME}" |
 | `OIDC_SCOPES` | no | `openid email profile` | Space-separated scopes to request; must include `openid` (and `offline_access` with `OIDC_CALDAV_URL`) |
-| `OIDC_ONLY` | no | `false` | `true`: only the OIDC provider signs people in (no passwords, email links, Google, Microsoft or SAML sign-in); needs the provider configured |
+| `OIDC_ONLY` | no | `false` | `true`: only the OIDC provider signs people in (no passwords, email links, Google, Microsoft or SAML sign-in); needs the provider configured. The default of every organization; an admin can choose otherwise under Settings > Access |
 | `OIDC_CALDAV_URL` | no | `https://mail.example.com/dav/cal` | The provider's own CalDAV server (its root, or a base that answers `/.well-known/caldav`). Set, every OIDC sign-in also connects the person's calendars there with the sign-in's OAuth tokens ([below](#calendars-from-the-sign-in-provider)). Needs the `OIDC_*` provider and `offline_access` in `OIDC_SCOPES`; https in production unless `ALLOW_PRIVATE_NETWORK_INTEGRATIONS=true` |
 | `ZOOM_CLIENT_ID` / `ZOOM_CLIENT_SECRET` | no | | Zoom meetings |
 | `JITSI_BASE_URL` | no | `https://meet.jit.si` | Own Jitsi server |
@@ -154,10 +155,10 @@ with a readable error listing missing/invalid values.
 | `MEETING_SERVER_SECRET` | no | 32+ random characters | Sent as `Authorization: Bearer` to the meeting server |
 | `MEETING_SERVER_NAME` | no | `Video call` | The location's name in the event type form, booking pages and emails |
 | `DEFAULT_LOCALE` | no | `en` | Default UI and email language (`en`, `de`) for visitors whose browser asks for none Meetpad has, and for new accounts. An admin can override it under Administration → Users → Sign-ups |
-| `SIGNUP_MODE` | no | `open` | `open`, `invite_only` (new people join only when a team invites their address; they create the account with an email sign-in link, not a password), `disabled`. Doesn't apply to people from the OIDC provider |
-| `CAPTCHA` | no | `off` | `altcha` adds an invisible, self-hosted proof-of-work check (ALTCHA) to public booking; no third-party service (ADM-007) |
+| `SIGNUP_MODE` | no | `open` | `open`, `invite_only` (new people join only when a team invites their address; they create the account with an email sign-in link, not a password), `disabled`. Doesn't apply to people from the OIDC provider. The default of every organization; an admin can choose otherwise under Settings > Access |
+| `CAPTCHA` | no | `off` | `altcha` adds an invisible, self-hosted proof-of-work check (ALTCHA) to public booking; no third-party service (ADM-007). The default of every organization; an admin can choose otherwise under Settings > Access |
 | `WEBHOOK_ALLOW_PRIVATE` | no | `false` | Allow webhook targets on private, loopback or link-local addresses and plain `http` (e.g. a LAN n8n) |
-| `EMBED_ALLOWED_ORIGINS` | no | `*` | Space-separated origins allowed to frame booking pages in embed mode (`frame-ancestors`), e.g. `https://example.com https://*.example.org`; `none` disables embedding ([embeds](./embeds.md)) |
+| `EMBED_ALLOWED_ORIGINS` | no | `*` | Space-separated origins allowed to frame booking pages in embed mode (`frame-ancestors`), e.g. `https://example.com https://*.example.org`; `none` disables embedding ([embeds](./embeds.md)). The default of every organization; an admin can set its own list under Settings > Access |
 | `TRUSTED_PROXIES` | no | loopback + private ranges | CIDRs of reverse proxies whose `X-Forwarded-For` hops are trusted; the client IP is the right-most untrusted hop |
 | `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | multi-replica | base64 16/24/32 bytes | Consistent Server Action encryption across instances |
 | `LOG_LEVEL` | no | `info` | `debug` ... `error`; JSON logs to stdout |
@@ -172,7 +173,7 @@ with a readable error listing missing/invalid values.
 | `SMS_INBOUND_SECRET` | with `http` | 32+ random characters | Bearer secret the gateway sends when it POSTs replies (STOP) to `/api/sms/inbound/http` |
 | `SMS_PER_NUMBER_DAILY` / `SMS_DAILY_LIMIT` | no | `5` / `500` | Most SMS per number per day, and in total per day |
 | `STRIPE_SECRET_KEY` | no | `sk_test_…` / `sk_live_…` | Stripe secret (or restricted `rk_…`) key for paid event types (PAY-001). Set together with `STRIPE_WEBHOOK_SECRET`; both win over keys saved under Settings > Payments ([below](#taking-payments)) |
-| `STRIPE_WEBHOOK_SECRET` | no | `whsec_…` | Signing secret of the Stripe webhook endpoint `{APP_URL}/api/payments/stripe/webhook` |
+| `STRIPE_WEBHOOK_SECRET` | no | `whsec_…` | Signing secret of the Stripe webhook endpoint `{APP_URL}/api/payments/stripe/webhook/default`. Both keys belong to the `default` organization only |
 | `PAYMENT_HOLD_MINUTES` | no | `15` | How long an unpaid booking holds its slot before it is released (5–1380) |
 | `STRIPE_API_BASE` | no | | Tests and local mocks only (stripe-mock, the E2E fake): Stripe's API origin. Never set it in production |
 | `DATABASE_POOL_MAX` | no | `20` | Postgres connections per app process; keep replicas × this + worker below `max_connections` |
@@ -339,8 +340,10 @@ server; connecting a Stripe account per person or team (Stripe Connect) is not a
 
 1. **Create the webhook endpoint in Stripe.** In the Stripe Dashboard, open **Developers →
    Webhooks** (Workbench → Webhooks) and add an endpoint:
-   - URL: `{APP_URL}/api/payments/stripe/webhook`, e.g. `https://cal.example.com/api/payments/stripe/webhook`.
-     Stripe must reach it from the internet over HTTPS.
+   - URL: the one **Settings > Payments** shows, `{APP_URL}/api/payments/stripe/webhook/default` on a
+     server with one organization, e.g. `https://cal.example.com/api/payments/stripe/webhook/default`.
+     Stripe must reach it from the internet over HTTPS. (Until 0.31 the endpoint without `/default`
+     still works for the `default` organization; 0.31 removes it.)
    - Events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
      `checkout.session.async_payment_failed`, `checkout.session.expired` and `charge.refunded`.
    - Any API version works; Meetpad reads only fields that are stable across versions.
@@ -363,7 +366,7 @@ endpoints have different signing secrets. Bookings paid in test mode stay test p
 them in test mode.
 
 For local development, the Stripe CLI forwards events to a machine without a public URL:
-`stripe listen --forward-to localhost:3000/api/payments/stripe/webhook` prints a `whsec_…` to use as
+`stripe listen --forward-to localhost:3000/api/payments/stripe/webhook/default` prints a `whsec_…` to use as
 `STRIPE_WEBHOOK_SECRET`.
 
 How it behaves:
@@ -522,6 +525,25 @@ every request keeps belonging to the `default` organization whatever its host.
 - Jobs now carry their organization. Jobs queued by 0.28 (reminders, for example) carry none and
   run as `default`, which is where every row of a 0.28 database is.
 - To serve several organizations, follow [database roles](#database-roles).
+
+### Upgrading to 0.30: settings, links and payments per organization
+
+Nothing changes for a server with one organization, and nothing needs doing.
+
+- The migration renames `instance_settings` to `organization_settings` and keys it, like
+  `payment_settings`, by organization. Your settings stay the `default` organization's.
+- `SIGNUP_MODE`, `CAPTCHA`, `EMBED_ALLOWED_ORIGINS` and `OIDC_ONLY` keep working: they are now the
+  defaults that an organization's administrator can override under **Settings > Access**.
+- Stripe: the webhook URL is now `/api/payments/stripe/webhook/default` (Settings > Payments shows
+  it). The old `/api/payments/stripe/webhook` keeps working until 0.31; change the endpoint URL in
+  Stripe's dashboard before then. `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` belong to the
+  `default` organization.
+- Sealed values (calendar tokens, payment keys, webhook secrets) are now bound to their
+  organization. Values sealed by 0.29 keep opening. To bind them now (optional), run
+  `docker compose exec app node cli.js rotate-keys`; it needs no `ENCRYPTION_KEY_PREVIOUS` for this.
+- Upgrade the app and a separate worker together. 0.29 can't open values that 0.30 sealed: after a
+  rollback, restore the dump taken before the upgrade, or save payment keys, webhook secrets and
+  calendar connections again.
 
 ### Upgrading from LibreCal
 

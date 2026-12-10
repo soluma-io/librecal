@@ -37,7 +37,8 @@
     "endpoint": "Endpunkt-URL",
     "copy": "Kopieren",
     "copied": "Endpunkt-URL kopiert",
-    "events": "Auszuwählende Ereignisse"
+    "events": "Auszuwählende Ereignisse",
+    "formerEndpoint": "Geändert in Meetpad 0.30. Ein Endpunkt, den Sie vorher in Stripe angelegt haben, funktioniert noch bis 0.31; ändern Sie seine URL auf diese."
   },
   "keys": {
     "title": "Stripe verbinden",

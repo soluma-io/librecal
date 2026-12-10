@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { instanceSettings, user } from "@/db/schema";
+import { organizationSettings, user } from "@/db/schema";
 import { DEFAULT_SETTINGS } from "@/features/instance/defaults";
 import { themeSchema } from "@/features/instance/schemas";
 import { themeCss } from "@/features/instance/theme/css";
@@ -41,7 +41,7 @@ describe("instance settings (ADM-011)", () => {
     await updateInstanceSettings(db, { theme: { light: { primary: "#1d4ed8" } }, radius: "1rem" }, "admin");
     const settings = await loadInstanceSettings(db);
     expect(settings).toMatchObject({ appName: "Acme Meet", hidePoweredBy: true, theme: { light: { primary: "#1d4ed8" } }, radius: "1rem" });
-    const rows = await db.select().from(instanceSettings);
+    const rows = await db.select().from(organizationSettings);
     expect(rows).toHaveLength(1);
     expect(rows[0].updatedBy).toBe("admin");
   });
@@ -52,8 +52,9 @@ describe("instance settings (ADM-011)", () => {
     expect((await loadInstanceSettings(db)).landingHeadline).toBe(DEFAULT_SETTINGS.landingHeadline);
   });
 
-  it("allows only one settings row", async () => {
-    await expect(db.execute(sql`INSERT INTO instance_settings (id) VALUES (2)`)).rejects.toThrow();
+  it("allows only one settings row per organization", async () => {
+    await updateInstanceSettings(db, { appName: "Acme Meet" }, "admin");
+    await expect(db.execute(sql`INSERT INTO organization_settings DEFAULT VALUES`)).rejects.toThrow();
   });
 
   it("keeps the row when the admin who saved it is deleted", async () => {

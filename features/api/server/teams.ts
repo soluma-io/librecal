@@ -26,10 +26,12 @@ import {
   updateTeamLimits,
 } from "@/features/teams/server/service";
 import type { Cipher } from "@/lib/crypto/encryption";
+import { organizationEnv } from "@/features/instance/server/service";
 import type { Env } from "@/lib/env";
 import { enqueue } from "@/lib/jobs/enqueue";
 import { sealEmail } from "@/lib/jobs/queues";
 import { isAdmin, type TeamActor } from "@/features/teams/server/actor";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 /**
  * Teams, memberships and invitations as the REST API shows them (API-009). The services check
@@ -267,7 +269,7 @@ export async function createApiInvitation(
     const parsed = invitationBody.safeParse(body);
     if (!parsed.success) return invalid(parsed.error);
     const invite = await inviteMember(db, actor, teamId, parsed.data, now);
-    await enqueue("emailSend", sealEmail(deps.cipher, invitationEmail(deps.env, invite, parsed.data.email)));
+    await enqueue("emailSend", sealEmail(deps.cipher, invitationEmail({ ...(await organizationEnv(db, deps.env)), appUrl: await organizationAppUrl() }, invite, parsed.data.email)));
     const [row] = await db.select().from(teamInvitation).where(eq(teamInvitation.id, invite.invitationId));
     return good(invitationView(row));
   });

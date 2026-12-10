@@ -8,6 +8,7 @@ import { mustSetUpTwoFactor } from "@/features/account/server/two-factor";
 import { REQUEST_PATH_HEADER, twoFactorSetupHref } from "@/features/account/two-factor-policy";
 import { recordAudit } from "@/features/audit/server/record";
 import { endImpersonatedSession } from "@/features/impersonation/server/service";
+import { organizationEnv } from "@/features/instance/server/service";
 import { requestTime } from "@/lib/clock";
 import { getEnv } from "@/lib/env";
 import { type ActionAccess, actionVerdict, auditActorFromSession, impersonationStatus, isServerActionRequest, type Refusal, refusalHref } from "./impersonation-policy";
@@ -36,8 +37,14 @@ export const getSession = cache(async (): Promise<SessionData | null> => {
   return session;
 });
 
-/** The instance requires two-factor and this member has not set it up. Deduplicated per request. */
-export const twoFactorSetupPending = cache(async (user: SessionUser): Promise<boolean> => mustSetUpTwoFactor(getDb(), user, { oidcOnly: getEnv().OIDC_ONLY }));
+/**
+ * The organization requires two-factor and this member has not set it up (never while it signs in
+ * through the identity provider only, its choice or OIDC_ONLY). Deduplicated per request.
+ */
+export const twoFactorSetupPending = cache(async (user: SessionUser): Promise<boolean> => {
+  const db = getDb();
+  return mustSetUpTwoFactor(db, user, { oidcOnly: (await organizationEnv(db, getEnv())).OIDC_ONLY });
+});
 
 /** Who is acting, for the audit log: the member, with the admin behind an impersonated session. */
 export async function currentAuditActor() {

@@ -11,7 +11,10 @@ import { getProvider, isProviderConfigured, isProviderId, resolveOAuthUrls } fro
 
 export const dynamic = "force-dynamic";
 
-/** Starts the OAuth flow for a calendar/video provider (INT-002/003/009). */
+/**
+ * Starts the OAuth flow for a calendar/video provider (INT-002/003/009). On APP_URL, not the
+ * organization's host: the providers know only the redirect URI registered for APP_URL.
+ */
 export async function GET(_request: Request, ctx: RouteContext<"/api/integrations/[provider]/connect">) {
   const env = getEnv();
   const back = (error: string) => NextResponse.redirect(`${env.APP_URL}/calendars?error=${error}`);

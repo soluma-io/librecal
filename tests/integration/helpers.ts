@@ -56,7 +56,7 @@ async function settled(): Promise<void> {
 export async function resetDatabase(db: Database): Promise<void> {
   await settled();
   await ownerDb(db).execute(
-    sql`TRUNCATE "user", "session", "account", "verification", "rate_limit", "profile_settings", "login_attempt", "team", "instance_settings", "instance_asset" CASCADE`,
+    sql`TRUNCATE "user", "session", "account", "verification", "rate_limit", "profile_settings", "login_attempt", "team", "organization_settings", "instance_asset", "payment_settings", "ip_rate_limit" CASCADE`,
   );
 }
 

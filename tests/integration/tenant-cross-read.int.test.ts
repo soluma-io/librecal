@@ -17,8 +17,6 @@ import { appRoleUrl, createAppRole, pgError, removeOtherOrganizations, RLS_REFUS
 const ORG_A = "xr_org_a";
 const ORG_B = "xr_org_b";
 
-/** Tables that may hold one row per server until settings become per organization (Stage 3). */
-const SINGLETONS = new Set(["instance_settings", "payment_settings"]);
 /**
  * Every UPDATE or DELETE is refused by a statement trigger (ADR-0017), whatever the organization and
  * even when row-level security hides every row: for these tables only reading and creating test
@@ -142,7 +140,7 @@ beforeAll(async () => {
     ORDER BY c.relname, a.attnum`);
   for (const row of rows) tables.set(row.table, [...(tables.get(row.table) ?? []), row]);
 
-  // Singletons left by other files (payment_settings, instance_settings) would clash with B's row.
+  // Rows left by other files (payment_settings, organization_settings) would clash with B's row.
   await resetDatabase(owner.db);
   await removeOtherOrganizations(owner.db);
   await owner.db.execute(sql`INSERT INTO "organization" (id, name, slug) VALUES (${ORG_A}, 'A', ${ORG_A}), (${ORG_B}, 'B', ${ORG_B})`);
@@ -152,7 +150,7 @@ beforeAll(async () => {
     // Foreign keys and triggers off: each table is filled on its own, with no parents.
     await client.query("SET LOCAL session_replication_role = replica");
     for (const table of tables.keys()) {
-      const orgs = SINGLETONS.has(table) ? [ORG_B] : [ORG_A, ORG_B];
+      const orgs = [ORG_A, ORG_B];
       for (const [n, org] of orgs.entries()) {
         const insert = insertRow(table, n, org);
         await client.query(insert.text, insert.values).catch((err: Error) => {
@@ -187,7 +185,7 @@ describe("every tenant table, generated from the catalog (ADR-0023)", () => {
       const a = await runAsTenant(ORG_A, () => countByOrganization(app.pool, table));
       const b = await runAsTenant(ORG_B, () => countByOrganization(app.pool, table));
       const none = await countByOrganization(app.pool, table);
-      const expectA = SINGLETONS.has(table) ? {} : { [ORG_A]: 1 };
+      const expectA = { [ORG_A]: 1 };
       if (JSON.stringify(a) !== JSON.stringify(expectA)) leaks.push(`${table}: A sees ${JSON.stringify(a)}`);
       if (JSON.stringify(b) !== JSON.stringify({ [ORG_B]: 1 })) leaks.push(`${table}: B sees ${JSON.stringify(b)}`);
       if (JSON.stringify(none) !== "{}") leaks.push(`${table}: no organization sees ${JSON.stringify(none)}`);
@@ -211,10 +209,8 @@ describe("every tenant table, generated from the catalog (ADR-0023)", () => {
       const expected = APPEND_ONLY.has(table) ? { rows: 0, code: TRIGGER_REFUSED } : { rows: 0, code: undefined };
       if (JSON.stringify(update) !== JSON.stringify(expected)) wrong.push(`${table}: update ${JSON.stringify(update)}`);
       if (JSON.stringify(remove) !== JSON.stringify(expected)) wrong.push(`${table}: delete ${JSON.stringify(remove)}`);
-      // Nor move its own row into the other organization (a singleton's only row is B's).
-      const move = SINGLETONS.has(table)
-        ? await touch(`UPDATE "${table}" SET organization_id = $1`, ORG_B, ORG_A)
-        : await touch(`UPDATE "${table}" SET organization_id = $1`);
+      // Nor move its own row into the other organization.
+      const move = await touch(`UPDATE "${table}" SET organization_id = $1`);
       const refused = APPEND_ONLY.has(table) ? TRIGGER_REFUSED : RLS_REFUSED;
       if (move.code !== refused) wrong.push(`${table}: move ${JSON.stringify(move)}`);
     }

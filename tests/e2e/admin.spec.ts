@@ -30,7 +30,7 @@ async function freshPage(browser: Browser): Promise<Page> {
 const save = expectSaved;
 
 test.afterAll(async () => {
-  await execSql("DELETE FROM instance_settings");
+  await execSql("DELETE FROM organization_settings");
   await execSql("DELETE FROM instance_asset");
 });
 
@@ -442,6 +442,30 @@ test("Access and Pages control sign-ups and the sign-in notice (ADM-009)", async
   await visitor.context().close();
 });
 
+test("Access saves the booking check and the embed allow-list for this organization (EMB-005)", async () => {
+  await admin.goto("/settings/access");
+  await waitForHydration(admin);
+  // Unset, each follows the server, and says so.
+  await expect(admin.getByLabel("Check before a booking")).toHaveText(/^Server default \(/);
+  await expect(admin.locator("#embedAllowedOrigins-hint")).toContainText("Leave it empty for the server's default");
+  await pickOption(admin, admin.getByLabel("Check before a booking"), "Off");
+  await expect(admin.locator("#captcha-hint")).toHaveText("Bookings are sent without a check.");
+  await save(admin);
+  await admin.getByLabel("Websites allowed to embed").fill("https://partner.example");
+  await admin.getByLabel("Websites allowed to embed").blur();
+  await save(admin);
+  await admin.reload();
+  await expect(admin.getByLabel("Check before a booking")).toHaveText("Off");
+  await expect(admin.getByLabel("Websites allowed to embed")).toHaveValue("https://partner.example");
+  // A booking page in embed mode may now be framed by that site (and the server itself) only.
+  const response = await admin.request.get("/anyone/intro?embed=1");
+  expect(response.headers()["content-security-policy"]).toContain("frame-ancestors https://partner.example 'self'");
+  // A list the proxy could not use is refused.
+  await admin.getByLabel("Websites allowed to embed").fill("https://partner.example; script-src *");
+  await admin.getByLabel("Websites allowed to embed").blur();
+  await expect(admin.locator("#embedAllowedOrigins-error")).toHaveText("Use origins like https://example.com, separated by spaces");
+});
+
 test("restores the default branding", async () => {
   for (const [path, fill] of [
     ["/settings/branding", async () => {
@@ -459,6 +483,9 @@ test("restores the default branding", async () => {
     ["/settings/access", async () => {
       await admin.getByLabel("Who can create an account").click();
       await admin.getByRole("option", { name: /^Server default/ }).click();
+      await pickOption(admin, admin.getByLabel("Check before a booking"), /^Server default/);
+      await admin.getByLabel("Websites allowed to embed").fill("");
+      await admin.getByLabel("Websites allowed to embed").blur();
     }],
     ["/settings/branding?tab=pages", async () => admin.getByLabel("Sign-in notice").fill("")],
   ] as const) {

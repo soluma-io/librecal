@@ -97,8 +97,9 @@ describe("the Stripe keys an administrator enters (PAY-001)", () => {
     expect(issues({ secretKey: "sk_test_a b", webhookSecret: "whsec_" })).toEqual(["secretKey", "webhookSecret"]);
   });
 
-  it("names the webhook endpoint under the app's address and the five events it needs", () => {
-    expect(webhookEndpoint("https://cal.example.com/")).toBe("https://cal.example.com/api/payments/stripe/webhook");
+  it("names the organization's webhook endpoint under its address and the five events it needs", () => {
+    expect(webhookEndpoint("https://cal.example.com/", "default")).toBe("https://cal.example.com/api/payments/stripe/webhook/default");
+    expect(webhookEndpoint("https://acme.meet.example", "acme")).toBe("https://acme.meet.example/api/payments/stripe/webhook/acme");
     expect(STRIPE_WEBHOOK_EVENTS).toHaveLength(5);
   });
 });

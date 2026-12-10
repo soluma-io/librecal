@@ -1,7 +1,7 @@
 import { getDb } from "@/db/client";
 import { rawAnswersFromParams } from "@/features/routing-forms/schemas";
 import { getPublicForm, RoutingError, submitResponse } from "@/features/routing-forms/server/service";
-import { clientIp, overLimit } from "@/lib/security/public-limits";
+import { clientIp, overAddressLimit, overLimit } from "@/lib/security/public-limits";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ const isPrefetch = (headers: Headers) => /prefetch|prerender/i.test(`${headers.g
  */
 export async function GET(request: Request, ctx: RouteContext<"/forms/[id]/route">) {
   const { id } = await ctx.params;
-  if ((await overLimit("routing", clientIp(request.headers))) || (await overLimit("routingForm", id.slice(0, 64)))) {
+  if ((await overAddressLimit("routing", clientIp(request.headers))) || (await overLimit("routingForm", id.slice(0, 64)))) {
     return new Response("Too many requests", { status: 429 });
   }
   const db = getDb();

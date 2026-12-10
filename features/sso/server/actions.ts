@@ -56,6 +56,7 @@ export async function saveSsoProviderAction(_prev: SsoActionState, formData: For
   const parsed = parsePayload(formData, saveInput);
   if (!parsed.ok) return parsed.state;
   const { providerId, isNew, ...input } = parsed.data;
+  // SAML's ACS and metadata URLs stay on APP_URL until single sign-on moves per organization.
   const options = { appUrl: getEnv().APP_URL, now: new Date(requestTime()), providerId, ...(await requestMeta()) };
   try {
     if (isNew) await addSsoProvider(getDb(), actorOf(admin), input, options);

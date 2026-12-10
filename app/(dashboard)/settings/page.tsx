@@ -7,7 +7,7 @@ import { ProfileForm } from "@/features/settings/components/account-forms";
 import { SettingsFrame } from "@/features/settings/components/settings-frame";
 import { getProfile } from "@/features/settings/server/service";
 import { requireUser } from "@/lib/auth/session";
-import { getEnv } from "@/lib/env";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("settings.nav.sections"))("profile") };
@@ -20,7 +20,7 @@ export default async function ProfileSettingsPage() {
   if (!profile) notFound();
   return (
     <SettingsFrame>
-      <ProfileForm profile={profile} image={user.image ?? null} appUrl={getEnv().APP_URL} deleteAccount={<DeleteAccount email={profile.email} />} />
+      <ProfileForm profile={profile} image={user.image ?? null} appUrl={await organizationAppUrl()} deleteAccount={<DeleteAccount email={profile.email} />} />
     </SettingsFrame>
   );
 }

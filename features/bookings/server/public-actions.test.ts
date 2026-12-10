@@ -5,7 +5,7 @@ const { state, queued } = vi.hoisted(() => ({ state: { locale: "en" }, queued: [
 vi.mock("next-intl/server", () => ({ getLocale: async () => state.locale }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/db/client", () => ({ getDb: () => ({}) }));
-vi.mock("@/lib/security/public-limits", () => ({ clientIp: () => "203.0.113.7", overLimit: async () => false }));
+vi.mock("@/lib/security/public-limits", () => ({ clientIp: () => "203.0.113.7", overLimit: async () => false, overAddressLimit: async () => false }));
 vi.mock("@/lib/env", () => ({ getEnv: () => ({ APP_URL: "https://cal.test" }) }));
 vi.mock("@/lib/crypto/encryption", () => ({ cipherFromEnv: () => ({ encrypt: (s: string) => s, decrypt: (s: string) => s }) }));
 vi.mock("@/lib/jobs/enqueue", () => ({

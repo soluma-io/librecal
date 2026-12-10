@@ -6,7 +6,7 @@ import type { Database } from "@/db/client";
 import { organization, organizationDomain, rateLimit, user } from "@/db/schema";
 import { createTenantDatabase, currentOrganization, organizationCacheKey, runAsTenant } from "@/db/tenant";
 import { installApp } from "@/features/apps/server/service";
-import { getInstanceSettings, invalidateInstanceSettings, updateInstanceSettings } from "@/features/instance/server/service";
+import { getInstanceSettings, resetInstanceSettingsCache, updateInstanceSettings } from "@/features/instance/server/service";
 import { authenticate, resetApiRates } from "@/lib/api/auth";
 import { hitAccountLimit } from "@/lib/auth/lockout";
 import { asJobOrganization, enqueueWith, JOB_ORGANIZATION, jobOrganization } from "@/lib/jobs/enqueue";
@@ -59,7 +59,7 @@ beforeEach(async () => {
   await resetDatabase(owner.db);
   await removeOtherOrganizations(owner.db);
   await seed(owner.db);
-  invalidateInstanceSettings();
+  resetInstanceSettingsCache();
   resetApiRates();
 });
 

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, gt, lt, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { loginAttempt, rateLimit } from "@/db/schema";
+import { ipRateLimit, loginAttempt, rateLimit } from "@/db/schema";
 import { evaluateLockout, LOCKOUT_WINDOW_MS, type LockoutState } from "./policy";
 
 const normalize = (email: string) => email.trim().toLowerCase();
@@ -93,5 +93,26 @@ export async function hitAccountLimit(
       },
     })
     .returning({ count: rateLimit.count });
+  return row.count > input.max;
+}
+
+/**
+ * `hitAccountLimit` on the server-wide `ip_rate_limit` table: one counter for all organizations
+ * (ADR-0023), for client addresses on public endpoints.
+ */
+export async function hitAddressLimit(db: Database, input: { key: string; windowMs: number; max: number; now?: Date }): Promise<boolean> {
+  const now = (input.now ?? new Date()).getTime();
+  const windowStart = now - input.windowMs;
+  const [row] = await db
+    .insert(ipRateLimit)
+    .values({ key: input.key, count: 1, lastRequest: now })
+    .onConflictDoUpdate({
+      target: ipRateLimit.key,
+      set: {
+        count: sql`CASE WHEN ${ipRateLimit.lastRequest} < ${windowStart} THEN 1 ELSE ${ipRateLimit.count} + 1 END`,
+        lastRequest: sql`CASE WHEN ${ipRateLimit.lastRequest} < ${windowStart} THEN ${now} ELSE ${ipRateLimit.lastRequest} END`,
+      },
+    })
+    .returning({ count: ipRateLimit.count });
   return row.count > input.max;
 }

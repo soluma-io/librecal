@@ -23,13 +23,14 @@ import { createFakeStripe, type FakeSession, type FakeStripe } from "../integrat
  */
 
 export const DEFAULT_PORT = 12112;
-export const WEBHOOK_PATH = "/api/payments/stripe/webhook";
+/** The `default` organization's endpoint: the E2E world runs in it (the old path is checked in tenant-payments.int). */
+export const WEBHOOK_PATH = "/api/payments/stripe/webhook/default";
 const MAX_BODY = 1024 * 1024;
 
 export type FakeStripeServerOptions = {
   /** 0 picks a free port. */
   port: number;
-  /** The app's origin; webhooks go to `${appUrl}/api/payments/stripe/webhook`. */
+  /** The app's origin; webhooks go to `${appUrl}${WEBHOOK_PATH}`. */
   appUrl: string;
   webhookSecret: string;
   /** Origin of the checkout links handed to the app; defaults to http://localhost:<port>. */

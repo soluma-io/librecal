@@ -7,7 +7,7 @@ import { Pool } from "pg";
 import { createDatabase, type Database, ownerDatabaseUrl } from "@/db/client";
 import { runMigrations } from "@/db/migrate";
 import { organization, organizationDomain, user } from "@/db/schema";
-import { DEFAULT_ORGANIZATION_ID } from "@/db/schema/organization";
+import { DEFAULT_ORGANIZATION_ID, ORGANIZATION_ID_PATTERN } from "@/db/schema/organization";
 import { createTenantDatabase, runAsTenant } from "@/db/tenant";
 import { resetTwoFactorByEmail } from "@/features/account/server/two-factor";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
@@ -72,11 +72,11 @@ const COMMANDS: Record<string, { help: string; run: () => Promise<void> }> = {
     },
   },
   "rotate-keys": {
-    help: "Re-encrypt stored secrets with ENCRYPTION_KEY (set the old key as ENCRYPTION_KEY_PREVIOUS).",
+    help: "Re-encrypt stored secrets with ENCRYPTION_KEY (set the old key as ENCRYPTION_KEY_PREVIOUS), and bind values sealed before 0.30 to their organization.",
     run: () =>
       withDb(async (db) => {
         const env = getEnv();
-        if (!env.ENCRYPTION_KEY_PREVIOUS) throw new Error("Set ENCRYPTION_KEY_PREVIOUS to the old key (and ENCRYPTION_KEY to the new one) first.");
+        // Without a previous key it only binds values sealed before 0.30 to their organization (ADR-0023).
         const report = await rotateKeys(db, cipherFromEnv(env));
         let failed = 0;
         for (const [table, r] of Object.entries(report)) {
@@ -86,7 +86,7 @@ const COMMANDS: Record<string, { help: string; run: () => Promise<void> }> = {
         if (failed) {
           throw new Error(`${failed} value(s) could not be decrypted with either key. Keep ENCRYPTION_KEY_PREVIOUS until they are fixed or removed.`);
         }
-        process.stdout.write("Done. Remove ENCRYPTION_KEY_PREVIOUS once queued jobs have drained (a few minutes).\n");
+        process.stdout.write(env.ENCRYPTION_KEY_PREVIOUS ? "Done. Remove ENCRYPTION_KEY_PREVIOUS once queued jobs have drained (a few minutes).\n" : "Done.\n");
       }),
   },
   "create-admin": {
@@ -132,7 +132,7 @@ const COMMANDS: Record<string, { help: string; run: () => Promise<void> }> = {
         const [id, ...words] = positional();
         const name = words.join(" ").trim();
         if (!id || !name) throw new Error("Usage: cli create-organization <id> <name>");
-        if (!/^[a-z0-9][a-z0-9-]{1,62}$/.test(id)) throw new Error("The id is 2 to 63 lower-case letters, digits and dashes.");
+        if (!ORGANIZATION_ID_PATTERN.test(id)) throw new Error("The id is 2 to 63 lower-case letters, digits and dashes.");
         await db.insert(organization).values({ id, slug: id, name });
         process.stdout.write(`Organization ${id} created. Give it a host with add-domain.\n`);
       }),

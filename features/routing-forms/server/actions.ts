@@ -7,7 +7,7 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { type ActionState, parsePayload } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
-import { clientIp, overLimit } from "@/lib/security/public-limits";
+import { clientIp, overAddressLimit, overLimit } from "@/lib/security/public-limits";
 import { formHref, formsListHref } from "../paths";
 import { routingFormSchema } from "../schemas";
 import { createForm, deleteForm, getManagedForm, RoutingError, setFormDisabled, submitResponse, type RoutingTarget, updateForm } from "./service";
@@ -114,7 +114,7 @@ const submitSchema = z.object({ answers: z.record(z.string().max(40), z.unknown(
 
 /** Public submit (RTE-002…005): no session, rate limited per client IP and per form. */
 export async function submitRoutingFormAction(formId: string, _prev: SubmitState, formData: FormData): Promise<SubmitState> {
-  if ((await overLimit("routing", clientIp(await headers()))) || (await overLimit("routingForm", formId.slice(0, 64)))) {
+  if ((await overAddressLimit("routing", clientIp(await headers()))) || (await overLimit("routingForm", formId.slice(0, 64)))) {
     return { status: "error", message: "Too many requests. Please wait a moment and try again." };
   }
   const parsed = parsePayload(formData, submitSchema);

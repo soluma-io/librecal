@@ -12,6 +12,6 @@ export async function PUT(request: Request, ctx: RouteContext<"/api/v1/teams/[id
   return withCaller(request, "event_types:write", async (caller) => {
     const body = await readJson(request, 64 * 1024);
     if (body === undefined) return fail(request, "validation_failed", "Send a JSON body of at most 64 KB.");
-    return respond(request, await putApiHosts(getDb(), actorOf(caller), id, eventTypeId, body, apiContext(caller).now));
+    return respond(request, await putApiHosts(getDb(), actorOf(caller), id, eventTypeId, body, (await apiContext(caller)).now));
   });
 }

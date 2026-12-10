@@ -4,7 +4,7 @@ import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { auditEvent, user } from "@/db/schema";
 import { confirmTwoFactor, disableTwoFactor, startTwoFactorSetup } from "@/features/account/server/two-factor";
-import { invalidateInstanceSettings } from "@/features/instance/server/service";
+import { resetInstanceSettingsCache } from "@/features/instance/server/service";
 import { authRequest, clearAuditLog, resetDatabase, testAuth, testDatabase, tokenFromUrl } from "./helpers";
 
 /** ADM-010: sign-ins, refused sign-ins, sign-outs and two-factor changes in the audit log. */
@@ -14,7 +14,7 @@ afterAll(close);
 beforeEach(async () => {
   await resetDatabase(db);
   await clearAuditLog(db);
-  invalidateInstanceSettings();
+  resetInstanceSettingsCache();
 });
 
 const PASSWORD = "correct horse battery";

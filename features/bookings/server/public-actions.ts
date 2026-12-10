@@ -7,7 +7,7 @@ import { fromDrizzle } from "pg-boss";
 import { getDb, type Tx } from "@/db/client";
 import { attendee, booking } from "@/db/schema";
 import { fieldErrors } from "@/lib/actions";
-import { clientIp, overLimit } from "@/lib/security/public-limits";
+import { clientIp, overAddressLimit, overLimit } from "@/lib/security/public-limits";
 import { externalBusyFor } from "@/features/calendars/server/runtime";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
@@ -28,6 +28,8 @@ import { BookerCodeUsed, checkBookerCode, consumeBookerCode, sendBookerCode } fr
 import { answersSchema, type Answers } from "../responses";
 import { bookingRedirectUrl } from "../redirect";
 import { isUsablePrivateLink } from "@/features/event-types/server/private-links";
+import { resolveCaptcha } from "@/features/instance/defaults";
+import { getInstanceSettings } from "@/features/instance/server/service";
 import { cancelSeat, findSeat } from "./decisions";
 import { buildBookingEmails } from "./notifications";
 import { BookingFailure, cancelByAttendee, cancelSeriesByAttendee, createBooking, findBookingById, holdSlot } from "./service";
@@ -36,6 +38,7 @@ import { resolveBookingTarget, type TargetKey } from "./targets";
 import { loadPaymentConfig, paymentFetch } from "@/features/payments/server/config";
 import { CheckoutFailure, holdForPayment, startCheckout } from "@/features/payments/server/service";
 import { enqueueInTx } from "@/features/payments/server/runtime";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 /**
  * Public (unauthenticated) booking actions. Every input is validated here; ownership is
@@ -88,7 +91,7 @@ async function resolve(key: TargetKey) {
 }
 
 export async function holdSlotAction(raw: unknown): Promise<PublicResult> {
-  if (await overLimit("hold", clientIp(await headers()))) return TOO_MANY;
+  if (await overAddressLimit("hold", clientIp(await headers()))) return TOO_MANY;
   const parsed = holdSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: "Invalid request." };
   const target = await resolve(parsed.data);
@@ -139,7 +142,7 @@ async function requestLocale(): Promise<Locale> {
 }
 
 export async function sendBookerCodeAction(raw: unknown): Promise<PublicResult> {
-  if (await overLimit("bookerCodeIp", clientIp(await headers()))) return TOO_MANY;
+  if (await overAddressLimit("bookerCodeIp", clientIp(await headers()))) return TOO_MANY;
   const parsed = sendBookerCodeSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: "Enter a valid email.", fieldErrors: fieldErrors(parsed.error) };
   const { email } = parsed.data;
@@ -163,7 +166,7 @@ export async function sendBookerCodeAction(raw: unknown): Promise<PublicResult> 
       props: {
         subject: t("bookerCode.subject", { code }),
         body: t("bookerCode.body", { code }),
-        bookingUrl: `${env.APP_URL}${path ?? ""}`,
+        bookingUrl: `${await organizationAppUrl()}${path ?? ""}`,
       },
     }),
   );
@@ -195,12 +198,14 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
   const parsed = createBookingSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: "Please check the form.", fieldErrors: fieldErrors(parsed.error) };
   const input = parsed.data;
-  if ((await overLimit("book", clientIp(await headers()))) || (await overLimit("bookPerEmail", input.booker.email))) {
+  if ((await overAddressLimit("book", clientIp(await headers()))) || (await overLimit("bookPerEmail", input.booker.email))) {
     return TOO_MANY;
   }
 
   const env = getEnv();
-  if (env.CAPTCHA === "altcha" && !(await verifyCaptcha(getDb(), env.AUTH_SECRET, input.captcha))) {
+  // The organization's choice, else CAPTCHA (ADM-007).
+  const captcha = resolveCaptcha(await getInstanceSettings(getDb()), env.CAPTCHA);
+  if (captcha === "altcha" && !(await verifyCaptcha(getDb(), env.AUTH_SECRET, input.captcha))) {
     return { ok: false, message: "We couldn't verify this request. Please try again." };
   }
   // Guests get emails too: each address has its own "as guest" limit, so the form can't be used to
@@ -318,7 +323,7 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
     if (b.status === "awaiting_payment" && payments) {
       try {
         const { redirectUrl } = await startCheckout(
-          { db: target.db, cipher, config: payments, fetch: paymentFetch, enqueue: enqueueInTx, now: Date.now, appUrl: getEnv().APP_URL },
+          { db: target.db, cipher, config: payments, fetch: paymentFetch, enqueue: enqueueInTx, now: Date.now, appUrl: await organizationAppUrl() },
           { bookingId: b.id, token: created.token, locale: input.booker.locale },
         );
         return { ok: true, data: { redirect: redirectUrl, external: true, uid: b.uid, status: b.status } };
@@ -354,7 +359,7 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
 }
 
 export async function cancelBookingAction(raw: unknown): Promise<PublicResult> {
-  if (await overLimit("cancel", clientIp(await headers()))) return TOO_MANY;
+  if (await overAddressLimit("cancel", clientIp(await headers()))) return TOO_MANY;
   const parsed = cancelBookingSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: "Invalid request." };
   const { scope, ...input } = parsed.data;
@@ -367,6 +372,7 @@ export async function cancelBookingAction(raw: unknown): Promise<PublicResult> {
     const seat = row ? await findSeat(db, row.id, input.token) : null;
     if (seat && row) {
       const details = await findBookingById(db, row.id);
+      const appUrl = await organizationAppUrl();
       await cancelSeat(db, {
         uid: input.uid,
         token: input.token,
@@ -381,7 +387,7 @@ export async function cancelBookingAction(raw: unknown): Promise<PublicResult> {
             return;
           }
           const cipher = cipherFromEnv(getEnv());
-          const emails = buildBookingEmails({ kind: "cancelled", details: { ...details, booking: b }, seat: cancelledSeat, ...(input.reason && { reason: input.reason }) }, getEnv().APP_URL, Date.now());
+          const emails = buildBookingEmails({ kind: "cancelled", details: { ...details, booking: b }, seat: cancelledSeat, ...(input.reason && { reason: input.reason }) }, appUrl, Date.now());
           for (const email of emails) await enqueue("emailSend", sealEmail(cipher, email), { db: fromDrizzle(tx, sql) });
         },
       });

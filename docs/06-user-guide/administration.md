@@ -173,9 +173,19 @@ allowed and when it ends. **Stop** takes you back to your own account, on the me
   join with a sign-in link or with Google or Microsoft. The first account can always be created,
   and people who sign in through the instance's single sign-on provider (`OIDC_*` variables)
   always get an account. The section also shows how many accounts were created this month.
-- **Sign-in options** (only when Google or Microsoft sign-in is set up on the server): **Hide
-  "Continue with Google"** and **Hide "Continue with Microsoft"** hide a button on the sign-in
-  page. To turn a provider off completely, remove its credentials from the server environment.
+- **Sign-in options** (only when Google, Microsoft or an OpenID Connect provider is set up on the
+  server): **Hide "Continue with Google"** and **Hide "Continue with Microsoft"** hide a button on
+  the sign-in page. To turn a provider off completely, remove its credentials from the server
+  environment. **Sign in through … only** (only with the server's OpenID Connect provider, `OIDC_*`
+  variables) turns off passwords, email links, Google, Microsoft and SAML for this organization;
+  **Server default** follows `OIDC_ONLY`.
+- **Booking check**: **Proof of work (ALTCHA)** has the booker's browser solve a small puzzle
+  before a booking is sent; nobody types anything and no other service is asked. **Server
+  default** follows the `CAPTCHA` variable.
+- **Embedding**: the websites that may show your booking pages in a frame (the embed code), as
+  origins separated by spaces (`https://example.com https://*.example.org`); `*` allows any
+  website and `none` none. Left empty, the server's `EMBED_ALLOWED_ORIGINS` applies, and the hint
+  shows it.
 - **Require two-factor** (off by default) sends every member without two-factor sign-in to its setup when they next open the app; the app's pages, and connecting a calendar, wait until it is on. The section counts the active accounts that haven't set it up. Some things are outside it:
   - Sign-ins through Google, Microsoft or single sign-on don't ask for the code; the provider's own second factor applies there. Members who only sign in that way are still asked to set it up, but the code protects their password and email-link sign-ins only. On an instance that signs in only through single sign-on, the switch has no effect.
   - Apps installed under **Integrations** act for people through the API without a second factor;
@@ -216,7 +226,8 @@ joined to the provider; see
 Click a provider to change it, for example to paste a new certificate before the old one expires.
 To remove it, open **⋮** in the sheet's footer, choose **Remove provider** and confirm. Its people
 can no longer sign in through it; their accounts stay. When the server is set to sign in only
-through its OpenID Connect provider (`OIDC_ONLY`), SAML sign-in is off and the section says so.
+through its OpenID Connect provider only (**Sign in through … only**, or `OIDC_ONLY`), SAML
+sign-in is off and the section says so.
 Every change is recorded in the audit log.
 
 ### Blocklist
@@ -512,7 +523,7 @@ Administrators set it up under **Settings > Payments** (`/settings/payments`); o
 see this tab.
 
 1. In the Stripe Dashboard, add a webhook endpoint. **Settings > Payments** shows its **Endpoint
-   URL** (`{your Meetpad address}/api/payments/stripe/webhook`, with **Copy**) and the **Events to
+   URL** (`{your Meetpad address}/api/payments/stripe/webhook/{organization}`, with **Copy**) and the **Events to
    select**: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
    `checkout.session.async_payment_failed`, `checkout.session.expired` and `charge.refunded`.
    Stripe then shows the endpoint's signing secret (`whsec_…`).

@@ -1,6 +1,6 @@
 import { getDb } from "@/db/client";
 import { scheduleForEventType } from "@/features/schedules/server/service";
-import { organizationCacheKey } from "@/db/tenant";
+import { forgetOrganizationEntries, organizationCacheKey } from "@/db/tenant";
 import { TtlCache } from "@/lib/ttl-cache";
 import { resolveBookingTarget, type TargetKey } from "./targets";
 
@@ -32,6 +32,7 @@ export async function publicBookingContext(key: TargetKey) {
   return cache.get(await organizationCacheKey(id), () => load(key));
 }
 
+/** Drops the current organization's booking pages from this process's cache (ADR-0023: only its own). */
 export function invalidatePublicContext(): void {
-  cache.clear();
+  forgetOrganizationEntries(cache);
 }

@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { headers } from "next/headers";
+import { workUnitAsyncStorage } from "next/dist/server/app-render/work-unit-async-storage.external";
 import { Pool, type PoolClient, type PoolConfig } from "pg";
 import type { Database } from "./client";
 import * as schema from "./schema";
@@ -66,11 +67,42 @@ export async function currentOrganization(): Promise<string | undefined> {
 }
 
 /**
+ * `currentOrganization` for code that can't wait: `runAsTenant`'s organization, else `default` on
+ * a server with one organization, else the header of the request being served, read from Next's
+ * request store (the store `headers()` reads; it is not public API, so
+ * db/tenant-now.test.ts proves it on every upgrade). Undefined outside a request.
+ */
+export function currentOrganizationNow(): string | undefined {
+  const fromContext = tenant.getStore();
+  if (fromContext) return fromContext;
+  if (!isMultiTenant()) return DEFAULT_ORGANIZATION_ID;
+  const store = workUnitAsyncStorage.getStore();
+  return store?.type === "request" ? store.headers.get(ORGANIZATION_HEADER) || undefined : undefined;
+}
+
+/**
  * `key` for an in-process cache, prefixed with the current organization: two organizations may
  * use the same username, slug or settings key, and a cached value must never cross to the other.
  */
 export async function organizationCacheKey(key: string): Promise<string> {
   return `${(await currentOrganization()) ?? ""}\u0000${key}`;
+}
+
+/**
+ * The prefix `organizationCacheKey` gives the current organization's entries, for dropping them
+ * all at once (a save in one organization leaves the others' cached entries alone). Undefined when
+ * no organization is known: then the caller drops every entry.
+ */
+export function organizationCachePrefixNow(): string | undefined {
+  const organizationId = currentOrganizationNow();
+  return organizationId === undefined ? undefined : `${organizationId}\u0000`;
+}
+
+/** Drops the current organization's entries of `cache`, or every entry when none is known. */
+export function forgetOrganizationEntries(cache: { forget(prefix: string): void; clear(): void }): void {
+  const prefix = organizationCachePrefixNow();
+  if (prefix === undefined) cache.clear();
+  else cache.forget(prefix);
 }
 
 /** Like `currentOrganization`, for work that must not run without one. */

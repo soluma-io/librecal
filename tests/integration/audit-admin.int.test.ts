@@ -1,9 +1,9 @@
 import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { account, app, auditEvent, booking, eventType, instanceSettings, payment, user } from "@/db/schema";
+import { account, app, auditEvent, booking, eventType, organizationSettings, payment, user } from "@/db/schema";
 import { resetTwoFactorByEmail } from "@/features/account/server/two-factor";
 import { setDisabledBySubject } from "@/features/admin-users/server/by-subject";
-import { invalidateInstanceSettings } from "@/features/instance/server/service";
+import { resetInstanceSettingsCache } from "@/features/instance/server/service";
 import { OIDC_PROVIDER_ID } from "@/lib/auth/oidc";
 import { clearAuditLog, resetDatabase, TEST_ORGANIZATION, testDatabase } from "./helpers";
 
@@ -54,7 +54,7 @@ const idle = { status: "idle" } as const;
 beforeEach(async () => {
   await resetDatabase(db);
   await clearAuditLog(db);
-  invalidateInstanceSettings();
+  resetInstanceSettingsCache();
   signedIn = "ada";
   await db.insert(user).values([
     { id: "ada", name: "Ada Admin", email: "ada@example.com", role: "admin", emailVerified: true },
@@ -191,7 +191,7 @@ describe("instance settings (ADM-010)", () => {
   it("records which keys a save changed, without their values, and nothing when nothing changed", async () => {
     await instance.saveSecurityAction(idle, form({ requireTwoFactor: "on" }));
     await instance.saveSecurityAction(idle, form({ requireTwoFactor: "on" }));
-    expect((await db.select().from(instanceSettings))[0].requireTwoFactor).toBe(true);
+    expect((await db.select().from(organizationSettings))[0].requireTwoFactor).toBe(true);
     expect(await events()).toEqual([
       expect.objectContaining({ action: "instance.settings_changed", ...ADA, targetType: "instance", data: { section: "security", keys: ["requireTwoFactor"] } }),
     ]);

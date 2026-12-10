@@ -26,7 +26,7 @@ export async function deleteAccountAction(_prev: ActionState, formData: FormData
   try {
     result = await deleteAccount(db, user.id, Date.now(), {
       payments: await deletionPayments(db),
-      emails: deletionEmails(),
+      emails: await deletionEmails(),
       cleanupExternal: (bookingId) => syncCancelled(getIntegrationDeps(), bookingId),
     });
   } catch (error) {

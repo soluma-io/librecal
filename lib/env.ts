@@ -52,6 +52,20 @@ const baseSchema = z.object({
     .string()
     .url()
     .transform((value) => value.replace(/\/+$/, "")),
+  /**
+   * The domain part of the iCalendar UIDs Meetpad writes into invitations and calendars
+   * (`{uid}@{domain}`), and recognises its own events by. An identifier, not a link: one per
+   * server, kept when organizations get or change hosts. Unset: APP_URL's host.
+   */
+  ICAL_UID_DOMAIN: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/, "must be a domain name, e.g. cal.example.com")
+      .optional(),
+  ),
   AUTH_SECRET: z.string().min(32, "must be at least 32 characters"),
   ENCRYPTION_KEY: base64Key32,
   ENCRYPTION_KEY_PREVIOUS: z.preprocess(emptyToUndefined, base64Key32.optional()),

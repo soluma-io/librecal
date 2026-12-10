@@ -17,6 +17,7 @@ import { LOCKABLE_FIELDS, type LockableField } from "@/features/teams/schemas";
 import { deleteTeamEventTypeAction, saveHostsAction, saveManagedAction, saveTeamEventTypeAction } from "@/features/teams/server/actions";
 import { sessionActor } from "@/features/teams/server/actor";
 import { listMembers } from "@/features/teams/server/service";
+import { organizationEnv } from "@/features/instance/server/service";
 import { getEnv } from "@/lib/env";
 
 /**
@@ -32,7 +33,8 @@ export default async function TeamEventTypeEditorLayout({ params, children }: La
   if (!editor) notFound();
   const { user, team, et, managed } = editor;
   const t = await getTranslations("teams");
-  const env = getEnv();
+  // The organization's choices (the booking check in the preview), else the server's variables.
+  const env = await organizationEnv(getDb(), getEnv());
   const kind = { kind: "team", managed } as const;
   const base = editorBase({ kind: "team", teamId: id, id: eventTypeId });
   const members = (await listMembers(getDb(), sessionActor(user), id)).map((m) => ({ userId: m.userId, name: m.name }));

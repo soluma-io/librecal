@@ -332,7 +332,8 @@ What was built ([ADR-0016](../adr/0016-payments-adapter.md)); the draft's per-us
      booking page) and records its id and URL on the row. The booker is redirected to Stripe. If
      Stripe refuses or can't be reached, the payment is `failed`, the booking is released at once
      and the form says "Payment couldn't be started".
-  3. `POST /api/payments/stripe/webhook` verifies `Stripe-Signature` over the raw body (HMAC-SHA256,
+  3. `POST /api/payments/stripe/webhook/{organization}` (ADR-0023: the path names the organization,
+     whose own webhook secret is used) verifies `Stripe-Signature` over the raw body (HMAC-SHA256,
      300 s tolerance) and acts on:
 
      | Stripe event | Meetpad |

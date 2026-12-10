@@ -18,9 +18,9 @@ import { loadDashboard } from "@/features/dashboard/server/overview";
 import { listEventTypes } from "@/features/event-types/server/service";
 import { getProfile } from "@/features/settings/server/service";
 import { listMyInvitations } from "@/features/teams/server/service";
-import { getEnv } from "@/lib/env";
 import { requireUser } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("shell.home");
@@ -54,7 +54,7 @@ export default async function DashboardPage() {
   ]);
   const until = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone });
 
-  const appUrl = getEnv().APP_URL.replace(/\/$/, "");
+  const appUrl = await organizationAppUrl();
   const host = appUrl.replace(/^https?:\/\//, "");
   const username = profile?.username ?? null;
   const firstName = (profile?.name ?? user.name).split(" ")[0];

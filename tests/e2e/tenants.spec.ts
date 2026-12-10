@@ -77,6 +77,11 @@ test.describe("a server with several organizations", () => {
     expect(response.status()).toBe(404);
     // Health probes answer on any host.
     expect((await request.get(at("nobody.localhost", "/api/health/live"))).status()).toBe(200);
+    // So does Stripe's webhook per organization (the path names it). Acme has no payments, which
+    // the route answers itself (JSON, not the proxy's page).
+    const hook = await request.post(at("nobody.localhost", `/api/payments/stripe/webhook/${ACME.id}`), { data: "{}" });
+    expect(hook.status()).toBe(404);
+    expect(await hook.json()).toEqual({ error: "Payments are not configured" });
   });
 
   test("ignores an organization header sent by the client", async ({ request }) => {

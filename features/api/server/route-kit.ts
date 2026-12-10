@@ -10,12 +10,14 @@ import { getEnv } from "@/lib/env";
 import { IntegrationError } from "@/lib/integrations/errors";
 import { errorSummary, logger } from "@/lib/logger";
 import { MeetingInputError } from "./meetings";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 /** Shared glue of the `/api/v1` route handlers: authentication, envelope, error mapping. */
 
-export function apiContext(caller?: ApiCaller) {
+/** `appUrl`: the base of the links in answers, the organization's origin (ADR-0023). */
+export async function apiContext(caller?: ApiCaller) {
   const env = getEnv();
-  return { appUrl: env.APP_URL, meetingServerName: env.meetingServer?.name ?? null, username: caller?.user.username ?? null, now: Date.now() };
+  return { appUrl: await organizationAppUrl(), meetingServerName: env.meetingServer?.name ?? null, username: caller?.user.username ?? null, now: Date.now() };
 }
 
 /**

@@ -4,8 +4,9 @@
  * attributes are allowed because React and the theme switcher set them; they cannot execute code.
  *
  * Framing (EMB-005): every page sends `frame-ancestors 'none'` except public booking pages
- * requested in embed mode (`?embed=1`), which may be framed by the origins in
- * EMBED_ALLOWED_ORIGINS (default `*`, i.e. any http/https page). See docs/03-architecture/embeds.md.
+ * requested in embed mode (`?embed=1`), which may be framed by the origins of the organization's
+ * embed allow-list (Settings > Access), else EMBED_ALLOWED_ORIGINS (default `*`, i.e. any
+ * http/https page). See docs/03-architecture/embeds.md.
  */
 
 export const NO_FRAMING: readonly string[] = ["'none'"];
@@ -49,7 +50,7 @@ export class EmbedOriginsError extends Error {
 }
 
 /**
- * Parses EMBED_ALLOWED_ORIGINS (space- or comma-separated). Unset/empty means `*`; `none`
+ * Parses EMBED_ALLOWED_ORIGINS, or an organization's list (space- or comma-separated). Unset/empty means `*`; `none`
  * disables embedding entirely. Throws EmbedOriginsError on anything that is not a plain origin,
  * so a typo can never inject another CSP directive.
  */
@@ -97,13 +98,21 @@ export function isPublicBookingPath(pathname: string): boolean {
 }
 
 /**
+ * Whether a request's frame-ancestors come from the embed allow-list: a public booking page with
+ * `embed=1`. Only these need the organization's list (proxy.ts looks it up for them alone).
+ */
+export function usesEmbedAllowList(pathname: string, searchParams: URLSearchParams): boolean {
+  return pathname !== EMBED_PREVIEW_PATH && searchParams.get("embed") === "1" && isPublicBookingPath(pathname);
+}
+
+/**
  * frame-ancestors for one request: the embed allow-list for public booking pages with
  * `embed=1`, `'self'` for the embed builder's preview, `'none'` for everything else. An invalid
  * allow-list fails closed.
  */
 export function frameAncestorsFor(pathname: string, searchParams: URLSearchParams, allowedOrigins: string | undefined): readonly string[] {
   if (pathname === EMBED_PREVIEW_PATH) return SAME_ORIGIN_FRAMING;
-  if (searchParams.get("embed") !== "1" || !isPublicBookingPath(pathname)) return NO_FRAMING;
+  if (!usesEmbedAllowList(pathname, searchParams)) return NO_FRAMING;
   try {
     const origins = parseEmbedAllowedOrigins(allowedOrigins);
     // An explicit allow-list still lets the instance frame its own pages (the dashboard's embed

@@ -5,6 +5,7 @@ import type { Interval } from "@/lib/availability/types";
 import { getProvider } from "@/lib/integrations/registry";
 import type { BusyInterval, ProviderId } from "@/lib/integrations/types";
 import { errorSummary, logger } from "@/lib/logger";
+import { icalUidDomain } from "@/lib/tenant/ical-uid";
 import { isHostOf } from "@/features/bookings/server/core";
 import { type IntegrationDeps, withCredential } from "./credentials";
 
@@ -75,7 +76,7 @@ async function conflictCalendars(db: Database, userId: string, eventTypeId?: str
 }
 
 /** IDs/UIDs of external events that mirror this host's own bookings (TEAM-004: co-hosted too). */
-async function ownEventIds(db: Database, userId: string, window: Interval, appHost: string): Promise<Set<string>> {
+async function ownEventIds(db: Database, userId: string, window: Interval, uidDomain: string): Promise<Set<string>> {
   const rows = await db
     .select({ externalId: bookingReference.externalId, icalUid: booking.icalUid })
     .from(booking)
@@ -85,7 +86,7 @@ async function ownEventIds(db: Database, userId: string, window: Interval, appHo
   const ids = new Set<string>();
   for (const r of rows) {
     if (r.externalId) ids.add(r.externalId);
-    ids.add(`${r.icalUid}@${appHost}`); // CalDAV objects carry the booking's iCal UID
+    ids.add(`${r.icalUid}@${uidDomain}`); // CalDAV objects carry the booking's iCal UID
   }
   return ids;
 }
@@ -177,7 +178,7 @@ export async function getExternalBusy(
 
   // Only look up our own events when there is something to match them against.
   const hasIds = [...results.values()].some((list) => list.some((b) => b.externalEventId));
-  const own = hasIds ? await ownEventIds(deps.db, input.userId, input.window, new URL(deps.env.APP_URL).hostname) : new Set<string>();
+  const own = hasIds ? await ownEventIds(deps.db, input.userId, input.window, icalUidDomain(deps.env)) : new Set<string>();
   const busy = calendars.flatMap((cal) =>
     (results.get(cal.id) ?? [])
       .filter((b) => !(b.externalEventId && own.has(b.externalEventId)))

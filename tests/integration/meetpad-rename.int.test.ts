@@ -53,7 +53,7 @@ async function upgradeWith(settings: { appName: string | null; landingBody: stri
   await pool.query(`INSERT INTO instance_settings (id, app_name, landing_body) VALUES (1, $1, $2)`, [settings.appName, settings.landingBody]);
   await runMigrations(pool);
   await runMigrations(pool);
-  const { rows } = await pool.query(`SELECT app_name, landing_body FROM instance_settings WHERE id = 1`);
+  const { rows } = await pool.query(`SELECT app_name, landing_body FROM organization_settings`);
   return rows[0] as { app_name: string | null; landing_body: string | null };
 }
 

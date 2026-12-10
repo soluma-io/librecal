@@ -9,6 +9,7 @@ import { enqueue } from "@/lib/jobs/enqueue";
 import { errorSummary, logger } from "@/lib/logger";
 import { loadPaymentConfig, paymentFetch } from "./config";
 import { expirePayment, sendRefund, type TxEnqueue } from "./service";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 /** Enqueues inside the caller's transaction from the web process (the worker has its own). */
 export const enqueueInTx: TxEnqueue = async (tx, key, payload, options) => {
@@ -20,11 +21,11 @@ export const enqueueInTx: TxEnqueue = async (tx, key, payload, options) => {
  * The key is read when the first email is sealed: an account without bookings to email deletes
  * without one, and an email that can't be sealed is logged without holding up its cancellation.
  */
-export function deletionEmails(): DeletionEmails {
+export async function deletionEmails(): Promise<DeletionEmails> {
   const env = getEnv();
   let cipher: Cipher | undefined;
   return {
-    appUrl: env.APP_URL,
+    appUrl: await organizationAppUrl(),
     get cipher() {
       return (cipher ??= cipherFromEnv(env));
     },

@@ -67,7 +67,7 @@ async function idOf(db: Database, uid: string): Promise<string> {
 /** The booking as the API shows it, through its organizer: an admin who edits is not a host. */
 async function viewOf(db: Database, bookingId: string, uid: string, now: number) {
   const [row] = await db.select({ organizerId: booking.organizerId }).from(booking).where(eq(booking.id, bookingId));
-  const found = row ? await getApiBooking(db, row.organizerId, uid, { ...apiContext(), now }) : null;
+  const found = row ? await getApiBooking(db, row.organizerId, uid, { ...(await apiContext()), now }) : null;
   if (!found) throw new ApiWriteError("not_found", BOOKING_EDIT_MESSAGES.NOT_FOUND!);
   return found.view;
 }

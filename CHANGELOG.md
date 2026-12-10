@@ -6,6 +6,41 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.30.0] - 2026-12-10
+
+Each organization on a server has its own settings, links and payment account
+([ADR-0023](docs/adr/0023-many-organizations-in-one-server.md), Stage 3). A server with one
+organization behaves as before and needs no change. Migration `0040_organization_settings`.
+
+### Added
+- **Access settings that were environment variables.** Under **Settings > Access**, an
+  administrator chooses the booking check (captcha), the websites allowed to embed booking pages,
+  and whether people sign in only through the identity provider. "Server default" keeps
+  `CAPTCHA`, `EMBED_ALLOWED_ORIGINS` and `OIDC_ONLY` in charge, as before; `SIGNUP_MODE` was
+  already a setting.
+- **A Stripe account per organization**, with its webhook at
+  `/api/payments/stripe/webhook/<organization>`, checked with that organization's secret.
+  Settings > Payments shows the URL.
+- `ICAL_UID_DOMAIN` (optional): the domain in calendar invitations' `UID`s. Defaults to the host of
+  `APP_URL`, as before.
+- `cli rotate-keys` without `ENCRYPTION_KEY_PREVIOUS` binds values sealed before 0.30 to their
+  organization.
+
+### Changed
+- `instance_settings` is now `organization_settings`, one row per organization; `payment_settings`
+  is keyed by organization too.
+- Links in emails, reminders, invitations and calendar files point at the organization's own host
+  (`APP_URL` on a server with one organization).
+- Sealed values (calendar tokens, payment keys, webhook secrets) carry their organization, so one
+  copied into another organization's row doesn't open. Values sealed by 0.29 keep opening.
+- Limits on public booking endpoints count per organization, and one address across all
+  organizations up to four times one organization's allowance.
+- Saving settings clears only that organization's cached pages.
+
+### Deprecated
+- `/api/payments/stripe/webhook` without an organization serves the `default` organization until
+  0.31. Point the Stripe endpoint at `/api/payments/stripe/webhook/default`.
+
 ## [0.29.0] - 2026-12-09
 
 One server can serve several organizations, each on its own hosts and with its own accounts
