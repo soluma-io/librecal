@@ -1,11 +1,13 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/db/client";
-import { organization, organizationDomain, rateLimit, user } from "@/db/schema";
+import { account, organization, organizationDomain, rateLimit, user } from "@/db/schema";
 import { createTenantDatabase, runAsTenant } from "@/db/tenant";
+import { setDisabledBySubject } from "@/features/admin-users/server/by-subject";
 import { setUserDisabled } from "@/features/admin-users/server/service";
 import { addOrganizationDomain, PlatformError } from "@/features/platform/server/organizations";
 import { createSmsSendHandler } from "@/jobs/sms-send";
+import { OIDC_PROVIDER_ID } from "@/lib/auth/oidc";
 import { createCipher } from "@/lib/crypto/encryption";
 import { assertSeatAvailable, EntitlementError, entitlementsFor, NO_LIMITS } from "@/lib/entitlements";
 import type { SmsMessage } from "@/lib/integrations/sms/types";
@@ -92,6 +94,16 @@ describe("seats", () => {
     await expect(inA(() => setUserDisabled(app.db, "admin_a", "a2", false))).resolves.toMatchObject({ allowed: true });
     await expect(inA(() => setUserDisabled(app.db, "admin_a", "a2", true))).resolves.toMatchObject({ allowed: true });
     await expect(inA(() => setUserDisabled(app.db, "admin_a", "a3", false))).resolves.toMatchObject({ allowed: true });
+  });
+
+  it("keeps the identity provider from turning an account on past the plan's seats", async () => {
+    await person(A, "a1");
+    await person(A, "a2");
+    await person(A, "a3", { disabledAt: new Date() });
+    await owner.db.insert(account).values({ id: "acc-a3", organizationId: A, userId: "a3", providerId: OIDC_PROVIDER_ID, accountId: "sub-a3" });
+    expect(await inA(() => setDisabledBySubject(app.db, "sub-a3", false))).toEqual({ ok: false, reason: "SEAT_LIMIT" });
+    await owner.db.update(user).set({ disabledAt: new Date() }).where(eq(user.id, "a2"));
+    expect(await inA(() => setDisabledBySubject(app.db, "sub-a3", false))).toEqual({ ok: true, found: 1, changed: 1, sessionsEnded: 0 });
   });
 
   it("reads only the organization's own plan as the app role", async () => {

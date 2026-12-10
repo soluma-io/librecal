@@ -29,8 +29,9 @@ Every request sends `Authorization: Bearer <PLATFORM_API_TOKEN>`. A missing or w
 The platform API answers only on a host that serves no organization, such as the server's own
 address (`APP_URL`) or an internal address that reaches the server. On a host that serves an
 organization (`acme.example.com`), `/api/platform/*` answers `404`, so the people of an
-organization can never reach it. Keep the API on a private network or behind an allow-list where
-you can.
+organization can never reach it. Any other host name that reaches the server gets through, so
+the token is what protects the API: keep it secret, and keep the API on a private network or
+behind an allow-list where you can.
 
 Answers are JSON with `Cache-Control: no-store`.
 
@@ -86,8 +87,11 @@ Creates an organization and invites its first administrator. In one transaction 
    invitation email, which links to the new host's sign-in page;
 5. queues an `organization.created` event, when `PLATFORM_EVENTS_URL` is set.
 
-The invited person signs in with "Email me a sign-in link", or with the organization's sign-in
-provider, and their account becomes the organization's administrator. Nobody else becomes an
+The invited person signs in with "Email me a sign-in link" on the organization's host, and their
+account becomes the organization's administrator. An account made another way (a password, or a
+sign-in provider) doesn't take the invitation's role, so that nobody who knows the address can
+claim it first; if that happens, `node cli.js create-admin <email> --organization <id>` makes the
+person administrator. Nobody else becomes an
 administrator by signing up first. On a shared server, the first account to arrive gets no
 special role.
 
@@ -134,6 +138,10 @@ Answers `200` with the organization object.
 - The server that handled the request applies a status change at once. Other servers and worker
   processes pick it up within a minute.
 - Going from `active` to `suspended` or `cancelled` sends an `organization.suspended` event.
+  A change between `suspended` and `cancelled`, or back to `active`, sends none.
+- While an organization is not active, its workflow messages, SMS, webhooks and booking start
+  and end notices are dropped, not held: reactivating it doesn't send them late. Emails, payments
+  and refunds still go out.
 - Lowering `seatLimit` below the seats in use disables nobody. It only stops new accounts until
   the count is under the limit.
 

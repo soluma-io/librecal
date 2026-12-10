@@ -3,6 +3,7 @@ import type { Database, Tx } from "@/db/client";
 import { account, session, user } from "@/db/schema";
 import { recordAudit } from "@/features/audit/server/record";
 import { OIDC_PROVIDER_ID } from "@/lib/auth/oidc";
+import { assertSeatAvailable, EntitlementError } from "@/lib/entitlements";
 
 /**
  * Soluma (AUTH-007): the identity provider's accounts hook turns an account off or on by the
@@ -10,11 +11,12 @@ import { OIDC_PROVIDER_ID } from "@/lib/auth/oidc";
  * this app share. Off: disabledAt set and every session deleted at once, as an admin's "disable"
  * does (features/admin-users/server/service.ts); apps stop acting for a disabled account
  * (lib/api/auth.ts). On: disabledAt cleared; the person signs in again. The last active admin is
- * never turned off.
+ * never turned off, and on a server with several organizations an account is not turned on when
+ * its organization's plan has no free seat (lib/entitlements.ts).
  */
 export type SubjectResult =
   | { ok: true; found: number; changed: number; sessionsEnded: number }
-  | { ok: false; reason: "LAST_ADMIN" };
+  | { ok: false; reason: "LAST_ADMIN" | "SEAT_LIMIT" };
 
 /** ADM-010: each account the provider turned off or on, by the system (no person acted here). */
 async function recordChanges(tx: Tx, changed: { id: string; email: string }[], disabled: boolean): Promise<void> {
@@ -39,6 +41,14 @@ export async function setDisabledBySubject(db: Database, sub: string, disabled: 
     const ids = [...new Set(owners.map((o) => o.id))];
     if (!ids.length) return { ok: true, found: 0, changed: 0, sessionsEnded: 0 } as const;
     if (!disabled) {
+      if (owners.some((o) => o.disabledAt)) {
+        try {
+          await assertSeatAvailable(tx);
+        } catch (error) {
+          if (error instanceof EntitlementError) return { ok: false, reason: "SEAT_LIMIT" } as const;
+          throw error;
+        }
+      }
       const changed = await tx.update(user).set({ disabledAt: null }).where(and(inArray(user.id, ids), isNotNull(user.disabledAt))).returning({ id: user.id, email: user.email });
       await recordChanges(tx, changed, false);
       return { ok: true, found: ids.length, changed: changed.length, sessionsEnded: 0 } as const;

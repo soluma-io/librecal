@@ -359,8 +359,11 @@ Left for later:
 
 - A seat check and an account creation can race, so two sign-ups at the last seat may both land.
   The control plane sees the count in `organization.seats_changed`.
-- An invited first admin who signs in through the server's OIDC provider instead of the email link
-  doesn't get the invitation's role yet (the invitation is honoured on email-verified accounts).
+- An invited first admin who signs up with a password or through the server's OIDC provider
+  instead of the email link doesn't get the invitation's role (it is honoured only on accounts
+  made by the email link, so nobody can claim it first); `cli create-admin` fixes that.
+- The identity provider's accounts hook can't turn an account on past the plan's seats either
+  (`SEAT_LIMIT`, 409).
 - Deleting an organization (its audit rows are append-only) is not part of the API.
 
 ## Consequences
