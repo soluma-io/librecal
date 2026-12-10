@@ -1,6 +1,7 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { booking, credential, delegationCredential, oidcProvider, payment, paymentSettings, privateLink, teamInviteLink, webhook } from "@/db/schema";
+import { booking, credential, delegationCredential, oidcProvider, payment, paymentSettings, privateLink, smtpOverride, teamInviteLink, webhook } from "@/db/schema";
+import { SMTP_OVERRIDE_AAD } from "@/features/mail/server/smtp-override";
 import { type Cipher, DecryptionError } from "./encryption";
 
 /**
@@ -90,6 +91,13 @@ const TARGETS: readonly Target[] = [
     aad: "oidc_provider:client_secret",
     load: (db) => db.select({ id: oidcProvider.organizationId, organizationId: oidcProvider.organizationId, value: oidcProvider.clientSecretSealed }).from(oidcProvider),
     save: (db, row, value) => db.update(oidcProvider).set({ clientSecretSealed: value }).where(eq(oidcProvider.organizationId, row.organizationId)),
+  },
+  {
+    // An organization's own SMTP server (`cli set-smtp`).
+    name: "smtp_override",
+    aad: SMTP_OVERRIDE_AAD,
+    load: (db) => db.select({ id: smtpOverride.organizationId, organizationId: smtpOverride.organizationId, value: smtpOverride.settingsSealed }).from(smtpOverride),
+    save: (db, row, value) => db.update(smtpOverride).set({ settingsSealed: value }).where(eq(smtpOverride.organizationId, row.organizationId)),
   },
 ];
 
