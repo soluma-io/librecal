@@ -10,7 +10,7 @@ import { TeamsList } from "@/features/admin-teams/components/teams-list";
 import { listTeams, parseTeamFilter } from "@/features/admin-teams/server/list";
 import { listMyTeams } from "@/features/teams/server/service";
 import { requireUser } from "@/lib/auth/session";
-import { getEnv } from "@/lib/env";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("adminTeams"))("title") };
@@ -46,7 +46,7 @@ export default async function TeamsPage({ searchParams }: PageProps<"/teams">) {
     <PageFrame
       kind="list"
       header={<PageHeader actions={<PrimaryAction href={sheetHref} label={t("newTeamShort")} />} />}
-      sheet={one(params.sheet) === "new" && <NewTeamSheet appUrl={getEnv().APP_URL.replace(/\/$/, "")} closeHref={list} />}
+      sheet={one(params.sheet) === "new" && <NewTeamSheet appUrl={await organizationAppUrl()} closeHref={list} />}
     >
       <TeamsList rows={rows} query={filter.query} />
     </PageFrame>

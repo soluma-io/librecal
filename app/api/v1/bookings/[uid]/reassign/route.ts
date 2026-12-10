@@ -38,7 +38,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/bookings
       throw error;
     }
     // The new host is a host of the booking now; the actor may be an admin who is not.
-    const after = await getApiBooking(db, toUserId, uid, apiContext(caller));
+    const after = await getApiBooking(db, toUserId, uid, await apiContext(caller));
     return ok(request, after?.view ?? null);
   });
 }

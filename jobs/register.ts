@@ -13,6 +13,7 @@ import type { Env } from "@/lib/env";
 import { createSafeFetch } from "@/lib/integrations/safe-fetch";
 import { smsSenderFromEnv } from "@/lib/integrations/sms";
 import { asJobOrganization, enqueueWith } from "@/lib/jobs/enqueue";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 import { type EmailRequest, QUEUES, SCHEDULES, sealEmail } from "@/lib/jobs/queues";
 import type { EnqueueJob } from "./booking-effects";
 import { createBookingEndedHandler } from "./booking-ended";
@@ -45,6 +46,15 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
     const handler = rest.pop() as (jobs: Job<unknown>[]) => Promise<unknown>;
     return (boss.work as (...args: unknown[]) => Promise<string>)(name, ...rest, asJobOrganization(handler));
   }) as PgBoss["work"];
+  /**
+   * A consumer whose links (emails, SMS, calendar files) point at its job's organization: its
+   * handler is made for each job, inside the job's organization, with that organization's origin
+   * (ADR-0023). Handlers are plain closures over their deps, so this costs nothing.
+   */
+  const withAppUrl =
+    <J>(build: (appUrl: string) => (jobs: J[]) => Promise<void>) =>
+    async (jobs: J[]) =>
+      build(await organizationAppUrl())(jobs);
   const enqueueEmail = async (email: EmailRequest, id?: string) => {
     await enqueueWith(boss, "emailSend", sealEmail(deps.cipher, email), id ? { id } : {});
   };
@@ -71,7 +81,7 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
     { batchSize: 1, localConcurrency: 4, ...polling },
     createEmailSendHandler({
       ...deps,
-      branding: async () => emailBranding(await getInstanceSettings(deps.db), deps.env.APP_URL),
+      branding: async () => emailBranding(await getInstanceSettings(deps.db), await organizationAppUrl()),
       localeFor: (email) =>
         deps.db
           .select({ locale: user.locale })
@@ -85,23 +95,28 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
   await work(
     QUEUES.bookingProcess.name,
     { batchSize: 1, includeMetadata: true, localConcurrency: 2, ...polling },
-    createBookingProcessHandler({ db: deps.db, cipher: deps.cipher, appUrl: deps.env.APP_URL, authSecret: deps.env.AUTH_SECRET, integrations, enqueueEmail, enqueueJob, payments }),
+    withAppUrl((appUrl) =>
+      createBookingProcessHandler({ db: deps.db, cipher: deps.cipher, appUrl, authSecret: deps.env.AUTH_SECRET, integrations, enqueueEmail, enqueueJob, payments }),
+    ),
   );
   const sms = smsSenderFromEnv(deps.env);
+  const workflowFetch = createSafeFetch({ allowPrivate: deps.env.WEBHOOK_ALLOW_PRIVATE });
   await work(
     QUEUES.workflowRun.name,
     { batchSize: 1, localConcurrency: 2, ...polling },
-    createWorkflowRunHandler({
-      db: deps.db,
-      appUrl: deps.env.APP_URL,
-      cipher: deps.cipher,
-      enqueueEmail,
-      enqueueJob,
-      sms,
-      fetch: createSafeFetch({ allowPrivate: deps.env.WEBHOOK_ALLOW_PRIVATE }),
-      now: Date.now,
-      allowPrivate: deps.env.WEBHOOK_ALLOW_PRIVATE,
-    }),
+    withAppUrl((appUrl) =>
+      createWorkflowRunHandler({
+        db: deps.db,
+        appUrl,
+        cipher: deps.cipher,
+        enqueueEmail,
+        enqueueJob,
+        sms,
+        fetch: workflowFetch,
+        now: Date.now,
+        allowPrivate: deps.env.WEBHOOK_ALLOW_PRIVATE,
+      }),
+    ),
   );
   await work(
     QUEUES.smsSend.name,

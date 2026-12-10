@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request, ctx: RouteContext<"/api/v1/event-types/[id]">) {
   const { id } = await ctx.params;
   return withCaller(request, "event_types:read", async (caller) => {
-    const view = await getApiEventType(getDb(), caller.user.id, id, apiContext(caller));
+    const view = await getApiEventType(getDb(), caller.user.id, id, await apiContext(caller));
     return view ? ok(request, view) : fail(request, "not_found", "No such event type of yours.");
   });
 }
@@ -20,12 +20,12 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/v1/event-t
   return withCaller(request, "event_types:write", async (caller) => {
     const body = await readJson(request, 64 * 1024);
     if (body === undefined) return fail(request, "validation_failed", "Send a JSON body of at most 64 KB.");
-    return respond(request, await patchApiEventType(getDb(), caller.user.id, id, body, apiContext(caller)));
+    return respond(request, await patchApiEventType(getDb(), caller.user.id, id, body, await apiContext(caller)));
   });
 }
 
 /** DELETE /api/v1/event-types/{id} (event_types:write): refused while it has upcoming bookings. */
 export async function DELETE(request: Request, ctx: RouteContext<"/api/v1/event-types/[id]">) {
   const { id } = await ctx.params;
-  return withCaller(request, "event_types:write", async (caller) => respond(request, await deleteApiEventType(getDb(), caller.user.id, id, apiContext(caller).now)));
+  return withCaller(request, "event_types:write", async (caller) => respond(request, await deleteApiEventType(getDb(), caller.user.id, id, (await apiContext(caller)).now)));
 }

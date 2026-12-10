@@ -10,5 +10,5 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(request: Request, ctx: RouteContext<"/api/v1/teams/[id]/bookings">) {
   const { id } = await ctx.params;
-  return withCaller(request, "teams:read", async (caller) => handleTeamBookings(request, getDb(), caller, id, apiContext(caller)));
+  return withCaller(request, "teams:read", async (caller) => handleTeamBookings(request, getDb(), caller, id, await apiContext(caller)));
 }

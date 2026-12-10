@@ -8,6 +8,7 @@ import { paymentsToReview } from "@/features/payments/server/review";
 import { requireAdmin } from "@/lib/auth/session";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("payments"))("title") };
@@ -30,7 +31,7 @@ export default async function PaymentsSettingsPage({ searchParams }: PageProps<"
   const prefs = { locale, timeZone: admin.timeZone ?? "UTC", hour12: admin.timeFormat === 12 };
   return (
     <>
-      <PaymentsPage view={view} webhookUrl={webhookEndpoint(env.APP_URL)} review={review} prefs={prefs} />
+      <PaymentsPage view={view} webhookUrl={webhookEndpoint(await organizationAppUrl())} review={review} prefs={prefs} />
       {one(params.sheet) === "keys" && view.source !== "env" && <PaymentKeysSheet connected={view.source !== null} />}
     </>
   );

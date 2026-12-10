@@ -3,7 +3,7 @@ import { renderEmail } from "@/lib/email/templates";
 import { emailContent } from "@/lib/jobs/queues";
 import { instanceInvitationEmail } from "./invitations";
 
-const env = { APP_URL: "https://cal.example.com/", OIDC_ONLY: false, oidc: null };
+const env = { appUrl: "https://cal.example.com/", OIDC_ONLY: false, oidc: null };
 const oidc = { name: "Acme ID" } as unknown as NonNullable<Parameters<typeof instanceInvitationEmail>[0]["oidc"]>;
 
 describe("instance invitation email", () => {

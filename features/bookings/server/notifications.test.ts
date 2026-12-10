@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { emailContent } from "@/lib/jobs/queues";
 import { bookingIcs, buildBookingEmails } from "./notifications";
 import type { BookingDetails } from "./service";
@@ -71,6 +71,18 @@ const APP = "https://cal.example.com";
 const NOW = Date.parse("2026-10-01T00:00:00Z");
 
 describe("buildBookingEmails (NTF-002, NTF-003)", () => {
+  it("links to the organization's origin, while the calendar UID keeps the server's domain", () => {
+    vi.stubEnv("APP_URL", "https://cal.example.com");
+    const [attendee] = buildBookingEmails({ kind: "scheduled", details: details(), token: "T", rescheduled: false }, "https://acme.example.org", NOW);
+    const props = attendee.template === "booking-scheduled" ? attendee.props : null;
+    expect(props?.manageUrl).toBe("https://acme.example.org/booking/UID123?token=T");
+    expect(props?.ics?.content).toContain("URL:https://acme.example.org/booking/UID123");
+    expect(props?.ics?.content).toContain("UID:ICAL1@cal.example.com");
+    vi.stubEnv("ICAL_UID_DOMAIN", "uid.example.net");
+    expect(bookingIcs(details(), "REQUEST", "https://acme.example.org", NOW)).toContain("UID:ICAL1@uid.example.net");
+    vi.unstubAllEnvs();
+  });
+
   it("emails the attendee, guests and host, each in their own zone and clock", () => {
     const emails = buildBookingEmails({ kind: "scheduled", details: details(), token: "SECRET", rescheduled: false }, APP, NOW);
     expect(emails.map((e) => e.to)).toEqual(["grace@x.test", "guest@x.test", "ada@x.test"]);

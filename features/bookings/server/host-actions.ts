@@ -16,6 +16,7 @@ import { errorSummary, logger } from "@/lib/logger";
 import { cancelNotice } from "../booking-link";
 import { requestReschedule, rescheduleRequestEmail } from "./reschedule-request";
 import { BookingFailure, cancelByHost } from "./service";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 const schema = z.object({
   bookingId: z.string().min(1).max(64),
@@ -73,7 +74,7 @@ export async function requestRescheduleAction(_prev: ActionState, formData: Form
     bookingId: parsed.data.bookingId,
     message: parsed.data.reason,
     now: Date.now(),
-    appUrl: env.APP_URL,
+    appUrl: await organizationAppUrl(),
   });
   if (!result.ok) {
     return {

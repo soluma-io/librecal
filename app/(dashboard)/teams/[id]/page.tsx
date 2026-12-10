@@ -14,9 +14,9 @@ import { sessionActor } from "@/features/teams/server/actor";
 import { orNotFound } from "@/features/teams/server/load";
 import { requireUser } from "@/lib/auth/session";
 import { isValidTimeZone } from "@/lib/availability/tz";
-import { getEnv } from "@/lib/env";
 import { loadTeamPage } from "./load";
 import { availabilityTab, eventTypesTab, settingsTab, workflowsTab } from "./panels";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("teams.meta");
@@ -56,7 +56,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
   const db = getDb();
   const actor = sessionActor(user);
   const { team, viewer } = await orNotFound(loadTeamPage(db, actor, id));
-  const appUrl = getEnv().APP_URL.replace(/\/$/, "");
+  const appUrl = await organizationAppUrl();
   const ctx: TeamTabContext = {
     db,
     actor,

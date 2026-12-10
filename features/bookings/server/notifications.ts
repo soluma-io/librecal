@@ -1,6 +1,7 @@
 import { formatDateTimeRange, prefers12Hour } from "@/lib/format";
 import { buildIcs, buildIcsCalendar, type IcsEvent } from "@/lib/ics";
 import type { EmailRequest } from "@/lib/jobs/queues";
+import { serverIcalUidDomain } from "@/lib/tenant/ical-uid";
 import { hostBookingUrl } from "../booking-link";
 import { paidMoney } from "../payment-view";
 import type { AttendeeRow, BookingDetails, BookingRow } from "./service";
@@ -95,10 +96,14 @@ function visibleAttendees(details: BookingDetails, viewer?: AttendeeRow): Attend
   return details.attendees.filter((a) => a.id === viewer.id);
 }
 
+/**
+ * `appUrl` is the base of the event's link: the organization's origin (ADR-0023). The UID keeps
+ * the server's domain whatever the organization's host (`serverIcalUidDomain`).
+ */
 function icsEvent(details: BookingDetails, row: BookingRow, appUrl: string, now: number, options: { anonymous?: boolean; viewer?: AttendeeRow } = {}): IcsEvent {
   const hostname = new URL(appUrl).hostname;
   return {
-    uid: `${row.icalUid}@${hostname}`,
+    uid: `${row.icalUid}@${serverIcalUidDomain(appUrl)}`,
     sequence: row.sequence,
     start: row.startAt.getTime(),
     end: row.endAt.getTime(),

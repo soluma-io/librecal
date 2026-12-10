@@ -12,7 +12,6 @@ import { CopyButton } from "@/features/dashboard/components/copy-button";
 import { EmbedSheet } from "@/features/embed/components/embed-sheet";
 import { formTarget } from "@/features/embed/targets";
 import { requestTime } from "@/lib/clock";
-import { getEnv } from "@/lib/env";
 import { routedTo } from "../overview";
 import { formHref, type FormTab } from "../paths";
 import { DEFAULT_ROUTING_FORM } from "../schemas";
@@ -22,6 +21,7 @@ import { responseTitles } from "../server/overview";
 import { listEventTypeOptions, type RoutingFormRow } from "../server/service";
 import { FormActionsMenu } from "./delete-form-button";
 import { ROUTING_FORM_ID, RoutingFormBuilder } from "./routing-form-builder";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 /**
  * Where a form stands under its place (Routing forms for a person's, Teams for a team's): the levels
@@ -80,7 +80,7 @@ export async function RoutingFormView({
   const now = requestTime();
   const recent = rows.filter((r) => now - r.createdAt.getTime() < 30 * DAY_MS).length;
   const ownerKey = form.teamId ?? "personal";
-  const appUrl = getEnv().APP_URL.replace(/\/$/, "");
+  const appUrl = await organizationAppUrl();
   const publicUrl = `${appUrl}/forms/${form.id}`;
   const headlessUrl = `${publicUrl}/route?${form.fields[0]?.key ?? "field"}=value`;
   const href = (to?: FormTab) => formHref(form, to);

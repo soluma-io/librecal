@@ -89,7 +89,7 @@ const providerFetch: FetchLike = async (url, init) => {
 };
 
 function deps(): IntegrationDeps {
-  const real = createIntegrationDeps({ db, env, cipher: cipher(), sendEmail: async (email) => void sent.push(email) });
+  const real = createIntegrationDeps({ db, env, cipher: cipher(), sendEmail: async (email) => void sent.push(email), appUrl: async () => env.APP_URL });
   return { ...real, fetchFor: () => providerFetch, now: () => now };
 }
 

@@ -62,6 +62,12 @@ describe("parseEnv", () => {
     expect(parseEnv({ ...base, APP_URL: "https://cal.example.com/" }).APP_URL).toBe("https://cal.example.com");
   });
 
+  it("takes an optional ICAL_UID_DOMAIN, a domain name", () => {
+    expect(parseEnv(base).ICAL_UID_DOMAIN).toBeUndefined();
+    expect(parseEnv({ ...base, ICAL_UID_DOMAIN: " Cal.Example.com " }).ICAL_UID_DOMAIN).toBe("cal.example.com");
+    expect(() => parseEnv({ ...base, ICAL_UID_DOMAIN: "https://cal.example.com" })).toThrow(/ICAL_UID_DOMAIN/);
+  });
+
   it("names every missing or invalid variable in the error", () => {
     const run = () => parseEnv({ APP_URL: "not-a-url" });
     expect(run).toThrow(EnvValidationError);

@@ -10,6 +10,7 @@ import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { getEnv } from "@/lib/env";
 import { type BulkItemResult, bulkCancel, bulkNoShow, bulkRequestReschedule, MAX_BULK } from "./bulk";
 import { sessionActor } from "@/features/teams/server/actor";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 const ids = z.array(z.string().max(64)).min(1).max(MAX_BULK);
 
@@ -47,7 +48,7 @@ export async function bulkRequestRescheduleAction(payload: unknown): Promise<Bul
   const parsed = rescheduleSchema.safeParse(payload);
   if (!parsed.success) return INVALID;
   const env = getEnv();
-  const results = await bulkRequestReschedule(getDb(), cipherFromEnv(env), bookingActionJobs, { actorId: user.id, ...parsed.data, now: Date.now(), appUrl: env.APP_URL });
+  const results = await bulkRequestReschedule(getDb(), cipherFromEnv(env), bookingActionJobs, { actorId: user.id, ...parsed.data, now: Date.now(), appUrl: await organizationAppUrl() });
   return summarize(results, "asked for a new time");
 }
 

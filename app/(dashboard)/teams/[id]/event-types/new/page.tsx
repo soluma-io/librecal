@@ -15,6 +15,7 @@ import { orNotFound } from "@/features/teams/server/load";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 import { loadTeamPage } from "../../load";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("teams.meta");
@@ -41,7 +42,7 @@ export default async function NewTeamEventTypePage({ params, searchParams }: Pag
       config={{
         team: true,
         isNew: true,
-        profileUrl: `${env.APP_URL}/team/${team.slug}`,
+        profileUrl: `${await organizationAppUrl()}/team/${team.slug}`,
         hostName: team.name,
         schedules: [],
         calendars: [],

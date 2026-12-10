@@ -4,6 +4,7 @@ import { enqueue } from "@/lib/jobs/enqueue";
 import { sealEmail } from "@/lib/jobs/queues";
 import { errorSummary, logger } from "@/lib/logger";
 import { type BookingEmailEvent, buildBookingEmails } from "./notifications";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 /**
  * Queues booking emails after the booking transaction committed. A queueing failure must not
@@ -14,7 +15,7 @@ export async function sendBookingEmails(event: BookingEmailEvent, now = Date.now
   const cipher = cipherFromEnv(env);
   let emails;
   try {
-    emails = buildBookingEmails(event, env.APP_URL, now);
+    emails = buildBookingEmails(event, await organizationAppUrl(), now);
   } catch (error) {
     logger.error("booking.email_build_failed", { bookingId: event.details.booking.id, ...errorSummary(error) });
     return;

@@ -6,7 +6,6 @@ import { invitationEmail } from "@/features/teams/server/invitation-email";
 import { createInviteLink, inviteLinkForJoin, joinByLink } from "@/features/teams/server/invites";
 import { listMyInvitations } from "@/features/teams/server/service";
 import { idle } from "@/lib/actions";
-import type { Env } from "@/lib/env";
 import { testDatabase } from "./helpers";
 import { adminActor, manager, NOW, person, world } from "./team-fixtures";
 import type { TeamActor } from "@/features/teams/server/access";
@@ -176,7 +175,7 @@ describe("email invitations and the Home card", () => {
   });
 
   it("builds the same Home link for the API's invitations", () => {
-    const email = invitationEmail({ APP_URL: "https://cal.test", OIDC_ONLY: false } as Env, { teamName: "Acme", inviterName: "Bob" }, "x@example.com");
+    const email = invitationEmail({ appUrl: "https://cal.test", OIDC_ONLY: false, oidc: null }, { teamName: "Acme", inviterName: "Bob" }, "x@example.com");
     expect(email.props).toMatchObject({ url: "https://cal.test/home" });
   });
 });

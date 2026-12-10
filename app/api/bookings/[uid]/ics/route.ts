@@ -1,7 +1,7 @@
 import { getDb } from "@/db/client";
 import { bookingIcs } from "@/features/bookings/server/notifications";
 import { findBookingForManage } from "@/features/bookings/server/service";
-import { getEnv } from "@/lib/env";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +21,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/bookings/[ui
         attendees: [],
         booking: { ...found.booking, title: `${found.eventType.title} with ${found.host.name}`, notes: null, locationValue: null },
       };
-  const ics = bookingIcs(details, cancelled ? "CANCEL" : "REQUEST", getEnv().APP_URL, Date.now(), {
+  const ics = bookingIcs(details, cancelled ? "CANCEL" : "REQUEST", await organizationAppUrl(), Date.now(), {
     anonymous: !participant,
     viewer: found.seat ?? undefined,
   });

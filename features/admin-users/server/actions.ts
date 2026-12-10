@@ -86,7 +86,7 @@ export async function deleteUserAction(_prev: ActionState, formData: FormData): 
     if (!prepared.allowed) return { status: "error", message: REFUSALS[prepared.reason] };
     deleted = await deleteAccount(db, target, Date.now(), {
       payments,
-      emails: deletionEmails(),
+      emails: await deletionEmails(),
       cleanupExternal: (bookingId) => syncCancelled(getIntegrationDeps(), bookingId),
     });
   } catch (error) {

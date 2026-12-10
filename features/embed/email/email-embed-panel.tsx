@@ -49,7 +49,7 @@ export function EmailEmbedPanel({
   appUrl,
 }: {
   target: EmbedTarget;
-  /** The instance's canonical URL (APP_URL); links must not depend on how the dashboard was reached. */ appUrl?: string;
+  /** The organization's primary origin (ADR-0023); links must not depend on which host the dashboard was reached on. */ appUrl?: string;
 }) {
   const t = useTranslations("embed.panel");
   if (!target.booking || target.booking.durations.length === 0) {

@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request, ctx: RouteContext<"/api/v1/bookings/[uid]">) {
   const { uid } = await ctx.params;
   return withCaller(request, "bookings:read", async (caller) => {
-    const found = await getApiBooking(getDb(), caller.user.id, uid, apiContext(caller));
+    const found = await getApiBooking(getDb(), caller.user.id, uid, await apiContext(caller));
     return found ? ok(request, found.view) : fail(request, "not_found", "No such booking of yours.");
   });
 }

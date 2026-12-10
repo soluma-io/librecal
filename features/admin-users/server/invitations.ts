@@ -163,10 +163,10 @@ export async function acceptInstanceInvitation(db: Database, account: { id: stri
 /**
  * The email an invited address gets: who invited it, as what, and a link to the sign-in page, where
  * "Email me a sign-in link" creates the account (a password sign-up is refused while sign-ups are
- * invite-only). With OIDC_ONLY, the provider's name instead.
+ * invite-only). With OIDC_ONLY, the provider's name instead. `appUrl`: the organization's origin.
  */
 export function instanceInvitationEmail(
-  env: Pick<Env, "APP_URL" | "OIDC_ONLY" | "oidc">,
+  env: Pick<Env, "OIDC_ONLY" | "oidc"> & { appUrl: string },
   invite: { inviterName: string; role: UserRole },
   to: string,
 ): EmailRequest {
@@ -176,7 +176,7 @@ export function instanceInvitationEmail(
     props: {
       inviterName: invite.inviterName,
       role: invite.role,
-      url: `${env.APP_URL.replace(/\/$/, "")}/login`,
+      url: `${env.appUrl.replace(/\/$/, "")}/login`,
       ...(env.OIDC_ONLY && env.oidc && { signInWith: env.oidc.name }),
     },
   };

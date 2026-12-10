@@ -37,7 +37,7 @@ export default async function AccessSettingsPage({ searchParams }: PageProps<"/s
     signupsSince(db, monthStart),
     countWithoutTwoFactor(db),
     loadSsoSection(db, { id: admin.id, role: admin.role ?? "user", name: admin.name, email: admin.email }, {
-      appUrl: env.APP_URL,
+      appUrl: env.APP_URL, // SAML's ACS and metadata URLs, as features/sso/server/actions.ts
       oidcOnly: env.OIDC_ONLY,
       sheet: one(params.sheet),
     }),

@@ -37,8 +37,8 @@ import { durationsOf, type EventTypeView, listEventTypes } from "@/features/even
 import { getProfile } from "@/features/settings/server/service";
 import { requireUser } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
-import { getEnv } from "@/lib/env";
 import { sessionActor } from "@/features/teams/server/actor";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("eventTypes.list");
@@ -111,7 +111,7 @@ export default async function EventTypesPage({ searchParams }: PageProps<"/event
   ]);
   const teamTypes = visibleTeamTypes(allTeamTypes);
 
-  const appUrl = getEnv().APP_URL.replace(/\/$/, "");
+  const appUrl = await organizationAppUrl();
   const username = profile?.username ?? user.username ?? null;
   const pageUrl = username ? `${appUrl}/${username}` : null;
   const mine = eventTypes.map((et) => toRow(et, weekCounts, pageUrl, username, say, locale));

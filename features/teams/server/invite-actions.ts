@@ -14,6 +14,7 @@ import { TeamError } from "./access";
 import { audited } from "./audited";
 import { invitationEmail } from "./invitation-email";
 import { ALREADY_MEMBER_ROW, type CsvInviteOutcome, createInviteLink, importInvitesCsv, revokeInviteLink } from "./invites";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 /** TEAM-019 server actions. Authentication here; who may do what is checked in the services. */
 
@@ -72,7 +73,8 @@ export async function importInvitesCsvAction(teamId: string, _prev: CsvInviteOut
   }
   const env = getEnv();
   const cipher = cipherFromEnv(env);
-  for (const invite of result.invited) await enqueue("emailSend", sealEmail(cipher, invitationEmail(env, invite, invite.email)));
+  const links = { ...env, appUrl: await organizationAppUrl() };
+  for (const invite of result.invited) await enqueue("emailSend", sealEmail(cipher, invitationEmail(links, invite, invite.email)));
   revalidatePath(teamPath(teamId));
   const skipped = result.failed.filter((f) => f.message === ALREADY_MEMBER_ROW && f.email);
   return {

@@ -15,7 +15,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/bookings
     const parsed = reasonInput.safeParse(await readJson(request));
     if (!parsed.success) return fail(request, "validation_failed", "Invalid body.", { details: issues(parsed.error) });
     const db = getDb();
-    const found = await getApiBooking(db, caller.user.id, uid, apiContext(caller));
+    const found = await getApiBooking(db, caller.user.id, uid, await apiContext(caller));
     if (!found) return fail(request, "not_found", "No such booking of yours.");
     try {
       await cancelApiBooking(db, bookingActionJobs, { bookingId: found.id, hostId: caller.user.id, reason: parsed.data.reason, now: Date.now() });
@@ -26,7 +26,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/bookings
       }
       throw error;
     }
-    const after = await getApiBooking(db, caller.user.id, uid, apiContext(caller));
+    const after = await getApiBooking(db, caller.user.id, uid, await apiContext(caller));
     return ok(request, after?.view ?? found.view);
   });
 }

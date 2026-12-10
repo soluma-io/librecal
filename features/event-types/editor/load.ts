@@ -15,6 +15,7 @@ import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 import { getEventType } from "../server/service";
 import type { CalendarOption, ConnectionOption, ScheduleOption } from "./state";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 /**
  * What the editor needs, loaded once per request: the layout, the section page and the sidebar's
@@ -52,7 +53,7 @@ export const loadPersonalEditor = cache(async (id: string) => {
     payments,
     hostName: profile?.name ?? user.name,
     weekStart: profile?.weekStart ?? 1,
-    profileUrl: `${getEnv().APP_URL}/${user.username ?? "username"}`,
+    profileUrl: `${await organizationAppUrl()}/${user.username ?? "username"}`,
   };
 });
 
@@ -74,7 +75,7 @@ export const loadTeamEditor = cache(async (teamId: string, id: string) => {
       managed: et.schedulingType === "managed",
       payments,
       weekStart: profile?.weekStart ?? 1,
-      profileUrl: `${getEnv().APP_URL}/team/${team.slug}`,
+      profileUrl: `${await organizationAppUrl()}/team/${team.slug}`,
     };
   } catch (error) {
     // NOT_FOUND and FORBIDDEN both draw the 404 page.

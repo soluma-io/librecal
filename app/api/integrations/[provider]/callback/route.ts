@@ -24,7 +24,10 @@ function safeDecode(value: string): string | undefined {
   }
 }
 
-/** OAuth redirect target: verifies state, exchanges the code, stores the credential. */
+/**
+ * OAuth redirect target: verifies state, exchanges the code, stores the credential. On APP_URL,
+ * the redirect URI registered with the providers, like the connect route.
+ */
 export async function GET(request: Request, ctx: RouteContext<"/api/integrations/[provider]/callback">) {
   const env = getEnv();
   const { provider: id } = await ctx.params;

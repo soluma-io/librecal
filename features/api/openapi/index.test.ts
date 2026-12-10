@@ -56,8 +56,8 @@ describe("the OpenAPI document", () => {
     expect(documented(doc)).toEqual(routes);
   });
 
-  it("is served publicly at /api/v1/openapi.json for APP_URL, cached for five minutes", async () => {
-    const response = GET();
+  it("is served publicly at /api/v1/openapi.json for the organization's origin (APP_URL with one organization), cached for five minutes", async () => {
+    const response = await GET();
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("application/json");
     expect(response.headers.get("cache-control")).toBe("public, max-age=300");
