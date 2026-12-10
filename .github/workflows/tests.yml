@@ -1,0 +1,303 @@
+name: Tests
+
+# The test jobs, called two ways:
+# - from ci.yml on a pull request (full: false): the tests the change touches. Vitest picks the
+#   unit and integration tests through the import graph (`--changed`); scripts/ci/select-tests.mjs
+#   picks the Playwright specs and whether the SSO lab runs, from the changed paths.
+# - from full.yml after every merge to main and nightly (full: true): every test, with coverage,
+#   sharded for wall time. It never blocks a release; a failure opens an issue (full.yml).
+on:
+  workflow_call:
+    inputs:
+      full:
+        type: boolean
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  scope:
+    name: Scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      base: ${{ steps.select.outputs.base }}
+      vitest: ${{ steps.select.outputs.vitest }}
+      e2e-specs: ${{ steps.select.outputs.e2e-specs }}
+      e2e-shards: ${{ steps.select.outputs.e2e-shards }}
+      sso: ${{ steps.select.outputs.sso }}
+    steps:
+      # A pull request checks out its merge commit: the first parent is the base it merges into.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false, fetch-depth: 2 }
+      - name: Select the tests
+        id: select
+        env:
+          FULL: ${{ inputs.full }}
+        run: |
+          if [ "$FULL" = "true" ]; then
+            result='{"e2e":"all","sso":true,"vitest":"all"}'
+            base=""
+          else
+            base="$(git rev-parse HEAD^1)"
+            result="$(node scripts/ci/select-tests.mjs "$base" HEAD)"
+          fi
+          echo "$result"
+          # Up to 5 machines for the browser tests, one for every 7 specs.
+          total="$(ls tests/e2e/*.spec.ts | wc -l)"
+          specs="$(jq -r 'if .e2e == "all" then "" else .e2e | join(" ") end' <<<"$result")"
+          count="$(jq -r --argjson total "$total" 'if .e2e == "all" then $total else .e2e | length end' <<<"$result")"
+          shards=$(( (count + 6) / 7 )); [ "$shards" -gt 5 ] && shards=5
+          {
+            echo "base=$base"
+            echo "vitest=$(jq -r .vitest <<<"$result")"
+            echo "sso=$(jq -r .sso <<<"$result")"
+            echo "e2e-specs=$specs"
+            echo "e2e-shards=$(jq -nc --argjson n "$shards" '[range(1; $n + 1)]')"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### Tests for this change"
+            if [ "$FULL" = "true" ]; then echo "Every test (full suite)."; else
+              echo "- Unit and integration: $(jq -r 'if .vitest == "all" then "every test (dependencies changed)" else "the tests that import a changed file (vitest --changed)" end' <<<"$result")"
+              echo "- E2E: $count of $total specs on $shards machines"
+              echo "- SSO lab: $(jq -r .sso <<<"$result")"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # On a pull request in both time zones. In the full run UTC is part of the coverage shards.
+  unit:
+    name: Unit (TZ=${{ matrix.tz }})
+    needs: [scope]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        tz: ${{ fromJSON(inputs.full && '["America/New_York"]' || '["UTC","America/New_York"]') }}
+    env:
+      TZ: ${{ matrix.tz }}
+      BASE: ${{ needs.scope.outputs.vitest == 'changed' && needs.scope.outputs.base || '' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false, fetch-depth: 2 }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - name: Tests
+        run: |
+          if [ -z "$BASE" ]; then npx vitest run --project unit; exit; fi
+          npx vitest run --project unit --changed "$BASE" --passWithNoTests
+          # Tests that read the source tree instead of importing it (raw colours, old names, the
+          # OpenAPI spec, message coverage...): no import connects them to a change, so always.
+          mapfile -t scans < <(grep -rlE 'readFileSync|readdirSync|globSync|ls-files|readFile\(' \
+            --include='*.test.ts' --include='*.test.tsx' --include='*.test.mjs' lib features jobs db components scripts)
+          npx vitest run --project unit "${scans[@]}"
+
+  # Testcontainers starts postgres:16-alpine through the runner's Docker daemon in each shard. The
+  # full run takes unit and integration tests with coverage and merges it in `coverage` below.
+  integration:
+    name: Integration (${{ matrix.shard }}/4)
+    needs: [scope]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      BASE: ${{ needs.scope.outputs.vitest == 'changed' && needs.scope.outputs.base || '' }}
+      FULL: ${{ inputs.full }}
+      SHARD: ${{ matrix.shard }}/4
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false, fetch-depth: 2 }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - name: Tests
+        run: |
+          if [ "$FULL" = "true" ]; then
+            # Thresholds hold for the merged coverage only (job coverage); one shard has a quarter.
+            npx vitest run --coverage --shard="$SHARD" --reporter=default --reporter=blob \
+              --coverage.thresholds.lines=0 --coverage.thresholds.functions=0 \
+              --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
+          else
+            npx vitest run --project integration --shard="$SHARD" --passWithNoTests ${BASE:+--changed "$BASE"}
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: inputs.full
+        with:
+          name: blob-${{ matrix.shard }}
+          path: .vitest/blob/*
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  coverage:
+    name: Coverage (thresholds)
+    if: inputs.full
+    needs: [integration]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { path: .vitest/blob, pattern: blob-*, merge-multiple: true }
+      - run: npx vitest run --merge-reports --coverage
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: coverage, path: coverage, if-no-files-found: ignore }
+
+  # The auth tests again, connected as the app role under row-level security inside another
+  # organization than `default`, as a server with MULTI_TENANT=true runs (ADR-0023).
+  app-role:
+    name: Integration as the app role
+    needs: [scope]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BASE: ${{ needs.scope.outputs.vitest == 'changed' && needs.scope.outputs.base || '' }}
+      TEST_DB_ROLE: app
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false, fetch-depth: 2 }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: >-
+          npx vitest run --project integration ${BASE:+--changed "$BASE" --passWithNoTests}
+          tests/integration/auth.int.test.ts tests/integration/audit-auth.int.test.ts
+          tests/integration/two-factor.int.test.ts tests/integration/two-factor-gate.int.test.ts
+          tests/integration/oidc.int.test.ts tests/integration/saml.int.test.ts tests/integration/sso-admin.int.test.ts
+          tests/integration/impersonation.int.test.ts tests/integration/impersonation-actions.int.test.ts
+
+  e2e:
+    name: E2E (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: [scope]
+    if: needs.scope.outputs.e2e-shards != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.scope.outputs.e2e-shards) }}
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: meetpad, POSTGRES_PASSWORD: meetpad, POSTGRES_DB: meetpad }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U meetpad" --health-interval 5s --health-retries 20
+      mailpit:
+        image: axllent/mailpit:latest
+        ports: ["1025:1025", "8025:8025"]
+    env:
+      # Several organizations on one server (ADR-0023): requests as the app role under row-level
+      # security, migrations and the job queue as the owner. The tests read and seed as the owner;
+      # tests/e2e/tenants.spec.ts adds two organizations on acme.localhost and beta.localhost;
+      # tests/e2e/platform.spec.ts makes one through the platform API (PLATFORM_API_TOKEN, below).
+      DATABASE_URL: postgres://meetpad_app:meetpad_app@localhost:5432/meetpad
+      DATABASE_OWNER_URL: postgres://meetpad:meetpad@localhost:5432/meetpad
+      E2E_DATABASE_URL: postgres://meetpad:meetpad@localhost:5432/meetpad
+      MULTI_TENANT: "true"
+      E2E_MULTI_TENANT: "true"
+      APP_URL: http://localhost:3000
+      SMTP_HOST: localhost
+      SMTP_PORT: "1025"
+      SMTP_FROM: Meetpad <no-reply@localhost>
+      WORKER_MODE: inline
+      E2E_BASE_URL: http://localhost:3000
+      ALLOW_PRIVATE_NETWORK_INTEGRATIONS: "true"
+      # Paid bookings run against the fake Stripe started below (tests/e2e/fake-stripe-server.ts).
+      STRIPE_SECRET_KEY: sk_test_e2e_fake
+      STRIPE_WEBHOOK_SECRET: whsec_e2e_fake
+      STRIPE_API_BASE: http://localhost:12112
+      FAKE_STRIPE_PORT: "12112"
+      SPECS: ${{ needs.scope.outputs.e2e-specs }}
+      SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+    steps:
+      # Throwaway secrets, generated per run so no key-shaped literal lives in the repo.
+      - name: Generate CI-only secrets
+        run: |
+          for name in AUTH_SECRET ENCRYPTION_KEY METRICS_TOKEN PLATFORM_API_TOKEN; do
+            value="$(openssl rand -base64 32)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Start Radicale (CalDAV test server)
+        run: |
+          docker run -d --name radicale -p 5232:5232 \
+            -v "$PWD/dev/radicale/config:/config/config:ro" -v "$PWD/dev/radicale/users:/config/users:ro" \
+            tomsquest/docker-radicale:latest
+          for _ in $(seq 1 30); do curl -fs -o /dev/null http://localhost:5232/.web/ && break; sleep 1; done
+      - run: npm run build
+      - name: Migrate and create the app role
+        env: { DATABASE_URL: postgres://meetpad:meetpad@localhost:5432/meetpad }
+        run: |
+          node dist/cli.js migrate
+          psql "$DATABASE_URL" -c "CREATE ROLE meetpad_app LOGIN PASSWORD 'meetpad_app' NOSUPERUSER NOBYPASSRLS"
+          node dist/cli.js grant-app-role meetpad_app
+      # Before the app: it answers the app's Stripe calls and sends the webhooks to APP_URL.
+      - name: Start fake Stripe
+        run: |
+          (npx tsx tests/e2e/fake-stripe-server.ts > fake-stripe.log 2>&1 &)
+          for _ in $(seq 1 30); do curl -fs http://localhost:12112/__health && exit 0; sleep 1; done
+          cat fake-stripe.log; exit 1
+      - name: Start production server
+        run: |
+          cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/
+          cp -r db .next/standalone/
+          (cd .next/standalone && node server.js > ../../server.log 2>&1 &)
+          for _ in $(seq 1 60); do curl -fs http://localhost:3000/api/health/ready && exit 0; sleep 1; done
+          cat server.log; exit 1
+      # $SPECS is empty for every spec, else the selected spec files (no spaces in their names).
+      # shellcheck disable=SC2086
+      - run: npx playwright test --shard="$SHARD" --pass-with-no-tests $SPECS
+      - if: failure()
+        run: cat server.log fake-stripe.log
+      # A booking calendar that stays busy (embed, calendars, embed-mobile specs, passing on retry)
+      # may be the public slots limit: every E2E request shares one client address. Counted here
+      # so a run that shows the symptom also says whether the limit was hit.
+      - name: Rate-limited requests
+        if: always()
+        run: |
+          hits="$(grep -c 'public.rate_limited' server.log || true)"
+          echo "Public rate limit hit ${hits:-0} times" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with: { name: "playwright-report-${{ matrix.shard }}", path: playwright-report }
+
+  # Single sign-on against a real identity provider: Keycloak (pinned in tests/sso/lab.sh) with the
+  # realm from dev/keycloak/meetpad-realm.json, PostgreSQL and the production server, all started
+  # by tests/sso/lab.sh with throwaway secrets. SAML (SP- and IdP-initiated) and OIDC.
+  sso:
+    name: SSO (Keycloak)
+    needs: [scope]
+    if: needs.scope.outputs.sso == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: tests/sso/lab.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with: { name: playwright-report-sso, path: playwright-report-sso }

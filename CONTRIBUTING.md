@@ -18,9 +18,13 @@ npm run dev                # http://localhost:3000 (runs migrations and an inlin
 ```bash
 npm run lint
 npm run typecheck
-npm test                   # unit + integration (needs Docker for Testcontainers)
-npm run test:e2e           # Playwright against the running dev server
+npx vitest run --changed origin/main   # the unit and integration tests your change touches (Docker for Testcontainers)
+npx playwright test tests/e2e/<area>.spec.ts   # the specs of the pages you changed, against the dev server
 ```
+
+CI runs the same scope on your pull request, and every test after the merge
+([CI pipeline](docs/04-development/testing.md#ci-pipeline)). `npm test` and `npm run test:e2e` run
+everything, for a dependency upgrade or a change to shared code.
 
 - Follow [conventions](docs/04-development/conventions.md) and the [testing strategy](docs/04-development/testing.md). Write tests first.
 - Reference requirement IDs from [requirements.md](docs/02-product/requirements.md) in commits and PRs, e.g. `feat(auth): magic link sign-in (AUTH-002)`.

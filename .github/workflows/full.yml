@@ -1,0 +1,71 @@
+name: Full suite
+
+# Every test after each merge to main, and nightly (time-dependent tests, and a day without
+# merges): unit, integration with coverage thresholds, every E2E spec in Chromium, Firefox and
+# WebKit, and the SSO lab, sharded for wall time (tests.yml). It never gates a release: a failure
+# opens an issue labelled `full-suite` (or comments on the open one), and the next green run
+# closes it. Fix forward or revert.
+on:
+  push:
+    branches: [main]
+  # A change to the test pipeline itself runs the full path (coverage merge, every shard) before
+  # it merges. The report job runs on main only.
+  pull_request:
+    paths:
+      - .github/workflows/full.yml
+      - .github/workflows/tests.yml
+      - vitest.config.mts
+      - playwright.config.ts
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+# One run at a time. A newer commit waits instead of cancelling the run in progress; of several
+# waiting, only the newest runs, and it covers the ones it replaces.
+concurrency:
+  group: full-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests
+    uses: ./.github/workflows/tests.yml
+    with:
+      full: true
+
+  report:
+    name: Report
+    needs: [tests]
+    if: always() && github.ref == 'refs/heads/main' && needs.tests.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RESULT: ${{ needs.tests.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      EVENT: ${{ github.event_name }}
+    steps:
+      - name: Open, update or close the issue
+        run: |
+          label=full-suite
+          gh label create "$label" --color B60205 --description "The full test suite fails on main" 2>/dev/null || true
+          open="$(gh issue list --label "$label" --state open --json number --jq '.[0].number // empty')"
+          short="${GITHUB_SHA::7}"
+          if [ "$RESULT" = "success" ]; then
+            if [ -n "$open" ]; then
+              gh issue close "$open" --comment "Green again at $short ($EVENT): $RUN_URL"
+            fi
+          elif [ -n "$open" ]; then
+            gh issue comment "$open" --body "Still failing at $short ($EVENT): $RUN_URL"
+          else
+            gh issue create --label "$label" --title "Full test suite fails on main" --body "$(printf '%s\n' \
+              "The full suite (.github/workflows/full.yml) failed at $short ($EVENT): $RUN_URL" "" \
+              "Releases are not blocked by it. Fix forward or revert; the next green run closes this issue.")"
+          fi

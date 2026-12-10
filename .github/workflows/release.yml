@@ -1,11 +1,17 @@
 name: Release
 
-# Publishes a version when a tag like v1.0.0 is pushed: the full CI suite runs first, then the
-# multi-arch image goes to GHCR (1.0.0, 1.0, 1 and latest for stable versions) and a GitHub
-# Release is created from that version's CHANGELOG.md section.
+# Publishes a version when a tag like v1.0.0 is pushed: the multi-arch image goes to GHCR (1.0.0,
+# 1.0, 1 and latest for stable versions) and a GitHub Release is created from that version's
+# CHANGELOG.md section. It runs no tests: it reuses CI's result for the tagged commit on main
+# (ci.yml: lint, typecheck, audit, the image build and scan; the pull request ran the tests the
+# change touched) and waits for it while the image builds. The full suite (full.yml) runs after
+# every merge and never blocks a release.
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-*"]
+  # A dry run on a branch's commit: waits for CI and builds the image like a release, pushes and
+  # publishes nothing. Times a release without tagging one.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,17 +27,48 @@ concurrency:
 
 jobs:
   ci:
-    uses: ./.github/workflows/ci.yml
+    name: CI passed on this commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
     permissions:
       contents: read
-      packages: write
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Wait for ci.yml's jobs on the tagged commit
+        run: |
+          required=("Lint & typecheck" "Docker image (amd64)" "Docker image (arm64)")
+          deadline=$((SECONDS + 45 * 60))
+          while :; do
+            if ! runs="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100&filter=latest")"; then
+              sleep 20; continue # the API failing once is no verdict; the deadline still holds
+            fi
+            waiting=()
+            for name in "${required[@]}"; do
+              state="$(jq -r --arg n "$name" '[.check_runs[] | select(.name == $n)] | first | if . == null then "missing" elif .status != "completed" then .status else .conclusion end' <<<"$runs")"
+              case "$state" in
+                success) ;;
+                missing|queued|in_progress|waiting|pending|requested) waiting+=("$name: $state") ;;
+                *) echo "::error::CI job \"$name\" on $GITHUB_SHA: $state"; exit 1 ;;
+              esac
+            done
+            if [ ${#waiting[@]} -eq 0 ]; then echo "CI passed on $GITHUB_SHA"; exit 0; fi
+            if [ $SECONDS -ge $deadline ]; then printf '::error::Still waiting: %s\n' "${waiting[@]}"; exit 1; fi
+            # No CI at all after 10 minutes: the commit was never pushed to main on its own
+            # (one of several in a push, or [skip ci]). Tag the commit CI ran on instead.
+            if [ $SECONDS -ge 600 ] && [ "$(jq '[.check_runs[] | select(.name == "Lint & typecheck")] | length' <<<"$runs")" = 0 ]; then
+              echo "::error::No CI run on $GITHUB_SHA: tag a commit that main's CI ran on"; exit 1
+            fi
+            printf 'Waiting: %s\n' "${waiting[@]}"
+            sleep 20
+          done
 
   # One native runner per architecture: arm64 under QEMU crashed in `npm ci` ("Illegal
   # instruction") and then hung. Each leg pushes an untagged image by digest; `publish` tags
-  # them only when both legs succeeded, and the amd64 leg scans before it pushes.
+  # them only when both legs and CI succeeded, and the amd64 leg scans before it pushes.
   image:
     name: Image (${{ matrix.platform }})
-    needs: [ci]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     permissions:
@@ -83,14 +120,16 @@ jobs:
             org.opencontainers.image.version=${{ github.ref_name }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.licenses=AGPL-3.0-only
-          outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
+          outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=${{ github.event_name == 'push' }}
           cache-from: type=gha,scope=${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
       - name: Export digest
+        if: github.event_name == 'push'
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: mkdir -p /tmp/digests && touch "/tmp/digests/${DIGEST#sha256:}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: github.event_name == 'push'
         with:
           name: digest-${{ matrix.arch }}
           path: /tmp/digests/*
@@ -99,7 +138,8 @@ jobs:
 
   publish:
     name: Publish image and release
-    needs: [image]
+    needs: [ci, image]
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
