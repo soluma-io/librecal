@@ -49,6 +49,12 @@ export const organization = pgTable(
     smsDailyLimit: integer("sms_daily_limit"),
     /** Whether the plan allows custom domains. Null: no limit. */
     customDomains: boolean("custom_domains"),
+    /**
+     * The offer it is sold under (0.34), one of PLATFORM_BASE_DOMAINS': it picks the base domain of
+     * the host it gets when created, and its sender (lib/tenant/offers.ts). Null: the server's
+     * default offer. Changing it never moves the hosts it has.
+     */
+    offer: text("offer"),
     /** The seat count last sent to the control plane (`organization.seats_changed`). */
     reportedSeats: integer("reported_seats"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -58,6 +64,7 @@ export const organization = pgTable(
   (t) => [
     check("organization_status", sql`${t.status} IN ('active', 'suspended', 'cancelled')`),
     check("organization_limits", sql`${t.seatLimit} >= 0 AND ${t.smsDailyLimit} >= 0`),
+    check("organization_offer", sql`${t.offer} ~ '^[a-z][a-z0-9-]{0,31}$'`),
     pgPolicy("organization_isolation", {
       as: "permissive",
       for: "all",

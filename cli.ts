@@ -14,7 +14,9 @@ import { z } from "zod";
 import { resetTwoFactorByEmail } from "@/features/account/server/two-factor";
 import {
   addOrganizationDomain,
+  getOrganization,
   type Limits,
+  listOrganizations,
   ORGANIZATION_STATUSES,
   type OrganizationPatch,
   type OrganizationStatus,
@@ -33,6 +35,7 @@ import { startBoss } from "@/lib/jobs/boss";
 import { enqueueWith } from "@/lib/jobs/enqueue";
 import { appRoleGrants } from "@/lib/tenant/app-role";
 import { challengeName, resolverTxtLookup } from "@/lib/tenant/dns";
+import { baseDomainFor, chooseOffer } from "@/lib/tenant/offers";
 import { setPrimaryDomain, verifyCustomDomain } from "@/features/domains/server/service";
 
 /**
@@ -71,6 +74,7 @@ function option(name: string): string | undefined {
 const VALUED_OPTIONS = new Set([
   "--organization",
   "--admin-email",
+  "--offer",
   "--plan",
   "--seat-limit",
   "--sms-daily-limit",
@@ -226,29 +230,33 @@ const COMMANDS: Record<string, { help: string; run: () => Promise<void> }> = {
   },
   "create-organization": {
     help:
-      "create-organization <id> <name> [--admin-email <email> [--host <host>] [--plan <plan>] [--seat-limit <n>] [--sms-daily-limit <n>] [--custom-domains yes|no]]: add an organization to the server (MULTI_TENANT=true). With --admin-email, as the platform API does: its primary host ({id}.PLATFORM_BASE_DOMAIN unless --host), sign-ups by invitation only, and an emailed invitation for its first administrator. Without, only the organization: then add-domain.",
+      "create-organization <id> <name> [--offer <offer>] [--admin-email <email> [--host <host>] [--plan <plan>] [--seat-limit <n>] [--sms-daily-limit <n>] [--custom-domains yes|no]]: add an organization to the server (MULTI_TENANT=true), sold under an offer of PLATFORM_BASE_DOMAINS (default PLATFORM_DEFAULT_OFFER). With --admin-email, as the platform API does: its primary host ({id}.{the offer's base domain} unless --host), sign-ups by invitation only, and an emailed invitation for its first administrator. Without, only the organization: then add-domain.",
     run: async () => {
       const [id, ...words] = positional();
       const name = words.join(" ").trim();
       if (!id || !name) throw new Error("Usage: cli create-organization <id> <name> [--admin-email <email> ...]");
       if (!ORGANIZATION_ID_PATTERN.test(id)) throw new Error("The id is 2 to 63 lower-case letters, digits and dashes.");
       const firstAdminEmail = option("--admin-email");
+      const env = getEnv();
+      const chosen = chooseOffer(env.platform, option("--offer"));
+      if ("error" in chosen) throw new Error(chosen.error);
       if (!firstAdminEmail) {
         await withDb(async (db) => {
-          await db.insert(organization).values({ id, slug: id, name, ...limitOptions() });
+          await db.insert(organization).values({ id, slug: id, name, offer: chosen.offer, ...limitOptions() });
         });
-        process.stdout.write(`Organization ${id} created. Give it a host with add-domain.\n`);
+        const base = baseDomainFor(env.platform, chosen.offer);
+        process.stdout.write(`Organization ${id} created${chosen.offer ? ` (offer ${chosen.offer})` : ""}. Give it a host with add-domain${base ? ` (${id}.${base})` : ""}.\n`);
         return;
       }
       await withPlatform(async (db, deps) => {
-        const created = await provisionOrganization(db, { slug: id, name, firstAdminEmail, host: option("--host"), ...limitOptions() }, deps);
-        process.stdout.write(`Organization ${created.id} created on ${created.primaryHost}. Its first administrator has an invitation by email.\n`);
+        const created = await provisionOrganization(db, { slug: id, name, firstAdminEmail, offer: chosen.offer, host: option("--host"), ...limitOptions() }, deps);
+        process.stdout.write(`Organization ${created.id} created on ${created.primaryHost}${created.offer ? ` (offer ${created.offer})` : ""}. Its first administrator has an invitation by email.\n`);
       });
     },
   },
   "update-organization": {
     help:
-      "update-organization <id> [--name <name>] [--slug <slug>] [--plan <plan>|none] [--seat-limit <n>|none] [--sms-daily-limit <n>|none] [--custom-domains yes|no|none] [--status active|suspended|cancelled]: change an organization's name, slug (2 to 63 lower-case letters, digits and dashes; its id stays), plan, limits or status. Running servers pick up a status change within a minute.",
+      "update-organization <id> [--name <name>] [--slug <slug>] [--offer <offer>|none] [--plan <plan>|none] [--seat-limit <n>|none] [--sms-daily-limit <n>|none] [--custom-domains yes|no|none] [--status active|suspended|cancelled]: change an organization's name, slug (2 to 63 lower-case letters, digits and dashes; its id stays), offer (none: the default offer), plan, limits or status. A new offer keeps the organization's hosts: serve it on the offer's base domain with add-domain {slug}.{base domain} {id} --primary. Running servers pick up a status change within a minute.",
     run: async () => {
       const [id] = positional();
       if (!id) throw new Error("Usage: cli update-organization <id> [--name ...] [--slug ...] [--plan ...] [--seat-limit ...] [--status ...]");
@@ -258,19 +266,37 @@ const COMMANDS: Record<string, { help: string; run: () => Promise<void> }> = {
       }
       const name = option("--name");
       const slug = option("--slug");
+      const offer = option("--offer");
       const patch: OrganizationPatch = {
         ...limitOptions(),
         ...(name !== undefined && { name }),
         ...(slug !== undefined && { slug }),
+        ...(offer !== undefined && { offer: offer === "none" ? null : offer }),
         ...(status !== undefined && { status: status as OrganizationStatus }),
       };
       if (Object.keys(patch).length === 0) throw new Error("Nothing to change: give at least one option.");
       await withPlatform(async (db, deps) => {
         const { view, previousStatus } = await updateOrganization(db, id, patch, deps);
         const statusNote = view.status !== previousStatus ? ` Status ${previousStatus} -> ${view.status}; servers pick it up within a minute.` : "";
-        process.stdout.write(`Organization ${id} updated.${statusNote}\n`);
+        const wanted = view.baseDomain ? `${view.slug}.${view.baseDomain}` : null;
+        const offerNote =
+          patch.offer !== undefined && wanted && !view.hosts.includes(wanted)
+            ? ` Its hosts stay (${view.hosts.join(", ") || "none"}); to serve it on ${wanted}: add-domain ${wanted} ${id} --primary.`
+            : "";
+        process.stdout.write(`Organization ${id} updated.${statusNote}${offerNote}\n`);
       });
     },
+  },
+  "list-organizations": {
+    help: "list-organizations [<id>]: every organization (or one) as the platform API shows it, with its offer, base domain and hosts, as JSON.",
+    run: () =>
+      withDb(async (db) => {
+        const [id] = positional();
+        const offers = getEnv().platform;
+        const views = id ? [await getOrganization(db, id, offers)] : await listOrganizations(db, offers);
+        if (views[0] === null) throw new Error(`No organization ${id}.`);
+        process.stdout.write(`${JSON.stringify(id ? views[0] : views, null, 2)}\n`);
+      }),
   },
   "organization-usage": {
     help: "organization-usage <id> [--from <ISO date> --to <ISO date>]: seats in use and bookings made in the period (default: this month, UTC), as JSON.",

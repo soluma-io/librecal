@@ -9,7 +9,7 @@ import { loadSmtpOverride, saveSmtpOverride } from "@/features/mail/server/smtp-
 import { invalidateInstanceSettings } from "@/features/instance/server/service";
 import { createCipher } from "@/lib/crypto/encryption";
 import type { OutgoingEmail, SmtpSettings } from "@/lib/email/transport";
-import { getEnv } from "@/lib/env";
+import { type Env, getEnv } from "@/lib/env";
 import { JOB_ORGANIZATION } from "@/lib/jobs/enqueue";
 import { type EmailRequest, QUEUES, sealEmail } from "@/lib/jobs/queues";
 import { domainDirectory } from "@/lib/tenant/domains";
@@ -50,7 +50,7 @@ let app: { db: Database; close: () => Promise<void> };
 type Sent = OutgoingEmail & { via: string };
 
 /** The email consumer as the worker registers it, with a shared mailer and own transports that record what they send. */
-async function worker() {
+async function worker(env: Env = getEnv()) {
   const handlers = new Map<string, (jobs: Job<unknown>[]) => Promise<unknown>>();
   const boss = {
     work: async (name: string, ...rest: unknown[]) => (handlers.set(name, rest.pop() as (jobs: Job<unknown>[]) => Promise<unknown>), name),
@@ -64,7 +64,7 @@ async function worker() {
     built.push(settings);
     return { send: async (email: OutgoingEmail) => void sent.push({ ...email, via: settings.host }), close: () => undefined };
   };
-  await registerWorkers(boss, { db: app.db, ownerDb: owner.db, mailer, from: getEnv().SMTP_FROM, cipher, env: getEnv(), createTransport });
+  await registerWorkers(boss, { db: app.db, ownerDb: owner.db, mailer, from: env.SMTP_FROM, cipher, env, createTransport });
   const send = async (org: string, request: Partial<EmailRequest> = {}) => {
     const data = { ...sealEmail(cipher, { to: "grace@example.com", template: "magic-link", props: { url: "https://x.test/m" }, ...request } as EmailRequest), [JOB_ORGANIZATION]: org };
     await handlers.get(QUEUES.emailSend.name)!([{ id: `job-${org}`, data } as unknown as Job<unknown>]);
@@ -121,6 +121,28 @@ describe("the sender", () => {
     expect((await send(A, { fromName: "PayPal" })).from).toBe('"PayPal via Meetpad" <no-reply@meet.test>');
     // Reply-To is as before.
     expect(await send(B, { replyTo: "host@beta.test" })).toMatchObject({ from: '"Beta via Meetpad" <no-reply@meet.test>', replyTo: "host@beta.test" });
+  });
+
+  it("is its offer's sender when PLATFORM_SENDERS names one (0.34), else SMTP_FROM's", async () => {
+    const env: Env = {
+      ...getEnv(),
+      platform: {
+        domains: { hosted: "meetpad.test", soluma: "meet.test" },
+        defaultOffer: "soluma",
+        defaultBaseDomain: "meet.test",
+        senders: { hosted: '"Meetpad Cloud" <hello@meetpad.test>' },
+      },
+    };
+    await owner.db.update(organization).set({ offer: "hosted" }).where(eq(organization.id, A));
+    const { send } = await worker(env);
+    expect((await send(A)).from).toBe('"Acme via Meetpad Cloud" <hello@meetpad.test>');
+    expect((await send(A, { fromName: "Acme Support" })).from).toBe('"Acme Support via Meetpad Cloud" <hello@meetpad.test>');
+    // No offer: the default (soluma), which has no sender of its own.
+    expect((await send(B)).from).toBe('"Beta via Meetpad" <no-reply@meet.test>');
+    // An organization's own SMTP server still wins.
+    await runAsTenant(A, () => saveSmtpOverride(app.db, cipher, A, B_SMTP));
+    const again = await worker(env);
+    expect(await again.send(A)).toMatchObject({ from: "Beta Mail <mail@beta.test>", via: "smtp.beta.test" });
   });
 
   it("is SMTP_FROM as it is on a server with one organization", async () => {

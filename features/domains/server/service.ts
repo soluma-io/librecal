@@ -92,10 +92,12 @@ const LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 /**
  * The host of what an administrator typed (`https://Book.Acme.com/` is `book.acme.com`), or the
  * reason it can't be a custom domain: not a domain name (a single label, an IP address, a port, a
- * path), or a name of this server's own (the host of its own URL, the platform's base domain or any host
- * under it).
+ * path), or a name of this server's own (the host of its own URL, any of the platform's base
+ * domains, one per offer, or any host under one).
  */
-export function customHostFrom(input: string, server: { appUrl: string; baseDomain?: string | null }): { host: string } | { error: "invalid" | "reserved" } {
+export type ServerNames = { appUrl: string; baseDomains?: readonly string[] };
+
+export function customHostFrom(input: string, server: ServerNames): { host: string } | { error: "invalid" | "reserved" } {
   const trimmed = input
     .trim()
     .toLowerCase()
@@ -106,9 +108,19 @@ export function customHostFrom(input: string, server: { appUrl: string; baseDoma
   const labels = host.split(".");
   if (labels.length < 2 || !labels.every((label) => LABEL.test(label)) || /^\d+$/.test(labels.at(-1)!)) return { error: "invalid" };
   const own = new URL(server.appUrl).hostname.toLowerCase();
-  const base = server.baseDomain?.toLowerCase();
-  if (host === own || (base && (host === base || host.endsWith(`.${base}`)))) return { error: "reserved" };
+  const bases = (server.baseDomains ?? []).map((base) => base.toLowerCase());
+  if (host === own || bases.some((base) => host === base || host.endsWith(`.${base}`))) return { error: "reserved" };
   return { host };
+}
+
+/**
+ * What a custom domain's CNAME points at: the organization's own subdomain on this server, the
+ * one under the base domain of its offer when it has one (0.34), else its first. Primary first.
+ */
+export function cnameTargetFor(domains: readonly Pick<DomainView, "host" | "kind">[], baseDomain: string | null): string | null {
+  const subdomains = domains.filter((d) => d.kind === "subdomain");
+  const own = baseDomain ? subdomains.find((d) => d.host === baseDomain || d.host.endsWith(`.${baseDomain}`)) : undefined;
+  return (own ?? subdomains[0])?.host ?? null;
 }
 
 /** Since when a custom domain has waited for verification; hosts from before 0.33 have only `createdAt`. */
@@ -184,7 +196,7 @@ async function ensurePrimary(tx: Tx, organizationId: string): Promise<void> {
  */
 export async function addCustomDomain(
   db: Database,
-  input: { organizationId: string; host: string; server: { appUrl: string; baseDomain?: string | null }; now?: number } & DomainActor,
+  input: { organizationId: string; host: string; server: ServerNames; now?: number } & DomainActor,
 ): Promise<DomainView> {
   const parsed = customHostFrom(input.host, input.server);
   if ("error" in parsed) throw new DomainError(parsed.error);

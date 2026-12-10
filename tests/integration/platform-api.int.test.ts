@@ -13,6 +13,7 @@ import { promoteIfNoAdmin } from "@/lib/auth/admin";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { renderEmail } from "@/lib/email/templates";
 import { getProducer } from "@/lib/jobs/boss";
+import { NO_OFFERS, type PlatformOffers } from "@/lib/tenant/offers";
 import { type EmailJobPayload, openEmail, QUEUES } from "@/lib/jobs/queues";
 import { authRequest, clearAuditLog, resetDatabase, testAuth, testDatabase } from "./helpers";
 import { appRoleUrl, createAppRole, removeOtherOrganizations } from "./tenant-helpers";
@@ -29,6 +30,15 @@ const BASE = "meet.example.com";
 const A = "acme";
 const B = "beta";
 const ADMIN_EMAIL = "owner@acme.example";
+/** PLATFORM_BASE_DOMAIN alone, as before offers; or no base domain at all. */
+const single = (domain: string | null): PlatformOffers => ({ ...NO_OFFERS, defaultBaseDomain: domain });
+/** PLATFORM_BASE_DOMAINS=hosted=meetpad.test,soluma=meet.example.com, default hosted. */
+const OFFERS: PlatformOffers = {
+  domains: { hosted: "meetpad.test", soluma: BASE },
+  defaultOffer: "hosted",
+  defaultBaseDomain: "meetpad.test",
+  senders: {},
+};
 
 const env = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 vi.mock("@/lib/env", () => ({ getEnv: () => env.current }));
@@ -94,7 +104,7 @@ beforeEach(async () => {
     OIDC_ONLY: false,
     oidc: null,
     PLATFORM_API_TOKEN: TOKEN,
-    PLATFORM_BASE_DOMAIN: BASE,
+    platform: single(BASE),
   };
   await resetDatabase(owner.db);
   await clearAuditLog(owner.db);
@@ -190,7 +200,7 @@ describe("POST /organizations", () => {
   });
 
   it("takes a host of the caller's choosing, and works without PLATFORM_BASE_DOMAIN then", async () => {
-    env.current.PLATFORM_BASE_DOMAIN = undefined;
+    env.current.platform = single(null);
     const res = await createA({ host: "Cal.Acme.Example" });
     expect(res.status).toBe(201);
     expect((await res.json()).primaryHost).toBe("cal.acme.example");
@@ -207,11 +217,11 @@ describe("POST /organizations", () => {
   });
 
   it("refuses bad input (400) and creates nothing", async () => {
-    env.current.PLATFORM_BASE_DOMAIN = undefined;
+    env.current.platform = single(null);
     const noHost = await createA();
     expect(noHost.status).toBe(400);
     expect(await noHost.json()).toMatchObject({ code: "invalid" });
-    env.current.PLATFORM_BASE_DOMAIN = BASE;
+    env.current.platform = single(BASE);
 
     expect((await collection.POST(call("POST", "", "{not json"))).status).toBe(400);
     const bad = await create({ slug: A, name: "Acme", firstAdminEmail: ADMIN_EMAIL, seatLimit: -1, extra: true });
@@ -223,6 +233,69 @@ describe("POST /organizations", () => {
     expect((await create({ slug: A, name: "Acme", firstAdminEmail: "not-an-email" })).status).toBe(400);
     expect(await owner.db.$count(organization, eq(organization.id, A))).toBe(0);
     expect(await jobs(QUEUES.emailSend.name)).toEqual([]);
+  });
+});
+
+describe("offers (0.34)", () => {
+  beforeEach(() => {
+    env.current.platform = OFFERS;
+  });
+
+  it("puts a new organization on its offer's base domain, the default offer without one", async () => {
+    const hosted = await createA();
+    expect(hosted.status).toBe(201);
+    expect(await hosted.json()).toMatchObject({ offer: "hosted", baseDomain: "meetpad.test", primaryHost: `${A}.meetpad.test`, hosts: [`${A}.meetpad.test`] });
+    const soluma = await create({ slug: B, name: "Beta", firstAdminEmail: "b@beta.example", offer: "soluma" });
+    expect(soluma.status).toBe(201);
+    expect(await soluma.json()).toMatchObject({ offer: "soluma", baseDomain: BASE, primaryHost: `${B}.${BASE}` });
+    // Its invitation links to its own host.
+    const emails = await jobs(QUEUES.emailSend.name);
+    const opened = openEmail(cipherFromEnv(env.current as never).forOrganization(A), emails[0] as EmailJobPayload);
+    expect(opened.props).toMatchObject({ url: `https://${A}.meetpad.test/login` });
+    // A host given wins over the offer's base domain.
+    const given = await create({ slug: "gamma", name: "Gamma", firstAdminEmail: "g@gamma.example", offer: "soluma", host: "book.gamma.example" });
+    expect(await given.json()).toMatchObject({ offer: "soluma", primaryHost: "book.gamma.example" });
+  });
+
+  it("tells the control plane the offer", async () => {
+    env.current.PLATFORM_EVENTS_URL = "https://control.example.com/hooks/meetpad";
+    expect((await createA({ offer: "soluma" })).status).toBe(201);
+    expect((await jobs(QUEUES.platformEvent.name))[0].data).toMatchObject({ offer: "soluma", primaryHost: `${A}.${BASE}` });
+  });
+
+  it("keeps one slug to one organization, whatever its base domain", async () => {
+    expect((await createA({ offer: "hosted" })).status).toBe(201);
+    const again = await createA({ offer: "soluma" });
+    expect(again.status).toBe(409);
+    expect(await owner.db.$count(organizationDomain, eq(organizationDomain.host, `${A}.${BASE}`))).toBe(0);
+    // Nor may another slug take its address on another base domain by host.
+    expect((await create({ slug: B, name: "Beta", firstAdminEmail: "b@beta.example", offer: "soluma", host: `${A}.meetpad.test` })).status).toBe(409);
+  });
+
+  it("refuses an offer the server doesn't have (400)", async () => {
+    const res = await createA({ offer: "gold" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ code: "invalid", error: "offer: one of hosted, soluma" });
+    env.current.platform = single(BASE);
+    expect((await createA({ offer: "hosted" })).status).toBe(400);
+    expect(await owner.db.$count(organization, eq(organization.id, A))).toBe(0);
+  });
+
+  it("changes an organization's offer without moving its hosts; adding the new host is a step of its own", async () => {
+    expect((await createA({ offer: "soluma" })).status).toBe(201);
+    const moved = await patch(A, { offer: "hosted" });
+    expect(moved.status).toBe(200);
+    expect(await moved.json()).toMatchObject({ offer: "hosted", baseDomain: "meetpad.test", primaryHost: `${A}.${BASE}`, hosts: [`${A}.${BASE}`] });
+    expect((await patch(A, { offer: "gold" })).status).toBe(400);
+    // Null: the server's default offer.
+    expect(await (await patch(A, { offer: null })).json()).toMatchObject({ offer: null, baseDomain: "meetpad.test" });
+    const [row] = await owner.db.select({ offer: organization.offer }).from(organization).where(eq(organization.id, A));
+    expect(row.offer).toBeNull();
+  });
+
+  it("shows existing organizations with no offer on the default offer's base domain", async () => {
+    const res = await one.GET(call("GET", "/default"), params({ id: "default" }));
+    expect(await res.json()).toMatchObject({ id: "default", offer: null, baseDomain: "meetpad.test" });
   });
 });
 

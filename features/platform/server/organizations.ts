@@ -14,6 +14,7 @@ import type { Env } from "@/lib/env";
 import { newId } from "@/lib/ids";
 import { sealEmail, type QueueKey, type QueuePayload } from "@/lib/jobs/queues";
 import { normalizeHost, originForHost } from "@/lib/tenant/domains";
+import { baseDomainFor, chooseOffer, type PlatformOffers } from "@/lib/tenant/offers";
 
 /**
  * Organizations as the hosted service's control plane sees them (ADR-0023, Stage 5): created,
@@ -35,6 +36,9 @@ export type OrganizationView = {
   status: OrganizationStatus;
   statusChangedAt: string | null;
   plan: string | null;
+  /** The offer it is sold under (null: the server's default), and that offer's base domain. */
+  offer: string | null;
+  baseDomain: string | null;
   seatLimit: number | null;
   smsDailyLimit: number | null;
   customDomains: boolean | null;
@@ -48,7 +52,7 @@ export type OrganizationView = {
 export type TxEnqueue = <K extends QueueKey>(tx: Tx, key: K, payload: QueuePayload<K>, options?: { id?: string }) => Promise<void>;
 
 export type PlatformDeps = {
-  env: Pick<Env, "APP_URL" | "OIDC_ONLY" | "oidc" | "PLATFORM_BASE_DOMAIN" | "PLATFORM_EVENTS_URL">;
+  env: Pick<Env, "APP_URL" | "OIDC_ONLY" | "oidc" | "platform" | "PLATFORM_EVENTS_URL">;
   /** Seals the first admin's invitation email, bound to the new organization. */
   cipher: (organizationId: string) => Cipher;
   enqueue: TxEnqueue;
@@ -67,7 +71,7 @@ export class PlatformError extends Error {
 
 const iso = (value: Date | null) => (value ? value.toISOString() : null);
 
-async function viewOf(db: Database | Tx, id: string): Promise<OrganizationView | null> {
+async function viewOf(db: Database | Tx, id: string, offers: PlatformOffers): Promise<OrganizationView | null> {
   const [row] = await db.select().from(organization).where(eq(organization.id, id));
   if (!row) return null;
   const domains = await db
@@ -83,6 +87,8 @@ async function viewOf(db: Database | Tx, id: string): Promise<OrganizationView |
     status: row.status as OrganizationStatus,
     statusChangedAt: iso(row.statusChangedAt),
     plan: row.plan,
+    offer: row.offer,
+    baseDomain: baseDomainFor(offers, row.offer),
     seatLimit: row.seatLimit,
     smsDailyLimit: row.smsDailyLimit,
     customDomains: row.customDomains,
@@ -93,13 +99,13 @@ async function viewOf(db: Database | Tx, id: string): Promise<OrganizationView |
   };
 }
 
-export async function getOrganization(db: Database, id: string): Promise<OrganizationView | null> {
-  return viewOf(db, id);
+export async function getOrganization(db: Database, id: string, offers: PlatformOffers): Promise<OrganizationView | null> {
+  return viewOf(db, id, offers);
 }
 
-export async function listOrganizations(db: Database): Promise<OrganizationView[]> {
+export async function listOrganizations(db: Database, offers: PlatformOffers): Promise<OrganizationView[]> {
   const rows = await db.select({ id: organization.id }).from(organization).orderBy(asc(organization.createdAt), asc(organization.id));
-  const views = await Promise.all(rows.map((row) => viewOf(db, row.id)));
+  const views = await Promise.all(rows.map((row) => viewOf(db, row.id, offers)));
   return views.filter((view): view is OrganizationView => view !== null);
 }
 
@@ -109,7 +115,9 @@ export type ProvisionInput = Limits & {
   slug: string;
   name: string;
   firstAdminEmail: string;
-  /** Its primary host; default `{slug}.{PLATFORM_BASE_DOMAIN}`. */
+  /** The offer it is sold under; default PLATFORM_DEFAULT_OFFER. */
+  offer?: string | null;
+  /** Its primary host; default `{slug}.{the base domain of its offer}`. */
   host?: string;
 };
 
@@ -135,8 +143,10 @@ export async function provisionOrganization(db: Database, input: ProvisionInput,
   const email = input.firstAdminEmail.trim().toLowerCase();
   if (!name || name.length > 200) throw new PlatformError("invalid", "name: 1 to 200 characters");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new PlatformError("invalid", "firstAdminEmail: an email address");
-  const wanted = input.host ?? (deps.env.PLATFORM_BASE_DOMAIN ? `${slug}.${deps.env.PLATFORM_BASE_DOMAIN}` : undefined);
-  if (!wanted) throw new PlatformError("invalid", "host: required when PLATFORM_BASE_DOMAIN is not set");
+  const offer = offerOf(deps.env.platform, input.offer);
+  const baseDomain = baseDomainFor(deps.env.platform, offer);
+  const wanted = input.host ?? (baseDomain ? `${slug}.${baseDomain}` : undefined);
+  if (!wanted) throw new PlatformError("invalid", "host: required when the server has no base domain (PLATFORM_BASE_DOMAINS or PLATFORM_BASE_DOMAIN)");
   const host = normalizeHost(wanted);
   if (!host || host !== wanted.trim().toLowerCase()) throw new PlatformError("invalid", "host: a host name without scheme, port or path");
   const now = (deps.now ?? Date.now)();
@@ -154,6 +164,7 @@ export async function provisionOrganization(db: Database, input: ProvisionInput,
         slug,
         name,
         plan: input.plan ?? null,
+        offer,
         seatLimit: input.seatLimit ?? null,
         smsDailyLimit: input.smsDailyLimit ?? null,
         customDomains: input.customDomains ?? null,
@@ -178,19 +189,29 @@ export async function provisionOrganization(db: Database, input: ProvisionInput,
       const oidc = await loadOidcProvider(tx, deps.env, id);
       const signIn = { oidc, OIDC_ONLY: resolveOidcOnly({ oidcOnly: null }, { OIDC_ONLY: deps.env.OIDC_ONLY, oidc }) };
       await deps.enqueue(tx, "emailSend", sealEmail(deps.cipher(id), instanceInvitationEmail({ ...signIn, appUrl }, { inviterName: name, role: "admin" }, email)));
-      await queueEvent(tx, deps, "organization.created", now, { slug, name, plan: input.plan ?? null, primaryHost: host });
+      await queueEvent(tx, deps, "organization.created", now, { slug, name, plan: input.plan ?? null, offer, primaryHost: host });
     }),
   );
-  const view = await getOrganization(db, id);
+  const view = await getOrganization(db, id, deps.env.platform);
   if (!view) throw new Error(`Organization ${id} vanished after it was created`);
   return view;
 }
 
-export type OrganizationPatch = Limits & { name?: string; slug?: string; status?: OrganizationStatus };
+export type OrganizationPatch = Limits & { name?: string; slug?: string; offer?: string | null; status?: OrganizationStatus };
+
+/** The offer to store: one the server has, or its default when none is asked for. */
+function offerOf(offers: PlatformOffers, requested: string | null | undefined): string | null {
+  const chosen = chooseOffer(offers, requested);
+  if ("error" in chosen) throw new PlatformError("invalid", chosen.error);
+  return chosen.offer;
+}
 
 /**
- * Changes an organization's name, slug, plan, limits or status. The slug is checked as at creation
- * and must be no other organization's; the id (and so its data and hosts) stays. Suspending (or
+ * Changes an organization's name, slug, offer, plan, limits or status. The slug is checked as at
+ * creation and must be no other organization's; the id (and so its data and hosts) stays. A new
+ * offer changes the base domain and sender it follows, never its hosts: serving it on the new
+ * base domain is a step of its own (`cli add-domain {slug}.{base domain} {id} --primary`). Null
+ * puts it back on the server's default offer. Suspending (or
  * cancelling) keeps every row: people, booking pages and jobs stop being served (ADR-0023, Stage
  * 5), and the control plane hears `organization.suspended`. Returns the old status with the new view.
  */
@@ -203,6 +224,7 @@ export async function updateOrganization(
   if (patch.name !== undefined && (!patch.name.trim() || patch.name.trim().length > 200)) throw new PlatformError("invalid", "name: 1 to 200 characters");
   if (patch.status !== undefined && !ORGANIZATION_STATUSES.includes(patch.status)) throw new PlatformError("invalid", `status: one of ${ORGANIZATION_STATUSES.join(", ")}`);
   const slug = patch.slug === undefined ? undefined : validSlug(patch.slug);
+  const offer = patch.offer === undefined || patch.offer === null ? patch.offer : offerOf(deps.env.platform, patch.offer);
   const now = (deps.now ?? Date.now)();
   const previousStatus = await runAsTenant(id, () =>
     db.transaction(async (tx) => {
@@ -219,6 +241,7 @@ export async function updateOrganization(
         .set({
           ...(patch.name !== undefined && { name: patch.name.trim() }),
           ...(slug !== undefined && { slug }),
+          ...(offer !== undefined && { offer }),
           ...(patch.plan !== undefined && { plan: patch.plan }),
           ...(patch.seatLimit !== undefined && { seatLimit: patch.seatLimit }),
           ...(patch.smsDailyLimit !== undefined && { smsDailyLimit: patch.smsDailyLimit }),
@@ -235,7 +258,7 @@ export async function updateOrganization(
       return row.status as OrganizationStatus;
     }),
   );
-  const view = await getOrganization(db, id);
+  const view = await getOrganization(db, id, deps.env.platform);
   if (!view) throw new PlatformError("not_found", `No organization ${id}`);
   return { view, previousStatus };
 }

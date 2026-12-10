@@ -525,6 +525,33 @@ Left for later:
 - No check that the CNAME (or A records) point at the server: a verified domain that points
   elsewhere just doesn't reach Meetpad, and the proxy gets no certificate for it.
 
+### Note, 0.34: offers, a base domain each
+
+Soluma runs one shared Meetpad server for two offers (Cameron, 2026-12-10): hosted Meetpad
+customers, each one organization with its own sign-in, on `{slug}.meetpad.app`, and Soluma Cloud
+businesses, signed in through Soluma and used through the Meet plugin, on `{slug}.meet.soluma.io`.
+One `PLATFORM_BASE_DOMAIN` could not say that, so:
+
+- **An organization has an `offer`** (`organization.offer`, migration `0044_organization_offer`),
+  set by the platform API and the CLI. `PLATFORM_BASE_DOMAINS` maps each offer to its base domain,
+  `PLATFORM_DEFAULT_OFFER` names the offer of an organization created without one (and of those
+  with none, from before 0.34), and `PLATFORM_SENDERS` may give an offer its own sender on the
+  shared SMTP server. `PLATFORM_BASE_DOMAIN` alone still means one base domain and no offers; both
+  together stop the server at startup. All of it is checked when the server starts
+  (`lib/tenant/offers.ts`, `lib/env.ts`).
+- **The offer names the host a new organization gets; it never moves hosts.** Hosts stay rows of
+  `organization_domain`, and everything that names an organization's address (links in mail and
+  calendar files, embeds, sign-in, the ask endpoint) already reads them, not a base domain. So a
+  new offer changes an organization's sender and the base domain shown for it; serving it on the
+  new base domain is an explicit `add-domain ... --primary`. The one thing that picks among an
+  organization's subdomains by base domain is the CNAME target shown for its custom domains (its
+  subdomain under its own offer's base domain, else its first).
+- **A slug stays one organization's on the whole server**, whatever its offer: `organization.slug`
+  is unique and the id is the slug at creation, so `acme.meetpad.app` and `acme.meet.soluma.io`
+  can never be two organizations.
+- **Hosts at or under any base domain are the server's own**: no organization can claim one as a
+  custom domain.
+
 ## Consequences
 
 ### Positive

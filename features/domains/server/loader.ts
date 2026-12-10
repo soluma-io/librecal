@@ -1,9 +1,13 @@
 import "server-only";
+import { eq } from "drizzle-orm";
 import { getOwnerDb } from "@/db/client";
+import { organization } from "@/db/schema";
 import { entitlementsFor } from "@/lib/entitlements";
+import { getEnv } from "@/lib/env";
 import { challengeName } from "@/lib/tenant/dns";
 import { isMultiTenant } from "@/lib/tenant/mode";
-import { type DomainView, GRACE_MS, listDomains, MAX_CUSTOM_DOMAINS } from "./service";
+import { baseDomainFor } from "@/lib/tenant/offers";
+import { cnameTargetFor, type DomainView, GRACE_MS, listDomains, MAX_CUSTOM_DOMAINS } from "./service";
 
 /**
  * What the Domains section of Settings > General needs (ADR-0023, Stage 7), read from the page's
@@ -27,7 +31,7 @@ export type DomainsSectionData = {
   allowed: boolean;
   /** At MAX_CUSTOM_DOMAINS: no more can be added. */
   full: boolean;
-  /** What a custom domain's CNAME points at: the organization's own subdomain on this server. */
+  /** What a custom domain's CNAME points at: the organization's own subdomain on this server (`cnameTargetFor`). */
   cnameTarget: string | null;
   graceHours: number;
   sheet: { kind: "add" } | { kind: "domain"; domain: DomainView; records: DomainRecords | null } | null;
@@ -48,8 +52,12 @@ export function recordsFor(domain: DomainView, cnameTarget: string | null): Doma
 export async function loadDomainsSection(organizationId: string, params: Params): Promise<DomainsSectionData | null> {
   if (!isMultiTenant()) return null;
   const db = getOwnerDb();
-  const [domains, entitlements] = await Promise.all([listDomains(db, organizationId), entitlementsFor(db, organizationId)]);
-  const cnameTarget = domains.find((d) => d.kind === "subdomain")?.host ?? null;
+  const [domains, entitlements, [org]] = await Promise.all([
+    listDomains(db, organizationId),
+    entitlementsFor(db, organizationId),
+    db.select({ offer: organization.offer }).from(organization).where(eq(organization.id, organizationId)),
+  ]);
+  const cnameTarget = cnameTargetFor(domains, baseDomainFor(getEnv().platform, org?.offer));
   const wanted = one(params[DOMAIN_PARAM]);
   const open = wanted ? domains.find((d) => d.host === wanted) : undefined;
   const sheet: DomainsSectionData["sheet"] =
