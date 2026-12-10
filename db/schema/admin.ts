@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, jsonb, pgEnum, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, check, index, jsonb, pgEnum, primaryKey, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { tenantTable } from "./organization";
 
@@ -89,7 +89,64 @@ export const ssoProvider = tenantTable(
     name: text("name"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [unique("sso_provider_organization_id_provider_id_key").on(t.organizationId, t.providerId), index("sso_provider_domain_idx").on(t.domain)],
+  (t) => [
+    unique("sso_provider_organization_id_provider_id_key").on(t.organizationId, t.providerId),
+    index("sso_provider_domain_idx").on(t.domain),
+    // ADR-0023: the plugin would hand a provider's sign-ins to its own organization plugin, which
+    // Meetpad doesn't run; the tenant is `organization_id`. Kept for the plugin's schema, always null.
+    check("sso_provider_sso_organization_id_unused", sql`${t.ssoOrganizationId} IS NULL`),
+  ],
+);
+
+/**
+ * The OpenID Connect provider an organization signs in through (AUTH-007, ADR-0023): at most one
+ * per organization, set by the server's operator (`cli set-oidc-provider`). With no row, the
+ * `default` organization uses the OIDC_* environment variables, as before; other organizations
+ * have none. `client_secret_sealed` is sealed with the organization in its associated data.
+ */
+export const oidcProvider = tenantTable(
+  "oidc_provider",
+  {
+    /** The issuer's base URL; discovery is read from `{issuer}/.well-known/openid-configuration`. */
+    issuer: text("issuer").notNull(),
+    clientId: text("client_id").notNull(),
+    clientSecretSealed: text("client_secret_sealed").notNull(),
+    /** Button label: "Sign in with {name}". */
+    name: text("name").notNull().default("Single sign-on"),
+    scopes: text("scopes").array().notNull().default(sql`ARRAY['openid', 'email', 'profile']`),
+    /**
+     * The identity provider's organization whose people may sign in here (Zitadel's
+     * `urn:zitadel:iam:user:resourceowner:id` claim). Null: any account of the provider.
+     */
+    requiredOrgClaim: text("required_org_claim"),
+    /** The operator's lock: sign in through this provider only, whatever the organization chose. */
+    oidcOnly: boolean("oidc_only").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [primaryKey({ name: "oidc_provider_pkey", columns: [t.organizationId] })],
+);
+
+export type OidcProviderRow = typeof oidcProvider.$inferSelect;
+
+/**
+ * An organization's own mail server (ADR-0023), used instead of the server's SMTP_* settings for
+ * its email. `settings_sealed` holds host, port, TLS, user, password and From address as JSON,
+ * sealed with the organization in its associated data. Set by the operator (`cli set-smtp`).
+ */
+export const smtpOverride = tenantTable(
+  "smtp_override",
+  {
+    settingsSealed: text("settings_sealed").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [primaryKey({ name: "smtp_override_pkey", columns: [t.organizationId] })],
 );
 
 export const delegationProvider = pgEnum("delegation_provider", ["google", "microsoft"]);

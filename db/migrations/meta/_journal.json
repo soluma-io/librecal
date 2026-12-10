@@ -288,6 +288,13 @@
       "when": 1796857723250,
       "tag": "0040_organization_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796872021269,
+      "tag": "0041_tenant_sso",
+      "breakpoints": true
     }
   ]
 }

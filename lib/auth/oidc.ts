@@ -3,8 +3,33 @@
  * Better Auth setup (lib/auth/auth.ts) and the sign-in pages; no I/O.
  */
 
-/** Better Auth provider id. The provider redirects back to `{APP_URL}/api/auth/callback/oidc`. */
+/**
+ * Better Auth provider id. The provider redirects back to `{origin}/api/auth/callback/oidc`, on the
+ * organization's primary origin (ADR-0023), so each host is registered at the provider.
+ */
 export const OIDC_PROVIDER_ID = "oidc";
+
+/**
+ * Zitadel's claim naming the organization (its "resource owner") a person belongs to, sent when
+ * the scope below is asked for (ADR-0023). An organization's `required_org_claim` must equal it.
+ */
+export const ORG_CLAIM = "urn:zitadel:iam:user:resourceowner:id";
+export const ORG_CLAIM_SCOPE = "urn:zitadel:iam:user:resourceowner";
+/** Zitadel shows its sign-in to members of this organization only (`{prefix}{organization id}`). */
+export const ORG_SCOPE_PREFIX = "urn:zitadel:iam:org:id:";
+
+/**
+ * Whether the provider's profile (verified ID token claims, or userinfo) belongs to the required
+ * organization. No requirement: anyone of the provider. A missing claim never matches.
+ */
+export function orgClaimMatches(profile: Record<string, unknown>, required: string | null): boolean {
+  if (!required) return true;
+  const claim = profile[ORG_CLAIM];
+  return typeof claim === "string" && claim === required;
+}
+
+/** The error a refused organization claim raises in the callback; lib/auth/auth.ts turns it into the sign-in page's notice. */
+export const ORG_MISMATCH_CODE = "ORGANIZATION_MISMATCH";
 
 /** Same limit as the name field of the sign-up and profile forms. */
 const MAX_NAME_LENGTH = 100;
