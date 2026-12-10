@@ -2,7 +2,8 @@ import { z } from "zod";
 import type { InstanceTheme, NeutralBase, ThemePalette } from "@/db/schema";
 import { TIME_FORMATS, WEEK_STARTS } from "@/features/settings/schemas";
 import { isLocale, type Locale } from "@/lib/i18n/config";
-import { RADII } from "./defaults";
+import { parseEmbedAllowedOrigins } from "@/lib/security/csp";
+import { CAPTCHA_MODES, RADII } from "./defaults";
 import { contrastRatio, HEX_COLOR, TEXT_CONTRAST, UI_CONTRAST } from "./theme/contrast";
 import { NEUTRAL_BASES, neutralTokens, type Scheme, SCHEMES, unreadableSurfaces } from "./theme/neutrals";
 
@@ -171,12 +172,50 @@ export type PlatformInput = z.infer<typeof platformSchema>;
 /** Branding's General tab: the home page text and the sign-in notice, saved without the sign-up fields. */
 export const homePageSchema = platformSchema.pick({ landingHeadline: true, landingBody: true, loginMessage: true });
 
-/** Settings > Access: who may make an account and the sign-in buttons. */
-export const accessSchema = platformSchema.pick({
-  signupMode: true,
-  oauthGoogleHidden: true,
-  oauthMicrosoftHidden: true,
-});
+function embedOriginsParse(value: string): boolean {
+  try {
+    parseEmbedAllowedOrigins(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** "env" (the server's variable decides) is stored as null. */
+const ENV_CHOICE = "env";
+
+/**
+ * Settings > Access: who may make an account, the sign-in buttons, and the settings that are
+ * server variables as well (ADR-0023, Stage 3): the booking check (CAPTCHA), sign-in through the
+ * identity provider only (OIDC_ONLY) and the embed allow-list (EMBED_ALLOWED_ORIGINS). Each
+ * stored null means the variable decides. OIDC-only is left out when the server has no identity
+ * provider (the field is not shown), and the action refuses turning it on then.
+ */
+export const accessSchema = platformSchema
+  .pick({
+    signupMode: true,
+    oauthGoogleHidden: true,
+    oauthMicrosoftHidden: true,
+  })
+  .extend({
+    captcha: z
+      .enum([ENV_CHOICE, ...CAPTCHA_MODES])
+      .optional()
+      .transform((v) => (v === ENV_CHOICE ? null : v)),
+    oidcOnly: z
+      .enum([ENV_CHOICE, "on", "off"])
+      .optional()
+      .transform((v) => (v === undefined ? undefined : v === ENV_CHOICE ? null : v === "on")),
+    // Blank: the server's list. Validated by the parser the proxy uses, so a stored list always parses.
+    embedAllowedOrigins: z
+      .string()
+      .trim()
+      .max(2000, "At most 2000 characters")
+      .optional()
+      .transform((v) => (v === undefined ? undefined : v || null))
+      .refine((v) => !v || embedOriginsParse(v), "Use origins like https://example.com, separated by spaces"),
+  });
+export type AccessInput = z.infer<typeof accessSchema>;
 
 /** Settings > General: what a new account starts with (language, time zone, week start, clock). */
 export const defaultsSchema = platformSchema.pick({

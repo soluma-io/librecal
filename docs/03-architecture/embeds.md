@@ -249,7 +249,7 @@ If you write your own listener without the loader, apply at least checks 1 and 2
 
 | Request | `frame-ancestors` | `X-Frame-Options` |
 |---|---|---|
-| `/[username]`, `/[username]/[slug]`, `/booking/[uid]` **with `embed=1`** | `EMBED_ALLOWED_ORIGINS` (default `*`) | not sent |
+| `/[username]`, `/[username]/[slug]`, `/booking/[uid]` **with `embed=1`** | the organization's list (Settings > Access), else `EMBED_ALLOWED_ORIGINS` (default `*`) | not sent |
 | same pages without `embed=1` | `'none'` | `DENY` |
 | everything else (dashboard, settings, auth, …), with or without `embed=1` | `'none'` | `DENY` (omitted when `embed=1`; CSP still forbids framing) |
 
@@ -266,6 +266,11 @@ requests the CSP `frame-ancestors` directive is authoritative, and every current
 
 Anything that is not a plain origin (a path, `;`, quotes other than `'self'`/`'none'`) fails startup validation
 (`lib/env.ts`). The per-request code fails closed to `'none'`.
+
+An organization's admin can set its own list under **Settings > Access**, **Embedding**, in the same
+format; left empty, the variable applies. The proxy reads it only for `embed=1` booking pages
+(`lib/tenant/embed-origins.ts`, cached per organization for 15 seconds; a save clears the saving
+process's copy at once). A list that does not parse is refused when it is saved.
 
 The booking page does not use the dashboard session, so browsers that block third-party cookies can still book
 through an embed.

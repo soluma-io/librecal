@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_SETTINGS, resolveCaptcha, resolveEmbedAllowedOrigins, resolveOidcOnly, withOrganizationChoices } from "./defaults";
+
+const oidc = { name: "Example ID" };
+
+describe("an organization's choices over the server's variables (ADR-0023, Stage 3)", () => {
+  it("uses the variable while the organization has not chosen", () => {
+    const env = { SIGNUP_MODE: "invite_only" as const, CAPTCHA: "altcha" as const, EMBED_ALLOWED_ORIGINS: ["https://s.example"], OIDC_ONLY: true, oidc, APP_URL: "https://x" };
+    expect(withOrganizationChoices(env, DEFAULT_SETTINGS)).toEqual(env);
+  });
+
+  it("lets the organization's choice win", () => {
+    const env = { SIGNUP_MODE: "invite_only" as const, CAPTCHA: "altcha" as const, EMBED_ALLOWED_ORIGINS: ["*"], OIDC_ONLY: true, oidc };
+    const choices = { signupMode: "open" as const, captcha: "off" as const, embedAllowedOrigins: "https://a.example https://*.b.example", oidcOnly: false };
+    expect(withOrganizationChoices(env, choices)).toEqual({
+      SIGNUP_MODE: "open",
+      CAPTCHA: "off",
+      EMBED_ALLOWED_ORIGINS: ["https://a.example", "https://*.b.example"],
+      OIDC_ONLY: false,
+      oidc,
+    });
+  });
+
+  it("falls back to the built-in defaults where a variable is missing", () => {
+    expect(resolveCaptcha({ captcha: null }, undefined)).toBe("off");
+    expect(resolveEmbedAllowedOrigins({ embedAllowedOrigins: null }, undefined)).toEqual(["*"]);
+    expect(resolveOidcOnly({ oidcOnly: null }, { oidc })).toBe(false);
+  });
+
+  it("never signs in through the identity provider only without one", () => {
+    expect(resolveOidcOnly({ oidcOnly: true }, { oidc: null, OIDC_ONLY: false })).toBe(false);
+    expect(resolveOidcOnly({ oidcOnly: true }, { oidc })).toBe(true);
+    expect(resolveOidcOnly({ oidcOnly: null }, { oidc, OIDC_ONLY: true })).toBe(true);
+  });
+
+  it("allows no framing when a stored list no longer parses", () => {
+    expect(resolveEmbedAllowedOrigins({ embedAllowedOrigins: "none" }, ["*"])).toEqual(["'none'"]);
+    expect(resolveEmbedAllowedOrigins({ embedAllowedOrigins: "not an origin" }, ["*"])).toEqual(["'none'"]);
+  });
+});

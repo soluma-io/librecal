@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCsp, createNonce, EmbedOriginsError, frameAncestorsFor, isPublicBookingPath, parseEmbedAllowedOrigins } from "./csp";
+import { buildCsp, createNonce, EmbedOriginsError, frameAncestorsFor, isPublicBookingPath, parseEmbedAllowedOrigins, usesEmbedAllowList } from "./csp";
 
 describe("buildCsp", () => {
   it("uses the nonce for scripts and forbids framing and plugins", () => {
@@ -85,6 +85,14 @@ describe("frameAncestorsFor", () => {
 
   it("fails closed on an invalid allow-list", () => {
     expect(frameAncestorsFor("/ada", embed, "not an origin")).toEqual(["'none'"]);
+  });
+
+  it("names the requests that need the organization's allow-list, so the proxy looks it up for them only", () => {
+    expect(usesEmbedAllowList("/ada/intro", embed)).toBe(true);
+    expect(usesEmbedAllowList("/team/sales", embed)).toBe(true);
+    expect(usesEmbedAllowList("/ada/intro", new URLSearchParams())).toBe(false);
+    expect(usesEmbedAllowList("/home", embed)).toBe(false);
+    expect(usesEmbedAllowList("/embed/preview", embed)).toBe(false);
   });
 });
 

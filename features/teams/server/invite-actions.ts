@@ -6,6 +6,7 @@ import { getDb } from "@/db/client";
 import { type ActionState, parsePayload } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
+import { organizationEnv } from "@/features/instance/server/service";
 import { getEnv } from "@/lib/env";
 import { enqueue } from "@/lib/jobs/enqueue";
 import { sealEmail } from "@/lib/jobs/queues";
@@ -71,7 +72,7 @@ export async function importInvitesCsvAction(teamId: string, _prev: CsvInviteOut
     if (known) return { status: "error", error: known, ...none };
     throw error;
   }
-  const env = getEnv();
+  const env = await organizationEnv(getDb(), getEnv());
   const cipher = cipherFromEnv(env);
   const links = { ...env, appUrl: await organizationAppUrl() };
   for (const invite of result.invited) await enqueue("emailSend", sealEmail(cipher, invitationEmail(links, invite, invite.email)));

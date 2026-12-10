@@ -163,7 +163,8 @@ export async function acceptInstanceInvitation(db: Database, account: { id: stri
 /**
  * The email an invited address gets: who invited it, as what, and a link to the sign-in page, where
  * "Email me a sign-in link" creates the account (a password sign-up is refused while sign-ups are
- * invite-only). With OIDC_ONLY, the provider's name instead. `appUrl`: the organization's origin.
+ * invite-only). With OIDC-only (the organization's choice, else OIDC_ONLY; callers pass
+ * organizationEnv), the provider's name instead. `appUrl`: the organization's origin.
  */
 export function instanceInvitationEmail(
   env: Pick<Env, "OIDC_ONLY" | "oidc"> & { appUrl: string },

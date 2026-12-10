@@ -54,7 +54,7 @@ describe("instance settings (ADM-011)", () => {
 
   it("allows only one settings row per organization", async () => {
     await updateInstanceSettings(db, { appName: "Acme Meet" }, "admin");
-    await expect(db.execute(sql`INSERT INTO organization_settings (app_name) VALUES ('Other')`)).rejects.toThrow();
+    await expect(db.execute(sql`INSERT INTO organization_settings DEFAULT VALUES`)).rejects.toThrow();
   });
 
   it("keeps the row when the admin who saved it is deleted", async () => {

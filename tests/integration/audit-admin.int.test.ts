@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { account, app, auditEvent, booking, eventType, organizationSettings, payment, user } from "@/db/schema";
 import { resetTwoFactorByEmail } from "@/features/account/server/two-factor";
 import { setDisabledBySubject } from "@/features/admin-users/server/by-subject";
-import { invalidateInstanceSettings } from "@/features/instance/server/service";
+import { resetInstanceSettingsCache } from "@/features/instance/server/service";
 import { OIDC_PROVIDER_ID } from "@/lib/auth/oidc";
 import { clearAuditLog, resetDatabase, TEST_ORGANIZATION, testDatabase } from "./helpers";
 
@@ -54,7 +54,7 @@ const idle = { status: "idle" } as const;
 beforeEach(async () => {
   await resetDatabase(db);
   await clearAuditLog(db);
-  invalidateInstanceSettings();
+  resetInstanceSettingsCache();
   signedIn = "ada";
   await db.insert(user).values([
     { id: "ada", name: "Ada Admin", email: "ada@example.com", role: "admin", emailVerified: true },

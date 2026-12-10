@@ -5,15 +5,17 @@ import { REQUEST_METHOD_HEADER } from "@/lib/auth/impersonation-policy";
 import { isProtectedPath } from "@/lib/auth/protected-paths";
 import { LANG_HEADER, LANG_PARAM } from "@/lib/i18n/config";
 import { matchLocale } from "@/lib/i18n/resolve";
-import { buildCsp, createNonce, frameAncestorsFor } from "@/lib/security/csp";
+import { buildCsp, createNonce, frameAncestorsFor, usesEmbedAllowList } from "@/lib/security/csp";
 import { domainDirectory, normalizeHost } from "@/lib/tenant/domains";
+import { embedAllowedOrigins } from "@/lib/tenant/embed-origins";
 import { isMultiTenant, ORGANIZATION_HEADER } from "@/lib/tenant/mode";
 
 /**
  * Next.js 16 Proxy (formerly middleware). Runs on the Node.js runtime.
  * 1. Per-request CSP nonce (NFR-006). frame-ancestors is 'none' except for public booking pages
- *    requested with ?embed=1, which get the EMBED_ALLOWED_ORIGINS allow-list (EMB-005). The value
- *    is read straight from process.env (validated at startup by lib/env.ts; invalid fails closed).
+ *    requested with ?embed=1, which get the organization's embed allow-list (EMB-005), else
+ *    EMBED_ALLOWED_ORIGINS from process.env (validated at startup by lib/env.ts; invalid fails
+ *    closed). Only those requests read the list (lib/tenant/embed-origins.ts, cached briefly).
  * 2. Server Action POSTs without Origin/Sec-Fetch-Site are refused (CSRF backstop).
  * 3. Optimistic auth redirect for dashboard routes: only checks that a session cookie exists;
  *    every page and action still validates the session server-side (requireUser).
@@ -31,6 +33,9 @@ import { isMultiTenant, ORGANIZATION_HEADER } from "@/lib/tenant/mode";
  * and the handler runs as that one (the old path without it is `default`'s and keeps its host).
  */
 const SERVER_WIDE_PATHS = /^\/api\/(health(\/|$)|metrics$|sms\/inbound\/|payments\/stripe\/webhook\/[^/]+$)/;
+
+/** The one organization of a server without MULTI_TENANT (db/schema/organization.ts). */
+const DEFAULT_ORGANIZATION = "default";
 
 /** The organization for this request, null for an unknown host, "" when none applies. */
 async function organizationFor(request: NextRequest): Promise<string | null> {
@@ -72,9 +77,11 @@ export async function proxy(request: NextRequest) {
   }
 
   const nonce = createNonce();
+  // On a server with one organization, that is `default`.
+  const allowedOrigins = usesEmbedAllowList(pathname, searchParams) ? await embedAllowedOrigins(organizationId || DEFAULT_ORGANIZATION) : undefined;
   const csp = buildCsp(nonce, {
     dev: process.env.NODE_ENV === "development",
-    frameAncestors: frameAncestorsFor(pathname, searchParams, process.env.EMBED_ALLOWED_ORIGINS),
+    frameAncestors: frameAncestorsFor(pathname, searchParams, allowedOrigins),
   });
   requestHeaders.set("x-nonce", nonce);
   // ?lang forces the language (I18N-003). A client-sent copy of the header is never trusted.

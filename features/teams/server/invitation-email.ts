@@ -16,7 +16,8 @@ export function invitationEmail(env: Pick<Env, "OIDC_ONLY" | "oidc"> & { appUrl:
       role: "member",
       // Home, where a pending invitation shows with Accept and Decline.
       url: `${env.appUrl}/home`,
-      // OIDC_ONLY: invited people join through the identity provider, not an email link.
+      // OIDC-only (the organization's choice, else OIDC_ONLY; callers pass organizationEnv):
+      // invited people join through the identity provider, not an email link.
       ...(env.OIDC_ONLY && env.oidc && { signInWith: env.oidc.name }),
     },
   };

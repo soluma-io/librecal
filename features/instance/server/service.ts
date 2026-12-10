@@ -6,16 +6,30 @@ import { recordAudit } from "@/features/audit/server/record";
 import { type AuditSource, sourceFields } from "@/features/audit/server/source";
 import type { SignupMode } from "@/lib/auth/policy";
 import { matchLocale } from "@/lib/i18n/resolve";
-import { organizationCacheKey } from "@/db/tenant";
+import { currentOrganization, organizationCacheKey } from "@/db/tenant";
+import { forgetEmbedAllowedOrigins } from "@/lib/tenant/embed-origins";
 import { TtlCache } from "@/lib/ttl-cache";
 import type { ImageMime } from "../assets";
 import { changedSettingKeys } from "../changes";
-import { type AssetKind, DEFAULT_SETTINGS, type Radius, type ResolvedSettings, type ThemeChoice } from "../defaults";
-import type { BrandingInput, EmailInput, PlatformInput, SecurityInput, ThemeInput } from "../schemas";
+import {
+  type AssetKind,
+  type CaptchaMode,
+  DEFAULT_SETTINGS,
+  type OrganizationEnvDefaults,
+  type Radius,
+  type ResolvedSettings,
+  type ThemeChoice,
+  withOrganizationChoices,
+} from "../defaults";
+import type { AccessInput, BrandingInput, EmailInput, PlatformInput, SecurityInput, ThemeInput } from "../schemas";
 
-export type SettingsPatch = Partial<BrandingInput & ThemeInput & EmailInput & PlatformInput & SecurityInput>;
+export type SettingsPatch = Partial<BrandingInput & ThemeInput & EmailInput & PlatformInput & AccessInput & SecurityInput>;
 
-/** Reads the settings row and asset hashes and applies the defaults. Uncached; see getInstanceSettings. */
+/**
+ * Reads the current organization's settings row and asset hashes and applies the defaults.
+ * Row-level security shows the connection only its organization's row (ADR-0023). Uncached; see
+ * getInstanceSettings.
+ */
 export async function loadInstanceSettings(db: Database): Promise<ResolvedSettings> {
   const [[row], assets] = await Promise.all([
     db.select().from(organizationSettings),
@@ -33,6 +47,9 @@ export async function loadInstanceSettings(db: Database): Promise<ResolvedSettin
     emailFooterText: row?.emailFooterText ?? d.emailFooterText,
     emailButtonColor: row?.emailButtonColor ?? d.emailButtonColor,
     signupMode: (row?.signupMode as SignupMode | null) ?? d.signupMode,
+    captcha: (row?.captcha as CaptchaMode | null) ?? d.captcha,
+    embedAllowedOrigins: row?.embedAllowedOrigins ?? d.embedAllowedOrigins,
+    oidcOnly: row?.oidcOnly ?? d.oidcOnly,
     landingHeadline: row?.landingHeadline ?? d.landingHeadline,
     landingBody: row?.landingBody ?? d.landingBody,
     loginMessage: row?.loginMessage ?? d.loginMessage,
@@ -62,8 +79,28 @@ export async function getInstanceSettings(db: Database): Promise<ResolvedSetting
   return cache.get(await organizationCacheKey("settings"), () => loadInstanceSettings(db));
 }
 
-export function invalidateInstanceSettings(): void {
+/**
+ * `env` with the current organization's sign-up mode, captcha, embed allow-list and OIDC-only in
+ * place of the variables, which stay the default for an organization that has not chosen.
+ */
+export async function organizationEnv<E extends OrganizationEnvDefaults>(db: Database, env: E) {
+  return withOrganizationChoices(env, await getInstanceSettings(db));
+}
+
+/**
+ * Drops the current organization's cached settings (and the proxy's copy of its embed
+ * allow-list) in this process; other organizations' entries stay.
+ */
+export async function invalidateInstanceSettings(): Promise<void> {
+  const organizationId = await currentOrganization();
+  cache.forget(await organizationCacheKey(""));
+  if (organizationId) forgetEmbedAllowedOrigins(organizationId);
+}
+
+/** Drops every organization's cached settings in this process (tests). */
+export function resetInstanceSettingsCache(): void {
   cache.clear();
+  forgetEmbedAllowedOrigins();
 }
 
 /** Who changed the settings and from where, and which part of Administration they saved (ADM-010). */
@@ -72,8 +109,9 @@ export type SettingsAudit = { section: string; source?: AuditSource };
 const settingsSource = (actorId: string | null, audit?: SettingsAudit): AuditSource => audit?.source ?? { actor: actorId ? { id: actorId } : null };
 
 /**
- * Upserts the single settings row; only the given fields change. The audit log records which
- * keys changed (never their values), in the same transaction; a save that changed nothing records nothing.
+ * Upserts the current organization's settings row; only the given fields change. The audit log
+ * records which keys changed (never their values), in the same transaction; a save that changed
+ * nothing records nothing.
  */
 export async function updateInstanceSettings(db: Database, patch: SettingsPatch, actorId: string, audit?: SettingsAudit): Promise<void> {
   const values = { ...patch, updatedAt: new Date(), updatedBy: actorId };
@@ -90,7 +128,7 @@ export async function updateInstanceSettings(db: Database, patch: SettingsPatch,
       });
     }
   });
-  invalidateInstanceSettings();
+  await invalidateInstanceSettings();
 }
 
 const recordAssetChange = (db: DbOrTx, kind: AssetKind, source?: AuditSource) =>
@@ -109,7 +147,7 @@ export async function putAsset(db: Database, kind: AssetKind, bytes: Uint8Array,
     await tx.insert(instanceAsset).values({ kind, ...values }).onConflictDoUpdate({ target: [instanceAsset.organizationId, instanceAsset.kind], set: values });
     await recordAssetChange(tx, kind, source);
   });
-  invalidateInstanceSettings();
+  await invalidateInstanceSettings();
   return sha256;
 }
 
@@ -118,7 +156,7 @@ export async function deleteAsset(db: Database, kind: AssetKind, source?: AuditS
     const deleted = await tx.delete(instanceAsset).where(eq(instanceAsset.kind, kind)).returning({ kind: instanceAsset.kind });
     if (deleted.length) await recordAssetChange(tx, kind, source);
   });
-  invalidateInstanceSettings();
+  await invalidateInstanceSettings();
 }
 
 export async function getAsset(db: Database, kind: AssetKind): Promise<{ bytes: Buffer; mimeType: string; sha256: string } | null> {

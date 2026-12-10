@@ -1,6 +1,7 @@
 import type { InstanceTheme } from "@/db/schema";
 import type { SignupMode } from "@/lib/auth/policy";
 import type { Locale } from "@/lib/i18n/config";
+import { NO_FRAMING, parseEmbedAllowedOrigins } from "@/lib/security/csp";
 
 export const ASSET_KINDS = ["logo", "logo_dark", "favicon", "apple_icon"] as const;
 export type AssetKind = (typeof ASSET_KINDS)[number];
@@ -10,6 +11,8 @@ export type Radius = (typeof RADII)[number];
 
 export type ThemeChoice = "system" | "light" | "dark";
 export type AssetRef = { sha256: string; mimeType: string };
+export const CAPTCHA_MODES = ["off", "altcha"] as const;
+export type CaptchaMode = (typeof CAPTCHA_MODES)[number];
 
 /** Instance settings with every default applied; consumers never see null for display values. */
 export type ResolvedSettings = {
@@ -24,6 +27,12 @@ export type ResolvedSettings = {
   emailButtonColor: string;
   /** null: the SIGNUP_MODE environment variable decides. */
   signupMode: SignupMode | null;
+  /** The check on public booking (ADM-007); null: the CAPTCHA environment variable decides. */
+  captcha: CaptchaMode | null;
+  /** Who may embed booking pages (EMB-005), as EMBED_ALLOWED_ORIGINS reads it; null: that variable decides. */
+  embedAllowedOrigins: string | null;
+  /** Sign-in only through the server's identity provider (AUTH-007); null: OIDC_ONLY decides. */
+  oidcOnly: boolean | null;
   landingHeadline: string;
   landingBody: string;
   loginMessage: string | null;
@@ -51,6 +60,9 @@ export const DEFAULT_SETTINGS: ResolvedSettings = {
   emailFooterText: null,
   emailButtonColor: "#111827",
   signupMode: null,
+  captcha: null,
+  embedAllowedOrigins: null,
+  oidcOnly: null,
   landingHeadline: "Scheduling you can host yourself",
   landingBody:
     "Meetpad is open-source scheduling with everything Cal.com does for scheduling, with no team or paid restrictions. Share a link, let people book time with you, and keep your data on your own server.",
@@ -68,6 +80,61 @@ export const DEFAULT_SETTINGS: ResolvedSettings = {
 /** The DB value wins; otherwise the SIGNUP_MODE environment variable (ADR-0007). */
 export function resolveSignupMode(settings: Pick<ResolvedSettings, "signupMode">, envMode: SignupMode): SignupMode {
   return settings.signupMode ?? envMode;
+}
+
+/**
+ * The settings an organization may choose that were server-wide environment variables before
+ * (ADR-0023, Stage 3): the variable is the default of every organization that has not chosen.
+ */
+export type OrganizationEnvChoices = Pick<ResolvedSettings, "signupMode" | "captcha" | "embedAllowedOrigins" | "oidcOnly">;
+
+/** The variables those settings fall back to, as lib/env.ts parses them (a test may leave some out). */
+export type OrganizationEnvDefaults = {
+  SIGNUP_MODE?: SignupMode;
+  CAPTCHA?: CaptchaMode;
+  EMBED_ALLOWED_ORIGINS?: readonly string[];
+  OIDC_ONLY?: boolean;
+  oidc?: object | null;
+};
+
+export function resolveCaptcha(settings: Pick<ResolvedSettings, "captcha">, envCaptcha: CaptchaMode | undefined): CaptchaMode {
+  return settings.captcha ?? envCaptcha ?? "off";
+}
+
+/**
+ * OIDC-only needs the server's identity provider: without it nobody could sign in, so the
+ * organization's choice (or the variable) only counts while OIDC_ISSUER and friends are set.
+ */
+export function resolveOidcOnly(settings: Pick<ResolvedSettings, "oidcOnly">, env: Pick<OrganizationEnvDefaults, "OIDC_ONLY" | "oidc">): boolean {
+  if (!env.oidc) return false;
+  return settings.oidcOnly ?? env.OIDC_ONLY ?? false;
+}
+
+/** The organization's embed allow-list, parsed; a stored list that no longer parses allows no framing. */
+export function resolveEmbedAllowedOrigins(settings: Pick<ResolvedSettings, "embedAllowedOrigins">, envOrigins: readonly string[] | undefined): readonly string[] {
+  if (settings.embedAllowedOrigins === null) return envOrigins ?? parseEmbedAllowedOrigins(undefined);
+  try {
+    return parseEmbedAllowedOrigins(settings.embedAllowedOrigins);
+  } catch {
+    return NO_FRAMING;
+  }
+}
+
+/**
+ * `env` with the organization's choices in place of SIGNUP_MODE, CAPTCHA, EMBED_ALLOWED_ORIGINS
+ * and OIDC_ONLY, for code that reads those from the environment.
+ */
+export function withOrganizationChoices<E extends OrganizationEnvDefaults>(
+  env: E,
+  settings: OrganizationEnvChoices,
+): E & { SIGNUP_MODE: SignupMode; CAPTCHA: CaptchaMode; EMBED_ALLOWED_ORIGINS: readonly string[]; OIDC_ONLY: boolean } {
+  return {
+    ...env,
+    SIGNUP_MODE: resolveSignupMode(settings, env.SIGNUP_MODE ?? "open"),
+    CAPTCHA: resolveCaptcha(settings, env.CAPTCHA),
+    EMBED_ALLOWED_ORIGINS: resolveEmbedAllowedOrigins(settings, env.EMBED_ALLOWED_ORIGINS),
+    OIDC_ONLY: resolveOidcOnly(settings, env),
+  };
 }
 
 /** Cache-busted public URL of an uploaded asset, or of the built-in default when none is uploaded. */

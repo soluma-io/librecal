@@ -28,6 +28,8 @@ import { BookerCodeUsed, checkBookerCode, consumeBookerCode, sendBookerCode } fr
 import { answersSchema, type Answers } from "../responses";
 import { bookingRedirectUrl } from "../redirect";
 import { isUsablePrivateLink } from "@/features/event-types/server/private-links";
+import { resolveCaptcha } from "@/features/instance/defaults";
+import { getInstanceSettings } from "@/features/instance/server/service";
 import { cancelSeat, findSeat } from "./decisions";
 import { buildBookingEmails } from "./notifications";
 import { BookingFailure, cancelByAttendee, cancelSeriesByAttendee, createBooking, findBookingById, holdSlot } from "./service";
@@ -201,7 +203,9 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
   }
 
   const env = getEnv();
-  if (env.CAPTCHA === "altcha" && !(await verifyCaptcha(getDb(), env.AUTH_SECRET, input.captcha))) {
+  // The organization's choice, else CAPTCHA (ADM-007).
+  const captcha = resolveCaptcha(await getInstanceSettings(getDb()), env.CAPTCHA);
+  if (captcha === "altcha" && !(await verifyCaptcha(getDb(), env.AUTH_SECRET, input.captcha))) {
     return { ok: false, message: "We couldn't verify this request. Please try again." };
   }
   // Guests get emails too: each address has its own "as guest" limit, so the form can't be used to
