@@ -71,7 +71,10 @@ describe("upgrade from 0.30 to the platform API (NFR-013)", () => {
     await runMigrations(pool);
     await runMigrations(pool);
 
-    expect(await rowCounts(pool)).toEqual(before);
+    // Every table 0.30 had keeps its rows (later releases may add tables, which start empty).
+    const after = await rowCounts(pool);
+    expect(Object.fromEntries(Object.keys(before).map((name) => [name, after[name]]))).toEqual(before);
+    expect(Object.entries(after).filter(([name, n]) => !(name in before) && n > 0)).toEqual([]);
     const { rows } = await pool.query(
       `SELECT id, name, slug, status, plan, seat_limit, sms_daily_limit, custom_domains, reported_seats, status_changed_at
          FROM organization ORDER BY id`,
