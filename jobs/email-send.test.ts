@@ -83,6 +83,26 @@ describe("createEmailSendHandler", () => {
     expect(sent.map((m) => m.from)).toEqual(['"Acme Support" <no-reply@cal.test>', '"Acme Support" <no-reply@cal.test>']);
   });
 
+  it("sends through the organization's mailer and names it on a server with several (ADR-0023)", async () => {
+    const shared: Mailer = { send: vi.fn() };
+    const sent: OutgoingEmail[] = [];
+    const own: Mailer = { send: async (m) => void sent.push(m) };
+    const request = { to: "a@b.test", fromName: "Acme Support", template: "magic-link" as const, props: { url: "https://x.test/m" } };
+    await createEmailSendHandler({ mailer: shared, from: "x@x.test", cipher, mailerFor: async () => ({ mailer: own, from: "Meetpad <no-reply@cal.test>", multiTenant: true, organizationName: "Acme" }) })([
+      job(magic()),
+      job(sealEmail(cipher, request), "job-2"),
+    ]);
+    expect(shared.send).not.toHaveBeenCalled();
+    expect(sent.map((m) => m.from)).toEqual(['"Acme via Meetpad" <no-reply@cal.test>', '"Acme Support via Meetpad" <no-reply@cal.test>']);
+  });
+
+  it("fails the job when the organization's sender can't be resolved", async () => {
+    const mailer: Mailer = { send: vi.fn() };
+    const handler = createEmailSendHandler({ mailer, from: "x@x.test", cipher, mailerFor: () => Promise.reject(new Error("Unable to decrypt value")) });
+    await expect(handler([job(magic())])).rejects.toThrow("Unable to decrypt value");
+    expect(mailer.send).not.toHaveBeenCalled();
+  });
+
   it("attaches a workflow's .ics as the calendar part", async () => {
     const sent: OutgoingEmail[] = [];
     const mailer: Mailer = { send: async (m) => void sent.push(m) };

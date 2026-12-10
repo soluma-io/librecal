@@ -23,14 +23,18 @@ export type OutgoingEmail = {
 /** Minimal mail-sending port so jobs can be tested without SMTP. */
 export type Mailer = { send(email: OutgoingEmail): Promise<void> };
 
-export function createSmtpMailer(
-  env: Pick<Env, "SMTP_HOST" | "SMTP_PORT" | "SMTP_SECURE" | "SMTP_USER" | "SMTP_PASSWORD">,
-): Mailer {
+/** A mailer with its own SMTP connection settings, which can be let go of when replaced. */
+export type ClosableMailer = Mailer & { close(): void };
+
+export type SmtpSettings = { host: string; port: number; secure: boolean; user?: string; password?: string };
+
+/** A nodemailer SMTP transport behind the Mailer port. */
+export function createSmtpTransport(settings: SmtpSettings): ClosableMailer {
   const transporter = nodemailer.createTransport({
-    host: env.SMTP_HOST,
-    port: env.SMTP_PORT,
-    secure: env.SMTP_SECURE,
-    auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASSWORD } : undefined,
+    host: settings.host,
+    port: settings.port,
+    secure: settings.secure,
+    auth: settings.user ? { user: settings.user, pass: settings.password } : undefined,
   });
   return {
     async send({ calendar, ...email }) {
@@ -41,5 +45,13 @@ export function createSmtpMailer(
         }),
       });
     },
+    close: () => transporter.close(),
   };
+}
+
+/** The server's shared transport, from SMTP_*. */
+export function createSmtpMailer(
+  env: Pick<Env, "SMTP_HOST" | "SMTP_PORT" | "SMTP_SECURE" | "SMTP_USER" | "SMTP_PASSWORD">,
+): ClosableMailer {
+  return createSmtpTransport({ host: env.SMTP_HOST, port: env.SMTP_PORT, secure: env.SMTP_SECURE, user: env.SMTP_USER, password: env.SMTP_PASSWORD });
 }

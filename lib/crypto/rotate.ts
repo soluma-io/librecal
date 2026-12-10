@@ -1,6 +1,7 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { booking, credential, delegationCredential, payment, paymentSettings, privateLink, teamInviteLink, webhook } from "@/db/schema";
+import { booking, credential, delegationCredential, payment, paymentSettings, privateLink, smtpOverride, teamInviteLink, webhook } from "@/db/schema";
+import { SMTP_OVERRIDE_AAD } from "@/features/mail/server/smtp-override";
 import { type Cipher, DecryptionError } from "./encryption";
 
 /**
@@ -83,6 +84,13 @@ const TARGETS: readonly Target[] = [
     aad: "payment_settings:webhook_secret",
     load: (db) => db.select({ id: paymentSettings.organizationId, organizationId: paymentSettings.organizationId, value: paymentSettings.webhookSecretSealed }).from(paymentSettings),
     save: (db, row, value) => db.update(paymentSettings).set({ webhookSecretSealed: value }).where(eq(paymentSettings.organizationId, row.organizationId)),
+  },
+  {
+    // An organization's own SMTP server (`cli set-smtp`).
+    name: "smtp_override",
+    aad: SMTP_OVERRIDE_AAD,
+    load: (db) => db.select({ id: smtpOverride.organizationId, organizationId: smtpOverride.organizationId, value: smtpOverride.settingsSealed }).from(smtpOverride),
+    save: (db, row, value) => db.update(smtpOverride).set({ settingsSealed: value }).where(eq(smtpOverride.organizationId, row.organizationId)),
   },
 ];
 

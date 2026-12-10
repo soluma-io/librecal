@@ -139,7 +139,7 @@ with a readable error listing missing/invalid values.
 | `SMTP_PORT` | no | `587` | |
 | `SMTP_USER` / `SMTP_PASSWORD` | no | | SMTP auth |
 | `SMTP_SECURE` | no | `false` | `true` for implicit TLS (465) |
-| `SMTP_FROM` | yes* | `Meetpad <no-reply@example.com>` | Sender address |
+| `SMTP_FROM` | yes* | `Meetpad <no-reply@example.com>` | Sender address. With `MULTI_TENANT`, mail says whose it is: `"Acme Inc. via Meetpad" <no-reply@example.com>`, with the display name of `SMTP_FROM` (else `Meetpad`) after "via" ([email per organization](#email-per-organization)) |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | no | | Google login + Calendar/Meet (provider hidden if unset) |
 | `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` | no | | Microsoft login + Outlook/Teams |
 | `MICROSOFT_TENANT_ID` | no | `common` | Restrict to one tenant |
@@ -171,7 +171,8 @@ with a readable error listing missing/invalid values.
 | `SMS_HTTP_URL` / `SMS_HTTP_TOKEN` | with `http` | `https://sms.example.com/send` | Meetpad POSTs JSON `{to, from, body}` with `Authorization: Bearer <token>` (https in production unless `WEBHOOK_ALLOW_PRIVATE`) |
 | `SMS_HTTP_FROM` | no | | Sender id or number passed to the gateway as `from` |
 | `SMS_INBOUND_SECRET` | with `http` | 32+ random characters | Bearer secret the gateway sends when it POSTs replies (STOP) to `/api/sms/inbound/http` |
-| `SMS_PER_NUMBER_DAILY` / `SMS_DAILY_LIMIT` | no | `5` / `500` | Most SMS per number per day, and in total per day |
+| `SMS_PER_NUMBER_DAILY` / `SMS_DAILY_LIMIT` | no | `5` / `500` | Most SMS per number per day, and in total per day. With `MULTI_TENANT` both count per organization, and the per-number cap also across all organizations together |
+| `SMS_SERVER_DAILY_LIMIT` | no | | Most SMS per day from the whole server, all organizations together (for `MULTI_TENANT`); unset for no such cap |
 | `STRIPE_SECRET_KEY` | no | `sk_test_…` / `sk_live_…` | Stripe secret (or restricted `rk_…`) key for paid event types (PAY-001). Set together with `STRIPE_WEBHOOK_SECRET`; both win over keys saved under Settings > Payments ([below](#taking-payments)) |
 | `STRIPE_WEBHOOK_SECRET` | no | `whsec_…` | Signing secret of the Stripe webhook endpoint `{APP_URL}/api/payments/stripe/webhook/default`. Both keys belong to the `default` organization only |
 | `PAYMENT_HOLD_MINUTES` | no | `15` | How long an unpaid booking holds its slot before it is released (5–1380) |
@@ -728,6 +729,35 @@ A server with one organization (the compose file, the Coolify template) keeps on
 Each organization has its own accounts: the same email can sign up on two organizations' hosts and
 gets two accounts, with separate passwords and sessions. Sign-in cookies are host-only, so a
 session never travels to another organization's host.
+
+### Email per organization
+
+Every organization's mail goes out through the `SMTP_*` server from the `SMTP_FROM` address, named
+after the organization: `"Acme Inc. via Meetpad" <no-reply@example.com>`. A workflow step's own
+sender name gets the same suffix (`"Acme Support via Meetpad"`), so no organization can send under a
+bare name of its choosing from the server's address. Each email carries its organization's
+branding (Settings > Branding) and links to its primary host.
+
+An organization can send through an SMTP server of its own instead, from its own address. Its
+settings are sealed with `ENCRYPTION_KEY` and bound to the organization; the password is read from
+an environment variable, never from the command line:
+
+```sh
+ACME_SMTP_PASSWORD=... node cli.js set-smtp acme --host smtp.acme.example --port 587 \
+  --user mailer@acme.example --password-env ACME_SMTP_PASSWORD --from "Acme Inc. <no-reply@acme.example>"
+node cli.js remove-smtp acme   # back to the shared server
+```
+
+Add `--secure` for implicit TLS (port 465). The worker picks a change up within a minute. Its mail
+is then from `--from` as given, and a workflow step's sender name gets the suffix with that
+address's display name. If its stored settings can't be opened (another `ENCRYPTION_KEY`), its
+emails fail and retry, and the worker logs `email.sender_unavailable`; they never go out through
+the shared server instead. `rotate-keys` re-seals these settings like other secrets.
+
+SMS goes out through the one `SMS_PROVIDER` account. `SMS_PER_NUMBER_DAILY` and `SMS_DAILY_LIMIT`
+count per organization; the per-number cap also counts across all organizations, so spreading
+messages over several doesn't send more to one number, and `SMS_SERVER_DAILY_LIMIT` caps the
+server's total.
 
 ## Rollback
 
