@@ -92,6 +92,9 @@ test("the editor: its sidebar, sections at their own addresses, top bar, Save ba
   await nav.getByRole("link", { name: "Confirmation" }).click();
   await expect(preview).toContainText("Confirmation page");
   await nav.getByRole("link", { name: "Reschedule & cancel" }).click();
+  // The preview reads the same as Confirmation's, so wait for the address: a navigation that lands
+  // after the search below resets it, and Enter then opens Basics.
+  await expect(page).toHaveURL(/\/reschedule$/);
   await expect(preview).toContainText("Confirmation page");
 
   // The search narrows the sections; Enter opens the first.
