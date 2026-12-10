@@ -127,6 +127,9 @@ with a readable error listing missing/invalid values.
 | `DATABASE_URL` | yes | `postgres://user:pass@host:5432/meetpad` | Postgres connection |
 | `DATABASE_OWNER_URL` | with `MULTI_TENANT` | unset | The tables' owner, for migrations, the job queue, the maintenance job and metrics, when `DATABASE_URL` is the app role ([database roles](#database-roles)) |
 | `MULTI_TENANT` | no | `false` | `true`: several organizations, each on its own hosts, under row-level security ([database roles](#database-roles)). Off, every request belongs to the one organization, whatever its host |
+| `PLATFORM_API_TOKEN` | no | unset | With `MULTI_TENANT`: turns on the [platform API](../api/platform.md) for a control plane (32+ characters, sent as a bearer token). Unset, the API answers 404 |
+| `PLATFORM_BASE_DOMAIN` | no | unset | With the platform API: a new organization's primary host is `{slug}.` this domain unless the request names one. Hosts outside it count as custom domains |
+| `PLATFORM_EVENTS_URL`, `PLATFORM_EVENTS_SECRET` | no | unset | With `MULTI_TENANT`: where Meetpad POSTs organization events (created, suspended, seats changed), signed with the secret (32+ characters) like webhooks |
 | `POSTGRES_USER`, `POSTGRES_DB` | `docker-compose.yml` only | `meetpad` (in `.env.example`) | Name of the bundled Postgres's user and database. Left out, they are `opencalendar`: an install made before 0.21 keeps its names ([database names](#database-and-volume-names)) |
 | `APP_URL` | yes | `https://cal.example.com` | Public base URL (links, OAuth callbacks, ICS, CSP); runtime, no rebuild. With `MULTI_TENANT`, links in pages, emails, calendar files and API answers use each organization's primary host instead; OAuth callbacks, SAML and the SMS inbound webhook stay on `APP_URL` |
 | `ICAL_UID_DOMAIN` | no | host of `APP_URL` | Domain part of the calendar event UIDs Meetpad writes (`…@cal.example.com`) and recognises its own events by. One per server, whatever the organizations' hosts; set it before you change `APP_URL`'s host, to the old host, so existing events keep matching |
@@ -724,6 +727,14 @@ A server with one organization (the compose file, the Coolify template) keeps on
    node cli.js add-domain acme.meet.example.com acme --primary
    node cli.js create-admin maya@acme.example --organization acme   # after Maya signs up there
    ```
+
+4. Optional: let a control plane run the organizations through the [platform API](../api/platform.md)
+   instead of the CLI. Set `PLATFORM_API_TOKEN` (and `PLATFORM_BASE_DOMAIN`, and
+   `PLATFORM_EVENTS_URL` with `PLATFORM_EVENTS_SECRET` for its events). A new organization starts
+   invite-only and its first admin gets an email invitation; with `MULTI_TENANT` the first account
+   of an organization no longer becomes its admin by itself. The plan's limits (seats, daily SMS,
+   custom domains) and the organization's status (`suspended` shows "Not available" and refuses
+   sign-in, keeping its data) are set the same way, or with `node cli.js update-organization`.
 
 Each organization has its own accounts: the same email can sign up on two organizations' hosts and
 gets two accounts, with separate passwords and sessions. Sign-in cookies are host-only, so a
