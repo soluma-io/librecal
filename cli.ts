@@ -32,6 +32,8 @@ import { EnvValidationError, getEnv } from "@/lib/env";
 import { startBoss } from "@/lib/jobs/boss";
 import { enqueueWith } from "@/lib/jobs/enqueue";
 import { appRoleGrants } from "@/lib/tenant/app-role";
+import { challengeName, resolverTxtLookup } from "@/lib/tenant/dns";
+import { setPrimaryDomain, verifyCustomDomain } from "@/features/domains/server/service";
 
 /**
  * Every command connects as the owner (DATABASE_OWNER_URL, else DATABASE_URL): they do work across
@@ -286,8 +288,27 @@ const COMMANDS: Record<string, { help: string; run: () => Promise<void> }> = {
         if (!host || !organizationId) throw new Error("Usage: cli add-domain <host> <organization> [--primary] [--custom]");
         const primary = process.argv.includes("--primary");
         const kind = process.argv.includes("--custom") ? "custom" : "subdomain";
-        await addOrganizationDomain(db, { host, organizationId, primary, kind });
+        const { verificationToken } = await addOrganizationDomain(db, { host, organizationId, primary, kind });
+        if (verificationToken) {
+          process.stdout.write(
+            `${host.toLowerCase()} added for ${organizationId}, not verified yet. Publish the TXT record\n  ${challengeName(host.toLowerCase())}  TXT  ${verificationToken}\nthen run verify-domain (the hourly re-check also verifies it once the record shows).\n`,
+          );
+          return;
+        }
         process.stdout.write(`${host.toLowerCase()} now serves ${organizationId}${primary ? " (its primary host)" : ""}. Servers pick it up within a minute.\n`);
+      }),
+  },
+  "verify-domain": {
+    help: "verify-domain <host> <organization> [--primary]: look a custom domain's TXT record (_meetpad-challenge.<host>) up now; found, the domain serves the organization. --primary: then make it the organization's primary domain (its links use it).",
+    run: () =>
+      withDb(async (db) => {
+        const [host, organizationId] = positional();
+        if (!host || !organizationId) throw new Error("Usage: cli verify-domain <host> <organization> [--primary]");
+        const who = { actor: null, ip: null, userAgent: "cli" };
+        const { result, domain } = await verifyCustomDomain(db, { organizationId, host, lookup: resolverTxtLookup(getEnv().DOMAIN_DNS_SERVERS), ...who });
+        if (!domain.serving) throw new Error(`${domain.host} is not verified: the TXT record ${challengeName(domain.host)} ${result === "error" ? "could not be looked up" : result === "mismatch" ? "holds another value" : "was not found"}; it must be ${domain.token}.`);
+        if (process.argv.includes("--primary")) await setPrimaryDomain(db, { organizationId, host: domain.host, ...who });
+        process.stdout.write(`${domain.host} is verified and serves ${organizationId}${process.argv.includes("--primary") ? " as its primary domain" : ""}. Servers pick it up within a minute.\n`);
       }),
   },
   "set-oidc-provider": {

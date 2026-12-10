@@ -87,9 +87,27 @@ export const organizationDomain = pgTable(
     /** A custom domain serves only once verified; subdomains are set when created. */
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * A custom domain's proof (ADR-0023, Stage 7): the value its owner publishes as the TXT record
+     * `_meetpad-challenge.{host}`. Public by nature (it is in DNS), so it is stored as is.
+     */
+    verificationToken: text("verification_token"),
+    /** When the TXT record was last looked up (by an administrator or the re-check job). */
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
+    /** What that lookup found: `ok`, `missing` (no such record), `mismatch` (another value) or `error` (DNS failed). */
+    checkResult: text("check_result"),
+    /** A verified domain whose record has been gone since then; it stops serving after the grace period. */
+    failingSince: timestamp("failing_since", { withTimezone: true }),
+    /**
+     * A custom domain not verified: since when (added, or since it lost its verification). The
+     * re-check job verifies it within PENDING_TTL_MS of this, and after that another organization
+     * may claim the host. Empty for hosts from before 0.33 (then `created_at` counts).
+     */
+    pendingSince: timestamp("pending_since", { withTimezone: true }),
   },
   (t) => [
     check("organization_domain_kind", sql`${t.kind} IN ('subdomain', 'custom')`),
+    check("organization_domain_check_result", sql`${t.checkResult} IN ('ok', 'missing', 'mismatch', 'error')`),
     check("organization_domain_host", sql`${t.host} = lower(${t.host}) AND ${t.host} !~ '[:/]'`),
     uniqueIndex("organization_domain_one_primary_idx").on(t.organizationId).where(sql`${t.isPrimary}`),
     index("organization_domain_organization_idx").on(t.organizationId),

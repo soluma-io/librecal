@@ -22,11 +22,12 @@ const ALLOWED: { path: string; why: string }[] = [
   { path: "lib/tenant/ical-uid.ts", why: "the iCalendar UID domain is the server's, not a link" },
   { path: "jobs/register.ts", why: "hands its deps' APP_URL to organizationAppUrl(), which falls back to it" },
   { path: "features/calendars/server/deps.ts", why: "hands its deps' APP_URL to organizationAppUrl(), which falls back to it" },
-  { path: "lib/auth/server.ts", why: "sets each organization's Better Auth APP_URL to its primary origin" },
+  { path: "lib/auth/server.ts", why: "sets each organization's Better Auth APP_URL to its sign-in origin" },
   { path: "lib/auth/auth.ts", why: "its env.APP_URL is the organization's origin, set by lib/auth/server.ts" },
   { path: "app/api/integrations/[provider]/connect/route.ts", why: "the OAuth redirect URI is the one registered with Google, Microsoft and Zoom, on APP_URL (the state carries the organization's origin)" },
   { path: "app/api/integrations/[provider]/callback/route.ts", why: "the OAuth redirect URI registered with the providers is APP_URL's; it is also the scheme and port of the organization's origin" },
   { path: "app/api/sms/inbound/[provider]/route.ts", why: "the SMS inbound webhook is server-wide" },
+  { path: "features/domains/server/actions.ts", why: "APP_URL's host is one of the server's own names, which can't be a custom domain" },
   { path: "features/platform/server/organizations.ts", why: "only the scheme and port, for the new organization's own host (originForHost), before any request runs as it" },
 ];
 

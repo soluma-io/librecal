@@ -26,10 +26,10 @@ referenced here: [security.md](./security.md).
   `cli.js` (`migrate`, `rotate-keys`, `create-admin`, `reset-two-factor`).
 - Default command: `node server.js`; migrations run on boot from `instrumentation.ts` (`MIGRATE_ON_START=true`), and `node cli.js migrate` is available for operators who disable that. `PORT` (default 3000) and
   `HOSTNAME=0.0.0.0` are honored by the standalone server.
-- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.32.0`), `:<major>.<minor>`
+- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.33.0`), `:<major>.<minor>`
   (`0.24`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
   tag `0.24`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
-  version (`0.32.0`) if you want to choose every upgrade yourself; you need one for a rollback.
+  version (`0.33.0`) if you want to choose every upgrade yourself; you need one for a rollback.
 - Releases up to 0.11 were published as LibreCal under `ghcr.io/soluma-io/librecal`. That image
   stays available but gets no new versions (see [Upgrading from LibreCal](#upgrading-from-librecal)).
 
@@ -42,7 +42,7 @@ git clone https://github.com/soluma-io/meetpad.git && cd meetpad
 cp .env.example .env
 # edit .env: APP_URL=https://cal.example.com, AUTH_SECRET and ENCRYPTION_KEY (openssl rand -base64 32),
 #   POSTGRES_PASSWORD (openssl rand -hex 24 — it goes into a URL), and your SMTP settings
-MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.32 docker compose up -d --no-build
+MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.33 docker compose up -d --no-build
 ```
 
 Without `MEETPAD_IMAGE` (the older name `OPENCALENDAR_IMAGE` still works) the stack builds the
@@ -72,7 +72,7 @@ services:
       retries: 10
 
   app:
-    image: ghcr.io/soluma-io/meetpad:0.32
+    image: ghcr.io/soluma-io/meetpad:0.33
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -88,7 +88,7 @@ services:
       retries: 5
 
   worker:
-    image: ghcr.io/soluma-io/meetpad:0.32
+    image: ghcr.io/soluma-io/meetpad:0.33
     restart: unless-stopped
     command: ["node", "worker.js"]
     depends_on:
@@ -129,6 +129,7 @@ with a readable error listing missing/invalid values.
 | `MULTI_TENANT` | no | `false` | `true`: several organizations, each on its own hosts, under row-level security ([database roles](#database-roles)). Off, every request belongs to the one organization, whatever its host |
 | `PLATFORM_API_TOKEN` | no | unset | With `MULTI_TENANT`: turns on the [platform API](../api/platform.md) for a control plane (32+ characters, sent as a bearer token). Unset, the API answers 404 |
 | `PLATFORM_BASE_DOMAIN` | no | unset | With the platform API: a new organization's primary host is `{slug}.` this domain unless the request names one. Hosts outside it count as custom domains |
+| `DOMAIN_DNS_SERVERS` | no | the system's resolver | With `MULTI_TENANT`: the DNS servers that look up custom domains' TXT records ([custom domains](#custom-domains-and-on-demand-tls)), comma-separated IP addresses with an optional port, e.g. `1.1.1.1,9.9.9.9:53` |
 | `PLATFORM_EVENTS_URL`, `PLATFORM_EVENTS_SECRET` | no | unset | With `MULTI_TENANT`: where Meetpad POSTs organization events (created, suspended, seats changed), signed with the secret (32+ characters) like webhooks |
 | `POSTGRES_USER`, `POSTGRES_DB` | `docker-compose.yml` only | `meetpad` (in `.env.example`) | Name of the bundled Postgres's user and database. Left out, they are `opencalendar`: an install made before 0.21 keeps its names ([database names](#database-and-volume-names)) |
 | `APP_URL` | yes | `https://cal.example.com` | Public base URL (links, OAuth callbacks, ICS, CSP); runtime, no rebuild. With `MULTI_TENANT`, links in pages, emails, calendar files and API answers use each organization's primary host instead; OAuth callbacks, SAML and the SMS inbound webhook stay on `APP_URL` |
@@ -561,6 +562,32 @@ every request keeps belonging to the `default` organization whatever its host.
   run as `default`, which is where every row of a 0.28 database is.
 - To serve several organizations, follow [database roles](#database-roles).
 
+### Upgrading to 0.33: custom domains
+
+Nothing changes for a server with one organization, and nothing needs doing.
+
+- The migration adds five empty columns to `organization_domain` (the verification token, the
+  last check and since when a domain waits for verification). Existing hosts keep serving as they
+  did.
+- With `MULTI_TENANT=true`: an organization's administrators can add custom domains under
+  Settings > General, a new hourly job re-checks them, and
+  `GET /api/platform/v1/domains/allowed` answers your reverse proxy's on-demand TLS check. Set up
+  the proxy as in [custom domains](#custom-domains-and-on-demand-tls) before you tell
+  administrators about it; until then a verified custom domain serves only once the proxy has a
+  certificate for it.
+- Sign-in, sign-in callbacks and SAML now always use an organization's subdomain (its first host
+  that is not a custom domain), even when a custom domain is its primary. An organization whose
+  primary is already a custom domain (set with `cli add-domain --custom --primary` before 0.33)
+  signs in on its subdomain from now on: register the subdomain's callback, entity ID and ACS
+  with its identity providers before you upgrade. An organization with only custom domains keeps
+  signing in on them. Find them with
+  `SELECT organization_id, host FROM organization_domain WHERE kind = 'custom' AND is_primary`.
+- A custom domain added with `cli add-domain --custom` before 0.33 and marked verified by hand
+  keeps serving; it has no token, so the re-check job leaves it alone. One that was never verified
+  gets a token the first time an administrator presses **Verify** (or runs `cli verify-domain`).
+- Rolling back to 0.32 works with the same database: 0.32 ignores the new columns. A custom
+  domain verified in 0.33 keeps serving in 0.32.
+
 ### Upgrading to 0.32: the platform API and plan limits
 
 Nothing changes for a server with one organization, and nothing needs doing.
@@ -802,6 +829,86 @@ Each organization has its own accounts: the same email can sign up on two organi
 gets two accounts, with separate passwords and sessions. Sign-in cookies are host-only, so a
 session never travels to another organization's host.
 
+### Custom domains and on-demand TLS
+
+An organization can serve its booking pages on a domain of its own, such as `book.acme.com`
+(ADR-0023, Stage 7). Its administrator adds the domain under **Settings > General > Domains**, and
+Meetpad shows the two DNS records to create at the domain's DNS provider:
+
+| Name | Type | Value |
+| --- | --- | --- |
+| `_meetpad-challenge.book.acme.com` | TXT | the token shown, e.g. `mp-3f9c…` |
+| `book.acme.com` | CNAME | the organization's own host, e.g. `acme.meet.example.com` |
+
+The TXT record proves the organization controls the domain; the CNAME sends visitors to this
+server. **Verify now** looks the TXT record up at once; an hourly job also verifies a new domain
+once its record shows (for 7 days after it was added). DNS lookups go through the system's
+resolver, or `DOMAIN_DNS_SERVERS`; Meetpad calls no DNS provider's API.
+
+Once verified, the domain serves the organization's booking pages, team pages, forms, booking
+links and embeds. The administrator can make it the **primary domain**: links in emails, calendar
+files, embeds snippets and the API then use it. Signing in and the app itself stay on the
+organization's subdomain, whatever is primary: `/login`, `/signup` and every signed-in page on a
+custom domain redirect there, so identity providers (OIDC, SAML) and the calendar providers' OAuth
+apps keep the addresses they were registered with.
+
+- **Keep the TXT record.** The hourly job looks it up again. When it has been gone (or holds
+  another value) for **72 hours**, the domain stops serving, and if it was the primary the
+  subdomain becomes primary again; the administrator can verify it again at any time. A failed
+  lookup (a timeout, a DNS server error) never counts against a domain.
+- **Plans.** With a [platform API](../api/platform.md) plan that sets `customDomains: false`, the
+  administrator can't add or verify custom domains, and those already verified stop serving at
+  once (they come back when verified again on a plan that allows them).
+- An organization has at most 10 custom domains. A domain another organization uses can't be
+  added; one it added and never verified is free again after 7 days.
+- Operators can do the same from the command line: `node cli.js add-domain book.acme.com acme
+  --custom` prints the TXT record, and `node cli.js verify-domain book.acme.com acme [--primary]`
+  checks it.
+
+**Certificates.** A custom domain needs a TLS certificate before anyone can open it, and the
+server can't know the domains in advance. Let the reverse proxy get them on demand, and let it ask
+Meetpad first: `GET /api/platform/v1/domains/allowed?domain={host}` answers `200` for an
+organization's subdomain or verified custom domain (while the organization is active) and `404`
+for anything else, so nobody can make your proxy request certificates for names Meetpad doesn't
+serve. It needs no token, answers only on a host no organization has (call the app directly, not
+through a public name), is cached per process and limited to 300 questions a minute per client.
+
+With Caddy, [`deploy/caddy/Caddyfile`](../../deploy/caddy/Caddyfile) does this. It also gets the
+organizations' subdomains certificates on demand, so no wildcard certificate (and no DNS provider
+API for one) is needed:
+
+```text
+{
+	email {$ACME_EMAIL}
+	on_demand_tls {
+		ask http://{$MEETPAD_UPSTREAM:meetpad:3000}/api/platform/v1/domains/allowed
+	}
+}
+
+{$MEETPAD_HOST:meet.example.com} {
+	reverse_proxy {$MEETPAD_UPSTREAM:meetpad:3000}
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	reverse_proxy {$MEETPAD_UPSTREAM:meetpad:3000}
+}
+
+http:// {
+	redir https://{host}{uri} permanent
+}
+```
+
+`ask` is Caddy's short form of `permission http { endpoint … }` (Caddy 2.8 and later); either
+works. Tested with Caddy 2.11.9.
+
+Other proxies need the same two things: certificates obtained when a new name is first seen, and
+a check against the `allowed` endpoint before each one. A proxy that can't do that can still serve
+the organizations' subdomains with a wildcard certificate; custom domains then need a certificate
+added by hand for each.
+
 ### Email per organization
 
 Every organization's mail goes out through the `SMTP_*` server from the `SMTP_FROM` address, named
@@ -885,7 +992,8 @@ docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTG
 - OAuth callbacks (`/api/integrations/*/callback`, `/api/auth/*`) must be reachable by the
   user's browser; nothing needs inbound traffic from third-party servers. With `MULTI_TENANT`,
   route `APP_URL`'s host to Meetpad too, even when it is no organization's: the calendar
-  callback answers there and sends the browser on to the organization's host.
+  callback answers there and sends the browser on to the organization's host. For custom
+  domains, see [custom domains and on-demand TLS](#custom-domains-and-on-demand-tls).
 
 Caddy on the same host (automatic HTTPS; it appends the client address to `X-Forwarded-For`):
 

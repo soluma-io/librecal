@@ -2,11 +2,11 @@ import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
 import { REQUEST_PATH_HEADER } from "@/features/account/two-factor-policy";
 import { REQUEST_METHOD_HEADER } from "@/lib/auth/impersonation-policy";
-import { isProtectedPath } from "@/lib/auth/protected-paths";
+import { isProtectedPath, isSignInHostPath } from "@/lib/auth/protected-paths";
 import { LANG_HEADER, LANG_PARAM } from "@/lib/i18n/config";
 import { matchLocale } from "@/lib/i18n/resolve";
 import { buildCsp, createNonce, frameAncestorsFor, usesEmbedAllowList } from "@/lib/security/csp";
-import { domainDirectory, normalizeHost } from "@/lib/tenant/domains";
+import { domainDirectory, normalizeHost, originForHost } from "@/lib/tenant/domains";
 import { embedAllowedOrigins } from "@/lib/tenant/embed-origins";
 import { isMultiTenant, ORGANIZATION_HEADER, UNAVAILABLE_HEADER, UNAVAILABLE_PATH } from "@/lib/tenant/mode";
 
@@ -25,7 +25,8 @@ import { isMultiTenant, ORGANIZATION_HEADER, UNAVAILABLE_HEADER, UNAVAILABLE_PAT
  *    sent by the client is always dropped. It runs for every path but static build files, so no
  *    request reaches a page, action or route handler without it. An organization that is not
  *    active (suspended or cancelled by the platform) gets 403 on its API and actions and a notice
- *    in place of every page.
+ *    in place of every page. A verified custom domain (Stage 7) serves its organization's booking
+ *    pages; its sign-in and app pages redirect to the organization's sign-in host.
  */
 
 /**
@@ -53,14 +54,29 @@ const DEFAULT_ORGANIZATION = "default";
  */
 const PLATFORM_PATHS = /^\/api\/platform(\/|$)/;
 
+type RequestOrganization = { organizationId: string | null; custom: boolean };
+
 /** The organization for this request, null for an unknown host (or the platform API on a known one), "" when none applies. */
-async function organizationFor(request: NextRequest): Promise<string | null> {
+async function organizationFor(request: NextRequest): Promise<RequestOrganization> {
   const { pathname } = request.nextUrl;
-  if (!isMultiTenant() || SERVER_WIDE_PATHS.test(pathname)) return "";
+  const none = { organizationId: "", custom: false };
+  if (!isMultiTenant() || SERVER_WIDE_PATHS.test(pathname)) return none;
   const host = normalizeHost(request.headers.get("host"));
-  if (PLATFORM_PATHS.test(pathname)) return host && (await domainDirectory().organizationFor(host)) ? null : "";
-  const organizationId = host ? await domainDirectory().organizationFor(host) : null;
-  return organizationId === null && ANY_HOST_PATHS.test(pathname) ? "" : organizationId;
+  if (PLATFORM_PATHS.test(pathname)) return host && (await domainDirectory().organizationFor(host)) ? { organizationId: null, custom: false } : none;
+  const entry = host ? await domainDirectory().hostEntry(host) : null;
+  if (entry === null) return ANY_HOST_PATHS.test(pathname) ? none : { organizationId: null, custom: false };
+  return entry;
+}
+
+/** The same address on the organization's sign-in host (its subdomain), for a page asked for on a custom domain. */
+async function onSignInHost(request: NextRequest, organizationId: string): Promise<URL | null> {
+  const appUrl = process.env.APP_URL;
+  if (!appUrl) return null;
+  const { signIn } = await domainDirectory().hostsFor(organizationId);
+  // No sign-in host apart from this one (an organization with only custom domains): stay.
+  if (!signIn || signIn === normalizeHost(request.headers.get("host") ?? "")) return null;
+  const { pathname, search } = request.nextUrl;
+  return new URL(`${pathname}${search}`, originForHost(signIn, appUrl));
 }
 
 function isPrefetch(request: NextRequest): boolean {
@@ -70,7 +86,7 @@ function isPrefetch(request: NextRequest): boolean {
 export async function proxy(request: NextRequest) {
   const { pathname, search, searchParams } = request.nextUrl;
 
-  const organizationId = await organizationFor(request);
+  const { organizationId, custom } = await organizationFor(request);
   if (organizationId === null) {
     return new NextResponse("There is nothing at this address.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
   }
@@ -88,6 +104,11 @@ export async function proxy(request: NextRequest) {
       { error: "This organization is not available.", code: "ORGANIZATION_SUSPENDED" },
       { status: 403, headers: { "cache-control": "no-store" } },
     );
+  }
+  // A custom domain serves booking pages; sign-in and the app are on the organization's sign-in host.
+  if (custom && organizationId && !unavailable && !isApi && isSignInHostPath(pathname)) {
+    const target = await onSignInHost(request, organizationId);
+    if (target) return NextResponse.redirect(target, 307);
   }
   // API routes and prefetches only need the organization (they never got the page headers below).
   if (!unavailable && (isApi || isPrefetch(request))) {

@@ -14,6 +14,8 @@ import { createSafeFetch } from "@/lib/integrations/safe-fetch";
 import { smsSenderFromEnv } from "@/lib/integrations/sms";
 import { asJobOrganization, enqueueWith } from "@/lib/jobs/enqueue";
 import { entitlementsFor } from "@/lib/entitlements";
+import { resolverTxtLookup } from "@/lib/tenant/dns";
+import { domainDirectory } from "@/lib/tenant/domains";
 import { organizationAppUrl } from "@/lib/tenant/origin";
 import { isMultiTenant, requireOrganization } from "@/db/tenant";
 import { createOrganizationMailers, type TransportFactory } from "@/features/mail/server/mailers";
@@ -36,6 +38,7 @@ import { fromDrizzle } from "pg-boss";
 import { createWorkflowRunHandler } from "./workflow-run";
 import { createPlatformEventHandler } from "./platform-event";
 import { createPlatformUsageHandler } from "./platform-usage";
+import { createDomainRecheckHandler } from "./domain-recheck";
 import { ServingCache } from "@/lib/tenant/status";
 import { logger } from "@/lib/logger";
 
@@ -239,6 +242,15 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
       enqueue: async (tx, payload) => {
         await enqueueWith(boss, "platformEvent", payload, { db: fromDrizzle(tx, sql) });
       },
+    }),
+  );
+  await boss.work(
+    QUEUES.domainRecheck.name,
+    createDomainRecheckHandler({
+      db: deps.ownerDb,
+      lookup: resolverTxtLookup(deps.env.DOMAIN_DNS_SERVERS),
+      enabled: isMultiTenant(),
+      onChanged: () => domainDirectory().clear(),
     }),
   );
   for (const { queue, cron } of SCHEDULES) await boss.schedule(queue, cron);
