@@ -29,6 +29,7 @@ import enImpersonation from "../../messages/en/impersonation.json";
 import enSso from "../../messages/en/sso.json";
 import enAudit from "../../messages/en/audit.json";
 import enPayments from "../../messages/en/payments.json";
+import enDomains from "../../messages/en/domains.json";
 
 import deAdmin from "../../messages/de/admin.json";
 import deAuth from "../../messages/de/auth.json";
@@ -59,6 +60,7 @@ import deImpersonation from "../../messages/de/impersonation.json";
 import deSso from "../../messages/de/sso.json";
 import deAudit from "../../messages/de/audit.json";
 import dePayments from "../../messages/de/payments.json";
+import deDomains from "../../messages/de/domains.json";
 
 const EN = {
   common: enCommon,
@@ -90,6 +92,7 @@ const EN = {
   sso: enSso,
   audit: enAudit,
   payments: enPayments,
+  domains: enDomains,
 };
 
 const DE: Record<Namespace, unknown> = {
@@ -122,6 +125,7 @@ const DE: Record<Namespace, unknown> = {
   sso: deSso,
   audit: deAudit,
   payments: dePayments,
+  domains: deDomains,
 };
 
 export type Messages = typeof EN;

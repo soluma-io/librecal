@@ -41,6 +41,7 @@ export const NAMESPACES = [
   "sso",
   "audit",
   "payments",
+  "domains",
 ] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 
@@ -74,6 +75,7 @@ export const NAMESPACE_FILES: Record<Namespace, string> = {
   sso: "sso",
   audit: "audit",
   payments: "payments",
+  domains: "domains",
 };
 
 export const AUTH_NAMESPACES: readonly Namespace[] = ["common", "ui", "auth", "twoFactor"];

@@ -1,0 +1,116 @@
+{
+  "title": "Domains",
+  "description": "Your organization's address on this server, and domains of your own for its booking pages. Links use the primary domain. People always sign in on the organization's address on this server.",
+  "add": "Add domain",
+  "notAllowed": "Your plan does not include custom domains.",
+  "full": "This organization has {max} custom domains, the most it can have. Remove one to add another.",
+  "tableLabel": "Domains",
+  "empty": "This organization has no domains.",
+  "columns": {
+    "host": "Domain",
+    "kind": "Kind",
+    "status": "Status",
+    "actions": "Actions"
+  },
+  "kind": {
+    "subdomain": "Subdomain",
+    "custom": "Custom"
+  },
+  "status": {
+    "primary": "Primary",
+    "serving": "Serving",
+    "verified": "Verified",
+    "pending": "Waiting for verification",
+    "failing": "Record missing"
+  },
+  "failing": "The TXT record of {host} has been missing since {since}. Unless it is back, the domain stops serving after {hours} hours, on {until}.",
+  "menu": {
+    "records": "DNS records",
+    "makePrimary": "Make primary",
+    "copy": "Copy address",
+    "remove": "Remove"
+  },
+  "remove": {
+    "title": "Remove {host}?",
+    "body": "{host} stops showing this organization's booking pages at once, and links that use it stop working. You can delete its DNS records afterwards.",
+    "bodyPrimary": "{host} is the primary domain: {fallback} takes over, and links use it from now on. {host} stops showing this organization's booking pages at once, and links that use it stop working.",
+    "cancel": "Cancel",
+    "confirm": "Remove"
+  },
+  "primary": {
+    "title": "Make {host} the primary domain?",
+    "body": "Links to booking pages, embeds, emails and calendar invitations use {host} from now on. People still sign in on {signIn}.",
+    "bodyOwn": "Links to booking pages, embeds, emails and calendar invitations use {host} from now on.",
+    "cancel": "Cancel",
+    "confirm": "Make primary"
+  },
+  "addSheet": {
+    "title": "Add a domain",
+    "save": "Add domain",
+    "intro": "Booking pages of this organization can show on a domain of your own. Next, you create two DNS records for it.",
+    "host": "Domain",
+    "hint": "A subdomain of a domain you own, such as book.example.com, without https:// or a path."
+  },
+  "sheet": {
+    "moreActions": "More actions",
+    "makePrimary": "Make primary",
+    "remove": "Remove domain",
+    "verify": "Verify now",
+    "check": "Check now",
+    "status": "Status",
+    "kind": "Kind",
+    "kindSubdomain": "Subdomain",
+    "kindCustom": "Custom",
+    "added": "Added",
+    "lastCheck": "Last check",
+    "neverChecked": "Not checked yet",
+    "result": {
+      "ok": "Record found",
+      "missing": "No TXT record found",
+      "mismatch": "The TXT record holds a different value",
+      "error": "The DNS lookup failed"
+    },
+    "failing": "The TXT record has been missing since {since}. Unless it is back, the domain stops serving after {hours} hours, on {until}.",
+    "subdomainIntro": "This is your organization's own address on this server. It needs no DNS records, and people always sign in here.",
+    "recordsTitle": "DNS records",
+    "recordsIntro": "Create these two records where the DNS of your domain is managed.",
+    "type": "Type",
+    "name": "Name",
+    "value": "Value",
+    "copy": "Copy {label}",
+    "txt": {
+      "title": "Verification (TXT)",
+      "hint": "Proves that your organization controls the domain."
+    },
+    "cname": {
+      "title": "Address (CNAME)",
+      "hint": "Sends visitors of the domain to this server."
+    },
+    "relativeNames": "Some DNS providers add your domain to a name by themselves: there, enter only the part before it.",
+    "howTitle": "How verification works",
+    "how": "The TXT record is checked every hour. Once it shows up, within 7 days of adding the domain, the domain is verified by itself; Verify now checks at once.",
+    "expired": "This domain was added more than 7 days ago and is no longer checked by itself. Create the records, then use Verify now.",
+    "keep": "Keep the TXT record in place for as long as you use the domain: a verified domain whose record disappears stops serving after {hours} hours.",
+    "signIn": "People sign in on {host}, also when they open a booking page on this domain."
+  },
+  "server": {
+    "forbidden": "Only admins can manage domains.",
+    "invalidRequest": "Invalid request.",
+    "added": "Domain added. Add the DNS records, then verify it.",
+    "verified": "The domain is verified.",
+    "missing": "No TXT record was found yet. DNS changes can take a while to show; try again later.",
+    "recordGone": "The TXT record is gone or changed. The domain still serves for now; put the record back before the grace period ends.",
+    "mismatch": "The TXT record holds a different value. Copy the value shown here exactly.",
+    "lookupFailed": "The DNS lookup failed. Try again in a few minutes.",
+    "removed": "Domain removed.",
+    "primaryChanged": "Primary domain changed.",
+    "invalid": "Enter a domain name such as book.example.com, without https:// or a path.",
+    "reserved": "This domain belongs to this server. Choose a domain of your own.",
+    "taken": "This domain is already in use by another organization.",
+    "limit": "An organization can have at most {max} custom domains.",
+    "entitlement": "This organization's plan does not include custom domains.",
+    "notFound": "There is no such domain for this organization.",
+    "notServing": "Verify the domain before you make it the primary domain.",
+    "notCustom": "This domain is the organization's own address on this server and cannot be removed."
+  }
+}

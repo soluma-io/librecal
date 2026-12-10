@@ -63,8 +63,8 @@ Answers are JSON with `Cache-Control: no-store`.
 | `plan` | A free label for the control plane's own use. Meetpad does not read it. |
 | `seatLimit` | The most accounts that may be active at once. `null` means no limit. Disabled accounts do not count. When the limit is reached, sign-ups and turning an account back on are refused. |
 | `smsDailyLimit` | The most text messages per day. `null` means only the server's own cap applies. |
-| `customDomains` | Whether the organization may be served on a domain of its own. `null` means no limit. |
-| `primaryHost`, `hosts` | The hosts that serve the organization. Links in its emails use the primary host. |
+| `customDomains` | Whether the organization may be served on a domain of its own. `null` means no limit. Setting it to `false` stops the organization's verified custom domains serving at once (their rows stay, and verifying them again needs a plan that allows them). |
+| `primaryHost`, `hosts` | The hosts that serve the organization: its subdomains and its verified custom domains. Links in its emails use the primary host, which the organization's administrator may set to a verified custom domain. |
 
 ## Endpoints
 
@@ -166,6 +166,25 @@ GET /api/platform/v1/organizations/acme/usage?from=2030-03-01T00:00:00Z&to=2030-
 `seats.used` is the active accounts now, not counting disabled ones. `bookings.created` is the
 bookings made in the period, whatever their status now.
 
+### `GET /api/platform/v1/domains/allowed?domain={host}`
+
+The reverse proxy's on-demand TLS check (Caddy's `on_demand_tls { ask … }`): may the proxy get a
+certificate for this host? It needs **no token**, since the proxy can't send one, and it says no
+more than DNS and certificate logs already do. Like every platform path, it exists only with
+`MULTI_TENANT=true` and only on a host that serves no organization, so point the proxy at the app's
+internal address. It does not need `PLATFORM_API_TOKEN` to be set.
+
+| Answer | When |
+| --- | --- |
+| `200` `OK` | `domain` is an organization's subdomain, or one of its custom domains that is verified, and the organization is active. |
+| `404` | Anything else: an unknown host, a custom domain not verified (or no longer verified), an organization that is suspended or cancelled, a value that is not exactly a host name (no port, no scheme). |
+| `429` | One client asked more than 300 times in a minute (`Retry-After: 60`). |
+
+The answer is plain text with `Cache-Control: no-store`. Each server process caches what it knows
+about a host for a minute (an unknown host for a few seconds), so the check costs no database query
+for a proxy that asks again. See [custom domains and on-demand TLS](../03-architecture/self-hosting.md#custom-domains-and-on-demand-tls)
+for a Caddy configuration.
+
 ## Errors
 
 Errors are JSON: `{ "error": "<message>" }`. Most also carry a `code`.
@@ -239,7 +258,8 @@ needs no token and does not depend on the host.
 | `POST /organizations` | `create-organization <id> <name> --admin-email <email> [--host <host>] [--plan <plan>] [--seat-limit <n>] [--sms-daily-limit <n>] [--custom-domains yes\|no]` |
 | `PATCH /organizations/{id}` | `update-organization <id> [--name <name>] [--plan <plan>\|none] [--seat-limit <n>\|none] [--sms-daily-limit <n>\|none] [--custom-domains yes\|no\|none] [--status active\|suspended\|cancelled]` |
 | `GET /organizations/{id}/usage` | `organization-usage <id> [--from <ISO date> --to <ISO date>]` (prints JSON) |
-| (none) | `add-domain <host> <organization> [--primary] [--custom]` serves an organization on one more host. `--custom` marks the organization's own domain, which its plan must allow. |
+| (none) | `add-domain <host> <organization> [--primary] [--custom]` serves an organization on one more host. `--custom` adds the organization's own domain, which its plan must allow: it prints the TXT record (`_meetpad-challenge.<host>`) to publish, and serves only once verified (so it can't be `--primary` yet). |
+| (none) | `verify-domain <host> <organization> [--primary]` looks a custom domain's TXT record up now; found, the domain serves the organization, and `--primary` makes it the primary domain. The organization's administrators do the same under Settings > General > Domains. |
 
 `create-organization <id> <name>` without `--admin-email` creates only the organization, as
 before: no host, no invitation and no event. Give it a host with `add-domain` afterwards.

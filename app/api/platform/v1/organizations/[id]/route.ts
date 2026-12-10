@@ -44,7 +44,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/platform/v
   try {
     const { view, previousStatus } = await updateOrganization(getOwnerDb(), id, body.data, platformDeps());
     // This process serves (or stops serving) the organization at once; other processes within a minute.
-    if (view.status !== previousStatus) domainDirectory().clear();
+    if (view.status !== previousStatus || body.data.customDomains === false) domainDirectory().clear();
     logger.info("platform.organization_updated", { organizationId: id, keys: Object.keys(body.data).sort(), status: view.status });
     return json(view);
   } catch (error) {

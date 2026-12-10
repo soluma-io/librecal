@@ -6,9 +6,10 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
-## [0.32.1] - 2026-12-10
+## [0.33.1] - 2026-12-10
 
-No configuration or migration.
+No new configuration or migration of its own. From 0.32.x, 0.33.0's migration
+`0043_custom_domains` runs on start as usual.
 
 ### Fixed
 - **The operator's own organization keeps the plain sender.** With `MULTI_TENANT=true`, an
@@ -21,6 +22,39 @@ No configuration or migration.
 - `cli update-organization <id> --slug <slug>` changes an organization's slug, with the same rule
   as at creation (2 to 63 lower-case letters, digits and dashes) and no other organization's. Its
   id, data and hosts stay.
+## [0.33.0] - 2026-12-10
+
+An organization on a server with several organizations can serve its booking pages on a domain of
+its own, proven with a DNS TXT record, with certificates from the reverse proxy on demand
+([ADR-0023](docs/adr/0023-many-organizations-in-one-server.md), Stage 7). A server with one
+organization behaves as before and needs no change. Migration `0043_custom_domains`.
+
+### Added
+- **Custom domains** under Settings > General > Domains (administrators, `MULTI_TENANT=true`
+  only): add a domain such as `book.acme.com`, see the TXT record
+  (`_meetpad-challenge.book.acme.com`) and the CNAME to create, verify it, make it the primary
+  domain, remove it. Once verified it serves the organization's booking, team and form pages and
+  embeds; as the primary domain, links in emails, calendar files and embed snippets use it.
+  Sign-in and the app stay on the organization's own subdomain: those pages redirect there from a
+  custom domain, so identity providers and OAuth apps keep their registered addresses.
+- **Re-checks:** an hourly job looks every custom domain's record up again. A domain whose record
+  has been gone for 72 hours stops serving (the subdomain becomes primary again if needed); a
+  domain waiting for verification is verified once its record shows.
+- **`GET /api/platform/v1/domains/allowed?domain=`** for the reverse proxy's on-demand TLS check
+  (Caddy's `ask`): 200 only for hosts the server serves. Cached and rate limited. A tested Caddy
+  setup is in `deploy/caddy/Caddyfile`, documented in
+  [self-hosting](docs/03-architecture/self-hosting.md#custom-domains-and-on-demand-tls).
+- **`DOMAIN_DNS_SERVERS`** (optional): the DNS servers for the TXT lookups; default the system's.
+- **CLI:** `verify-domain <host> <organization> [--primary]`; `add-domain --custom` prints the TXT
+  record to publish.
+
+### Changed
+- A plan without custom domains (`customDomains: false` through the platform API) refuses adding
+  and verifying them, and stops the organization's verified custom domains serving at once.
+- The platform API's organization `hosts` lists only hosts that serve (unverified custom domains
+  are left out).
+- With `MULTI_TENANT=true`, sign-in, its callbacks and SAML always use the organization's
+  subdomain, even when a custom domain is its primary.
 
 ## [0.32.0] - 2026-12-10
 
