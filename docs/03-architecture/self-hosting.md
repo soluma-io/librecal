@@ -26,10 +26,10 @@ referenced here: [security.md](./security.md).
   `cli.js` (`migrate`, `rotate-keys`, `create-admin`, `reset-two-factor`).
 - Default command: `node server.js`; migrations run on boot from `instrumentation.ts` (`MIGRATE_ON_START=true`), and `node cli.js migrate` is available for operators who disable that. `PORT` (default 3000) and
   `HOSTNAME=0.0.0.0` are honored by the standalone server.
-- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.30.0`), `:<major>.<minor>`
+- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.31.0`), `:<major>.<minor>`
   (`0.24`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
   tag `0.24`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
-  version (`0.30.0`) if you want to choose every upgrade yourself; you need one for a rollback.
+  version (`0.31.0`) if you want to choose every upgrade yourself; you need one for a rollback.
 - Releases up to 0.11 were published as LibreCal under `ghcr.io/soluma-io/librecal`. That image
   stays available but gets no new versions (see [Upgrading from LibreCal](#upgrading-from-librecal)).
 
@@ -42,7 +42,7 @@ git clone https://github.com/soluma-io/meetpad.git && cd meetpad
 cp .env.example .env
 # edit .env: APP_URL=https://cal.example.com, AUTH_SECRET and ENCRYPTION_KEY (openssl rand -base64 32),
 #   POSTGRES_PASSWORD (openssl rand -hex 24 — it goes into a URL), and your SMTP settings
-MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.30 docker compose up -d --no-build
+MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.31 docker compose up -d --no-build
 ```
 
 Without `MEETPAD_IMAGE` (the older name `OPENCALENDAR_IMAGE` still works) the stack builds the
@@ -72,7 +72,7 @@ services:
       retries: 10
 
   app:
-    image: ghcr.io/soluma-io/meetpad:0.30
+    image: ghcr.io/soluma-io/meetpad:0.31
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -88,7 +88,7 @@ services:
       retries: 5
 
   worker:
-    image: ghcr.io/soluma-io/meetpad:0.30
+    image: ghcr.io/soluma-io/meetpad:0.31
     restart: unless-stopped
     command: ["node", "worker.js"]
     depends_on:
@@ -226,6 +226,37 @@ How it behaves:
   Verification links still mark an address verified but no longer sign anyone in. Existing
   password accounts are reached through the provider once linked as above. Google and Microsoft
   credentials stay usable for calendar connections.
+
+### An identity provider per organization
+
+On a server with several organizations (`MULTI_TENANT=true`), the `OIDC_*` variables belong to the
+`default` organization only. Every other organization signs in through its own provider, set by
+the operator (the client secret is read from the named environment variable, never from the command
+line, and sealed with `ENCRYPTION_KEY`, bound to the organization):
+
+```sh
+ACME_OIDC_SECRET=... node cli.js set-oidc-provider --organization acme \
+  --issuer https://id.example.com --client-id 123@meetpad --secret-env ACME_OIDC_SECRET \
+  --name "Acme ID" --required-org 312345678901234567 [--oidc-only]
+node cli.js remove-oidc-provider --organization acme
+```
+
+Register `https://{each of the organization's hosts}/api/auth/callback/oidc` as redirect URIs at
+the provider. Servers pick a change up within a minute. A row for `default` replaces the `OIDC_*`
+variables for it; removing the row goes back to them.
+
+- **`--required-org`** (Zitadel): several organizations of one Zitadel instance share the issuer, so
+  a valid token is not enough. With the ID of the organization's Zitadel organization set, Meetpad
+  asks for the scope `urn:zitadel:iam:user:resourceowner` and refuses a sign-in whose claim
+  `urn:zitadel:iam:user:resourceowner:id` (the person's own Zitadel organization, in the ID token
+  or from userinfo) is missing or different, before any account is looked up or created. The
+  person sees "This account belongs to another organization". Meetpad also asks for
+  `urn:zitadel:iam:org:id:{id}`, so Zitadel's login turns them away first. See Zitadel's
+  [scopes](https://zitadel.com/docs/apis/openidoauth/scopes) and
+  [claims](https://zitadel.com/docs/apis/openidoauth/claims).
+- **`--oidc-only`** locks the organization to the provider, whatever its administrator chooses under
+  Settings > Access. Without it, the administrator's choice (default: `OIDC_ONLY`) decides.
+- Calendars through the sign-in (`OIDC_CALDAV_URL`) stay with the `OIDC_*` provider.
 
 ## Single sign-on (SAML)
 
@@ -527,6 +558,22 @@ every request keeps belonging to the `default` organization whatever its host.
   run as `default`, which is where every row of a 0.28 database is.
 - To serve several organizations, follow [database roles](#database-roles).
 
+### Upgrading to 0.31: sign-in, calendars and email per organization
+
+Nothing changes for a server with one organization, and nothing needs doing.
+
+- The migration adds two tables, `oidc_provider` and `smtp_override`, both empty. `OIDC_*` and
+  `SMTP_*` keep working as before; on a server with several organizations they are the `default`
+  organization's and the shared server's (see [an identity provider per
+  organization](#an-identity-provider-per-organization) and [email per
+  organization](#email-per-organization)).
+- SAML providers keep their settings. The migration empties the SSO plugin's own organization
+  column, which Meetpad never used.
+- Calendar connections (Google, Microsoft, Zoom) keep their redirect URI. A connection someone
+  started in the minutes before the upgrade ends with "try again"; connecting again works.
+- New and optional: `SMS_SERVER_DAILY_LIMIT`, a daily cap on SMS for the whole server.
+- Rolling back to 0.30 works with the same database: 0.30 ignores the new tables.
+
 ### Upgrading to 0.30: settings, links and payments per organization
 
 Nothing changes for a server with one organization, and nothing needs doing.
@@ -536,8 +583,8 @@ Nothing changes for a server with one organization, and nothing needs doing.
 - `SIGNUP_MODE`, `CAPTCHA`, `EMBED_ALLOWED_ORIGINS` and `OIDC_ONLY` keep working: they are now the
   defaults that an organization's administrator can override under **Settings > Access**.
 - Stripe: the webhook URL is now `/api/payments/stripe/webhook/default` (Settings > Payments shows
-  it). The old `/api/payments/stripe/webhook` keeps working until 0.31; change the endpoint URL in
-  Stripe's dashboard before then. `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` belong to the
+  it). The old `/api/payments/stripe/webhook` keeps working for now; a later release removes it and
+  says so in its upgrade notes. Change the endpoint URL in Stripe's dashboard when convenient. `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` belong to the
   `default` organization.
 - Sealed values (calendar tokens, payment keys, webhook secrets) are now bound to their
   organization. Values sealed by 0.29 keep opening. To bind them now (optional), run
