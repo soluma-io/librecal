@@ -85,7 +85,7 @@ describe("host resolution", () => {
   });
 
   it("lists an organization's hosts with its primary one", async () => {
-    expect(await directory().hostsFor(A)).toEqual({ primary: "a.meet.test", hosts: ["a.meet.test", "a-alias.meet.test"] });
+    expect(await directory().hostsFor(A)).toEqual({ primary: "a.meet.test", signIn: "a.meet.test", hosts: ["a.meet.test", "a-alias.meet.test"] });
   });
 
   it("reads hosts as the app role, which cannot change them", async () => {

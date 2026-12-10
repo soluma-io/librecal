@@ -1,0 +1,116 @@
+{
+  "title": "Domains",
+  "description": "Die Adresse Ihrer Organisation auf diesem Server und eigene Domains für ihre Buchungsseiten. Links verwenden die primäre Domain. Angemeldet wird immer über die Adresse der Organisation auf diesem Server.",
+  "add": "Domain hinzufügen",
+  "notAllowed": "Ihr Tarif enthält keine eigenen Domains.",
+  "full": "Diese Organisation hat {max} eigene Domains, die Höchstzahl. Entfernen Sie eine, um eine weitere hinzuzufügen.",
+  "tableLabel": "Domains der Organisation",
+  "empty": "Diese Organisation hat keine Domains.",
+  "columns": {
+    "host": "Domain",
+    "kind": "Art",
+    "status": "Status",
+    "actions": "Aktionen"
+  },
+  "kind": {
+    "subdomain": "Subdomain",
+    "custom": "Eigene"
+  },
+  "status": {
+    "primary": "Primär",
+    "serving": "Aktiv",
+    "verified": "Bestätigt",
+    "pending": "Wartet auf Bestätigung",
+    "failing": "Eintrag fehlt"
+  },
+  "failing": "Der TXT-Eintrag von {host} fehlt seit {since}. Ist er bis dahin nicht wieder da, ist die Domain nach {hours} Stunden nicht mehr erreichbar, am {until}.",
+  "menu": {
+    "records": "DNS-Einträge",
+    "makePrimary": "Zur primären Domain machen",
+    "copy": "Adresse kopieren",
+    "remove": "Entfernen"
+  },
+  "remove": {
+    "title": "{host} entfernen?",
+    "body": "{host} zeigt die Buchungsseiten dieser Organisation sofort nicht mehr, und Links, die sie verwenden, funktionieren nicht mehr. Die DNS-Einträge können Sie danach löschen.",
+    "bodyPrimary": "{host} ist die primäre Domain: {fallback} übernimmt, und Links verwenden ab jetzt diese Adresse. {host} zeigt die Buchungsseiten dieser Organisation sofort nicht mehr, und Links, die sie verwenden, funktionieren nicht mehr.",
+    "cancel": "Abbrechen",
+    "confirm": "Entfernen"
+  },
+  "primary": {
+    "title": "{host} zur primären Domain machen?",
+    "body": "Links zu Buchungsseiten, Einbettungen, E-Mails und Kalendereinladungen verwenden ab jetzt {host}. Angemeldet wird weiterhin über {signIn}.",
+    "bodyOwn": "Links zu Buchungsseiten, Einbettungen, E-Mails und Kalendereinladungen verwenden ab jetzt {host}.",
+    "cancel": "Abbrechen",
+    "confirm": "Zur primären Domain machen"
+  },
+  "addSheet": {
+    "title": "Domain hinzufügen",
+    "save": "Hinzufügen",
+    "intro": "Die Buchungsseiten dieser Organisation können unter einer eigenen Domain erscheinen. Danach legen Sie zwei DNS-Einträge dafür an.",
+    "host": "Domain",
+    "hint": "Eine Subdomain einer Domain, die Ihnen gehört, etwa book.example.com, ohne https:// und ohne Pfad."
+  },
+  "sheet": {
+    "moreActions": "Weitere Aktionen",
+    "makePrimary": "Zur primären Domain machen",
+    "remove": "Domain entfernen",
+    "verify": "Jetzt bestätigen",
+    "check": "Jetzt prüfen",
+    "status": "Status",
+    "kind": "Art",
+    "kindSubdomain": "Subdomain",
+    "kindCustom": "Eigene",
+    "added": "Hinzugefügt",
+    "lastCheck": "Letzte Prüfung",
+    "neverChecked": "Noch nicht geprüft",
+    "result": {
+      "ok": "Eintrag gefunden",
+      "missing": "Kein TXT-Eintrag gefunden",
+      "mismatch": "Der TXT-Eintrag enthält einen anderen Wert",
+      "error": "Die DNS-Abfrage ist fehlgeschlagen"
+    },
+    "failing": "Der TXT-Eintrag fehlt seit {since}. Ist er bis dahin nicht wieder da, ist die Domain nach {hours} Stunden nicht mehr erreichbar, am {until}.",
+    "subdomainIntro": "Dies ist die eigene Adresse Ihrer Organisation auf diesem Server. Sie braucht keine DNS-Einträge, und angemeldet wird immer hier.",
+    "recordsTitle": "DNS-Einträge",
+    "recordsIntro": "Legen Sie diese beiden Einträge dort an, wo das DNS Ihrer Domain verwaltet wird.",
+    "type": "Typ",
+    "name": "Name",
+    "value": "Wert",
+    "copy": "{label} kopieren",
+    "txt": {
+      "title": "Bestätigung (TXT)",
+      "hint": "Belegt, dass Ihre Organisation über die Domain verfügt."
+    },
+    "cname": {
+      "title": "Adresse (CNAME)",
+      "hint": "Leitet Besucher der Domain zu diesem Server."
+    },
+    "relativeNames": "Manche DNS-Anbieter hängen Ihre Domain selbst an einen Namen an: Geben Sie dort nur den Teil davor ein.",
+    "howTitle": "So funktioniert die Bestätigung",
+    "how": "Der TXT-Eintrag wird stündlich geprüft. Sobald er erscheint, innerhalb von 7 Tagen nach dem Hinzufügen, wird die Domain von selbst bestätigt; „Jetzt bestätigen“ prüft sofort.",
+    "expired": "Diese Domain wurde vor mehr als 7 Tagen hinzugefügt und wird nicht mehr von selbst geprüft. Legen Sie die Einträge an und verwenden Sie dann „Jetzt bestätigen“.",
+    "keep": "Lassen Sie den TXT-Eintrag bestehen, solange Sie die Domain verwenden: Eine bestätigte Domain, deren Eintrag verschwindet, ist nach {hours} Stunden nicht mehr erreichbar.",
+    "signIn": "Angemeldet wird über {host}, auch wenn jemand eine Buchungsseite unter dieser Domain öffnet."
+  },
+  "server": {
+    "forbidden": "Nur Administratoren können Domains verwalten.",
+    "invalidRequest": "Ungültige Anfrage.",
+    "added": "Domain hinzugefügt. Legen Sie die DNS-Einträge an und bestätigen Sie sie dann.",
+    "verified": "Die Domain ist bestätigt.",
+    "missing": "Noch kein TXT-Eintrag gefunden. DNS-Änderungen brauchen manchmal etwas, bis sie sichtbar sind; versuchen Sie es später erneut.",
+    "recordGone": "Der TXT-Eintrag fehlt oder wurde geändert. Die Domain ist vorerst noch erreichbar; stellen Sie den Eintrag wieder her, bevor die Übergangsfrist endet.",
+    "mismatch": "Der TXT-Eintrag enthält einen anderen Wert. Kopieren Sie den hier angezeigten Wert genau.",
+    "lookupFailed": "Die DNS-Abfrage ist fehlgeschlagen. Versuchen Sie es in ein paar Minuten erneut.",
+    "removed": "Domain entfernt.",
+    "primaryChanged": "Primäre Domain geändert.",
+    "invalid": "Geben Sie einen Domainnamen wie book.example.com ein, ohne https:// und ohne Pfad.",
+    "reserved": "Diese Domain gehört zu diesem Server. Wählen Sie eine eigene Domain.",
+    "taken": "Diese Domain wird bereits von einer anderen Organisation verwendet.",
+    "limit": "Eine Organisation kann höchstens {max} eigene Domains haben.",
+    "entitlement": "Der Tarif dieser Organisation enthält keine eigenen Domains.",
+    "notFound": "Diese Organisation hat keine solche Domain.",
+    "notServing": "Bestätigen Sie die Domain, bevor Sie sie zur primären Domain machen.",
+    "notCustom": "Diese Domain ist die eigene Adresse der Organisation auf diesem Server und kann nicht entfernt werden."
+  }
+}

@@ -445,6 +445,82 @@ Left for later:
   (`SEAT_LIMIT`, 409).
 - Deleting an organization (its audit rows are append-only) is not part of the API.
 
+### Stage 7: custom domains (0.33)
+
+Decided and built:
+
+- **An organization's administrator adds its own domains** under Settings > General > Domains:
+  add, list, verify, make primary and remove. `organization_domain` is server-wide and the app
+  role may only read it, so the screen's actions write it on the owner's connection, always for
+  the organization of the request's host, and record each change in that organization's audit log
+  (`domain.added`, `domain.verified`, `domain.unverified`, `domain.primary_changed`,
+  `domain.removed`). Operators have `cli add-domain --custom` and `cli verify-domain`.
+- **Proof by a TXT record.** Adding a domain gives it a random token (`mp-` and 32 hex digits). The
+  administrator publishes `_meetpad-challenge.{host}` TXT `{token}` and a CNAME from the host to
+  the organization's subdomain (`{slug}.PLATFORM_BASE_DOMAIN`). A lookup that finds the token sets
+  `verified_at`, and from then on the host serves the organization (Stage 2's host resolution
+  already served only verified custom domains). Lookups use a resolver only: the system's, or
+  `DOMAIN_DNS_SERVERS`. No DNS provider's API and no outside service such as Cloudflare for SaaS.
+  The CNAME is the administrator's business; Meetpad doesn't check it, since a domain may as well
+  point at the server with A records or through another proxy.
+- **The re-check job and its grace period.** Every hour (`domains.recheck`, on the owner's
+  connection) each custom domain's record is looked up again. A verified domain whose record is
+  gone (no record, or none with the token) keeps serving for **72 hours** from the first lookup
+  that missed it, then loses its verification; if it was the primary, the organization's
+  subdomain becomes primary again. 72 hours covers a DNS provider move or a zone edit gone wrong
+  over a weekend, while a domain that changed hands stops serving its old organization within
+  about three days. A failed lookup (timeout, server failure) never counts. A domain waiting for
+  verification is verified by the job once its record shows, for 7 days after it was added, so the
+  administrator needn't come back.
+- **Plans (Stage 5's seam).** `entitlementsFor().customDomains` is checked when a domain is
+  added, verified or made primary. A platform `PATCH` that sets `customDomains: false` takes every
+  verified custom domain of the organization back in the same transaction, and the job does the
+  same for a plan changed any other way. The rows stay, so a plan that allows custom domains again
+  needs only a new verification. At most 10 custom domains per organization.
+- **Squatting.** A host is one organization's (the table's primary key). An organization that
+  adds a domain and never verifies it (or whose domain lost its verification) holds it for 7 days
+  from then (`pending_since`); after that another organization that
+  adds it takes the claim (the first one's audit log records `domain.removed`,
+  `claimed_elsewhere`). A verified domain is never taken. The server's own names (APP_URL's host,
+  `PLATFORM_BASE_DOMAIN` and anything under it) can't be added.
+- **The on-demand TLS check.** `GET /api/platform/v1/domains/allowed?domain=` answers 200 for a
+  host the domain directory resolves (a subdomain, or a verified custom domain) of an organization
+  that is active, and 404 otherwise. It has no token (Caddy's `ask` can't send one), it answers only
+  on a host no organization has, like the rest of the platform API, it reads the per-process
+  directory cache (a minute for a known host, 5 s for an unknown one), and it allows 300 questions
+  a minute per client address. Since it answers for subdomains too, the proxy can get those on
+  demand as well, and a wildcard certificate (which would need a DNS provider's API) isn't needed.
+  `deploy/caddy/Caddyfile` is the tested Caddy setup.
+- **Links follow the primary; sign-in stays on the subdomain.** A verified custom domain may be
+  made primary, and then booking pages' links, emails, calendar files, embed snippets and API
+  answers use it (`organizationAppUrl`, Stage 3, unchanged). Better Auth's base URL, the SAML
+  service provider's entity ID and ACS, and OIDC callbacks use the organization's **sign-in host**
+  instead: its primary when that is a subdomain, else its first subdomain
+  (`organizationSignInUrl`). On a custom domain, `/login`, `/signup`, password resets, two-factor,
+  invitations and every signed-in page redirect (307) to the same path on the sign-in host. So
+  identity providers and calendar OAuth apps keep the addresses they were registered with when an
+  administrator adds or picks a custom domain, sessions live on one host, and a custom domain
+  serves the public side: booking, team and form pages, booking management links, embeds and
+  their APIs. The calendar OAuth callback (Stage 4) still lands on APP_URL and sends the browser on
+  to the host the person started on, which is the sign-in host.
+- **Caches.** A change made on the screen clears the domain directory of the process that made it;
+  other processes see it within a minute (the directory's TTL). The job clears the worker's.
+- **Migration 0043** adds five nullable columns to `organization_domain`
+  (`verification_token`, `checked_at`, `check_result`, `failing_since`, `pending_since`). Hosts that exist keep
+  serving; a custom domain verified by hand before 0.33 has no token, and the job leaves it alone.
+- **A server with one organization** shows no Domains section, runs no checks (the job and the
+  endpoint are off without `MULTI_TENANT`) and builds every link from APP_URL, as before.
+
+Left for later:
+
+- A proxy without on-demand certificates (or without a check like `ask`) can't serve custom
+  domains; such a server keeps custom domains off in its plans.
+- A custom domain serves the organization's public pages only. An organization that wants its
+  whole app (sign-in included) on its own domain would need its identity providers registered for
+  that domain; that is not offered.
+- No check that the CNAME (or A records) point at the server: a verified domain that points
+  elsewhere just doesn't reach Meetpad, and the proxy gets no certificate for it.
+
 ## Consequences
 
 ### Positive

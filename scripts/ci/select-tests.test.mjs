@@ -29,6 +29,13 @@ describe("select-tests", () => {
     expect(sso).toBe(false);
   });
 
+  it("runs the domains spec for custom domains: the feature, its job, its messages and Settings > General", () => {
+    for (const file of ["features/domains/components/domains-section.tsx", "jobs/domain-recheck.ts", "messages/de/domains.json"]) {
+      expect(select(file).e2e, file).toEqual(["tests/e2e/domains.spec.ts", "tests/e2e/tenants.spec.ts"]);
+    }
+    expect(select("app/(dashboard)/settings/(organization)/general/page.tsx").e2e).toContain("tests/e2e/domains.spec.ts");
+  });
+
   it("runs a changed spec and the specs that import a changed helper", () => {
     expect(select("tests/e2e/webhooks.spec.ts").e2e).toEqual(["tests/e2e/webhooks.spec.ts"]);
     expect(select("tests/e2e/i18n.ts").e2e).toEqual(["tests/e2e/german.spec.ts", "tests/e2e/i18n-auth.spec.ts"]);

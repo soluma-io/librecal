@@ -154,6 +154,23 @@ const baseSchema = z.object({
    */
   PLATFORM_EVENTS_URL: z.preprocess(emptyToUndefined, z.string().url().regex(/^https?:\/\//i, "must be an http(s) URL").optional()),
   PLATFORM_EVENTS_SECRET: z.preprocess(emptyToUndefined, z.string().min(32, "must be at least 32 characters").optional()),
+  /**
+   * Custom domains (ADR-0023, Stage 7): the DNS servers that look up a domain's TXT record
+   * (`_meetpad-challenge.{host}`), comma-separated IP addresses with an optional port
+   * (`1.1.1.1,9.9.9.9:53`). Unset: the system's resolver.
+   */
+  DOMAIN_DNS_SERVERS: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .transform((value) => value.split(",").map((part) => part.trim()).filter(Boolean))
+      .pipe(
+        z
+          .array(z.string().regex(/^(\d{1,3}(\.\d{1,3}){3}(:\d{1,5})?|\[[0-9a-fA-F:]+\](:\d{1,5})?|[0-9a-fA-F:]+)$/, "must be IP addresses, e.g. 1.1.1.1,9.9.9.9:53"))
+          .min(1),
+      )
+      .optional(),
+  ),
   ZOOM_CLIENT_ID: optionalString,
   ZOOM_CLIENT_SECRET: optionalString,
   JITSI_BASE_URL: z.preprocess(
