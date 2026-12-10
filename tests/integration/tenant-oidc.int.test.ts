@@ -1,11 +1,15 @@
 import { eq, sql } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/db/client";
 import { account, oidcProvider, organization, session, user } from "@/db/schema";
 import { DEFAULT_ORGANIZATION_ID } from "@/db/schema/organization";
 import { createTenantDatabase, runAsTenant } from "@/db/tenant";
-import { loadOidcProvider, type ProviderEnv, saveOidcProvider } from "@/features/sso/server/oidc-provider";
+import { instanceInvitationEmail } from "@/features/admin-users/server/invitations";
+import { organizationEnv, resetInstanceSettingsCache } from "@/features/instance/server/service";
+import { loadOidcProvider, type ProviderEnv, resetOidcProviderCache, saveOidcProvider } from "@/features/sso/server/oidc-provider";
+import { invitationEmail } from "@/features/teams/server/invitation-email";
 import { ORG_CLAIM, ORG_CLAIM_SCOPE, OIDC_PROVIDER_ID } from "@/lib/auth/oidc";
+import { renderEmail } from "@/lib/email/templates";
 import { type IdpPerson, startFakeOidcProvider } from "./fakes/oidc-provider";
 import { authRequest, resetDatabase, testAuth, testDatabase } from "./helpers";
 import { appRoleUrl, createAppRole, removeOtherOrganizations } from "./tenant-helpers";
@@ -185,5 +189,56 @@ describe("provider rows per organization", () => {
     await expect(
       runAsTenant(A, () => saveOidcProvider(app.db, env, A, { issuer: idp.issuer, ...client, requiredOrgClaim: "1 urn:zitadel:iam:org:project:roles" })),
     ).rejects.toThrow(/id of letters/);
+  });
+});
+
+describe("what invitations say to sign in with", () => {
+  const C = "org_c";
+  const inviteFrom = (org: string, server: { OIDC_ONLY: boolean }) =>
+    runAsTenant(org, async () => {
+      const own = await organizationEnv(app.db, { ...env, ...server });
+      const links = { ...own, appUrl: `https://${org}.meet.test` };
+      return {
+        instance: instanceInvitationEmail(links, { inviterName: "Ada", role: "admin" }, "new@example.com"),
+        team: invitationEmail(links, { teamName: "Sales", inviterName: "Ada" }, "new@example.com"),
+      };
+    });
+
+  beforeEach(async () => {
+    vi.stubEnv("MULTI_TENANT", "true");
+    resetOidcProviderCache();
+    resetInstanceSettingsCache();
+    await owner.db.insert(organization).values({ id: C, name: "C", slug: C });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    resetOidcProviderCache();
+    resetInstanceSettingsCache();
+  });
+
+  it("names the organization's own provider, OIDC_* for `default` only, and the email link without a provider", async () => {
+    const server = { OIDC_ONLY: true };
+    const a = await inviteFrom(A, server);
+    expect(a.instance.props).toMatchObject({ signInWith: `${A} ID` });
+    expect(a.team.props).toMatchObject({ signInWith: `${A} ID` });
+    expect((await renderEmail(a.instance)).text).toContain(`Sign in with ${A} ID`);
+
+    const fallback = await inviteFrom(DEFAULT_ORGANIZATION_ID, server);
+    expect(fallback.instance.props).toMatchObject({ signInWith: "Server ID" });
+
+    // No provider of its own: OIDC_ONLY can't apply (nobody could sign in), the email link does.
+    const c = await inviteFrom(C, server);
+    expect(c.instance.props).not.toHaveProperty("signInWith");
+    expect(c.team.props).not.toHaveProperty("signInWith");
+    const text = (await renderEmail(c.instance)).text;
+    expect(text).toContain("Email me a sign-in link");
+    expect(text).not.toContain("Server ID");
+  });
+
+  it("names the email link when the organization's provider is one choice among others", async () => {
+    const a = await inviteFrom(A, { OIDC_ONLY: false });
+    expect(a.instance.props).not.toHaveProperty("signInWith");
+    expect((await renderEmail(a.instance)).text).toContain("Email me a sign-in link");
   });
 });
