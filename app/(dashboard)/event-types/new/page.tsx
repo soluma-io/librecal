@@ -11,6 +11,7 @@ import { createEventTypeAction } from "@/features/event-types/server/actions";
 import { ensureDefaultSchedule } from "@/features/schedules/server/service";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("eventTypes.editor");
@@ -36,7 +37,7 @@ export default async function NewEventTypePage() {
       config={{
         team: false,
         isNew: true,
-        profileUrl: `${env.APP_URL}/${user.username ?? "username"}`,
+        profileUrl: `${await organizationAppUrl()}/${user.username ?? "username"}`,
         hostName: user.name,
         schedules: [],
         calendars: [],

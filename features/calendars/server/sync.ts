@@ -8,6 +8,7 @@ import { createProviderFetch } from "@/lib/integrations/safe-fetch";
 import type { CalendarEventInput, FetchLike, MeetingInput } from "@/lib/integrations/types";
 import { newId } from "@/lib/ids";
 import { errorSummary, logger } from "@/lib/logger";
+import { icalUidDomain } from "@/lib/tenant/ical-uid";
 import { invalidateBusyCache } from "./busy";
 import { type IntegrationDeps, withCredential } from "./credentials";
 
@@ -59,12 +60,12 @@ async function zoomCredential(deps: IntegrationDeps, userId: string): Promise<st
 }
 
 /** The external calendar event; the booker's notes are left out when the event type hides them from calendars. */
-export function eventInput(details: BookingDetails, appHost: string, meetingUrl?: string): CalendarEventInput {
+export function eventInput(details: BookingDetails, uidDomain: string, meetingUrl?: string): CalendarEventInput {
   const { booking: b, host, attendees } = details;
   const kind = b.locationKind;
   const notes = mailSettings(details).hideCalendarNotes ? null : b.notes;
   return {
-    uid: `${b.icalUid}@${appHost}`,
+    uid: `${b.icalUid}@${uidDomain}`,
     title: b.title,
     description: [notes, meetingUrl && `Join: ${meetingUrl}`].filter(Boolean).join("\n\n"),
     start: b.startAt.getTime(),
@@ -194,11 +195,11 @@ async function createCalendarEvent(deps: IntegrationDeps, details: BookingDetail
   if (wantsVideo && !wantsNative) {
     failures.push(`${b.locationKind === "google_meet" ? "Google Meet" : "Teams"} needs a ${b.locationKind === "google_meet" ? "Google" : "Microsoft"} destination calendar`);
   }
-  const appHost = new URL(deps.env.APP_URL).hostname;
+  const uidDomain = icalUidDomain(deps.env);
   const base = { bookingId: b.id, provider, kind: "calendar", credentialId: dest.credentialId, externalCalendarId: dest.externalId };
   try {
     const created = await withCredential(deps, dest.credentialId, (ctx, p) => {
-      const input = eventInput(details, appHost, zoomUrl);
+      const input = eventInput(details, uidDomain, zoomUrl);
       return p.calendar!.createEvent!(ctx, dest.externalId, wantsNative ? input : { ...input, conference: undefined });
     });
     await record(deps, existing, { ...base, externalId: created.externalId, meetingUrl: created.meetingUrl });
@@ -246,7 +247,7 @@ export async function syncRescheduled(deps: IntegrationDeps, details: BookingDet
  */
 async function updateInPlace(deps: IntegrationDeps, details: BookingDetails, refs: Reference[], knownMeetingUrl: string | undefined) {
   const b = details.booking;
-  const appHost = new URL(deps.env.APP_URL).hostname;
+  const uidDomain = icalUidDomain(deps.env);
   const failures: string[] = [];
   let retryable = false;
   const movable = refs.filter((r) => (r.credentialId && r.externalId) || isMeetingServerRef(r));
@@ -263,7 +264,7 @@ async function updateInPlace(deps: IntegrationDeps, details: BookingDetails, ref
         if (ref.kind === "conferencing") {
           await provider.conferencing!.updateMeeting(ctx, ref.externalId!, { uid: b.uid, title: b.title, start: b.startAt.getTime(), end: b.endAt.getTime() });
         } else {
-          const updated = await provider.calendar!.updateEvent!(ctx, ref.externalCalendarId!, ref.externalId!, eventInput(details, appHost, meetingUrl));
+          const updated = await provider.calendar!.updateEvent!(ctx, ref.externalCalendarId!, ref.externalId!, eventInput(details, uidDomain, meetingUrl));
           meetingUrl ??= updated.meetingUrl;
         }
       });

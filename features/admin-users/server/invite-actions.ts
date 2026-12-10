@@ -15,6 +15,7 @@ import { sealEmail } from "@/lib/jobs/queues";
 import { logger } from "@/lib/logger";
 import { inviteUsersSchema } from "../schemas";
 import { INSTANCE_INVITE_LIMIT, instanceInvitationEmail, inviteToInstance, renewInstanceInvitation, revokeInstanceInvitation } from "./invitations";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 const USERS_PATH = "/settings/users";
 
@@ -48,8 +49,9 @@ export async function inviteUsersAction(_prev: ActionState, formData: FormData):
   }
   const env = getEnv();
   const cipher = cipherFromEnv(env);
+  const appUrl = await organizationAppUrl();
   for (const { email } of result.invitations) {
-    await enqueue("emailSend", sealEmail(cipher, instanceInvitationEmail(env, { inviterName: result.inviterName, role: parsed.data.role }, email)));
+    await enqueue("emailSend", sealEmail(cipher, instanceInvitationEmail({ ...env, appUrl }, { inviterName: result.inviterName, role: parsed.data.role }, email)));
   }
   logger.info("admin.users_invited", { actorId: admin.id, count: result.invitations.length, role: parsed.data.role });
   revalidatePath(USERS_PATH);
@@ -67,7 +69,7 @@ export async function resendInvitationAction(_prev: ActionState, formData: FormD
   revalidatePath(USERS_PATH);
   if (!renewed) return GONE;
   const env = getEnv();
-  await enqueue("emailSend", sealEmail(cipherFromEnv(env), instanceInvitationEmail(env, renewed, renewed.email)));
+  await enqueue("emailSend", sealEmail(cipherFromEnv(env), instanceInvitationEmail({ ...env, appUrl: await organizationAppUrl() }, renewed, renewed.email)));
   logger.info("admin.invitation_resent", { actorId: admin.id, invitationId: parsed.data.invitationId });
   return { status: "success", message: `Invitation sent again to ${renewed.email}.` };
 }

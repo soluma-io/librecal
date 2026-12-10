@@ -146,7 +146,7 @@ export async function apiBookingTarget(db: Database, actor: TeamActor, eventType
 /** The booking view for a uid, whoever is its host (the caller may be a team manager who isn't). */
 async function viewByUid(db: Database, caller: ApiCaller, uid: string, now: number): Promise<ApiBooking> {
   const [row] = await db.select({ organizerId: booking.organizerId }).from(booking).where(eq(booking.uid, uid));
-  const found = row ? await getApiBooking(db, row.organizerId, uid, { ...apiContext(caller), now }) : null;
+  const found = row ? await getApiBooking(db, row.organizerId, uid, { ...(await apiContext(caller)), now }) : null;
   if (!found) throw new ApiWriteError("internal", "The booking could not be read back.");
   return found.view;
 }
@@ -257,7 +257,7 @@ export async function createApiBooking(db: Database, caller: ApiCaller, input: A
 }
 
 export async function rescheduleApiBooking(db: Database, caller: ApiCaller, uid: string, input: ApiRescheduleInput, idem: Idem, deps: ApiWriteDeps): Promise<ApiWriteResult> {
-  const found = await getApiBooking(db, caller.user.id, uid, { ...apiContext(caller), now: deps.now });
+  const found = await getApiBooking(db, caller.user.id, uid, { ...(await apiContext(caller)), now: deps.now });
   if (!found) throw new ApiWriteError("not_found", "No such booking of yours.");
   const [old] = await db.select().from(booking).where(eq(booking.id, found.id));
   const people = await db.select().from(attendee).where(eq(attendee.bookingId, found.id));

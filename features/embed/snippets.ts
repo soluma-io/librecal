@@ -39,7 +39,7 @@ export type FloatingButtonArgs = {
 };
 
 export type SnippetInput = {
-  /** Instance URL (APP_URL), e.g. "https://cal.example.com". */
+  /** The organization's origin, e.g. "https://cal.example.com". */
   appUrl: string;
   target: Pick<EmbedTarget, "kind" | "calLink" | "label">;
   mode: EmbedMode;

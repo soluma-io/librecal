@@ -8,6 +8,7 @@ import { enqueue } from "@/lib/jobs/enqueue";
 import type { BookingFailure, BookingRow } from "./core";
 import { acceptBooking, rejectBooking } from "./decisions";
 import { bookingPagePath } from "./booking-path";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 /**
  * A host's accept or reject (BKG-012) with everything that follows it: the booking job (emails,
@@ -50,7 +51,7 @@ async function rebookUrlFor(_hostUsername: string | null | undefined, bookingId:
     .where(eq(booking.id, bookingId));
   if (!row || row.hidden) return undefined;
   const path = await bookingPagePath(db, row.eventTypeId, row.organizerId);
-  return path ? `${getEnv().APP_URL}${path}` : undefined;
+  return path ? `${await organizationAppUrl()}${path}` : undefined;
 }
 
 export async function applyDecision(input: { bookingId: string; hostId: string; hostUsername?: string | null; decision: "accept" | "reject"; reason?: string }) {

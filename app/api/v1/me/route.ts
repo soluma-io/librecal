@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 /** GET /api/v1/me (profile:read): who the key belongs to, their booking page and the key itself. */
 export async function GET(request: Request) {
   return withCaller(request, "profile:read", async (caller) => {
-    const ctx = apiContext(caller);
+    const ctx = await apiContext(caller);
     const u = caller.user;
     return ok(request, {
       name: u.name,

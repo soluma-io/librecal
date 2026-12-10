@@ -36,6 +36,7 @@ import { resolveBookingTarget, type TargetKey } from "./targets";
 import { loadPaymentConfig, paymentFetch } from "@/features/payments/server/config";
 import { CheckoutFailure, holdForPayment, startCheckout } from "@/features/payments/server/service";
 import { enqueueInTx } from "@/features/payments/server/runtime";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 /**
  * Public (unauthenticated) booking actions. Every input is validated here; ownership is
@@ -163,7 +164,7 @@ export async function sendBookerCodeAction(raw: unknown): Promise<PublicResult> 
       props: {
         subject: t("bookerCode.subject", { code }),
         body: t("bookerCode.body", { code }),
-        bookingUrl: `${env.APP_URL}${path ?? ""}`,
+        bookingUrl: `${await organizationAppUrl()}${path ?? ""}`,
       },
     }),
   );
@@ -318,7 +319,7 @@ export async function createBookingAction(raw: CreateBookingPayload): Promise<Cr
     if (b.status === "awaiting_payment" && payments) {
       try {
         const { redirectUrl } = await startCheckout(
-          { db: target.db, cipher, config: payments, fetch: paymentFetch, enqueue: enqueueInTx, now: Date.now, appUrl: getEnv().APP_URL },
+          { db: target.db, cipher, config: payments, fetch: paymentFetch, enqueue: enqueueInTx, now: Date.now, appUrl: await organizationAppUrl() },
           { bookingId: b.id, token: created.token, locale: input.booker.locale },
         );
         return { ok: true, data: { redirect: redirectUrl, external: true, uid: b.uid, status: b.status } };
@@ -367,6 +368,7 @@ export async function cancelBookingAction(raw: unknown): Promise<PublicResult> {
     const seat = row ? await findSeat(db, row.id, input.token) : null;
     if (seat && row) {
       const details = await findBookingById(db, row.id);
+      const appUrl = await organizationAppUrl();
       await cancelSeat(db, {
         uid: input.uid,
         token: input.token,
@@ -381,7 +383,7 @@ export async function cancelBookingAction(raw: unknown): Promise<PublicResult> {
             return;
           }
           const cipher = cipherFromEnv(getEnv());
-          const emails = buildBookingEmails({ kind: "cancelled", details: { ...details, booking: b }, seat: cancelledSeat, ...(input.reason && { reason: input.reason }) }, getEnv().APP_URL, Date.now());
+          const emails = buildBookingEmails({ kind: "cancelled", details: { ...details, booking: b }, seat: cancelledSeat, ...(input.reason && { reason: input.reason }) }, appUrl, Date.now());
           for (const email of emails) await enqueue("emailSend", sealEmail(cipher, email), { db: fromDrizzle(tx, sql) });
         },
       });

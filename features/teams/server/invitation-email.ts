@@ -4,8 +4,9 @@ import type { EmailRequest } from "@/lib/jobs/queues";
 /**
  * The team invitation email, built the same way for the dashboard action and the REST API (TEAM-002).
  * An invitation always joins as a team member; a fourth argument (the old role) is ignored.
+ * `appUrl`: the organization's origin (ADR-0023).
  */
-export function invitationEmail(env: Env, invite: { teamName: string; inviterName: string }, to: string, _role?: string): EmailRequest {
+export function invitationEmail(env: Pick<Env, "OIDC_ONLY" | "oidc"> & { appUrl: string }, invite: { teamName: string; inviterName: string }, to: string, _role?: string): EmailRequest {
   return {
     to,
     template: "team-invitation",
@@ -14,7 +15,7 @@ export function invitationEmail(env: Env, invite: { teamName: string; inviterNam
       inviterName: invite.inviterName,
       role: "member",
       // Home, where a pending invitation shows with Accept and Decline.
-      url: `${env.APP_URL}/home`,
+      url: `${env.appUrl}/home`,
       // OIDC_ONLY: invited people join through the identity provider, not an email link.
       ...(env.OIDC_ONLY && env.oidc && { signInWith: env.oidc.name }),
     },

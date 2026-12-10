@@ -3,7 +3,6 @@ import type { Database } from "@/db/client";
 import { type AuditSource, teamAuditSource } from "@/features/audit/server/source";
 import { membership, team, teamInviteLink, user } from "@/db/schema";
 import type { Cipher } from "@/lib/crypto/encryption";
-import { getEnv } from "@/lib/env";
 import { hashToken, newId, randomToken } from "@/lib/ids";
 import { hitAccountLimit } from "@/lib/auth/lockout";
 import { parseInviteCsv } from "../invites";
@@ -11,6 +10,7 @@ import { TeamError } from "./access";
 import { type TeamActor, requireTeamFor } from "./actor";
 import { personLabel, recordTeamEvent } from "./audit";
 import { createInvitation, ensureScheduleFor, joinTeam } from "./service";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 
 /**
  * TEAM-019: invitations from a CSV file and team invite links, both for admins. Whoever joins
@@ -80,8 +80,9 @@ function rowMessage(error: TeamError): string | null {
 export type InviteLinkInput = { expiresInDays: number; maxUses: number | null };
 export type InviteLinkRow = { id: string; url: string; expiresAt: Date; maxUses: number | null; uses: number; createdAt: Date };
 
-/** `appUrl` defaults to APP_URL; callers without a configured environment (tests) pass it. */
-const linkUrl = (token: string, appUrl?: string) => `${appUrl ?? getEnv().APP_URL}/join/${token}`;
+/** `appUrl` defaults to the organization's origin (ADR-0023); callers without a configured environment (tests) pass it. */
+const linkBase = async (appUrl?: string) => appUrl ?? (await organizationAppUrl());
+const linkUrl = (token: string, base: string) => `${base}/join/${token}`;
 /** The token is bound to its row id, so a ciphertext copied between rows won't decrypt. */
 const aad = (id: string) => `team-invite-link:${id}`;
 
@@ -113,7 +114,7 @@ export async function createInviteLink(
     // ADM-010: the link's id and limits, never its token.
     await recordTeamEvent(tx, teamAuditSource(actor), "team.invite_link_created", { id: teamId }, { linkId: id, expiresAt: expiresAt.toISOString(), maxUses: input.maxUses });
   });
-  return { id, url: linkUrl(token, appUrl) };
+  return { id, url: linkUrl(token, await linkBase(appUrl)) };
 }
 
 export async function listInviteLinks(
@@ -125,9 +126,10 @@ export async function listInviteLinks(
 ): Promise<InviteLinkRow[]> {
   await requireTeamFor(db, actor, teamId, "admin");
   const rows = await db.select().from(teamInviteLink).where(eq(teamInviteLink.teamId, teamId)).orderBy(asc(teamInviteLink.createdAt));
+  const base = await linkBase(appUrl);
   return rows.map((r) => ({
     id: r.id,
-    url: linkUrl(cipher.decrypt(r.encryptedToken, aad(r.id)), appUrl),
+    url: linkUrl(cipher.decrypt(r.encryptedToken, aad(r.id)), base),
     expiresAt: r.expiresAt,
     maxUses: r.maxUses,
     uses: r.uses,

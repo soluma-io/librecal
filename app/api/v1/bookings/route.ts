@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   return withCaller(request, "bookings:read", async (caller) => {
     const parsed = bookingListQuery.safeParse(Object.fromEntries(new URL(request.url).searchParams));
     if (!parsed.success) return fail(request, "validation_failed", "Invalid query.", { details: issues(parsed.error) });
-    const page = await listApiBookings(getDb(), caller.user.id, parsed.data, apiContext(caller));
+    const page = await listApiBookings(getDb(), caller.user.id, parsed.data, await apiContext(caller));
     if (!page) return fail(request, "validation_failed", "Invalid cursor.");
     return ok(request, page.bookings, { meta: { nextCursor: page.nextCursor, limit: parsed.data.limit } });
   });

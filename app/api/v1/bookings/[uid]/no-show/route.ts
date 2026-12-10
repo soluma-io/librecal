@@ -15,7 +15,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/bookings
     const parsed = noShowInput.safeParse(await readJson(request));
     if (!parsed.success) return fail(request, "validation_failed", "Invalid body.", { details: issues(parsed.error) });
     const db = getDb();
-    const found = await getApiBooking(db, caller.user.id, uid, apiContext(caller));
+    const found = await getApiBooking(db, caller.user.id, uid, await apiContext(caller));
     if (!found) return fail(request, "not_found", "No such booking of yours.");
     try {
       await markNoShow(db, bookingActionJobs, { bookingId: found.id, hostId: caller.user.id, who: parsed.data.who, noShow: parsed.data.noShow, now: Date.now() });
@@ -23,7 +23,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/bookings
       if (error instanceof BookingFailure) return fail(request, error.code === "NOT_FOUND" ? "not_found" : "conflict", BOOKING_ACTION_MESSAGES[error.code] ?? "This booking can't be changed that way.");
       throw error;
     }
-    const after = await getApiBooking(db, caller.user.id, uid, apiContext(caller));
+    const after = await getApiBooking(db, caller.user.id, uid, await apiContext(caller));
     return ok(request, after?.view ?? found.view);
   });
 }

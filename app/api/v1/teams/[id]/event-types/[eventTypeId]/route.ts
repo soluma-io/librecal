@@ -30,6 +30,6 @@ export async function PATCH(request: Request, ctx: Ctx) {
 export async function DELETE(request: Request, ctx: Ctx) {
   const { id, eventTypeId } = await ctx.params;
   return withCaller(request, "event_types:write", async (caller) =>
-    respond(request, await deleteApiTeamEventType(getDb(), actorOf(caller), id, eventTypeId, apiContext(caller).now)),
+    respond(request, await deleteApiTeamEventType(getDb(), actorOf(caller), id, eventTypeId, (await apiContext(caller)).now)),
   );
 }

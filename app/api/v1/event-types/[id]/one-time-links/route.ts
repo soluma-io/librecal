@@ -15,7 +15,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/event-ty
     if (!parsed.success) return fail(request, "validation_failed", "Invalid body.", { details: issues(parsed.error) });
     const days = parsed.data.expiresInDays;
     const expiresAt = days ? new Date(Date.now() + days * 86_400_000) : null;
-    const link = await makeOneTimeLink(getDb(), cipherFromEnv(getEnv()), caller.user.id, id, apiContext(caller), expiresAt);
+    const link = await makeOneTimeLink(getDb(), cipherFromEnv(getEnv()), caller.user.id, id, await apiContext(caller), expiresAt);
     if (!link) return fail(request, "not_found", "No such event type of yours (team event types have no one-time links).");
     return ok(request, link, { status: 201 });
   });
