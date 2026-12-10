@@ -635,6 +635,11 @@
     "why": "operational error kept in booking_reference.last_error and calendar event bodies for external calendars; English by design"
   },
   {
+    "file": "features/domains/server/service.ts",
+    "text": "SELECT set_config('app.organization_id', {0}, true)",
+    "why": "SQL, not text"
+  },
+  {
     "file": "features/insights/schemas.ts",
     "text": "At most {0} days",
     "why": "insights API validation message"
@@ -693,6 +698,16 @@
     "file": "features/platform/server/organizations.ts",
     "text": "The host {0} serves another organization",
     "why": "platform API and CLI error for the control plane: the API speaks English"
+  },
+  {
+    "file": "features/platform/server/organizations.ts",
+    "text": "A custom domain can be the primary only once it is verified",
+    "why": "platform API and CLI error for the control plane: the API speaks English"
+  },
+  {
+    "file": "features/platform/server/organizations.ts",
+    "text": "The slug {0} is another organization's",
+    "why": "CLI error for the control plane's operator: the CLI speaks English"
   },
   {
     "file": "features/platform/server/organizations.ts",

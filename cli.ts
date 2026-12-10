@@ -32,6 +32,8 @@ import { EnvValidationError, getEnv } from "@/lib/env";
 import { startBoss } from "@/lib/jobs/boss";
 import { enqueueWith } from "@/lib/jobs/enqueue";
 import { appRoleGrants } from "@/lib/tenant/app-role";
+import { challengeName, resolverTxtLookup } from "@/lib/tenant/dns";
+import { setPrimaryDomain, verifyCustomDomain } from "@/features/domains/server/service";
 
 /**
  * Every command connects as the owner (DATABASE_OWNER_URL, else DATABASE_URL): they do work across
@@ -75,6 +77,7 @@ const VALUED_OPTIONS = new Set([
   "--custom-domains",
   "--host",
   "--name",
+  "--slug",
   "--status",
   "--from",
   "--to",
@@ -245,18 +248,20 @@ const COMMANDS: Record<string, { help: string; run: () => Promise<void> }> = {
   },
   "update-organization": {
     help:
-      "update-organization <id> [--name <name>] [--plan <plan>|none] [--seat-limit <n>|none] [--sms-daily-limit <n>|none] [--custom-domains yes|no|none] [--status active|suspended|cancelled]: change an organization's name, plan, limits or status. Running servers pick up a status change within a minute.",
+      "update-organization <id> [--name <name>] [--slug <slug>] [--plan <plan>|none] [--seat-limit <n>|none] [--sms-daily-limit <n>|none] [--custom-domains yes|no|none] [--status active|suspended|cancelled]: change an organization's name, slug (2 to 63 lower-case letters, digits and dashes; its id stays), plan, limits or status. Running servers pick up a status change within a minute.",
     run: async () => {
       const [id] = positional();
-      if (!id) throw new Error("Usage: cli update-organization <id> [--name ...] [--plan ...] [--seat-limit ...] [--status ...]");
+      if (!id) throw new Error("Usage: cli update-organization <id> [--name ...] [--slug ...] [--plan ...] [--seat-limit ...] [--status ...]");
       const status = option("--status");
       if (status !== undefined && !ORGANIZATION_STATUSES.includes(status as OrganizationStatus)) {
         throw new Error(`--status takes one of ${ORGANIZATION_STATUSES.join(", ")}.`);
       }
       const name = option("--name");
+      const slug = option("--slug");
       const patch: OrganizationPatch = {
         ...limitOptions(),
         ...(name !== undefined && { name }),
+        ...(slug !== undefined && { slug }),
         ...(status !== undefined && { status: status as OrganizationStatus }),
       };
       if (Object.keys(patch).length === 0) throw new Error("Nothing to change: give at least one option.");
@@ -286,8 +291,27 @@ const COMMANDS: Record<string, { help: string; run: () => Promise<void> }> = {
         if (!host || !organizationId) throw new Error("Usage: cli add-domain <host> <organization> [--primary] [--custom]");
         const primary = process.argv.includes("--primary");
         const kind = process.argv.includes("--custom") ? "custom" : "subdomain";
-        await addOrganizationDomain(db, { host, organizationId, primary, kind });
+        const { verificationToken } = await addOrganizationDomain(db, { host, organizationId, primary, kind });
+        if (verificationToken) {
+          process.stdout.write(
+            `${host.toLowerCase()} added for ${organizationId}, not verified yet. Publish the TXT record\n  ${challengeName(host.toLowerCase())}  TXT  ${verificationToken}\nthen run verify-domain (the hourly re-check also verifies it once the record shows).\n`,
+          );
+          return;
+        }
         process.stdout.write(`${host.toLowerCase()} now serves ${organizationId}${primary ? " (its primary host)" : ""}. Servers pick it up within a minute.\n`);
+      }),
+  },
+  "verify-domain": {
+    help: "verify-domain <host> <organization> [--primary]: look a custom domain's TXT record (_meetpad-challenge.<host>) up now; found, the domain serves the organization. --primary: then make it the organization's primary domain (its links use it).",
+    run: () =>
+      withDb(async (db) => {
+        const [host, organizationId] = positional();
+        if (!host || !organizationId) throw new Error("Usage: cli verify-domain <host> <organization> [--primary]");
+        const who = { actor: null, ip: null, userAgent: "cli" };
+        const { result, domain } = await verifyCustomDomain(db, { organizationId, host, lookup: resolverTxtLookup(getEnv().DOMAIN_DNS_SERVERS), ...who });
+        if (!domain.serving) throw new Error(`${domain.host} is not verified: the TXT record ${challengeName(domain.host)} ${result === "error" ? "could not be looked up" : result === "mismatch" ? "holds another value" : "was not found"}; it must be ${domain.token}.`);
+        if (process.argv.includes("--primary")) await setPrimaryDomain(db, { organizationId, host: domain.host, ...who });
+        process.stdout.write(`${domain.host} is verified and serves ${organizationId}${process.argv.includes("--primary") ? " as its primary domain" : ""}. Servers pick it up within a minute.\n`);
       }),
   },
   "set-oidc-provider": {

@@ -38,6 +38,21 @@ describe("fromHeader", () => {
     expect(fromHeader({ multiTenant: true, from: "Acme <mail@acme.test>" })).toBe("Acme <mail@acme.test>");
   });
 
+  it("keeps the plain sender when the organization's name is the sender's own brand", () => {
+    // Soluma's own mail on meet.soluma.io (organization "Soluma", SMTP_FROM "Soluma Meet <...>").
+    expect(fromHeader({ multiTenant: true, from: "Soluma Meet <no-reply@soluma.io>", organizationName: "Soluma" })).toBe("Soluma Meet <no-reply@soluma.io>");
+    expect(fromHeader({ multiTenant: true, from: '"Soluma Meet" <no-reply@soluma.io>', organizationName: "soluma meet" })).toBe('"Soluma Meet" <no-reply@soluma.io>');
+    expect(fromHeader({ multiTenant: true, from: "Meetpad <no-reply@x.test>", organizationName: " MEETPAD " })).toBe("Meetpad <no-reply@x.test>");
+    // Only a whole leading word counts: "Sol" is not Soluma's brand.
+    expect(fromHeader({ multiTenant: true, from: "Soluma Meet <no-reply@soluma.io>", organizationName: "Sol" })).toBe('"Sol via Soluma Meet" <no-reply@soluma.io>');
+    expect(fromHeader({ multiTenant: true, from: "Soluma Meet <no-reply@soluma.io>", organizationName: "Soluma Partners" })).toBe('"Soluma Partners via Soluma Meet" <no-reply@soluma.io>');
+    // A workflow step's own name still says through whom it comes.
+    expect(fromHeader({ multiTenant: true, from: "Soluma Meet <no-reply@soluma.io>", organizationName: "Soluma", fromName: "Soluma Support" })).toBe('"Soluma Support via Soluma Meet" <no-reply@soluma.io>');
+    expect(fromHeader({ multiTenant: true, from: "Soluma Meet <no-reply@soluma.io>", organizationName: "Acme", fromName: "Soluma" })).toBe('"Soluma via Soluma Meet" <no-reply@soluma.io>');
+    // Without a display name the app is "Meetpad", which an organization "Acme" is not.
+    expect(fromHeader({ multiTenant: true, from: "no-reply@x.test", organizationName: "Meetpad" })).toBe('"Meetpad via Meetpad" <no-reply@x.test>');
+  });
+
   it("never lets a workflow step send under a bare name of its choosing on a server with several", () => {
     expect(fromHeader({ multiTenant: true, from: "no-reply@x.test", organizationName: "Acme", fromName: "PayPal" })).toBe('"PayPal via Meetpad" <no-reply@x.test>');
     expect(fromHeader({ multiTenant: true, from: "Acme <mail@acme.test>", fromName: "Acme Support" })).toBe('"Acme Support via Acme" <mail@acme.test>');

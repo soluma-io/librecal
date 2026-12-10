@@ -15,8 +15,9 @@ import type { OidcSignIn } from "./oidc-tokens";
 
 /**
  * One Better Auth instance per organization (ADR-0023), created lazily so env is only read at
- * runtime. Each one has its organization's primary origin as its base URL, so emailed links and
- * callbacks point at the organization's own host. Its cookies are host-only (no cookie domain is
+ * runtime. Each one has its organization's sign-in origin as its base URL (its own subdomain, even
+ * when a custom domain is its primary, Stage 7), so emailed links and callbacks point at the
+ * organization's own host and identity providers keep one registered address. Its cookies are host-only (no cookie domain is
  * set), so a session never travels to another organization's host. Keyed by the origin, the
  * organization's OIDC-only choice and its identity provider as well: a change gets a fresh instance.
  */
@@ -58,7 +59,7 @@ export async function getAuth(): Promise<Auth> {
   const organizationId = isMultiTenant() ? await requireOrganization() : DEFAULT_ORGANIZATION_ID;
   const env = getEnv();
   const db = getDb();
-  const [{ primary, others }, settings, oidc] = await Promise.all([
+  const [{ primary, signIn, others }, settings, oidc] = await Promise.all([
     organizationOrigins(organizationId, env.APP_URL),
     runAsTenant(organizationId, () => getInstanceSettings(db)),
     runAsTenant(organizationId, () => organizationOidcProvider(db, env)),
@@ -67,15 +68,18 @@ export async function getAuth(): Promise<Auth> {
   // provider is the organization's own (else OIDC_* for `default`), read when the instance is built.
   const oidcOnly = resolveOidcOnly(settings, { ...env, oidc });
   const instances = (globalForAuth.__meetpadAuth ??= new Map());
-  const key = `${organizationId}|${primary}|${others.join(",")}|${oidcOnly ? "oidc-only" : "all"}|${oidcProviderKey(oidc)}`;
+  // Its base URL is where people sign in (its subdomain, Stage 7); every other host it serves,
+  // the primary custom domain included, is a trusted origin.
+  const trusted = [primary, ...others].filter((origin) => origin !== signIn);
+  const key = `${organizationId}|${signIn}|${trusted.join(",")}|${oidcOnly ? "oidc-only" : "all"}|${oidcProviderKey(oidc)}`;
   let auth = instances.get(key);
   if (!auth) {
     for (const stale of instances.keys()) if (stale.startsWith(`${organizationId}|`)) instances.delete(stale);
     const cipher = cipherFromEnv(env).forOrganization(organizationId);
     auth = createAuth({
       db,
-      env: { ...env, APP_URL: primary, OIDC_ONLY: oidcOnly, oidc },
-      trustedOrigins: others,
+      env: { ...env, APP_URL: signIn, OIDC_ONLY: oidcOnly, oidc },
+      trustedOrigins: trusted,
       // Links carry one-time tokens: they are sealed before they reach the job table.
       sendEmail: (request) => runAsTenant(organizationId, () => enqueue("emailSend", sealEmail(cipher, request)).then(() => undefined)),
       onOidcSignIn: (signIn) => connectCalendarsAfterResponse(organizationId, signIn),
