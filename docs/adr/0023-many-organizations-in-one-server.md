@@ -261,7 +261,8 @@ Left for later stages:
 - **Stage 3:** done in 0.30, below.
 - **Stage 4:** OIDC providers as rows, SAML and delegation domains per organization, the sender name
   and SMS caps per organization. `sms_opt_out` stays server-wide.
-- **Stage 5:** the platform API: creating and suspending organizations, apps called with no host.
+- **Stage 5:** the platform API: creating and suspending organizations, apps called with no host
+  (built in 0.32, below).
 - **Stage 6 (Soluma's server):** switching to the app role and adding domain rows. Jobs queued
   before the switch carry no organization and run as `default`.
 
@@ -389,6 +390,60 @@ Left for later stages:
 - **Stage 5:** the platform API, and per-plan limits fed into the SMS seam.
 - **Stage 6 (Soluma's server):** switching to the app role, domain rows, and an `oidc_provider` row
   with `required_org_claim` for each organization.
+
+### Stage 5: the platform API and plan limits (0.32)
+
+Decided and built:
+
+- **A platform API for a control plane.** `/api/platform/v1/organizations` creates, lists, reads and
+  updates organizations, and `/organizations/{id}/usage` reads seats and bookings for a period
+  ([docs/api/platform.md](../api/platform.md)). It is on only with `MULTI_TENANT=true` and
+  `PLATFORM_API_TOKEN` set (a bearer token, compared in constant time); otherwise every path is a
+  404. It answers only on a host no organization has (the server's own name or address), never on an
+  organization's host, so a tenant's visitors can't reach it. The CLI does the same on the owner's
+  connection: `create-organization --admin-email`, `update-organization`, `organization-usage`,
+  `add-domain --custom`.
+- **A new organization starts invite-only, and its first admin is invited by email.** Creating one
+  writes the organization, its primary host (`{slug}.PLATFORM_BASE_DOMAIN` unless a host is given),
+  an `organization_settings` row with `signup_mode = invite_only`, and an admin invitation, and
+  emails the invitation from the organization's host, in one transaction with the queued email. The
+  invited person signs in with an email link on that host and gets the admin role. Public sign-up
+  creates accounts inside the host's organization, never an organization.
+- **"The first account becomes admin" is off with `MULTI_TENANT`.** On a shared server an
+  organization's first account is whoever the platform invited; anyone else who signs up first
+  (when the organization's sign-up is open) is a plain user. A server with one organization keeps
+  the rule, so a fresh self-hosted install still bootstraps its admin.
+- **Limits come from the control plane's plan, through one seam** (`lib/entitlements.ts`). The
+  organization row carries `plan` (a label Meetpad doesn't interpret), `seat_limit`,
+  `sms_daily_limit` and `custom_domains`, written only through the platform API or the CLI. Three
+  checks read them: seats (an account that isn't disabled takes one; checked when an account is
+  created, by any path, and when one is enabled again), the organization's daily SMS (the lower of
+  the plan's and the server's `SMS_DAILY_LIMIT`), and custom domains (a host outside the server's
+  base domain). Null means no limit. With `MULTI_TENANT` off the seam reads nothing and returns no
+  limits, whatever the row says.
+- **Status: `active`, `suspended` or `cancelled`.** An organization that isn't active keeps all its
+  data. Its pages show "Not available" (an internal page the proxy rewrites to; its path can't be a
+  username), its API and sign-in answer 403 `ORGANIZATION_SUSPENDED`, and a session can't be
+  created (checked again in the auth hook, since the proxy caches the status for 15 s). Its jobs
+  are dropped, except the ones that settle what happened before: email, booking processing,
+  payments and refunds, and platform events. Making it active again restores everything.
+- **Platform events.** With `PLATFORM_EVENTS_URL` set, Meetpad POSTs `organization.created`,
+  `organization.suspended` and `organization.seats_changed` (checked every 15 minutes) to the
+  control plane, signed like webhooks with `PLATFORM_EVENTS_SECRET`, through the job queue with
+  retries. Events are queued in the same transaction as the change.
+- **Migration 0042** adds the columns with defaults (`active`, no plan, no limits); a server
+  upgrades with no manual step and behaves as before.
+
+Left for later:
+
+- A seat check and an account creation can race, so two sign-ups at the last seat may both land.
+  The control plane sees the count in `organization.seats_changed`.
+- An invited first admin who signs up with a password or through the server's OIDC provider
+  instead of the email link doesn't get the invitation's role (it is honoured only on accounts
+  made by the email link, so nobody can claim it first); `cli create-admin` fixes that.
+- The identity provider's accounts hook can't turn an account on past the plan's seats either
+  (`SEAT_LIMIT`, 409).
+- Deleting an organization (its audit rows are append-only) is not part of the API.
 
 ## Consequences
 

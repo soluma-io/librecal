@@ -26,10 +26,10 @@ referenced here: [security.md](./security.md).
   `cli.js` (`migrate`, `rotate-keys`, `create-admin`, `reset-two-factor`).
 - Default command: `node server.js`; migrations run on boot from `instrumentation.ts` (`MIGRATE_ON_START=true`), and `node cli.js migrate` is available for operators who disable that. `PORT` (default 3000) and
   `HOSTNAME=0.0.0.0` are honored by the standalone server.
-- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.31.0`), `:<major>.<minor>`
+- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.32.0`), `:<major>.<minor>`
   (`0.24`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
   tag `0.24`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
-  version (`0.31.0`) if you want to choose every upgrade yourself; you need one for a rollback.
+  version (`0.32.0`) if you want to choose every upgrade yourself; you need one for a rollback.
 - Releases up to 0.11 were published as LibreCal under `ghcr.io/soluma-io/librecal`. That image
   stays available but gets no new versions (see [Upgrading from LibreCal](#upgrading-from-librecal)).
 
@@ -42,7 +42,7 @@ git clone https://github.com/soluma-io/meetpad.git && cd meetpad
 cp .env.example .env
 # edit .env: APP_URL=https://cal.example.com, AUTH_SECRET and ENCRYPTION_KEY (openssl rand -base64 32),
 #   POSTGRES_PASSWORD (openssl rand -hex 24 — it goes into a URL), and your SMTP settings
-MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.31 docker compose up -d --no-build
+MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.32 docker compose up -d --no-build
 ```
 
 Without `MEETPAD_IMAGE` (the older name `OPENCALENDAR_IMAGE` still works) the stack builds the
@@ -72,7 +72,7 @@ services:
       retries: 10
 
   app:
-    image: ghcr.io/soluma-io/meetpad:0.31
+    image: ghcr.io/soluma-io/meetpad:0.32
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -88,7 +88,7 @@ services:
       retries: 5
 
   worker:
-    image: ghcr.io/soluma-io/meetpad:0.31
+    image: ghcr.io/soluma-io/meetpad:0.32
     restart: unless-stopped
     command: ["node", "worker.js"]
     depends_on:
@@ -127,6 +127,9 @@ with a readable error listing missing/invalid values.
 | `DATABASE_URL` | yes | `postgres://user:pass@host:5432/meetpad` | Postgres connection |
 | `DATABASE_OWNER_URL` | with `MULTI_TENANT` | unset | The tables' owner, for migrations, the job queue, the maintenance job and metrics, when `DATABASE_URL` is the app role ([database roles](#database-roles)) |
 | `MULTI_TENANT` | no | `false` | `true`: several organizations, each on its own hosts, under row-level security ([database roles](#database-roles)). Off, every request belongs to the one organization, whatever its host |
+| `PLATFORM_API_TOKEN` | no | unset | With `MULTI_TENANT`: turns on the [platform API](../api/platform.md) for a control plane (32+ characters, sent as a bearer token). Unset, the API answers 404 |
+| `PLATFORM_BASE_DOMAIN` | no | unset | With the platform API: a new organization's primary host is `{slug}.` this domain unless the request names one. Hosts outside it count as custom domains |
+| `PLATFORM_EVENTS_URL`, `PLATFORM_EVENTS_SECRET` | no | unset | With `MULTI_TENANT`: where Meetpad POSTs organization events (created, suspended, seats changed), signed with the secret (32+ characters) like webhooks |
 | `POSTGRES_USER`, `POSTGRES_DB` | `docker-compose.yml` only | `meetpad` (in `.env.example`) | Name of the bundled Postgres's user and database. Left out, they are `opencalendar`: an install made before 0.21 keeps its names ([database names](#database-and-volume-names)) |
 | `APP_URL` | yes | `https://cal.example.com` | Public base URL (links, OAuth callbacks, ICS, CSP); runtime, no rebuild. With `MULTI_TENANT`, links in pages, emails, calendar files and API answers use each organization's primary host instead; OAuth callbacks, SAML and the SMS inbound webhook stay on `APP_URL` |
 | `ICAL_UID_DOMAIN` | no | host of `APP_URL` | Domain part of the calendar event UIDs Meetpad writes (`…@cal.example.com`) and recognises its own events by. One per server, whatever the organizations' hosts; set it before you change `APP_URL`'s host, to the old host, so existing events keep matching |
@@ -374,8 +377,8 @@ server; connecting a Stripe account per person or team (Stripe Connect) is not a
    Webhooks** (Workbench → Webhooks) and add an endpoint:
    - URL: the one **Settings > Payments** shows, `{APP_URL}/api/payments/stripe/webhook/default` on a
      server with one organization, e.g. `https://cal.example.com/api/payments/stripe/webhook/default`.
-     Stripe must reach it from the internet over HTTPS. (Until 0.31 the endpoint without `/default`
-     still works for the `default` organization; 0.31 removes it.)
+     Stripe must reach it from the internet over HTTPS. (The endpoint without `/default`
+     still works for the `default` organization; a later release removes it.)
    - Events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
      `checkout.session.async_payment_failed`, `checkout.session.expired` and `charge.refunded`.
    - Any API version works; Meetpad reads only fields that are stable across versions.
@@ -557,6 +560,20 @@ every request keeps belonging to the `default` organization whatever its host.
 - Jobs now carry their organization. Jobs queued by 0.28 (reminders, for example) carry none and
   run as `default`, which is where every row of a 0.28 database is.
 - To serve several organizations, follow [database roles](#database-roles).
+
+### Upgrading to 0.32: the platform API and plan limits
+
+Nothing changes for a server with one organization, and nothing needs doing.
+
+- The migration adds columns to `organization` (status, plan and limits). Every organization
+  becomes `active` with no plan and no limits.
+- New and optional, for a server with several organizations: `PLATFORM_API_TOKEN`,
+  `PLATFORM_BASE_DOMAIN`, `PLATFORM_EVENTS_URL` and `PLATFORM_EVENTS_SECRET` (see the
+  [platform API](../api/platform.md)). Left unset, the platform API answers 404 and no events are
+  sent.
+- With `MULTI_TENANT=true`, an organization's first account no longer becomes its administrator by
+  itself. Make administrators with the platform API's invitation or `node cli.js create-admin`.
+- Rolling back to 0.31 works with the same database: 0.31 ignores the new columns.
 
 ### Upgrading to 0.31: sign-in, calendars and email per organization
 
@@ -772,6 +789,14 @@ A server with one organization (the compose file, the Coolify template) keeps on
    node cli.js add-domain acme.meet.example.com acme --primary
    node cli.js create-admin maya@acme.example --organization acme   # after Maya signs up there
    ```
+
+4. Optional: let a control plane run the organizations through the [platform API](../api/platform.md)
+   instead of the CLI. Set `PLATFORM_API_TOKEN` (and `PLATFORM_BASE_DOMAIN`, and
+   `PLATFORM_EVENTS_URL` with `PLATFORM_EVENTS_SECRET` for its events). A new organization starts
+   invite-only and its first admin gets an email invitation; with `MULTI_TENANT` the first account
+   of an organization no longer becomes its admin by itself. The plan's limits (seats, daily SMS,
+   custom domains) and the organization's status (`suspended` shows "Not available" and refuses
+   sign-in, keeping its data) are set the same way, or with `node cli.js update-organization`.
 
 Each organization has its own accounts: the same email can sign up on two organizations' hosts and
 gets two accounts, with separate passwords and sessions. Sign-in cookies are host-only, so a

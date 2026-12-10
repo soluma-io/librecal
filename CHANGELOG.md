@@ -6,6 +6,40 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.32.0] - 2026-12-10
+
+A server with several organizations can be run by a control plane: a platform API and CLI create,
+update and suspend organizations and read their usage, and the plan's limits apply through one
+place ([ADR-0023](docs/adr/0023-many-organizations-in-one-server.md), Stage 5). A server with one
+organization behaves as before, has no limits and needs no change. Migration
+`0042_organization_platform`.
+
+### Added
+- **Platform API** at `/api/platform/v1` ([docs/api/platform.md](docs/api/platform.md)), on only
+  with `MULTI_TENANT=true` and `PLATFORM_API_TOKEN`, and only on a host no organization has:
+  create, list, read and update organizations, and read an organization's seats and bookings for a
+  period. The CLI does the same: `create-organization --admin-email`, `update-organization`,
+  `organization-usage` and `add-domain --custom`.
+- **A new organization starts invite-only** and its first administrator gets an email invitation
+  from the organization's own host (`{slug}.PLATFORM_BASE_DOMAIN` unless a host is given).
+- **Plan limits per organization:** seats (accounts that aren't disabled), SMS per day, and
+  whether custom domains are allowed. Set through the platform API or the CLI; none by default.
+- **Suspended and cancelled organizations** keep their data; their pages show "Not available",
+  their sign-in and API answer 403, and their scheduled work (workflows, SMS, webhooks) is dropped
+  while emails, payments and refunds still settle.
+- **Platform events** (`organization.created`, `organization.suspended`,
+  `organization.seats_changed`) POSTed to `PLATFORM_EVENTS_URL`, signed with
+  `PLATFORM_EVENTS_SECRET` like webhooks.
+
+### Changed
+- With `MULTI_TENANT=true`, an organization's first account no longer becomes its administrator by
+  itself; the platform invites the administrator. A server with one organization keeps the rule.
+
+### Deprecated
+- `/api/payments/stripe/webhook` without an organization still serves the `default` organization
+  in 0.32 and goes in a later release. Point the Stripe endpoint at
+  `/api/payments/stripe/webhook/default`.
+
 ## [0.31.0] - 2026-12-10
 
 Each organization on a server signs in through its own identity provider, connects calendars and

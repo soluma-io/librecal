@@ -90,7 +90,8 @@ jobs:
     env:
       # Several organizations on one server (ADR-0023): requests as the app role under row-level
       # security, migrations and the job queue as the owner. The tests read and seed as the owner;
-      # tests/e2e/tenants.spec.ts adds two organizations on acme.localhost and beta.localhost.
+      # tests/e2e/tenants.spec.ts adds two organizations on acme.localhost and beta.localhost;
+      # tests/e2e/platform.spec.ts makes one through the platform API (PLATFORM_API_TOKEN, below).
       DATABASE_URL: postgres://meetpad_app:meetpad_app@localhost:5432/meetpad
       DATABASE_OWNER_URL: postgres://meetpad:meetpad@localhost:5432/meetpad
       E2E_DATABASE_URL: postgres://meetpad:meetpad@localhost:5432/meetpad
@@ -112,7 +113,7 @@ jobs:
       # Throwaway secrets, generated per run so no key-shaped literal lives in the repo.
       - name: Generate CI-only secrets
         run: |
-          for name in AUTH_SECRET ENCRYPTION_KEY METRICS_TOKEN; do
+          for name in AUTH_SECRET ENCRYPTION_KEY METRICS_TOKEN PLATFORM_API_TOKEN; do
             value="$(openssl rand -base64 32)"
             echo "::add-mask::$value"
             echo "$name=$value" >> "$GITHUB_ENV"

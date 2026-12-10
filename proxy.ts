@@ -8,7 +8,7 @@ import { matchLocale } from "@/lib/i18n/resolve";
 import { buildCsp, createNonce, frameAncestorsFor, usesEmbedAllowList } from "@/lib/security/csp";
 import { domainDirectory, normalizeHost } from "@/lib/tenant/domains";
 import { embedAllowedOrigins } from "@/lib/tenant/embed-origins";
-import { isMultiTenant, ORGANIZATION_HEADER } from "@/lib/tenant/mode";
+import { isMultiTenant, ORGANIZATION_HEADER, UNAVAILABLE_HEADER, UNAVAILABLE_PATH } from "@/lib/tenant/mode";
 
 /**
  * Next.js 16 Proxy (formerly middleware). Runs on the Node.js runtime.
@@ -23,7 +23,9 @@ import { isMultiTenant, ORGANIZATION_HEADER } from "@/lib/tenant/mode";
  *    (MULTI_TENANT) the request's host names it, and an unknown host gets a 404. The organization
  *    travels to the app in ORGANIZATION_HEADER, which db/tenant.ts reads for every query; a copy
  *    sent by the client is always dropped. It runs for every path but static build files, so no
- *    request reaches a page, action or route handler without it.
+ *    request reaches a page, action or route handler without it. An organization that is not
+ *    active (suspended or cancelled by the platform) gets 403 on its API and actions and a notice
+ *    in place of every page.
  */
 
 /**
@@ -44,11 +46,19 @@ const ANY_HOST_PATHS = /^\/api\/integrations\/[^/]+\/callback$/;
 /** The one organization of a server without MULTI_TENANT (db/schema/organization.ts). */
 const DEFAULT_ORGANIZATION = "default";
 
-/** The organization for this request, null for an unknown host, "" when none applies. */
+/**
+ * The platform API (ADR-0023, Stage 5) belongs to no organization and answers only on a host that
+ * serves none (the server's own name inside the hosting network, say): on an organization's host it
+ * does not exist.
+ */
+const PLATFORM_PATHS = /^\/api\/platform(\/|$)/;
+
+/** The organization for this request, null for an unknown host (or the platform API on a known one), "" when none applies. */
 async function organizationFor(request: NextRequest): Promise<string | null> {
   const { pathname } = request.nextUrl;
   if (!isMultiTenant() || SERVER_WIDE_PATHS.test(pathname)) return "";
   const host = normalizeHost(request.headers.get("host"));
+  if (PLATFORM_PATHS.test(pathname)) return host && (await domainDirectory().organizationFor(host)) ? null : "";
   const organizationId = host ? await domainDirectory().organizationFor(host) : null;
   return organizationId === null && ANY_HOST_PATHS.test(pathname) ? "" : organizationId;
 }
@@ -66,13 +76,25 @@ export async function proxy(request: NextRequest) {
   }
   const requestHeaders = new Headers(request.headers);
   requestHeaders.delete(ORGANIZATION_HEADER);
+  requestHeaders.delete(UNAVAILABLE_HEADER);
   if (organizationId) requestHeaders.set(ORGANIZATION_HEADER, organizationId);
+  // A suspended or cancelled organization (ADR-0023, Stage 5) serves nobody: its API answers 403,
+  // its pages show that it is not available, and nobody signs in. Its data is kept. Only asked on a
+  // server with several organizations (`organizationId` is "" otherwise), cached briefly.
+  const unavailable = organizationId !== "" && !(await domainDirectory().isServing(organizationId));
+  const isApi = pathname.startsWith("/api/") || pathname === "/api";
+  if (unavailable && (isApi || (request.method === "POST" && request.headers.has("next-action")))) {
+    return NextResponse.json(
+      { error: "This organization is not available.", code: "ORGANIZATION_SUSPENDED" },
+      { status: 403, headers: { "cache-control": "no-store" } },
+    );
+  }
   // API routes and prefetches only need the organization (they never got the page headers below).
-  if (pathname.startsWith("/api/") || pathname === "/api" || isPrefetch(request)) {
+  if (!unavailable && (isApi || isPrefetch(request))) {
     return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
-  if (isProtectedPath(pathname) && !getSessionCookie(request)) {
+  if (!unavailable && isProtectedPath(pathname) && !getSessionCookie(request)) {
     const login = new URL("/login", request.url);
     login.searchParams.set("next", `${pathname}${search}`);
     return NextResponse.redirect(login);
@@ -109,7 +131,12 @@ export async function proxy(request: NextRequest) {
   // Whether a form body is a posted Server Action or an action's redirect being rendered (ADM-016).
   requestHeaders.set(REQUEST_METHOD_HEADER, request.method);
 
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  // Any page of an unavailable organization shows the notice in its place (the address stays).
+  if (unavailable) requestHeaders.set(UNAVAILABLE_HEADER, "1");
+  const response = unavailable
+    ? NextResponse.rewrite(new URL(UNAVAILABLE_PATH, request.url), { request: { headers: requestHeaders } })
+    : NextResponse.next({ request: { headers: requestHeaders } });
+  if (unavailable) response.headers.set("X-Robots-Tag", "noindex");
   response.headers.set("Content-Security-Policy", csp);
   response.headers.set("X-Request-Id", requestId);
   // HSTS only for an https deployment (APP_URL is runtime config; next.config headers are not).

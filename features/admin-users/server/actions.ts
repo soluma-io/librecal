@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { EntitlementError } from "@/lib/entitlements";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -59,7 +60,13 @@ export async function setUserDisabledAction(_prev: ActionState, formData: FormDa
   const parsed = disabledInput.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { status: "error", message: "Invalid request." };
   const { userId: target, disabled } = parsed.data;
-  const result = await setUserDisabled(getDb(), admin.id, target, disabled, new Date(), await requestAuditSource(admin));
+  let result;
+  try {
+    result = await setUserDisabled(getDb(), admin.id, target, disabled, new Date(), await requestAuditSource(admin));
+  } catch (error) {
+    if (error instanceof EntitlementError) return { status: "error", message: error.message };
+    throw error;
+  }
   return done(result, disabled ? "Account disabled and signed out." : "Account enabled.", { action: disabled ? "disable" : "enable", targetId: target, actorId: admin.id });
 }
 

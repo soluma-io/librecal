@@ -5,6 +5,7 @@ import {
   check,
   foreignKey,
   index,
+  integer,
   type PgColumnBuilderBase,
   pgPolicy,
   pgTable,
@@ -34,10 +35,29 @@ export const organization = pgTable(
     name: text("name").notNull(),
     slug: text("slug").notNull().unique(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * The hosted service's account of the organization (ADR-0023, Stage 5), set through the
+     * platform API. `active` serves; `suspended` and `cancelled` keep the data but serve nobody.
+     * A server with one organization (no MULTI_TENANT) ignores all of these.
+     */
+    status: text("status").notNull().default("active"),
+    statusChangedAt: timestamp("status_changed_at", { withTimezone: true }),
+    /** The control plane's name for the plan; Meetpad only stores it. */
+    plan: text("plan"),
+    /** Limits from the plan (lib/entitlements.ts). Null: no limit. */
+    seatLimit: integer("seat_limit"),
+    smsDailyLimit: integer("sms_daily_limit"),
+    /** Whether the plan allows custom domains. Null: no limit. */
+    customDomains: boolean("custom_domains"),
+    /** The seat count last sent to the control plane (`organization.seats_changed`). */
+    reportedSeats: integer("reported_seats"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   // Every tenant table cascades from here, and a cascade runs past row-level security, so a role
   // under it may see and touch only its own organization's row.
-  () => [
+  (t) => [
+    check("organization_status", sql`${t.status} IN ('active', 'suspended', 'cancelled')`),
+    check("organization_limits", sql`${t.seatLimit} >= 0 AND ${t.smsDailyLimit} >= 0`),
     pgPolicy("organization_isolation", {
       as: "permissive",
       for: "all",

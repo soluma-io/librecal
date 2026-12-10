@@ -27,6 +27,7 @@ const ALLOWED: { path: string; why: string }[] = [
   { path: "app/api/integrations/[provider]/connect/route.ts", why: "the OAuth redirect URI is the one registered with Google, Microsoft and Zoom, on APP_URL (the state carries the organization's origin)" },
   { path: "app/api/integrations/[provider]/callback/route.ts", why: "the OAuth redirect URI registered with the providers is APP_URL's; it is also the scheme and port of the organization's origin" },
   { path: "app/api/sms/inbound/[provider]/route.ts", why: "the SMS inbound webhook is server-wide" },
+  { path: "features/platform/server/organizations.ts", why: "only the scheme and port, for the new organization's own host (originForHost), before any request runs as it" },
 ];
 
 function readers(): string[] {

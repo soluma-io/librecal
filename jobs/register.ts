@@ -13,6 +13,7 @@ import type { Env } from "@/lib/env";
 import { createSafeFetch } from "@/lib/integrations/safe-fetch";
 import { smsSenderFromEnv } from "@/lib/integrations/sms";
 import { asJobOrganization, enqueueWith } from "@/lib/jobs/enqueue";
+import { entitlementsFor } from "@/lib/entitlements";
 import { organizationAppUrl } from "@/lib/tenant/origin";
 import { isMultiTenant, requireOrganization } from "@/db/tenant";
 import { createOrganizationMailers, type TransportFactory } from "@/features/mail/server/mailers";
@@ -33,6 +34,10 @@ import { decideRefundForJob, tellRefund } from "@/features/payments/server/delet
 import { sql } from "drizzle-orm";
 import { fromDrizzle } from "pg-boss";
 import { createWorkflowRunHandler } from "./workflow-run";
+import { createPlatformEventHandler } from "./platform-event";
+import { createPlatformUsageHandler } from "./platform-usage";
+import { ServingCache } from "@/lib/tenant/status";
+import { logger } from "@/lib/logger";
 
 /**
  * `db` is the app's pool, which stamps each job's organization on its connections (ADR-0023);
@@ -50,12 +55,52 @@ export type WorkerDeps = {
   createTransport?: TransportFactory;
 };
 
+/**
+ * Queues whose jobs are dropped (completed without running) while their organization is suspended
+ * or cancelled (ADR-0023, Stage 5): they act in the organization's name towards the outside
+ * (workflows, SMS, webhooks, calendar delegation) or start such work, and a suspended organization
+ * does nothing in its own name. Everything else keeps running: email (a booker still hears that a
+ * booking was cancelled), `booking.process` (it settles changes made before the suspension, refunds
+ * among them), every payment queue and its dead letter (money owed is returned), and
+ * `platform.event` (the control plane hears about the suspension itself).
+ */
+export const DROPPED_WHEN_UNAVAILABLE: ReadonlySet<string> = new Set([
+  QUEUES.workflowRun.name,
+  QUEUES.smsSend.name,
+  QUEUES.webhookDeliver.name,
+  QUEUES.bookingStarted.name,
+  QUEUES.bookingEnded.name,
+  QUEUES.formNoBooking.name,
+  QUEUES.delegationProvision.name,
+]);
+
+/**
+ * Wraps a handler that already runs as its job's organization: on a server with several
+ * organizations, a queue in DROPPED_WHEN_UNAVAILABLE skips the jobs of one that is not active.
+ * A server with one organization never asks.
+ */
+export function dropWhenUnavailable<J extends { id: string }, R>(
+  name: string,
+  handler: (jobs: J[]) => Promise<R>,
+  serves: () => Promise<boolean>,
+): (jobs: J[]) => Promise<R | undefined> {
+  if (!DROPPED_WHEN_UNAVAILABLE.has(name)) return handler;
+  return async (jobs) => {
+    if (!isMultiTenant() || (await serves())) return handler(jobs);
+    for (const job of jobs) logger.info("job.dropped_organization_unavailable", { queue: name, jobId: job.id });
+    return undefined;
+  };
+}
+
 /** Registers every queue consumer and cron schedule on a started pg-boss worker instance. */
 export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<void> {
-  // Every consumer runs as its job's organization (ADR-0023); the jobs it queues carry it on.
+  // Every consumer runs as its job's organization (ADR-0023); the jobs it queues carry it on. The
+  // status read runs as that organization too (the app role sees only its own row), cached briefly.
+  const serving = new ServingCache();
   const work = ((name: string, ...rest: unknown[]) => {
     const handler = rest.pop() as (jobs: Job<unknown>[]) => Promise<unknown>;
-    return (boss.work as (...args: unknown[]) => Promise<string>)(name, ...rest, asJobOrganization(handler));
+    const guarded = dropWhenUnavailable(name, handler, () => serving.serves(deps.db));
+    return (boss.work as (...args: unknown[]) => Promise<string>)(name, ...rest, asJobOrganization(guarded));
   }) as PgBoss["work"];
   /**
    * A consumer whose links (emails, SMS, calendar files) point at its job's organization: its
@@ -145,6 +190,8 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
       perNumberDaily: deps.env.SMS_PER_NUMBER_DAILY,
       dailyLimit: deps.env.SMS_DAILY_LIMIT,
       serverDailyLimit: deps.env.SMS_SERVER_DAILY_LIMIT,
+      // The job's organization's plan (none on a server with one organization).
+      planDailyLimit: async () => (await entitlementsFor(deps.db)).smsDailyLimit,
     }),
   );
   await work(
@@ -176,7 +223,23 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
   // A close or refund that spent its retries goes to the audit log, where an administrator sees it.
   await work(QUEUES.paymentExpire.deadLetter, { batchSize: 1, ...polling }, createPaymentDeadHandler(paymentJobs, "paymentExpire"));
   await work(QUEUES.paymentRefund.deadLetter, { batchSize: 1, ...polling }, createPaymentDeadHandler(paymentJobs, "paymentRefund"));
+  // The control plane hears about organizations (ADR-0023, Stage 5); never dropped.
+  await work(
+    QUEUES.platformEvent.name,
+    { batchSize: 1, ...polling },
+    createPlatformEventHandler({ url: deps.env.PLATFORM_EVENTS_URL, secret: deps.env.PLATFORM_EVENTS_SECRET }),
+  );
   // System work across organizations, on the owner's connection (no organization, no wrapper).
   await boss.work(QUEUES.maintenance.name, createMaintenanceHandler({ db: deps.ownerDb }));
+  await boss.work(
+    QUEUES.platformUsage.name,
+    createPlatformUsageHandler({
+      db: deps.ownerDb,
+      enabled: Boolean(deps.env.PLATFORM_EVENTS_URL) && isMultiTenant(),
+      enqueue: async (tx, payload) => {
+        await enqueueWith(boss, "platformEvent", payload, { db: fromDrizzle(tx, sql) });
+      },
+    }),
+  );
   for (const { queue, cron } of SCHEDULES) await boss.schedule(queue, cron);
 }

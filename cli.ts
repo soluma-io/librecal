@@ -3,21 +3,35 @@
  */
 import path from "node:path";
 import { and, eq, sql } from "drizzle-orm";
+import { fromDrizzle, type PgBoss } from "pg-boss";
 import { Pool } from "pg";
 import { createDatabase, type Database, ownerDatabaseUrl } from "@/db/client";
 import { runMigrations } from "@/db/migrate";
-import { organization, organizationDomain, user } from "@/db/schema";
+import { organization, user } from "@/db/schema";
 import { DEFAULT_ORGANIZATION_ID, ORGANIZATION_ID_PATTERN } from "@/db/schema/organization";
 import { createTenantDatabase, runAsTenant } from "@/db/tenant";
 import { z } from "zod";
 import { resetTwoFactorByEmail } from "@/features/account/server/two-factor";
+import {
+  addOrganizationDomain,
+  type Limits,
+  ORGANIZATION_STATUSES,
+  type OrganizationPatch,
+  type OrganizationStatus,
+  organizationUsage,
+  periodFromQuery,
+  type PlatformDeps,
+  provisionOrganization,
+  updateOrganization,
+} from "@/features/platform/server/organizations";
 import { ORG_CLAIM, removeOidcProvider, saveOidcProvider } from "@/features/sso/server/oidc-provider";
 import { removeSmtpOverride, saveSmtpOverride } from "@/features/mail/server/smtp-override";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { rotateKeys } from "@/lib/crypto/rotate";
 import { EnvValidationError, getEnv } from "@/lib/env";
+import { startBoss } from "@/lib/jobs/boss";
+import { enqueueWith } from "@/lib/jobs/enqueue";
 import { appRoleGrants } from "@/lib/tenant/app-role";
-import { normalizeHost } from "@/lib/tenant/domains";
 
 /**
  * Every command connects as the owner (DATABASE_OWNER_URL, else DATABASE_URL): they do work across
@@ -52,7 +66,82 @@ function option(name: string): string | undefined {
 }
 
 /** Options followed by a value; any other `--flag` stands alone. */
-const VALUED_OPTIONS = new Set(["--organization", "--issuer", "--client-id", "--secret-env", "--name", "--scopes", "--required-org", "--host", "--port", "--user", "--password-env", "--from"]);
+const VALUED_OPTIONS = new Set([
+  "--organization",
+  "--admin-email",
+  "--plan",
+  "--seat-limit",
+  "--sms-daily-limit",
+  "--custom-domains",
+  "--host",
+  "--name",
+  "--status",
+  "--from",
+  "--to",
+  "--issuer",
+  "--client-id",
+  "--secret-env",
+  "--scopes",
+  "--required-org",
+  "--port",
+  "--user",
+  "--password-env",
+]);
+
+/** A limit option: a whole number, `none` for no limit (null), or unset (undefined). */
+function limitOption(name: string): number | null | undefined {
+  const value = option(name);
+  if (value === undefined) return undefined;
+  if (value === "none") return null;
+  if (!/^\d{1,7}$/.test(value)) throw new Error(`${name} takes a whole number or "none".`);
+  return Number(value);
+}
+
+/** `--custom-domains yes|no|none`: allowed, not allowed, or no limit (null). */
+function customDomainsOption(): boolean | null | undefined {
+  const value = option("--custom-domains");
+  if (value === undefined) return undefined;
+  if (value === "yes") return true;
+  if (value === "no") return false;
+  if (value === "none") return null;
+  throw new Error('--custom-domains takes "yes", "no" or "none".');
+}
+
+/** The plan and limit options shared by create-organization and update-organization; unset ones left out. */
+function limitOptions(): Limits {
+  const plan = option("--plan");
+  const limits: Limits = {
+    plan: plan === undefined ? undefined : plan === "none" ? null : plan,
+    seatLimit: limitOption("--seat-limit"),
+    smsDailyLimit: limitOption("--sms-daily-limit"),
+    customDomains: customDomainsOption(),
+  };
+  return Object.fromEntries(Object.entries(limits).filter(([, value]) => value !== undefined)) as Limits;
+}
+
+/**
+ * The platform service's dependencies for one command: its jobs (the invitation email, the control
+ * plane's events) go through a pg-boss producer of its own, inside the service's transaction.
+ */
+async function withPlatform(fn: (db: Database, deps: PlatformDeps) => Promise<void>) {
+  const env = getEnv();
+  let boss: PgBoss | undefined;
+  try {
+    await withDb(async (db) => {
+      const deps: PlatformDeps = {
+        env,
+        cipher: (organizationId) => cipherFromEnv(env).forOrganization(organizationId),
+        enqueue: async (tx, key, payload, options) => {
+          boss ??= await startBoss(ownerDatabaseUrl(env), "producer");
+          await enqueueWith(boss, key, payload, { ...options, db: fromDrizzle(tx, sql) });
+        },
+      };
+      await fn(db, deps);
+    });
+  } finally {
+    await boss?.stop({ graceful: true, close: true });
+  }
+}
 
 /** A failed validation as one line per problem. */
 function describeInvalid(error: unknown): unknown {
@@ -133,30 +222,72 @@ const COMMANDS: Record<string, { help: string; run: () => Promise<void> }> = {
       }),
   },
   "create-organization": {
-    help: "create-organization <id> <name>: add an organization to the server (MULTI_TENANT=true). Then add-domain.",
+    help:
+      "create-organization <id> <name> [--admin-email <email> [--host <host>] [--plan <plan>] [--seat-limit <n>] [--sms-daily-limit <n>] [--custom-domains yes|no]]: add an organization to the server (MULTI_TENANT=true). With --admin-email, as the platform API does: its primary host ({id}.PLATFORM_BASE_DOMAIN unless --host), sign-ups by invitation only, and an emailed invitation for its first administrator. Without, only the organization: then add-domain.",
+    run: async () => {
+      const [id, ...words] = positional();
+      const name = words.join(" ").trim();
+      if (!id || !name) throw new Error("Usage: cli create-organization <id> <name> [--admin-email <email> ...]");
+      if (!ORGANIZATION_ID_PATTERN.test(id)) throw new Error("The id is 2 to 63 lower-case letters, digits and dashes.");
+      const firstAdminEmail = option("--admin-email");
+      if (!firstAdminEmail) {
+        await withDb(async (db) => {
+          await db.insert(organization).values({ id, slug: id, name, ...limitOptions() });
+        });
+        process.stdout.write(`Organization ${id} created. Give it a host with add-domain.\n`);
+        return;
+      }
+      await withPlatform(async (db, deps) => {
+        const created = await provisionOrganization(db, { slug: id, name, firstAdminEmail, host: option("--host"), ...limitOptions() }, deps);
+        process.stdout.write(`Organization ${created.id} created on ${created.primaryHost}. Its first administrator has an invitation by email.\n`);
+      });
+    },
+  },
+  "update-organization": {
+    help:
+      "update-organization <id> [--name <name>] [--plan <plan>|none] [--seat-limit <n>|none] [--sms-daily-limit <n>|none] [--custom-domains yes|no|none] [--status active|suspended|cancelled]: change an organization's name, plan, limits or status. Running servers pick up a status change within a minute.",
+    run: async () => {
+      const [id] = positional();
+      if (!id) throw new Error("Usage: cli update-organization <id> [--name ...] [--plan ...] [--seat-limit ...] [--status ...]");
+      const status = option("--status");
+      if (status !== undefined && !ORGANIZATION_STATUSES.includes(status as OrganizationStatus)) {
+        throw new Error(`--status takes one of ${ORGANIZATION_STATUSES.join(", ")}.`);
+      }
+      const name = option("--name");
+      const patch: OrganizationPatch = {
+        ...limitOptions(),
+        ...(name !== undefined && { name }),
+        ...(status !== undefined && { status: status as OrganizationStatus }),
+      };
+      if (Object.keys(patch).length === 0) throw new Error("Nothing to change: give at least one option.");
+      await withPlatform(async (db, deps) => {
+        const { view, previousStatus } = await updateOrganization(db, id, patch, deps);
+        const statusNote = view.status !== previousStatus ? ` Status ${previousStatus} -> ${view.status}; servers pick it up within a minute.` : "";
+        process.stdout.write(`Organization ${id} updated.${statusNote}\n`);
+      });
+    },
+  },
+  "organization-usage": {
+    help: "organization-usage <id> [--from <ISO date> --to <ISO date>]: seats in use and bookings made in the period (default: this month, UTC), as JSON.",
     run: () =>
       withDb(async (db) => {
-        const [id, ...words] = positional();
-        const name = words.join(" ").trim();
-        if (!id || !name) throw new Error("Usage: cli create-organization <id> <name>");
-        if (!ORGANIZATION_ID_PATTERN.test(id)) throw new Error("The id is 2 to 63 lower-case letters, digits and dashes.");
-        await db.insert(organization).values({ id, slug: id, name });
-        process.stdout.write(`Organization ${id} created. Give it a host with add-domain.\n`);
+        const [id] = positional();
+        if (!id) throw new Error("Usage: cli organization-usage <id> [--from <ISO date> --to <ISO date>]");
+        const period = periodFromQuery(option("--from"), option("--to"), Date.now());
+        if (typeof period === "string") throw new Error(period);
+        process.stdout.write(`${JSON.stringify(await organizationUsage(db, id, period), null, 2)}\n`);
       }),
   },
   "add-domain": {
-    help: "add-domain <host> <organization> [--primary]: serve an organization on a host (MULTI_TENANT=true).",
+    help: "add-domain <host> <organization> [--primary] [--custom]: serve an organization on a host (MULTI_TENANT=true). --custom: the organization's own domain, which its plan must allow.",
     run: () =>
       withDb(async (db) => {
-        const [raw, organizationId] = positional();
-        const host = raw ? normalizeHost(raw) : null;
-        if (!host || !organizationId) throw new Error("Usage: cli add-domain <host> <organization> [--primary]");
+        const [host, organizationId] = positional();
+        if (!host || !organizationId) throw new Error("Usage: cli add-domain <host> <organization> [--primary] [--custom]");
         const primary = process.argv.includes("--primary");
-        await db.transaction(async (tx) => {
-          if (primary) await tx.update(organizationDomain).set({ isPrimary: false }).where(eq(organizationDomain.organizationId, organizationId));
-          await tx.insert(organizationDomain).values({ host, organizationId, isPrimary: primary });
-        });
-        process.stdout.write(`${host} now serves ${organizationId}${primary ? " (its primary host)" : ""}. Servers pick it up within a minute.\n`);
+        const kind = process.argv.includes("--custom") ? "custom" : "subdomain";
+        await addOrganizationDomain(db, { host, organizationId, primary, kind });
+        process.stdout.write(`${host.toLowerCase()} now serves ${organizationId}${primary ? " (its primary host)" : ""}. Servers pick it up within a minute.\n`);
       }),
   },
   "set-oidc-provider": {
@@ -230,7 +361,7 @@ async function main() {
   const name = process.argv[2];
   const command = name ? COMMANDS[name] : undefined;
   if (!command) {
-    const list = Object.entries(COMMANDS).map(([n, c]) => `  ${n.padEnd(18)} ${c.help}`).join("\n");
+    const list = Object.entries(COMMANDS).map(([n, c]) => `  ${n.padEnd(20)} ${c.help}`).join("\n");
     process.stdout.write(`Usage: cli <command>\n\nCommands:\n${list}\n`);
     process.exit(name ? 1 : 0);
   }

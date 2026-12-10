@@ -1,4 +1,5 @@
 import { and, count, desc, eq, gte, ilike, isNotNull, isNull, max, or, type SQL } from "drizzle-orm";
+import { assertSeatAvailable } from "@/lib/entitlements";
 import type { Database, Tx } from "@/db/client";
 import { membership, session, team, user } from "@/db/schema";
 import { type AuditInput, recordAudit } from "@/features/audit/server/record";
@@ -194,6 +195,7 @@ export function setUserRole(db: Database, actorId: string, targetId: string, rol
   }, (target) => ({ action: "user.role_changed", data: { from: target.role, to: role } }));
 }
 
+/** Throws `EntitlementError` when enabling an account the organization's plan has no seat for. */
 export function setUserDisabled(
   db: Database,
   actorId: string,
@@ -203,6 +205,11 @@ export function setUserDisabled(
   source?: AuditSource,
 ): Promise<AdminActionResult> {
   return guarded(db, actorId, sourceOf(actorId, source), targetId, disabled ? "disable" : "enable", async (tx) => {
+    if (!disabled) {
+      // Enabling takes a seat again: refused when the organization's plan has none free (ADR-0023).
+      const [current] = await tx.select({ disabledAt: user.disabledAt }).from(user).where(eq(user.id, targetId));
+      if (current?.disabledAt) await assertSeatAvailable(tx);
+    }
     await tx.update(user).set({ disabledAt: disabled ? now : null }).where(eq(user.id, targetId));
     if (disabled) await dropSessions(tx, targetId);
   }, () => ({ action: disabled ? "user.disabled" : "user.enabled" }));

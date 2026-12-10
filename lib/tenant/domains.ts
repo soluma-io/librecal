@@ -11,6 +11,8 @@ import { TtlCache } from "@/lib/ttl-cache";
 
 export const KNOWN_HOST_TTL_MS = 60_000;
 export const UNKNOWN_HOST_TTL_MS = 5_000;
+/** How long a process keeps an organization's status (ADR-0023, Stage 5); the platform API clears its own. */
+export const STATUS_TTL_MS = 15_000;
 
 /** The host part of a Host header, lower case, without port or trailing dot; null when malformed. */
 export function normalizeHost(raw: string | null | undefined): string | null {
@@ -32,14 +34,44 @@ export type DomainQuery = (text: string, values: unknown[]) => Promise<{ rows: R
 
 export type OrganizationHosts = { primary: string | null; hosts: string[] };
 
+/** An organization's status (`active`, `suspended`, `cancelled`), or null when there is no such organization. */
+export type StatusQuery = (organizationId: string) => Promise<string | null>;
+
+/** The status that serves; anything else (or no row) serves nobody. */
+export const SERVING_STATUS = "active";
+
 export class DomainDirectory {
   private readonly hosts = new Map<string, { organizationId: Promise<string | null>; expiresAt: number; known: boolean }>();
   private readonly hostsOf = new TtlCache<OrganizationHosts>(KNOWN_HOST_TTL_MS, 10_000);
+  private readonly statuses: TtlCache<string | null>;
 
   constructor(
     private readonly query: DomainQuery,
     private readonly now: () => number = Date.now,
-  ) {}
+    private readonly statusQuery?: StatusQuery,
+  ) {
+    this.statuses = new TtlCache<string | null>(STATUS_TTL_MS, 10_000, now);
+  }
+
+  /**
+   * The organization's status, cached for a few seconds (failures are not cached). Asked only on a
+   * server with several organizations, for each request on an organization's host.
+   */
+  statusOf(organizationId: string): Promise<string | null> {
+    const statusQuery = this.statusQuery;
+    if (!statusQuery) return Promise.reject(new Error("This directory reads no statuses"));
+    return this.statuses.get(organizationId, () => statusQuery(organizationId));
+  }
+
+  /** Whether the organization serves people, booking pages and jobs: only an `active` one does. */
+  async isServing(organizationId: string): Promise<boolean> {
+    return (await this.statusOf(organizationId)) === SERVING_STATUS;
+  }
+
+  /** Reads the organization's status afresh next time (after the platform API changed it). */
+  forgetStatus(organizationId: string): void {
+    this.statuses.forget(organizationId);
+  }
 
   /** The organization `host` serves, or null. Custom domains serve once verified. */
   organizationFor(host: string): Promise<string | null> {
@@ -80,6 +112,27 @@ export class DomainDirectory {
   clear(): void {
     this.hosts.clear();
     this.hostsOf.clear();
+    this.statuses.clear();
+  }
+}
+
+/**
+ * Reads an organization's status with the app role, which sees only the `organization` row of the
+ * organization its connection works as (ADR-0023): so the read sets it, for this transaction only.
+ */
+export async function readStatus(pool: Pool, organizationId: string): Promise<string | null> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT set_config('app.organization_id', $1, true)", [organizationId]);
+    const { rows } = await client.query(`SELECT "status" FROM "organization" WHERE "id" = $1`, [organizationId]);
+    await client.query("COMMIT");
+    return (rows[0]?.status as string | undefined) ?? null;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
   }
 }
 
@@ -95,7 +148,7 @@ export function domainDirectory(): DomainDirectory {
     const connectionString = process.env.DATABASE_URL;
     if (!connectionString) throw new Error("DATABASE_URL is not set");
     const pool = new Pool({ connectionString, max: 2 });
-    return { pool, directory: new DomainDirectory((text, values) => pool.query(text, values)) };
+    return { pool, directory: new DomainDirectory((text, values) => pool.query(text, values), Date.now, (id) => readStatus(pool, id)) };
   })();
   return globalForDomains.__meetpadDomains.directory;
 }

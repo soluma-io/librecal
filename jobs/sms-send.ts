@@ -2,6 +2,7 @@ import type { Database } from "@/db/client";
 import { isOptedOut, recordOptOut } from "@/features/workflows/server/sms-opt-out";
 import { hitAccountLimit, hitAddressLimit } from "@/lib/auth/lockout";
 import { type Cipher, sha256 } from "@/lib/crypto/encryption";
+import { smsDailyCap } from "@/lib/entitlements";
 import type { SmsSender } from "@/lib/integrations/sms";
 import { smsSendPayload } from "@/lib/jobs/queues";
 import { logger } from "@/lib/logger";
@@ -22,6 +23,8 @@ export type SmsSendDeps = {
   dailyLimit?: number | (() => Promise<number> | number);
   /** SMS_SERVER_DAILY_LIMIT: all organizations together, per day; unset for none. */
   serverDailyLimit?: number;
+  /** The organization's plan's daily SMS limit (lib/entitlements.ts); null or unset: none. */
+  planDailyLimit?: () => Promise<number | null>;
 };
 
 /**
@@ -49,7 +52,10 @@ export function createSmsSendHandler(deps: SmsSendDeps) {
       }
       const now = new Date((deps.now ?? Date.now)());
       const perNumber = deps.perNumberDaily ?? 5;
-      const daily = typeof deps.dailyLimit === "function" ? await deps.dailyLimit() : (deps.dailyLimit ?? 500);
+      // The organization's cap, lowered to its plan's limit on a server with several (ADR-0023).
+      const daily = smsDailyCap(typeof deps.dailyLimit === "function" ? await deps.dailyLimit() : (deps.dailyLimit ?? 500), {
+        smsDailyLimit: (await deps.planDailyLimit?.()) ?? null,
+      });
       const capped =
         (await hitAccountLimit(deps.db, { key: `sms:to:${to}`, windowMs: DAY_MS, max: perNumber, now })) ||
         (await hitAccountLimit(deps.db, { key: "sms:instance", windowMs: DAY_MS, max: daily, now })) ||

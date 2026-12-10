@@ -1,0 +1,305 @@
+import { and, asc, count, eq, gte, lt, sql } from "drizzle-orm";
+import type { Database, Tx } from "@/db/client";
+import { booking, instanceInvitation, organization, organizationDomain, organizationSettings } from "@/db/schema";
+import { ORGANIZATION_ID_PATTERN } from "@/db/schema/organization";
+import { runAsTenant } from "@/db/tenant";
+import { instanceInvitationEmail, INSTANCE_INVITATION_TTL_MS } from "@/features/admin-users/server/invitations";
+import { recordAudit } from "@/features/audit/server/record";
+import type { Cipher } from "@/lib/crypto/encryption";
+import { assertCustomDomainAllowed, usedSeats } from "@/lib/entitlements";
+import type { Env } from "@/lib/env";
+import { newId } from "@/lib/ids";
+import { sealEmail, type QueueKey, type QueuePayload } from "@/lib/jobs/queues";
+import { normalizeHost, originForHost } from "@/lib/tenant/domains";
+
+/**
+ * Organizations as the hosted service's control plane sees them (ADR-0023, Stage 5): created,
+ * changed, suspended and measured through the platform API (`/api/platform/v1`) and the CLI. Every
+ * function here runs on the owner's connection, which row-level security does not limit, and names
+ * the organization explicitly.
+ */
+
+export const ORGANIZATION_STATUSES = ["active", "suspended", "cancelled"] as const;
+export type OrganizationStatus = (typeof ORGANIZATION_STATUSES)[number];
+
+/** Not `active`: the organization's data is kept, but it serves nobody. */
+export const isServing = (status: string): boolean => status === "active";
+
+export type OrganizationView = {
+  id: string;
+  slug: string;
+  name: string;
+  status: OrganizationStatus;
+  statusChangedAt: string | null;
+  plan: string | null;
+  seatLimit: number | null;
+  smsDailyLimit: number | null;
+  customDomains: boolean | null;
+  primaryHost: string | null;
+  hosts: string[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** Queues a job inside the caller's transaction, as the organization the caller works as. */
+export type TxEnqueue = <K extends QueueKey>(tx: Tx, key: K, payload: QueuePayload<K>, options?: { id?: string }) => Promise<void>;
+
+export type PlatformDeps = {
+  env: Pick<Env, "APP_URL" | "OIDC_ONLY" | "oidc" | "PLATFORM_BASE_DOMAIN" | "PLATFORM_EVENTS_URL">;
+  /** Seals the first admin's invitation email, bound to the new organization. */
+  cipher: (organizationId: string) => Cipher;
+  enqueue: TxEnqueue;
+  now?: () => number;
+};
+
+export class PlatformError extends Error {
+  constructor(
+    readonly code: "invalid" | "not_found" | "conflict" | "entitlement",
+    message: string,
+  ) {
+    super(message);
+    this.name = "PlatformError";
+  }
+}
+
+const iso = (value: Date | null) => (value ? value.toISOString() : null);
+
+async function viewOf(db: Database | Tx, id: string): Promise<OrganizationView | null> {
+  const [row] = await db.select().from(organization).where(eq(organization.id, id));
+  if (!row) return null;
+  const domains = await db
+    .select({ host: organizationDomain.host, isPrimary: organizationDomain.isPrimary })
+    .from(organizationDomain)
+    .where(eq(organizationDomain.organizationId, id))
+    .orderBy(sql`${organizationDomain.isPrimary} DESC`, asc(organizationDomain.createdAt), asc(organizationDomain.host));
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    status: row.status as OrganizationStatus,
+    statusChangedAt: iso(row.statusChangedAt),
+    plan: row.plan,
+    seatLimit: row.seatLimit,
+    smsDailyLimit: row.smsDailyLimit,
+    customDomains: row.customDomains,
+    primaryHost: domains.find((d) => d.isPrimary)?.host ?? null,
+    hosts: domains.map((d) => d.host),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export async function getOrganization(db: Database, id: string): Promise<OrganizationView | null> {
+  return viewOf(db, id);
+}
+
+export async function listOrganizations(db: Database): Promise<OrganizationView[]> {
+  const rows = await db.select({ id: organization.id }).from(organization).orderBy(asc(organization.createdAt), asc(organization.id));
+  const views = await Promise.all(rows.map((row) => viewOf(db, row.id)));
+  return views.filter((view): view is OrganizationView => view !== null);
+}
+
+export type Limits = { plan?: string | null; seatLimit?: number | null; smsDailyLimit?: number | null; customDomains?: boolean | null };
+
+export type ProvisionInput = Limits & {
+  slug: string;
+  name: string;
+  firstAdminEmail: string;
+  /** Its primary host; default `{slug}.{PLATFORM_BASE_DOMAIN}`. */
+  host?: string;
+};
+
+/** Sets the transaction's organization, so column defaults (and the audit log) belong to it. */
+const actAs = (tx: Tx, id: string) => tx.execute(sql`SELECT set_config('app.organization_id', ${id}, true)`);
+
+/**
+ * Creates an organization for the control plane (D4): its row, its primary host, its settings with
+ * sign-ups by invitation only, and an invitation for its first administrator, emailed to them. All
+ * in one transaction, with the email and the `organization.created` event queued inside it.
+ * Public sign-up never creates an organization: only this does (and `cli create-organization`).
+ */
+export async function provisionOrganization(db: Database, input: ProvisionInput, deps: PlatformDeps): Promise<OrganizationView> {
+  const slug = input.slug.trim().toLowerCase();
+  const name = input.name.trim();
+  const email = input.firstAdminEmail.trim().toLowerCase();
+  if (!ORGANIZATION_ID_PATTERN.test(slug)) throw new PlatformError("invalid", "slug: 2 to 63 lower-case letters, digits and dashes");
+  if (!name || name.length > 200) throw new PlatformError("invalid", "name: 1 to 200 characters");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new PlatformError("invalid", "firstAdminEmail: an email address");
+  const wanted = input.host ?? (deps.env.PLATFORM_BASE_DOMAIN ? `${slug}.${deps.env.PLATFORM_BASE_DOMAIN}` : undefined);
+  if (!wanted) throw new PlatformError("invalid", "host: required when PLATFORM_BASE_DOMAIN is not set");
+  const host = normalizeHost(wanted);
+  if (!host || host !== wanted.trim().toLowerCase()) throw new PlatformError("invalid", "host: a host name without scheme, port or path");
+  const now = (deps.now ?? Date.now)();
+  const id = slug;
+
+  await runAsTenant(id, () =>
+    db.transaction(async (tx) => {
+      await actAs(tx, id);
+      const [taken] = await tx.select({ id: organization.id }).from(organization).where(eq(organization.id, id));
+      if (taken) throw new PlatformError("conflict", `An organization ${id} exists`);
+      const [hostTaken] = await tx.select({ id: organizationDomain.organizationId }).from(organizationDomain).where(eq(organizationDomain.host, host));
+      if (hostTaken) throw new PlatformError("conflict", `The host ${host} serves another organization`);
+      await tx.insert(organization).values({
+        id,
+        slug,
+        name,
+        plan: input.plan ?? null,
+        seatLimit: input.seatLimit ?? null,
+        smsDailyLimit: input.smsDailyLimit ?? null,
+        customDomains: input.customDomains ?? null,
+        status: "active",
+        statusChangedAt: new Date(now),
+      });
+      await tx.insert(organizationDomain).values({ host, organizationId: id, kind: "subdomain", isPrimary: true });
+      await tx.insert(organizationSettings).values({ organizationId: id, signupMode: "invite_only" });
+      const [invitation] = await tx
+        .insert(instanceInvitation)
+        .values({ id: newId(), organizationId: id, email, role: "admin", invitedBy: null, createdAt: new Date(now), expiresAt: new Date(now + INSTANCE_INVITATION_TTL_MS) })
+        .returning({ id: instanceInvitation.id });
+      await recordAudit(tx, {
+        action: "user.invited",
+        actor: null,
+        target: { type: "email", id: email, label: email },
+        data: { invitationId: invitation.id, role: "admin", via: "platform" },
+      });
+      const appUrl = originForHost(host, deps.env.APP_URL);
+      await deps.enqueue(tx, "emailSend", sealEmail(deps.cipher(id), instanceInvitationEmail({ ...deps.env, appUrl }, { inviterName: name, role: "admin" }, email)));
+      await queueEvent(tx, deps, "organization.created", now, { slug, name, plan: input.plan ?? null, primaryHost: host });
+    }),
+  );
+  const view = await getOrganization(db, id);
+  if (!view) throw new Error(`Organization ${id} vanished after it was created`);
+  return view;
+}
+
+export type OrganizationPatch = Limits & { name?: string; status?: OrganizationStatus };
+
+/**
+ * Changes an organization's name, plan, limits or status. Suspending (or cancelling) keeps every
+ * row: people, booking pages and jobs stop being served (ADR-0023, Stage 5), and the control plane
+ * hears `organization.suspended`. Returns the old status with the new view.
+ */
+export async function updateOrganization(
+  db: Database,
+  id: string,
+  patch: OrganizationPatch,
+  deps: Pick<PlatformDeps, "enqueue" | "now" | "env">,
+): Promise<{ view: OrganizationView; previousStatus: OrganizationStatus }> {
+  if (patch.name !== undefined && (!patch.name.trim() || patch.name.trim().length > 200)) throw new PlatformError("invalid", "name: 1 to 200 characters");
+  if (patch.status !== undefined && !ORGANIZATION_STATUSES.includes(patch.status)) throw new PlatformError("invalid", `status: one of ${ORGANIZATION_STATUSES.join(", ")}`);
+  const now = (deps.now ?? Date.now)();
+  const previousStatus = await runAsTenant(id, () =>
+    db.transaction(async (tx) => {
+      await actAs(tx, id);
+      const [row] = await tx.select({ status: organization.status }).from(organization).where(eq(organization.id, id)).for("update");
+      if (!row) throw new PlatformError("not_found", `No organization ${id}`);
+      const statusChanges = patch.status !== undefined && patch.status !== row.status;
+      await tx
+        .update(organization)
+        .set({
+          ...(patch.name !== undefined && { name: patch.name.trim() }),
+          ...(patch.plan !== undefined && { plan: patch.plan }),
+          ...(patch.seatLimit !== undefined && { seatLimit: patch.seatLimit }),
+          ...(patch.smsDailyLimit !== undefined && { smsDailyLimit: patch.smsDailyLimit }),
+          ...(patch.customDomains !== undefined && { customDomains: patch.customDomains }),
+          ...(statusChanges && { status: patch.status, statusChangedAt: new Date(now) }),
+          updatedAt: new Date(now),
+        })
+        .where(eq(organization.id, id));
+      if (statusChanges && isServing(row.status) && !isServing(patch.status!)) {
+        await queueEvent(tx, deps, "organization.suspended", now, { status: patch.status, previousStatus: row.status });
+      }
+      return row.status as OrganizationStatus;
+    }),
+  );
+  const view = await getOrganization(db, id);
+  if (!view) throw new PlatformError("not_found", `No organization ${id}`);
+  return { view, previousStatus };
+}
+
+export type Period = { from: Date; to: Date };
+
+/** The calendar month (UTC) around `now`. */
+export function monthOf(now: number): Period {
+  const at = new Date(now);
+  return { from: new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), 1)), to: new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 1)) };
+}
+
+const MAX_PERIOD_MS = 366 * 24 * 3_600_000;
+
+/**
+ * A usage period from `from` and `to` (ISO dates, both or neither; at most 366 days), else this
+ * calendar month. A string says what is wrong.
+ */
+export function periodFromQuery(from: string | null | undefined, to: string | null | undefined, now: number): Period | string {
+  if (!from && !to) return monthOf(now);
+  if (!from || !to) return "from and to go together";
+  const period = { from: new Date(from), to: new Date(to) };
+  if (Number.isNaN(period.from.getTime()) || Number.isNaN(period.to.getTime())) return "from and to are ISO dates";
+  const span = period.to.getTime() - period.from.getTime();
+  if (span <= 0) return "to is after from";
+  if (span > MAX_PERIOD_MS) return "the period is at most 366 days";
+  return period;
+}
+
+export type OrganizationUsage = {
+  organizationId: string;
+  seats: { used: number; limit: number | null };
+  bookings: { from: string; to: string; created: number };
+};
+
+/** Seats in use now, and bookings made in the period (default: this calendar month, UTC). */
+export async function organizationUsage(db: Database, id: string, period: Period): Promise<OrganizationUsage> {
+  const [row] = await db.select({ seatLimit: organization.seatLimit }).from(organization).where(eq(organization.id, id));
+  if (!row) throw new PlatformError("not_found", `No organization ${id}`);
+  const [used, [{ created }]] = await Promise.all([
+    usedSeats(db, id),
+    db
+      .select({ created: count() })
+      .from(booking)
+      .where(and(eq(booking.organizationId, id), gte(booking.createdAt, period.from), lt(booking.createdAt, period.to))),
+  ]);
+  return {
+    organizationId: id,
+    seats: { used, limit: row.seatLimit },
+    bookings: { from: period.from.toISOString(), to: period.to.toISOString(), created },
+  };
+}
+
+/**
+ * Serves an organization on a host. A custom domain (the organization's own) needs a plan that
+ * includes them, and serves only once verified (Stage 7); a subdomain of the server's serves at once.
+ */
+export async function addOrganizationDomain(
+  db: Database,
+  input: { host: string; organizationId: string; kind?: "subdomain" | "custom"; primary?: boolean },
+): Promise<void> {
+  const host = normalizeHost(input.host);
+  if (!host) throw new PlatformError("invalid", "host: a host name without scheme, port or path");
+  const kind = input.kind ?? "subdomain";
+  const [found] = await db.select({ id: organization.id }).from(organization).where(eq(organization.id, input.organizationId));
+  if (!found) throw new PlatformError("not_found", `No organization ${input.organizationId}`);
+  if (kind === "custom") {
+    try {
+      await assertCustomDomainAllowed(db, input.organizationId);
+    } catch (error) {
+      throw new PlatformError("entitlement", error instanceof Error ? error.message : String(error));
+    }
+  }
+  await db.transaction(async (tx) => {
+    if (input.primary) await tx.update(organizationDomain).set({ isPrimary: false }).where(eq(organizationDomain.organizationId, input.organizationId));
+    await tx.insert(organizationDomain).values({ host, organizationId: input.organizationId, kind, isPrimary: input.primary ?? false });
+  });
+}
+
+/** Queues an event for the control plane, when one listens (PLATFORM_EVENTS_URL). */
+async function queueEvent(
+  tx: Tx,
+  deps: Pick<PlatformDeps, "enqueue" | "env">,
+  type: QueuePayload<"platformEvent">["type"],
+  occurredAt: number,
+  data: Record<string, unknown>,
+): Promise<void> {
+  if (!deps.env.PLATFORM_EVENTS_URL) return;
+  await deps.enqueue(tx, "platformEvent", { type, occurredAt, data });
+}
