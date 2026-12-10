@@ -40,9 +40,9 @@ afterAll(async () => {
 async function rowCounts(db: Pool): Promise<Record<string, number>> {
   const { rows } = await db.query<{ name: string }>(
     `SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-     WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname NOT IN ('organization', 'organization_domain', 'ip_rate_limit') ORDER BY 1`,
+     WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname NOT IN ('organization', 'organization_domain', 'ip_rate_limit', 'oidc_provider', 'smtp_override') ORDER BY 1`,
   );
-  // Tables later releases add or rename (0.30: ip_rate_limit; instance_settings -> organization_settings).
+  // Tables later releases add or rename (0.30: ip_rate_limit; instance_settings -> organization_settings; 0.31: oidc_provider, smtp_override).
   const counts: Record<string, number> = {};
   for (const { name } of rows) {
     counts[name === "instance_settings" ? "organization_settings" : name] = (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM "${name}"`)).rows[0].n;
@@ -97,9 +97,10 @@ describe("upgrade from 0.27 to many organizations (NFR-013)", () => {
       const { rows } = await pool.query(`SELECT count(*)::int AS n FROM "${name}" WHERE organization_id <> 'default'`);
       expect({ name, n: rows[0].n }).toEqual({ name, n: 0 });
     }
-    // The SSO plugin's own field kept its value beside the tenant column.
+    // The SSO plugin's own field moved beside the tenant column; 0.31 empties it, as Meetpad never
+    // used it (ADR-0023, Stage 4). The provider's organization is its row's.
     expect((await pool.query(`SELECT organization_id, sso_organization_id FROM sso_provider`)).rows).toEqual([
-      { organization_id: "default", sso_organization_id: "plugin-org" },
+      { organization_id: "default", sso_organization_id: null },
     ]);
 
     // A row written after the upgrade, as the single-organization server writes it, is in `default` too.
