@@ -763,5 +763,35 @@
     "file": "features/payments/server/webhook.ts",
     "text": "Invalid signature",
     "why": "response to the payment provider's webhook call, never shown to people"
+  },
+  {
+    "file": "features/sso/server/oidc-provider.ts",
+    "text": "ENCRYPTION_KEY is needed to read or save an identity provider's secret.",
+    "why": "operator configuration error, never shown in the app"
+  },
+  {
+    "file": "features/sso/server/oidc-provider.ts",
+    "text": "The issuer must be an http(s) URL.",
+    "why": "operator CLI error (cli set-oidc-provider), never shown in the app"
+  },
+  {
+    "file": "features/sso/server/oidc-provider.ts",
+    "text": "The client id and secret are required.",
+    "why": "operator CLI error (cli set-oidc-provider), never shown in the app"
+  },
+  {
+    "file": "features/sso/server/oidc-provider.ts",
+    "text": "The scopes must include openid.",
+    "why": "operator CLI error (cli set-oidc-provider), never shown in the app"
+  },
+  {
+    "file": "features/sso/server/oidc-provider.ts",
+    "text": "The required organization is an id of letters, digits, _ and -.",
+    "why": "operator CLI error (cli set-oidc-provider), never shown in the app"
+  },
+  {
+    "file": "features/sso/server/oidc-provider.ts",
+    "text": "Single sign-on",
+    "why": "the default of the operator's own label for the provider (--name), like OIDC_NAME"
   }
 ]

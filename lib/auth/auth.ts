@@ -14,6 +14,9 @@ import { loadInstanceSettings } from "@/features/instance/server/service";
 import { findSamlProviderForDomain, samlProviderAllowsIdpInitiated, samlProviderDomains } from "@/features/sso/server/lookup";
 import * as schema from "@/db/schema";
 import type { Env, OidcProvider } from "@/lib/env";
+
+/** The organization's provider (features/sso/server/oidc-provider.ts) or the env one: `requiredOrgClaim` limits it to one organization of the provider. */
+export type AuthOidcProvider = OidcProvider & { requiredOrgClaim?: string | null };
 import type { EmailRequest } from "@/lib/jobs/queues";
 import { errorSummary, logger } from "@/lib/logger";
 import { defaultLocale, negotiateLocale } from "@/lib/i18n/resolve";
@@ -22,7 +25,7 @@ import { promoteIfNoAdmin } from "./admin";
 import { impersonation } from "./impersonation";
 import { auditPlugin, recordSignInFailed, recordSignOut } from "./audit";
 import { clearFailedLogins, hitAccountLimit, releaseLatestAttempt, reserveSignInAttempt } from "./lockout";
-import { isOidcCallback, isOidcIdTokenSignIn, OIDC_PROVIDER_ID, oidcProfileToUser, refusedWhenOidcOnly } from "./oidc";
+import { isOidcCallback, isOidcIdTokenSignIn, OIDC_PROVIDER_ID, ORG_MISMATCH_CODE, orgClaimMatches, oidcProfileToUser, refusedWhenOidcOnly } from "./oidc";
 import { type OidcSignIn, takeOidcTokens, withholdOidcTokens } from "./oidc-tokens";
 import { domainCovers, emailDomain, isSamlSignIn, isSsoEndpointRefused, SAML_ACS_PATH, samlAcsProviderId, SSO_SIGN_IN_PATH } from "./saml";
 import { isUnsolicitedSamlResponse } from "./saml-response";
@@ -36,7 +39,7 @@ export type SendEmail = (request: EmailRequest) => Promise<void>;
 
 export type AuthDeps = {
   db: Database;
-  env: Pick<Env, "APP_URL" | "AUTH_SECRET" | "SIGNUP_MODE" | "TRUSTED_PROXIES" | "oauth" | "oidc" | "OIDC_ONLY"> & Partial<Pick<Env, "DEFAULT_LOCALE">>;
+  env: Pick<Env, "APP_URL" | "AUTH_SECRET" | "SIGNUP_MODE" | "TRUSTED_PROXIES" | "oauth" | "OIDC_ONLY"> & Partial<Pick<Env, "DEFAULT_LOCALE">> & { oidc: AuthOidcProvider | null };
   sendEmail: SendEmail;
   /**
    * INT-017, with OIDC_CALDAV_URL set: receives each successful OIDC sign-in's tokens, after the
@@ -103,7 +106,8 @@ const oidcOnlyRejected = () =>
  * audience, nonce), and the provider stays unavailable until discovery yields them (retried on
  * the next sign-in). Signing out ends only the local session, as with Google and Microsoft.
  */
-function oidcProviderConfig(oidc: OidcProvider): GenericOAuthConfig {
+function oidcProviderConfig(oidc: AuthOidcProvider): GenericOAuthConfig {
+  const requiredOrgClaim = oidc.requiredOrgClaim ?? null;
   return {
     providerId: OIDC_PROVIDER_ID,
     name: oidc.name,
@@ -114,7 +118,17 @@ function oidcProviderConfig(oidc: OidcProvider): GenericOAuthConfig {
     scopes: oidc.scopes,
     pkce: true,
     disableProviderLogout: true,
-    mapProfileToUser: oidcProfileToUser,
+    // ADR-0023: one provider app may serve several organizations (Soluma's Zitadel). A person of
+    // another of its organizations is refused here, before any account is found or made, even
+    // with a valid token of the same issuer. The profile is the verified ID token's claims, or
+    // the provider's userinfo answer; `hooks.after` turns the error into the sign-in page's notice.
+    mapProfileToUser: (profile) => {
+      if (!orgClaimMatches(profile, requiredOrgClaim)) {
+        logger.warn("auth.oidc_organization_mismatch", { issuer: oidc.issuer });
+        throw new APIError("FORBIDDEN", { message: "This account belongs to another organization.", code: ORG_MISMATCH_CODE });
+      }
+      return oidcProfileToUser(profile);
+    },
     // AUTH-007 (Soluma, Zitadel): the provider owns the name and picture, so each sign-in copies them
     // onto the account. The email is not copied (see `user.update.before` below): the account is found
     // by the provider's `sub`, and its address stays the one it was made with.
@@ -482,6 +496,8 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn, onUserChanged, tr
           return;
         }
         if (isOidcCallback(ctx)) {
+          const returned = ctx.context.returned;
+          if (isAPIError(returned) && returned.body?.code === ORG_MISMATCH_CODE) throw ctx.redirect(`${env.APP_URL}/login?error=organization_mismatch`);
           // Only a completed sign-in has a new session; failed ones drop the withheld tokens.
           const tokens = takeOidcTokens(ctx.context);
           const session = ctx.context.newSession;

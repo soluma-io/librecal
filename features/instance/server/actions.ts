@@ -7,6 +7,7 @@ import { requestAuditSource } from "@/features/audit/server/request";
 import { type ActionState, fieldErrors } from "@/lib/actions";
 import { requireAdminAction } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
+import { organizationOidcProvider } from "@/features/sso/server/oidc-provider";
 import { logger } from "@/lib/logger";
 import { checkAsset } from "../assets";
 import { ASSET_KINDS, type AssetKind } from "../defaults";
@@ -23,7 +24,7 @@ async function saveSection<T extends SettingsPatch>(
   schema: ZodType<T>,
   formData: FormData,
   section: string,
-  refuse?: (value: T) => Record<string, string> | null,
+  refuse?: (value: T) => Record<string, string> | null | Promise<Record<string, string> | null>,
 ): Promise<ActionState> {
   const admin = await requireAdminAction();
   if (!admin) return FORBIDDEN;
@@ -31,7 +32,7 @@ async function saveSection<T extends SettingsPatch>(
   if (!parsed.success) {
     return { status: "error", message: "Please fix the highlighted fields.", fieldErrors: fieldErrors(parsed.error) };
   }
-  const refused = refuse?.(parsed.data);
+  const refused = await refuse?.(parsed.data);
   if (refused) return { status: "error", message: "Please fix the highlighted fields.", fieldErrors: refused };
   await updateInstanceSettings(getDb(), parsed.data, admin.id, { section, source: await requestAuditSource(admin) });
   logger.info("instance.settings_updated", { section, actorId: admin.id });
@@ -62,8 +63,8 @@ export async function saveHomePageAction(_prev: ActionState, formData: FormData)
  * identity provider: without it nobody could sign in.
  */
 export async function saveAccessAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  return saveSection(accessSchema, formData, "access", (value) =>
-    value.oidcOnly && !getEnv().oidc ? { oidcOnly: "This server has no identity provider to sign in through." } : null,
+  return saveSection(accessSchema, formData, "access", async (value) =>
+    value.oidcOnly && !(await organizationOidcProvider(getDb(), getEnv())) ? { oidcOnly: "This server has no identity provider to sign in through." } : null,
   );
 }
 

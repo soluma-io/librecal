@@ -1,6 +1,6 @@
 {
-  "id": "093c794d-9a95-492c-9a8f-b1b794bfc222",
-  "prevId": "995affba-2aae-40f2-87ff-d3156d9b824d",
+  "id": "e0087d6e-2fa0-402b-bc4e-243f530e07b4",
+  "prevId": "4d743f88-30ee-49f2-ba4c-a442b97a6b7d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -9857,6 +9857,182 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.oidc_provider": {
+      "name": "oidc_provider",
+      "schema": "",
+      "columns": {
+        "issuer": {
+          "name": "issuer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "client_secret_sealed": {
+          "name": "client_secret_sealed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'Single sign-on'"
+        },
+        "scopes": {
+          "name": "scopes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "ARRAY['openid', 'email', 'profile']"
+        },
+        "required_org_claim": {
+          "name": "required_org_claim",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "oidc_only": {
+          "name": "oidc_only",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "COALESCE(NULLIF(current_setting('app.organization_id', true), ''), 'default')"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "oidc_provider_organization_id_organization_id_fk": {
+          "name": "oidc_provider_organization_id_organization_id_fk",
+          "tableFrom": "oidc_provider",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "oidc_provider_pkey": {
+          "name": "oidc_provider_pkey",
+          "columns": [
+            "organization_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"organization_id\" = current_setting('app.organization_id', true)",
+          "withCheck": "\"organization_id\" = current_setting('app.organization_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.smtp_override": {
+      "name": "smtp_override",
+      "schema": "",
+      "columns": {
+        "settings_sealed": {
+          "name": "settings_sealed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "COALESCE(NULLIF(current_setting('app.organization_id', true), ''), 'default')"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "smtp_override_organization_id_organization_id_fk": {
+          "name": "smtp_override_organization_id_organization_id_fk",
+          "tableFrom": "smtp_override",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "smtp_override_pkey": {
+          "name": "smtp_override_pkey",
+          "columns": [
+            "organization_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"organization_id\" = current_setting('app.organization_id', true)",
+          "withCheck": "\"organization_id\" = current_setting('app.organization_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.sso_provider": {
       "name": "sso_provider",
       "schema": "",
@@ -10008,7 +10184,12 @@
           "withCheck": "\"organization_id\" = current_setting('app.organization_id', true)"
         }
       },
-      "checkConstraints": {},
+      "checkConstraints": {
+        "sso_provider_sso_organization_id_unused": {
+          "name": "sso_provider_sso_organization_id_unused",
+          "value": "\"sso_provider\".\"sso_organization_id\" IS NULL"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.payment": {

@@ -9,6 +9,8 @@ import { matchLocale } from "@/lib/i18n/resolve";
 import { currentOrganization, organizationCacheKey } from "@/db/tenant";
 import { forgetEmbedAllowedOrigins } from "@/lib/tenant/embed-origins";
 import { TtlCache } from "@/lib/ttl-cache";
+import type { Env } from "@/lib/env";
+import { organizationOidcProvider } from "@/features/sso/server/oidc-provider";
 import type { ImageMime } from "../assets";
 import { changedSettingKeys } from "../changes";
 import {
@@ -80,11 +82,14 @@ export async function getInstanceSettings(db: Database): Promise<ResolvedSetting
 }
 
 /**
- * `env` with the current organization's sign-up mode, captcha, embed allow-list and OIDC-only in
- * place of the variables, which stay the default for an organization that has not chosen.
+ * `env` with the current organization's sign-up mode, captcha, embed allow-list, OIDC-only and
+ * identity provider in place of the variables, which stay the default for an organization that has
+ * not chosen (the provider: for `default` only).
  */
-export async function organizationEnv<E extends OrganizationEnvDefaults>(db: Database, env: E) {
-  return withOrganizationChoices(env, await getInstanceSettings(db));
+export async function organizationEnv<E extends OrganizationEnvDefaults & Partial<Pick<Env, "oidc" | "ENCRYPTION_KEY" | "ENCRYPTION_KEY_PREVIOUS">>>(db: Database, env: E) {
+  // The organization's own identity provider (a row, or OIDC_* for `default`) replaces `oidc`.
+  const [settings, oidc] = await Promise.all([getInstanceSettings(db), organizationOidcProvider(db, env)]);
+  return withOrganizationChoices({ ...env, oidc }, settings);
 }
 
 /**

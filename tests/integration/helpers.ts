@@ -3,11 +3,10 @@ import { inject } from "vitest";
 import { createDatabase, type Database } from "@/db/client";
 import { createTenantDatabase } from "@/db/tenant";
 import { appRoleUrl, createAppRole } from "./tenant-helpers";
-import { createAuth } from "@/lib/auth/auth";
+import { type AuthOidcProvider, createAuth } from "@/lib/auth/auth";
 import type { EmailRequest } from "@/lib/jobs/queues";
 import type { SignupMode } from "@/lib/auth/policy";
 import type { OidcSignIn } from "@/lib/auth/oidc-tokens";
-import type { OidcProvider } from "@/lib/env";
 
 /**
  * TEST_DB_ROLE=app (CI reruns the auth tests this way): `db` connects as the app role under
@@ -56,7 +55,7 @@ async function settled(): Promise<void> {
 export async function resetDatabase(db: Database): Promise<void> {
   await settled();
   await ownerDb(db).execute(
-    sql`TRUNCATE "user", "session", "account", "verification", "rate_limit", "profile_settings", "login_attempt", "team", "organization_settings", "instance_asset", "payment_settings", "ip_rate_limit" CASCADE`,
+    sql`TRUNCATE "user", "session", "account", "verification", "rate_limit", "profile_settings", "login_attempt", "team", "organization_settings", "instance_asset", "payment_settings", "ip_rate_limit", "oidc_provider", "smtp_override" CASCADE`,
   );
 }
 
@@ -77,7 +76,7 @@ export function testAuth(
   db: Database,
   overrides: {
     signupMode?: SignupMode;
-    oidc?: OidcProvider;
+    oidc?: AuthOidcProvider | null;
     oidcOnly?: boolean;
     onOidcSignIn?: (signIn: OidcSignIn) => void;
     onUserChanged?: (userId: string) => void;

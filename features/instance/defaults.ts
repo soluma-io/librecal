@@ -94,6 +94,7 @@ export type OrganizationEnvDefaults = {
   CAPTCHA?: CaptchaMode;
   EMBED_ALLOWED_ORIGINS?: readonly string[];
   OIDC_ONLY?: boolean;
+  /** `locked`: the operator requires sign-in through this provider only (`oidc_provider.oidc_only`). */
   oidc?: object | null;
 };
 
@@ -102,11 +103,13 @@ export function resolveCaptcha(settings: Pick<ResolvedSettings, "captcha">, envC
 }
 
 /**
- * OIDC-only needs the server's identity provider: without it nobody could sign in, so the
- * organization's choice (or the variable) only counts while OIDC_ISSUER and friends are set.
+ * OIDC-only needs the organization's identity provider: without it nobody could sign in, so the
+ * organization's choice (or the variable) only counts while it has one. The operator's lock on
+ * the provider wins over the organization's choice.
  */
 export function resolveOidcOnly(settings: Pick<ResolvedSettings, "oidcOnly">, env: Pick<OrganizationEnvDefaults, "OIDC_ONLY" | "oidc">): boolean {
   if (!env.oidc) return false;
+  if ("locked" in env.oidc && env.oidc.locked === true) return true;
   return settings.oidcOnly ?? env.OIDC_ONLY ?? false;
 }
 

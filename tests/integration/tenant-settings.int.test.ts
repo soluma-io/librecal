@@ -12,6 +12,7 @@ import {
   resetInstanceSettingsCache,
   updateInstanceSettings,
 } from "@/features/instance/server/service";
+import { resetOidcProviderCache, saveOidcProvider } from "@/features/sso/server/oidc-provider";
 import { clearAuditLog, resetDatabase, testDatabase } from "./helpers";
 import { appRoleUrl, createAppRole, removeOtherOrganizations } from "./tenant-helpers";
 
@@ -66,6 +67,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  resetOidcProviderCache();
   env.current = {
     APP_URL: "http://localhost:3000",
     AUTH_SECRET: "test-secret-test-secret-test-secret-00",
@@ -163,6 +165,7 @@ describe("settings that were environment variables", () => {
     // The provider was removed from the server later: nobody could sign in, so the choice lapses.
     await inA(() => updateInstanceSettings(app.db, { oidcOnly: true }, admin(A)));
     env.current = { ...env.current, OIDC_ONLY: false, oidc: null };
+    resetOidcProviderCache();
     expect((await inA(() => organizationEnv(app.db, env.current))).OIDC_ONLY).toBe(false);
   });
 
@@ -248,6 +251,10 @@ describe("the sign-in instance per organization", () => {
     const firstB = await inB(() => getAuth());
     expect(await autoSignIn(A)).toBe(true);
     await inA(() => updateInstanceSettings(app.db, { oidcOnly: true }, admin(A)));
+    // The server's OIDC_* provider is `default`'s, not A's (Stage 4): A has none to sign in through yet.
+    expect(await autoSignIn(A)).toBe(true);
+    await inA(() => saveOidcProvider(app.db, env.current as never, A, { issuer: OIDC.issuer, clientId: OIDC.clientId, clientSecret: OIDC.clientSecret }));
+    resetOidcProviderCache();
     expect(await autoSignIn(A)).toBe(false);
     expect(await inB(() => getAuth())).toBe(firstB);
   });

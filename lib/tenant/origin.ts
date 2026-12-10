@@ -1,6 +1,6 @@
 import { requireOrganization } from "@/db/tenant";
 import { getEnv } from "@/lib/env";
-import { domainDirectory, originForHost } from "./domains";
+import { domainDirectory, normalizeHost, originForHost } from "./domains";
 import { isMultiTenant } from "./mode";
 
 /**
@@ -26,4 +26,20 @@ export async function organizationOrigins(organizationId: string, appUrl: string
 export async function organizationAppUrl(organizationId?: string, appUrl: string = getEnv().APP_URL): Promise<string> {
   if (!isMultiTenant()) return appUrl;
   return (await organizationOrigins(organizationId ?? (await requireOrganization()), appUrl)).primary;
+}
+
+/** The host `request` came in on, from its Host header as proxy.ts reads it; null when malformed. */
+export function requestHost(request: Request): string | null {
+  return normalizeHost(request.headers.get("host") ?? new URL(request.url).host);
+}
+
+/**
+ * The origin `request` came in on, when that host serves `organizationId`; else the
+ * organization's primary origin. APP_URL on a server with one organization.
+ */
+export async function requestOriginFor(request: Request, organizationId: string, appUrl: string = getEnv().APP_URL): Promise<string> {
+  if (!isMultiTenant()) return appUrl;
+  const host = requestHost(request);
+  if (host && (await domainDirectory().organizationFor(host)) === organizationId) return originForHost(host, appUrl);
+  return (await organizationOrigins(organizationId, appUrl)).primary;
 }

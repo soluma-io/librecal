@@ -197,9 +197,14 @@ const baseSchema = z.object({
   SMS_HTTP_FROM: optionalString,
   /** Bearer secret the HTTP gateway sends with inbound replies (STOP). */
   SMS_INBOUND_SECRET: optionalString,
-  /** Caps the SMS send job applies: messages per number and in total, per day. */
+  /**
+   * Caps the SMS send job applies: messages per number and in total, per day. With MULTI_TENANT
+   * both count per organization, and the per-number cap also across the server.
+   */
   SMS_PER_NUMBER_DAILY: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).default(5)),
   SMS_DAILY_LIMIT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).default(500)),
+  /** Most SMS per day from the whole server, all organizations together; unset for no such cap. */
+  SMS_SERVER_DAILY_LIMIT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).optional()),
   /**
    * PAY-001: Stripe for paid event types. When both are set they win over the keys an
    * administrator enters in Administration; a test key (sk_test_…) keeps everything in test mode.

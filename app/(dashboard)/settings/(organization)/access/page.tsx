@@ -11,6 +11,8 @@ import { loadInstanceSettings } from "@/features/instance/server/service";
 import { SettingsFrame } from "@/features/settings/components/settings-frame";
 import { SsoSection } from "@/features/sso/components/sso-section";
 import { loadSsoSection } from "@/features/sso/server/load";
+import { organizationOidcProvider } from "@/features/sso/server/oidc-provider";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 import { requireAdmin } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 
@@ -36,13 +38,14 @@ export default async function AccessSettingsPage({ searchParams }: PageProps<"/s
   const now = new Date();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   // Uncached: the page shows what was just saved.
-  const settings = await loadInstanceSettings(db);
-  const oidcOnly = resolveOidcOnly(settings, env);
+  const [settings, provider, appUrl] = await Promise.all([loadInstanceSettings(db), organizationOidcProvider(db, env), organizationAppUrl()]);
+  // The organization's own identity provider (else OIDC_* for `default`), and the operator's lock on it.
+  const oidcOnly = resolveOidcOnly(settings, { ...env, oidc: provider });
   const [signupsThisMonth, withoutTwoFactor, sso, blocklist] = await Promise.all([
     signupsSince(db, monthStart),
     countWithoutTwoFactor(db),
     loadSsoSection(db, { id: admin.id, role: admin.role ?? "user", name: admin.name, email: admin.email }, {
-      appUrl: env.APP_URL, // SAML's ACS and metadata URLs, as features/sso/server/actions.ts
+      appUrl, // SAML's ACS and metadata URLs are on the organization's host (ADR-0023)
       oidcOnly,
       sheet: one(params.sheet),
     }),
@@ -57,7 +60,7 @@ export default async function AccessSettingsPage({ searchParams }: PageProps<"/s
           captcha: env.CAPTCHA,
           oidcOnly: env.OIDC_ONLY,
           embedAllowedOrigins: env.EMBED_ALLOWED_ORIGINS,
-          oidcProvider: env.oidc?.name ?? null,
+          oidcProvider: provider?.name ?? null,
         }}
         providers={enabledSocialProviders(env)}
         signupsThisMonth={signupsThisMonth}

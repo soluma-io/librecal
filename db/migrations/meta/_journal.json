@@ -290,9 +290,16 @@
       "breakpoints": true
     },
     {
+      "idx": 41,
+      "version": "7",
+      "when": 1796872021269,
+      "tag": "0041_tenant_sso",
+      "breakpoints": true
+    },
+    {
       "idx": 42,
       "version": "7",
-      "when": 1796872057065,
+      "when": 1796878707776,
       "tag": "0042_organization_platform",
       "breakpoints": true
     }

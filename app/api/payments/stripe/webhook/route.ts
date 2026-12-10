@@ -9,8 +9,8 @@ let warned = false;
 /**
  * POST /api/payments/stripe/webhook (PAY-003): the endpoint before each organization had its own
  * (0.30). It serves the `default` organization only, so a Stripe endpoint added with this URL
- * keeps working for one more release. Removed in 0.31: the endpoint's URL in Stripe becomes
- * `/api/payments/stripe/webhook/default` (Settings > Payments shows it).
+ * keeps working. A later release removes it and says so in its upgrade notes (ADR-0023): the
+ * endpoint's URL in Stripe becomes `/api/payments/stripe/webhook/default` (Settings > Payments shows it).
  */
 export async function POST(request: Request) {
   if (!warned) {

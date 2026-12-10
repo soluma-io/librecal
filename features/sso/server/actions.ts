@@ -7,7 +7,7 @@ import { getDb } from "@/db/client";
 import { type ActionState, parsePayload } from "@/lib/actions";
 import { requireAdminAction } from "@/lib/auth/session";
 import { requestTime } from "@/lib/clock";
-import { getEnv } from "@/lib/env";
+import { organizationAppUrl } from "@/lib/tenant/origin";
 import { logger } from "@/lib/logger";
 import { clientIp } from "@/lib/security/public-limits";
 import { providerInputSchema } from "../schemas";
@@ -56,8 +56,8 @@ export async function saveSsoProviderAction(_prev: SsoActionState, formData: For
   const parsed = parsePayload(formData, saveInput);
   if (!parsed.ok) return parsed.state;
   const { providerId, isNew, ...input } = parsed.data;
-  // SAML's ACS and metadata URLs stay on APP_URL until single sign-on moves per organization.
-  const options = { appUrl: getEnv().APP_URL, now: new Date(requestTime()), providerId, ...(await requestMeta()) };
+  // SAML's ACS and metadata URLs are on the organization's own host (ADR-0023).
+  const options = { appUrl: await organizationAppUrl(), now: new Date(requestTime()), providerId, ...(await requestMeta()) };
   try {
     if (isNew) await addSsoProvider(getDb(), actorOf(admin), input, options);
     else await updateSsoProvider(getDb(), actorOf(admin), providerId, input, options);

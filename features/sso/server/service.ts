@@ -56,8 +56,13 @@ export const SAML_PROVIDER_ID = /^saml-[a-f0-9]{12}$/;
  */
 export const newSamlProviderId = (): string => `saml-${randomBytes(6).toString("hex")}`;
 
-/** Serializes every change to which domains are claimed, so two admins can't claim one domain at once. */
-const DOMAIN_LOCK = sql`select pg_advisory_xact_lock(hashtext('meetpad:sso-domains'))`;
+/**
+ * Serializes every change to which domains an organization's providers claim, so two of its admins
+ * can't claim one domain at once. Per organization (ADR-0023): each one claims domains among its
+ * own providers only, so another organization's changes never wait on it. The connection's
+ * organization is the one row-level security shows.
+ */
+export const DOMAIN_LOCK = sql`select pg_advisory_xact_lock(hashtext('meetpad:sso-domains:' || coalesce(current_setting('app.organization_id', true), '')))`;
 
 function requireAdmin(actor: SsoActor): void {
   if (actor.role !== "admin" || actor.impersonatorId) throw new SsoError("FORBIDDEN", "Only instance administrators can change single sign-on.");

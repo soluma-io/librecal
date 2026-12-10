@@ -3,7 +3,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 
 /** Claims the fake provider asserts for the person who "logs in". */
-export type IdpPerson = { sub: string; email?: string; email_verified?: boolean | string; name?: string; preferred_username?: string };
+/** Any other claim (an organization claim, say) goes in both the ID token and userinfo. */
+export type IdpPerson = { sub: string; email?: string; email_verified?: boolean | string; name?: string; preferred_username?: string; [claim: string]: unknown };
 
 type Grant = { person: IdpPerson; nonce: string | null; challenge: string; redirectUri: string; emailInIdToken: boolean; scope: string };
 

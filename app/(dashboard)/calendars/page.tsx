@@ -19,6 +19,7 @@ import { SignInCalendarCard, SignInConnectingNotice } from "@/features/calendars
 import { listConnections } from "@/features/calendars/server/connections";
 import { requestFeedName } from "@/features/calendars/server/feed-name";
 import { calendarFromSignInOffer } from "@/features/calendars/server/sign-in";
+import { organizationEnv } from "@/features/instance/server/service";
 import { requireUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 import type { Locale } from "@/lib/i18n/config";
@@ -49,7 +50,8 @@ const HOWS: ConnectHow[] = ["caldav", "signin", "feed"];
 export default async function CalendarsPage({ searchParams }: PageProps<"/calendars">) {
   const t = await getTranslations("settings.calendars");
   const user = await requireUser();
-  const env = getEnv();
+  // The organization's identity provider (INT-017 calendars come from the env one, `default` only).
+  const env = await organizationEnv(getDb(), getEnv());
   const params = await searchParams;
   const [connections, signInOffer] = await Promise.all([listConnections(getDb(), user.id, env), calendarFromSignInOffer(getDb(), env, user.id)]);
   // Calendars from the sign-in provider (INT-017) come from signing in, not from "Connect".

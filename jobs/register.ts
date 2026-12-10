@@ -15,6 +15,8 @@ import { smsSenderFromEnv } from "@/lib/integrations/sms";
 import { asJobOrganization, enqueueWith } from "@/lib/jobs/enqueue";
 import { entitlementsFor } from "@/lib/entitlements";
 import { organizationAppUrl } from "@/lib/tenant/origin";
+import { isMultiTenant, requireOrganization } from "@/db/tenant";
+import { createOrganizationMailers, type TransportFactory } from "@/features/mail/server/mailers";
 import { type EmailRequest, QUEUES, SCHEDULES, sealEmail } from "@/lib/jobs/queues";
 import type { EnqueueJob } from "./booking-effects";
 import { createBookingEndedHandler } from "./booking-ended";
@@ -34,7 +36,6 @@ import { fromDrizzle } from "pg-boss";
 import { createWorkflowRunHandler } from "./workflow-run";
 import { createPlatformEventHandler } from "./platform-event";
 import { createPlatformUsageHandler } from "./platform-usage";
-import { isMultiTenant } from "@/lib/tenant/mode";
 import { ServingCache } from "@/lib/tenant/status";
 import { logger } from "@/lib/logger";
 
@@ -43,7 +44,16 @@ import { logger } from "@/lib/logger";
  * `ownerDb` connects as the owner for the maintenance cron, which prunes across organizations.
  * A server with one URL passes the same database twice.
  */
-export type WorkerDeps = { db: Database; ownerDb: Database; mailer: Mailer; from: string; cipher: Cipher; env: Env };
+export type WorkerDeps = {
+  db: Database;
+  ownerDb: Database;
+  mailer: Mailer;
+  from: string;
+  cipher: Cipher;
+  env: Env;
+  /** Builds an organization's own SMTP transport (`smtp_override`); tests pass a stand-in. */
+  createTransport?: TransportFactory;
+};
 
 /**
  * Queues whose jobs are dropped (completed without running) while their organization is suspended
@@ -123,11 +133,15 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
   // Throughput comes from concurrent consumers instead (plus LISTEN/NOTIFY wake-ups).
   // Retries and delayed jobs (reminders) send no NOTIFY, so the backstop poll stays short.
   const polling = { pollingIntervalSeconds: 1, notifyPollingIntervalSeconds: 2 };
+  // With several organizations, each sends under its own name or through its own SMTP server
+  // (ADR-0023, Stage 4); with one, mail goes out exactly as SMTP_* say.
+  const mailers = createOrganizationMailers({ db: deps.db, cipher: deps.cipher, mailer: deps.mailer, from: deps.from, createTransport: deps.createTransport });
   await work(
     QUEUES.emailSend.name,
     { batchSize: 1, localConcurrency: 4, ...polling },
     createEmailSendHandler({
       ...deps,
+      mailerFor: async () => (isMultiTenant() ? mailers.mailerFor(await requireOrganization()) : { mailer: deps.mailer, from: deps.from }),
       branding: async () => emailBranding(await getInstanceSettings(deps.db), await appUrlNow()),
       localeFor: (email) =>
         deps.db
@@ -175,6 +189,7 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
       now: Date.now,
       perNumberDaily: deps.env.SMS_PER_NUMBER_DAILY,
       dailyLimit: deps.env.SMS_DAILY_LIMIT,
+      serverDailyLimit: deps.env.SMS_SERVER_DAILY_LIMIT,
       // The job's organization's plan (none on a server with one organization).
       planDailyLimit: async () => (await entitlementsFor(deps.db)).smsDailyLimit,
     }),

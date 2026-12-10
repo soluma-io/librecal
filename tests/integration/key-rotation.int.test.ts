@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { credential, delegationCredential, paymentSettings, user, webhook } from "@/db/schema";
+import { loadSmtpOverride, saveSmtpOverride } from "@/features/mail/server/smtp-override";
 import { createCipher } from "@/lib/crypto/encryption";
 import { rotateKeys } from "@/lib/crypto/rotate";
 import { resetDatabase, TEST_ORGANIZATION, testDatabase } from "./helpers";
@@ -76,6 +77,15 @@ describe("rotate-keys (NFR-007)", () => {
     // Bound now: neither another organization nor the bare associated data opens them.
     expect(() => current.forOrganization("elsewhere").decrypt(row.secretKeySealed!, "payment_settings:secret_key")).toThrow();
     expect(() => current.decrypt(row.secretKeySealed!, "payment_settings:secret_key")).toThrow();
+  });
+
+  it("re-seals an organization's own SMTP settings", async () => {
+    const settings = { host: "smtp.x.test", port: 587, secure: false, from: "mail@x.test" };
+    await saveSmtpOverride(db, createCipher({ current: OLD }), TEST_ORGANIZATION, settings);
+    const rotating = createCipher({ current: NEW, previous: OLD });
+    expect(await rotateKeys(db, rotating)).toMatchObject({ smtp_override: { checked: 1, reencrypted: 1, failed: [] } });
+    expect(await rotateKeys(db, rotating)).toMatchObject({ smtp_override: { reencrypted: 0 } });
+    expect(await loadSmtpOverride(db, createCipher({ current: NEW }), TEST_ORGANIZATION)).toEqual(settings);
   });
 
   it("reports values readable with neither key and still rotates the rest", async () => {

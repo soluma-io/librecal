@@ -26,10 +26,10 @@ referenced here: [security.md](./security.md).
   `cli.js` (`migrate`, `rotate-keys`, `create-admin`, `reset-two-factor`).
 - Default command: `node server.js`; migrations run on boot from `instrumentation.ts` (`MIGRATE_ON_START=true`), and `node cli.js migrate` is available for operators who disable that. `PORT` (default 3000) and
   `HOSTNAME=0.0.0.0` are honored by the standalone server.
-- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.30.0`), `:<major>.<minor>`
+- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.31.0`), `:<major>.<minor>`
   (`0.24`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
   tag `0.24`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
-  version (`0.30.0`) if you want to choose every upgrade yourself; you need one for a rollback.
+  version (`0.31.0`) if you want to choose every upgrade yourself; you need one for a rollback.
 - Releases up to 0.11 were published as LibreCal under `ghcr.io/soluma-io/librecal`. That image
   stays available but gets no new versions (see [Upgrading from LibreCal](#upgrading-from-librecal)).
 
@@ -42,7 +42,7 @@ git clone https://github.com/soluma-io/meetpad.git && cd meetpad
 cp .env.example .env
 # edit .env: APP_URL=https://cal.example.com, AUTH_SECRET and ENCRYPTION_KEY (openssl rand -base64 32),
 #   POSTGRES_PASSWORD (openssl rand -hex 24 — it goes into a URL), and your SMTP settings
-MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.30 docker compose up -d --no-build
+MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.31 docker compose up -d --no-build
 ```
 
 Without `MEETPAD_IMAGE` (the older name `OPENCALENDAR_IMAGE` still works) the stack builds the
@@ -72,7 +72,7 @@ services:
       retries: 10
 
   app:
-    image: ghcr.io/soluma-io/meetpad:0.30
+    image: ghcr.io/soluma-io/meetpad:0.31
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -88,7 +88,7 @@ services:
       retries: 5
 
   worker:
-    image: ghcr.io/soluma-io/meetpad:0.30
+    image: ghcr.io/soluma-io/meetpad:0.31
     restart: unless-stopped
     command: ["node", "worker.js"]
     depends_on:
@@ -142,7 +142,7 @@ with a readable error listing missing/invalid values.
 | `SMTP_PORT` | no | `587` | |
 | `SMTP_USER` / `SMTP_PASSWORD` | no | | SMTP auth |
 | `SMTP_SECURE` | no | `false` | `true` for implicit TLS (465) |
-| `SMTP_FROM` | yes* | `Meetpad <no-reply@example.com>` | Sender address |
+| `SMTP_FROM` | yes* | `Meetpad <no-reply@example.com>` | Sender address. With `MULTI_TENANT`, mail says whose it is: `"Acme Inc. via Meetpad" <no-reply@example.com>`, with the display name of `SMTP_FROM` (else `Meetpad`) after "via" ([email per organization](#email-per-organization)) |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | no | | Google login + Calendar/Meet (provider hidden if unset) |
 | `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` | no | | Microsoft login + Outlook/Teams |
 | `MICROSOFT_TENANT_ID` | no | `common` | Restrict to one tenant |
@@ -174,7 +174,8 @@ with a readable error listing missing/invalid values.
 | `SMS_HTTP_URL` / `SMS_HTTP_TOKEN` | with `http` | `https://sms.example.com/send` | Meetpad POSTs JSON `{to, from, body}` with `Authorization: Bearer <token>` (https in production unless `WEBHOOK_ALLOW_PRIVATE`) |
 | `SMS_HTTP_FROM` | no | | Sender id or number passed to the gateway as `from` |
 | `SMS_INBOUND_SECRET` | with `http` | 32+ random characters | Bearer secret the gateway sends when it POSTs replies (STOP) to `/api/sms/inbound/http` |
-| `SMS_PER_NUMBER_DAILY` / `SMS_DAILY_LIMIT` | no | `5` / `500` | Most SMS per number per day, and in total per day |
+| `SMS_PER_NUMBER_DAILY` / `SMS_DAILY_LIMIT` | no | `5` / `500` | Most SMS per number per day, and in total per day. With `MULTI_TENANT` both count per organization, and the per-number cap also across all organizations together |
+| `SMS_SERVER_DAILY_LIMIT` | no | | Most SMS per day from the whole server, all organizations together (for `MULTI_TENANT`); unset for no such cap |
 | `STRIPE_SECRET_KEY` | no | `sk_test_…` / `sk_live_…` | Stripe secret (or restricted `rk_…`) key for paid event types (PAY-001). Set together with `STRIPE_WEBHOOK_SECRET`; both win over keys saved under Settings > Payments ([below](#taking-payments)) |
 | `STRIPE_WEBHOOK_SECRET` | no | `whsec_…` | Signing secret of the Stripe webhook endpoint `{APP_URL}/api/payments/stripe/webhook/default`. Both keys belong to the `default` organization only |
 | `PAYMENT_HOLD_MINUTES` | no | `15` | How long an unpaid booking holds its slot before it is released (5–1380) |
@@ -228,6 +229,37 @@ How it behaves:
   Verification links still mark an address verified but no longer sign anyone in. Existing
   password accounts are reached through the provider once linked as above. Google and Microsoft
   credentials stay usable for calendar connections.
+
+### An identity provider per organization
+
+On a server with several organizations (`MULTI_TENANT=true`), the `OIDC_*` variables belong to the
+`default` organization only. Every other organization signs in through its own provider, set by
+the operator (the client secret is read from the named environment variable, never from the command
+line, and sealed with `ENCRYPTION_KEY`, bound to the organization):
+
+```sh
+ACME_OIDC_SECRET=... node cli.js set-oidc-provider --organization acme \
+  --issuer https://id.example.com --client-id 123@meetpad --secret-env ACME_OIDC_SECRET \
+  --name "Acme ID" --required-org 312345678901234567 [--oidc-only]
+node cli.js remove-oidc-provider --organization acme
+```
+
+Register `https://{each of the organization's hosts}/api/auth/callback/oidc` as redirect URIs at
+the provider. Servers pick a change up within a minute. A row for `default` replaces the `OIDC_*`
+variables for it; removing the row goes back to them.
+
+- **`--required-org`** (Zitadel): several organizations of one Zitadel instance share the issuer, so
+  a valid token is not enough. With the ID of the organization's Zitadel organization set, Meetpad
+  asks for the scope `urn:zitadel:iam:user:resourceowner` and refuses a sign-in whose claim
+  `urn:zitadel:iam:user:resourceowner:id` (the person's own Zitadel organization, in the ID token
+  or from userinfo) is missing or different, before any account is looked up or created. The
+  person sees "This account belongs to another organization". Meetpad also asks for
+  `urn:zitadel:iam:org:id:{id}`, so Zitadel's login turns them away first. See Zitadel's
+  [scopes](https://zitadel.com/docs/apis/openidoauth/scopes) and
+  [claims](https://zitadel.com/docs/apis/openidoauth/claims).
+- **`--oidc-only`** locks the organization to the provider, whatever its administrator chooses under
+  Settings > Access. Without it, the administrator's choice (default: `OIDC_ONLY`) decides.
+- Calendars through the sign-in (`OIDC_CALDAV_URL`) stay with the `OIDC_*` provider.
 
 ## Single sign-on (SAML)
 
@@ -529,6 +561,22 @@ every request keeps belonging to the `default` organization whatever its host.
   run as `default`, which is where every row of a 0.28 database is.
 - To serve several organizations, follow [database roles](#database-roles).
 
+### Upgrading to 0.31: sign-in, calendars and email per organization
+
+Nothing changes for a server with one organization, and nothing needs doing.
+
+- The migration adds two tables, `oidc_provider` and `smtp_override`, both empty. `OIDC_*` and
+  `SMTP_*` keep working as before; on a server with several organizations they are the `default`
+  organization's and the shared server's (see [an identity provider per
+  organization](#an-identity-provider-per-organization) and [email per
+  organization](#email-per-organization)).
+- SAML providers keep their settings. The migration empties the SSO plugin's own organization
+  column, which Meetpad never used.
+- Calendar connections (Google, Microsoft, Zoom) keep their redirect URI. A connection someone
+  started in the minutes before the upgrade ends with "try again"; connecting again works.
+- New and optional: `SMS_SERVER_DAILY_LIMIT`, a daily cap on SMS for the whole server.
+- Rolling back to 0.30 works with the same database: 0.30 ignores the new tables.
+
 ### Upgrading to 0.30: settings, links and payments per organization
 
 Nothing changes for a server with one organization, and nothing needs doing.
@@ -538,8 +586,8 @@ Nothing changes for a server with one organization, and nothing needs doing.
 - `SIGNUP_MODE`, `CAPTCHA`, `EMBED_ALLOWED_ORIGINS` and `OIDC_ONLY` keep working: they are now the
   defaults that an organization's administrator can override under **Settings > Access**.
 - Stripe: the webhook URL is now `/api/payments/stripe/webhook/default` (Settings > Payments shows
-  it). The old `/api/payments/stripe/webhook` keeps working until 0.31; change the endpoint URL in
-  Stripe's dashboard before then. `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` belong to the
+  it). The old `/api/payments/stripe/webhook` keeps working for now; a later release removes it and
+  says so in its upgrade notes. Change the endpoint URL in Stripe's dashboard when convenient. `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` belong to the
   `default` organization.
 - Sealed values (calendar tokens, payment keys, webhook secrets) are now bound to their
   organization. Values sealed by 0.29 keep opening. To bind them now (optional), run
@@ -740,6 +788,35 @@ Each organization has its own accounts: the same email can sign up on two organi
 gets two accounts, with separate passwords and sessions. Sign-in cookies are host-only, so a
 session never travels to another organization's host.
 
+### Email per organization
+
+Every organization's mail goes out through the `SMTP_*` server from the `SMTP_FROM` address, named
+after the organization: `"Acme Inc. via Meetpad" <no-reply@example.com>`. A workflow step's own
+sender name gets the same suffix (`"Acme Support via Meetpad"`), so no organization can send under a
+bare name of its choosing from the server's address. Each email carries its organization's
+branding (Settings > Branding) and links to its primary host.
+
+An organization can send through an SMTP server of its own instead, from its own address. Its
+settings are sealed with `ENCRYPTION_KEY` and bound to the organization; the password is read from
+an environment variable, never from the command line:
+
+```sh
+ACME_SMTP_PASSWORD=... node cli.js set-smtp acme --host smtp.acme.example --port 587 \
+  --user mailer@acme.example --password-env ACME_SMTP_PASSWORD --from "Acme Inc. <no-reply@acme.example>"
+node cli.js remove-smtp acme   # back to the shared server
+```
+
+Add `--secure` for implicit TLS (port 465). The worker picks a change up within a minute. Its mail
+is then from `--from` as given, and a workflow step's sender name gets the suffix with that
+address's display name. If its stored settings can't be opened (another `ENCRYPTION_KEY`), its
+emails fail and retry, and the worker logs `email.sender_unavailable`; they never go out through
+the shared server instead. `rotate-keys` re-seals these settings like other secrets.
+
+SMS goes out through the one `SMS_PROVIDER` account. `SMS_PER_NUMBER_DAILY` and `SMS_DAILY_LIMIT`
+count per organization; the per-number cap also counts across all organizations, so spreading
+messages over several doesn't send more to one number, and `SMS_SERVER_DAILY_LIMIT` caps the
+server's total.
+
 ## Rollback
 
 **Downgrades without a restore are not supported.** Migrations only run forward, and an older
@@ -792,7 +869,9 @@ docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTG
 - Disable response buffering for streaming (nginx: `proxy_buffering off;` or the
   `X-Accel-Buffering: no` header, per Next.js self-hosting guide).
 - OAuth callbacks (`/api/integrations/*/callback`, `/api/auth/*`) must be reachable by the
-  user's browser; nothing needs inbound traffic from third-party servers.
+  user's browser; nothing needs inbound traffic from third-party servers. With `MULTI_TENANT`,
+  route `APP_URL`'s host to Meetpad too, even when it is no organization's: the calendar
+  callback answers there and sends the browser on to the organization's host.
 
 Caddy on the same host (automatic HTTPS; it appends the client address to `X-Forwarded-For`):
 

@@ -33,6 +33,12 @@ describe("an organization's choices over the server's variables (ADR-0023, Stage
     expect(resolveOidcOnly({ oidcOnly: null }, { oidc, OIDC_ONLY: true })).toBe(true);
   });
 
+  it("signs in through the identity provider only when the operator locked the organization's provider", () => {
+    const locked = { name: "Example ID", locked: true };
+    expect(resolveOidcOnly({ oidcOnly: false }, { oidc: locked, OIDC_ONLY: false })).toBe(true);
+    expect(resolveOidcOnly({ oidcOnly: false }, { oidc: { ...locked, locked: false }, OIDC_ONLY: false })).toBe(false);
+  });
+
   it("allows no framing when a stored list no longer parses", () => {
     expect(resolveEmbedAllowedOrigins({ embedAllowedOrigins: "none" }, ["*"])).toEqual(["'none'"]);
     expect(resolveEmbedAllowedOrigins({ embedAllowedOrigins: "not an origin" }, ["*"])).toEqual(["'none'"]);
