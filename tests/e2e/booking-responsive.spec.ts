@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { devices, expect, type Frame, type Page, test } from "@playwright/test";
+import { devices, expect, type Frame, type Page, test } from "./fixtures";
 import { configureProfile, createEventType, signUpVerified } from "./helpers";
 
 /**

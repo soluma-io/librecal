@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { Pool } from "pg";
 import { PASSWORD, resetRateLimits } from "./helpers";
 import { uniqueEmail, waitForEmailLink } from "./mailpit";

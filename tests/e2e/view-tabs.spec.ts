@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { type Browser, type Cookie, expect as baseExpect, type Locator, type Page, test } from "@playwright/test";
+import { type Browser, type Cookie, expect as baseExpect, type Locator, type Page, test } from "./fixtures";
 import {
   configureProfile,
   createEventType,

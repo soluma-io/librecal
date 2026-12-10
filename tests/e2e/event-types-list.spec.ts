@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { configureProfile, createEventType, signUpVerified, waitForHydration } from "./helpers";
 
 test.describe.configure({ timeout: 120_000 });

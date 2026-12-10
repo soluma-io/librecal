@@ -48,6 +48,15 @@ const eslintConfig = defineConfig([
   },
   { files: ["app/**/*.tsx", "components/**/*.tsx", "features/**/*.tsx"], ignores: ["**/*.test.tsx"], rules: i18nRules },
   { files: ["features/bookings/components/**/*.tsx", "app/(site)/**/*.tsx"], ignores: ["**/*.test.tsx"], rules: publicPageRules },
+  {
+    files: ["tests/e2e/**/*.spec.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { paths: [{ name: "@playwright/test", message: "Import from ./fixtures: each test gets its own client address (tests/e2e/fixtures.ts)." }] },
+      ],
+    },
+  },
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "./fixtures";
 import { Pool } from "pg";
 import { PASSWORD, resetRateLimits } from "./helpers";
 import { uniqueEmail, waitForEmailLink } from "./mailpit";

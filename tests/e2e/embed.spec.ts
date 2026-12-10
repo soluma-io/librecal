@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { expect, type FrameLocator, type Page, test } from "@playwright/test";
+import { expect, type FrameLocator, type Page, test } from "./fixtures";
 import { configureProfile, createEventType, pickOption, signUpVerified } from "./helpers";
 import { uniqueEmail } from "./mailpit";
 

@@ -268,9 +268,8 @@ jobs:
       - run: npx playwright test --shard="$SHARD" --pass-with-no-tests $SPECS
       - if: failure()
         run: cat server.log fake-stripe.log
-      # A booking calendar that stays busy (embed, calendars, embed-mobile specs, passing on retry)
-      # may be the public slots limit: every E2E request shares one client address. Counted here
-      # so a run that shows the symptom also says whether the limit was hit.
+      # Each test has its own client address (tests/e2e/fixtures.ts), so this should stay 0. When
+      # it doesn't, a booking calendar stays busy (aria-busy) and the test passes only on retry.
       - name: Rate-limited requests
         if: always()
         run: |

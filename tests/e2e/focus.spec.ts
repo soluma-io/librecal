@@ -1,4 +1,4 @@
-import { expect, type Locator, test } from "@playwright/test";
+import { expect, type Locator, test } from "./fixtures";
 import { createEventType, signUpVerified } from "./helpers";
 
 // Reads the outline once the focus transition has finished: mid-transition the width is still

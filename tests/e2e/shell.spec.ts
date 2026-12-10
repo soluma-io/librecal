@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./fixtures";
 import { expectAccessible, signUpVerified } from "./helpers";
 
 const box = async (page: Page, sel: string) => (await page.locator(sel).first().boundingBox())!;

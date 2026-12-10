@@ -217,7 +217,7 @@ export async function pickFirstAvailableDay(page: Page) {
   await expect(days.locator('button[aria-pressed="true"]')).toHaveCount(1);
 }
 
-/** Clears auth rate-limit counters: every E2E sign-up comes from the same IP. */
+/** Clears auth rate-limit counters, including the per-email ones a test's own address doesn't reset. */
 export async function resetRateLimits() {
   const url = process.env.E2E_DATABASE_URL ?? process.env.DATABASE_URL;
   if (!url) return;

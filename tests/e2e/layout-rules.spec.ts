@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "./fixtures";
 import { APP_ROUTES, type AppRoute } from "./routes";
 import { closeWorldPool, seed, sql, TZ, type World } from "./world";
 

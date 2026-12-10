@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { addMemberAsAdmin, createEventType, createTeamAsAdmin, guardBrowserErrors, signUpAs, signUpVerified } from "./helpers";
 
 /**

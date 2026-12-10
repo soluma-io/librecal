@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { configureProfile, execSql, pickOption, queryValue, signUpVerified, waitForHydration } from "./helpers";
 import { de, expectNoEnglish } from "./i18n";
 

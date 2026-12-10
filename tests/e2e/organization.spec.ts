@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "./fixtures";
 import { addMemberAsAdmin, createTeamAsAdmin, expectAccessible, expectTopBar, firstSlotButton, guardBrowserErrors, pickFirstAvailableDay, queryValue, saveFromFooter, signUpAs, topLevelMenu, waitForHydration } from "./helpers";
 import { uniqueEmail } from "./mailpit";
 
