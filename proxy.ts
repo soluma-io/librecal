@@ -37,10 +37,18 @@ const SERVER_WIDE_PATHS = /^\/api\/(health(\/|$)|metrics$|sms\/inbound\/|payment
 /** The one organization of a server without MULTI_TENANT (db/schema/organization.ts). */
 const DEFAULT_ORGANIZATION = "default";
 
-/** The organization for this request, null for an unknown host, "" when none applies. */
+/**
+ * The platform API (ADR-0023, Stage 5) belongs to no organization and answers only on a host that
+ * serves none (the server's own name inside the hosting network, say): on an organization's host it
+ * does not exist.
+ */
+const PLATFORM_PATHS = /^\/api\/platform(\/|$)/;
+
+/** The organization for this request, null for an unknown host (or the platform API on a known one), "" when none applies. */
 async function organizationFor(request: NextRequest): Promise<string | null> {
   if (!isMultiTenant() || SERVER_WIDE_PATHS.test(request.nextUrl.pathname)) return "";
   const host = normalizeHost(request.headers.get("host"));
+  if (PLATFORM_PATHS.test(request.nextUrl.pathname)) return host && (await domainDirectory().organizationFor(host)) ? null : "";
   return host ? domainDirectory().organizationFor(host) : null;
 }
 

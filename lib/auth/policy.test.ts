@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 import { ADMIN_USER_ACTIONS, type AdminUserAction, checkAdminAction, type UserRole, decideSignup, evaluateLockout, LOCKOUT_MAX_FAILURES, LOCKOUT_WINDOW_MS } from "./policy";
 
 describe("decideSignup", () => {
+  it("lets no first account in on a server with several organizations: the platform invites its admin", () => {
+    expect(decideSignup({ mode: "invite_only", existingUserCount: 0, firstAccountAdmin: false })).toEqual({ allowed: false, reason: "INVITE_REQUIRED" });
+    expect(decideSignup({ mode: "invite_only", existingUserCount: 0, invited: true, firstAccountAdmin: false })).toEqual({ allowed: true, role: "user" });
+    expect(decideSignup({ mode: "open", existingUserCount: 0, firstAccountAdmin: false })).toEqual({ allowed: true, role: "user" });
+    expect(decideSignup({ mode: "disabled", existingUserCount: 0, singleSignOn: true, firstAccountAdmin: false })).toEqual({ allowed: true, role: "user" });
+  });
+
   it("always allows the first user and makes them admin", () => {
     for (const mode of ["open", "invite_only", "disabled"] as const) {
       expect(decideSignup({ mode, existingUserCount: 0 })).toEqual({ allowed: true, role: "admin" });

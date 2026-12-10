@@ -5,6 +5,7 @@ import { resolveOidcOnly, resolveSignupMode } from "@/features/instance/defaults
 import { getInstanceSettings } from "@/features/instance/server/service";
 import { decideSignup, type SignupMode } from "@/lib/auth/policy";
 import type { Env } from "@/lib/env";
+import { isMultiTenant } from "@/lib/tenant/mode";
 import type { SingleSignOn, SocialProvider } from "../components/auth-forms";
 
 export function enabledSocialProviders(env: Pick<Env, "oauth">): SocialProvider[] {
@@ -23,7 +24,7 @@ export async function effectiveSignupMode(db: Database, env: Pick<Env, "SIGNUP_M
 
 export async function isSignupOpen(db: Database, env: Pick<Env, "SIGNUP_MODE">): Promise<boolean> {
   const [[{ value }], mode] = await Promise.all([db.select({ value: count() }).from(user), effectiveSignupMode(db, env)]);
-  return decideSignup({ mode, existingUserCount: value }).allowed;
+  return decideSignup({ mode, existingUserCount: value, firstAccountAdmin: !isMultiTenant() }).allowed;
 }
 
 /**

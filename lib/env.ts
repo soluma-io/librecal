@@ -129,6 +129,31 @@ const baseSchema = z.object({
    * provider subject (`/api/soluma/v1/users/*`, AUTH-007). Unset: those endpoints answer 404.
    */
   SOLUMA_HOOK_SECRET: z.preprocess(emptyToUndefined, z.string().min(32, "must be at least 32 characters").optional()),
+  /**
+   * The platform API (ADR-0023, Stage 5): a hosted service's control plane creates, changes and
+   * suspends organizations and reads their usage at `/api/platform/v1/*`, with this bearer token.
+   * Only with MULTI_TENANT=true, and only on a host that serves no organization. Unset: 404.
+   */
+  PLATFORM_API_TOKEN: z.preprocess(emptyToUndefined, z.string().min(32, "must be at least 32 characters").optional()),
+  /**
+   * The host a new organization gets is `{slug}.{PLATFORM_BASE_DOMAIN}`, unless the platform API
+   * names one. Unset: the platform API needs a host for each organization it creates.
+   */
+  PLATFORM_BASE_DOMAIN: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/, "must be a domain name, e.g. meet.example.com")
+      .optional(),
+  ),
+  /**
+   * Where the platform's events go (organization created, suspended, seats changed): a signed
+   * POST, like a webhook, with PLATFORM_EVENTS_SECRET. Unset: no events are sent.
+   */
+  PLATFORM_EVENTS_URL: z.preprocess(emptyToUndefined, z.string().url().regex(/^https?:\/\//i, "must be an http(s) URL").optional()),
+  PLATFORM_EVENTS_SECRET: z.preprocess(emptyToUndefined, z.string().min(32, "must be at least 32 characters").optional()),
   ZOOM_CLIENT_ID: optionalString,
   ZOOM_CLIENT_SECRET: optionalString,
   JITSI_BASE_URL: z.preprocess(
@@ -274,6 +299,9 @@ const schema = baseSchema.superRefine((env, ctx) => {
   // row-level security for requests (checked against the database at startup).
   if (env.MULTI_TENANT && !env.DATABASE_OWNER_URL) {
     ctx.addIssue({ code: "custom", path: ["DATABASE_OWNER_URL"], message: "is required when MULTI_TENANT=true" });
+  }
+  if (env.PLATFORM_EVENTS_URL && !env.PLATFORM_EVENTS_SECRET) {
+    ctx.addIssue({ code: "custom", path: ["PLATFORM_EVENTS_SECRET"], message: "is required when PLATFORM_EVENTS_URL is set" });
   }
   if (Boolean(env.STRIPE_SECRET_KEY) !== Boolean(env.STRIPE_WEBHOOK_SECRET)) {
     const missing = env.STRIPE_SECRET_KEY ? "STRIPE_WEBHOOK_SECRET" : "STRIPE_SECRET_KEY";

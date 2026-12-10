@@ -280,6 +280,18 @@ export const paymentRefundPayload = z.object({ paymentId: z.string().min(1).max(
 /** PAY-004: tells the booker of a decided refund if nobody has by now (the fallback). */
 export const paymentTellPayload = z.object({ paymentId: z.string().min(1).max(64) });
 
+/**
+ * An event for the hosted service's control plane (ADR-0023, Stage 5), POSTed signed to
+ * PLATFORM_EVENTS_URL. The body is fixed when the event is queued; the job carries its organization.
+ */
+export const PLATFORM_EVENT_TYPES = ["organization.created", "organization.suspended", "organization.seats_changed"] as const;
+export const platformEventPayload = z.object({
+  type: z.enum(PLATFORM_EVENT_TYPES),
+  /** Milliseconds since the epoch. */
+  occurredAt: z.number().int(),
+  data: z.record(z.string(), z.unknown()),
+});
+
 export const QUEUES = {
   emailSend: {
     name: "email.send",
@@ -358,6 +370,20 @@ export const QUEUES = {
     schema: paymentTellPayload,
     // Queued to start well after the booking job's retries (about 3 minutes) have run out.
     options: { retryLimit: 8, retryDelay: 30, retryBackoff: true, retryDelayMax: 1800, deleteAfterSeconds: 7 * 24 * 3600 },
+  },
+  platformEvent: {
+    name: "platform.event",
+    deadLetter: "platform.event.dead",
+    schema: platformEventPayload,
+    // Like a webhook: about a day of retries while the control plane is unreachable.
+    options: { notify: true, retryLimit: 10, retryDelay: 60, retryBackoff: true, retryDelayMax: 6 * 3600, deleteAfterSeconds: 7 * 24 * 3600 },
+  },
+  /** Cron: compares each organization's seats with what the control plane was last told. */
+  platformUsage: {
+    name: "platform.usage",
+    deadLetter: "platform.usage.dead",
+    schema: z.object({}).passthrough(),
+    options: { retryLimit: 2, retryDelay: 60, deleteAfterSeconds: 3600 },
   },
   maintenance: {
     name: "maintenance.prune-auth",

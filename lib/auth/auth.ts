@@ -28,6 +28,8 @@ import { domainCovers, emailDomain, isSamlSignIn, isSsoEndpointRefused, SAML_ACS
 import { isUnsolicitedSamlResponse } from "./saml-response";
 import { challengeLinkSignIn, isLinkSignIn } from "./two-factor-challenge";
 import { decideSignup } from "./policy";
+import { assertSeatAvailable, EntitlementError } from "@/lib/entitlements";
+import { isMultiTenant } from "@/lib/tenant/mode";
 
 export type SendEmail = (request: EmailRequest) => Promise<void>;
 
@@ -80,6 +82,16 @@ const SIGNUP_MESSAGES = {
 
 const signupRejected = (reason: keyof typeof SIGNUP_MESSAGES) =>
   new APIError("FORBIDDEN", { message: SIGNUP_MESSAGES[reason], code: reason });
+
+/** The organization's plan has no free seat (ADR-0023, Stage 5); only on a hosted server. */
+async function assertSeat(db: Database): Promise<void> {
+  try {
+    await assertSeatAvailable(db);
+  } catch (error) {
+    if (error instanceof EntitlementError) throw new APIError("FORBIDDEN", { message: error.message, code: "SEAT_LIMIT_REACHED" });
+    throw error;
+  }
+}
 
 const oidcOnlyRejected = () =>
   new APIError("FORBIDDEN", { message: "This instance signs people in through its identity provider only.", code: "OIDC_ONLY" });
@@ -219,7 +231,7 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn, onUserChanged, tr
         ? (await db.$count(schema.teamInvitation, and(eq(schema.teamInvitation.email, email.toLowerCase()), gt(schema.teamInvitation.expiresAt, now)))) > 0 ||
           (await hasOpenInstanceInvitation(db, email, now))
         : false;
-    return decideSignup({ mode, existingUserCount: value, invited, singleSignOn: via.singleSignOn });
+    return decideSignup({ mode, existingUserCount: value, invited, singleSignOn: via.singleSignOn, firstAccountAdmin: !isMultiTenant() });
   };
 
   /**
@@ -352,6 +364,7 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn, onUserChanged, tr
               singleSignOn: (env.oidc !== null && isOidcCallback(context)) || saml,
             });
             if (!decision.allowed) throw signupRejected(decision.reason);
+            await assertSeat(db);
             return {
               data: {
                 ...user,
@@ -436,6 +449,7 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn, onUserChanged, tr
         if (ctx.path === "/sign-up/email") {
           const decision = await currentSignupDecision(bodyEmail(ctx.body) ?? undefined, { passwordSignup: true, singleSignOn: false });
           if (!decision.allowed) throw signupRejected(decision.reason);
+          await assertSeat(db);
         }
         const email = bodyEmail(ctx.body);
         if (!email) return;

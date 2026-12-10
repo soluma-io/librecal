@@ -13,6 +13,7 @@ import type { Env } from "@/lib/env";
 import { createSafeFetch } from "@/lib/integrations/safe-fetch";
 import { smsSenderFromEnv } from "@/lib/integrations/sms";
 import { asJobOrganization, enqueueWith } from "@/lib/jobs/enqueue";
+import { entitlementsFor } from "@/lib/entitlements";
 import { organizationAppUrl } from "@/lib/tenant/origin";
 import { type EmailRequest, QUEUES, SCHEDULES, sealEmail } from "@/lib/jobs/queues";
 import type { EnqueueJob } from "./booking-effects";
@@ -122,7 +123,16 @@ export async function registerWorkers(boss: PgBoss, deps: WorkerDeps): Promise<v
   await work(
     QUEUES.smsSend.name,
     { batchSize: 1, localConcurrency: 2, ...polling },
-    createSmsSendHandler({ db: deps.db, cipher: deps.cipher, sms, now: Date.now, perNumberDaily: deps.env.SMS_PER_NUMBER_DAILY, dailyLimit: deps.env.SMS_DAILY_LIMIT }),
+    createSmsSendHandler({
+      db: deps.db,
+      cipher: deps.cipher,
+      sms,
+      now: Date.now,
+      perNumberDaily: deps.env.SMS_PER_NUMBER_DAILY,
+      dailyLimit: deps.env.SMS_DAILY_LIMIT,
+      // The job's organization's plan (none on a server with one organization).
+      planDailyLimit: async () => (await entitlementsFor(deps.db)).smsDailyLimit,
+    }),
   );
   await work(
     QUEUES.bookingEnded.name,

@@ -15,15 +15,19 @@ export type SignupDecision =
  * invitation (Settings > Users).
  * `singleSignOn`: the person arrives through the instance's OIDC provider (AUTH-007). The
  * identity provider decides who exists, so the sign-up mode does not apply to them.
+ * `firstAccountAdmin`: whether the first account of an empty organization becomes its admin
+ * (default). Off on a server with several organizations (ADR-0023, Stage 5): there the platform's
+ * invitation names the first admin, and an empty organization is no open door.
  */
 export function decideSignup(input: {
   mode: SignupMode;
   existingUserCount: number;
   invited?: boolean;
   singleSignOn?: boolean;
+  firstAccountAdmin?: boolean;
 }): SignupDecision {
   // First-run bootstrap: the very first account becomes the instance admin regardless of mode.
-  if (input.existingUserCount === 0) return { allowed: true, role: "admin" };
+  if (input.existingUserCount === 0 && input.firstAccountAdmin !== false) return { allowed: true, role: "admin" };
   if (input.singleSignOn) return { allowed: true, role: "user" };
   switch (input.mode) {
     case "open":

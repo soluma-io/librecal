@@ -1,6 +1,7 @@
 import type { Database } from "@/db/client";
 import { isOptedOut, recordOptOut } from "@/features/workflows/server/sms-opt-out";
 import { hitAccountLimit } from "@/lib/auth/lockout";
+import { smsDailyCap } from "@/lib/entitlements";
 import type { Cipher } from "@/lib/crypto/encryption";
 import type { SmsSender } from "@/lib/integrations/sms";
 import { smsSendPayload } from "@/lib/jobs/queues";
@@ -16,6 +17,8 @@ export type SmsSendDeps = {
   /** SMS_PER_NUMBER_DAILY and SMS_DAILY_LIMIT. */
   perNumberDaily?: number;
   dailyLimit?: number;
+  /** The organization's plan's daily SMS limit (lib/entitlements.ts); null or unset: none. */
+  planDailyLimit?: () => Promise<number | null>;
 };
 
 /**
@@ -38,7 +41,12 @@ export function createSmsSendHandler(deps: SmsSendDeps) {
       const now = new Date((deps.now ?? Date.now)());
       const capped =
         (await hitAccountLimit(deps.db, { key: `sms:to:${to}`, windowMs: DAY_MS, max: deps.perNumberDaily ?? 5, now })) ||
-        (await hitAccountLimit(deps.db, { key: "sms:instance", windowMs: DAY_MS, max: deps.dailyLimit ?? 500, now }));
+        (await hitAccountLimit(deps.db, {
+          key: "sms:instance",
+          windowMs: DAY_MS,
+          max: smsDailyCap(deps.dailyLimit ?? 500, { smsDailyLimit: (await deps.planDailyLimit?.()) ?? null }),
+          now,
+        }));
       if (capped) {
         logger.warn("workflow.sms_capped", { jobId: job.id });
         continue;
