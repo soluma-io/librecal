@@ -49,6 +49,15 @@ test("webhooks: an admin makes one for a team on its own page, finds it by scope
   expect(await queryValue<string>(`SELECT team_id FROM webhook WHERE id = $1`, [hookId])).toBe(teamId);
   expect(await queryValue<string>(`SELECT array_to_string(triggers, ',') FROM webhook WHERE id = $1`, [hookId])).toContain("MEETING_STARTED");
 
+  // An organization-wide webhook, so the Organization scope has a chip whatever ran before this
+  // spec (a CI shard starts from an empty database). Inactive: it never delivers.
+  const orgHookId = `org-${stamp}`;
+  await execSql(
+    `INSERT INTO webhook (id, organization_id, owner_user_id, instance_wide, url, encrypted_secret, triggers, active)
+     SELECT $1, organization_id, owner_user_id, true, 'https://1.1.1.1/hooks/org', encrypted_secret, triggers, false FROM webhook WHERE id = $2`,
+    [orgHookId, hookId],
+  );
+
   // The team's Settings link opens the list filtered to that team's webhooks.
   await page.goto(`/teams/${teamId}?tab=settings`);
   await page.getByRole("link", { name: "Webhooks for this team" }).click();
@@ -100,6 +109,7 @@ test("webhooks: an admin makes one for a team on its own page, finds it by scope
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete webhook" }).click();
   await expect(page).toHaveURL(/\/settings\/integrations$/);
   expect(await queryValue<string>(`SELECT count(*)::text FROM webhook WHERE id = $1`, [hookId])).toBe("0");
+  await execSql(`DELETE FROM webhook WHERE id = $1`, [orgHookId]);
 });
 
 test("webhooks: the old personal Webhooks page opens Settings > Integrations, read only for a member", async ({ page }) => {
