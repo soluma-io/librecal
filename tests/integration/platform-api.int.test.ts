@@ -11,6 +11,7 @@ import { PlatformError, updateOrganization } from "@/features/platform/server/or
 import { platformDeps } from "@/features/platform/server/runtime";
 import { promoteIfNoAdmin } from "@/lib/auth/admin";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
+import { renderEmail } from "@/lib/email/templates";
 import { getProducer } from "@/lib/jobs/boss";
 import { type EmailJobPayload, openEmail, QUEUES } from "@/lib/jobs/queues";
 import { authRequest, clearAuditLog, resetDatabase, testAuth, testDatabase } from "./helpers";
@@ -164,6 +165,20 @@ describe("POST /organizations", () => {
     expect(await jobs(QUEUES.platformEvent.name)).toEqual([]);
     // Nothing of it leaks into the default organization.
     expect(await owner.db.$count(instanceInvitation, eq(instanceInvitation.organizationId, "default"))).toBe(0);
+  });
+
+  it("tells the first admin the sign-in the new organization has, never `default`'s identity provider", async () => {
+    // The server signs `default` in through its provider only (OIDC_* with OIDC_ONLY). The new
+    // organization has no provider of its own, so its sign-in page offers the email link.
+    env.current.OIDC_ONLY = true;
+    env.current.oidc = { issuer: "https://id.example.com", clientId: "meetpad", clientSecret: "secret", name: "Server ID", scopes: ["openid", "email"] };
+    expect((await createA()).status).toBe(201);
+    const [email] = await jobs(QUEUES.emailSend.name);
+    const opened = openEmail(cipherFromEnv(env.current as never).forOrganization(A), email as EmailJobPayload);
+    expect(opened.props).not.toHaveProperty("signInWith");
+    const rendered = await renderEmail(opened);
+    expect(rendered.text).toContain("Email me a sign-in link");
+    expect(rendered.text).not.toContain("Server ID");
   });
 
   it("tells the control plane when it listens (PLATFORM_EVENTS_URL)", async () => {

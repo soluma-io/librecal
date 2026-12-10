@@ -17,7 +17,8 @@ const nextConfig: NextConfig = {
   turbopack: { root: process.cwd() },
   serverExternalPackages: ["pg-boss", "pg", "nodemailer"],
   // Branding uploads (ADM-011) go through Server Actions: logos up to 1 MB plus multipart overhead.
-  experimental: { serverActions: { bodySizeLimit: "2mb" } },
+  // authInterrupts: forbidden() answers 403 for a suspended organization's notice (app/(site)/organization_unavailable).
+  experimental: { serverActions: { bodySizeLimit: "2mb" }, authInterrupts: true },
   // Browsers and crawlers still ask for /favicon.ico directly; serve the instance's favicon.
   async rewrites() {
     return [{ source: "/favicon.ico", destination: "/api/branding/favicon" }];

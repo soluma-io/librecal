@@ -6,6 +6,8 @@ import { runAsTenant } from "@/db/tenant";
 import { instanceInvitationEmail, INSTANCE_INVITATION_TTL_MS } from "@/features/admin-users/server/invitations";
 import { recordAudit } from "@/features/audit/server/record";
 import { newVerificationToken, withdrawCustomDomains } from "@/features/domains/server/service";
+import { resolveOidcOnly } from "@/features/instance/defaults";
+import { loadOidcProvider } from "@/features/sso/server/oidc-provider";
 import type { Cipher } from "@/lib/crypto/encryption";
 import { assertCustomDomainAllowed, usedSeats } from "@/lib/entitlements";
 import type { Env } from "@/lib/env";
@@ -171,7 +173,11 @@ export async function provisionOrganization(db: Database, input: ProvisionInput,
         data: { invitationId: invitation.id, role: "admin", via: "platform" },
       });
       const appUrl = originForHost(host, deps.env.APP_URL);
-      await deps.enqueue(tx, "emailSend", sealEmail(deps.cipher(id), instanceInvitationEmail({ ...deps.env, appUrl }, { inviterName: name, role: "admin" }, email)));
+      // The sign-in the new organization offers, not the server's: OIDC_* is `default`'s provider
+      // alone, so the invitation names an identity provider only if the organization has its own.
+      const oidc = await loadOidcProvider(tx, deps.env, id);
+      const signIn = { oidc, OIDC_ONLY: resolveOidcOnly({ oidcOnly: null }, { OIDC_ONLY: deps.env.OIDC_ONLY, oidc }) };
+      await deps.enqueue(tx, "emailSend", sealEmail(deps.cipher(id), instanceInvitationEmail({ ...signIn, appUrl }, { inviterName: name, role: "admin" }, email)));
       await queueEvent(tx, deps, "organization.created", now, { slug, name, plan: input.plan ?? null, primaryHost: host });
     }),
   );
