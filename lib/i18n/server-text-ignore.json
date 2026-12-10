@@ -655,6 +655,11 @@
     "why": "SQL fragment"
   },
   {
+    "file": "features/payments/server/config.ts",
+    "text": "Payment settings need an organization, and none is set (runAsTenant or a request host).",
+    "why": "internal error, never shown"
+  },
+  {
     "file": "features/schedules/server/service.ts",
     "text": "Working hours",
     "why": "name of the default schedule, stored as user data"
@@ -698,6 +703,11 @@
     "file": "features/payments/server/service.ts",
     "text": "CASE WHEN GREATEST({0}, {1}) >= {2} THEN 'refunded'::payment_status ELSE 'partially_refunded'::payment_status END",
     "why": "SQL fragment, never shown"
+  },
+  {
+    "file": "features/payments/server/webhook-endpoint.ts",
+    "text": "Too large",
+    "why": "answer to Stripe's webhook call, never shown to a person"
   },
   {
     "file": "features/payments/server/webhook.ts",

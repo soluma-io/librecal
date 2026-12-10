@@ -72,11 +72,11 @@ const COMMANDS: Record<string, { help: string; run: () => Promise<void> }> = {
     },
   },
   "rotate-keys": {
-    help: "Re-encrypt stored secrets with ENCRYPTION_KEY (set the old key as ENCRYPTION_KEY_PREVIOUS).",
+    help: "Re-encrypt stored secrets with ENCRYPTION_KEY (set the old key as ENCRYPTION_KEY_PREVIOUS), and bind values sealed before 0.30 to their organization.",
     run: () =>
       withDb(async (db) => {
         const env = getEnv();
-        if (!env.ENCRYPTION_KEY_PREVIOUS) throw new Error("Set ENCRYPTION_KEY_PREVIOUS to the old key (and ENCRYPTION_KEY to the new one) first.");
+        // Without a previous key it only binds values sealed before 0.30 to their organization (ADR-0023).
         const report = await rotateKeys(db, cipherFromEnv(env));
         let failed = 0;
         for (const [table, r] of Object.entries(report)) {
@@ -86,7 +86,7 @@ const COMMANDS: Record<string, { help: string; run: () => Promise<void> }> = {
         if (failed) {
           throw new Error(`${failed} value(s) could not be decrypted with either key. Keep ENCRYPTION_KEY_PREVIOUS until they are fixed or removed.`);
         }
-        process.stdout.write("Done. Remove ENCRYPTION_KEY_PREVIOUS once queued jobs have drained (a few minutes).\n");
+        process.stdout.write(env.ENCRYPTION_KEY_PREVIOUS ? "Done. Remove ENCRYPTION_KEY_PREVIOUS once queued jobs have drained (a few minutes).\n" : "Done.\n");
       }),
   },
   "create-admin": {

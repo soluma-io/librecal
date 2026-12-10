@@ -275,10 +275,15 @@ Decided and built:
   organization's row; the upgrade keeps the one row as `default`'s.
 - **Environment variables become defaults.** `SIGNUP_MODE`, `CAPTCHA`, `EMBED_ALLOWED_ORIGINS` and
   `OIDC_ONLY` are columns of `organization_settings`; null means the variable decides, so a server
-  that set them behaves as before and a new organization starts from them.
-- **Links outside a request** (jobs' emails, reminders, cancel and reschedule links, ICS, outgoing
-  webhook payloads) are built from the organization's primary host, and `APP_URL` with
-  `MULTI_TENANT` off. `APP_URL` stays for the OAuth calendar callbacks and SAML until Stage 4.
+  that set them behaves as before and a new organization starts from them. Settings > Access edits
+  them ("Server default" keeps null). OIDC-only lapses when no provider is configured. The proxy reads
+  the embed list per organization (cached 15 s) for `?embed=1` pages only.
+- **Links outside a request** (jobs' emails, reminders, cancel and reschedule links, invitations,
+  ICS) are built from the organization's primary host, and `APP_URL` with `MULTI_TENANT` off.
+  Outgoing webhook payloads carry no Meetpad links. ICS `UID`s keep one server-wide domain
+  (`ICAL_UID_DOMAIN`, default the host of `APP_URL`), so events already in calendars keep matching.
+  `APP_URL` stays for the OAuth calendar callbacks, SAML and SMS inbound until Stage 4; a unit test
+  (`lib/app-url.test.ts`) holds the list of places allowed to read it.
 - **Payments.** Each organization saves its own Stripe keys. `STRIPE_SECRET_KEY` and
   `STRIPE_WEBHOOK_SECRET` belong to `default`. Stripe calls
   `/api/payments/stripe/webhook/{organization}`: the route runs as that organization and checks the
@@ -297,8 +302,9 @@ Left for later stages:
 - **Stage 4:** OIDC providers as rows, SAML and delegation domains per organization, the shared
   OAuth callback for calendar connections (it still uses `APP_URL`), the sender name and SMS caps per
   organization. `sms_opt_out` stays server-wide.
-- **0.31:** the old Stripe webhook path and the second try for values sealed without their
-  organization go (after `rotate-keys`, which the release notes ask for).
+- **0.31:** the old Stripe webhook path goes. The second try for values sealed without their
+  organization stays until a release binds every value at start-up; `cli rotate-keys` binds them
+  on demand (it needs no previous key for that).
 - **Stage 5:** the platform API: creating and suspending organizations, apps called with no host.
 - **Stage 6 (Soluma's server):** switching to the app role and adding domain rows.
 

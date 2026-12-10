@@ -26,10 +26,10 @@ referenced here: [security.md](./security.md).
   `cli.js` (`migrate`, `rotate-keys`, `create-admin`, `reset-two-factor`).
 - Default command: `node server.js`; migrations run on boot from `instrumentation.ts` (`MIGRATE_ON_START=true`), and `node cli.js migrate` is available for operators who disable that. `PORT` (default 3000) and
   `HOSTNAME=0.0.0.0` are honored by the standalone server.
-- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.29.0`), `:<major>.<minor>`
+- Published to `ghcr.io/soluma-io/meetpad` as `:<version>` (`0.30.0`), `:<major>.<minor>`
   (`0.24`), `:<major>` and `:latest`, multi-arch (amd64, arm64). The examples here use the minor
   tag `0.24`: `docker compose pull` then brings patch releases but never a new minor. Pin a full
-  version (`0.29.0`) if you want to choose every upgrade yourself; you need one for a rollback.
+  version (`0.30.0`) if you want to choose every upgrade yourself; you need one for a rollback.
 - Releases up to 0.11 were published as LibreCal under `ghcr.io/soluma-io/librecal`. That image
   stays available but gets no new versions (see [Upgrading from LibreCal](#upgrading-from-librecal)).
 
@@ -42,7 +42,7 @@ git clone https://github.com/soluma-io/meetpad.git && cd meetpad
 cp .env.example .env
 # edit .env: APP_URL=https://cal.example.com, AUTH_SECRET and ENCRYPTION_KEY (openssl rand -base64 32),
 #   POSTGRES_PASSWORD (openssl rand -hex 24 — it goes into a URL), and your SMTP settings
-MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.29 docker compose up -d --no-build
+MEETPAD_IMAGE=ghcr.io/soluma-io/meetpad:0.30 docker compose up -d --no-build
 ```
 
 Without `MEETPAD_IMAGE` (the older name `OPENCALENDAR_IMAGE` still works) the stack builds the
@@ -72,7 +72,7 @@ services:
       retries: 10
 
   app:
-    image: ghcr.io/soluma-io/meetpad:0.29
+    image: ghcr.io/soluma-io/meetpad:0.30
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -88,7 +88,7 @@ services:
       retries: 5
 
   worker:
-    image: ghcr.io/soluma-io/meetpad:0.29
+    image: ghcr.io/soluma-io/meetpad:0.30
     restart: unless-stopped
     command: ["node", "worker.js"]
     depends_on:
@@ -525,6 +525,22 @@ every request keeps belonging to the `default` organization whatever its host.
 - Jobs now carry their organization. Jobs queued by 0.28 (reminders, for example) carry none and
   run as `default`, which is where every row of a 0.28 database is.
 - To serve several organizations, follow [database roles](#database-roles).
+
+### Upgrading to 0.30: settings, links and payments per organization
+
+Nothing changes for a server with one organization, and nothing needs doing.
+
+- The migration renames `instance_settings` to `organization_settings` and keys it, like
+  `payment_settings`, by organization. Your settings stay the `default` organization's.
+- `SIGNUP_MODE`, `CAPTCHA`, `EMBED_ALLOWED_ORIGINS` and `OIDC_ONLY` keep working: they are now the
+  defaults that an organization's administrator can override under **Settings > Access**.
+- Stripe: the webhook URL is now `/api/payments/stripe/webhook/default` (Settings > Payments shows
+  it). The old `/api/payments/stripe/webhook` keeps working until 0.31; change the endpoint URL in
+  Stripe's dashboard before then. `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` belong to the
+  `default` organization.
+- Sealed values (calendar tokens, payment keys, webhook secrets) are now bound to their
+  organization. Values sealed by 0.29 keep opening. To bind them now (optional), run
+  `docker compose exec app node cli.js rotate-keys`; it needs no `ENCRYPTION_KEY_PREVIOUS` for this.
 
 ### Upgrading from LibreCal
 
