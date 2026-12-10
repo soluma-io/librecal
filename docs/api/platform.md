@@ -57,7 +57,7 @@ Answers are JSON with `Cache-Control: no-store`.
 
 | Field | Meaning |
 | --- | --- |
-| `id`, `slug` | The same value: 2 to 63 lower-case letters, digits and dashes, starting with a letter or digit. It never changes. |
+| `id`, `slug` | The same value at creation: 2 to 63 lower-case letters, digits and dashes, starting with a letter or digit. The `id` never changes. The operator can change the `slug` with `cli update-organization <id> --slug <slug>` (same rule, unique); `PATCH` does not take it. |
 | `status` | `active` serves people. `suspended` and `cancelled` keep every row but serve nobody. Their hosts show an "unavailable" page. |
 | `statusChangedAt` | When the status last changed (creation counts). |
 | `plan` | A free label for the control plane's own use. Meetpad does not read it. |

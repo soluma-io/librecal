@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, count, eq, gte, lt, ne, sql } from "drizzle-orm";
 import type { Database, Tx } from "@/db/client";
 import { booking, instanceInvitation, organization, organizationDomain, organizationSettings } from "@/db/schema";
 import { ORGANIZATION_ID_PATTERN } from "@/db/schema/organization";
@@ -112,6 +112,13 @@ export type ProvisionInput = Limits & {
 /** Sets the transaction's organization, so column defaults (and the audit log) belong to it. */
 const actAs = (tx: Tx, id: string) => tx.execute(sql`SELECT set_config('app.organization_id', ${id}, true)`);
 
+/** A slug as stored (trimmed, lower case), or `invalid`: the rule of an organization id. */
+function validSlug(input: string): string {
+  const slug = input.trim().toLowerCase();
+  if (!ORGANIZATION_ID_PATTERN.test(slug)) throw new PlatformError("invalid", "slug: 2 to 63 lower-case letters, digits and dashes");
+  return slug;
+}
+
 /**
  * Creates an organization for the control plane (D4): its row, its primary host, its settings with
  * sign-ups by invitation only, and an invitation for its first administrator, emailed to them. All
@@ -119,10 +126,9 @@ const actAs = (tx: Tx, id: string) => tx.execute(sql`SELECT set_config('app.orga
  * Public sign-up never creates an organization: only this does (and `cli create-organization`).
  */
 export async function provisionOrganization(db: Database, input: ProvisionInput, deps: PlatformDeps): Promise<OrganizationView> {
-  const slug = input.slug.trim().toLowerCase();
+  const slug = validSlug(input.slug);
   const name = input.name.trim();
   const email = input.firstAdminEmail.trim().toLowerCase();
-  if (!ORGANIZATION_ID_PATTERN.test(slug)) throw new PlatformError("invalid", "slug: 2 to 63 lower-case letters, digits and dashes");
   if (!name || name.length > 200) throw new PlatformError("invalid", "name: 1 to 200 characters");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new PlatformError("invalid", "firstAdminEmail: an email address");
   const wanted = input.host ?? (deps.env.PLATFORM_BASE_DOMAIN ? `${slug}.${deps.env.PLATFORM_BASE_DOMAIN}` : undefined);
@@ -172,12 +178,13 @@ export async function provisionOrganization(db: Database, input: ProvisionInput,
   return view;
 }
 
-export type OrganizationPatch = Limits & { name?: string; status?: OrganizationStatus };
+export type OrganizationPatch = Limits & { name?: string; slug?: string; status?: OrganizationStatus };
 
 /**
- * Changes an organization's name, plan, limits or status. Suspending (or cancelling) keeps every
- * row: people, booking pages and jobs stop being served (ADR-0023, Stage 5), and the control plane
- * hears `organization.suspended`. Returns the old status with the new view.
+ * Changes an organization's name, slug, plan, limits or status. The slug is checked as at creation
+ * and must be no other organization's; the id (and so its data and hosts) stays. Suspending (or
+ * cancelling) keeps every row: people, booking pages and jobs stop being served (ADR-0023, Stage
+ * 5), and the control plane hears `organization.suspended`. Returns the old status with the new view.
  */
 export async function updateOrganization(
   db: Database,
@@ -187,17 +194,23 @@ export async function updateOrganization(
 ): Promise<{ view: OrganizationView; previousStatus: OrganizationStatus }> {
   if (patch.name !== undefined && (!patch.name.trim() || patch.name.trim().length > 200)) throw new PlatformError("invalid", "name: 1 to 200 characters");
   if (patch.status !== undefined && !ORGANIZATION_STATUSES.includes(patch.status)) throw new PlatformError("invalid", `status: one of ${ORGANIZATION_STATUSES.join(", ")}`);
+  const slug = patch.slug === undefined ? undefined : validSlug(patch.slug);
   const now = (deps.now ?? Date.now)();
   const previousStatus = await runAsTenant(id, () =>
     db.transaction(async (tx) => {
       await actAs(tx, id);
       const [row] = await tx.select({ status: organization.status }).from(organization).where(eq(organization.id, id)).for("update");
       if (!row) throw new PlatformError("not_found", `No organization ${id}`);
+      if (slug !== undefined) {
+        const [taken] = await tx.select({ id: organization.id }).from(organization).where(and(eq(organization.slug, slug), ne(organization.id, id)));
+        if (taken) throw new PlatformError("conflict", `The slug ${slug} is another organization's`);
+      }
       const statusChanges = patch.status !== undefined && patch.status !== row.status;
       await tx
         .update(organization)
         .set({
           ...(patch.name !== undefined && { name: patch.name.trim() }),
+          ...(slug !== undefined && { slug }),
           ...(patch.plan !== undefined && { plan: patch.plan }),
           ...(patch.seatLimit !== undefined && { seatLimit: patch.seatLimit }),
           ...(patch.smsDailyLimit !== undefined && { smsDailyLimit: patch.smsDailyLimit }),

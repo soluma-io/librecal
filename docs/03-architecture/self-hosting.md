@@ -796,7 +796,8 @@ A server with one organization (the compose file, the Coolify template) keeps on
    invite-only and its first admin gets an email invitation; with `MULTI_TENANT` the first account
    of an organization no longer becomes its admin by itself. The plan's limits (seats, daily SMS,
    custom domains) and the organization's status (`suspended` shows "Not available" and refuses
-   sign-in, keeping its data) are set the same way, or with `node cli.js update-organization`.
+   sign-in, keeping its data) are set the same way, or with `node cli.js update-organization`
+   (which also changes an organization's name and slug).
 
 Each organization has its own accounts: the same email can sign up on two organizations' hosts and
 gets two accounts, with separate passwords and sessions. Sign-in cookies are host-only, so a
@@ -807,7 +808,9 @@ session never travels to another organization's host.
 Every organization's mail goes out through the `SMTP_*` server from the `SMTP_FROM` address, named
 after the organization: `"Acme Inc. via Meetpad" <no-reply@example.com>`. A workflow step's own
 sender name gets the same suffix (`"Acme Support via Meetpad"`), so no organization can send under a
-bare name of its choosing from the server's address. Each email carries its organization's
+bare name of its choosing from the server's address. One exception: an organization whose name is
+the sender name's own brand (organization "Soluma" with `SMTP_FROM` `Soluma Meet <...>`: the same
+name or its first whole words, any case) sends as `SMTP_FROM` itself, with no "via". Each email carries its organization's
 branding (Settings > Branding) and links to its primary host.
 
 An organization can send through an SMTP server of its own instead, from its own address. Its

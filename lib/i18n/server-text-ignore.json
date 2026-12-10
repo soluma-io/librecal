@@ -696,6 +696,11 @@
   },
   {
     "file": "features/platform/server/organizations.ts",
+    "text": "The slug {0} is another organization's",
+    "why": "CLI error for the control plane's operator: the CLI speaks English"
+  },
+  {
+    "file": "features/platform/server/organizations.ts",
     "text": "No organization {0}",
     "why": "platform API and CLI error for the control plane: the API speaks English"
   },

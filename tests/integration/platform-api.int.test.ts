@@ -7,6 +7,8 @@ import type { Database } from "@/db/client";
 import { booking, eventType, instanceInvitation, organization, organizationDomain, organizationSettings, user } from "@/db/schema";
 import { createTenantDatabase, runAsTenant } from "@/db/tenant";
 import { acceptInstanceInvitation } from "@/features/admin-users/server/invitations";
+import { PlatformError, updateOrganization } from "@/features/platform/server/organizations";
+import { platformDeps } from "@/features/platform/server/runtime";
 import { promoteIfNoAdmin } from "@/lib/auth/admin";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { getProducer } from "@/lib/jobs/boss";
@@ -272,6 +274,31 @@ describe("PATCH /organizations/{id}", () => {
     expect((await patch(A, { status: "deleted" })).status).toBe(400);
     expect((await patch(A, { slug: "other" })).status).toBe(400);
     expect((await patch(A, { seatLimit: 1.5 })).status).toBe(400);
+  });
+});
+
+describe("updateOrganization's slug (cli update-organization --slug)", () => {
+  it("changes the slug, validated as at creation; the id stays", async () => {
+    await createA();
+    const { view } = await updateOrganization(owner.db, A, { slug: " Acme-Inc " }, platformDeps());
+    expect(view).toMatchObject({ id: A, slug: "acme-inc" });
+    const [row] = await owner.db.select().from(organization).where(eq(organization.id, A));
+    expect(row.slug).toBe("acme-inc");
+  });
+
+  it("refuses a slug that is malformed or another organization's", async () => {
+    await createA();
+    await create({ slug: B, name: "Beta", firstAdminEmail: "owner@beta.example" });
+    for (const slug of ["a", "Bad_Slug", "x".repeat(64), ""]) {
+      await expect(updateOrganization(owner.db, A, { slug }, platformDeps())).rejects.toMatchObject({ code: "invalid" });
+    }
+    const taken = updateOrganization(owner.db, A, { slug: B }, platformDeps());
+    await expect(taken).rejects.toBeInstanceOf(PlatformError);
+    await expect(taken).rejects.toMatchObject({ code: "conflict" });
+    // Its own slug again is no conflict.
+    expect((await updateOrganization(owner.db, A, { slug: A }, platformDeps())).view.slug).toBe(A);
+    const [row] = await owner.db.select().from(organization).where(eq(organization.id, A));
+    expect(row.slug).toBe(A);
   });
 });
 

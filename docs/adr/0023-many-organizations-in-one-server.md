@@ -369,7 +369,9 @@ Decided and built:
 - **Email.** On a server with several organizations, email goes out as
   `"{organization name} via {app}" <SMTP_FROM's address>` ({app} is `SMTP_FROM`'s display name, else
   Meetpad), and a workflow's own sender name becomes `"{name} via {app}"`, so no organization sends
-  as a bare name it chose. Branding comes from the organization's settings (Stage 3). An operator
+  as a bare name it chose. An organization whose name is `SMTP_FROM`'s own brand (the same name or
+  its first whole words, e.g. "Soluma" and "Soluma Meet") sends as `SMTP_FROM` itself (0.32.1), so
+  the operator's own organization keeps the plain sender. Branding comes from the organization's settings (Stage 3). An operator
   can give an organization its own SMTP server (`smtp_override`, sealed, `cli set-smtp` /
   `remove-smtp`); its transport is built once per organization and rebuilt when the row changes,
   and a value that doesn't open fails the job rather than sending through the shared server. With
