@@ -119,7 +119,7 @@ describe("SMS", () => {
     const handler = createSmsSendHandler({
       db: app.db,
       cipher,
-      sms: { provider: "http", send: async (message) => (sent.push(message), { ok: true }) },
+      sms: { provider: "http", send: async (message) => (sent.push(message), { ok: true, providerId: `p${sent.length}` }) },
       perNumberDaily: 100,
       dailyLimit: 3,
       planDailyLimit: async () => (await entitlementsFor(app.db)).smsDailyLimit,
