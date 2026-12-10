@@ -10,6 +10,7 @@ import { organization, organizationDomain, user } from "@/db/schema";
 import { DEFAULT_ORGANIZATION_ID, ORGANIZATION_ID_PATTERN } from "@/db/schema/organization";
 import { createTenantDatabase, runAsTenant } from "@/db/tenant";
 import { resetTwoFactorByEmail } from "@/features/account/server/two-factor";
+import { ORG_CLAIM, removeOidcProvider, saveOidcProvider } from "@/features/sso/server/oidc-provider";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
 import { rotateKeys } from "@/lib/crypto/rotate";
 import { EnvValidationError, getEnv } from "@/lib/env";
@@ -50,7 +51,7 @@ function option(name: string): string | undefined {
 }
 
 /** Options followed by a value; any other `--flag` stands alone. */
-const VALUED_OPTIONS = new Set(["--organization"]);
+const VALUED_OPTIONS = new Set(["--organization", "--issuer", "--client-id", "--secret-env", "--name", "--scopes", "--required-org"]);
 
 /** The command's positional arguments (after its name, without `--options` and their values). */
 function positional(): string[] {
@@ -150,6 +151,36 @@ const COMMANDS: Record<string, { help: string; run: () => Promise<void> }> = {
           await tx.insert(organizationDomain).values({ host, organizationId, isPrimary: primary });
         });
         process.stdout.write(`${host} now serves ${organizationId}${primary ? " (its primary host)" : ""}. Servers pick it up within a minute.\n`);
+      }),
+  },
+  "set-oidc-provider": {
+    help: `set-oidc-provider --issuer <url> --client-id <id> --secret-env <VAR> [--name <label>] [--scopes "openid email profile"] [--required-org <id>] [--oidc-only] [--organization <id>]: the identity provider an organization signs in through. The secret is read from the named environment variable. --required-org admits only that organization of the provider (${ORG_CLAIM}).`,
+    run: () =>
+      inOrganization(async (db, organizationId) => {
+        const issuer = option("--issuer");
+        const clientId = option("--client-id");
+        const secretEnv = option("--secret-env");
+        if (!issuer || !clientId || !secretEnv) throw new Error("Usage: cli set-oidc-provider --issuer <url> --client-id <id> --secret-env <VAR> [--organization <id>]");
+        const clientSecret = process.env[secretEnv];
+        if (!clientSecret) throw new Error(`The environment variable ${secretEnv} is empty.`);
+        await saveOidcProvider(db, getEnv(), organizationId, {
+          issuer,
+          clientId,
+          clientSecret,
+          name: option("--name"),
+          scopes: option("--scopes")?.split(/\s+/).filter(Boolean),
+          requiredOrgClaim: option("--required-org") ?? null,
+          oidcOnly: process.argv.includes("--oidc-only"),
+        });
+        process.stdout.write(`${organizationId} signs in through ${issuer}. Register https://<each of its hosts>/api/auth/callback/oidc as a redirect URI at the provider. Servers pick it up within a minute.\n`);
+      }),
+  },
+  "remove-oidc-provider": {
+    help: "remove-oidc-provider [--organization <id>]: remove an organization's identity provider (default falls back to OIDC_*).",
+    run: () =>
+      inOrganization(async (db, organizationId) => {
+        const removed = await removeOidcProvider(db, organizationId);
+        process.stdout.write(removed ? `${organizationId}'s identity provider is removed. Servers drop it within a minute.\n` : `${organizationId} has no identity provider row.\n`);
       }),
   },
 };

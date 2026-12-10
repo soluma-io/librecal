@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { DbOrTx } from "@/db/client";
 import { oidcProvider } from "@/db/schema";
@@ -27,7 +28,7 @@ export type OrganizationOidcProvider = OidcProvider & {
   source: "organization" | "environment";
 };
 
-type ProviderEnv = Partial<Pick<Env, "oidc" | "ENCRYPTION_KEY" | "ENCRYPTION_KEY_PREVIOUS">>;
+export type ProviderEnv = Partial<Pick<Env, "oidc" | "ENCRYPTION_KEY" | "ENCRYPTION_KEY_PREVIOUS">>;
 
 function organizationCipher(env: ProviderEnv, organizationId: string): Cipher {
   if (!env.ENCRYPTION_KEY) throw new Error("ENCRYPTION_KEY is needed to read or save an identity provider's secret.");
@@ -103,7 +104,9 @@ export function resetOidcProviderCache(): void {
 /** A provider's identity for the auth instance cache: a changed row gets a fresh instance. */
 export function oidcProviderKey(provider: OrganizationOidcProvider | null): string {
   if (!provider) return "none";
-  return JSON.stringify([provider.source, provider.issuer, provider.clientId, provider.clientSecret.length, provider.name, provider.scopes, provider.requiredOrgClaim, provider.locked]);
+  // A digest of the secret, not the secret, so a rotated secret also gets a fresh instance.
+  const secret = createHash("sha256").update(provider.clientSecret).digest("base64url").slice(0, 16);
+  return JSON.stringify([provider.source, provider.issuer, provider.clientId, secret, provider.name, provider.scopes, provider.requiredOrgClaim, provider.locked]);
 }
 
 export type OidcProviderInput = {
@@ -129,13 +132,16 @@ export async function saveOidcProvider(db: DbOrTx, env: ProviderEnv, organizatio
   if (!input.clientId.trim() || !input.clientSecret) throw new Error("The client id and secret are required.");
   const scopes = input.scopes?.length ? [...new Set(input.scopes)] : ["openid", "email", "profile"];
   if (!scopes.includes("openid")) throw new Error("The scopes must include openid.");
+  const requiredOrgClaim = input.requiredOrgClaim?.trim() || null;
+  // It also goes into a scope (urn:zitadel:iam:org:id:{id}): an id, never a list of scopes.
+  if (requiredOrgClaim && !/^[A-Za-z0-9_-]{1,128}$/.test(requiredOrgClaim)) throw new Error("The required organization is an id of letters, digits, _ and -.");
   const values = {
     issuer,
     clientId: input.clientId.trim(),
     clientSecretSealed: organizationCipher(env, organizationId).encrypt(input.clientSecret, OIDC_SECRET_AAD),
     name: input.name?.trim() || "Single sign-on",
     scopes,
-    requiredOrgClaim: input.requiredOrgClaim?.trim() || null,
+    requiredOrgClaim,
     oidcOnly: input.oidcOnly ?? false,
   };
   await db

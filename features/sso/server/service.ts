@@ -62,7 +62,7 @@ export const newSamlProviderId = (): string => `saml-${randomBytes(6).toString("
  * own providers only, so another organization's changes never wait on it. The connection's
  * organization is the one row-level security shows.
  */
-const DOMAIN_LOCK = sql`select pg_advisory_xact_lock(hashtext('meetpad:sso-domains:' || coalesce(current_setting('app.organization_id', true), '')))`;
+export const DOMAIN_LOCK = sql`select pg_advisory_xact_lock(hashtext('meetpad:sso-domains:' || coalesce(current_setting('app.organization_id', true), '')))`;
 
 function requireAdmin(actor: SsoActor): void {
   if (actor.role !== "admin" || actor.impersonatorId) throw new SsoError("FORBIDDEN", "Only instance administrators can change single sign-on.");
