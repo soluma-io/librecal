@@ -20,6 +20,8 @@ const ALLOWED: { path: string; why: string }[] = [
   { path: "lib/env.ts", why: "defines and validates it" },
   { path: "lib/tenant/origin.ts", why: "the organization's origin falls back to it" },
   { path: "lib/tenant/ical-uid.ts", why: "the iCalendar UID domain is the server's, not a link" },
+  { path: "jobs/register.ts", why: "hands its deps' APP_URL to organizationAppUrl(), which falls back to it" },
+  { path: "features/calendars/server/deps.ts", why: "hands its deps' APP_URL to organizationAppUrl(), which falls back to it" },
   { path: "lib/auth/server.ts", why: "sets each organization's Better Auth APP_URL to its primary origin" },
   { path: "lib/auth/auth.ts", why: "its env.APP_URL is the organization's origin, set by lib/auth/server.ts" },
   { path: "lib/auth/oidc.ts", why: "documents the OIDC redirect URI registered at the provider (per organization in a later stage)" },
