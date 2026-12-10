@@ -30,6 +30,7 @@ import { challengeLinkSignIn, isLinkSignIn } from "./two-factor-challenge";
 import { decideSignup } from "./policy";
 import { assertSeatAvailable, EntitlementError } from "@/lib/entitlements";
 import { isMultiTenant } from "@/lib/tenant/mode";
+import { organizationServes } from "@/lib/tenant/status";
 
 export type SendEmail = (request: EmailRequest) => Promise<void>;
 
@@ -419,6 +420,11 @@ export function createAuth({ db, env, sendEmail, onOidcSignIn, onUserChanged, tr
               .where(eq(schema.user.id, session.userId));
             if (row?.disabledAt) {
               throw new APIError("FORBIDDEN", { message: "This account has been disabled.", code: "ACCOUNT_DISABLED" });
+            }
+            // A suspended or cancelled organization (ADR-0023, Stage 5): nobody signs in, even while
+            // the proxy's cached status still lets the request through.
+            if (!(await organizationServes(db))) {
+              throw new APIError("FORBIDDEN", { message: "This organization is not available.", code: "ORGANIZATION_SUSPENDED" });
             }
             // SAML (ADR-0020): every sign-in, not only the first, must be inside the provider's
             // domains, so taking a domain away from a provider takes its sign-ins away at once.

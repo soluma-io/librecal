@@ -394,7 +394,10 @@ export const QUEUES = {
 } as const;
 
 /** Cron schedules registered by the worker role. */
-export const SCHEDULES = [{ queue: QUEUES.maintenance.name, cron: "*/15 * * * *" }] as const;
+export const SCHEDULES = [
+  { queue: QUEUES.maintenance.name, cron: "*/15 * * * *" },
+  { queue: QUEUES.platformUsage.name, cron: "*/15 * * * *" },
+] as const;
 
 export type QueueKey = keyof typeof QUEUES;
 export type QueuePayload<K extends QueueKey> = z.infer<(typeof QUEUES)[K]["schema"]>;
