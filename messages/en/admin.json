@@ -178,6 +178,39 @@
     "hour24": "24-hour",
     "brandingNote": "The landing page text and the sign-in notice are on <link>Branding, Pages</link>."
   },
+  "access": {
+    "on": "On",
+    "off": "Off",
+    "oidcOnly": {
+      "label": "Sign in through {provider} only",
+      "hints": {
+        "on": "Everyone signs in through {provider}. Passwords, sign-in links, Google, Microsoft and SAML are turned off.",
+        "off": "People sign in with any method this server offers."
+      }
+    },
+    "captcha": {
+      "title": "Booking check",
+      "description": "A check on public booking pages that a person, not a script, sends the booking.",
+      "label": "Check before a booking",
+      "modes": {
+        "off": "Off",
+        "altcha": "Proof of work (ALTCHA)"
+      },
+      "hints": {
+        "off": "Bookings are sent without a check.",
+        "altcha": "The booker's browser solves a small puzzle before sending. Nobody types anything, and no other service is asked."
+      }
+    },
+    "embed": {
+      "title": "Embedding",
+      "description": "Which websites may show your booking pages in a frame, with an event type's embed code.",
+      "label": "Websites allowed to embed",
+      "placeholder": "https://example.com https://*.example.org",
+      "hint": "Origins separated by spaces; * allows any website and none allows no website. Leave it empty for the server''s default: {value}.",
+      "anyWebsite": "any website",
+      "noWebsite": "no website"
+    }
+  },
   "users": {
     "title": "Users",
     "accountsTitle": "Accounts",
@@ -362,6 +395,8 @@
     "tooCloseDarkBackgroundAt45": "Too close to the dark background (needs 4.5:1 contrast)",
     "tooCloseDarkSurfaceAt45": "Too close to the dark surface (needs 4.5:1 contrast)",
     "tooCloseDarkSidebarAt45": "Too close to the dark sidebar (needs 4.5:1 contrast)",
-    "tooLightForEmailAt45": "Too light for a button on a white email (needs 4.5:1 contrast)"
+    "tooLightForEmailAt45": "Too light for a button on a white email (needs 4.5:1 contrast)",
+    "embedOrigins": "Use origins like https://example.com, separated by spaces",
+    "noIdentityProvider": "This server has no identity provider to sign in through."
   }
 }

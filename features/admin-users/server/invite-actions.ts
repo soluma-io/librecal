@@ -9,6 +9,7 @@ import { type ActionState, parsePayload } from "@/lib/actions";
 import { hitAccountLimit } from "@/lib/auth/lockout";
 import { requireAdminAction } from "@/lib/auth/session";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
+import { organizationEnv } from "@/features/instance/server/service";
 import { getEnv } from "@/lib/env";
 import { enqueue } from "@/lib/jobs/enqueue";
 import { sealEmail } from "@/lib/jobs/queues";
@@ -46,7 +47,8 @@ export async function inviteUsersAction(_prev: ActionState, formData: FormData):
       fieldErrors: { emails: `Already has an account: ${result.registered.slice(0, 5).join(", ")}` },
     };
   }
-  const env = getEnv();
+  // The organization's OIDC-only choice decides what the email says.
+  const env = await organizationEnv(db, getEnv());
   const cipher = cipherFromEnv(env);
   for (const { email } of result.invitations) {
     await enqueue("emailSend", sealEmail(cipher, instanceInvitationEmail(env, { inviterName: result.inviterName, role: parsed.data.role }, email)));
@@ -66,7 +68,7 @@ export async function resendInvitationAction(_prev: ActionState, formData: FormD
   const renewed = await renewInstanceInvitation(getDb(), admin.id, parsed.data.invitationId, Date.now(), await requestAuditSource(admin));
   revalidatePath(USERS_PATH);
   if (!renewed) return GONE;
-  const env = getEnv();
+  const env = await organizationEnv(getDb(), getEnv());
   await enqueue("emailSend", sealEmail(cipherFromEnv(env), instanceInvitationEmail(env, renewed, renewed.email)));
   logger.info("admin.invitation_resent", { actorId: admin.id, invitationId: parsed.data.invitationId });
   return { status: "success", message: `Invitation sent again to ${renewed.email}.` };

@@ -12,6 +12,7 @@ import { eventTypeFormSchema } from "@/features/event-types/schemas";
 import { type ActionState, parsePayload } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
 import { cipherFromEnv } from "@/lib/crypto/encryption";
+import { organizationEnv } from "@/features/instance/server/service";
 import { getEnv } from "@/lib/env";
 import { enqueue } from "@/lib/jobs/enqueue";
 import { sealEmail } from "@/lib/jobs/queues";
@@ -126,7 +127,7 @@ export async function inviteMemberAction(teamId: string, _prev: ActionState, for
   const actor = await audited(user);
   const state = await run(async () => {
     const invite = await inviteMember(getDb(), actor, teamId, parsed.data, Date.now());
-    const env = getEnv();
+    const env = await organizationEnv(getDb(), getEnv());
     await enqueue("emailSend", sealEmail(cipherFromEnv(env), invitationEmail(env, invite, parsed.data.email)));
   }, `Invitation sent to ${parsed.data.email}.`);
   revalidatePath(teamPath(teamId));

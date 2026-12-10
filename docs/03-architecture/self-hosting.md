@@ -146,7 +146,7 @@ with a readable error listing missing/invalid values.
 | `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | no | | The client registered at the provider |
 | `OIDC_NAME` | no | `Single sign-on` | Button label: "Sign in with {OIDC_NAME}" |
 | `OIDC_SCOPES` | no | `openid email profile` | Space-separated scopes to request; must include `openid` (and `offline_access` with `OIDC_CALDAV_URL`) |
-| `OIDC_ONLY` | no | `false` | `true`: only the OIDC provider signs people in (no passwords, email links, Google, Microsoft or SAML sign-in); needs the provider configured |
+| `OIDC_ONLY` | no | `false` | `true`: only the OIDC provider signs people in (no passwords, email links, Google, Microsoft or SAML sign-in); needs the provider configured. The default of every organization; an admin can choose otherwise under Settings > Access |
 | `OIDC_CALDAV_URL` | no | `https://mail.example.com/dav/cal` | The provider's own CalDAV server (its root, or a base that answers `/.well-known/caldav`). Set, every OIDC sign-in also connects the person's calendars there with the sign-in's OAuth tokens ([below](#calendars-from-the-sign-in-provider)). Needs the `OIDC_*` provider and `offline_access` in `OIDC_SCOPES`; https in production unless `ALLOW_PRIVATE_NETWORK_INTEGRATIONS=true` |
 | `ZOOM_CLIENT_ID` / `ZOOM_CLIENT_SECRET` | no | | Zoom meetings |
 | `JITSI_BASE_URL` | no | `https://meet.jit.si` | Own Jitsi server |
@@ -154,10 +154,10 @@ with a readable error listing missing/invalid values.
 | `MEETING_SERVER_SECRET` | no | 32+ random characters | Sent as `Authorization: Bearer` to the meeting server |
 | `MEETING_SERVER_NAME` | no | `Video call` | The location's name in the event type form, booking pages and emails |
 | `DEFAULT_LOCALE` | no | `en` | Default UI and email language (`en`, `de`) for visitors whose browser asks for none Meetpad has, and for new accounts. An admin can override it under Administration → Users → Sign-ups |
-| `SIGNUP_MODE` | no | `open` | `open`, `invite_only` (new people join only when a team invites their address; they create the account with an email sign-in link, not a password), `disabled`. Doesn't apply to people from the OIDC provider |
-| `CAPTCHA` | no | `off` | `altcha` adds an invisible, self-hosted proof-of-work check (ALTCHA) to public booking; no third-party service (ADM-007) |
+| `SIGNUP_MODE` | no | `open` | `open`, `invite_only` (new people join only when a team invites their address; they create the account with an email sign-in link, not a password), `disabled`. Doesn't apply to people from the OIDC provider. The default of every organization; an admin can choose otherwise under Settings > Access |
+| `CAPTCHA` | no | `off` | `altcha` adds an invisible, self-hosted proof-of-work check (ALTCHA) to public booking; no third-party service (ADM-007). The default of every organization; an admin can choose otherwise under Settings > Access |
 | `WEBHOOK_ALLOW_PRIVATE` | no | `false` | Allow webhook targets on private, loopback or link-local addresses and plain `http` (e.g. a LAN n8n) |
-| `EMBED_ALLOWED_ORIGINS` | no | `*` | Space-separated origins allowed to frame booking pages in embed mode (`frame-ancestors`), e.g. `https://example.com https://*.example.org`; `none` disables embedding ([embeds](./embeds.md)) |
+| `EMBED_ALLOWED_ORIGINS` | no | `*` | Space-separated origins allowed to frame booking pages in embed mode (`frame-ancestors`), e.g. `https://example.com https://*.example.org`; `none` disables embedding ([embeds](./embeds.md)). The default of every organization; an admin can set its own list under Settings > Access |
 | `TRUSTED_PROXIES` | no | loopback + private ranges | CIDRs of reverse proxies whose `X-Forwarded-For` hops are trusted; the client IP is the right-most untrusted hop |
 | `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | multi-replica | base64 16/24/32 bytes | Consistent Server Action encryption across instances |
 | `LOG_LEVEL` | no | `info` | `debug` ... `error`; JSON logs to stdout |

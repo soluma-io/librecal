@@ -12,6 +12,8 @@ import { findBookingForManage } from "@/features/bookings/server/service";
 import type { BookingTarget } from "@/features/bookings/server/targets";
 import { isUsablePrivateLink } from "@/features/event-types/server/private-links";
 import { durationsOf } from "@/features/event-types/server/service";
+import { resolveCaptcha } from "@/features/instance/defaults";
+import { getInstanceSettings } from "@/features/instance/server/service";
 import { brandStyle } from "@/features/instance/theme/brand-style";
 import { cn } from "@/lib/cn";
 import { requestTime } from "@/lib/clock";
@@ -158,7 +160,7 @@ export async function BookingPageView({ target, query }: { target: BookingTarget
               link: eventType.linkOnly ? link : undefined,
               embed: Boolean(embed),
               lang,
-              captcha: getEnv().CAPTCHA === "altcha",
+              captcha: resolveCaptcha(await getInstanceSettings(db), getEnv().CAPTCHA) === "altcha",
             }}
           />
         </Card>

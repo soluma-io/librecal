@@ -13,20 +13,20 @@ import {
   resetTwoFactorByEmail,
   startTwoFactorSetup,
 } from "@/features/account/server/two-factor";
-import { invalidateInstanceSettings } from "@/features/instance/server/service";
+import { resetInstanceSettingsCache } from "@/features/instance/server/service";
 import { authRequest, resetDatabase, TEST_ORGANIZATION, testAuth, testDatabase, tokenFromUrl } from "./helpers";
 
 const { db, close } = testDatabase();
 afterAll(close);
 beforeEach(async () => {
   await resetDatabase(db);
-  invalidateInstanceSettings();
+  resetInstanceSettingsCache();
 });
 
 /** Administration > Users > Security, "Require two-factor" (the settings cache is cleared like a save does). */
 async function requireTwoFactorOn() {
   await db.insert(organizationSettings).values({ requireTwoFactor: true }).onConflictDoUpdate({ target: organizationSettings.organizationId, set: { requireTwoFactor: true } });
-  invalidateInstanceSettings();
+  resetInstanceSettingsCache();
 }
 
 const PASSWORD = "correct horse battery";

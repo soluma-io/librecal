@@ -6,6 +6,7 @@ import { enabledSocialProviders } from "@/features/auth/server/queries";
 import { BlocklistSection } from "@/features/blocklist/components/blocklist-section";
 import { loadBlocklistSection } from "@/features/blocklist/server/loader";
 import { AccessForm } from "@/features/instance/components/organization-forms";
+import { resolveOidcOnly } from "@/features/instance/defaults";
 import { loadInstanceSettings } from "@/features/instance/server/service";
 import { SettingsFrame } from "@/features/settings/components/settings-frame";
 import { SsoSection } from "@/features/sso/components/sso-section";
@@ -21,8 +22,10 @@ const PATH = "/settings/access";
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 /**
- * Settings > Access (admins): sign-ups, sign-in buttons and the two-factor rule, then single sign-on
- * (AUTH-007) and the blocklist (ADM-015), each with its side panel addressed on this page.
+ * Settings > Access (admins): sign-ups, sign-in (buttons, the identity provider only), the booking
+ * check, the embed allow-list and the two-factor rule, then single sign-on (AUTH-007) and the
+ * blocklist (ADM-015), each with its side panel addressed on this page. The organization's own
+ * row; a setting it has not chosen shows the server's value as its default.
  */
 export default async function AccessSettingsPage({ searchParams }: PageProps<"/settings/access">) {
   // The layout checks too, but a layout does not re-run on client navigation.
@@ -32,13 +35,15 @@ export default async function AccessSettingsPage({ searchParams }: PageProps<"/s
   const env = getEnv();
   const now = new Date();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const [settings, signupsThisMonth, withoutTwoFactor, sso, blocklist] = await Promise.all([
-    loadInstanceSettings(db),
+  // Uncached: the page shows what was just saved.
+  const settings = await loadInstanceSettings(db);
+  const oidcOnly = resolveOidcOnly(settings, env);
+  const [signupsThisMonth, withoutTwoFactor, sso, blocklist] = await Promise.all([
     signupsSince(db, monthStart),
     countWithoutTwoFactor(db),
     loadSsoSection(db, { id: admin.id, role: admin.role ?? "user", name: admin.name, email: admin.email }, {
       appUrl: env.APP_URL,
-      oidcOnly: env.OIDC_ONLY,
+      oidcOnly,
       sheet: one(params.sheet),
     }),
     loadBlocklistSection(db, admin.id, params),
@@ -47,11 +52,17 @@ export default async function AccessSettingsPage({ searchParams }: PageProps<"/s
     <SettingsFrame>
       <AccessForm
         settings={settings}
-        envSignupMode={env.SIGNUP_MODE}
+        server={{
+          signupMode: env.SIGNUP_MODE,
+          captcha: env.CAPTCHA,
+          oidcOnly: env.OIDC_ONLY,
+          embedAllowedOrigins: env.EMBED_ALLOWED_ORIGINS,
+          oidcProvider: env.oidc?.name ?? null,
+        }}
         providers={enabledSocialProviders(env)}
         signupsThisMonth={signupsThisMonth}
         withoutTwoFactor={withoutTwoFactor}
-        oidcOnly={env.OIDC_ONLY}
+        oidcOnly={oidcOnly}
       />
       <SsoSection data={sso} baseHref={PATH} />
       <BlocklistSection data={blocklist} place={{ path: PATH }} />

@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { ComboboxSetting, ConfigForm, SelectSetting, SwitchList, SwitchSetting } from "@/components/config-fields";
+import { ComboboxSetting, ConfigForm, SelectSetting, SwitchList, SwitchSetting, TextSetting } from "@/components/config-fields";
 import { ConfigSection } from "@/components/config-page";
 import { timeZoneOptions } from "@/components/ui/combobox";
 import type { SignupMode } from "@/lib/auth/policy";
 import { weekdayName } from "@/features/settings/display";
 import { LOCALE_LABELS, type Locale, SUPPORTED_LOCALES } from "@/lib/i18n/config";
-import type { ResolvedSettings } from "../defaults";
+import type { CaptchaMode, ResolvedSettings } from "../defaults";
 import { saveAccessAction, saveDefaultsAction, saveSecurityAction } from "../server/actions";
 import { useAdminSettings } from "./admin-form";
 
@@ -64,28 +64,57 @@ export function GeneralForm({ settings, timeZones, serverDefaultLocale }: {
   );
 }
 
+/**
+ * The server's values (its environment variables), which apply to every setting the
+ * organization has not chosen: each such control shows "Server default (…)".
+ */
+export type ServerAccessDefaults = {
+  signupMode: SignupMode;
+  captcha: CaptchaMode;
+  oidcOnly: boolean;
+  /** EMBED_ALLOWED_ORIGINS as parsed: `*` for any website, `'none'` for none. */
+  embedAllowedOrigins: readonly string[];
+  /** The server's identity provider (OIDC_ISSUER …), by its button label; null without one. */
+  oidcProvider: string | null;
+};
+
 export type AccessFormProps = {
   settings: ResolvedSettings;
-  envSignupMode: SignupMode;
+  server: ServerAccessDefaults;
   providers: ("google" | "microsoft")[];
   /** Accounts made since the first of this month. */
   signupsThisMonth: number;
   /** Active accounts that have not set up two-factor. */
   withoutTwoFactor: number;
-  /** OIDC_ONLY: the identity provider owns the second factor and the switch has no effect. */
+  /** OIDC-only in effect: the identity provider owns the second factor and the switch has no effect. */
   oidcOnly: boolean;
 };
 
+const envChoice = (value: boolean | null) => (value === null ? "env" : value ? "on" : "off");
+
 /**
- * Settings > Access (admins): who may make an account, which sign-in buttons show, and whether
- * everyone must set up two-factor sign-in. Saved on change.
+ * Settings > Access (admins): who may make an account, how people sign in (the buttons, the
+ * identity provider only), the check on booking pages, which websites may embed them, and whether
+ * everyone must set up two-factor sign-in. Saved on change. A setting the organization has not
+ * chosen follows the server's variable, shown as "Server default (…)".
  */
-export function AccessForm({ settings, envSignupMode, providers, signupsThisMonth, withoutTwoFactor, oidcOnly }: AccessFormProps) {
+export function AccessForm({ settings, server, providers, signupsThisMonth, withoutTwoFactor, oidcOnly }: AccessFormProps) {
   const s = useTranslations("admin.signups");
+  const ta = useTranslations("admin.access");
   const tf = useTranslations("twoFactor.admin");
   const locale = useLocale();
+  const envSignupMode = server.signupMode;
+  const provider = server.oidcProvider;
   const form = useAdminSettings(
-    { signupMode: settings.signupMode ?? "env", oauthGoogleHidden: settings.oauthGoogleHidden, oauthMicrosoftHidden: settings.oauthMicrosoftHidden },
+    {
+      signupMode: settings.signupMode ?? "env",
+      // Only with the server's identity provider: without it the choice can't be made (or kept).
+      ...(provider !== null && { oidcOnly: envChoice(settings.oidcOnly) }),
+      oauthGoogleHidden: settings.oauthGoogleHidden,
+      oauthMicrosoftHidden: settings.oauthMicrosoftHidden,
+      captcha: settings.captcha ?? "env",
+      embedAllowedOrigins: settings.embedAllowedOrigins ?? "",
+    },
     saveAccessAction,
   );
   const security = useAdminSettings({ requireTwoFactor: settings.requireTwoFactor }, saveSecurityAction);
@@ -94,20 +123,65 @@ export function AccessForm({ settings, envSignupMode, providers, signupsThisMont
   // The hint says what the picked choice does (the server default's when that is picked).
   const modeHints: Record<SignupMode, string> = { open: s("hints.open"), invite_only: s("hints.inviteOnly"), disabled: s("hints.disabled") };
   const picked = form.values.signupMode === "env" ? envSignupMode : (form.values.signupMode as SignupMode);
+  const onOff = (on: boolean) => (on ? ta("on") : ta("off"));
+  const oidcPicked = form.values.oidcOnly === undefined || form.values.oidcOnly === "env" ? server.oidcOnly : form.values.oidcOnly === "on";
+  const captchaLabels: Record<CaptchaMode, string> = { off: ta("captcha.modes.off"), altcha: ta("captcha.modes.altcha") };
+  const captchaPicked = form.values.captcha === "env" ? server.captcha : (form.values.captcha as CaptchaMode);
+  const serverOrigins = server.embedAllowedOrigins.includes("*")
+    ? ta("embed.anyWebsite")
+    : server.embedAllowedOrigins.includes("'none'")
+      ? ta("embed.noWebsite")
+      : server.embedAllowedOrigins.join(" ");
   return (
     <>
       <ConfigForm key={locale} form={form}>
         <ConfigSection id="signup-heading" title={s("title")} description={s("description", { count: signupsThisMonth, mode: modeInline[envSignupMode] })}>
           <SelectSetting form={form} name="signupMode" label={s("label")} options={{ env: s("serverDefaultMode", { mode: modeLabels[envSignupMode] }), ...modeLabels }} hint={modeHints[picked]} />
         </ConfigSection>
-        {providers.length > 0 && (
+        {(providers.length > 0 || provider !== null) && (
           <ConfigSection id="oauth-heading" title={s("oauthTitle")} description={s("oauthDescription")}>
-            <SwitchList>
-              {providers.includes("google") && <SwitchSetting form={form} name="oauthGoogleHidden" title={s("hideGoogle")} />}
-              {providers.includes("microsoft") && <SwitchSetting form={form} name="oauthMicrosoftHidden" title={s("hideMicrosoft")} />}
-            </SwitchList>
+            {provider !== null && (
+              <SelectSetting
+                form={form}
+                name="oidcOnly"
+                label={ta("oidcOnly.label", { provider })}
+                options={[
+                  ["env", s("serverDefaultMode", { mode: onOff(server.oidcOnly) })],
+                  ["on", ta("on")],
+                  ["off", ta("off")],
+                ]}
+                hint={oidcPicked ? ta("oidcOnly.hints.on", { provider }) : ta("oidcOnly.hints.off")}
+              />
+            )}
+            {providers.length > 0 && (
+              <SwitchList>
+                {providers.includes("google") && <SwitchSetting form={form} name="oauthGoogleHidden" title={s("hideGoogle")} />}
+                {providers.includes("microsoft") && <SwitchSetting form={form} name="oauthMicrosoftHidden" title={s("hideMicrosoft")} />}
+              </SwitchList>
+            )}
           </ConfigSection>
         )}
+        <ConfigSection id="captcha-heading" title={ta("captcha.title")} description={ta("captcha.description")}>
+          <SelectSetting
+            form={form}
+            name="captcha"
+            label={ta("captcha.label")}
+            options={{ env: s("serverDefaultMode", { mode: captchaLabels[server.captcha] }), ...captchaLabels }}
+            hint={ta(`captcha.hints.${captchaPicked}`)}
+          />
+        </ConfigSection>
+        <ConfigSection id="embed-heading" title={ta("embed.title")} description={ta("embed.description")}>
+          <TextSetting
+            form={form}
+            name="embedAllowedOrigins"
+            label={ta("embed.label")}
+            placeholder={ta("embed.placeholder")}
+            maxLength={2000}
+            spellCheck={false}
+            autoComplete="off"
+            hint={ta("embed.hint", { value: serverOrigins })}
+          />
+        </ConfigSection>
       </ConfigForm>
       <ConfigForm form={security}>
         <ConfigSection id="two-factor-heading" title={tf("sectionTitle")} description={tf("sectionDescription", { count: withoutTwoFactor })}>

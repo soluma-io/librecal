@@ -10,6 +10,8 @@ import { eventTypeToForm } from "@/features/event-types/form-input";
 import { deleteEventTypeAction, duplicateEventTypeAction, saveEventTypeAction } from "@/features/event-types/server/actions";
 import { durationsOf } from "@/features/event-types/server/service";
 import { eventTypeTarget } from "@/features/embed/targets";
+import { getDb } from "@/db/client";
+import { organizationEnv } from "@/features/instance/server/service";
 import { getEnv } from "@/lib/env";
 
 /**
@@ -22,7 +24,8 @@ export default async function EventTypeEditorLayout({ params, children }: Layout
   const editor = await loadPersonalEditor(id);
   if (!editor) notFound();
   const { user, et, parent } = editor;
-  const env = getEnv();
+  // The organization's choices (the booking check in the preview), else the server's variables.
+  const env = await organizationEnv(getDb(), getEnv());
   const base = editorBase({ kind: "personal", id });
   const embed = eventTypeTarget(user.username, { slug: et.slug, title: et.title, durations: durationsOf(et) });
   return (

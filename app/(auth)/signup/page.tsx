@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { getDb } from "@/db/client";
 import { SignupForm } from "@/features/auth/components/auth-forms";
 import { effectiveSignupMode, isSignupOpen, singleSignOn, visibleSocialProviders } from "@/features/auth/server/queries";
+import { organizationEnv } from "@/features/instance/server/service";
 import { getSession } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 import { withLangParam } from "@/lib/i18n/links";
@@ -17,8 +18,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function SignupPage({ searchParams }: PageProps<"/signup">) {
   if (await getSession()) redirect("/home");
-  const env = getEnv();
   const db = getDb();
+  // The organization's sign-up mode and OIDC-only choice, else the server's variables.
+  const env = await organizationEnv(db, getEnv());
   const sso = singleSignOn(env);
   // The OIDC provider decides who has an account, whatever the sign-up mode (AUTH-007).
   if (env.OIDC_ONLY) return <SignupForm providers={[]} sso={sso} emailSignIn={false} />;

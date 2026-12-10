@@ -178,6 +178,39 @@
     "hour24": "24-Stunden",
     "brandingNote": "Der Text der Startseite und der Hinweis zur Anmeldung stehen unter <link>Branding, Seiten</link>."
   },
+  "access": {
+    "on": "Ein",
+    "off": "Aus",
+    "oidcOnly": {
+      "label": "Anmeldung nur über {provider}",
+      "hints": {
+        "on": "Alle melden sich über {provider} an. Passwörter, Anmeldelinks, Google, Microsoft und SAML sind ausgeschaltet.",
+        "off": "Personen melden sich mit jeder Methode an, die dieser Server anbietet."
+      }
+    },
+    "captcha": {
+      "title": "Prüfung bei Buchungen",
+      "description": "Eine Prüfung auf öffentlichen Buchungsseiten, dass ein Mensch und kein Skript die Buchung sendet.",
+      "label": "Prüfung vor einer Buchung",
+      "modes": {
+        "off": "Aus",
+        "altcha": "Rechenaufgabe (ALTCHA)"
+      },
+      "hints": {
+        "off": "Buchungen werden ohne Prüfung gesendet.",
+        "altcha": "Der Browser der buchenden Person löst vor dem Senden eine kleine Rechenaufgabe. Niemand muss etwas eintippen, und kein anderer Dienst wird gefragt."
+      }
+    },
+    "embed": {
+      "title": "Einbetten",
+      "description": "Welche Websites Ihre Buchungsseiten in einem Rahmen zeigen dürfen, mit dem Einbettungscode einer Terminart.",
+      "label": "Websites, die einbetten dürfen",
+      "placeholder": "https://example.com https://*.example.org",
+      "hint": "Origins durch Leerzeichen getrennt; * erlaubt jede Website und none keine. Lassen Sie das Feld leer für den Standard des Servers: {value}.",
+      "anyWebsite": "jede Website",
+      "noWebsite": "keine Website"
+    }
+  },
   "users": {
     "title": "Benutzer",
     "accountsTitle": "Konten",
@@ -362,6 +395,8 @@
     "tooCloseDarkBackgroundAt45": "Zu nah am dunklen Hintergrund (erforderlicher Kontrast: 4,5:1)",
     "tooCloseDarkSurfaceAt45": "Zu nah an der dunklen Fläche (erforderlicher Kontrast: 4,5:1)",
     "tooCloseDarkSidebarAt45": "Zu nah an der dunklen Seitenleiste (erforderlicher Kontrast: 4,5:1)",
-    "tooLightForEmailAt45": "Zu hell für eine Schaltfläche in einer weißen E-Mail (erforderlicher Kontrast: 4,5:1)"
+    "tooLightForEmailAt45": "Zu hell für eine Schaltfläche in einer weißen E-Mail (erforderlicher Kontrast: 4,5:1)",
+    "embedOrigins": "Verwenden Sie Origins wie https://example.com, durch Leerzeichen getrennt",
+    "noIdentityProvider": "Dieser Server hat keinen Identitätsanbieter, über den Personen sich anmelden könnten."
   }
 }

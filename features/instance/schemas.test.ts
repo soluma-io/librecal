@@ -117,11 +117,38 @@ describe("homePageSchema, accessSchema and defaultsSchema", () => {
     const home = homePageSchema.parse({ landingHeadline: "Book us", loginMessage: "", signupMode: "open", oauthGoogleHidden: "on" });
     expect(home).toEqual({ landingHeadline: "Book us", landingBody: null, loginMessage: null });
     const access = accessSchema.parse({ signupMode: "invite_only", landingHeadline: "ignored", defaultWeekStart: "0" });
-    expect(Object.keys(access).sort()).toEqual(["oauthGoogleHidden", "oauthMicrosoftHidden", "signupMode"]);
+    expect(Object.entries(access).filter(([, v]) => v !== undefined).map(([k]) => k).sort()).toEqual(["oauthGoogleHidden", "oauthMicrosoftHidden", "signupMode"]);
     expect(access).toMatchObject({ signupMode: "invite_only", oauthGoogleHidden: false });
     const defaults = defaultsSchema.parse({ defaultLocale: "de", defaultWeekStart: "0", signupMode: "open", oauthGoogleHidden: "on" });
     expect(Object.keys(defaults).sort()).toEqual(["defaultLocale", "defaultTimeFormat", "defaultTimeZone", "defaultWeekStart"]);
     expect(defaults).toMatchObject({ defaultLocale: "de", defaultWeekStart: 0 });
+  });
+
+  it("reads the server-variable settings of Access: env is null, a field left out is unchanged", () => {
+    const base = { signupMode: "env" };
+    expect(accessSchema.parse({ ...base, captcha: "env", oidcOnly: "env", embedAllowedOrigins: "" })).toMatchObject({
+      signupMode: null,
+      captcha: null,
+      oidcOnly: null,
+      embedAllowedOrigins: null,
+    });
+    expect(accessSchema.parse({ ...base, captcha: "altcha", oidcOnly: "on", embedAllowedOrigins: " https://a.example  https://*.b.example " })).toMatchObject({
+      captcha: "altcha",
+      oidcOnly: true,
+      embedAllowedOrigins: "https://a.example  https://*.b.example",
+    });
+    expect(accessSchema.parse({ ...base, oidcOnly: "off", embedAllowedOrigins: "none" })).toMatchObject({ oidcOnly: false, embedAllowedOrigins: "none" });
+    const without = accessSchema.parse(base);
+    expect([without.captcha, without.oidcOnly, without.embedAllowedOrigins]).toEqual([undefined, undefined, undefined]);
+    expect(accessSchema.safeParse({ ...base, captcha: "recaptcha" }).success).toBe(false);
+    expect(accessSchema.safeParse({ ...base, oidcOnly: "true" }).success).toBe(false);
+  });
+
+  it("refuses an embed allow-list the proxy could not use", () => {
+    const result = accessSchema.safeParse({ signupMode: "env", embedAllowedOrigins: "https://a.example; script-src *" });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]).toMatchObject({ path: ["embedAllowedOrigins"], message: "Use origins like https://example.com, separated by spaces" });
+    expect(accessSchema.safeParse({ signupMode: "env", embedAllowedOrigins: "https://a.example/path" }).success).toBe(false);
   });
 
   it("keeps the platform rules", () => {
