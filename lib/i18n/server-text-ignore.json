@@ -660,6 +660,51 @@
     "why": "internal error, never shown"
   },
   {
+    "file": "features/platform/server/http.ts",
+    "text": "Not found",
+    "why": "platform API error for the control plane: the API speaks English"
+  },
+  {
+    "file": "features/platform/server/http.ts",
+    "text": "Invalid JSON",
+    "why": "platform API error for the control plane: the API speaks English"
+  },
+  {
+    "file": "features/platform/server/http.ts",
+    "text": "Invalid body",
+    "why": "platform API error for the control plane: the API speaks English"
+  },
+  {
+    "file": "features/platform/server/http.ts",
+    "text": "The organization or its host exists",
+    "why": "platform API error for the control plane: the API speaks English"
+  },
+  {
+    "file": "features/platform/server/organizations.ts",
+    "text": "SELECT set_config('app.organization_id', {0}, true)",
+    "why": "SQL, not text"
+  },
+  {
+    "file": "features/platform/server/organizations.ts",
+    "text": "An organization {0} exists",
+    "why": "platform API and CLI error for the control plane: the API speaks English"
+  },
+  {
+    "file": "features/platform/server/organizations.ts",
+    "text": "The host {0} serves another organization",
+    "why": "platform API and CLI error for the control plane: the API speaks English"
+  },
+  {
+    "file": "features/platform/server/organizations.ts",
+    "text": "No organization {0}",
+    "why": "platform API and CLI error for the control plane: the API speaks English"
+  },
+  {
+    "file": "features/platform/server/organizations.ts",
+    "text": "Organization {0} vanished after it was created",
+    "why": "internal error, never shown"
+  },
+  {
     "file": "features/schedules/server/service.ts",
     "text": "Working hours",
     "why": "name of the default schedule, stored as user data"

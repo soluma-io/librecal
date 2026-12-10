@@ -28,6 +28,7 @@ const ALLOWED: { path: string; why: string }[] = [
   { path: "app/api/integrations/[provider]/connect/route.ts", why: "OAuth redirect URIs are registered with Google, Microsoft and Zoom for APP_URL (shared callback in a later stage)" },
   { path: "app/api/integrations/[provider]/callback/route.ts", why: "OAuth redirect URIs are registered with Google, Microsoft and Zoom for APP_URL (shared callback in a later stage)" },
   { path: "app/api/sms/inbound/[provider]/route.ts", why: "the SMS inbound webhook is server-wide" },
+  { path: "features/platform/server/organizations.ts", why: "only the scheme and port, for the new organization's own host (originForHost), before any request runs as it" },
   { path: "features/sso/server/actions.ts", why: "SAML ACS and metadata URLs stay on APP_URL until SSO moves per organization" },
   { path: "app/(dashboard)/settings/(organization)/access/page.tsx", why: "SAML ACS and metadata URLs stay on APP_URL until SSO moves per organization" },
 ];
