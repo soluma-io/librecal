@@ -781,7 +781,9 @@ docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTG
 - Disable response buffering for streaming (nginx: `proxy_buffering off;` or the
   `X-Accel-Buffering: no` header, per Next.js self-hosting guide).
 - OAuth callbacks (`/api/integrations/*/callback`, `/api/auth/*`) must be reachable by the
-  user's browser; nothing needs inbound traffic from third-party servers.
+  user's browser; nothing needs inbound traffic from third-party servers. With `MULTI_TENANT`,
+  route `APP_URL`'s host to Meetpad too, even when it is no organization's: the calendar
+  callback answers there and sends the browser on to the organization's host.
 
 Caddy on the same host (automatic HTTPS; it appends the client address to `X-Forwarded-For`):
 
