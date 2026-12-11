@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { user } from "@/db/schema";
-import { enabledSocialProviders, isSignupOpen } from "@/features/auth/server/queries";
+import { enabledSocialProviders, isSignupOpen, offersSignUp } from "@/features/auth/server/queries";
 import { startWorker } from "@/jobs/start";
 import { getEnv, resetEnvCache } from "@/lib/env";
 import { getProducer } from "@/lib/jobs/boss";
@@ -66,5 +66,16 @@ describe("auth page queries", () => {
     await db.insert(user).values({ id: "u1", name: "A", email: "a@x.test" });
     expect(await isSignupOpen(db, { SIGNUP_MODE: "disabled" })).toBe(false);
     expect(await isSignupOpen(db, { SIGNUP_MODE: "open" })).toBe(true);
+  });
+
+  it("offers a separate sign-up only where it makes an account with an email address", async () => {
+    // A fresh server: the first account is made at /signup.
+    expect(await offersSignUp(db, { SIGNUP_MODE: "disabled", OIDC_ONLY: false })).toBe(true);
+    await db.insert(user).values({ id: "u1", name: "A", email: "a@x.test" });
+    expect(await offersSignUp(db, { SIGNUP_MODE: "open", OIDC_ONLY: false })).toBe(true);
+    // Closed sign-up, or the identity provider only: /signup leads to the same sign-in as /login.
+    expect(await offersSignUp(db, { SIGNUP_MODE: "invite_only", OIDC_ONLY: false })).toBe(false);
+    expect(await offersSignUp(db, { SIGNUP_MODE: "disabled", OIDC_ONLY: false })).toBe(false);
+    expect(await offersSignUp(db, { SIGNUP_MODE: "open", OIDC_ONLY: true })).toBe(false);
   });
 });
