@@ -5,16 +5,21 @@ import { AppTile } from "@/components/brand/logo";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db/client";
+import { offersSignUp } from "@/features/auth/server/queries";
 import { DEFAULT_SETTINGS } from "@/features/instance/defaults";
-import { getInstanceSettings } from "@/features/instance/server/service";
+import { getInstanceSettings, organizationEnv } from "@/features/instance/server/service";
 import { getSession } from "@/lib/auth/session";
+import { getEnv } from "@/lib/env";
 
 export default async function HomePage({ searchParams }: PageProps<"/">) {
   if (await getSession()) redirect("/home");
-  const [{ deleted }, settings, t] = await Promise.all([
+  const db = getDb();
+  const [{ deleted }, settings, t, signUp] = await Promise.all([
     searchParams,
-    getInstanceSettings(getDb()),
+    getInstanceSettings(db),
     getTranslations("booking"),
+    // Get started only where /signup makes an account; elsewhere it ends at the same sign-in.
+    organizationEnv(db, getEnv()).then((env) => offersSignUp(db, env)),
   ]);
   // The admin's own words are shown as written; only the built-in text follows the visitor's language.
   const headline = settings.landingHeadline === DEFAULT_SETTINGS.landingHeadline ? t("landing.headline") : settings.landingHeadline;
@@ -34,14 +39,16 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         <AppTile />
         <h1 data-type-exception className="text-xl font-semibold">{headline}</h1>
         <p className="whitespace-pre-line text-muted-foreground">{body}</p>
-      <div className="flex gap-2 pt-2">
-        <Button asChild size="lg">
-          <Link href="/signup">{t("landing.getStarted")}</Link>
-        </Button>
-        <Button asChild variant="outline" size="lg">
-          <Link href="/login">{t("landing.signIn")}</Link>
-        </Button>
-      </div>
+        <div className="flex gap-2 pt-2">
+          {signUp && (
+            <Button asChild size="lg">
+              <Link href="/signup">{t("landing.getStarted")}</Link>
+            </Button>
+          )}
+          <Button asChild variant={signUp ? "outline" : "default"} size="lg">
+            <Link href="/login">{t("landing.signIn")}</Link>
+          </Button>
+        </div>
       </div>
     </main>
   );

@@ -6,6 +6,15 @@ All notable changes to Meetpad (called LibreCal up to 0.11.0) are documented her
 image and restart"; migrations run automatically (see
 [self-hosting](docs/03-architecture/self-hosting.md#upgrades)).
 
+## [0.34.1] - 2026-12-11
+
+### Changed
+- **The landing page shows one Sign in button** where sign-up would end at the same sign-in: when
+  the organization signs in through its identity provider only (`OIDC_ONLY` or its own choice), or
+  its sign-up is closed (`invite_only`, `disabled`). "Get started" stays beside "Sign in" only where
+  `/signup` makes an account with an email address: sign-up open, or a new server's first account.
+  `/signup` itself is unchanged.
+
 ## [0.34.0] - 2026-12-10
 
 One server can sell organizations under more than one offer, each with its own base domain and,

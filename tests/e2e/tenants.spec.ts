@@ -19,13 +19,15 @@ const at = (host: string, path = "/") => `${base.protocol}//${host}${base.port ?
 
 const ACME = { id: "e2e-acme", slug: "e2e-acme", name: "Acme", host: "acme.localhost" };
 const BETA = { id: "e2e-beta", slug: "e2e-beta", name: "Beta", host: "beta.localhost" };
+/** Sign-up closed: its root page has only Sign in. */
+const GAMMA = { id: "e2e-gamma", slug: "e2e-gamma", name: "Gamma", host: "gamma.localhost" };
 
 let pool: Pool;
 const sql = async <T = Record<string, unknown>>(text: string, values: unknown[] = []) => (await pool.query(text, values)).rows as T[];
 
 test.beforeAll(async () => {
   pool = new Pool({ connectionString: process.env.E2E_DATABASE_URL ?? process.env.DATABASE_URL, max: 2 });
-  for (const org of [ACME, BETA]) {
+  for (const org of [ACME, BETA, GAMMA]) {
     await sql(`INSERT INTO organization (id, name, slug) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING`, [org.id, org.name, org.slug]);
     await sql(`INSERT INTO organization_domain (host, organization_id, is_primary) VALUES ($1, $2, true) ON CONFLICT (host) DO NOTHING`, [org.host, org.id]);
   }
@@ -70,6 +72,25 @@ test.describe("a server with several organizations", () => {
     // The default organization's host has no such person.
     const onDefault = await page.goto(at(base.hostname, `/${username}`));
     expect(onDefault?.status()).toBe(404);
+  });
+
+  test("offers Get started on the root page only where sign-up makes an account", async ({ page }) => {
+    // Acme takes sign-ups (the server's SIGNUP_MODE): /signup is its own form.
+    await page.goto(at(ACME.host));
+    await expect(page.getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/signup");
+    await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+
+    // Gamma takes none: one Sign in, and nothing that leads to /signup. (Set here, not in beforeAll:
+    // admin.spec clears every organization's settings.)
+    await sql(
+      `INSERT INTO organization_settings (organization_id, signup_mode) VALUES ($1, 'invite_only')
+       ON CONFLICT (organization_id) DO UPDATE SET signup_mode = 'invite_only'`,
+      [GAMMA.id],
+    );
+    await page.goto(at(GAMMA.host));
+    await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+    await expect(page.getByRole("link", { name: "Get started" })).toHaveCount(0);
+    await expect(page.locator('main a[href="/signup"]')).toHaveCount(0);
   });
 
   test("answers 404 on a host no organization has", async ({ request }) => {

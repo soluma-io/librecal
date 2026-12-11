@@ -28,6 +28,14 @@ export async function isSignupOpen(db: Database, env: Pick<Env, "SIGNUP_MODE">):
 }
 
 /**
+ * Whether /signup offers something /login does not: an account made with an email address. With
+ * sign-up closed, or through the identity provider only, /signup ends at the same sign-in.
+ */
+export async function offersSignUp(db: Database, env: Pick<Env, "SIGNUP_MODE" | "OIDC_ONLY">): Promise<boolean> {
+  return !env.OIDC_ONLY && (await isSignupOpen(db, env));
+}
+
+/**
  * OAuth buttons to show: configured providers the admin hasn't hidden (ADM-009); none when the
  * organization signs in through the identity provider only (its choice, else OIDC_ONLY).
  */
