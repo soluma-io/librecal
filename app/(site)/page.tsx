@@ -18,8 +18,11 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
     searchParams,
     getInstanceSettings(db),
     getTranslations("booking"),
-    // Get started only where /signup makes an account; elsewhere it ends at the same sign-in.
-    organizationEnv(db, getEnv()).then((env) => offersSignUp(db, env)),
+    // Get started only where /signup makes an account; elsewhere it ends at the same sign-in. A
+    // provider that can't be read (e.g. a rotated ENCRYPTION_KEY) leaves Sign in, not a 500.
+    organizationEnv(db, getEnv())
+      .then((env) => offersSignUp(db, env))
+      .catch(() => false),
   ]);
   // The admin's own words are shown as written; only the built-in text follows the visitor's language.
   const headline = settings.landingHeadline === DEFAULT_SETTINGS.landingHeadline ? t("landing.headline") : settings.landingHeadline;
